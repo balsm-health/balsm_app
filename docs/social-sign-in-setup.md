@@ -8,7 +8,9 @@
 > **Switching off** (e.g. to stop accruing users):
 > 1. `SOCIAL_SIGN_IN_ENABLED: false` in `app/env/shared.json`; the buttons hide
 >    in builds made after the change.
-> 2. `SocialSignIn__Enabled=false` on the API (Railway). This stops **new**
+> 2. Set the GitHub Actions variable `SOCIAL_SIGN_IN_ENABLED` to `false` (or
+   `PROD_SOCIAL_SIGN_IN_ENABLED` for production only) and redeploy the API; it
+   becomes `SocialSignIn__Enabled` in the container. This stops **new**
 >    accounts only: a `/auth/google` or `/auth/apple` sign-in from a subject
 >    that has no Balsm account yet returns 404 (the app says sign-in is
 >    unavailable and points to email). Users who already signed in with Apple
@@ -45,8 +47,8 @@ a Service ID whose token audience differs from the bundle id the API validates.
 | `GOOGLE_SERVER_CLIENT_ID` | `app/env/shared.json` | Google **Web** client id (`""` until set; Android and macOS hide Google while empty) |
 | `GOOGLE_IOS_CLIENT_ID` | `app/env/shared.json` | Google **iOS** client id (`""` until set; the iOS Google button stays hidden while empty) |
 | *(no entry today)* | `app/ios/Runner/Info.plist` | iOS **reversed** client id, added as a new URL type — see step 4 |
-| `Google:ClientId` | API `appsettings.Development.json` / `.Local.json`, Railway `Google__ClientId` | Google **Web** client id |
-| `Apple:ClientId` | API config | `app.balsm.health` (already correct) |
+| `Google:ClientId` | API `appsettings.Development.json` / `.Local.json`; deployed: GitHub secret `GOOGLE_CLIENT_ID` (`PROD_GOOGLE_CLIENT_ID` overrides for production) | Google **Web** client id |
+| `Apple:ClientId` | API `appsettings.*.json`; deployed: GitHub secret `APPLE_CLIENT_ID` (`PROD_APPLE_CLIENT_ID`) | `app.balsm.health` |
 
 The placeholders are empty strings, not `REPLACE_ME`: a placeholder in a URL
 scheme is rejected by App Store Connect (error 90158).
@@ -193,8 +195,9 @@ value to the API, which compares them. `/auth/apple` returns 401 without it.
    client IP (20 requests per 10 minutes), read from `X-Forwarded-For` by
    `UseForwardedHeaders` in `Program.cs`, which trusts one hop (the default
    `ForwardLimit = 1`). Confirm how many proxies append to `X-Forwarded-For`
-   in production. Railway's edge alone is one hop, which is correct. Behind a
-   CDN in front of Railway (Cloudflare, for example) there are two: set
+   in production. Staging and production run behind Traefik on the deploy
+   host, which alone is one hop, which is correct. With a CDN in front of the
+   host (Cloudflare, for example) there are two: set
    `ForwardLimit = 2`, or key the limit on `CF-Connecting-IP`; otherwise every
    user behind one CDN edge shares that edge's IP and its 20-request budget.
 
@@ -204,14 +207,22 @@ At sign-in the API exchanges the Apple authorization code for a refresh token
 and stores it encrypted (AES-256-GCM, with a key HKDF-SHA256-derived
 from `DobEncryption:Key`, info `balsm/apple-refresh-token/v1`, so that key must be set and must not be rotated casually).
 When an account is purged the token is revoked with Apple, which needs a Sign in
-with Apple key from the portal (Keys → Sign in with Apple). Set these as Railway
-**secrets**:
+with Apple key from the portal (Keys → Sign in with Apple). Set these in the
+API repo's GitHub Actions settings; the staging and production deploy
+workflows copy them into the server's `.env` file, and `docker-compose.yml`
+maps them to `Apple__TeamId`, `Apple__KeyId`, `Apple__PrivateKey`. A `PROD_`
+prefixed name overrides the shared one for production.
 
-```
-Apple__TeamId=<10-character team id>
-Apple__KeyId=<key id>
-Apple__PrivateKey=<contents of the .p8, PKCS8 PEM>
-```
+| Name | Kind | Value |
+|---|---|---|
+| `APPLE_TEAM_ID` | variable | 10-character team id |
+| `APPLE_KEY_ID` | secret | key id |
+| `APPLE_PRIVATE_KEY` | secret | the `.p8` file's base64 body on **one line** (drop the `BEGIN`/`END` lines and line breaks) |
+| `SOCIAL_SIGN_IN_ENABLED` | variable | `true` to offer new sign-ups |
+
+The dev API (Azure Web App `Balsm-API-Dev`) reads app settings instead: set
+`SocialSignIn__Enabled`, `Google__ClientId`, `Apple__ClientId`, `Apple__TeamId`,
+`Apple__KeyId`, `Apple__PrivateKey` there.
 
 A revocation that fails (Apple unreachable, or these secrets missing:
 `config_missing`) is recorded as `failed_retrying` on the deletion log, and the
