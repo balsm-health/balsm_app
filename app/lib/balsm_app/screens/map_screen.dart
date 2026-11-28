@@ -80,6 +80,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   @override
   void initState() {
     super.initState();
+    // The list tab reads the nearest places, but they load with the map so the
+    // list is ready when the user switches to it (the auto-disposing provider
+    // would otherwise only start fetching then).
+    ref.listenManual(careDirectoryProvider, (_, __) {});
     final request = widget.filterRequest;
     if (request != null) _applyFilterRequest(request);
   }
@@ -333,7 +337,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       userLocation: ref.watch(deviceLocationProvider.select((d) => d.value?.position)),
                     ),
                   )
-                : ContentColumn(maxWidth: 720, child: _CareList(selectedId: _selectedId, onSelect: _select)),
+                : ContentColumn(
+                    maxWidth: 720,
+                    child: _CareList(query: _searchCtrl, selectedId: _selectedId, onSelect: _select),
+                  ),
           ),
         ],
       ),
@@ -554,7 +561,11 @@ class _SelectedCard extends ConsumerWidget {
 
 /// The nearest places as cards, narrowed by the same search the map shows.
 class _CareList extends ConsumerWidget {
-  const _CareList({required this.selectedId, required this.onSelect});
+  const _CareList({required this.query, required this.selectedId, required this.onSelect});
+
+  /// The search field as typed. The list narrows on every keystroke; only the
+  /// directory query waits for the typing pause.
+  final ValueListenable<TextEditingValue> query;
   final String? selectedId;
   final ValueChanged<CareEntity> onSelect;
 
@@ -562,8 +573,14 @@ class _CareList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     final entities = ref.watch(careDirectoryProvider.select((r) => r.value?.entities ?? const <CareEntity>[]));
-    final search = ref.watch(careSearchProvider);
-    final filtered = filterCareEntities(entities, query: search.text, types: search.types);
+    final types = ref.watch(careSearchProvider.select((search) => search.types));
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: query,
+      builder: (context, typed, _) => _list(s, filterCareEntities(entities, query: typed.text, types: types)),
+    );
+  }
+
+  Widget _list(PatientAppState s, List<CareEntity> filtered) {
     if (filtered.isEmpty) return _EmptyList(s);
     return ListView.separated(
       padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 24),

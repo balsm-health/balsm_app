@@ -143,22 +143,42 @@ void main() {
   group('CredentialsController.createOnDevice', () {
     setUp(() => keepAlive(credentialsControllerProvider));
 
-    test('creates the account and leaves no error', () async {
+    test('creates the account, enters while still busy, then leaves no error', () async {
       when(() => offline.create(email: 'x@example.test', password: 'synthetic-pw')).thenAnswer((_) async => 'local-1');
-      final ok = await container
-          .read(credentialsControllerProvider.notifier)
-          .createOnDevice(email: 'x@example.test', password: 'synthetic-pw');
+      bool? busyWhileEntering;
+      final ok = await container.read(credentialsControllerProvider.notifier).createOnDevice(
+            email: 'x@example.test',
+            password: 'synthetic-pw',
+            enter: () async => busyWhileEntering = container.read(credentialsControllerProvider).submitting,
+          );
       expect(ok, isTrue);
+      expect(busyWhileEntering, isTrue);
       expect(container.read(credentialsControllerProvider), const CredentialsState());
+    });
+
+    test('a failure entering the app is a generic failure too', () async {
+      when(() => offline.create(email: any(named: 'email'), password: any(named: 'password')))
+          .thenAnswer((_) async => 'local-1');
+      final ok = await container.read(credentialsControllerProvider.notifier).createOnDevice(
+            email: 'x@example.test',
+            password: 'synthetic-pw',
+            enter: () async => throw Exception('gate'),
+          );
+      expect(ok, isFalse);
+      expect(container.read(credentialsControllerProvider), const CredentialsState(error: AuthError.failed()));
     });
 
     test('a storage error is a generic failure, never the exception', () async {
       when(() => offline.create(email: any(named: 'email'), password: any(named: 'password')))
           .thenThrow(Exception('keychain'));
-      final ok = await container
-          .read(credentialsControllerProvider.notifier)
-          .createOnDevice(email: 'x@example.test', password: 'synthetic-pw');
+      var entered = false;
+      final ok = await container.read(credentialsControllerProvider.notifier).createOnDevice(
+            email: 'x@example.test',
+            password: 'synthetic-pw',
+            enter: () async => entered = true,
+          );
       expect(ok, isFalse);
+      expect(entered, isFalse);
       expect(container.read(credentialsControllerProvider), const CredentialsState(error: AuthError.failed()));
     });
   });

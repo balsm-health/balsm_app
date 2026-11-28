@@ -90,6 +90,10 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
   @override
   void initState() {
     super.initState();
+    // The bug tab's severity and "attach screenshot" are read only while that
+    // tab shows; held here, they survive switching tabs while the console is
+    // open (a removed screenshot must not come back attached).
+    ref.listenManual(bugReportDraftProvider, (_, __) {});
     unawaited(_store.load());
   }
 

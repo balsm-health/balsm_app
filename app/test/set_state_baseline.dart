@@ -15,7 +15,7 @@ const Map<String, int> setStateBaseline = {
   'app/lib/balsm_app/screens/ecosystem_sheet.dart': 2,
   'app/lib/balsm_app/screens/family/add_member_screen.dart': 4,
   'app/lib/balsm_app/screens/family/family_link_rows.dart': 2,
-  'app/lib/balsm_app/screens/family/growth_screen.dart': 4,
+  'app/lib/balsm_app/screens/family/growth_screen.dart': 2,
   'app/lib/balsm_app/screens/family/link_scan_screen.dart': 2,
   'app/lib/balsm_app/screens/family/linked_member_screen.dart': 2,
   'app/lib/balsm_app/screens/family/member_card_screen.dart': 4,

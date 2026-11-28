@@ -212,6 +212,14 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
   final Object _form = Object();
 
   @override
+  void initState() {
+    super.initState();
+    // Only the blood-type card watches the answer, and the list builds lazily:
+    // held here, it survives that card scrolling out of view.
+    ref.listenManual(bloodUnsureProvider(_form), (_, __) {});
+  }
+
+  @override
   void dispose() {
     algInput.dispose();
     weight.dispose();

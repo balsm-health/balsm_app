@@ -261,15 +261,23 @@ class CredentialsController extends Notifier<CredentialsState> {
     );
   }
 
-  /// Device-only path: no network round-trip, no OTP. True → the account
-  /// exists on this device (caller switches the mode and runs the disclosure
-  /// gate). A failure is [AuthError.failed], never the exception's own text:
-  /// it could be a secure-storage error, with nothing to surface or log.
-  Future<bool> createOnDevice({required String email, required String password}) async {
+  /// Device-only path: no network round-trip, no OTP. Creates the account on
+  /// this device, then runs [enter] (the caller switches the mode and runs the
+  /// disclosure gate) with the form still busy, so Create cannot be tapped
+  /// again on the way into the app. True → both finished. A failure is
+  /// [AuthError.failed], never the exception's own text: it could be a
+  /// secure-storage error, with nothing to surface or log.
+  Future<bool> createOnDevice({
+    required String email,
+    required String password,
+    required Future<void> Function() enter,
+  }) async {
     if (state.submitting) return false;
     state = const CredentialsState(submitting: true);
     try {
       await ref.read(offlineAccountServiceProvider).create(email: email, password: password);
+      if (!ref.mounted) return false;
+      await enter();
     } on Object catch (_) {
       if (ref.mounted) state = const CredentialsState(error: AuthError.failed());
       return false;

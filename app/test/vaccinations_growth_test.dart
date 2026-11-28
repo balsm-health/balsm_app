@@ -330,6 +330,47 @@ void main() {
       expect(await ds.findAll(scope: kid.id), isEmpty);
       expect(find.text(g.empty), findsOne);
     });
+
+    testWidgets('re-tapping the entry being edited refills the form and allows saving', (tester) async {
+      final state = familyState();
+      final g = state.strings.growth;
+      final kid = await seedFirst('Test Kid');
+      final c = await pump(tester, GrowthScreen(id: kid.id), state);
+      await c.read(recordGrowthEntryUseCaseProvider)(
+        measuredOn: daysFromToday(-30),
+        weightKg: 12,
+        heightCm: 88,
+        now: DateTime.now(),
+        profileId: kid.id,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(g.kg('12')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '');
+      await tester.enterText(find.byType(TextField).at(1), '');
+      await tester.pump();
+      final save = find.widgetWithText(PButton, g.save_changes);
+      expect(tester.widget<PButton>(save).onTap, isNull, reason: 'nothing typed');
+
+      await tester.tap(find.text(g.kg('12')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '12');
+      expect(tester.widget<PButton>(save).onTap, isNotNull, reason: 'the refilled form can be saved');
+    });
+
+    testWidgets('after adding, the empty form cannot be added again', (tester) async {
+      final state = familyState();
+      final g = state.strings.growth;
+      final kid = await seedFirst('Test Kid');
+      await pump(tester, GrowthScreen(id: kid.id), state);
+      await tester.enterText(find.byType(TextField).first, '12');
+      await tester.pump();
+      final add = find.widgetWithText(PButton, g.add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(tester.widget<PButton>(add).onTap, isNull);
+    });
   });
 
   testWidgets("Arabic: the screens lay out right to left in the patient's own words", (tester) async {

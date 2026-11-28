@@ -13,6 +13,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:profile/profile.dart';
+import 'package:self_report/self_report.dart' show checkInHistoryProvider;
 
 import '../update/update_gate.dart';
 import 'app_state.dart';
@@ -600,16 +601,25 @@ class AdaptiveFrame extends StatelessWidget {
 /// Main signed-in app. Adapts navigation to the window: phones (< md) use the
 /// bottom tab bar; tablets/desktop (≥ md) use a persistent leading nav rail
 /// (Material adaptive-navigation: sidebar on large, bottom nav on small).
-class _MainApp extends StatefulWidget {
+class _MainApp extends ConsumerStatefulWidget {
   const _MainApp();
   @override
-  State<_MainApp> createState() => _MainAppState();
+  ConsumerState<_MainApp> createState() => _MainAppState();
 }
 
-class _MainAppState extends State<_MainApp> {
+class _MainAppState extends ConsumerState<_MainApp> {
   AppTab? _lastTab;
   bool _navLoading = false;
   Timer? _navTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Home and Trends both read the check-in history. Held for as long as the
+    // signed-in app is up, so switching between tabs does not drop it and show
+    // an empty streak while it reloads; it still leaves memory at sign-out.
+    ref.listenManual(checkInHistoryProvider, (_, __) {});
+  }
 
   @override
   void dispose() {

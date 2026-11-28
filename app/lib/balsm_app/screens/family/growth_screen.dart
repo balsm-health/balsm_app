@@ -144,14 +144,14 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                   Expanded(
                     child: LogField(
                       label: g.weight,
-                      child: _MeasureField(controller: _weight, onChanged: () => setState(() {})),
+                      child: _MeasureField(controller: _weight),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: LogField(
                       label: g.height,
-                      child: _MeasureField(controller: _height, onChanged: () => setState(() {})),
+                      child: _MeasureField(controller: _height),
                     ),
                   ),
                 ],
@@ -160,13 +160,19 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                 label: g.date,
                 child: _GrowthDayField(form: _form),
               ),
-              PButton(
-                editing == null ? g.add : g.save_changes,
-                large: true,
-                block: true,
-                accent: s.accent,
-                ar: s.rtl,
-                onTap: _typed && !_saving ? _add : null,
+              // Follows the fields themselves, so it is right however they
+              // change: typed, filled from an entry (even the one already
+              // loaded, which leaves the draft unchanged) or cleared.
+              ListenableBuilder(
+                listenable: Listenable.merge([_weight, _height]),
+                builder: (context, _) => PButton(
+                  editing == null ? g.add : g.save_changes,
+                  large: true,
+                  block: true,
+                  accent: s.accent,
+                  ar: s.rtl,
+                  onTap: _typed && !_saving ? _add : null,
+                ),
               ),
               if (editing != null) ...[
                 const SizedBox(height: 8),
@@ -212,9 +218,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
 
 /// A weight or height: digits (Western or Arabic-Indic) and one separator.
 class _MeasureField extends StatelessWidget {
-  const _MeasureField({required this.controller, required this.onChanged});
+  const _MeasureField({required this.controller});
   final TextEditingController controller;
-  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) => TextField(
@@ -225,7 +230,6 @@ class _MeasureField extends StatelessWidget {
           LengthLimitingTextInputFormatter(6),
         ],
         textDirection: TextDirection.ltr,
-        onChanged: (_) => onChanged(),
         style: Typo.num(weight: FontWeight.w500),
         decoration: logInputDecoration(AppScope.of(context), null),
       );

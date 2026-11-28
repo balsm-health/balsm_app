@@ -681,13 +681,16 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
   /// goes through — while device-only, the disclosure API call is refused
   /// locally by the interceptor and tolerated; acceptance is stored on-device.
   Future<void> _createOnDevice(PatientAppState s) async {
-    final created = await ref
-        .read(credentialsControllerProvider.notifier)
-        .createOnDevice(email: ctrl.text.trim(), password: pwCtrl.text);
-    if (!created || !mounted) return;
-    s.setAccountMode(AccountMode.deviceOnly);
-    TextInput.finishAutofillContext();
-    await enterAfterSignIn(context, ref, s);
+    await ref.read(credentialsControllerProvider.notifier).createOnDevice(
+          email: ctrl.text.trim(),
+          password: pwCtrl.text,
+          enter: () async {
+            if (!mounted) return;
+            s.setAccountMode(AccountMode.deviceOnly);
+            TextInput.finishAutofillContext();
+            await enterAfterSignIn(context, ref, s);
+          },
+        );
   }
 
   @override

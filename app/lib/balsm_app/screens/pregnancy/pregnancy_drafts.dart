@@ -189,14 +189,18 @@ class BirthDraft {
 
 /// The one baby still followed in mother `mother`'s pregnancy, with the
 /// pregnancy's records; null while loading, or when there are several.
+/// Records that failed to load count as none.
 final ProviderFamily<({PregnancyBaby baby, List<PregnancyItem> items})?, HealthProfileId?> _onlyBabyProvider =
     Provider.autoDispose.family<({PregnancyBaby baby, List<PregnancyItem> items})?, HealthProfileId?>(
   (ref, mother) {
     final preg = ref.watch(activePregnancyOfProvider(mother));
     if (preg == null) return null;
     final babies = ref.watch(pregnancyBabiesProvider(preg.id)).value;
-    final items = ref.watch(pregnancyItemsProvider(preg.itemsKey)).value;
-    if (babies == null || items == null) return null;
+    // Records that failed to load must not block the form: the baby is still
+    // chosen, with none of its records offered to keep.
+    final itemsState = ref.watch(pregnancyItemsProvider(preg.itemsKey));
+    if (babies == null || (itemsState.isLoading && !itemsState.hasValue)) return null;
+    final items = itemsState.value ?? const <PregnancyItem>[];
     final active = babies.where((b) => b.isActive).toList();
     return active.length == 1 ? (baby: active.single, items: items) : null;
   },
