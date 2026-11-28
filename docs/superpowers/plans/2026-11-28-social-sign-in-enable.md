@@ -321,7 +321,7 @@ Never log `Subject` or `Email`; log the identity `UserId` and `Type`.
 - Modify: `app/ios/Runner/Info.plist` — keep the comment, reworded: the Google URL type is added with the real `REVERSED_CLIENT_ID` when `GOOGLE_IOS_CLIENT_ID` is filled in; until then the iOS Google button stays hidden (Task 5 rule). Do not add a placeholder scheme.
 - Modify: `app/env/shared.json` and `app/env/shared.example.json` — `"SOCIAL_SIGN_IN_ENABLED": true`, both Google ids `""` (example keeps a comment-free `""` too).
 - Modify: `app/lib/balsm_app/screens/auth_flow.dart` / `modules/auth/.../apple_credentials_adapter.dart` doc comments that still say the provider is off pending team ownership.
-- Modify: `docs/social-sign-in-setup.md` — status **ENABLED**; re-enable section becomes "switching off" (`SOCIAL_SIGN_IN_ENABLED`, `SocialSignIn__Enabled=false`); add the Apple revocation keys (`Apple__TeamId`, `Apple__KeyId`, `Apple__PrivateKey` as Railway secrets) and that the refresh token is encrypted with a key derived from `DobEncryption:Key`; placeholders table: Google ids are `""`, not `REPLACE_ME`; fix the stale `social_sign_in_screen.dart` reference → `social_sign_in_block.dart`.
+- Modify: `docs/social-sign-in-setup.md` — status **ENABLED**; re-enable section becomes "switching off" (`SOCIAL_SIGN_IN_ENABLED`, `SocialSignIn__Enabled=false`); add the Apple revocation keys (`Apple__TeamId`, `Apple__KeyId`, `Apple__PrivateKey` as GitHub Actions secrets) and that the refresh token is encrypted with a key derived from `DobEncryption:Key`; placeholders table: Google ids are `""`, not `REPLACE_ME`; fix the stale `social_sign_in_screen.dart` reference → `social_sign_in_block.dart`.
 - Create: `changelog.d/<PR#>.added.md`: `Sign in with Apple on iPhone, and Sign in with Google on iPhone, Android and Mac, from the welcome and email screens ([#<PR#>](https://github.com/balsm-health/balsm_app/pull/<PR#>))` — use the PR number once the PR exists; if no PR yet, create the file at PR time.
 - Modify: `../Balsm-Core/agents/rules/AGENTS.md` only if wording about social sign-in being off exists (grep `social`); otherwise none.
 
@@ -339,6 +339,6 @@ git commit -m "Turn on Sign in with Apple and Google"
 
 ## After the plan (user, not the implementer)
 
-- Apple Developer: enable Sign in with Apple on App ID `app.balsm.health`; create a Sign in with Apple key → Railway secrets `Apple__TeamId`, `Apple__KeyId`, `Apple__PrivateKey`; set the server-to-server notification endpoint to `https://api.balsm.health/auth/apple/notifications`.
+- Apple Developer: enable Sign in with Apple on App ID `app.balsm.health`; create a Sign in with Apple key → GitHub Actions `APPLE_TEAM_ID` (variable), `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (secrets); set the server-to-server notification endpoint to `https://api.balsm.health/auth/apple/notifications`.
 - Google Cloud: Web, iOS, Android OAuth clients per `docs/social-sign-in-setup.md`; send the Web + iOS ids; add the iOS reversed id URL type.
-- Railway: `SocialSignIn__Enabled=true`, `Google__ClientId=<web id>`.
+- GitHub Actions (API repo): `SOCIAL_SIGN_IN_ENABLED=true`, `GOOGLE_CLIENT_ID=<web id>`.
