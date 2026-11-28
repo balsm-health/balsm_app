@@ -44,6 +44,8 @@ const Map<String, int> setStateBaseline = {
   'app/lib/balsm_app/widgets/body_map.dart': 3,
   'app/lib/balsm_app/widgets/delete_kit.dart': 14,
   'app/lib/balsm_app/widgets/family_qr_scan.dart': 2,
+  // develop #173, merged in: a busy flag and the confirm toggle, view state only.
+  'app/lib/balsm_app/widgets/lost_data_screen.dart': 3,
   'app/lib/balsm_app/widgets/num_pad.dart': 1,
   'app/lib/balsm_app/widgets/phone_field.dart': 3,
   'app/lib/balsm_app/widgets/photo_attach.dart': 2,
