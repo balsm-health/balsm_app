@@ -8,6 +8,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../flags.dart';
 import '../kit.dart';
 import 'auth_flow.dart' show enterAfterSignIn;
 import 'social_providers.dart';
@@ -123,14 +124,17 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
 
   @override
   Widget build(BuildContext context) {
+    // AppScope rebuilds on a flag change, so the buttons follow the flags.
+    final s = AppScope.of(context);
     final providers = availableSocialProviders(
       config: FlavorConfig.current,
       platform: defaultTargetPlatform,
       isWeb: kIsWeb,
+      appleEnabled: s.flags.isOn(AppFlags.signInApple),
+      googleEnabled: s.flags.isOn(AppFlags.signInGoogle),
     );
     if (providers.isEmpty) return const SizedBox.shrink();
 
-    final s = AppScope.of(context);
     final height = widget.compact ? 48.0 : 52.0;
     return Column(
       children: [

@@ -236,9 +236,13 @@ void main() {
 
   test('retry after a failed file move moves rows and files to the server id', () async {
     await stubCreds(email: 'a@b.co', password: 'correct-horse', localId: 'off-1');
-    when(() => signIn.goOnline(
-            email: any(named: 'email'), code: any(named: 'code'), clientAccountId: any(named: 'clientAccountId'),),)
-        .thenAnswer((_) async => AppResult.success(const GoOnlineNewId('srv-9')));
+    when(
+      () => signIn.goOnline(
+        email: any(named: 'email'),
+        code: any(named: 'code'),
+        clientAccountId: any(named: 'clientAccountId'),
+      ),
+    ).thenAnswer((_) async => AppResult.success(const GoOnlineNewId('srv-9')));
     when(() => signIn.setPassword(password: any(named: 'password'))).thenAnswer((_) async => AppResult.success(null));
     var fail = true;
     when(() => files.rekeyOwnerFiles(from: any(named: 'from'), to: any(named: 'to'))).thenAnswer((_) async {

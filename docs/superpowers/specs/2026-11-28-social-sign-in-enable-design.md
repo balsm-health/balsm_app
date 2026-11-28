@@ -3,6 +3,8 @@
 Status: approved 2026-11-28
 Repos: `balsm_app`, `../Balsm-API-DotNet`
 
+Update: the app-side `SOCIAL_SIGN_IN_ENABLED` build switch moved to the PostHog flags `sign_in_apple` and `sign_in_google` (`docs/feature-flags.md`); the API variable is unchanged.
+
 ## Intent
 
 App ownership (Apple developer team) is settled, so the reason social sign-in

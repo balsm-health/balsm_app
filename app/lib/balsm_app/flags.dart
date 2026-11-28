@@ -80,7 +80,35 @@ abstract final class AppFlags {
     description: 'Honour the server maintenance flag: read-only strip, paused actions, full-screen block.',
   );
 
-  static final all = <FeatureFlag>[sync, ..._syncTypes.values, betaBanner, motherChild, familyLink, maintenance];
+  /// Sign in with Apple on the Welcome and email screens (iOS only). Off until
+  /// switched on in PostHog; off again hides the button on the next flag
+  /// refresh, with no release.
+  static const signInApple = FeatureFlag(
+    'sign_in_apple',
+    fallback: false,
+    label: 'Sign in with Apple',
+    description: 'Offer Sign in with Apple on the Welcome and email screens (iOS only).',
+  );
+
+  /// Sign in with Google (Android, macOS, iOS). Also needs the Google client
+  /// ids in the build's env; without them the button stays hidden.
+  static const signInGoogle = FeatureFlag(
+    'sign_in_google',
+    fallback: false,
+    label: 'Sign in with Google',
+    description: 'Offer Sign in with Google on the Welcome and email screens. Needs the Google client ids.',
+  );
+
+  static final all = <FeatureFlag>[
+    sync,
+    ..._syncTypes.values,
+    betaBanner,
+    motherChild,
+    familyLink,
+    maintenance,
+    signInApple,
+    signInGoogle,
+  ];
 }
 
 extension DataCategorySync on DataCategory {

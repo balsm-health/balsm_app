@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/balsm_app/app_state.dart';
+import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
 import 'package:auth/auth.dart';
@@ -12,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+
+import 'support/flag_overrides.dart';
 
 /// Sign in with Apple and Google, per the Auth Flow design: the providers sit
 /// above "Create an account" on Welcome and above the email field on the
@@ -72,11 +75,10 @@ void main() {
       brand: AppBrand.balsm,
       flavor: Flavor.dev,
       servers: const [ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5050')],
-      socialSignInEnabled: true,
       googleServerClientId: 'web-client.apps.googleusercontent.com',
       googleIosClientId: 'ios-client.apps.googleusercontent.com',
     );
-    state = PatientAppState();
+    state = PatientAppState()..attachFlags(flagsWith({AppFlags.signInApple: true, AppFlags.signInGoogle: true}));
     signIn = _MockSignInUseCase();
     disclosure = _MockDisclosureDao();
     when(() => disclosure.watchAcceptance(any(), any())).thenAnswer((_) => Stream<DisclosureAcceptance?>.value(null));
@@ -167,7 +169,6 @@ void main() {
         brand: AppBrand.balsm,
         flavor: Flavor.dev,
         servers: const [ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5050')],
-        socialSignInEnabled: true,
         googleServerClientId: 'web-client.apps.googleusercontent.com',
         googleIosClientId: googleIosClientId,
       );
@@ -208,23 +209,60 @@ void main() {
       });
     });
 
-    testWidgets('welcome_socialSignInDisabled_showsNoProviderAndNoDivider', (tester) async {
-      // The shipped default. Both flows stay implemented and tested; the switch
-      // is what decides whether users can reach them.
-      FlavorConfig.init(
-        brand: AppBrand.balsm,
-        flavor: Flavor.dev,
-        servers: const [ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5050')],
-        socialSignInEnabled: false,
-        googleServerClientId: 'web-client.apps.googleusercontent.com',
-        googleIosClientId: 'ios-client.apps.googleusercontent.com',
-      );
+    testWidgets('welcome_bothFlagsOff_showsNoProviderAndNoDivider', (tester) async {
+      // The fallback for a device that has never been online. Both flows stay
+      // implemented and tested; the flags decide whether users can reach them.
+      state.attachFlags(flagsWith({AppFlags.signInApple: false, AppFlags.signInGoogle: false}));
 
       await onPlatform(TargetPlatform.iOS, () async {
         await pump(tester);
 
         expect(appleButton(), findsNothing);
         expect(googleButton(), findsNothing);
+        expect(orEmail(), findsNothing);
+      });
+    });
+
+    testWidgets('welcome_appleFlagOff_hidesApple', (tester) async {
+      state.attachFlags(flagsWith({AppFlags.signInApple: false, AppFlags.signInGoogle: true}));
+
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+
+        expect(appleButton(), findsNothing);
+        expect(googleButton(), findsOneWidget);
+        expect(orEmail(), findsOneWidget);
+      });
+    });
+
+    testWidgets('welcome_googleFlagOff_hidesGoogle', (tester) async {
+      state.attachFlags(flagsWith({AppFlags.signInApple: true, AppFlags.signInGoogle: false}));
+
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+
+        expect(appleButton(), findsOneWidget);
+        expect(googleButton(), findsNothing);
+      });
+    });
+
+    testWidgets('welcome_flagFlippedAtRuntime_showsThenHidesTheBlock', (tester) async {
+      final flags = flagsWith({AppFlags.signInApple: false, AppFlags.signInGoogle: false});
+      state.attachFlags(flags);
+
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        expect(appleButton(), findsNothing);
+        expect(orEmail(), findsNothing);
+
+        await flags.setOverride(AppFlags.signInApple, true);
+        await tester.pump();
+        expect(appleButton(), findsOneWidget);
+        expect(orEmail(), findsOneWidget);
+
+        await flags.setOverride(AppFlags.signInApple, false);
+        await tester.pump();
+        expect(appleButton(), findsNothing);
         expect(orEmail(), findsNothing);
       });
     });

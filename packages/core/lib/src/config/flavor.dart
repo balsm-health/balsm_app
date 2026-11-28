@@ -52,7 +52,6 @@ class FlavorConfig {
     this.sentryDsn,
     this.posthogApiKey,
     this.posthogHost = kDefaultPosthogHost,
-    this.socialSignInEnabled = false,
     this.googleServerClientId = '',
     this.googleIosClientId = '',
   });
@@ -107,17 +106,6 @@ class FlavorConfig {
   /// The screen itself is reachable in every flavor (shake gesture) — in prod it
   /// renders read-only diagnostics with switching disabled.
   final bool serverSwitchingEnabled;
-
-  /// Whether Apple/Google sign-in is offered at all.
-  ///
-  /// Off by default. The full flow is implemented on both client and API, but
-  /// an Apple account's identifier is scoped to the developer team that owns
-  /// the app — transferring the app to another team changes it, and every user
-  /// signed in that way needs a migration through Apple to keep their account.
-  /// Until app ownership is settled, not accruing those users is cheaper than
-  /// migrating them. Flip `SOCIAL_SIGN_IN_ENABLED` to re-enable; see
-  /// `docs/social-sign-in-setup.md`.
-  final bool socialSignInEnabled;
 
   /// Google OAuth **web** client id, passed to `GoogleSignIn` as its
   /// `serverClientId`. Two reasons it must be set: Android returns a null
@@ -198,7 +186,6 @@ class FlavorConfig {
     required AppBrand brand,
     required Flavor flavor,
     List<ServerPreset>? servers,
-    bool? socialSignInEnabled,
     String? googleServerClientId,
     String? googleIosClientId,
   }) {
@@ -206,7 +193,6 @@ class FlavorConfig {
     const sentryDsn = String.fromEnvironment('SENTRY_DSN');
     const posthogApiKey = String.fromEnvironment('POSTHOG_API_KEY');
     const posthogHost = String.fromEnvironment('POSTHOG_HOST', defaultValue: kDefaultPosthogHost);
-    const envSocialSignInEnabled = bool.fromEnvironment('SOCIAL_SIGN_IN_ENABLED');
     const envGoogleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
     const envGoogleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
     final resolved = (servers != null && servers.isNotEmpty) ? servers : _parseServers(serversRaw);
@@ -222,7 +208,6 @@ class FlavorConfig {
       appName: '$base$envSuffix',
       appNameSuffix: envSuffix,
       serverSwitchingEnabled: flavor == Flavor.dev || flavor == Flavor.staging,
-      socialSignInEnabled: socialSignInEnabled ?? envSocialSignInEnabled,
       googleServerClientId: googleServerClientId ?? envGoogleServerClientId,
       googleIosClientId: googleIosClientId ?? envGoogleIosClientId,
     );

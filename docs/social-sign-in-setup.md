@@ -1,21 +1,27 @@
 # Sign in with Google / Apple — console setup
 
-> **Status: ENABLED.** `SOCIAL_SIGN_IN_ENABLED` is `true` in the app env and
-> the Apple entitlement is in `Runner.entitlements`. The API gate is
+> **Status: ENABLED, behind PostHog flags.** The app shows each button only
+> when its flag is on: `sign_in_apple` and `sign_in_google` (both fall back to
+> off, so a device that has never been online shows neither, and neither does a
+> patient who opted out of analytics). Create a boolean flag with each key in
+> PostHog and roll it out. Google also needs its client ids in the build env.
+> The Apple entitlement is in `Runner.entitlements`. The API gate is
 > `SocialSignIn:Enabled`. With it on, the API refuses to boot if
 > `Google:ClientId` or `Apple:ClientId` is missing.
 >
 > **Switching off** (e.g. to stop accruing users):
-> 1. `SOCIAL_SIGN_IN_ENABLED: false` in `app/env/shared.json`; the buttons hide
->    in builds made after the change.
+> 1. Turn the PostHog flag `sign_in_apple` and/or `sign_in_google` off; the
+>    button hides on the next flag refresh, with no release.
 > 2. Set the GitHub Actions variable `SOCIAL_SIGN_IN_ENABLED` to `false` (or
    `PROD_SOCIAL_SIGN_IN_ENABLED` for production only) and redeploy the API; it
    becomes `SocialSignIn__Enabled` in the container. This stops **new**
 >    accounts only: a `/auth/google` or `/auth/apple` sign-in from a subject
 >    that has no Balsm account yet returns 404 (the app says sign-in is
 >    unavailable and points to email). Users who already signed in with Apple
->    or Google keep signing in — for many it is their only way in, and builds
->    already installed still show the buttons. `/auth/apple/notifications`
+>    or Google can still sign in at the API, but only by a client that shows the button:
+>    with the PostHog flag off the app hides it for them too, and for many it
+>    is their only way in, so prefer step 2 alone to stop accruing users and
+>    keep the flags on. `/auth/apple/notifications`
 >    keeps working, so an Apple user who withdraws consent is still signed
 >    out. Leave `Google:ClientId` and `Apple:ClientId` set: without them the
 >    existing users are refused too (404) and Apple notifications return 404.

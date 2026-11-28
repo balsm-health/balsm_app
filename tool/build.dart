@@ -561,9 +561,6 @@ void _collect(Artifact artifact, String brand, String env, String appDir) {
   for (final e in defines.entries) {
     final v = e.value;
     if (v is! String || !v.contains('REPLACE_ME')) continue;
-    // Placeholder sign-in ids only matter when the buttons are shown.
-    final social = e.key.startsWith('GOOGLE_') || e.key.startsWith('APPLE_');
-    if (social && defines['SOCIAL_SIGN_IN_ENABLED'] != true) continue;
     blockers.add('${e.key} is still the REPLACE_ME placeholder');
   }
 

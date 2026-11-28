@@ -4,19 +4,29 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  void init({bool enabled = true, String server = 'server-id', String ios = 'ios-id'}) {
+  void init({String server = 'server-id', String ios = 'ios-id'}) {
     FlavorConfig.init(
       brand: AppBrand.balsm,
       flavor: Flavor.dev,
       servers: const [ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5050')],
-      socialSignInEnabled: enabled,
       googleServerClientId: server,
       googleIosClientId: ios,
     );
   }
 
-  List<SocialProvider> available(TargetPlatform platform, {bool isWeb = false}) =>
-      availableSocialProviders(config: FlavorConfig.current, platform: platform, isWeb: isWeb);
+  List<SocialProvider> available(
+    TargetPlatform platform, {
+    bool isWeb = false,
+    bool apple = true,
+    bool google = true,
+  }) =>
+      availableSocialProviders(
+        config: FlavorConfig.current,
+        platform: platform,
+        isWeb: isWeb,
+        appleEnabled: apple,
+        googleEnabled: google,
+      );
 
   test('ios_withAllIds_returnsAppleThenGoogle', () {
     init();
@@ -43,9 +53,24 @@ void main() {
     expect(available(TargetPlatform.iOS, isWeb: true), isEmpty);
   });
 
-  test('flagOff_returnsEmpty', () {
-    init(enabled: false);
-    expect(available(TargetPlatform.iOS), isEmpty);
+  test('appleFlagOff_returnsGoogleOnly', () {
+    init();
+    expect(available(TargetPlatform.iOS, apple: false), [SocialProvider.google]);
+  });
+
+  test('googleFlagOff_returnsAppleOnly', () {
+    init();
+    expect(available(TargetPlatform.iOS, google: false), [SocialProvider.apple]);
+  });
+
+  test('bothFlagsOff_returnsEmpty', () {
+    init();
+    expect(available(TargetPlatform.iOS, apple: false, google: false), isEmpty);
+  });
+
+  test('android_appleFlagOn_stillNoApple', () {
+    init();
+    expect(available(TargetPlatform.android), [SocialProvider.google]);
   });
 
   test('android_withoutServerClientId_returnsEmpty', () {
