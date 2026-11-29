@@ -32,5 +32,19 @@
 	<string>NSApplication</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Balsm uses the camera to scan another person's Balsm QR code.</string>
+	<!-- Google sign-in redirect: same iOS OAuth client as iOS (same bundle id). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>health.balsm.google</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.930154763833-2a6ic3r2a58trtd4lmo9sa1ad56ri5uq</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

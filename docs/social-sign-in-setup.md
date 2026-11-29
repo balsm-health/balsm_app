@@ -40,6 +40,12 @@ console configuration that produces the identifiers both sides validate against.
 Every value below is a **public** OAuth identifier, not a secret — client ids
 are designed to be shipped inside apps. Nothing here belongs in a secret store.
 
+**Google Cloud project:** `wide-brook-511800-i4` (number 930154763833). The same clients serve Google Drive backup (`drive.appdata`, requested only when backup is turned on).
+
+**macOS:** Google sign-in also needs the Keychain Sharing entitlement (`keychain-access-groups` = `$(AppIdentifierPrefix)com.google.GIDSignIn`) and a macOS provisioning profile; until those exist keep `sign_in_google` off for macOS users.
+
+**Firebase:** not used. Do not add `GoogleService-Info.plist` or `google-services.json` to the app.
+
 **Scope:** Google on iOS, Android and macOS; Apple on iOS only. Provider
 availability lives in `social_providers.dart`, and the buttons are
 `social_sign_in_block.dart` (Welcome and email screens). The Apple button is
@@ -50,9 +56,9 @@ a Service ID whose token audience differs from the bundle id the API validates.
 
 | Setting | Lives in | Becomes |
 |---|---|---|
-| `GOOGLE_SERVER_CLIENT_ID` | `app/env/shared.json` | Google **Web** client id (`""` until set; Android and macOS hide Google while empty) |
-| `GOOGLE_IOS_CLIENT_ID` | `app/env/shared.json` | Google **iOS** client id (`""` until set; the iOS Google button stays hidden while empty) |
-| *(no entry today)* | `app/ios/Runner/Info.plist` | iOS **reversed** client id, added as a new URL type — see step 4 |
+| `GOOGLE_SERVER_CLIENT_ID` | `app/env/shared.json` (CI: `SHARED_ENV_JSON`) | Web client `930154763833-jib39dtt2orquk6gisfgtnmg32ib3qa9.apps.googleusercontent.com` |
+| `GOOGLE_IOS_CLIENT_ID` | `app/env/shared.json` (CI: `SHARED_ENV_JSON`) | iOS client `930154763833-2a6ic3r2a58trtd4lmo9sa1ad56ri5uq.apps.googleusercontent.com` |
+| URL type `com.googleusercontent.apps.930154763833-2a6ic3r2a58trtd4lmo9sa1ad56ri5uq` | `app/ios/Runner/Info.plist`, `app/macos/Runner/Info.plist` | added — must change if the iOS client is recreated |
 | `Google:ClientId` | API `appsettings.Development.json` / `.Local.json`; deployed: GitHub secret `GOOGLE_CLIENT_ID` (`PROD_GOOGLE_CLIENT_ID` overrides for production) | Google **Web** client id |
 | `Apple:ClientId` | API `appsettings.*.json`; deployed: GitHub secret `APPLE_CLIENT_ID` (`PROD_APPLE_CLIENT_ID`) | `app.balsm.health` |
 

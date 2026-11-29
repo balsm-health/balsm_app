@@ -128,13 +128,17 @@
 				<string>balsm</string>
 			</array>
 		</dict>
-		<!--
-			No Google sign-in redirect scheme here yet. The Google URL type is added
-			with the real REVERSED_CLIENT_ID once GOOGLE_IOS_CLIENT_ID is filled in;
-			until then the iOS Google button stays hidden (social_providers.dart).
-			Never add a placeholder scheme: App Store Connect rejects an underscore
-			in a URL scheme (error 90158). docs/social-sign-in-setup.md has the block.
-		-->
-	</array>
+		<!-- Google sign-in (and Drive backup) redirect: the iOS OAuth client's
+		     REVERSED_CLIENT_ID. Must match GOOGLE_IOS_CLIENT_ID. -->
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>health.balsm.google</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.930154763833-2a6ic3r2a58trtd4lmo9sa1ad56ri5uq</string>
+			</array>
+		</dict>	</array>
 </dict>
 </plist>
