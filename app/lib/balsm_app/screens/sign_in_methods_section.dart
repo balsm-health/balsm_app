@@ -123,7 +123,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.strings.common.cancel)),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(p.pv_signin_disconnect, style: const TextStyle(color: AppColors.danger)),
+            child: Text(s.strings.profile.conn_remove, style: const TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -176,8 +176,8 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
 
   String _name(PatientAppState s, SignInMethodProvider p) => switch (p) {
         SignInMethodProvider.email => s.strings.privacy.pv_signin_email,
-        SignInMethodProvider.apple => s.strings.privacy.pv_signin_apple,
-        SignInMethodProvider.google => s.strings.privacy.pv_signin_google,
+        SignInMethodProvider.apple => s.strings.profile.conn_apple,
+        SignInMethodProvider.google => s.strings.profile.conn_google,
       };
 
   @override
@@ -227,9 +227,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
         child: Center(child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))),
       );
     } else {
-      final email = _find(SignInMethodProvider.email);
       final rows = <SignInMethodProvider>[
-        if (email != null) SignInMethodProvider.email,
         if (offered.contains(SocialProvider.apple) || connectedSocial.contains(SignInMethodProvider.apple))
           SignInMethodProvider.apple,
         if (offered.contains(SocialProvider.google) || connectedSocial.contains(SignInMethodProvider.google))
@@ -246,9 +244,17 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         widget.title,
-        PCard(
-          padding: EdgeInsets.zero,
-          child: ClipRRect(borderRadius: BorderRadius.circular(AppRadii.lg), child: body),
+        // home.jsx "Connected accounts" card.
+        Container(
+          margin: const EdgeInsetsDirectional.only(bottom: 4),
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.sm,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: body,
         ),
         if (_error case final error?)
           Padding(
@@ -262,6 +268,8 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
     );
   }
 
+  /// One home.jsx connected-account row: brand tile, name, a mint
+  /// "Connected" line when linked, and Connect (soft) / Remove (secondary).
   Widget _row(
     PatientAppState s,
     SignInMethodProvider provider, {
@@ -269,74 +277,67 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
     required bool last,
   }) {
     final p = s.strings.privacy;
+    final apple = provider == SignInMethodProvider.apple;
     final method = _find(provider);
     final connected = method != null;
-    final busy = _busy == provider;
     final inert = _busy != null;
-    final icon = switch (provider) {
-      SignInMethodProvider.email => const Icon(LucideIcons.mail, size: 18, color: AppColors.textSecondary),
-      SignInMethodProvider.apple => const Icon(LucideIcons.apple, size: 18, color: AppColors.textPrimary),
-      SignInMethodProvider.google => SvgPicture.string(kGoogleGSvg, width: 18, height: 18),
-    };
-    final String detail;
-    if (!connected) {
-      detail = p.pv_signin_not_connected;
-    } else if (!method.canDisconnect && provider != SignInMethodProvider.email) {
-      detail = p.pv_signin_last;
-    } else {
-      detail = method.email ?? p.pv_signin_connected;
-    }
+    final name = _name(s, provider);
+    final canConnect = offered.contains(apple ? SocialProvider.apple : SocialProvider.google);
 
     Widget? action;
-    if (provider != SignInMethodProvider.email) {
-      final canConnect = offered.contains(
-        provider == SignInMethodProvider.apple ? SocialProvider.apple : SocialProvider.google,
+    if (_busy == provider) {
+      action = Semantics(
+        label: p.pv_signin_busy(name),
+        liveRegion: true,
+        child: const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
       );
-      if (!connected && canConnect) {
-        action = _labelled(
-          p.pv_signin_connect_a11y(_name(s, provider)),
-          inert ? null : () => unawaited(_connect(s, provider)),
-          PButton(
-            p.pv_signin_connect,
-            size: BtnSize.sm,
-            variant: BtnVariant.secondary,
-            ar: s.rtl,
-            onTap: inert ? null : () => unawaited(_connect(s, provider)),
-          ),
-        );
-      } else if (connected && method.canDisconnect) {
-        action = _labelled(
-          p.pv_signin_disconnect_a11y(_name(s, provider)),
-          inert ? null : () => unawaited(_disconnect(s, provider)),
-          PButton(
-            p.pv_signin_disconnect,
-            size: BtnSize.sm,
-            variant: BtnVariant.ghost,
-            ar: s.rtl,
-            onTap: inert ? null : () => unawaited(_disconnect(s, provider)),
-          ),
-        );
-      }
-      if (busy) {
-        action = Semantics(
-          label: p.pv_signin_busy(_name(s, provider)),
-          liveRegion: true,
-          child: const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-        );
-      }
+    } else if (!connected && canConnect) {
+      final onTap = inert ? null : () => unawaited(_connect(s, provider));
+      action = _labelled(
+        p.pv_signin_connect_a11y(name),
+        onTap,
+        PButton(
+          s.strings.profile.conn_connect,
+          variant: BtnVariant.soft,
+          size: BtnSize.sm,
+          accent: s.accent,
+          ar: s.rtl,
+          onTap: onTap,
+        ),
+      );
+    } else if (connected && method.canDisconnect) {
+      final onTap = inert ? null : () => unawaited(_disconnect(s, provider));
+      action = _labelled(
+        p.pv_signin_disconnect_a11y(name),
+        onTap,
+        PButton(
+          s.strings.profile.conn_remove,
+          variant: BtnVariant.secondary,
+          size: BtnSize.sm,
+          accent: s.accent,
+          ar: s.rtl,
+          onTap: onTap,
+        ),
+      );
     }
 
     return Container(
-      decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100))),
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100))),
       child: Row(
         children: [
           Container(
             width: 38,
             height: 38,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.md)),
-            child: icon,
+            decoration: BoxDecoration(
+              color: apple ? AppColors.nearBlack : AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              border: apple ? null : Border.all(color: AppColors.ink100),
+            ),
+            child: apple
+                ? const Icon(Icons.apple, size: 20, color: AppColors.white)
+                : SvgPicture.string(kGoogleGSvg, width: 18, height: 18),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -346,26 +347,33 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _name(s, provider),
+                    name,
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    detail,
-                    // An address reads left to right in Arabic too.
-                    textDirection:
-                        connected && method.email != null && detail == method.email ? TextDirection.ltr : null,
-                    style: Typo.meta(ar: s.rtl),
-                  ),
+                  if (connected) ...[
+                    const SizedBox(height: 2),
+                    if (method.canDisconnect)
+                      Row(
+                        children: [
+                          const Icon(LucideIcons.checkCircle, size: 12, color: AppColors.hueMint600),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              s.strings.profile.conn_primary,
+                              style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.hueMint600),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      // The account's only way in: no Remove, only why.
+                      Text(p.pv_signin_last, style: Typo.meta(ar: s.rtl)),
+                  ],
                 ],
               ),
             ),
           ),
-          if (action != null) ...[
-            const SizedBox(width: 10),
-            // PButton carries its own button semantics; the row's name precedes it.
-            action,
-          ],
+          if (action != null) ...[const SizedBox(width: 10), action],
         ],
       ),
     );

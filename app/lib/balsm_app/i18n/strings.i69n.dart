@@ -2639,14 +2639,7 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
       "Masked recordings of sign-in screens only — never your health screens";
   String get pv_research => "Research contributions";
   String get pv_research_h => "De-identified data for medical studies";
-  String get pv_signin => "Sign-in methods";
   String get pv_signin_email => "Email";
-  String get pv_signin_apple => "Apple";
-  String get pv_signin_google => "Google";
-  String get pv_signin_connected => "Connected";
-  String get pv_signin_not_connected => "Not connected";
-  String get pv_signin_connect => "Connect";
-  String get pv_signin_disconnect => "Disconnect";
   String pv_signin_disconnect_title(String provider) => "Disconnect $provider?";
   String pv_signin_disconnect_body(String provider) =>
       "You won't be able to sign in with $provider anymore. You can connect it again later.";
@@ -2722,22 +2715,8 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_research;
       case 'pv_research_h':
         return pv_research_h;
-      case 'pv_signin':
-        return pv_signin;
       case 'pv_signin_email':
         return pv_signin_email;
-      case 'pv_signin_apple':
-        return pv_signin_apple;
-      case 'pv_signin_google':
-        return pv_signin_google;
-      case 'pv_signin_connected':
-        return pv_signin_connected;
-      case 'pv_signin_not_connected':
-        return pv_signin_not_connected;
-      case 'pv_signin_connect':
-        return pv_signin_connect;
-      case 'pv_signin_disconnect':
-        return pv_signin_disconnect;
       case 'pv_signin_disconnect_title':
         return pv_signin_disconnect_title;
       case 'pv_signin_disconnect_body':
@@ -2870,6 +2849,8 @@ class ProfileStrings implements i69n.I69nMessageBundle {
   String get conn_accounts => "Connected accounts";
   String get conn_apple => "Apple ID";
   String get conn_google => "Google account";
+  String get conn_primary => "Connected";
+  String get conn_remove => "Remove";
   String get conn_connect => "Connect";
   String get p_cond => "Medical profile";
   String get p_care => "Care team";
@@ -2989,6 +2970,10 @@ class ProfileStrings implements i69n.I69nMessageBundle {
         return conn_apple;
       case 'conn_google':
         return conn_google;
+      case 'conn_primary':
+        return conn_primary;
+      case 'conn_remove':
+        return conn_remove;
       case 'conn_connect':
         return conn_connect;
       case 'p_cond':

@@ -14,7 +14,6 @@ import '../shell.dart';
 import '../storage_target.dart';
 import '../widgets/data_loc_pill.dart';
 import 'family/family_kit.dart' show BloodTypeGrid;
-import 'sign_in_methods_section.dart';
 
 /// Profile sub-screens ported from `home.jsx`: Medical profile, Care team,
 /// Privacy & data, Emergency numbers. Each opens as a pushed full-screen route
@@ -921,7 +920,6 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
             last: true,
           ),
         ]),
-        SignInMethodsSection(title: _SectionHead(LucideIcons.keyRound, s.strings.privacy.pv_signin, s: s)),
         _SectionHead(LucideIcons.database, s.strings.privacy.pv_yourdata, s: s),
         _ListCard([
           _action(LucideIcons.download, s.strings.privacy.pv_export, s.strings.privacy.pv_export_h),

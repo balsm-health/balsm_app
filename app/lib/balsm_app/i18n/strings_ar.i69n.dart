@@ -2809,14 +2809,7 @@ class PrivacyStrings_ar extends PrivacyStrings {
       "تسجيلات مُخفاة لشاشات تسجيل الدخول فقط — وليس شاشاتك الصحية أبدًا";
   String get pv_research => "المساهمة في الأبحاث";
   String get pv_research_h => "بيانات مجهولة للأبحاث الطبية";
-  String get pv_signin => "طرق تسجيل الدخول";
   String get pv_signin_email => "البريد الإلكتروني";
-  String get pv_signin_apple => "Apple";
-  String get pv_signin_google => "Google";
-  String get pv_signin_connected => "متصل";
-  String get pv_signin_not_connected => "غير متصل";
-  String get pv_signin_connect => "ربط";
-  String get pv_signin_disconnect => "فصل";
   String pv_signin_disconnect_title(String provider) => "فصل $provider؟";
   String pv_signin_disconnect_body(String provider) =>
       "لن تتمكن من تسجيل الدخول باستخدام $provider بعد الآن. يمكنك ربطه مرة أخرى لاحقًا.";
@@ -2893,22 +2886,8 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_research;
       case 'pv_research_h':
         return pv_research_h;
-      case 'pv_signin':
-        return pv_signin;
       case 'pv_signin_email':
         return pv_signin_email;
-      case 'pv_signin_apple':
-        return pv_signin_apple;
-      case 'pv_signin_google':
-        return pv_signin_google;
-      case 'pv_signin_connected':
-        return pv_signin_connected;
-      case 'pv_signin_not_connected':
-        return pv_signin_not_connected;
-      case 'pv_signin_connect':
-        return pv_signin_connect;
-      case 'pv_signin_disconnect':
-        return pv_signin_disconnect;
       case 'pv_signin_disconnect_title':
         return pv_signin_disconnect_title;
       case 'pv_signin_disconnect_body':
@@ -3046,6 +3025,8 @@ class ProfileStrings_ar extends ProfileStrings {
   String get conn_accounts => "الحسابات المرتبطة";
   String get conn_apple => "Apple ID";
   String get conn_google => "حساب Google";
+  String get conn_primary => "متصل";
+  String get conn_remove => "إزالة";
   String get conn_connect => "ربط";
   String get p_cond => "الملف الطبي";
   String get p_care => "فريق الرعاية";
@@ -3167,6 +3148,10 @@ class ProfileStrings_ar extends ProfileStrings {
         return conn_apple;
       case 'conn_google':
         return conn_google;
+      case 'conn_primary':
+        return conn_primary;
+      case 'conn_remove':
+        return conn_remove;
       case 'conn_connect':
         return conn_connect;
       case 'p_cond':

@@ -92,16 +92,16 @@ void main() {
   testWidgets('iOS shows Email, Apple and Google rows; Android has no Apple', (tester) async {
     await onPlatform(TargetPlatform.iOS, () async {
       await pump(tester);
-      expect(find.text('Email'), findsOneWidget);
-      expect(find.text('layla@example.com'), findsOneWidget);
-      expect(find.text('Apple'), findsOneWidget);
-      expect(find.text('Google'), findsOneWidget);
+      // home.jsx Connected accounts: Apple and Google only, no email row.
+      expect(find.text('Email'), findsNothing);
+      expect(find.text('Apple ID'), findsOneWidget);
+      expect(find.text('Google account'), findsOneWidget);
       expect(find.text('Connect'), findsNWidgets(2));
     });
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester);
-      expect(find.text('Apple'), findsNothing);
-      expect(find.text('Google'), findsOneWidget);
+      expect(find.text('Apple ID'), findsNothing);
+      expect(find.text('Google account'), findsOneWidget);
     });
   });
 
@@ -124,8 +124,8 @@ void main() {
 
       expect(google.calls, 1);
       verify(() => useCase.connectGoogle(idToken: 'g-token')).called(1);
-      expect(find.text('layla@gmail.com'), findsOneWidget);
-      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('Remove'), findsOneWidget);
     });
   });
 
@@ -138,7 +138,7 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => useCase.connectApple(idToken: 'a-token', authorizationCode: 'a-code', nonce: 'raw-n')).called(1);
-      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Remove'), findsOneWidget);
     });
   });
 
@@ -163,7 +163,7 @@ void main() {
       await tester.pumpAndSettle();
 
       verifyNever(() => useCase.connectGoogle(idToken: any(named: 'idToken')));
-      expect(find.byType(Text), findsNWidgets(6)); // title + 2 rows × (name, detail) + Connect
+      expect(find.byType(Text), findsNWidgets(3)); // title + Google account + Connect
     });
   });
 
@@ -180,7 +180,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       pending.complete(_ok([_email, _google]));
       await tester.pumpAndSettle();
-      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Remove'), findsOneWidget);
     });
   });
 
@@ -190,16 +190,16 @@ void main() {
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester);
 
-      await tester.tap(find.text('Disconnect'));
+      await tester.tap(find.text('Remove'));
       await tester.pumpAndSettle();
-      expect(find.text('Disconnect Google?'), findsOneWidget);
+      expect(find.text('Disconnect Google account?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       verifyNever(() => useCase.disconnect(any()));
 
-      await tester.tap(find.text('Disconnect'));
+      await tester.tap(find.text('Remove'));
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Disconnect')));
+      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Remove')));
       await tester.pumpAndSettle();
 
       verify(() => useCase.disconnect(SignInMethodProvider.google)).called(1);
@@ -212,7 +212,7 @@ void main() {
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester);
 
-      expect(find.text('Disconnect'), findsNothing);
+      expect(find.text('Remove'), findsNothing);
       expect(find.textContaining('only way to sign in'), findsOneWidget);
     });
   });
@@ -223,9 +223,9 @@ void main() {
     when(() => useCase.disconnect(any())).thenAnswer((_) async => AppResult.failure(const ConflictFailure(msg)));
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester);
-      await tester.tap(find.text('Disconnect'));
+      await tester.tap(find.text('Remove'));
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Disconnect')));
+      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Remove')));
       await tester.pumpAndSettle();
 
       expect(find.text(msg), findsOneWidget);
@@ -272,10 +272,10 @@ void main() {
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester);
 
-      expect(find.text('Apple'), findsOneWidget);
-      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Apple ID'), findsOneWidget);
+      expect(find.text('Remove'), findsOneWidget);
       expect(find.text('Connect'), findsNothing);
-      expect(find.text('Google'), findsNothing);
+      expect(find.text('Google account'), findsNothing);
     });
   });
 
@@ -294,14 +294,14 @@ void main() {
     when(() => useCase.connectGoogle(idToken: any(named: 'idToken'))).thenAnswer((_) => pending.future);
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester, google: _StubCredentials(_googleTokens));
-      expect(find.bySemanticsLabel('Connect Google'), findsOneWidget);
+      expect(find.bySemanticsLabel('Connect Google account'), findsOneWidget);
 
       await tester.tap(find.text('Connect'));
       await tester.pump();
-      expect(find.bySemanticsLabel(RegExp('Updating Google')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Updating Google account')), findsOneWidget);
       pending.complete(_ok([_email, _google]));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Disconnect Google'), findsOneWidget);
+      expect(find.bySemanticsLabel('Disconnect Google account'), findsOneWidget);
     });
     handle.dispose();
   });
