@@ -95,13 +95,30 @@ scheme is rejected by App Store Connect (error 90158).
    cd app/android && ./gradlew signingReport
    ```
 
-   Register **each** of these on the Android OAuth client:
-   - the **debug** keystore SHA-1 (local development builds),
-   - the **upload** key SHA-1 (Play internal testing),
-   - the **Google Play app signing** SHA-1, from Play Console → *Release →
-     Setup → App signing*. This one is easy to miss: when Play re-signs your
-     build, the installed app carries Play's signature, not your upload key's,
-     and sign-in fails in production while working in internal testing.
+   An Android client holds one SHA-1, so there are three clients, all for
+   package `app.balsm.health`:
+   - **Play** — the **Google Play app signing** SHA-1, from Play Console →
+     *Test and release → Setup → App signing* → *App signing key
+     certificate*. Every Play install carries Play's signature, not your
+     upload key's: without this client sign-in fails for all real users.
+   - **Upload** — `AC:EF:89:02:47:07:37:37:5D:80:8B:87:A1:A0:46:FA:F5:FB:53:6E`
+     (the upload keystore): direct-install release APKs, AppGallery.
+   - **Debug** — `69:53:27:33:60:FC:6B:51:AA:AF:51:D6:16:6A:B6:E2:8E:B9:8D:4C`,
+     the team's **shared debug keystore**.
+
+   **Shared debug keystore.** All developers sign debug builds with one
+   keystore so one debug client covers everyone. It is kept privately (the
+   team's `Safe/Android/debug.keystore`), **never in this repo** — the repo is
+   public, and a public debug key would let anyone build an app Google accepts
+   as Balsm's debug client. To use it:
+
+   ```bash
+   mv ~/.android/debug.keystore ~/.android/debug.keystore.own   # keep yours
+   cp <Safe>/Android/debug.keystore ~/.android/debug.keystore
+   ```
+
+   Store and key password are Android's default (`android`, alias
+   `androiddebugkey`). Valid until 2056.
 
 4. **iOS reversed client id.** The iOS client id `123-abc.apps.googleusercontent.com`
    reverses to `com.googleusercontent.apps.123-abc`. Add it as a second
@@ -121,7 +138,7 @@ scheme is rejected by App Store Connect (error 90158).
    `_` is not allowed in a URL scheme). Google's console
    shows it directly; a downloaded `GoogleService-Info.plist` has it as
    `REVERSED_CLIENT_ID`. The app does not need that plist file — the client ids
-   come from `shared.json`.
+   come from the tracked `app/env/<brand>/*.json` files.
 
 ## 2. Apple Developer portal
 
