@@ -45,6 +45,15 @@ class _RecordingLogger implements AnalyticsLogger {
 /// analytics switch. It is the one toggle on that screen that is wired to
 /// anything, so it gets its own test.
 void main() {
+  // The screen's Sign-in methods section reads the flavor's client ids.
+  setUpAll(
+    () => FlavorConfig.init(
+      brand: AppBrand.balsm,
+      flavor: Flavor.dev,
+      servers: const [ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5050')],
+    ),
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
   late ReplayConsent replay;
 

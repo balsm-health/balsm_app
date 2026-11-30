@@ -218,3 +218,21 @@ class ResetPasswordRequest {
   final String newPassword;
   Map<String, dynamic> toJson() => {'email': email, 'code': code, 'new_password': newPassword};
 }
+
+/// POST /account/identities/google — connect Google to the signed-in user.
+class LinkGoogleIdentityRequest {
+  const LinkGoogleIdentityRequest({required this.idToken});
+  final String idToken;
+  Map<String, dynamic> toJson() => {'id_token': idToken};
+}
+
+/// POST /account/identities/apple — connect Apple to the signed-in user.
+/// [nonce] is the RAW nonce; the server compares its SHA-256 hex with the
+/// token's `nonce` claim.
+class LinkAppleIdentityRequest {
+  const LinkAppleIdentityRequest({required this.idToken, required this.authorizationCode, required this.nonce});
+  final String idToken;
+  final String authorizationCode;
+  final String nonce;
+  Map<String, dynamic> toJson() => {'id_token': idToken, 'authorization_code': authorizationCode, 'nonce': nonce};
+}

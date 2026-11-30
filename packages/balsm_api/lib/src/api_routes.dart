@@ -34,6 +34,12 @@ class ApiRoutes {
   static const account_language = '$_account/language';
   static const account_country = '$_account/country';
   static const account_profile = '$_account/profile';
+  // Sign-in methods (server module: Auth). GET lists, POST {provider} links,
+  // DELETE {provider} unlinks.
+  static const account_identities = '$_account/identities';
+  static const account_identities_google = '$account_identities/google';
+  static const account_identities_apple = '$account_identities/apple';
+  static String accountIdentity(String provider) => '$account_identities/$provider';
 
   // ── Emergency QR ──────────────────────────────────────────────────────────
   static const _emergency_qr = '/emergency-qr';

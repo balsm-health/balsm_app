@@ -12,24 +12,34 @@ class Messages implements i69n.I69nMessageBundle {
   EmailMessages get email => EmailMessages(this);
   OtpMessages get otp => OtpMessages(this);
   SocialMessages get social => SocialMessages(this);
+  IdentityMessages get identity => IdentityMessages(this);
   LockoutMessages get lockout => LockoutMessages(this);
-  String errorLockedFor(int seconds) => "Account temporarily locked. Try again in $seconds seconds.";
-  String get errorInvalidRequest => "The request was invalid. Please check your input.";
-  String get errorUnauthorized => "Authentication required. Please sign in again.";
+  String errorLockedFor(int seconds) =>
+      "Account temporarily locked. Try again in $seconds seconds.";
+  String get errorInvalidRequest =>
+      "The request was invalid. Please check your input.";
+  String get errorUnauthorized =>
+      "Authentication required. Please sign in again.";
   String get errorForbidden => "Access denied.";
   String get errorNotFound => "The requested resource was not found.";
-  String get errorConflict => "A conflict occurred. This account may already exist.";
+  String get errorConflict =>
+      "A conflict occurred. This account may already exist.";
   String get errorValidation => "Validation failed. Please check your input.";
-  String get errorLocked => "Account temporarily locked. Please try again later.";
-  String get errorRateLimited => "Too many requests. Please wait before trying again.";
+  String get errorLocked =>
+      "Account temporarily locked. Please try again later.";
+  String get errorRateLimited =>
+      "Too many requests. Please wait before trying again.";
   String get errorServer => "A server error occurred. Please try again later.";
-  String get errorOtpExpired => "The verification code has expired. Please request a new one.";
+  String get errorOtpExpired =>
+      "The verification code has expired. Please request a new one.";
   String get errorOtpInvalid => "Incorrect verification code.";
-  String get errorUnexpected => "An unexpected error occurred. Please try again.";
+  String get errorUnexpected =>
+      "An unexpected error occurred. Please try again.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'country':
@@ -40,6 +50,8 @@ class Messages implements i69n.I69nMessageBundle {
         return otp;
       case 'social':
         return social;
+      case 'identity':
+        return identity;
       case 'lockout':
         return lockout;
       case 'errorLockedFor':
@@ -82,7 +94,8 @@ class CountryMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -103,7 +116,8 @@ class EmailMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -125,7 +139,8 @@ class OtpMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -147,7 +162,8 @@ class ErrorOtpMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'invalid':
@@ -162,14 +178,16 @@ class SocialMessages implements i69n.I69nMessageBundle {
   final Messages _parent;
   const SocialMessages(this._parent);
   String get title => "Continue with";
-  String get subtitle => "Use your Google or Apple account to sign in securely.";
+  String get subtitle =>
+      "Use your Google or Apple account to sign in securely.";
   String get google => "Continue with Google";
   String get apple => "Continue with Apple";
   ErrorSocialMessages get error => ErrorSocialMessages(this);
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -192,13 +210,16 @@ class ErrorSocialMessages implements i69n.I69nMessageBundle {
   final SocialMessages _parent;
   const ErrorSocialMessages(this._parent);
   String get google => "Google sign-in failed. Please try again.";
-  String get googleToken => "Could not get a Google sign-in token. Please try again.";
+  String get googleToken =>
+      "Could not get a Google sign-in token. Please try again.";
   String get apple => "Apple sign-in failed. Please try again.";
-  String get appleToken => "Could not get an Apple sign-in token. Please try again.";
+  String get appleToken =>
+      "Could not get an Apple sign-in token. Please try again.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'google':
@@ -215,11 +236,43 @@ class ErrorSocialMessages implements i69n.I69nMessageBundle {
   }
 }
 
+class IdentityMessages implements i69n.I69nMessageBundle {
+  final Messages _parent;
+  const IdentityMessages(this._parent);
+  String get inUse =>
+      "This account is already used by another Balsm account. Sign in with it there, or use a different one.";
+  String get alreadyLinked =>
+      "A different account from this provider is already connected. Disconnect it first.";
+  String get lastMethod =>
+      "You can't disconnect your only way to sign in. Connect another method first.";
+  String get unavailable => "This sign-in method isn't available right now.";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'inUse':
+        return inUse;
+      case 'alreadyLinked':
+        return alreadyLinked;
+      case 'lastMethod':
+        return lastMethod;
+      case 'unavailable':
+        return unavailable;
+      default:
+        throw Exception('Message $key doesn\'t exist in $this');
+    }
+  }
+}
+
 class LockoutMessages implements i69n.I69nMessageBundle {
   final Messages _parent;
   const LockoutMessages(this._parent);
   String get title => "Too many attempts";
-  String get body => "Your account is temporarily locked. Please try again later.";
+  String get body =>
+      "Your account is temporarily locked. Please try again later.";
   String get retry => "Try again";
   String get needHelp => "Need help?";
   String contactSupport(String email) => "Email $email";
@@ -227,7 +280,8 @@ class LockoutMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':

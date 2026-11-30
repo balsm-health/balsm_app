@@ -47,4 +47,21 @@ abstract class AuthApi {
   /// POST /auth/password/reset — reset with the emailed OTP code as the reset
   /// token (send it first via [requestOtp]).
   Future<void> resetPassword(ResetPasswordRequest request, {CancelToken? cancelToken});
+
+  /// GET /account/identities — the signed-in user's sign-in methods.
+  Future<AccountIdentitiesResponse> getIdentities({CancelToken? cancelToken});
+
+  /// POST /account/identities/google — connect Google to the signed-in user.
+  /// 409 codes: 'IdentityInUse' (another account owns it),
+  /// 'ProviderAlreadyLinked' (a different Google account is connected).
+  Future<AccountIdentitiesResponse> linkGoogle(LinkGoogleIdentityRequest request, {CancelToken? cancelToken});
+
+  /// POST /account/identities/apple — connect Apple; same 409 codes as
+  /// [linkGoogle].
+  Future<AccountIdentitiesResponse> linkApple(LinkAppleIdentityRequest request, {CancelToken? cancelToken});
+
+  /// DELETE /account/identities/{provider} (`apple` | `google`). 409
+  /// 'LastSignInMethod' when it is the account's only way in; 404 when not
+  /// linked.
+  Future<AccountIdentitiesResponse> unlinkIdentity(String provider, {CancelToken? cancelToken});
 }

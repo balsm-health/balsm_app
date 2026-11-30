@@ -238,6 +238,35 @@ class BalsmAuthAdapter {
         ),
       );
 
+  /// GET /account/identities
+  Future<List<AccountIdentity>> getIdentities({CancelToken? cancelToken}) =>
+      _guard(() async => (await _api.getIdentities(cancelToken: cancelToken)).identities);
+
+  /// POST /account/identities/google
+  Future<List<AccountIdentity>> linkGoogle(String idToken, {CancelToken? cancelToken}) => _guard(
+        () async =>
+            (await _api.linkGoogle(LinkGoogleIdentityRequest(idToken: idToken), cancelToken: cancelToken)).identities,
+      );
+
+  /// POST /account/identities/apple — [nonce] is the raw nonce.
+  Future<List<AccountIdentity>> linkApple(
+    String idToken,
+    String authorizationCode,
+    String nonce, {
+    CancelToken? cancelToken,
+  }) =>
+      _guard(
+        () async => (await _api.linkApple(
+          LinkAppleIdentityRequest(idToken: idToken, authorizationCode: authorizationCode, nonce: nonce),
+          cancelToken: cancelToken,
+        ))
+            .identities,
+      );
+
+  /// DELETE /account/identities/{provider}
+  Future<List<AccountIdentity>> unlinkIdentity(String provider, {CancelToken? cancelToken}) =>
+      _guard(() async => (await _api.unlinkIdentity(provider, cancelToken: cancelToken)).identities);
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   Future<T> _guard<T>(Future<T> Function() run) async {
@@ -288,6 +317,9 @@ class BalsmAuthAdapter {
       'server_error' => m.errorServer,
       'otp_expired' => m.errorOtpExpired,
       'otp_invalid' => m.errorOtpInvalid,
+      'IdentityInUse' => m.identity.inUse,
+      'ProviderAlreadyLinked' => m.identity.alreadyLinked,
+      'LastSignInMethod' => m.identity.lastMethod,
       _ => null,
     };
   }

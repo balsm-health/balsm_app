@@ -6,6 +6,7 @@ import '../../application/offline/offline_password_hasher.dart';
 import '../../application/ports/social_credentials_port.dart';
 import '../../application/use_cases/age_gate_use_case.dart';
 import '../../application/use_cases/recovery_claim_use_case.dart';
+import '../../application/use_cases/sign_in_methods_use_case.dart';
 import '../../application/use_cases/sign_in_use_case.dart';
 import '../../application/use_cases/sign_out_use_case.dart';
 import '../../application/use_cases/sign_up_use_case.dart';
@@ -66,6 +67,11 @@ final signInUseCaseProvider = Provider<SignInUseCase>((ref) {
     storage: ref.watch(secureStorageProvider),
     eventBus: ref.watch(eventBusProvider),
   );
+});
+
+/// Connect / disconnect Apple and Google in Account settings.
+final signInMethodsUseCaseProvider = Provider<SignInMethodsUseCase>((ref) {
+  return SignInMethodsUseCase(adapter: ref.watch(balsmAuthAdapterProvider));
 });
 
 final signOutUseCaseProvider = Provider<SignOutUseCase>((ref) {

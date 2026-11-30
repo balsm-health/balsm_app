@@ -45,3 +45,36 @@ class RefreshedTokensResponse {
   final String accessToken;
   final String refreshToken;
 }
+
+/// One sign-in method on the account (`provider` is `email`, `apple` or
+/// `google`). [email] may be null (Apple private relay withheld, etc.).
+class AccountIdentity {
+  const AccountIdentity({required this.provider, required this.canDisconnect, this.email, this.linkedAt});
+
+  factory AccountIdentity.fromJson(Map<String, dynamic> json) => AccountIdentity(
+        provider: json['provider'] as String,
+        email: json['email'] as String?,
+        linkedAt: DateTime.tryParse((json['linked_at'] as String?) ?? ''),
+        canDisconnect: (json['can_disconnect'] as bool?) ?? false,
+      );
+
+  final String provider;
+  final String? email;
+  final DateTime? linkedAt;
+  final bool canDisconnect;
+}
+
+/// GET/POST/DELETE /account/identities* — the account's sign-in methods after
+/// the call (the inner `data` map: `{identities: [...]}`).
+class AccountIdentitiesResponse {
+  const AccountIdentitiesResponse({required this.identities});
+
+  factory AccountIdentitiesResponse.fromJson(Map<String, dynamic> json) => AccountIdentitiesResponse(
+        identities: [
+          for (final e in (json['identities'] as List<dynamic>? ?? const []))
+            AccountIdentity.fromJson(e as Map<String, dynamic>),
+        ],
+      );
+
+  final List<AccountIdentity> identities;
+}

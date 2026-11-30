@@ -28,6 +28,12 @@
       "appleToken": "Could not get an Apple sign-in token. Please try again."
     }
   },
+  "identity": {
+    "inUse": "This account is already used by another Balsm account. Sign in with it there, or use a different one.",
+    "alreadyLinked": "A different account from this provider is already connected. Disconnect it first.",
+    "lastMethod": "You can't disconnect your only way to sign in. Connect another method first.",
+    "unavailable": "This sign-in method isn't available right now."
+  },
   "lockout": {
     "title": "Too many attempts",
     "body": "Your account is temporarily locked. Please try again later.",

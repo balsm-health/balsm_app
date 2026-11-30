@@ -92,6 +92,40 @@ class FakeAuthApi implements AuthApi {
 
   @override
   Future<void> resetPassword(ResetPasswordRequest request, {CancelToken? cancelToken}) async {}
+
+  /// The account's sign-in methods; starts with the email identity only.
+  final List<AccountIdentity> identities = [
+    const AccountIdentity(provider: 'email', email: 'test@example.com', canDisconnect: false),
+  ];
+
+  AccountIdentitiesResponse _identities() => AccountIdentitiesResponse(identities: List.of(identities));
+
+  void _link(String provider) {
+    identities
+      ..removeWhere((i) => i.provider == provider)
+      ..add(AccountIdentity(provider: provider, canDisconnect: true));
+  }
+
+  @override
+  Future<AccountIdentitiesResponse> getIdentities({CancelToken? cancelToken}) async => _identities();
+
+  @override
+  Future<AccountIdentitiesResponse> linkGoogle(LinkGoogleIdentityRequest request, {CancelToken? cancelToken}) async {
+    _link('google');
+    return _identities();
+  }
+
+  @override
+  Future<AccountIdentitiesResponse> linkApple(LinkAppleIdentityRequest request, {CancelToken? cancelToken}) async {
+    _link('apple');
+    return _identities();
+  }
+
+  @override
+  Future<AccountIdentitiesResponse> unlinkIdentity(String provider, {CancelToken? cancelToken}) async {
+    identities.removeWhere((i) => i.provider == provider);
+    return _identities();
+  }
 }
 
 /// In-memory [AccountApi] over a single mutable fixture account. Writes are
