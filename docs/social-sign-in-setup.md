@@ -56,8 +56,8 @@ a Service ID whose token audience differs from the bundle id the API validates.
 
 | Setting | Lives in | Becomes |
 |---|---|---|
-| `GOOGLE_SERVER_CLIENT_ID` | `app/env/shared.json` (CI: `SHARED_ENV_JSON`) | Web client `398864750921-cbpq873b9r1pp6gkvc46joalrt7n61uo.apps.googleusercontent.com` |
-| `GOOGLE_IOS_CLIENT_ID` | `app/env/shared.json` (CI: `SHARED_ENV_JSON`) | iOS client `398864750921-nbusmk3hu7p1ampa9a3td01p2m4e92jo.apps.googleusercontent.com` |
+| `GOOGLE_SERVER_CLIENT_ID` | `app/env/balsm/{dev,staging,prod}.json` (tracked; Balsm Pro: `app/env/balsm_pro/*.json`) | Web client `398864750921-cbpq873b9r1pp6gkvc46joalrt7n61uo.apps.googleusercontent.com` |
+| `GOOGLE_IOS_CLIENT_ID` | `app/env/balsm/{dev,staging,prod}.json` (tracked; Balsm Pro: `app/env/balsm_pro/*.json`) | iOS client `398864750921-nbusmk3hu7p1ampa9a3td01p2m4e92jo.apps.googleusercontent.com` |
 | URL type `com.googleusercontent.apps.398864750921-nbusmk3hu7p1ampa9a3td01p2m4e92jo` | `app/ios/Runner/Info.plist`, `app/macos/Runner/Info.plist` | added — must change if the iOS client is recreated |
 | `Google:ClientId` | API `appsettings.Development.json` / `.Local.json`; deployed: GitHub secret `GOOGLE_CLIENT_ID` (`PROD_GOOGLE_CLIENT_ID` overrides for production) | Google **Web** client id |
 | `Apple:ClientId` | API `appsettings.*.json`; deployed: GitHub secret `APPLE_CLIENT_ID` (`PROD_APPLE_CLIENT_ID`) | `app.balsm.health` |
