@@ -61,6 +61,15 @@ abstract final class AppFlags {
   /// requests, and share a sealed emergency card per link. Off by default — it
   /// sends data to the server. Only takes effect with [motherChild] on too:
   /// its screens are the Mother & Child ones ([familyLinkOn]).
+  /// Dev builds only: "Delete now (dev)" on the deletion confirm screen erases
+  /// the account at once (the server must also allow it). Never shown in
+  /// staging or prod builds, whatever this flag says.
+  static const accountDeleteNow = FeatureFlag(
+    'account_delete_now',
+    fallback: false,
+    label: 'Delete account now (dev)',
+  );
+
   static const familyLink = FeatureFlag(
     'family_link',
     fallback: false,
@@ -105,6 +114,7 @@ abstract final class AppFlags {
     betaBanner,
     motherChild,
     familyLink,
+    accountDeleteNow,
     maintenance,
     signInApple,
     signInGoogle,

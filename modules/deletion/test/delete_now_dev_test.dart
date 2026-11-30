@@ -34,13 +34,14 @@ void main() {
     required Flavor flavor,
     required DeletionApi api,
     Future<void> Function()? onDeletedNow,
+    bool flagOn = true,
   }) async {
     FlavorConfig.init(brand: AppBrand.balsm, flavor: flavor);
     await tester.pumpWidget(
       ProviderScope(
         retry: noProviderRetry,
         overrides: [deletionApiProvider.overrideWithValue(api)],
-        child: MaterialApp(home: DeletionConfirmScreen(onDeletedNow: onDeletedNow)),
+        child: MaterialApp(home: DeletionConfirmScreen(onDeletedNow: onDeletedNow, deleteNowEnabled: flagOn)),
       ),
     );
     await tester.pumpAndSettle();
@@ -63,8 +64,14 @@ void main() {
     expect(find.text('Delete now (dev)'), findsOneWidget);
   });
 
+  testWidgets('dev flavor with the account_delete_now flag off hides it', (tester) async {
+    await pump(tester, flavor: Flavor.dev, api: _ImmediateApi(), flagOn: false);
+
+    expect(find.text('Delete now (dev)'), findsNothing);
+  });
+
   for (final flavor in [Flavor.staging, Flavor.prod]) {
-    testWidgets('${flavor.name} flavor never shows it', (tester) async {
+    testWidgets('${flavor.name} flavor never shows it, even with the flag on', (tester) async {
       await pump(tester, flavor: flavor, api: _ImmediateApi());
 
       expect(find.text('Delete now (dev)'), findsNothing);

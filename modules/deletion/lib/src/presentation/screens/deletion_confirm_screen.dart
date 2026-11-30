@@ -21,7 +21,11 @@ import '../i18n/i18n.dart';
 /// which erases the account at once; [onDeletedNow] then signs the user out.
 /// Staging and prod builds never show it, whatever the server allows.
 class DeletionConfirmScreen extends ConsumerStatefulWidget {
-  const DeletionConfirmScreen({super.key, this.onDeletedNow});
+  const DeletionConfirmScreen({super.key, this.onDeletedNow, this.deleteNowEnabled = false});
+
+  /// The host's `account_delete_now` feature flag. "Delete now (dev)" shows
+  /// only in dev-flavor builds with this on.
+  final bool deleteNowEnabled;
 
   /// Clears the local session after an immediate deletion (the host app owns
   /// sign-out; this module does not depend on auth).
@@ -84,7 +88,7 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
     );
   }
 
-  bool get _isDevBuild => FlavorConfig.currentOrNull?.flavor == Flavor.dev;
+  bool get _showDeleteNow => widget.deleteNowEnabled && FlavorConfig.currentOrNull?.flavor == Flavor.dev;
 
   Future<void> _deleteNow() async {
     final m = ref.read(deletionStringsProvider);
@@ -213,7 +217,7 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                           loading: _submitting,
                           onPressed: _submitting ? null : _confirm,
                         ),
-                        if (_isDevBuild) ...[
+                        if (_showDeleteNow) ...[
                           const SizedBox(height: 10),
                           BalsmButton(
                             label: m.deleteNowAction,

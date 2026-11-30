@@ -451,6 +451,7 @@ void _pushDeletionRouted(BuildContext context) {
         // Dev builds' "Delete now": the account is gone, so sign out exactly
         // as the profile's Sign out does (tokens + UserSignedOut, then reset
         // account-scoped UI) and land on Welcome.
+        deleteNowEnabled: s.flags.isOn(AppFlags.accountDeleteNow),
         onDeletedNow: () async {
           await container.read(signOutUseCaseProvider).call();
           s.resetForSignOut();
@@ -477,11 +478,13 @@ class _ScopedDeletionHost extends StatefulWidget {
     required this.theme,
     required this.onExit,
     required this.onDeletedNow,
+    required this.deleteNowEnabled,
   });
   final TextDirection dir;
   final ThemeData theme;
   final VoidCallback onExit;
   final Future<void> Function() onDeletedNow;
+  final bool deleteNowEnabled;
   @override
   State<_ScopedDeletionHost> createState() => _ScopedDeletionHostState();
 }
@@ -510,7 +513,10 @@ class _ScopedDeletionHostState extends State<_ScopedDeletionHost> {
                 GoRoute(
                   path: 'confirm',
                   name: 'deletion.confirm',
-                  builder: (_, __) => DeletionConfirmScreen(onDeletedNow: widget.onDeletedNow),
+                  builder: (_, __) => DeletionConfirmScreen(
+                    onDeletedNow: widget.onDeletedNow,
+                    deleteNowEnabled: widget.deleteNowEnabled,
+                  ),
                 ),
                 GoRoute(
                   path: 'cancelled',
