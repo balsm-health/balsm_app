@@ -87,7 +87,9 @@ class SignInMethodsUseCase {
 
   static AppFailure _failure(AuthException e) => switch (e.code) {
         'IdentityInUse' || 'ProviderAlreadyLinked' || 'LastSignInMethod' || 'conflict' => ConflictFailure(e.message),
-        'unauthorized' => UnauthorizedFailure(e.message),
+        // A provider token (or Apple nonce) that did not check out: 422 on the
+        // link routes, 401 elsewhere.
+        'unauthorized' || 'InvalidProviderToken' => UnauthorizedFailure(e.message),
         'not_found' => NotFoundFailure(e.message),
         _ => NetworkFailure(e.message),
       };

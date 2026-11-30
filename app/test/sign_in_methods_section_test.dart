@@ -231,4 +231,78 @@ void main() {
       expect(find.text(msg), findsOneWidget);
     });
   });
+
+  testWidgets('a device-only account shows no section and makes no request', (tester) async {
+    state.accountMode = AccountMode.deviceOnly;
+    await onPlatform(TargetPlatform.iOS, () async {
+      await pump(tester);
+      expect(find.text('Sign-in methods'), findsNothing);
+      verifyNever(() => useCase.list());
+    });
+  });
+
+  testWidgets('a generic failure shows the localized failed message, not its own text', (tester) async {
+    when(() => useCase.connectGoogle(idToken: any(named: 'idToken')))
+        .thenAnswer((_) async => AppResult.failure(const NetworkFailure()));
+    await onPlatform(TargetPlatform.android, () async {
+      await pump(tester, google: _StubCredentials(_googleTokens));
+      await tester.tap(find.text('Connect'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Network error'), findsNothing);
+      expect(find.text(state.strings.auth.social_failed), findsOneWidget);
+    });
+  });
+
+  testWidgets('a bad provider token (InvalidProviderToken) says sign-in failed', (tester) async {
+    when(() => useCase.connectGoogle(idToken: any(named: 'idToken')))
+        .thenAnswer((_) async => AppResult.failure(const UnauthorizedFailure('Authentication required.')));
+    await onPlatform(TargetPlatform.android, () async {
+      await pump(tester, google: _StubCredentials(_googleTokens));
+      await tester.tap(find.text('Connect'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(state.strings.auth.social_failed), findsOneWidget);
+    });
+  });
+
+  testWidgets('Apple connected, viewed on Android: Apple row with Disconnect, no Connect', (tester) async {
+    when(() => useCase.list()).thenAnswer((_) async => _ok([_email, _apple]));
+    state.attachFlags(flagsWith({AppFlags.signInApple: true, AppFlags.signInGoogle: false}));
+    await onPlatform(TargetPlatform.android, () async {
+      await pump(tester);
+
+      expect(find.text('Apple'), findsOneWidget);
+      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Connect'), findsNothing);
+      expect(find.text('Google'), findsNothing);
+    });
+  });
+
+  testWidgets('nothing offered and nothing connected: no section (after the GET)', (tester) async {
+    state.attachFlags(flagsWith({AppFlags.signInApple: false, AppFlags.signInGoogle: false}));
+    await onPlatform(TargetPlatform.android, () async {
+      await pump(tester);
+      verify(() => useCase.list()).called(1);
+      expect(find.text('Sign-in methods'), findsNothing);
+    });
+  });
+
+  testWidgets('row buttons and the spinner announce the provider', (tester) async {
+    final handle = tester.ensureSemantics();
+    final pending = Completer<AppResult<List<SignInMethod>>>();
+    when(() => useCase.connectGoogle(idToken: any(named: 'idToken'))).thenAnswer((_) => pending.future);
+    await onPlatform(TargetPlatform.android, () async {
+      await pump(tester, google: _StubCredentials(_googleTokens));
+      expect(find.bySemanticsLabel('Connect Google'), findsOneWidget);
+
+      await tester.tap(find.text('Connect'));
+      await tester.pump();
+      expect(find.bySemanticsLabel(RegExp('Updating Google')), findsOneWidget);
+      pending.complete(_ok([_email, _google]));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Disconnect Google'), findsOneWidget);
+    });
+    handle.dispose();
+  });
 }

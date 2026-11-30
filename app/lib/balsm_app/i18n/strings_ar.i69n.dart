@@ -2820,6 +2820,9 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String pv_signin_disconnect_title(String provider) => "فصل $provider؟";
   String pv_signin_disconnect_body(String provider) =>
       "لن تتمكن من تسجيل الدخول باستخدام $provider بعد الآن. يمكنك ربطه مرة أخرى لاحقًا.";
+  String pv_signin_connect_a11y(String provider) => "ربط $provider";
+  String pv_signin_disconnect_a11y(String provider) => "فصل $provider";
+  String pv_signin_busy(String provider) => "جارٍ تحديث $provider…";
   String get pv_signin_last =>
       "هذه طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى قبل فصلها.";
   String get pv_signin_load_failed =>
@@ -2910,6 +2913,12 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_signin_disconnect_title;
       case 'pv_signin_disconnect_body':
         return pv_signin_disconnect_body;
+      case 'pv_signin_connect_a11y':
+        return pv_signin_connect_a11y;
+      case 'pv_signin_disconnect_a11y':
+        return pv_signin_disconnect_a11y;
+      case 'pv_signin_busy':
+        return pv_signin_busy;
       case 'pv_signin_last':
         return pv_signin_last;
       case 'pv_signin_load_failed':

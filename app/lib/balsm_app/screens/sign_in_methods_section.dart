@@ -152,7 +152,9 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
             ConflictFailure() => failure.message,
             UnauthorizedFailure() => s.strings.auth.social_failed,
             NotFoundFailure() => s.strings.auth.social_unavailable,
-            _ => failure.message,
+            // Anything else (network, server, a platform fault) says it failed
+            // in the UI's language; a failure's own text may be English.
+            _ => s.strings.auth.social_failed,
           },
         );
         // A 404 on disconnect (already gone) or a stale row: re-read the truth.
@@ -160,6 +162,17 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
       },
     );
   }
+
+  /// A row button announced with its provider ("Connect Google"), not just
+  /// its visible verb.
+  Widget _labelled(String label, VoidCallback? onTap, Widget button) => Semantics(
+        label: label,
+        button: true,
+        enabled: onTap != null,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: button,
+      );
 
   String _name(PatientAppState s, SignInMethodProvider p) => switch (p) {
         SignInMethodProvider.email => s.strings.privacy.pv_signin_email,
@@ -177,13 +190,23 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
       appleEnabled: s.flags.isOn(AppFlags.signInApple),
       googleEnabled: s.flags.isOn(AppFlags.signInGoogle),
     );
-    if (offered.isEmpty) return const SizedBox.shrink();
+    // A device-only account has no server identity to list or change.
+    if (s.accountMode == AccountMode.deviceOnly) return const SizedBox.shrink();
     if (!_requested) {
       _requested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_load());
       });
     }
+
+    // Providers already on the account show (to disconnect, no SDK needed)
+    // even where this build cannot offer them; with nothing connected and
+    // nothing on offer there is nothing to do here.
+    final connectedSocial = [
+      for (final m in _methods ?? const <SignInMethod>[])
+        if (m.provider != SignInMethodProvider.email) m.provider,
+    ];
+    if (offered.isEmpty && connectedSocial.isEmpty) return const SizedBox.shrink();
 
     final p = s.strings.privacy;
     final Widget body;
@@ -207,12 +230,14 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
       final email = _find(SignInMethodProvider.email);
       final rows = <SignInMethodProvider>[
         if (email != null) SignInMethodProvider.email,
-        if (offered.contains(SocialProvider.apple)) SignInMethodProvider.apple,
-        if (offered.contains(SocialProvider.google)) SignInMethodProvider.google,
+        if (offered.contains(SocialProvider.apple) || connectedSocial.contains(SignInMethodProvider.apple))
+          SignInMethodProvider.apple,
+        if (offered.contains(SocialProvider.google) || connectedSocial.contains(SignInMethodProvider.google))
+          SignInMethodProvider.google,
       ];
       body = Column(
         children: [
-          for (var i = 0; i < rows.length; i++) _row(s, rows[i], last: i == rows.length - 1),
+          for (var i = 0; i < rows.length; i++) _row(s, rows[i], offered: offered, last: i == rows.length - 1),
         ],
       );
     }
@@ -237,7 +262,12 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
     );
   }
 
-  Widget _row(PatientAppState s, SignInMethodProvider provider, {required bool last}) {
+  Widget _row(
+    PatientAppState s,
+    SignInMethodProvider provider, {
+    required List<SocialProvider> offered,
+    required bool last,
+  }) {
     final p = s.strings.privacy;
     final method = _find(provider);
     final connected = method != null;
@@ -259,25 +289,40 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
 
     Widget? action;
     if (provider != SignInMethodProvider.email) {
-      if (!connected) {
-        action = PButton(
-          p.pv_signin_connect,
-          size: BtnSize.sm,
-          variant: BtnVariant.secondary,
-          ar: s.rtl,
-          onTap: inert ? null : () => unawaited(_connect(s, provider)),
+      final canConnect = offered.contains(
+        provider == SignInMethodProvider.apple ? SocialProvider.apple : SocialProvider.google,
+      );
+      if (!connected && canConnect) {
+        action = _labelled(
+          p.pv_signin_connect_a11y(_name(s, provider)),
+          inert ? null : () => unawaited(_connect(s, provider)),
+          PButton(
+            p.pv_signin_connect,
+            size: BtnSize.sm,
+            variant: BtnVariant.secondary,
+            ar: s.rtl,
+            onTap: inert ? null : () => unawaited(_connect(s, provider)),
+          ),
         );
-      } else if (method.canDisconnect) {
-        action = PButton(
-          p.pv_signin_disconnect,
-          size: BtnSize.sm,
-          variant: BtnVariant.ghost,
-          ar: s.rtl,
-          onTap: inert ? null : () => unawaited(_disconnect(s, provider)),
+      } else if (connected && method.canDisconnect) {
+        action = _labelled(
+          p.pv_signin_disconnect_a11y(_name(s, provider)),
+          inert ? null : () => unawaited(_disconnect(s, provider)),
+          PButton(
+            p.pv_signin_disconnect,
+            size: BtnSize.sm,
+            variant: BtnVariant.ghost,
+            ar: s.rtl,
+            onTap: inert ? null : () => unawaited(_disconnect(s, provider)),
+          ),
         );
       }
       if (busy) {
-        action = const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2));
+        action = Semantics(
+          label: p.pv_signin_busy(_name(s, provider)),
+          liveRegion: true,
+          child: const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+        );
       }
     }
 

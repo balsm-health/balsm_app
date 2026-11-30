@@ -2650,6 +2650,9 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String pv_signin_disconnect_title(String provider) => "Disconnect $provider?";
   String pv_signin_disconnect_body(String provider) =>
       "You won't be able to sign in with $provider anymore. You can connect it again later.";
+  String pv_signin_connect_a11y(String provider) => "Connect $provider";
+  String pv_signin_disconnect_a11y(String provider) => "Disconnect $provider";
+  String pv_signin_busy(String provider) => "Updating $provider…";
   String get pv_signin_last =>
       "Your only way to sign in. Connect another method before disconnecting it.";
   String get pv_signin_load_failed =>
@@ -2739,6 +2742,12 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_signin_disconnect_title;
       case 'pv_signin_disconnect_body':
         return pv_signin_disconnect_body;
+      case 'pv_signin_connect_a11y':
+        return pv_signin_connect_a11y;
+      case 'pv_signin_disconnect_a11y':
+        return pv_signin_disconnect_a11y;
+      case 'pv_signin_busy':
+        return pv_signin_busy;
       case 'pv_signin_last':
         return pv_signin_last;
       case 'pv_signin_load_failed':

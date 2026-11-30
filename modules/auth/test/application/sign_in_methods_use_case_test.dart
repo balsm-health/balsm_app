@@ -113,6 +113,16 @@ void main() {
     expect(failureOf(await useCase.disconnect(SignInMethodProvider.google)), isA<NotFoundFailure>());
   });
 
+  test('422 InvalidProviderToken is an UnauthorizedFailure', () async {
+    when(() => api.linkApple(any(), cancelToken: any(named: 'cancelToken')))
+        .thenThrow(const ApiException(code: 'InvalidProviderToken', statusCode: 422));
+
+    expect(
+      failureOf(await useCase.connectApple(idToken: 't', authorizationCode: 'c', nonce: 'n')),
+      isA<UnauthorizedFailure>(),
+    );
+  });
+
   test('an unexpected error is a NetworkFailure', () async {
     when(() => api.getIdentities(cancelToken: any(named: 'cancelToken'))).thenThrow(StateError('boom'));
 
