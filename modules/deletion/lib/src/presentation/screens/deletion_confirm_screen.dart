@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/use_cases/cancel_deletion_use_case.dart';
+import '../../application/use_cases/delete_account_now_use_case.dart';
 import '../../application/use_cases/request_deletion_use_case.dart';
 import '../i18n/i18n.dart';
 
@@ -15,8 +16,16 @@ import '../i18n/i18n.dart';
 /// Submitting calls `POST /deletion/intake` (via [RequestDeletionUseCase]),
 /// which schedules deletion and returns the grace deadline. After scheduling
 /// the user may still cancel within the grace window.
+///
+/// Dev-flavor builds also offer "Delete now (dev)" (`POST /deletion/immediate`),
+/// which erases the account at once; [onDeletedNow] then signs the user out.
+/// Staging and prod builds never show it, whatever the server allows.
 class DeletionConfirmScreen extends ConsumerStatefulWidget {
-  const DeletionConfirmScreen({super.key});
+  const DeletionConfirmScreen({super.key, this.onDeletedNow});
+
+  /// Clears the local session after an immediate deletion (the host app owns
+  /// sign-out; this module does not depend on auth).
+  final Future<void> Function()? onDeletedNow;
 
   @override
   ConsumerState<DeletionConfirmScreen> createState() => _DeletionConfirmScreenState();
@@ -69,6 +78,53 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
     result.fold(
       (_) => context.goNamed('deletion.cancelled'),
       (failure) => setState(() {
+        _submitting = false;
+        _error = failure.message;
+      }),
+    );
+  }
+
+  bool get _isDevBuild => FlavorConfig.currentOrNull?.flavor == Flavor.dev;
+
+  Future<void> _deleteNow() async {
+    final m = ref.read(deletionStringsProvider);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(m.deleteNowTitle),
+        content: Text(m.deleteNowBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(coreMessagesOf(ctx).common.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(m.deleteNowConfirm, style: const TextStyle(color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final result = await ref.read(deleteAccountNowUseCaseProvider).call();
+    if (!mounted) return;
+    await result.fold(
+      (deleted) async {
+        if (deleted) {
+          await widget.onDeletedNow?.call();
+          return;
+        }
+        setState(() {
+          _submitting = false;
+          _error = m.deleteNowUnavailable;
+        });
+      },
+      (failure) async => setState(() {
         _submitting = false;
         _error = failure.message;
       }),
@@ -148,11 +204,24 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                         ),
                       ],
                     )
-                  : BalsmButton(
-                      label: m.confirmAction,
-                      variant: BalsmButtonVariant.danger,
-                      loading: _submitting,
-                      onPressed: _submitting ? null : _confirm,
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BalsmButton(
+                          label: m.confirmAction,
+                          variant: BalsmButtonVariant.danger,
+                          loading: _submitting,
+                          onPressed: _submitting ? null : _confirm,
+                        ),
+                        if (_isDevBuild) ...[
+                          const SizedBox(height: 10),
+                          BalsmButton(
+                            label: m.deleteNowAction,
+                            variant: BalsmButtonVariant.secondary,
+                            onPressed: _submitting ? null : _deleteNow,
+                          ),
+                        ],
+                      ],
                     ),
             ),
           ],

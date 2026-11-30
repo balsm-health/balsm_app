@@ -14,4 +14,8 @@ abstract class DeletionApi {
 
   /// POST /deletion/cancel
   Future<DeletionCancelResponse> cancel({CancelToken? cancelToken});
+
+  /// POST /deletion/immediate — erases the account now (204). Dev/staging
+  /// servers only; a server that does not offer it answers 404.
+  Future<void> deleteImmediately({CancelToken? cancelToken});
 }

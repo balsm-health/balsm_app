@@ -238,6 +238,10 @@ class FakeDeletionApi implements DeletionApi {
   @override
   Future<DeletionCancelResponse> cancel({CancelToken? cancelToken}) async =>
       throw const ApiException(code: 'not_implemented', statusCode: 501);
+
+  @override
+  Future<void> deleteImmediately({CancelToken? cancelToken}) async =>
+      throw const ApiException(code: 'not_implemented', statusCode: 501);
 }
 
 class FakeDisclosureApi implements DisclosureApi {

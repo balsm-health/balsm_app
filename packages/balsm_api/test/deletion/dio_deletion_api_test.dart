@@ -26,6 +26,13 @@ void main() {
     expect(res.deletionState, 'DELETION_CANCELLED');
   });
 
+  test('deleteImmediately POSTs /deletion/immediate and accepts 204', () async {
+    final adapter = FakeHttpAdapter((_) => jsonResponse('', status: 204));
+    await DioDeletionApi(net: fakeNet(adapter)).deleteImmediately();
+    expect(adapter.requests.single.path, '/deletion/immediate');
+    expect(adapter.requests.single.method, 'POST');
+  });
+
   test('envelope error surfaces as fromEnvelope ApiException', () {
     final adapter = FakeHttpAdapter((_) => jsonResponse('{"error": {"message": "already pending"}}'));
     expect(

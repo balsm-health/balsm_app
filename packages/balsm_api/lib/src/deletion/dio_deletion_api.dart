@@ -22,4 +22,10 @@ class DioDeletionApi implements DeletionApi {
     final res = await _net.post(ApiRoutes.deletion_cancel, cancelToken: cancelToken);
     return DeletionCancelResponse.fromJson(unwrapEnvelope(res));
   }
+
+  @override
+  Future<void> deleteImmediately({CancelToken? cancelToken}) async {
+    // 204, no envelope to unwrap.
+    await _net.post(ApiRoutes.deletion_immediate, cancelToken: cancelToken);
+  }
 }

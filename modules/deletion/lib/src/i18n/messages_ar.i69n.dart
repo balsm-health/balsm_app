@@ -7,8 +7,15 @@ import 'messages.i69n.dart';
 String get _languageCode => 'ar';
 String get _localeName => 'ar';
 
-String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
-    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count,
+        {String? zero,
+        String? one,
+        String? two,
+        String? few,
+        String? many,
+        String? other}) =>
+    i69n.plural(count, _languageCode,
+        zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages_ar extends Messages {
   const Messages_ar();
@@ -17,7 +24,8 @@ class Messages_ar extends Messages {
   String get cancelled => "تم إلغاء الحذف";
   String get publicTitle => "حذف حسابك";
   String get verifyHeading => "تأكيد هويتك";
-  String get verifyBody => "نرسل رمزًا لمرة واحدة حتى لا يتمكن غيرك من حذف حسابك.";
+  String get verifyBody =>
+      "نرسل رمزًا لمرة واحدة حتى لا يتمكن غيرك من حذف حسابك.";
   String get verifyContinue => "متابعة";
   String get sendCode => "أرسل لي رمزًا";
   String get sendCodeAgain => "أرسل رمزًا جديدًا";
@@ -25,7 +33,8 @@ class Messages_ar extends Messages {
   String get publicCancelTitle => "إلغاء حذف الحساب";
   String get publicCancelAction => "إلغاء الحذف";
   String get dataHeading => "ما الذي يحدث لبياناتك";
-  String get dataIntro => "حذف حسابك نهائي. إليك بالضبط ما يُحتفظ به وما يُحذف وما يُمسح.";
+  String get dataIntro =>
+      "حذف حسابك نهائي. إليك بالضبط ما يُحتفظ به وما يُحذف وما يُمسح.";
   String get columnRetained => "يُحتفظ به";
   String get columnDeleted => "يُحذف";
   String get columnWiped => "يُمسح";
@@ -44,23 +53,33 @@ class Messages_ar extends Messages {
   String get scheduledTitle => "تمت جدولة الحذف";
   String get areYouSure => "هل أنت متأكد؟";
   String get scheduledBody => "لا يزال بإمكانك الإلغاء حتى تنتهي فترة السماح.";
-  String get confirmBody => "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء في أي وقت قبل انتهاء فترة السماح.";
+  String get confirmBody =>
+      "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء في أي وقت قبل انتهاء فترة السماح.";
   String get confirmAction => "نعم، احذف حسابي";
+  String get deleteNowAction => "احذف الآن (تطوير)";
+  String get deleteNowTitle => "حذف هذا الحساب الآن؟";
+  String get deleteNowBody =>
+      "لإصدارات التطوير فقط. يُمحى الحساب وكل ما على خوادم بلسم فورًا، دون فترة سماح ودون إمكانية التراجع.";
+  String get deleteNowConfirm => "احذف الآن";
+  String get deleteNowUnavailable => "هذا الخادم لا يسمح بالحذف الفوري";
   String get scheduledFor => "موعد الحذف";
   String get graceEnded => "انتهت فترة السماح";
   String remainingDays(int days, int hours) =>
       "متبقٍ ${_plural(days, one: 'يوم واحد', two: 'يومان', few: '$days أيام', many: '$days يومًا', other: '$days يوم')} و${_plural(hours, zero: '0 ساعة', one: 'ساعة واحدة', two: 'ساعتان', few: '$hours ساعات', many: '$hours ساعة', other: '$hours ساعة')}";
-  String remainingTime(int hours, int minutes, int seconds) => "متبقٍ $hours س $minutes د $seconds ث";
+  String remainingTime(int hours, int minutes, int seconds) =>
+      "متبقٍ $hours س $minutes د $seconds ث";
   String get welcomeBack => "مرحبًا بعودتك";
   String scheduledOn(String date) => "حسابك مجدول للحذف في $date.";
   String get changedMind => "غيّرت رأيك؟ يمكنك إلغاء الحذف والاحتفاظ بحسابك.";
   String get soon => "قريبًا";
-  String get publicConfirmBody => "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء خلال فترة السماح.";
+  String get publicConfirmBody =>
+      "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء خلال فترة السماح.";
   String deletedOn(String date) => "سيُحذف حسابك نهائيًا في $date.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -131,6 +150,16 @@ class Messages_ar extends Messages {
         return confirmBody;
       case 'confirmAction':
         return confirmAction;
+      case 'deleteNowAction':
+        return deleteNowAction;
+      case 'deleteNowTitle':
+        return deleteNowTitle;
+      case 'deleteNowBody':
+        return deleteNowBody;
+      case 'deleteNowConfirm':
+        return deleteNowConfirm;
+      case 'deleteNowUnavailable':
+        return deleteNowUnavailable;
       case 'scheduledFor':
         return scheduledFor;
       case 'graceEnded':

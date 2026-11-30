@@ -6,8 +6,15 @@ import 'package:i69n/i69n.dart' as i69n;
 String get _languageCode => 'en';
 String get _localeName => 'en';
 
-String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
-    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count,
+        {String? zero,
+        String? one,
+        String? two,
+        String? few,
+        String? many,
+        String? other}) =>
+    i69n.plural(count, _languageCode,
+        zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages implements i69n.I69nMessageBundle {
   const Messages();
@@ -16,7 +23,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get cancelled => "Deletion cancelled";
   String get publicTitle => "Delete your account";
   String get verifyHeading => "Verify it is you";
-  String get verifyBody => "We send a one-time code so nobody else can delete your account.";
+  String get verifyBody =>
+      "We send a one-time code so nobody else can delete your account.";
   String get verifyContinue => "Continue";
   String get sendCode => "Send me a code";
   String get sendCodeAgain => "Send a new code";
@@ -24,7 +32,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get publicCancelTitle => "Cancel account deletion";
   String get publicCancelAction => "Cancel deletion";
   String get dataHeading => "What happens to your data";
-  String get dataIntro => "Deleting your account is permanent. Here is exactly what is kept, removed, and wiped.";
+  String get dataIntro =>
+      "Deleting your account is permanent. Here is exactly what is kept, removed, and wiped.";
   String get columnRetained => "Retained";
   String get columnDeleted => "Deleted";
   String get columnWiped => "Wiped";
@@ -42,26 +51,39 @@ class Messages implements i69n.I69nMessageBundle {
   String get returnHome => "Return to home";
   String get scheduledTitle => "Deletion scheduled";
   String get areYouSure => "Are you sure?";
-  String get scheduledBody => "You can still cancel until the grace period ends.";
+  String get scheduledBody =>
+      "You can still cancel until the grace period ends.";
   String get confirmBody =>
       "This schedules your account for permanent deletion. You can cancel any time before the grace period ends.";
   String get confirmAction => "Yes, delete my account";
+  String get deleteNowAction => "Delete now (dev)";
+  String get deleteNowTitle => "Delete this account now?";
+  String get deleteNowBody =>
+      "Dev builds only. The account and everything on Balsm's servers is erased right away, with no grace period and no way to undo it.";
+  String get deleteNowConfirm => "Delete now";
+  String get deleteNowUnavailable =>
+      "This server doesn't allow immediate deletion";
   String get scheduledFor => "Deletion scheduled for";
   String get graceEnded => "Grace period has ended";
   String remainingDays(int days, int hours) =>
       "${_plural(days, one: '1 day', other: '$days days')}, ${_plural(hours, one: '1 hour', other: '$hours hours')} remaining";
-  String remainingTime(int hours, int minutes, int seconds) => "${hours}h ${minutes}m ${seconds}s remaining";
+  String remainingTime(int hours, int minutes, int seconds) =>
+      "${hours}h ${minutes}m ${seconds}s remaining";
   String get welcomeBack => "Welcome back";
-  String scheduledOn(String date) => "Your account is scheduled for deletion on $date.";
-  String get changedMind => "Changed your mind? You can cancel the deletion and keep your account.";
+  String scheduledOn(String date) =>
+      "Your account is scheduled for deletion on $date.";
+  String get changedMind =>
+      "Changed your mind? You can cancel the deletion and keep your account.";
   String get soon => "soon";
   String get publicConfirmBody =>
       "This permanently schedules your account for deletion. You can cancel during the grace period.";
-  String deletedOn(String date) => "Your account will be permanently deleted on $date.";
+  String deletedOn(String date) =>
+      "Your account will be permanently deleted on $date.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -132,6 +154,16 @@ class Messages implements i69n.I69nMessageBundle {
         return confirmBody;
       case 'confirmAction':
         return confirmAction;
+      case 'deleteNowAction':
+        return deleteNowAction;
+      case 'deleteNowTitle':
+        return deleteNowTitle;
+      case 'deleteNowBody':
+        return deleteNowBody;
+      case 'deleteNowConfirm':
+        return deleteNowConfirm;
+      case 'deleteNowUnavailable':
+        return deleteNowUnavailable;
       case 'scheduledFor':
         return scheduledFor;
       case 'graceEnded':

@@ -54,6 +54,7 @@ class ApiRoutes {
   static const _deletion = '/deletion';
   static const deletion_intake = '$_deletion/intake';
   static const deletion_cancel = '$_deletion/cancel';
+  static const deletion_immediate = '$_deletion/immediate';
 
   // ── Disclosure ────────────────────────────────────────────────────────────
   static const disclosure_accept = '/disclosure/accept';
