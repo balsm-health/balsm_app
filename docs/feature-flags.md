@@ -80,6 +80,21 @@ the build define). The same is true of the web build, which carries no PostHog
 at all. A feature that must reach those users needs a source that does not
 depend on analytics consent.
 
+### Targeting a build
+
+The app sets two person properties for flag evaluation (build metadata only,
+nothing about the patient): `flavor` (`dev` | `staging` | `prod`) and `brand`
+(`balsm` | `balsm_pro`). They are set on launch and again after sign-out, and
+flags are reloaded each time. Use them in a PostHog flag's release conditions.
+
+Current rules:
+
+- `sign_in_apple`, `sign_in_google`: `flavor` in [`dev`, `staging`]
+- `account_delete_now`: `flavor` = `dev`
+
+Builds older than this change do not send the properties, so they never match
+a rule that requires one. As above, a patient who opted out is never asked.
+
 ## Adding a flag for a new feature
 
 In `app/lib/balsm_app/flags.dart`:
