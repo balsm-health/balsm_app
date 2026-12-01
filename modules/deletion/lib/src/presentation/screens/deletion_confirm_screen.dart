@@ -22,8 +22,9 @@ const kResendCooldown = Duration(seconds: 60);
 /// Opens on whatever the server says (`GET /account/deletion/status`), read on
 /// open and again whenever the app returns to the foreground — the person
 /// usually leaves to open the email:
-/// - nothing pending: "Are you sure?". Submitting first asks for a recent
-///   sign-in (password, or Apple/Google), then calls `POST /deletion/intake`.
+/// - nothing pending: "Are you sure?". Submitting calls `POST /deletion/intake`;
+///   when the server asks for a recent sign-in (403 `ReauthRequired`) the
+///   re-auth sheet opens and the request goes again with the proof.
 /// - awaiting the emailed link: "Check your email" with the masked address,
 ///   Resend (with a cooldown) and Cancel request.
 /// - scheduled: the grace countdown, with Cancel deletion.
@@ -138,11 +139,17 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
       });
 
   Future<void> _confirm() async {
-    final step = await obtainDeletionReauth(context, ref);
-    if (step is! ReauthReady || !mounted) return;
     _begin();
-    final result = await ref.read(requestDeletionUseCaseProvider).call(reauth: step.proof);
+    final useCase = ref.read(requestDeletionUseCaseProvider);
+    final result = await sendWithReauth(
+      context,
+      ref,
+      (proof) => useCase.call(reauth: proof),
+      onSheet: () => setState(() => _submitting = false),
+      onProof: _begin,
+    );
     if (!mounted) return;
+    if (result == null) return setState(() => _submitting = false);
     result.fold(
       (intake) {
         if (intake.awaitsEmailConfirmation) {
@@ -241,12 +248,18 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final step = await obtainDeletionReauth(context, ref);
-    if (step is! ReauthReady || !mounted) return;
 
     _begin();
-    final result = await ref.read(deleteAccountNowUseCaseProvider).call(reauth: step.proof);
+    final useCase = ref.read(deleteAccountNowUseCaseProvider);
+    final result = await sendWithReauth(
+      context,
+      ref,
+      (proof) => useCase.call(reauth: proof),
+      onSheet: () => setState(() => _submitting = false),
+      onProof: _begin,
+    );
     if (!mounted) return;
+    if (result == null) return setState(() => _submitting = false);
     await result.fold(
       (deleted) async {
         if (deleted) {

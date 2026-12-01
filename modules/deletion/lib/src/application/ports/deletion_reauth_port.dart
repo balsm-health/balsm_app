@@ -31,7 +31,9 @@ final class SocialReauthFailed extends SocialReauthResult {
 /// `deletion` cannot depend on `auth`, so the app shell binds this over the same
 /// credential ports sign-in uses (Apple with a fresh raw nonce, Google).
 abstract interface class DeletionReauthPort {
-  /// False for device-only accounts, which have no identity to prove.
+  /// False for device-only accounts, which have no identity to prove: the
+  /// sheet never opens for them. Other exempt accounts (an email account with
+  /// no password) are recognised by the server, which then asks for nothing.
   bool get isRequired;
 
   /// Providers this build offers on this device, in the order drawn.

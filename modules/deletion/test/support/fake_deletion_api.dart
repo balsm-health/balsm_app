@@ -17,6 +17,7 @@ class FakeDeletion implements DeletionApi {
     this.statusError,
     this.resendError,
     this.confirmError,
+    this.requireReauth = true,
   }) : statusResponse = status ?? const DeletionStatusResponse(state: 'none');
 
   DeletionIntakeResponse intake;
@@ -26,6 +27,10 @@ class FakeDeletion implements DeletionApi {
   ApiException? statusError;
   ApiException? resendError;
   ApiException? confirmError;
+
+  /// Like the server for an account with a password or a provider identity:
+  /// a request without proof is answered 403 `ReauthRequired`.
+  bool requireReauth;
 
   final intakeProofs = <DeletionReauth?>[];
   final immediateProofs = <DeletionReauth?>[];
@@ -37,6 +42,7 @@ class FakeDeletion implements DeletionApi {
   @override
   Future<DeletionIntakeResponse> requestIntake({DeletionReauth? reauth, CancelToken? cancelToken}) async {
     intakeProofs.add(reauth);
+    if (requireReauth && reauth == null) throw httpError(403, code: 'ReauthRequired');
     if (intakeError case final e?) throw e;
     // Like the server: the request now shows up in the status.
     statusResponse = intake.awaitsEmailConfirmation
@@ -52,6 +58,7 @@ class FakeDeletion implements DeletionApi {
   @override
   Future<void> deleteImmediately({DeletionReauth? reauth, CancelToken? cancelToken}) async {
     immediateProofs.add(reauth);
+    if (requireReauth && reauth == null) throw httpError(403, code: 'ReauthRequired');
     if (immediateError case final e?) throw e;
   }
 

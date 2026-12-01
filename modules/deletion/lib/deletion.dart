@@ -5,6 +5,7 @@ export 'src/application/ports/deletion_reauth_port.dart';
 export 'src/application/ports/reauth_port.dart';
 export 'src/application/use_cases/cancel_deletion_use_case.dart';
 export 'src/application/use_cases/delete_account_now_use_case.dart';
+export 'src/application/use_cases/deletion_failures.dart' show isReauthRequired;
 export 'src/application/use_cases/deletion_status_use_cases.dart';
 export 'src/application/use_cases/request_deletion_use_case.dart';
 // Domain

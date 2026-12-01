@@ -9,9 +9,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_deletion_api.dart';
 
-/// Before a deletion request the app asks for a recent sign-in: the password,
-/// or Apple/Google through the sign-in credential ports. Device-only accounts
-/// skip it. Closing a sheet is never an error.
+/// A deletion request goes first without proof. When the server asks for a
+/// recent sign-in (403 `ReauthRequired`) the sheet offers the password, or
+/// Apple/Google through the sign-in credential ports, and the request goes
+/// again with the proof. Exempt accounts never see the sheet. Closing a sheet
+/// is never an error.
 void main() {
   Future<void> pump(WidgetTester tester, FakeDeletion api, FakeReauthPort port) async {
     FlavorConfig.init(brand: AppBrand.balsm, flavor: Flavor.prod);
@@ -62,7 +64,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(port.asked, [DeletionReauthProvider.apple]);
-    expect(api.intakeProofs.single?.toJson(), {'method': 'apple', 'id_token': 'apple.jwt', 'nonce': 'raw'});
+    expect(api.intakeProofs.first, isNull);
+    expect(api.intakeProofs.last?.toJson(), {'method': 'apple', 'id_token': 'apple.jwt', 'nonce': 'raw'});
     expect(find.text('Check your email to confirm deleting your account'), findsOneWidget);
   });
 
@@ -80,7 +83,7 @@ void main() {
     await tester.tap(find.text('Continue with Google'));
     await tester.pumpAndSettle();
 
-    expect(api.intakeProofs.single?.toJson(), {'method': 'google', 'id_token': 'google.jwt'});
+    expect(api.intakeProofs.last?.toJson(), {'method': 'google', 'id_token': 'google.jwt'});
   });
 
   testWidgets('closing the provider sheet stays silent and sends nothing', (tester) async {
@@ -92,7 +95,7 @@ void main() {
 
     expect(find.text("Confirm it's you"), findsOneWidget);
     expect(find.byType(BalsmErrorBanner), findsNothing);
-    expect(api.intakeProofs, isEmpty);
+    expect(api.intakeProofs, [null]);
   });
 
   testWidgets('a provider failure is said in the sheet', (tester) async {
@@ -107,15 +110,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Couldn't confirm your sign-in. Try again."), findsOneWidget);
-    expect(api.intakeProofs, isEmpty);
+    expect(api.intakeProofs, [null]);
   });
 
-  testWidgets('device-only accounts skip the sheet and send no proof', (tester) async {
+  testWidgets('an account the server exempts (no password) never sees the sheet', (tester) async {
+    final api = FakeDeletion(requireReauth: false);
+    await pump(tester, api, FakeReauthPort());
+
+    expect(find.text("Confirm it's you"), findsNothing);
+    expect(api.intakeProofs, [null]);
+    expect(find.text('Check your email to confirm deleting your account'), findsOneWidget);
+  });
+
+  testWidgets('device-only accounts never see the sheet', (tester) async {
     final api = FakeDeletion();
     await pump(tester, api, FakeReauthPort(isRequired: false));
 
     expect(find.text("Confirm it's you"), findsNothing);
     expect(api.intakeProofs, [null]);
+    expect(find.text("Sign in again to confirm it's you."), findsOneWidget);
   });
 
   for (final (code, message) in [

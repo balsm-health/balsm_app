@@ -4,40 +4,43 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/ports/deletion_reauth_port.dart';
+import '../../application/use_cases/deletion_failures.dart';
 import '../i18n/i18n.dart';
 
-/// What happened when the person was asked to prove it is them.
-sealed class ReauthStep {
-  const ReauthStep();
-}
-
-/// Go ahead. [proof] is null only when the account has nothing to prove
-/// (device-only).
-final class ReauthReady extends ReauthStep {
-  const ReauthReady(this.proof);
-  final DeletionReauth? proof;
-}
-
-/// The person closed the sheet. Show nothing.
-final class ReauthDismissed extends ReauthStep {
-  const ReauthDismissed();
-}
-
-/// Asks for a recent sign-in before a deletion request: the password, or
-/// "Continue with Apple/Google" through the same credential ports as sign-in.
+/// Sends a deletion request, asking for a recent sign-in only when the server
+/// wants one.
 ///
-/// Device-only accounts skip straight to [ReauthReady] with no proof.
-Future<ReauthStep> obtainDeletionReauth(BuildContext context, WidgetRef ref) async {
-  final port = ref.read(deletionReauthPortProvider);
-  if (!port.isRequired) return const ReauthReady(null);
-  final proof = await showModalBottomSheet<DeletionReauth>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: AppColors.cream50,
-    builder: (_) => DeletionReauthSheet(port: port),
-  );
-  return proof == null ? const ReauthDismissed() : ReauthReady(proof);
+/// The first attempt goes without proof: accounts the server exempts (device
+/// only, or an email account that never set a password) go straight through.
+/// A 403 `ReauthRequired` opens the sheet — the password, or "Continue with
+/// Apple/Google" through the sign-in credential ports — and the request is
+/// sent once more with that proof. Returns null when the person closed the
+/// sheet: say nothing. [onSheet] runs as the sheet opens and [onProof] once a
+/// proof is in hand, so the caller can stop and restart its spinner.
+Future<AppResult<T>?> sendWithReauth<T>(
+  BuildContext context,
+  WidgetRef ref,
+  Future<AppResult<T>> Function(DeletionReauth? proof) send, {
+  VoidCallback? onSheet,
+  VoidCallback? onProof,
+}) async {
+  final first = await send(null);
+  if (first case AppFailureResult(:final failure) when isReauthRequired(failure)) {
+    final port = ref.read(deletionReauthPortProvider);
+    if (!port.isRequired || !context.mounted) return first;
+    onSheet?.call();
+    final proof = await showModalBottomSheet<DeletionReauth>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.cream50,
+      builder: (_) => DeletionReauthSheet(port: port),
+    );
+    if (proof == null) return null;
+    onProof?.call();
+    return send(proof);
+  }
+  return first;
 }
 
 class DeletionReauthSheet extends ConsumerStatefulWidget {

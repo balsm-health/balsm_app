@@ -23,3 +23,8 @@ AppFailure deletionFailureFor(ApiException e) {
   if (e.statusCode == 409) return const ConflictFailure();
   return NetworkFailure(m.genericError);
 }
+
+/// Whether [failure] is the server asking for a recent sign-in (403
+/// `ReauthRequired`) — the cue to show the re-auth sheet and send again.
+bool isReauthRequired(AppFailure failure) =>
+    failure is UnauthorizedFailure && failure.message == deletionStrings.current.reauthRequired;

@@ -90,7 +90,8 @@ void main() {
     await tester.tapAt(const Offset(10, 10)); // the barrier above the sheet
     await tester.pumpAndSettle();
 
-    expect(api.immediateProofs, isEmpty);
+    // Only the unproven first try, which the server refused.
+    expect(api.immediateProofs, [null]);
     expect(find.byType(BalsmErrorBanner), findsNothing);
   });
 
@@ -103,7 +104,8 @@ void main() {
     await reauthWithPassword(tester);
 
     expect(signedOut, isTrue);
-    expect(api.immediateProofs.single?.toJson(), {'method': 'password', 'password': 'correct-horse'});
+    expect(api.immediateProofs.length, 2);
+    expect(api.immediateProofs.last?.toJson(), {'method': 'password', 'password': 'correct-horse'});
   });
 
   testWidgets('404 says the server does not allow it and stays signed in', (tester) async {
@@ -121,6 +123,23 @@ void main() {
 
     expect(find.text("This server doesn't allow immediate deletion"), findsOneWidget);
     expect(signedOut, isFalse);
+  });
+
+  testWidgets('an account the server exempts goes straight through, no sheet', (tester) async {
+    var signedOut = false;
+    final api = FakeDeletion(requireReauth: false);
+    await pump(tester, flavor: Flavor.dev, api: api, onDeletedNow: () async => signedOut = true);
+
+    await tester.tap(find.text('Delete now (dev)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete now'));
+    // The spinner stays until the host's sign-out navigates away.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text("Confirm it's you"), findsNothing);
+    expect(api.immediateProofs, [null]);
+    expect(signedOut, isTrue);
   });
 
   testWidgets('a wrong password is refused with a localized message', (tester) async {
