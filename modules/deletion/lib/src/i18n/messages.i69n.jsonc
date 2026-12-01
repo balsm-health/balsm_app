@@ -35,6 +35,8 @@
   "scheduledBody": "You can still cancel until the grace period ends.",
   "confirmBody": "This schedules your account for permanent deletion. You can cancel any time before the grace period ends.",
   "confirmAction": "Yes, delete my account",
+  "checkEmailTitle": "Check your email to confirm deleting your account",
+  "checkEmailBody": "We sent a link to your email. Your account is scheduled for deletion only after you open it and confirm. The link works once and expires in 24 hours.",
   "deleteNowAction": "Delete now (dev)",
   "deleteNowTitle": "Delete this account now?",
   "deleteNowBody": "Dev builds only. The account and everything on Balsm's servers is erased right away, with no grace period and no way to undo it.",

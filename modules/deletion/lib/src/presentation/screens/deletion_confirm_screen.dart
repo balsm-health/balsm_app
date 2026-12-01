@@ -56,6 +56,11 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
     if (!mounted) return;
     result.fold(
       (intake) {
+        if (intake.awaitsEmailConfirmation) {
+          ref.read(deletionAwaitingEmailProvider.notifier).markAwaiting();
+          setState(() => _submitting = false);
+          return;
+        }
         setState(() {
           _submitting = false;
           _graceUntil = intake.graceUntil;
@@ -140,6 +145,7 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
     final m = ref.watch(deletionStringsProvider);
     final grace = _graceUntil;
     final scheduled = grace != null;
+    final awaitingEmail = !scheduled && ref.watch(deletionAwaitingEmailProvider);
     return Scaffold(
       backgroundColor: AppColors.cream50,
       body: SafeArea(
@@ -161,7 +167,11 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    scheduled ? m.scheduledTitle : m.areYouSure,
+                    scheduled
+                        ? m.scheduledTitle
+                        : awaitingEmail
+                            ? m.checkEmailTitle
+                            : m.areYouSure,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: FontSizes.headline,
@@ -171,7 +181,11 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    scheduled ? m.scheduledBody : m.confirmBody,
+                    scheduled
+                        ? m.scheduledBody
+                        : awaitingEmail
+                            ? m.checkEmailBody
+                            : m.confirmBody,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: FontSizes.description,
@@ -191,42 +205,48 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
             ),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
-              child: scheduled
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        BalsmButton(
-                          label: m.publicCancelAction,
-                          loading: _submitting,
-                          onPressed: _submitting ? null : _cancel,
-                        ),
-                        const SizedBox(height: 10),
-                        BalsmButton(
-                          label: coreMessagesOf(context).common.done,
-                          variant: BalsmButtonVariant.secondary,
-                          onPressed: () => context.go('/'),
-                        ),
-                      ],
+              child: awaitingEmail
+                  ? BalsmButton(
+                      label: coreMessagesOf(context).common.done,
+                      variant: BalsmButtonVariant.secondary,
+                      onPressed: () => context.go('/'),
                     )
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        BalsmButton(
-                          label: m.confirmAction,
-                          variant: BalsmButtonVariant.danger,
-                          loading: _submitting,
-                          onPressed: _submitting ? null : _confirm,
+                  : scheduled
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            BalsmButton(
+                              label: m.publicCancelAction,
+                              loading: _submitting,
+                              onPressed: _submitting ? null : _cancel,
+                            ),
+                            const SizedBox(height: 10),
+                            BalsmButton(
+                              label: coreMessagesOf(context).common.done,
+                              variant: BalsmButtonVariant.secondary,
+                              onPressed: () => context.go('/'),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            BalsmButton(
+                              label: m.confirmAction,
+                              variant: BalsmButtonVariant.danger,
+                              loading: _submitting,
+                              onPressed: _submitting ? null : _confirm,
+                            ),
+                            if (_showDeleteNow) ...[
+                              const SizedBox(height: 10),
+                              BalsmButton(
+                                label: m.deleteNowAction,
+                                variant: BalsmButtonVariant.secondary,
+                                onPressed: _submitting ? null : _deleteNow,
+                              ),
+                            ],
+                          ],
                         ),
-                        if (_showDeleteNow) ...[
-                          const SizedBox(height: 10),
-                          BalsmButton(
-                            label: m.deleteNowAction,
-                            variant: BalsmButtonVariant.secondary,
-                            onPressed: _submitting ? null : _deleteNow,
-                          ),
-                        ],
-                      ],
-                    ),
             ),
           ],
         ),

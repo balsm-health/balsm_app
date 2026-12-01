@@ -56,6 +56,10 @@ class Messages implements i69n.I69nMessageBundle {
   String get confirmBody =>
       "This schedules your account for permanent deletion. You can cancel any time before the grace period ends.";
   String get confirmAction => "Yes, delete my account";
+  String get checkEmailTitle =>
+      "Check your email to confirm deleting your account";
+  String get checkEmailBody =>
+      "We sent a link to your email. Your account is scheduled for deletion only after you open it and confirm. The link works once and expires in 24 hours.";
   String get deleteNowAction => "Delete now (dev)";
   String get deleteNowTitle => "Delete this account now?";
   String get deleteNowBody =>
@@ -154,6 +158,10 @@ class Messages implements i69n.I69nMessageBundle {
         return confirmBody;
       case 'confirmAction':
         return confirmAction;
+      case 'checkEmailTitle':
+        return checkEmailTitle;
+      case 'checkEmailBody':
+        return checkEmailBody;
       case 'deleteNowAction':
         return deleteNowAction;
       case 'deleteNowTitle':

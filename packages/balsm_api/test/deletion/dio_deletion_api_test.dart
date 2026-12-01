@@ -16,7 +16,7 @@ void main() {
 
     expect(adapter.requests.single.path, '/deletion/intake');
     expect(adapter.requests.single.method, 'POST');
-    expect(res.graceUntil.isUtc, isTrue);
+    expect(res.graceUntil!.isUtc, isTrue);
     expect(res.deletionState, 'DELETION_REQUESTED');
   });
 

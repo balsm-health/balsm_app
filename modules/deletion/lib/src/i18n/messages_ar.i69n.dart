@@ -56,6 +56,9 @@ class Messages_ar extends Messages {
   String get confirmBody =>
       "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء في أي وقت قبل انتهاء فترة السماح.";
   String get confirmAction => "نعم، احذف حسابي";
+  String get checkEmailTitle => "تحقق من بريدك الإلكتروني لتأكيد حذف حسابك";
+  String get checkEmailBody =>
+      "أرسلنا رابطًا إلى بريدك الإلكتروني. لا تتم جدولة حذف حسابك إلا بعد فتحه والتأكيد. يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال ٢٤ ساعة.";
   String get deleteNowAction => "احذف الآن (تطوير)";
   String get deleteNowTitle => "حذف هذا الحساب الآن؟";
   String get deleteNowBody =>
@@ -150,6 +153,10 @@ class Messages_ar extends Messages {
         return confirmBody;
       case 'confirmAction':
         return confirmAction;
+      case 'checkEmailTitle':
+        return checkEmailTitle;
+      case 'checkEmailBody':
+        return checkEmailBody;
       case 'deleteNowAction':
         return deleteNowAction;
       case 'deleteNowTitle':

@@ -7,9 +7,14 @@ import '../../domain/events/deletion_events.dart';
 
 /// Result of a successful deletion intake.
 class DeletionIntakeResult {
-  const DeletionIntakeResult({required this.graceUntil, required this.state});
+  const DeletionIntakeResult({required this.graceUntil, required this.state, this.awaitsEmailConfirmation = false});
 
-  final DateTime graceUntil;
+  /// Null while [awaitsEmailConfirmation].
+  final DateTime? graceUntil;
+
+  /// The server emailed a confirmation link; the grace period starts once it
+  /// is confirmed (production).
+  final bool awaitsEmailConfirmation;
   final DeletionState state;
 }
 
@@ -28,7 +33,13 @@ class RequestDeletionUseCase {
       final res = await _api.requestIntake();
       final state = _parseState(res.deletionState);
 
-      _bus.publish(DeletionRequested(graceUntil: res.graceUntil));
+      if (res.awaitsEmailConfirmation || res.graceUntil == null) {
+        return AppResult.success(
+          DeletionIntakeResult(graceUntil: null, state: state, awaitsEmailConfirmation: true),
+        );
+      }
+
+      _bus.publish(DeletionRequested(graceUntil: res.graceUntil!));
 
       return AppResult.success(
         DeletionIntakeResult(graceUntil: res.graceUntil, state: state),
@@ -68,3 +79,15 @@ final requestDeletionUseCaseProvider = Provider<RequestDeletionUseCase>((ref) {
     ref.watch(eventBusProvider),
   );
 });
+
+/// True after this session's deletion request was answered with an emailed
+/// confirmation link, so the deletion screen shows "check your email" when it
+/// is reopened.
+final deletionAwaitingEmailProvider = NotifierProvider<DeletionAwaitingEmail, bool>(DeletionAwaitingEmail.new);
+
+class DeletionAwaitingEmail extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void markAwaiting() => state = true;
+}
