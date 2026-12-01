@@ -106,7 +106,9 @@ Future<void> bootstrap({
   // `$application_opened`. Crash reporting (Sentry, above) is deliberately NOT
   // gated by it — see kAnalyticsConsentDefault.
   final analyticsConsent = await AnalyticsConsent.load(globalKV);
-  final postHogAnalytics = PostHogAnalyticsLogger(enabled: analyticsConsent.enabled);
+  final postHogAnalytics = PostHogAnalyticsLogger(
+    enabled: analyticsConsent.enabled,
+  );
   analyticsConsent.addSink(postHogAnalytics);
   // First-touch campaign attribution: the utm_* parameters on the link that
   // first opened the app, if any. Read here rather than in DeepLinkHandler
@@ -123,23 +125,29 @@ Future<void> bootstrap({
   // PostHog with a free-text question is refused here and reported, never
   // shown. Android and iOS only — elsewhere no native-triggered survey renders.
   AnalyticsLogger? surveyRefusals; // bound once the app logger exists, below
-  if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS)) {
     final surveyGuard = ChoiceOnlySurveyPlatform.install(
       onRefused: (reason) => surveyRefusals?.log(
         'PostHog survey refused',
         level: LogLevel.warning,
-        props: {
-          'reason': reason,
-        },
+        props: {'reason': reason},
       ),
     );
     analyticsConsent.addSink(surveyGuard);
   }
-  await initPostHog(analyticsEnabled: analyticsConsent.enabled, campaign: campaign);
+  await initPostHog(
+    analyticsEnabled: analyticsConsent.enabled,
+    campaign: campaign,
+  );
   // Screen recording: opt-in, separate from analytics, Android and iOS only.
   final replayConsent = await ReplayConsent.load(globalKV);
   final replayOnThisPlatform =
-      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+      kSessionReplayEnabled &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   // Feature flags. Sources are asked in order and the first that knows a flag
   // wins: PostHog (remote, consent-gated), then this build's FEATURE_FLAGS
@@ -150,7 +158,9 @@ Future<void> bootstrap({
     flags: AppFlags.all,
     sources: [
       PostHogFlagSource(
-        allowed: () => (FlavorConfig.current.posthogApiKey ?? '').isNotEmpty && analyticsConsent.enabled,
+        allowed: () =>
+            (FlavorConfig.current.posthogApiKey ?? '').isNotEmpty &&
+            analyticsConsent.enabled,
       ),
       StaticFlagSource.fromEnvironment(),
     ],
@@ -218,7 +228,9 @@ Future<void> bootstrap({
       allowedRoutes: kReplayAllowedRoutes,
     )..update(replayEnabled: replayConsent.enabled, route: state.route);
     analyticsConsent.addSink(replayGate);
-    replayConsent.addListener(() => replayGate.update(replayEnabled: replayConsent.enabled));
+    replayConsent.addListener(
+      () => replayGate.update(replayEnabled: replayConsent.enabled),
+    );
     state.addListener(() => replayGate.update(route: state.route));
   }
   final fileStore = await createUserFileStore(
@@ -242,11 +254,14 @@ Future<void> bootstrap({
           postHogAnalytics,
           if (kDebugMode) const ConsoleAnalyticsLogger(),
           // Feeds Dev Config's log bundle; only where that buffer is installed.
-          if (FlavorConfig.current.serverSwitchingEnabled) DevLogAnalyticsLogger(),
+          if (FlavorConfig.current.serverSwitchingEnabled)
+            DevLogAnalyticsLogger(),
         ]),
       ),
       // In-app feedback → Sentry's User Feedback inbox.
-      feedbackReporterProvider.overrideWithValue(const SentryFeedbackReporter()),
+      feedbackReporterProvider.overrideWithValue(
+        const SentryFeedbackReporter(),
+      ),
       // The patient's product-analytics choice, so Privacy & data can flip it.
       analyticsConsentProvider.overrideWith((ref) => analyticsConsent),
       replayConsentProvider.overrideWith((ref) => replayConsent),
@@ -268,11 +283,16 @@ Future<void> bootstrap({
       // Shares the encrypted database but its own table — see `_cacheSchema`.
       cacheStoreProvider.overrideWithValue(DriftCacheStore(db)),
       // Map-pack download state — its own two tables, see `_mapPacksSchema`.
-      mapPackDownloadStoreProvider.overrideWithValue(DriftMapPackDownloadStore(db)),
-      if (mapPacksDir != null) mapPackSupportDirProvider.overrideWithValue(mapPacksDir),
+      mapPackDownloadStoreProvider.overrideWithValue(
+        DriftMapPackDownloadStore(db),
+      ),
+      if (mapPacksDir != null)
+        mapPackSupportDirProvider.overrideWithValue(mapPacksDir),
       // Reactive: reads the in-session holder (seeded from storage below), so
       // sign-in/out updates every PHI reader without an app restart.
-      currentUserIdProvider.overrideWith((ref) => ref.watch(_sessionUserIdProvider)),
+      currentUserIdProvider.overrideWith(
+        (ref) => ref.watch(_sessionUserIdProvider),
+      ),
       // Flutter-side API controller owns the shared BalsmApiClient; the derived
       // balsmApiClientProvider reads `.client` off it.
       balsmApiControllerProvider.overrideWith(
@@ -343,7 +363,9 @@ Future<void> bootstrap({
           activeUser: () => ref.read(currentUserIdProvider),
           // The sync flags, then the patient's switch in Storage & sync; read
           // per run so a change to either takes effect on the next trigger.
-          enabled: () async => cloudSyncOn(DataCategory.care, flags) && await PatientAppPrefs(globalKV).careCloudSync(),
+          enabled: () async =>
+              cloudSyncOn(DataCategory.care, flags) &&
+              await PatientAppPrefs(globalKV).careCloudSync(),
           // customStatement does not notify drift streams, so merged rows stay
           // invisible without this.
           onChanged: () => ref.invalidate(careTeamProvider),
@@ -416,10 +438,13 @@ Future<void> bootstrap({
     // before announcing the sign-in.
     analytics.setUser(null);
     unawaited(
-      telemetryUserIdAfterSignIn(keychain, e).then((id) {
-        // Skip if another account took over while the mode was read.
-        if (id != null && containerUserId == e.userId) analytics.setUser(id);
-      }).catchError((Object _) {}),
+      telemetryUserIdAfterSignIn(keychain, e)
+          .then((id) {
+            // Skip if another account took over while the mode was read.
+            if (id != null && containerUserId == e.userId)
+              analytics.setUser(id);
+          })
+          .catchError((Object _) {}),
     );
   });
   container.read(eventBusProvider).on<UserSignedOut>().listen((_) {
@@ -459,7 +484,12 @@ Future<void> bootstrap({
   // server tries again now. retryPending never throws; the catchError is a
   // backstop so a keychain error can't surface as an unhandled zone error.
   if (accountMode == AccountMode.online && containerUserId != null) {
-    unawaited(container.read(goOnlineControllerProvider).retryPending().catchError((Object _) {}));
+    unawaited(
+      container
+          .read(goOnlineControllerProvider)
+          .retryPending()
+          .catchError((Object _) {}),
+    );
   }
 
   // Permanent medical-profile QR: if one exists, silently re-sync its
@@ -526,8 +556,10 @@ class _AccountProfileIdentityReader implements ProfileIdentityReader {
     try {
       final details = await _ref.read(accountProfileUseCaseProvider).load();
       if (details != null) {
-        final joined =
-            [details.firstName, details.lastName].whereType<String>().where((part) => part.isNotEmpty).join(' ');
+        final joined = [
+          details.firstName,
+          details.lastName,
+        ].whereType<String>().where((part) => part.isNotEmpty).join(' ');
         name = details.displayName ?? (joined.isEmpty ? null : joined);
         dob = details.dateOfBirth;
         gender = details.gender?.name;
@@ -556,7 +588,9 @@ class _ProfileEmergencySnapshotReader implements EmergencySnapshotReader {
   Future<EmergencyCardSnapshot?> readSnapshot() async {
     final userId = _ref.read(currentUserIdProvider);
     if (userId == null) return null;
-    final profile = await _ref.read(profileDataSourceProvider).getProfile(userId);
+    final profile = await _ref
+        .read(profileDataSourceProvider)
+        .getProfile(userId);
     if (profile == null) return null;
 
     final primary = profile.emergencyContacts
@@ -568,7 +602,9 @@ class _ProfileEmergencySnapshotReader implements EmergencySnapshotReader {
       bloodType: profile.bloodType,
       allergyNames: profile.allergies.map((a) => a.name).toList(),
       conditionNames: profile.conditions.map((c) => c.name).toList(),
-      primaryContact: primary == null ? null : (name: primary.name, phone: primary.phone),
+      primaryContact: primary == null
+          ? null
+          : (name: primary.name, phone: primary.phone),
       createdAt: DateTime.now(),
     );
   }
@@ -593,7 +629,9 @@ class _GeofenceDeniedCountriesPort implements DeniedCountriesPort {
 /// twice is free.
 Future<Uri?> _launchUri() async {
   try {
-    return await AppLinks().getInitialLink().timeout(const Duration(seconds: 2));
+    return await AppLinks().getInitialLink().timeout(
+      const Duration(seconds: 2),
+    );
   } on Object catch (_) {
     return null;
   }
@@ -613,20 +651,31 @@ class _AuthReauthPort implements ReauthPort {
   final Ref _ref;
 
   @override
-  Future<AppResult<void>> requestChallenge(ReauthChannel channel, String identifier) async {
+  Future<AppResult<void>> requestChallenge(
+    ReauthChannel channel,
+    String identifier,
+  ) async {
     if (channel != ReauthChannel.email) {
-      return AppResult.failure(const ValidationFailure('Use your account email.'));
+      return AppResult.failure(
+        const ValidationFailure('Use your account email.'),
+      );
     }
     final country = _ref.read(patientAppStateProvider).country.value;
-    return _ref.read(signInUseCaseProvider).requestDeletionOtp(identifier, country);
+    return _ref
+        .read(signInUseCaseProvider)
+        .requestDeletionOtp(identifier, country);
   }
 
   @override
   Future<AppResult<void>> verify(ReauthCredentials credentials) async {
     if (credentials.channel != ReauthChannel.email) {
-      return AppResult.failure(const ValidationFailure('Use your account email.'));
+      return AppResult.failure(
+        const ValidationFailure('Use your account email.'),
+      );
     }
-    final result = await _ref.read(signInUseCaseProvider).verifyEmailOtp(
+    final result = await _ref
+        .read(signInUseCaseProvider)
+        .verifyEmailOtp(
           email: credentials.identifier,
           code: credentials.secret,
         );

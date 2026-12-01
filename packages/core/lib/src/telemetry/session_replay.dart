@@ -4,6 +4,16 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../data_source/key_value_data_source.dart';
 import 'analytics_consent.dart';
 
+/// Master switch: session replay is OFF in every build.
+///
+/// Balsm is a health app, and a recording of a screen is not something the
+/// patient can reasonably expect to be safe, masked or not. With this `false`
+/// the PostHog SDK is started with `sessionReplay = false`, so the native
+/// recorder never exists, the `PostHogWidget` root is not mounted, the gate is
+/// not installed and the Privacy switch is hidden. Turning it on is a policy
+/// decision, not a code tweak: it needs the owner's explicit sign-off.
+const bool kSessionReplayEnabled = false;
+
 /// Screen recordings are OFF until the patient turns them on (opt-IN) —
 /// Profile → Privacy & data → "Share screen recordings". Separate from, and
 /// stricter than, product analytics: a recording shows how screens are used,

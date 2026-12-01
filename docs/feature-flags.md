@@ -121,3 +121,24 @@ Return `null` from `read` when the tool has no value for the key, so the next
 source or the fallback decides. Then add it to the `sources` list in
 `app/lib/brands/balsm/main_balsm.dart`. Order is priority. Nothing else
 changes.
+
+## Analytics: session replay is off
+
+PostHog session replay (screen recording) is **off in every build**. Balsm
+holds health data, and a recording of a screen is not safe to keep, masked or
+not.
+
+- `kSessionReplayEnabled` (`packages/core/lib/src/telemetry/session_replay.dart`)
+  is the one switch and is `false`. `buildPostHogConfig` sets
+  `PostHogConfig.sessionReplay` from it, so the native recorder is never
+  created and no `$snapshot` event is captured or sent.
+- With it off, the `PostHogWidget` root and `SessionReplayGate` are not
+  installed and the "Share screen recordings" switch in Privacy & data is hidden.
+- `packages/core/test/telemetry/posthog_config_test.dart` fails if the switch or
+  the SDK config turns replay on.
+- Setting `sessionReplay = true` makes the native SDK start recording at
+  `setup`, before any Dart-side gate can stop it, so a "stop afterwards" gate is
+  not enough. Turning replay back on is a policy decision that needs the
+  owner's sign-off.
+- In PostHog, also keep **Settings > Session replay > Record user sessions**
+  switched off for the Balsm project, as a second lock.

@@ -35,24 +35,45 @@ Future<void> initPostHog({
   final token = FlavorConfig.current.posthogApiKey;
   if (token == null || token.isEmpty) return;
 
-  final config = PostHogConfig(token)
-    ..host = FlavorConfig.current.posthogHost
+  final config = buildPostHogConfig(
+    token: token,
+    host: FlavorConfig.current.posthogHost,
+    analyticsEnabled: analyticsEnabled,
+  );
+
+  await Posthog().setup(config);
+  // Deny by default, belt and braces: with replay off this is a no-op.
+  await Posthog().stopSessionRecording();
+
+  // Register AFTER setup — super properties need an initialised SDK.
+  final superProperties = <String, Object>{
+    ...postHogBuildProperties(FlavorConfig.current),
+    // `initial_utm_*`, not `utm_*` — see initialCampaignSuperProperties.
+    ...initialCampaignSuperProperties(campaign),
+  };
+  for (final entry in superProperties.entries) {
+    await Posthog().register(entry.key, entry.value);
+  }
+}
+
+/// The PostHog SDK configuration. Pure (no platform calls) so a test can assert
+/// the privacy-relevant switches — above all that session replay is off.
+@visibleForTesting
+PostHogConfig buildPostHogConfig({
+  required String token,
+  required String host,
+  required bool analyticsEnabled,
+}) {
+  return PostHogConfig(token)
+    ..host = host
     ..optOut = !analyticsEnabled
     // Sessions / DAU / retention come from these; non-PHI and captured
     // natively, which is why the consent flag has to reach the SDK itself.
     ..captureApplicationLifecycleEvents = true
-    // Screen recording is configured but held stopped: it is stopped right
-    // after setup, before the first frame, and only SessionReplayGate starts
-    // it — with analytics consent, screen-recording consent (opt-in), and on
-    // an allowed, health-free screen. Everything is masked regardless, and
-    // touches are not captured: on a known keypad they spell out what was
-    // typed, masks or not.
-    ..sessionReplay = true
-    ..sessionReplayConfig = (PostHogSessionReplayConfig()
-      ..maskAllTexts = true
-      ..maskAllImages = true
-      ..maskCustomPaint = true
-      ..captureTouches = false)
+    // Session replay is OFF (health data). `sessionReplay = false` means the
+    // native recorder is never created, so no `$snapshot` is ever captured or
+    // sent; `kSessionReplayEnabled` is the one switch, and a test pins it.
+    ..sessionReplay = kSessionReplayEnabled
     // Choice-only surveys (thumbs, ratings, fixed answers) for "how did this
     // feel" feedback. ChoiceOnlySurveyPlatform refuses any survey with typed
     // answers and any survey while analytics consent is off; PosthogObserver
@@ -86,20 +107,6 @@ Future<void> initPostHog({
         return event;
       },
     ];
-
-  await Posthog().setup(config);
-  // Deny by default: nothing records until SessionReplayGate says so.
-  await Posthog().stopSessionRecording();
-
-  // Register AFTER setup — super properties need an initialised SDK.
-  final superProperties = <String, Object>{
-    ...postHogBuildProperties(FlavorConfig.current),
-    // `initial_utm_*`, not `utm_*` — see initialCampaignSuperProperties.
-    ...initialCampaignSuperProperties(campaign),
-  };
-  for (final entry in superProperties.entries) {
-    await Posthog().register(entry.key, entry.value);
-  }
 }
 
 /// The build a session came from: which brand (`balsm` / `balsm_pro`) and which
