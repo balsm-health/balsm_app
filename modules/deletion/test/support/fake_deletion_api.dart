@@ -35,6 +35,7 @@ class FakeDeletion implements DeletionApi {
   final intakeProofs = <DeletionReauth?>[];
   final immediateProofs = <DeletionReauth?>[];
   final confirmedTokens = <String>[];
+  final cancelledTokens = <String>[];
   int statusCalls = 0;
   int resendCalls = 0;
   int cancelPendingCalls = 0;
@@ -86,7 +87,14 @@ class FakeDeletion implements DeletionApi {
   Future<DeletionLinkConfirmResponse> confirmByLink(String token, {CancelToken? cancelToken}) async {
     confirmedTokens.add(token);
     if (confirmError case final e?) throw e;
-    return DeletionLinkConfirmResponse(graceUntil: DateTime.utc(2026, 12, 31));
+    return DeletionLinkConfirmResponse(graceUntil: DateTime.utc(2026, 12, 31, 12));
+  }
+
+  @override
+  Future<DeletionStatusResponse> cancelByLink(String token, {CancelToken? cancelToken}) async {
+    cancelledTokens.add(token);
+    if (confirmError case final e?) throw e;
+    return const DeletionStatusResponse(state: 'none');
   }
 }
 

@@ -57,7 +57,8 @@ class DeletionStatusResponse {
   final DateTime? graceUntil;
 }
 
-/// `POST /deletion/confirm` (JSON). Older servers may answer without a body.
+/// `POST /deletion/confirm` (JSON): the status shape, `scheduled` with
+/// `grace_until`. Read leniently — only the date matters here.
 class DeletionLinkConfirmResponse {
   const DeletionLinkConfirmResponse({this.graceUntil});
 

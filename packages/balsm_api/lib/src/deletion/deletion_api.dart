@@ -36,4 +36,9 @@ abstract class DeletionApi {
   /// POST /deletion/confirm (JSON) — confirms by the emailed link's token. No
   /// session needed. 410 when the link expired, was used, or is unknown.
   Future<DeletionLinkConfirmResponse> confirmByLink(String token, {CancelToken? cancelToken});
+
+  /// POST /deletion/cancel with `{"token": …}` — the emailed cancel link,
+  /// anonymous. Drops the request; 410 when the link expired, was used, or is
+  /// unknown. (Without a token the same endpoint is [cancel].)
+  Future<DeletionStatusResponse> cancelByLink(String token, {CancelToken? cancelToken});
 }

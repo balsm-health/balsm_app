@@ -94,45 +94,56 @@ class CancelPendingDeletionUseCase {
   }
 }
 
-/// What confirming by the emailed link came to.
-sealed class LinkConfirmOutcome {
-  const LinkConfirmOutcome();
+/// What the emailed link asks for.
+enum DeletionLinkAction { confirm, cancel }
+
+/// What following an emailed link came to.
+sealed class LinkOutcome {
+  const LinkOutcome();
 }
 
-final class LinkConfirmed extends LinkConfirmOutcome {
-  const LinkConfirmed({this.graceUntil});
-
-  /// Null when the server answered without it.
+/// Done. [graceUntil] is when the account will be deleted, for a confirm.
+final class LinkDone extends LinkOutcome {
+  const LinkDone({this.graceUntil});
   final DateTime? graceUntil;
 }
 
 /// 410: expired, already used, or unknown. The browser would say the same.
-final class LinkGone extends LinkConfirmOutcome {
+final class LinkGone extends LinkOutcome {
   const LinkGone();
 }
 
 /// Anything else. [message] is ready to show; the screen offers the browser.
-final class LinkConfirmFailed extends LinkConfirmOutcome {
-  const LinkConfirmFailed(this.message);
+final class LinkFailed extends LinkOutcome {
+  const LinkFailed(this.message);
   final String message;
 }
 
-/// Confirms a deletion by the emailed link's token (`POST /deletion/confirm`,
-/// JSON). No session is needed: the token is the proof. The token is never
-/// logged.
-class ConfirmDeletionLinkUseCase {
-  ConfirmDeletionLinkUseCase(this._api);
+/// Follows an emailed deletion link in the app: confirm
+/// (`POST /deletion/confirm`) or cancel (`POST /deletion/cancel`), each with
+/// `{"token": …}` as JSON. No session is needed: the token is the proof. The
+/// token is never logged.
+class FollowDeletionLinkUseCase {
+  FollowDeletionLinkUseCase(this._api);
 
   final DeletionApi _api;
 
-  Future<LinkConfirmOutcome> call(String token) async {
+  Future<LinkOutcome> call(DeletionLinkAction action, String token) async {
     try {
-      final res = await _api.confirmByLink(token);
-      return LinkConfirmed(graceUntil: res.graceUntil);
+      switch (action) {
+        case DeletionLinkAction.confirm:
+          final res = await _api.confirmByLink(token);
+          return LinkDone(graceUntil: res.graceUntil);
+        case DeletionLinkAction.cancel:
+          await _api.cancelByLink(token);
+          return const LinkDone();
+      }
     } on ApiException catch (e) {
       if (e.statusCode == 410) return const LinkGone();
       final m = deletionStrings.current;
-      return LinkConfirmFailed(e.isOffline ? m.offlineError : m.linkFailed);
+      if (e.isOffline) return LinkFailed(m.offlineError);
+      if (e.statusCode == 429) return LinkFailed(m.tooManyAttempts);
+      return LinkFailed(m.linkFailed);
     }
   }
 }
@@ -146,8 +157,8 @@ final resendDeletionEmailUseCaseProvider =
 final cancelPendingDeletionUseCaseProvider =
     Provider<CancelPendingDeletionUseCase>((ref) => CancelPendingDeletionUseCase(ref.watch(deletionApiProvider)));
 
-final confirmDeletionLinkUseCaseProvider =
-    Provider<ConfirmDeletionLinkUseCase>((ref) => ConfirmDeletionLinkUseCase(ref.watch(deletionApiProvider)));
+final followDeletionLinkUseCaseProvider =
+    Provider<FollowDeletionLinkUseCase>((ref) => FollowDeletionLinkUseCase(ref.watch(deletionApiProvider)));
 
 /// The server's deletion status for screens that only need a glance (the
 /// explainer's button). Read afresh each time a screen opens; null when it

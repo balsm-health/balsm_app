@@ -96,6 +96,10 @@ class Messages implements i69n.I69nMessageBundle {
   String get openInBrowser => "Open in browser";
   String get genericError => "Something went wrong. Try again.";
   String get offlineError => "You're offline. Check your connection and try again.";
+  String get linkCancelTitle => "Keep your account?";
+  String get linkCancelBody =>
+      "This cancels the deletion request, and nothing will be deleted. If you didn't ask to delete your account, change your password.";
+  String get keepAccount => "Keep my account";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -256,6 +260,12 @@ class Messages implements i69n.I69nMessageBundle {
         return genericError;
       case 'offlineError':
         return offlineError;
+      case 'linkCancelTitle':
+        return linkCancelTitle;
+      case 'linkCancelBody':
+        return linkCancelBody;
+      case 'keepAccount':
+        return keepAccount;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

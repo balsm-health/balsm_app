@@ -256,6 +256,9 @@ class FakeDeletionApi implements DeletionApi {
 
   @override
   Future<DeletionLinkConfirmResponse> confirmByLink(String token, {CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
+  Future<DeletionStatusResponse> cancelByLink(String token, {CancelToken? cancelToken}) async => _unimplemented();
 }
 
 class FakeDisclosureApi implements DisclosureApi {

@@ -178,4 +178,30 @@ void main() {
       );
     });
   });
+
+  group('cancel by emailed link (JSON)', () {
+    test('POSTs the token in the body of /deletion/cancel', () async {
+      final adapter = FakeHttpAdapter((_) => jsonResponse('{"data": {"state": "none"}}'));
+      final res = await DioDeletionApi(net: fakeNet(adapter)).cancelByLink('tok-9');
+      final req = adapter.requests.single;
+      expect((req.method, req.path), ('POST', '/deletion/cancel'));
+      expect(req.data, {'token': 'tok-9'});
+      expect(req.queryParameters, isEmpty);
+      expect(res.state, 'none');
+    });
+
+    test('the signed-in cancel still sends no token', () async {
+      final adapter = FakeHttpAdapter((_) => jsonResponse('{"data": {"cancelled": true}}'));
+      await DioDeletionApi(net: fakeNet(adapter)).cancel();
+      expect(adapter.requests.single.data, isNull);
+    });
+
+    test('410 is gone', () {
+      final adapter = FakeHttpAdapter((_) => jsonResponse('{"error": {"code": "LinkInvalid"}}', status: 410));
+      expect(
+        DioDeletionApi(net: fakeNet(adapter)).cancelByLink('t'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 410)),
+      );
+    });
+  });
 }

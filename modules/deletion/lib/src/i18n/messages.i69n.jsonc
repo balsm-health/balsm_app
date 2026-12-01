@@ -77,5 +77,8 @@
   "linkFailed": "We couldn't confirm here. You can finish in your browser.",
   "openInBrowser": "Open in browser",
   "genericError": "Something went wrong. Try again.",
-  "offlineError": "You're offline. Check your connection and try again."
+  "offlineError": "You're offline. Check your connection and try again.",
+  "linkCancelTitle": "Keep your account?",
+  "linkCancelBody": "This cancels the deletion request, and nothing will be deleted. If you didn't ask to delete your account, change your password.",
+  "keepAccount": "Keep my account"
 }

@@ -93,6 +93,10 @@ class Messages_ar extends Messages {
   String get openInBrowser => "الفتح في المتصفح";
   String get genericError => "حدث خطأ ما. حاول مرة أخرى.";
   String get offlineError => "أنت غير متصل. تحقّق من الاتصال وحاول مرة أخرى.";
+  String get linkCancelTitle => "هل تريد الاحتفاظ بحسابك؟";
+  String get linkCancelBody =>
+      "يؤدي هذا إلى إلغاء طلب الحذف، ولن يُحذف أي شيء. إذا لم تطلب حذف حسابك، فغيّر كلمة المرور.";
+  String get keepAccount => "الاحتفاظ بحسابي";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -253,6 +257,12 @@ class Messages_ar extends Messages {
         return genericError;
       case 'offlineError':
         return offlineError;
+      case 'linkCancelTitle':
+        return linkCancelTitle;
+      case 'linkCancelBody':
+        return linkCancelBody;
+      case 'keepAccount':
+        return keepAccount;
       default:
         return super[key];
     }

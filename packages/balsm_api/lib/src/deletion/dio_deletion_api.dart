@@ -62,4 +62,10 @@ class DioDeletionApi implements DeletionApi {
     final res = await _net.post(ApiRoutes.deletion_confirm, data: {'token': token}, cancelToken: cancelToken);
     return DeletionLinkConfirmResponse.fromJson(unwrapEnvelope(res));
   }
+
+  @override
+  Future<DeletionStatusResponse> cancelByLink(String token, {CancelToken? cancelToken}) async {
+    final res = await _net.post(ApiRoutes.deletion_cancel, data: {'token': token}, cancelToken: cancelToken);
+    return DeletionStatusResponse.fromJson(unwrapEnvelope(res));
+  }
 }

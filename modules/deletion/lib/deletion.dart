@@ -18,6 +18,7 @@ export 'src/presentation/routes.dart';
 export 'src/presentation/screens/delete_account_screen.dart';
 export 'src/presentation/screens/deletion_cancelled_screen.dart';
 export 'src/presentation/screens/deletion_confirm_screen.dart';
+export 'src/presentation/screens/deletion_link_screen.dart';
 export 'src/presentation/screens/post_deletion_login_screen.dart';
 export 'src/presentation/screens/public_delete_cancelled_screen.dart';
 export 'src/presentation/screens/public_delete_screen.dart';
