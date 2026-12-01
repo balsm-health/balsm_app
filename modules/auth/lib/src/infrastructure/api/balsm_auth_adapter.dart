@@ -135,7 +135,8 @@ class BalsmAuthAdapter {
         ),
       );
 
-  /// POST /auth/apple
+  /// POST /auth/apple — [givenName] / [familyName] are what Apple handed the
+  /// app (first authorization only); the server keeps them for a new account.
   Future<AuthTokens> signInWithApple(
     String idToken,
     String authCode,
@@ -143,6 +144,8 @@ class BalsmAuthAdapter {
     String deviceId,
     String deviceLabel,
     String countryCode, {
+    String? givenName,
+    String? familyName,
     CancelToken? cancelToken,
   }) =>
       _guard(
@@ -155,6 +158,8 @@ class BalsmAuthAdapter {
               deviceId: deviceId,
               deviceLabel: deviceLabel,
               countryCode: countryCode,
+              givenName: givenName,
+              familyName: familyName,
             ),
             cancelToken: cancelToken,
           ),
@@ -267,6 +272,30 @@ class BalsmAuthAdapter {
   Future<List<AccountIdentity>> unlinkIdentity(String provider, {CancelToken? cancelToken}) =>
       _guard(() async => (await _api.unlinkIdentity(provider, cancelToken: cancelToken)).identities);
 
+  /// POST /account/identities/email/start — emails a code to [email]; the
+  /// email is written in the app's language.
+  Future<void> startEmailIdentity(String email, {CancelToken? cancelToken}) => _guard(
+        () => _api.startEmailIdentity(
+          StartEmailIdentityRequest(email: email, language: _language?.call()),
+          cancelToken: cancelToken,
+        ),
+      );
+
+  /// POST /account/identities/email/complete
+  Future<List<AccountIdentity>> completeEmailIdentity(
+    String email,
+    String code,
+    String password, {
+    CancelToken? cancelToken,
+  }) =>
+      _guard(
+        () async => (await _api.completeEmailIdentity(
+          CompleteEmailIdentityRequest(email: email, code: code, password: password),
+          cancelToken: cancelToken,
+        ))
+            .identities,
+      );
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   Future<T> _guard<T>(Future<T> Function() run) async {
@@ -320,6 +349,10 @@ class BalsmAuthAdapter {
       'IdentityInUse' => m.identity.inUse,
       'ProviderAlreadyLinked' => m.identity.alreadyLinked,
       'LastSignInMethod' => m.identity.lastMethod,
+      'EmailInUse' => m.identity.emailInUse,
+      'InvalidCode' => m.identity.invalidCode,
+      'WeakPassword' => m.identity.weakPassword,
+      'InvalidEmail' => m.identity.invalidEmail,
       _ => null,
     };
   }

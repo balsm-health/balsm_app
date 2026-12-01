@@ -242,6 +242,12 @@ class IdentityMessages_ar extends IdentityMessages {
   String get lastMethod =>
       "لا يمكنك فصل طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى أولًا.";
   String get unavailable => "طريقة تسجيل الدخول هذه غير متاحة حاليًا.";
+  String get emailInUse =>
+      "هذا البريد الإلكتروني مستخدم لتسجيل الدخول إلى حساب آخر في بلسم. استخدم بريدًا مختلفًا.";
+  String get invalidCode =>
+      "الرمز غير صحيح أو انتهت صلاحيته. تحقّق منه، أو اطلب رمزًا جديدًا.";
+  String get weakPassword => "استخدم 8 أحرف على الأقل لكلمة المرور.";
+  String get invalidEmail => "أدخل عنوان بريد إلكتروني صحيحًا.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -257,6 +263,14 @@ class IdentityMessages_ar extends IdentityMessages {
         return lastMethod;
       case 'unavailable':
         return unavailable;
+      case 'emailInUse':
+        return emailInUse;
+      case 'invalidCode':
+        return invalidCode;
+      case 'weakPassword':
+        return weakPassword;
+      case 'invalidEmail':
+        return invalidEmail;
       default:
         return super[key];
     }

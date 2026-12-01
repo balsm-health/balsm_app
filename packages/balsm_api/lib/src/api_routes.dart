@@ -40,6 +40,9 @@ class ApiRoutes {
   static const account_identities_google = '$account_identities/google';
   static const account_identities_apple = '$account_identities/apple';
   static String accountIdentity(String provider) => '$account_identities/$provider';
+  // Add email + password: start emails a code, complete redeems it.
+  static const account_identities_email_start = '$account_identities/email/start';
+  static const account_identities_email_complete = '$account_identities/email/complete';
 
   // ── Emergency QR ──────────────────────────────────────────────────────────
   static const _emergency_qr = '/emergency-qr';

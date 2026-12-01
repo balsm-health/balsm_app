@@ -78,3 +78,14 @@ class AccountIdentitiesResponse {
 
   final List<AccountIdentity> identities;
 }
+
+/// POST /account/identities/email/start — how long the emailed code lives
+/// (the inner `data` map).
+class EmailIdentityStartResponse {
+  const EmailIdentityStartResponse({required this.expiresInSeconds});
+
+  factory EmailIdentityStartResponse.fromJson(Map<String, dynamic> json) =>
+      EmailIdentityStartResponse(expiresInSeconds: (json['expires_in_seconds'] as num?)?.toInt() ?? 600);
+
+  final int expiresInSeconds;
+}

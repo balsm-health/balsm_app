@@ -1,4 +1,5 @@
 import 'package:auth/auth.dart';
+import 'package:auth/src/i18n/strings.dart' show authStrings;
 import 'package:auth/src/infrastructure/api/balsm_auth_adapter.dart';
 import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
@@ -10,6 +11,10 @@ class _MockAuthApi extends Mock implements AuthApi {}
 class _FakeGoogle extends Fake implements LinkGoogleIdentityRequest {}
 
 class _FakeApple extends Fake implements LinkAppleIdentityRequest {}
+
+class _FakeStart extends Fake implements StartEmailIdentityRequest {}
+
+class _FakeComplete extends Fake implements CompleteEmailIdentityRequest {}
 
 const _list = AccountIdentitiesResponse(
   identities: [
@@ -23,6 +28,8 @@ void main() {
   setUpAll(() {
     registerFallbackValue(_FakeGoogle());
     registerFallbackValue(_FakeApple());
+    registerFallbackValue(_FakeStart());
+    registerFallbackValue(_FakeComplete());
   });
 
   late _MockAuthApi api;
@@ -127,5 +134,76 @@ void main() {
     when(() => api.getIdentities(cancelToken: any(named: 'cancelToken'))).thenThrow(StateError('boom'));
 
     expect(failureOf(await useCase.list()), isA<NetworkFailure>());
+  });
+
+  group('add email + password', () {
+    test('startEmail sends the trimmed address and the app language', () async {
+      useCase = SignInMethodsUseCase(adapter: BalsmAuthAdapter(api: api, language: () => 'ar'));
+      when(() => api.startEmailIdentity(any(), cancelToken: any(named: 'cancelToken')))
+          .thenAnswer((_) async => const EmailIdentityStartResponse(expiresInSeconds: 600));
+
+      final r = await useCase.startEmail(' a@b.c ');
+
+      expect(r.isSuccess, isTrue);
+      final req = verify(() => api.startEmailIdentity(captureAny(), cancelToken: any(named: 'cancelToken')))
+          .captured
+          .single as StartEmailIdentityRequest;
+      expect([req.email, req.language], ['a@b.c', 'ar']);
+    });
+
+    test('completeEmail sends email, code and password and returns the methods', () async {
+      when(() => api.completeEmailIdentity(any(), cancelToken: any(named: 'cancelToken')))
+          .thenAnswer((_) async => _list);
+
+      final methods = valueOf(await useCase.completeEmail(email: 'a@b.c', code: ' 123456 ', password: 'pw-123456'));
+
+      expect(methods.first.provider, SignInMethodProvider.email);
+      final req = verify(() => api.completeEmailIdentity(captureAny(), cancelToken: any(named: 'cancelToken')))
+          .captured
+          .single as CompleteEmailIdentityRequest;
+      expect([req.email, req.code, req.password], ['a@b.c', '123456', 'pw-123456']);
+    });
+
+    test('409 EmailInUse on start is a ConflictFailure saying another account has it', () async {
+      when(() => api.startEmailIdentity(any(), cancelToken: any(named: 'cancelToken')))
+          .thenThrow(const ApiException(code: 'EmailInUse', statusCode: 409));
+
+      final f = (await useCase.startEmail('a@b.c')).fold((_) => fail('expected failure'), (f) => f);
+
+      expect(f, isA<ConflictFailure>());
+      expect(f.message, contains('another Balsm account'));
+    });
+
+    test('422 InvalidCode is an UnauthorizedFailure with the wrong-code message', () async {
+      when(() => api.completeEmailIdentity(any(), cancelToken: any(named: 'cancelToken')))
+          .thenThrow(const ApiException(code: 'InvalidCode', statusCode: 422));
+
+      final f = failureOf(await useCase.completeEmail(email: 'a@b.c', code: '1', password: 'pw-123456'));
+
+      expect(f, isA<UnauthorizedFailure>());
+      expect(f.message, contains('code'));
+    });
+
+    for (final (status, code) in [(400, 'WeakPassword'), (400, 'InvalidEmail'), (429, 'RateLimitExceeded')]) {
+      test('$status $code is a ValidationFailure with its own message', () async {
+        when(() => api.completeEmailIdentity(any(), cancelToken: any(named: 'cancelToken')))
+            .thenThrow(ApiException(code: code, statusCode: status));
+
+        final f = failureOf(await useCase.completeEmail(email: 'a@b.c', code: '1', password: 'pw-123456'));
+
+        expect(f, isA<ValidationFailure>());
+        expect(f.message, isNot(authStrings.current.errorUnexpected));
+      });
+    }
+
+    test('423 locked is a ValidationFailure naming the wait', () async {
+      when(() => api.completeEmailIdentity(any(), cancelToken: any(named: 'cancelToken')))
+          .thenThrow(const ApiException(code: 'AccountLocked', statusCode: 423, retryAfterSeconds: 90));
+
+      final f = failureOf(await useCase.completeEmail(email: 'a@b.c', code: '1', password: 'pw-123456'));
+
+      expect(f, isA<ValidationFailure>());
+      expect(f.message, contains('90'));
+    });
   });
 }

@@ -155,6 +155,8 @@ void main() {
         nonce: any(named: 'nonce'),
         email: any(named: 'email'),
         countryCode: any(named: 'countryCode'),
+        givenName: any(named: 'givenName'),
+        familyName: any(named: 'familyName'),
       ),
     ).thenAnswer((_) async => result);
   }
@@ -343,6 +345,10 @@ void main() {
           nonce: 'raw-n',
           email: '',
           countryCode: 'SA',
+          // Apple gives the name on the first authorization only: it travels
+          // to the server now, which keeps it for the new account.
+          givenName: 'Layla',
+          familyName: 'Hassan',
         ),
       ).called(1);
       expect(
@@ -397,6 +403,8 @@ void main() {
           nonce: any(named: 'nonce'),
           email: any(named: 'email'),
           countryCode: any(named: 'countryCode'),
+          givenName: any(named: 'givenName'),
+          familyName: any(named: 'familyName'),
         ),
       );
     });
@@ -409,6 +417,8 @@ void main() {
           nonce: any(named: 'nonce'),
           email: any(named: 'email'),
           countryCode: any(named: 'countryCode'),
+          givenName: any(named: 'givenName'),
+          familyName: any(named: 'familyName'),
         ),
       ).thenThrow(StateError('boom'));
 

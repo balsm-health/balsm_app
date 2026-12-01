@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/flags.dart';
+import 'package:app/balsm_app/kit.dart' show PButton;
+import 'package:app/balsm_app/screens/add_email_password_sheet.dart';
 import 'package:app/balsm_app/screens/sign_in_methods_section.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
@@ -36,6 +38,7 @@ const _emailOnly = SignInMethod(provider: SignInMethodProvider.email, email: 'la
 const _google = SignInMethod(provider: SignInMethodProvider.google, email: 'layla@gmail.com', canDisconnect: true);
 const _googleLast = SignInMethod(provider: SignInMethodProvider.google, canDisconnect: false);
 const _apple = SignInMethod(provider: SignInMethodProvider.apple, canDisconnect: true);
+const _appleLast = SignInMethod(provider: SignInMethodProvider.apple, canDisconnect: false);
 
 const _googleTokens = SocialCredentials(idToken: 'g-token');
 const _appleTokens = SocialCredentials(idToken: 'a-token', authorizationCode: 'a-code', nonce: 'raw-n');
@@ -92,8 +95,8 @@ void main() {
   testWidgets('iOS shows Email, Apple and Google rows; Android has no Apple', (tester) async {
     await onPlatform(TargetPlatform.iOS, () async {
       await pump(tester);
-      // home.jsx Connected accounts: Apple and Google only, no email row.
-      expect(find.text('Email'), findsNothing);
+      // Email & password first, then Apple and Google.
+      expect(find.text('Email & password'), findsOneWidget);
       expect(find.text('Apple ID'), findsOneWidget);
       expect(find.text('Google account'), findsOneWidget);
       expect(find.text('Connect'), findsNWidgets(2));
@@ -124,8 +127,8 @@ void main() {
 
       expect(google.calls, 1);
       verify(() => useCase.connectGoogle(idToken: 'g-token')).called(1);
-      expect(find.text('Connected'), findsOneWidget);
-      expect(find.text('Remove'), findsOneWidget);
+      expect(find.text('Connected'), findsNWidgets(2)); // email and Google
+      expect(find.text('Remove'), findsNWidgets(2));
     });
   });
 
@@ -138,7 +141,7 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => useCase.connectApple(idToken: 'a-token', authorizationCode: 'a-code', nonce: 'raw-n')).called(1);
-      expect(find.text('Remove'), findsOneWidget);
+      expect(find.text('Remove'), findsNWidgets(2));
     });
   });
 
@@ -163,7 +166,8 @@ void main() {
       await tester.pumpAndSettle();
 
       verifyNever(() => useCase.connectGoogle(idToken: any(named: 'idToken')));
-      expect(find.byType(Text), findsNWidgets(3)); // title + Google account + Connect
+      // title + Email & password + its "only way" line + Google account + Connect
+      expect(find.byType(Text), findsNWidgets(5));
     });
   });
 
@@ -180,7 +184,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       pending.complete(_ok([_email, _google]));
       await tester.pumpAndSettle();
-      expect(find.text('Remove'), findsOneWidget);
+      expect(find.text('Remove'), findsNWidgets(2));
     });
   });
 
@@ -190,14 +194,14 @@ void main() {
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester);
 
-      await tester.tap(find.text('Remove'));
+      await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
       expect(find.text('Disconnect Google account?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       verifyNever(() => useCase.disconnect(any()));
 
-      await tester.tap(find.text('Remove'));
+      await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Remove')));
       await tester.pumpAndSettle();
@@ -223,7 +227,7 @@ void main() {
     when(() => useCase.disconnect(any())).thenAnswer((_) async => AppResult.failure(const ConflictFailure(msg)));
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester);
-      await tester.tap(find.text('Remove'));
+      await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Remove')));
       await tester.pumpAndSettle();
@@ -273,7 +277,7 @@ void main() {
       await pump(tester);
 
       expect(find.text('Apple ID'), findsOneWidget);
-      expect(find.text('Remove'), findsOneWidget);
+      expect(find.text('Remove'), findsNWidgets(2)); // email and Apple
       expect(find.text('Connect'), findsNothing);
       expect(find.text('Google account'), findsNothing);
     });
@@ -304,5 +308,164 @@ void main() {
       expect(find.bySemanticsLabel('Disconnect Google account'), findsOneWidget);
     });
     handle.dispose();
+  });
+
+  group('Email & password', () {
+    testWidgets('an Apple-only account offers Add, not Remove, on the email row', (tester) async {
+      when(() => useCase.list()).thenAnswer((_) async => _ok([_appleLast]));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+
+        expect(find.text('Email & password'), findsOneWidget);
+        expect(find.text('Add'), findsOneWidget);
+        expect(find.bySemanticsLabel('Add email and password'), findsOneWidget);
+      });
+    });
+
+    testWidgets('Add runs address → code → password and redraws from the answer', (tester) async {
+      when(() => useCase.list()).thenAnswer((_) async => _ok([_appleLast]));
+      when(() => useCase.startEmail('layla@example.com')).thenAnswer((_) async => AppResult.success(null));
+      when(() => useCase.completeEmail(email: 'layla@example.com', code: '123456', password: 'correct horse'))
+          .thenAnswer((_) async => _ok([_email, _apple]));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        await tester.tap(find.text('Add'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Add email & password'), findsWidgets);
+        await tester.enterText(find.byKey(const Key('addEmailField')), 'layla@example.com');
+        await tester.pump();
+        await tester.tap(find.text('Send code'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('6-digit code', findRichText: true), findsOneWidget);
+        await tester.enterText(find.byKey(const Key('addEmailCodeField')), '123456');
+        await tester.pump();
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(const Key('addEmailPasswordField')), 'correct horse');
+        await tester.pump();
+        await tester.tap(find.widgetWithText(PButton, 'Add email & password'));
+        await tester.pumpAndSettle();
+
+        verify(() => useCase.completeEmail(email: 'layla@example.com', code: '123456', password: 'correct horse'))
+            .called(1);
+        expect(find.byType(AddEmailPasswordSheet), findsNothing);
+        expect(find.text('Add'), findsNothing);
+        expect(find.text('Remove'), findsNWidgets(2)); // email and Apple
+      });
+    });
+
+    testWidgets('a short password keeps Save disabled', (tester) async {
+      when(() => useCase.list()).thenAnswer((_) async => _ok([_appleLast]));
+      when(() => useCase.startEmail(any())).thenAnswer((_) async => AppResult.success(null));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        await tester.tap(find.text('Add'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('addEmailField')), 'layla@example.com');
+        await tester.pump();
+        await tester.tap(find.text('Send code'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('addEmailCodeField')), '123456');
+        await tester.pump();
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(const Key('addEmailPasswordField')), 'short');
+        await tester.pump();
+        await tester.tap(find.widgetWithText(PButton, 'Add email & password'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('At least 8 characters'), findsOneWidget);
+        verifyNever(
+          () => useCase.completeEmail(
+            email: any(named: 'email'),
+            code: any(named: 'code'),
+            password: any(named: 'password'),
+          ),
+        );
+      });
+    });
+
+    testWidgets('an address another account has shows the use case message on the email step', (tester) async {
+      const msg = 'This email already signs in to another Balsm account.';
+      when(() => useCase.list()).thenAnswer((_) async => _ok([_appleLast]));
+      when(() => useCase.startEmail(any())).thenAnswer((_) async => AppResult.failure(const ConflictFailure(msg)));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        await tester.tap(find.text('Add'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('addEmailField')), 'layla@example.com');
+        await tester.pump();
+        await tester.tap(find.text('Send code'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(msg), findsOneWidget);
+        expect(find.byKey(const Key('addEmailField')), findsOneWidget);
+      });
+    });
+
+    testWidgets('a wrong code from the last step returns to the code step with its message', (tester) async {
+      const msg = 'That code is wrong or has expired.';
+      when(() => useCase.list()).thenAnswer((_) async => _ok([_appleLast]));
+      when(() => useCase.startEmail(any())).thenAnswer((_) async => AppResult.success(null));
+      when(
+        () => useCase.completeEmail(
+          email: any(named: 'email'),
+          code: any(named: 'code'),
+          password: any(named: 'password'),
+        ),
+      ).thenAnswer((_) async => AppResult.failure(const UnauthorizedFailure(msg)));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        await tester.tap(find.text('Add'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('addEmailField')), 'layla@example.com');
+        await tester.pump();
+        await tester.tap(find.text('Send code'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('addEmailCodeField')), '000000');
+        await tester.pump();
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('addEmailPasswordField')), 'correct horse');
+        await tester.pump();
+        await tester.tap(find.widgetWithText(PButton, 'Add email & password'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(msg), findsOneWidget);
+        expect(find.textContaining('6-digit code', findRichText: true), findsOneWidget);
+      });
+    });
+
+    testWidgets('the email row disconnects like the others', (tester) async {
+      when(() => useCase.list()).thenAnswer((_) async => _ok([_email, _apple]));
+      when(() => useCase.disconnect(SignInMethodProvider.email)).thenAnswer((_) async => _ok([_appleLast]));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        await tester.tap(find.text('Remove').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Disconnect Email & password?'), findsOneWidget);
+        await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Remove')));
+        await tester.pumpAndSettle();
+
+        verify(() => useCase.disconnect(SignInMethodProvider.email)).called(1);
+        expect(find.text('Add'), findsOneWidget);
+      });
+    });
+
+    testWidgets('Arabic: the email row and sheet read in Arabic', (tester) async {
+      state.setLang(LanguageCode.ar);
+      when(() => useCase.list()).thenAnswer((_) async => _ok([_appleLast]));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        expect(find.text('البريد الإلكتروني وكلمة المرور'), findsOneWidget);
+        await tester.tap(find.text('إضافة'));
+        await tester.pumpAndSettle();
+        expect(find.text('إضافة بريد إلكتروني وكلمة مرور'), findsWidgets);
+      });
+    });
   });
 }

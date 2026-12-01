@@ -67,4 +67,38 @@ void main() {
       throwsA(isA<ApiException>().having((e) => e.code, 'code', 'LastSignInMethod')),
     );
   });
+
+  test('startEmailIdentity POSTs the email and language and reads the code lifetime', () async {
+    final adapter = FakeHttpAdapter((_) => jsonResponse('{"data": {"expires_in_seconds": 600}}'));
+    final res = await DioAuthApi(net: fakeNet(adapter))
+        .startEmailIdentity(const StartEmailIdentityRequest(email: 'a@b.c', language: 'ar'));
+
+    expect(adapter.requests.single.method, 'POST');
+    expect(adapter.requests.single.path, '/account/identities/email/start');
+    expect(adapter.requests.single.data, {'email': 'a@b.c', 'language': 'ar'});
+    expect(res.expiresInSeconds, 600);
+  });
+
+  test('completeEmailIdentity POSTs email, code and password and parses the list', () async {
+    final adapter = FakeHttpAdapter((_) => jsonResponse(_list));
+    final res = await DioAuthApi(net: fakeNet(adapter)).completeEmailIdentity(
+      const CompleteEmailIdentityRequest(email: 'a@b.c', code: '123456', password: 'correct horse'),
+    );
+
+    expect(adapter.requests.single.path, '/account/identities/email/complete');
+    expect(adapter.requests.single.data, {'email': 'a@b.c', 'code': '123456', 'password': 'correct horse'});
+    expect(res.identities.map((i) => i.provider), ['email', 'google']);
+  });
+
+  for (final (status, code) in [(409, 'EmailInUse'), (422, 'InvalidCode'), (400, 'WeakPassword')]) {
+    test('$status $code on email complete surfaces the server code', () {
+      final adapter = FakeHttpAdapter((_) => jsonResponse('{"error": {"code": "$code"}}', status: status));
+      expect(
+        DioAuthApi(net: fakeNet(adapter)).completeEmailIdentity(
+          const CompleteEmailIdentityRequest(email: 'a@b.c', code: '1', password: 'p'),
+        ),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', code)),
+      );
+    });
+  }
 }

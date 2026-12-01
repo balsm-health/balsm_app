@@ -246,6 +246,12 @@ class IdentityMessages implements i69n.I69nMessageBundle {
   String get lastMethod =>
       "You can't disconnect your only way to sign in. Connect another method first.";
   String get unavailable => "This sign-in method isn't available right now.";
+  String get emailInUse =>
+      "This email already signs in to another Balsm account. Use a different email.";
+  String get invalidCode =>
+      "That code is wrong or has expired. Check it, or send a new one.";
+  String get weakPassword => "Use at least 8 characters for your password.";
+  String get invalidEmail => "Enter a valid email address.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -261,6 +267,14 @@ class IdentityMessages implements i69n.I69nMessageBundle {
         return lastMethod;
       case 'unavailable':
         return unavailable;
+      case 'emailInUse':
+        return emailInUse;
+      case 'invalidCode':
+        return invalidCode;
+      case 'weakPassword':
+        return weakPassword;
+      case 'invalidEmail':
+        return invalidEmail;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

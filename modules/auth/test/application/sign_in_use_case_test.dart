@@ -254,6 +254,34 @@ void main() {
       expect(events.whereType<UserSignedIn>().single.provider, 'apple');
     });
 
+    test('passes the name Apple gave on the first authorization', () async {
+      when(
+        () => adapter.signInWithApple(
+          'idtok',
+          'authcode',
+          'raw-n',
+          'dev-1',
+          _label,
+          'EG',
+          givenName: 'Layla',
+          familyName: 'Hassan',
+        ),
+      ).thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U7', isNewUser: true));
+
+      final r = await usecase.signInWithApple(
+        idToken: 'idtok',
+        authCode: 'authcode',
+        nonce: 'raw-n',
+        email: '',
+        countryCode: 'EG',
+        givenName: 'Layla',
+        familyName: 'Hassan',
+      );
+      await flush();
+
+      expect(r.value, isA<SignInSuccess>());
+    });
+
     test('forwards the account country to the adapter', () async {
       when(() => adapter.signInWithApple(any(), any(), any(), any(), any(), any()))
           .thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U7', isNewUser: false));

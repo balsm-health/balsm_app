@@ -348,12 +348,25 @@ class SignInUseCase {
     required String nonce,
     required String email,
     required String countryCode,
+    String? givenName,
+    String? familyName,
   }) async {
     try {
       final deviceId = await _ensureDeviceId();
       final deviceLabel = _deviceLabel();
 
-      final tokens = await _adapter.signInWithApple(idToken, authCode, nonce, deviceId, deviceLabel, countryCode);
+      // Apple hands the name over on the first authorization only; the server
+      // keeps it when this sign-in creates the account.
+      final tokens = await _adapter.signInWithApple(
+        idToken,
+        authCode,
+        nonce,
+        deviceId,
+        deviceLabel,
+        countryCode,
+        givenName: givenName,
+        familyName: familyName,
+      );
 
       await _persistTokens(
         accessToken: tokens.accessToken,

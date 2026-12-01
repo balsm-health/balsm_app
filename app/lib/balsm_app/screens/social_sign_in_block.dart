@@ -76,6 +76,10 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
             nonce: credentials.nonce,
             email: credentials.email,
             countryCode: s.country.value,
+            // Apple gives the name on the first authorization only; the server
+            // keeps it for a new account.
+            givenName: credentials.givenName,
+            familyName: credentials.familyName,
           ),
         SocialProvider.google => useCase.signInWithGoogle(
             idToken: credentials.idToken,

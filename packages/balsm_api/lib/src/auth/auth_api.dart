@@ -60,8 +60,24 @@ abstract class AuthApi {
   /// [linkGoogle].
   Future<AccountIdentitiesResponse> linkApple(LinkAppleIdentityRequest request, {CancelToken? cancelToken});
 
-  /// DELETE /account/identities/{provider} (`apple` | `google`). 409
+  /// DELETE /account/identities/{provider} (`email` | `apple` | `google`). 409
   /// 'LastSignInMethod' when it is the account's only way in; 404 when not
   /// linked.
   Future<AccountIdentitiesResponse> unlinkIdentity(String provider, {CancelToken? cancelToken});
+
+  /// POST /account/identities/email/start — email a code to add email +
+  /// password. 400 'InvalidEmail'; 409 'EmailInUse' (another account's
+  /// mailbox) or 'ProviderAlreadyLinked'; 423 locked; 429 rate limited.
+  Future<EmailIdentityStartResponse> startEmailIdentity(
+    StartEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  });
+
+  /// POST /account/identities/email/complete — redeem the code and add the
+  /// email identity with the password. 400 'WeakPassword' / 'InvalidEmail';
+  /// 422 'InvalidCode'; 409 'EmailInUse' / 'ProviderAlreadyLinked'; 423 locked.
+  Future<AccountIdentitiesResponse> completeEmailIdentity(
+    CompleteEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  });
 }

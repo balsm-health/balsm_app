@@ -11,12 +11,16 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../flags.dart';
 import '../kit.dart';
+import 'add_email_password_sheet.dart';
 import 'social_providers.dart';
 import 'social_sign_in_block.dart' show kGoogleGSvg;
 
-/// Account settings → "Sign-in methods": Email (info only), then Apple and
-/// Google, each with Connect or Disconnect.
+/// Account details → "Connected accounts": Email & password, then Apple and
+/// Google, each with Add/Connect or Remove.
 ///
+/// The email row is always there: Add opens [showAddEmailPasswordSheet]
+/// (address → emailed code → password) for an account that signs in with
+/// Apple or Google only.
 /// The Apple / Google rows follow [availableSocialProviders] (Apple on iOS
 /// only, Google needs its client ids, both behind the `sign_in_apple` /
 /// `sign_in_google` flags); with neither on offer there is nothing to connect,
@@ -141,6 +145,13 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
     }
   }
 
+  Future<void> _addEmail() async {
+    if (_busy != null) return;
+    setState(() => _error = null);
+    final methods = await showAddEmailPasswordSheet(context);
+    if (methods != null && mounted) setState(() => _methods = methods);
+  }
+
   void _apply(PatientAppState s, AppResult<List<SignInMethod>> result) {
     result.fold(
       (methods) => setState(() => _methods = methods),
@@ -175,7 +186,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
       );
 
   String _name(PatientAppState s, SignInMethodProvider p) => switch (p) {
-        SignInMethodProvider.email => s.strings.privacy.pv_signin_email,
+        SignInMethodProvider.email => s.strings.privacy.pv_signin_email_password,
         SignInMethodProvider.apple => s.strings.profile.conn_apple,
         SignInMethodProvider.google => s.strings.profile.conn_google,
       };
@@ -228,6 +239,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
       );
     } else {
       final rows = <SignInMethodProvider>[
+        SignInMethodProvider.email,
         if (offered.contains(SocialProvider.apple) || connectedSocial.contains(SignInMethodProvider.apple))
           SignInMethodProvider.apple,
         if (offered.contains(SocialProvider.google) || connectedSocial.contains(SignInMethodProvider.google))
@@ -278,11 +290,12 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
   }) {
     final p = s.strings.privacy;
     final apple = provider == SignInMethodProvider.apple;
+    final email = provider == SignInMethodProvider.email;
     final method = _find(provider);
     final connected = method != null;
     final inert = _busy != null;
     final name = _name(s, provider);
-    final canConnect = offered.contains(apple ? SocialProvider.apple : SocialProvider.google);
+    final canConnect = email || offered.contains(apple ? SocialProvider.apple : SocialProvider.google);
 
     Widget? action;
     if (_busy == provider) {
@@ -292,12 +305,12 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
         child: const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
       );
     } else if (!connected && canConnect) {
-      final onTap = inert ? null : () => unawaited(_connect(s, provider));
+      final onTap = inert ? null : () => unawaited(email ? _addEmail() : _connect(s, provider));
       action = _labelled(
-        p.pv_signin_connect_a11y(name),
+        email ? p.pv_signin_add_a11y : p.pv_signin_connect_a11y(name),
         onTap,
         PButton(
-          s.strings.profile.conn_connect,
+          email ? p.pv_signin_add : s.strings.profile.conn_connect,
           variant: BtnVariant.soft,
           size: BtnSize.sm,
           accent: s.accent,
@@ -335,9 +348,11 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
               borderRadius: BorderRadius.circular(AppRadii.md),
               border: apple ? null : Border.all(color: AppColors.ink100),
             ),
-            child: apple
-                ? const Icon(Icons.apple, size: 20, color: AppColors.white)
-                : SvgPicture.string(kGoogleGSvg, width: 18, height: 18),
+            child: switch (provider) {
+              SignInMethodProvider.apple => const Icon(Icons.apple, size: 20, color: AppColors.white),
+              SignInMethodProvider.google => SvgPicture.string(kGoogleGSvg, width: 18, height: 18),
+              SignInMethodProvider.email => const Icon(LucideIcons.mail, size: 18, color: AppColors.textPrimary),
+            },
           ),
           const SizedBox(width: 14),
           Expanded(

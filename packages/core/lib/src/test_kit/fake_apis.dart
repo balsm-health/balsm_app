@@ -126,6 +126,24 @@ class FakeAuthApi implements AuthApi {
     identities.removeWhere((i) => i.provider == provider);
     return _identities();
   }
+
+  @override
+  Future<EmailIdentityStartResponse> startEmailIdentity(
+    StartEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      const EmailIdentityStartResponse(expiresInSeconds: 600);
+
+  @override
+  Future<AccountIdentitiesResponse> completeEmailIdentity(
+    CompleteEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    identities
+      ..removeWhere((i) => i.provider == 'email')
+      ..insert(0, AccountIdentity(provider: 'email', email: request.email, canDisconnect: true));
+    return _identities();
+  }
 }
 
 /// In-memory [AccountApi] over a single mutable fixture account. Writes are

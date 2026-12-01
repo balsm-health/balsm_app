@@ -2809,7 +2809,6 @@ class PrivacyStrings_ar extends PrivacyStrings {
       "تسجيلات مُخفاة لشاشات تسجيل الدخول فقط — وليس شاشاتك الصحية أبدًا";
   String get pv_research => "المساهمة في الأبحاث";
   String get pv_research_h => "بيانات مجهولة للأبحاث الطبية";
-  String get pv_signin_email => "البريد الإلكتروني";
   String pv_signin_disconnect_title(String provider) => "فصل $provider؟";
   String pv_signin_disconnect_body(String provider) =>
       "لن تتمكن من تسجيل الدخول باستخدام $provider بعد الآن. يمكنك ربطه مرة أخرى لاحقًا.";
@@ -2820,6 +2819,23 @@ class PrivacyStrings_ar extends PrivacyStrings {
       "هذه طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى قبل فصلها.";
   String get pv_signin_load_failed =>
       "تعذّر تحميل طرق تسجيل الدخول. انقر للمحاولة مرة أخرى.";
+  String get pv_signin_email_password => "البريد الإلكتروني وكلمة المرور";
+  String get pv_signin_add => "إضافة";
+  String get pv_signin_add_a11y => "إضافة بريد إلكتروني وكلمة مرور";
+  String get pv_email_add_title => "إضافة بريد إلكتروني وكلمة مرور";
+  String get pv_email_add_help =>
+      "سجّل الدخول ببريد إلكتروني وكلمة مرور أيضًا. سنرسل رمزًا لتأكيد أن البريد لك.";
+  String get pv_email_add_send => "إرسال الرمز";
+  String get pv_email_add_code_help =>
+      "أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى";
+  String get pv_email_add_code_label => "رمز التحقق";
+  String get pv_email_add_next => "متابعة";
+  String get pv_email_add_resend => "إرسال رمز جديد";
+  String get pv_email_add_pw_help => "اختر كلمة مرور لتسجيل الدخول بها";
+  String get pv_email_add_pw_label => "كلمة المرور";
+  String get pv_email_add_save => "إضافة البريد الإلكتروني وكلمة المرور";
+  String get pv_email_add_failed =>
+      "تعذّرت إضافة بريدك الإلكتروني. حاول مرة أخرى.";
   String get pv_security => "الأمان";
   String get pv_bio => "قفل بالبصمة / الوجه";
   String pv_bio_h(Gender gender) =>
@@ -2886,8 +2902,6 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_research;
       case 'pv_research_h':
         return pv_research_h;
-      case 'pv_signin_email':
-        return pv_signin_email;
       case 'pv_signin_disconnect_title':
         return pv_signin_disconnect_title;
       case 'pv_signin_disconnect_body':
@@ -2902,6 +2916,34 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_signin_last;
       case 'pv_signin_load_failed':
         return pv_signin_load_failed;
+      case 'pv_signin_email_password':
+        return pv_signin_email_password;
+      case 'pv_signin_add':
+        return pv_signin_add;
+      case 'pv_signin_add_a11y':
+        return pv_signin_add_a11y;
+      case 'pv_email_add_title':
+        return pv_email_add_title;
+      case 'pv_email_add_help':
+        return pv_email_add_help;
+      case 'pv_email_add_send':
+        return pv_email_add_send;
+      case 'pv_email_add_code_help':
+        return pv_email_add_code_help;
+      case 'pv_email_add_code_label':
+        return pv_email_add_code_label;
+      case 'pv_email_add_next':
+        return pv_email_add_next;
+      case 'pv_email_add_resend':
+        return pv_email_add_resend;
+      case 'pv_email_add_pw_help':
+        return pv_email_add_pw_help;
+      case 'pv_email_add_pw_label':
+        return pv_email_add_pw_label;
+      case 'pv_email_add_save':
+        return pv_email_add_save;
+      case 'pv_email_add_failed':
+        return pv_email_add_failed;
       case 'pv_security':
         return pv_security;
       case 'pv_bio':

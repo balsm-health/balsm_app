@@ -28,11 +28,12 @@ class SignInMethod {
   final String? email;
 
   /// False for the account's last remaining method (server rule
-  /// `LastSignInMethod`).
+  /// `LastSignInMethod`); any other method, email included, can go.
   final bool canDisconnect;
 }
 
-/// Lists, connects and disconnects the signed-in user's sign-in methods.
+/// Lists, connects and disconnects the signed-in user's sign-in methods, and
+/// adds email + password to an account that has none.
 ///
 /// Every call answers with the account's methods after the change, so the
 /// caller redraws from the result. Failures are values: a 409 becomes
@@ -62,6 +63,32 @@ class SignInMethodsUseCase {
   Future<AppResult<List<SignInMethod>>> disconnect(SignInMethodProvider provider) =>
       _run(() => _adapter.unlinkIdentity(provider.wire));
 
+  /// Step one of adding email + password: the server emails a code to
+  /// [email]. Fails with [ConflictFailure] when the mailbox signs in to another
+  /// account (`EmailInUse`) or the account already has email
+  /// (`ProviderAlreadyLinked`); [ValidationFailure] for a bad address, too many
+  /// codes or a lock.
+  Future<AppResult<void>> startEmail(String email) async {
+    try {
+      await _adapter.startEmailIdentity(email.trim());
+      return AppResult.success(null);
+    } on AuthException catch (e) {
+      return AppResult.failure(_failure(e));
+    } on Object catch (_) {
+      return AppResult.failure(const NetworkFailure());
+    }
+  }
+
+  /// Step two: redeem the emailed [code] and add the email identity with
+  /// [password]. A wrong or expired code is [UnauthorizedFailure]
+  /// (`InvalidCode`); a refused password [ValidationFailure] (`WeakPassword`).
+  Future<AppResult<List<SignInMethod>>> completeEmail({
+    required String email,
+    required String code,
+    required String password,
+  }) =>
+      _run(() => _adapter.completeEmailIdentity(email.trim(), code.trim(), password));
+
   Future<AppResult<List<SignInMethod>>> _run(Future<List<AccountIdentity>> Function() call) async {
     try {
       return AppResult.success(_toMethods(await call()));
@@ -86,10 +113,23 @@ class SignInMethodsUseCase {
   }
 
   static AppFailure _failure(AuthException e) => switch (e.code) {
-        'IdentityInUse' || 'ProviderAlreadyLinked' || 'LastSignInMethod' || 'conflict' => ConflictFailure(e.message),
-        // A provider token (or Apple nonce) that did not check out: 422 on the
-        // link routes, 401 elsewhere.
-        'unauthorized' || 'InvalidProviderToken' => UnauthorizedFailure(e.message),
+        'IdentityInUse' ||
+        'ProviderAlreadyLinked' ||
+        'LastSignInMethod' ||
+        'EmailInUse' ||
+        'conflict' =>
+          ConflictFailure(e.message),
+        // A provider token (or Apple nonce), or the emailed code, that did not
+        // check out: 422 on the account routes, 401 elsewhere.
+        'unauthorized' || 'InvalidProviderToken' || 'InvalidCode' => UnauthorizedFailure(e.message),
+        // Refused as sent or for now; the adapter's message says which, in the
+        // app's language (a lock names the wait).
+        'WeakPassword' ||
+        'InvalidEmail' ||
+        'account_locked' ||
+        'RateLimitExceeded' ||
+        'rate_limited' =>
+          ValidationFailure(e.message),
         'not_found' => NotFoundFailure(e.message),
         _ => NetworkFailure(e.message),
       };

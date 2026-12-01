@@ -99,4 +99,22 @@ class DioAuthApi implements AuthApi {
       AccountIdentitiesResponse.fromJson(
         unwrapEnvelope(await _net.delete(ApiRoutes.accountIdentity(provider), cancelToken: cancelToken)),
       );
+
+  @override
+  Future<EmailIdentityStartResponse> startEmailIdentity(
+    StartEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      EmailIdentityStartResponse.fromJson(
+        await _post(ApiRoutes.account_identities_email_start, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
+  Future<AccountIdentitiesResponse> completeEmailIdentity(
+    CompleteEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      AccountIdentitiesResponse.fromJson(
+        await _post(ApiRoutes.account_identities_email_complete, request.toJson(), cancelToken: cancelToken),
+      );
 }

@@ -2639,7 +2639,6 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
       "Masked recordings of sign-in screens only — never your health screens";
   String get pv_research => "Research contributions";
   String get pv_research_h => "De-identified data for medical studies";
-  String get pv_signin_email => "Email";
   String pv_signin_disconnect_title(String provider) => "Disconnect $provider?";
   String pv_signin_disconnect_body(String provider) =>
       "You won't be able to sign in with $provider anymore. You can connect it again later.";
@@ -2650,6 +2649,22 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
       "Your only way to sign in. Connect another method before disconnecting it.";
   String get pv_signin_load_failed =>
       "Couldn't load your sign-in methods. Tap to try again.";
+  String get pv_signin_email_password => "Email & password";
+  String get pv_signin_add => "Add";
+  String get pv_signin_add_a11y => "Add email and password";
+  String get pv_email_add_title => "Add email & password";
+  String get pv_email_add_help =>
+      "Sign in with an email and password too. We'll send a code to confirm the email is yours.";
+  String get pv_email_add_send => "Send code";
+  String get pv_email_add_code_help => "Enter the 6-digit code we sent to";
+  String get pv_email_add_code_label => "Verification code";
+  String get pv_email_add_next => "Continue";
+  String get pv_email_add_resend => "Send a new code";
+  String get pv_email_add_pw_help => "Choose a password to sign in with";
+  String get pv_email_add_pw_label => "Password";
+  String get pv_email_add_save => "Add email & password";
+  String get pv_email_add_failed =>
+      "Couldn't add your email. Please try again.";
   String get pv_security => "Security";
   String get pv_bio => "Biometric app lock";
   String pv_bio_h(Gender gender) => "Unlock with Face ID / fingerprint";
@@ -2715,8 +2730,6 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_research;
       case 'pv_research_h':
         return pv_research_h;
-      case 'pv_signin_email':
-        return pv_signin_email;
       case 'pv_signin_disconnect_title':
         return pv_signin_disconnect_title;
       case 'pv_signin_disconnect_body':
@@ -2731,6 +2744,34 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_signin_last;
       case 'pv_signin_load_failed':
         return pv_signin_load_failed;
+      case 'pv_signin_email_password':
+        return pv_signin_email_password;
+      case 'pv_signin_add':
+        return pv_signin_add;
+      case 'pv_signin_add_a11y':
+        return pv_signin_add_a11y;
+      case 'pv_email_add_title':
+        return pv_email_add_title;
+      case 'pv_email_add_help':
+        return pv_email_add_help;
+      case 'pv_email_add_send':
+        return pv_email_add_send;
+      case 'pv_email_add_code_help':
+        return pv_email_add_code_help;
+      case 'pv_email_add_code_label':
+        return pv_email_add_code_label;
+      case 'pv_email_add_next':
+        return pv_email_add_next;
+      case 'pv_email_add_resend':
+        return pv_email_add_resend;
+      case 'pv_email_add_pw_help':
+        return pv_email_add_pw_help;
+      case 'pv_email_add_pw_label':
+        return pv_email_add_pw_label;
+      case 'pv_email_add_save':
+        return pv_email_add_save;
+      case 'pv_email_add_failed':
+        return pv_email_add_failed;
       case 'pv_security':
         return pv_security;
       case 'pv_bio':
