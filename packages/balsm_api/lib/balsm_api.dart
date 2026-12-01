@@ -56,6 +56,7 @@ export 'src/maintenance/responses.dart';
 export 'src/sessions/dio_sessions_api.dart';
 export 'src/sessions/responses.dart';
 export 'src/sessions/sessions_api.dart';
+export 'src/transport/accept_language_interceptor.dart';
 export 'src/transport/api_exception.dart';
 export 'src/transport/balsm_api_client.dart';
 export 'src/transport/envelope.dart';

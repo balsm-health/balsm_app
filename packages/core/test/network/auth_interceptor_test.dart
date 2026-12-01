@@ -340,4 +340,17 @@ void main() {
       expect(apiException.isCancelled, isFalse);
     });
   });
+
+  test('sends the app language as Accept-Language when the controller is given one', () async {
+    final storage = storageWith({});
+    final controller = BalsmApiController.create(storage: storage, bus: EventBus(), language: () => 'ar');
+    final adapter = _FakeAdapter((_) => ResponseBody.fromString('{"data":{}}', 200, headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        }));
+    controller.client.dio.httpClientAdapter = adapter;
+
+    await controller.client.dio.get<dynamic>('/account/deletion/status');
+
+    expect(adapter.requests.single.headers['Accept-Language'], 'ar');
+  });
 }

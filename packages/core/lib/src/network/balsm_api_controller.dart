@@ -129,13 +129,17 @@ class BalsmApiController {
     _bus.publish(ServerReconfigured(resolved));
   }
 
+  /// [language] is the app's current UI language (`en`, `ar`), sent as
+  /// `Accept-Language` on every request.
   static BalsmApiController create({
     required FlutterSecureStorage storage,
     required EventBus bus,
+    String Function()? language,
   }) {
     final client = BalsmApiClient.create(
       baseUrl: FlavorConfig.current.defaultServer.apiBaseUrl,
     );
+    if (language != null) client.dio.interceptors.add(AcceptLanguageInterceptor(language));
     // Attach the bearer token to authenticated requests + refresh-on-401.
     // Without this, no request carries a token and every authenticated
     // endpoint returns 401.

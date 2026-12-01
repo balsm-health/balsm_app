@@ -279,6 +279,9 @@ Future<void> bootstrap({
         (ref) => BalsmApiController.create(
           storage: SecureStorageWrapper.storage,
           bus: ref.watch(eventBusProvider),
+          // Emails the server writes (deletion confirmation, codes) follow the
+          // app's language.
+          language: () => state.lang.value,
         ),
       ),
       secureStorageProvider.overrideWithValue(keychain),
