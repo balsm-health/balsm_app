@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/aggregates/deletion_request.dart';
 import '../../domain/events/deletion_events.dart';
+import 'deletion_failures.dart';
 
 /// Result of a successful deletion intake.
 class DeletionIntakeResult {
@@ -20,6 +21,10 @@ class DeletionIntakeResult {
 
 /// Requests account deletion via `POST /deletion/intake`.
 ///
+/// `reauth` is the proof of a recent sign-in the server requires (null only
+/// for device-only accounts, which have nothing to prove). It is sent once and
+/// not kept.
+///
 /// On success the server returns `{grace_until, deletion_state}`; the grace
 /// deadline is surfaced to the UI and a [DeletionRequested] event is dispatched.
 class RequestDeletionUseCase {
@@ -28,9 +33,9 @@ class RequestDeletionUseCase {
   final DeletionApi _api;
   final EventBus _bus;
 
-  Future<AppResult<DeletionIntakeResult>> call() async {
+  Future<AppResult<DeletionIntakeResult>> call({DeletionReauth? reauth}) async {
     try {
-      final res = await _api.requestIntake();
+      final res = await _api.requestIntake(reauth: reauth);
       final state = _parseState(res.deletionState);
 
       if (res.awaitsEmailConfirmation || res.graceUntil == null) {
@@ -45,7 +50,7 @@ class RequestDeletionUseCase {
         DeletionIntakeResult(graceUntil: res.graceUntil, state: state),
       );
     } on ApiException catch (e) {
-      return AppResult.failure(_failureFor(e));
+      return AppResult.failure(deletionFailureFor(e));
     }
   }
 
@@ -58,18 +63,6 @@ class RequestDeletionUseCase {
       default:
         return DeletionState.active;
     }
-  }
-
-  AppFailure _failureFor(ApiException e) {
-    // First: an offline failure carries a null statusCode, which is also
-    // what an unmapped status looks like further down.
-    if (e.isOffline) return const OfflineFailure();
-    if (e.fromEnvelope) {
-      return ValidationFailure(e.serverMessage ?? 'Unable to request account deletion.');
-    }
-    if (e.isUnauthorized) return const UnauthorizedFailure();
-    if (e.statusCode == 409) return const ConflictFailure();
-    return const NetworkFailure();
   }
 }
 
@@ -90,4 +83,6 @@ class DeletionAwaitingEmail extends Notifier<bool> {
   bool build() => false;
 
   void markAwaiting() => state = true;
+
+  void clear() => state = false;
 }

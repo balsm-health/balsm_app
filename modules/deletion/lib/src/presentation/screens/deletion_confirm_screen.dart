@@ -8,17 +8,28 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/use_cases/cancel_deletion_use_case.dart';
 import '../../application/use_cases/delete_account_now_use_case.dart';
+import '../../application/use_cases/deletion_status_use_cases.dart';
 import '../../application/use_cases/request_deletion_use_case.dart';
+import '../../domain/value_objects/deletion_status.dart';
 import '../i18n/i18n.dart';
+import '../widgets/deletion_reauth_sheet.dart';
+
+/// How long Resend stays disabled after an email goes out.
+const kResendCooldown = Duration(seconds: 60);
 
 /// Final "Are you sure?" confirmation with a live grace countdown.
 ///
-/// Submitting calls `POST /deletion/intake` (via [RequestDeletionUseCase]),
-/// which schedules deletion and returns the grace deadline. After scheduling
-/// the user may still cancel within the grace window.
+/// Opens on whatever the server says (`GET /account/deletion/status`), read on
+/// open and again whenever the app returns to the foreground — the person
+/// usually leaves to open the email:
+/// - nothing pending: "Are you sure?". Submitting first asks for a recent
+///   sign-in (password, or Apple/Google), then calls `POST /deletion/intake`.
+/// - awaiting the emailed link: "Check your email" with the masked address,
+///   Resend (with a cooldown) and Cancel request.
+/// - scheduled: the grace countdown, with Cancel deletion.
 ///
 /// Dev-flavor builds also offer "Delete now (dev)" (`POST /deletion/immediate`),
-/// which erases the account at once; [onDeletedNow] then signs the user out.
+/// behind the same re-authentication; [onDeletedNow] then signs the user out.
 /// Staging and prod builds never show it, whatever the server allows.
 class DeletionConfirmScreen extends ConsumerStatefulWidget {
   const DeletionConfirmScreen({super.key, this.onDeletedNow, this.deleteNowEnabled = false});
@@ -38,58 +49,173 @@ class DeletionConfirmScreen extends ConsumerStatefulWidget {
 class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
   bool _submitting = false;
   String? _error;
+  String? _info;
   DateTime? _graceUntil;
+
+  /// The server's answer; null until it arrives, or when this server has no
+  /// status endpoint (then this session's own answer decides).
+  DeletionStatus? _status;
+
+  /// Seconds before Resend works again; counted down by the ticker.
+  int _resendLeft = 0;
   Timer? _ticker;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _loadStatus);
+    unawaited(_loadStatus());
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _ticker?.cancel();
     super.dispose();
   }
 
-  Future<void> _confirm() async {
+  Future<void> _loadStatus() async {
+    final result = await ref.read(loadDeletionStatusUseCaseProvider).call();
+    if (!mounted) return;
+    // A failed read changes nothing: the screen keeps what it already knows.
+    if (result case AppSuccess(:final value)) _apply(value);
+  }
+
+  void _apply(DeletionStatus status) {
+    final awaiting = ref.read(deletionAwaitingEmailProvider.notifier);
+    if (status.state == DeletionStatusState.awaitingEmailConfirmation) {
+      awaiting.markAwaiting();
+    } else {
+      awaiting.clear();
+    }
     setState(() {
-      _submitting = true;
-      _error = null;
+      _status = status;
+      _graceUntil = status.state == DeletionStatusState.scheduled ? status.graceUntil : null;
     });
-    final result = await ref.read(requestDeletionUseCaseProvider).call();
+    _syncTicker();
+  }
+
+  /// One timer drives both the grace countdown and the resend cooldown.
+  void _syncTicker() {
+    final needed = _graceUntil != null || _resendLeft > 0;
+    if (needed && _ticker == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() {
+          if (_resendLeft > 0) _resendLeft--;
+        });
+        if (_graceUntil == null && _resendLeft == 0) {
+          _ticker?.cancel();
+          _ticker = null;
+        }
+      });
+    } else if (!needed) {
+      _ticker?.cancel();
+      _ticker = null;
+    }
+  }
+
+  void _startCooldown([Duration? wait]) {
+    setState(() => _resendLeft = (wait ?? kResendCooldown).inSeconds);
+    _syncTicker();
+  }
+
+  bool get _awaitingEmail => switch (_status) {
+        final s? => s.state == DeletionStatusState.awaitingEmailConfirmation,
+        null => ref.watch(deletionAwaitingEmailProvider),
+      };
+
+  void _begin() => setState(() {
+        _submitting = true;
+        _error = null;
+        _info = null;
+      });
+
+  void _fail(String message) => setState(() {
+        _submitting = false;
+        _error = message;
+      });
+
+  Future<void> _confirm() async {
+    final step = await obtainDeletionReauth(context, ref);
+    if (step is! ReauthReady || !mounted) return;
+    _begin();
+    final result = await ref.read(requestDeletionUseCaseProvider).call(reauth: step.proof);
     if (!mounted) return;
     result.fold(
       (intake) {
         if (intake.awaitsEmailConfirmation) {
           ref.read(deletionAwaitingEmailProvider.notifier).markAwaiting();
-          setState(() => _submitting = false);
+          setState(() {
+            _submitting = false;
+            _status = const DeletionStatus(state: DeletionStatusState.awaitingEmailConfirmation);
+          });
+          _startCooldown();
+          // Picks up the masked address the email went to.
+          unawaited(_loadStatus());
           return;
         }
         setState(() {
           _submitting = false;
           _graceUntil = intake.graceUntil;
+          _status = DeletionStatus(state: DeletionStatusState.scheduled, graceUntil: intake.graceUntil);
         });
-        _ticker = Timer.periodic(
-          const Duration(seconds: 1),
-          (_) => setState(() {}),
-        );
+        _syncTicker();
       },
-      (failure) => setState(() {
-        _submitting = false;
-        _error = failure.message;
-      }),
+      (failure) => _fail(failure.message),
+    );
+  }
+
+  Future<void> _resend() async {
+    final m = ref.read(deletionStringsProvider);
+    _begin();
+    final outcome = await ref.read(resendDeletionEmailUseCaseProvider).call();
+    if (!mounted) return;
+    switch (outcome) {
+      case ResendSent(:final status):
+        _apply(status);
+        setState(() {
+          _submitting = false;
+          _info = m.resendSent;
+        });
+        _startCooldown();
+      case ResendRateLimited(:final retryAfter):
+        _fail(m.resendLimited);
+        _startCooldown(retryAfter);
+      case ResendNothingPending():
+        setState(() => _submitting = false);
+        await _loadStatus();
+      case ResendFailed(:final failure):
+        _fail(failure.message);
+    }
+  }
+
+  Future<void> _cancelPending() async {
+    final m = ref.read(deletionStringsProvider);
+    _begin();
+    final result = await ref.read(cancelPendingDeletionUseCaseProvider).call();
+    if (!mounted) return;
+    result.fold(
+      (status) {
+        _apply(status);
+        setState(() {
+          _resendLeft = 0;
+          _submitting = false;
+          _info = m.safeBody;
+        });
+      },
+      (failure) => _fail(failure.message),
     );
   }
 
   Future<void> _cancel() async {
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
+    _begin();
     final result = await ref.read(cancelDeletionUseCaseProvider).call();
     if (!mounted) return;
     result.fold(
       (_) => context.goNamed('deletion.cancelled'),
-      (failure) => setState(() {
-        _submitting = false;
-        _error = failure.message;
-      }),
+      (failure) => _fail(failure.message),
     );
   }
 
@@ -115,12 +241,11 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final step = await obtainDeletionReauth(context, ref);
+    if (step is! ReauthReady || !mounted) return;
 
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    final result = await ref.read(deleteAccountNowUseCaseProvider).call();
+    _begin();
+    final result = await ref.read(deleteAccountNowUseCaseProvider).call(reauth: step.proof);
     if (!mounted) return;
     await result.fold(
       (deleted) async {
@@ -128,15 +253,9 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
           await widget.onDeletedNow?.call();
           return;
         }
-        setState(() {
-          _submitting = false;
-          _error = m.deleteNowUnavailable;
-        });
+        _fail(m.deleteNowUnavailable);
       },
-      (failure) async => setState(() {
-        _submitting = false;
-        _error = failure.message;
-      }),
+      (failure) async => _fail(failure.message),
     );
   }
 
@@ -145,7 +264,9 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
     final m = ref.watch(deletionStringsProvider);
     final grace = _graceUntil;
     final scheduled = grace != null;
-    final awaitingEmail = !scheduled && ref.watch(deletionAwaitingEmailProvider);
+    final awaitingEmail = !scheduled && _awaitingEmail;
+    final sentTo = _status?.emailSentTo;
+    final wait = _resendLeft;
     return Scaffold(
       backgroundColor: AppColors.cream50,
       body: SafeArea(
@@ -160,8 +281,8 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
               child: ListView(
                 padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 24),
                 children: [
-                  const Icon(
-                    Icons.warning_amber_rounded,
+                  Icon(
+                    awaitingEmail ? Icons.mark_email_unread_outlined : Icons.warning_amber_rounded,
                     size: 48,
                     color: AppColors.danger,
                   ),
@@ -184,7 +305,9 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                     scheduled
                         ? m.scheduledBody
                         : awaitingEmail
-                            ? m.checkEmailBody
+                            // The address is Latin inside Arabic text: isolate
+                            // it so the bidi algorithm cannot reorder it.
+                            ? (sentTo == null ? m.checkEmailBody : m.checkEmailSentTo('\u2066$sentTo\u2069'))
                             : m.confirmBody,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
@@ -196,6 +319,14 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                     const SizedBox(height: 24),
                     _GraceCountdownCard(graceUntil: grace),
                   ],
+                  if (_info case final info?) ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      info,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textSecondary),
+                    ),
+                  ],
                   if (_error case final error?) ...[
                     const SizedBox(height: 20),
                     BalsmErrorBanner(message: error),
@@ -206,10 +337,27 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
               child: awaitingEmail
-                  ? BalsmButton(
-                      label: coreMessagesOf(context).common.done,
-                      variant: BalsmButtonVariant.secondary,
-                      onPressed: () => context.go('/'),
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BalsmButton(
+                          label: wait == 0 ? m.resendEmail : m.resendIn(_clock(wait)),
+                          variant: BalsmButtonVariant.secondary,
+                          loading: _submitting,
+                          onPressed: _submitting || wait > 0 ? null : _resend,
+                        ),
+                        const SizedBox(height: 10),
+                        BalsmButton(
+                          label: m.cancelRequest,
+                          variant: BalsmButtonVariant.secondary,
+                          onPressed: _submitting ? null : _cancelPending,
+                        ),
+                        const SizedBox(height: 10),
+                        BalsmButton(
+                          label: coreMessagesOf(context).common.done,
+                          onPressed: () => context.go('/'),
+                        ),
+                      ],
                     )
                   : scheduled
                       ? Column(
@@ -255,6 +403,9 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
   }
 }
 
+/// `m:ss`.
+String _clock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
 class _GraceCountdownCard extends ConsumerWidget {
   const _GraceCountdownCard({required this.graceUntil});
 
@@ -266,7 +417,7 @@ class _GraceCountdownCard extends ConsumerWidget {
     final remaining = graceUntil.difference(DateTime.now().toUtc());
     final formatted = DateFormat.yMMMMd().add_jm().format(graceUntil.toLocal());
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsetsDirectional.all(16),
       decoration: BoxDecoration(
         color: AppColors.dangerBackground,
         borderRadius: BorderRadius.circular(AppRadii.lg),

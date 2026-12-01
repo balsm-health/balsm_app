@@ -34,6 +34,9 @@ class ApiRoutes {
   static const account_language = '$_account/language';
   static const account_country = '$_account/country';
   static const account_profile = '$_account/profile';
+  static const account_deletion_status = '$_account/deletion/status';
+  static const account_deletion_resend = '$_account/deletion/resend';
+  static const account_deletion_cancel_pending = '$_account/deletion/cancel-pending';
 
   // ── Emergency QR ──────────────────────────────────────────────────────────
   static const _emergency_qr = '/emergency-qr';
@@ -55,6 +58,8 @@ class ApiRoutes {
   static const deletion_intake = '$_deletion/intake';
   static const deletion_cancel = '$_deletion/cancel';
   static const deletion_immediate = '$_deletion/immediate';
+  // Public: the emailed confirmation link's token is the proof, no session.
+  static const deletion_confirm = '$_deletion/confirm';
 
   // ── Disclosure ────────────────────────────────────────────────────────────
   static const disclosure_accept = '/disclosure/accept';

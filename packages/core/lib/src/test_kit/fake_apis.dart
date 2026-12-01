@@ -231,17 +231,31 @@ class FakeEmergencyQrApi implements EmergencyQrApi {
 
 /// Account deletion is outside these flows — see [FakeEmergencyQrApi].
 class FakeDeletionApi implements DeletionApi {
-  @override
-  Future<DeletionIntakeResponse> requestIntake({CancelToken? cancelToken}) async =>
-      throw const ApiException(code: 'not_implemented', statusCode: 501);
+  static Never _unimplemented() => throw const ApiException(code: 'not_implemented', statusCode: 501);
 
   @override
-  Future<DeletionCancelResponse> cancel({CancelToken? cancelToken}) async =>
-      throw const ApiException(code: 'not_implemented', statusCode: 501);
+  Future<DeletionIntakeResponse> requestIntake({DeletionReauth? reauth, CancelToken? cancelToken}) async =>
+      _unimplemented();
 
   @override
-  Future<void> deleteImmediately({CancelToken? cancelToken}) async =>
-      throw const ApiException(code: 'not_implemented', statusCode: 501);
+  Future<DeletionCancelResponse> cancel({CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
+  Future<void> deleteImmediately({DeletionReauth? reauth, CancelToken? cancelToken}) async => _unimplemented();
+
+  /// Nothing pending: the deletion screens open on their first step.
+  @override
+  Future<DeletionStatusResponse> status({CancelToken? cancelToken}) async =>
+      const DeletionStatusResponse(state: 'none');
+
+  @override
+  Future<DeletionStatusResponse> resendConfirmation({CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
+  Future<DeletionStatusResponse> cancelPending({CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
+  Future<DeletionLinkConfirmResponse> confirmByLink(String token, {CancelToken? cancelToken}) async => _unimplemented();
 }
 
 class FakeDisclosureApi implements DisclosureApi {

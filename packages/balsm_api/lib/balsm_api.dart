@@ -35,6 +35,7 @@ export 'src/content/dio_content_api.dart';
 export 'src/content/responses.dart';
 export 'src/deletion/deletion_api.dart';
 export 'src/deletion/dio_deletion_api.dart';
+export 'src/deletion/requests.dart';
 export 'src/deletion/responses.dart';
 export 'src/disclosure/dio_disclosure_api.dart';
 export 'src/disclosure/disclosure_api.dart';

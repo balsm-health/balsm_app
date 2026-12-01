@@ -7,15 +7,8 @@ import 'messages.i69n.dart';
 String get _languageCode => 'ar';
 String get _localeName => 'ar';
 
-String _plural(int count,
-        {String? zero,
-        String? one,
-        String? two,
-        String? few,
-        String? many,
-        String? other}) =>
-    i69n.plural(count, _languageCode,
-        zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
+    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages_ar extends Messages {
   const Messages_ar();
@@ -24,8 +17,7 @@ class Messages_ar extends Messages {
   String get cancelled => "تم إلغاء الحذف";
   String get publicTitle => "حذف حسابك";
   String get verifyHeading => "تأكيد هويتك";
-  String get verifyBody =>
-      "نرسل رمزًا لمرة واحدة حتى لا يتمكن غيرك من حذف حسابك.";
+  String get verifyBody => "نرسل رمزًا لمرة واحدة حتى لا يتمكن غيرك من حذف حسابك.";
   String get verifyContinue => "متابعة";
   String get sendCode => "أرسل لي رمزًا";
   String get sendCodeAgain => "أرسل رمزًا جديدًا";
@@ -33,8 +25,7 @@ class Messages_ar extends Messages {
   String get publicCancelTitle => "إلغاء حذف الحساب";
   String get publicCancelAction => "إلغاء الحذف";
   String get dataHeading => "ما الذي يحدث لبياناتك";
-  String get dataIntro =>
-      "حذف حسابك نهائي. إليك بالضبط ما يُحتفظ به وما يُحذف وما يُمسح.";
+  String get dataIntro => "حذف حسابك نهائي. إليك بالضبط ما يُحتفظ به وما يُحذف وما يُمسح.";
   String get columnRetained => "يُحتفظ به";
   String get columnDeleted => "يُحذف";
   String get columnWiped => "يُمسح";
@@ -53,8 +44,7 @@ class Messages_ar extends Messages {
   String get scheduledTitle => "تمت جدولة الحذف";
   String get areYouSure => "هل أنت متأكد؟";
   String get scheduledBody => "لا يزال بإمكانك الإلغاء حتى تنتهي فترة السماح.";
-  String get confirmBody =>
-      "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء في أي وقت قبل انتهاء فترة السماح.";
+  String get confirmBody => "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء في أي وقت قبل انتهاء فترة السماح.";
   String get confirmAction => "نعم، احذف حسابي";
   String get checkEmailTitle => "تحقق من بريدك الإلكتروني لتأكيد حذف حسابك";
   String get checkEmailBody =>
@@ -69,20 +59,44 @@ class Messages_ar extends Messages {
   String get graceEnded => "انتهت فترة السماح";
   String remainingDays(int days, int hours) =>
       "متبقٍ ${_plural(days, one: 'يوم واحد', two: 'يومان', few: '$days أيام', many: '$days يومًا', other: '$days يوم')} و${_plural(hours, zero: '0 ساعة', one: 'ساعة واحدة', two: 'ساعتان', few: '$hours ساعات', many: '$hours ساعة', other: '$hours ساعة')}";
-  String remainingTime(int hours, int minutes, int seconds) =>
-      "متبقٍ $hours س $minutes د $seconds ث";
+  String remainingTime(int hours, int minutes, int seconds) => "متبقٍ $hours س $minutes د $seconds ث";
   String get welcomeBack => "مرحبًا بعودتك";
   String scheduledOn(String date) => "حسابك مجدول للحذف في $date.";
   String get changedMind => "غيّرت رأيك؟ يمكنك إلغاء الحذف والاحتفاظ بحسابك.";
   String get soon => "قريبًا";
-  String get publicConfirmBody =>
-      "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء خلال فترة السماح.";
+  String get publicConfirmBody => "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء خلال فترة السماح.";
   String deletedOn(String date) => "سيُحذف حسابك نهائيًا في $date.";
+  String get reauthTitle => "تأكيد هويتك";
+  String get reauthBody => "لحمايتك، سجّل الدخول مرة أخرى قبل حذف حسابك.";
+  String get reauthPasswordLabel => "كلمة المرور";
+  String get reauthContinue => "متابعة";
+  String get reauthOr => "أو";
+  String get reauthApple => "المتابعة باستخدام Apple";
+  String get reauthGoogle => "المتابعة باستخدام Google";
+  String get reauthSocialFailed => "تعذّر تأكيد تسجيل الدخول. حاول مرة أخرى.";
+  String get reauthFailed => "لم يتطابق ذلك مع حسابك. تحقّق من كلمة المرور، أو تابع بالحساب الذي سجّلت به.";
+  String get reauthRequired => "سجّل الدخول مرة أخرى لتأكيد هويتك.";
+  String get tooManyAttempts => "محاولات كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى.";
+  String checkEmailSentTo(String email) =>
+      "أرسلنا رابطًا إلى $email. لن يُجدوَل حذف حسابك إلا بعد فتحه وتأكيده. يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال 24 ساعة.";
+  String get resendEmail => "إعادة إرسال الرسالة";
+  String resendIn(String time) => "إعادة الإرسال بعد $time";
+  String get resendSent => "أرسلنا رابطًا جديدًا. الرابط السابق لم يعد يعمل.";
+  String get resendLimited => "طلبت عدة رسائل. حاول لاحقًا.";
+  String get cancelRequest => "إلغاء الطلب";
+  String get viewRequest => "عرض طلب الحذف";
+  String get linkConfirmTitle => "تأكيد حذف الحساب";
+  String get linkConfirmBody => "يبدأ التأكيد فترة السماح. يُحذف حسابك عند انتهائها ما لم تُلغِ الطلب قبل ذلك.";
+  String get linkConfirmedTitle => "تم تأكيد الحذف";
+  String get linkExpired => "انتهت صلاحية هذا الرابط أو سبق استخدامه. اطلب الحذف مرة أخرى من التطبيق.";
+  String get linkFailed => "تعذّر التأكيد هنا. يمكنك الإكمال في المتصفح.";
+  String get openInBrowser => "الفتح في المتصفح";
+  String get genericError => "حدث خطأ ما. حاول مرة أخرى.";
+  String get offlineError => "أنت غير متصل. تحقّق من الاتصال وحاول مرة أخرى.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -187,6 +201,58 @@ class Messages_ar extends Messages {
         return publicConfirmBody;
       case 'deletedOn':
         return deletedOn;
+      case 'reauthTitle':
+        return reauthTitle;
+      case 'reauthBody':
+        return reauthBody;
+      case 'reauthPasswordLabel':
+        return reauthPasswordLabel;
+      case 'reauthContinue':
+        return reauthContinue;
+      case 'reauthOr':
+        return reauthOr;
+      case 'reauthApple':
+        return reauthApple;
+      case 'reauthGoogle':
+        return reauthGoogle;
+      case 'reauthSocialFailed':
+        return reauthSocialFailed;
+      case 'reauthFailed':
+        return reauthFailed;
+      case 'reauthRequired':
+        return reauthRequired;
+      case 'tooManyAttempts':
+        return tooManyAttempts;
+      case 'checkEmailSentTo':
+        return checkEmailSentTo;
+      case 'resendEmail':
+        return resendEmail;
+      case 'resendIn':
+        return resendIn;
+      case 'resendSent':
+        return resendSent;
+      case 'resendLimited':
+        return resendLimited;
+      case 'cancelRequest':
+        return cancelRequest;
+      case 'viewRequest':
+        return viewRequest;
+      case 'linkConfirmTitle':
+        return linkConfirmTitle;
+      case 'linkConfirmBody':
+        return linkConfirmBody;
+      case 'linkConfirmedTitle':
+        return linkConfirmedTitle;
+      case 'linkExpired':
+        return linkExpired;
+      case 'linkFailed':
+        return linkFailed;
+      case 'openInBrowser':
+        return openInBrowser;
+      case 'genericError':
+        return genericError;
+      case 'offlineError':
+        return offlineError;
       default:
         return super[key];
     }

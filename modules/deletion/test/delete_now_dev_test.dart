@@ -1,38 +1,20 @@
-import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
 import 'package:deletion/deletion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/fake_deletion_api.dart';
+
 /// "Delete now (dev)": a dev-flavor-only shortcut that erases the account at
 /// once via `POST /deletion/immediate`. The server decides whether it is
-/// offered (404 when not); staging and prod builds never show it.
-class _ImmediateApi implements DeletionApi {
-  _ImmediateApi({this.status});
-
-  /// Null → 204; otherwise the request fails with this status.
-  final int? status;
-  int calls = 0;
-
-  @override
-  Future<void> deleteImmediately({CancelToken? cancelToken}) async {
-    calls++;
-    if (status case final s?) throw ApiException(code: 'http_$s', statusCode: s);
-  }
-
-  @override
-  Future<DeletionIntakeResponse> requestIntake({CancelToken? cancelToken}) => throw UnimplementedError();
-
-  @override
-  Future<DeletionCancelResponse> cancel({CancelToken? cancelToken}) => throw UnimplementedError();
-}
-
+/// offered (404 when not); staging and prod builds never show it. It goes
+/// through the same re-authentication as a normal request.
 void main() {
   Future<void> pump(
     WidgetTester tester, {
     required Flavor flavor,
-    required DeletionApi api,
+    required FakeDeletion api,
     Future<void> Function()? onDeletedNow,
     bool flagOn = true,
   }) async {
@@ -52,34 +34,42 @@ void main() {
     await tester.tap(find.text('Delete now (dev)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete now'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> reauthWithPassword(WidgetTester tester) async {
+    await tester.enterText(find.byKey(const ValueKey('deletion-reauth-password')), 'correct-horse');
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
     // Not pumpAndSettle: after a 204 the screen keeps its spinner until the
     // host's sign-out navigates away.
     await tester.pump();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
   }
 
   testWidgets('dev flavor shows the Delete now (dev) action', (tester) async {
-    await pump(tester, flavor: Flavor.dev, api: _ImmediateApi());
+    await pump(tester, flavor: Flavor.dev, api: FakeDeletion());
 
     expect(find.text('Delete now (dev)'), findsOneWidget);
   });
 
   testWidgets('dev flavor with the account_delete_now flag off hides it', (tester) async {
-    await pump(tester, flavor: Flavor.dev, api: _ImmediateApi(), flagOn: false);
+    await pump(tester, flavor: Flavor.dev, api: FakeDeletion(), flagOn: false);
 
     expect(find.text('Delete now (dev)'), findsNothing);
   });
 
   for (final flavor in [Flavor.staging, Flavor.prod]) {
     testWidgets('${flavor.name} flavor never shows it, even with the flag on', (tester) async {
-      await pump(tester, flavor: flavor, api: _ImmediateApi());
+      await pump(tester, flavor: flavor, api: FakeDeletion());
 
       expect(find.text('Delete now (dev)'), findsNothing);
     });
   }
 
   testWidgets('cancelling the confirm dialog calls nothing', (tester) async {
-    final api = _ImmediateApi();
+    final api = FakeDeletion();
     await pump(tester, flavor: Flavor.dev, api: api);
 
     await tester.tap(find.text('Delete now (dev)'));
@@ -87,21 +77,33 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
-    expect(api.calls, 0);
+    expect(api.immediateProofs, isEmpty);
+    expect(find.text("Confirm it's you"), findsNothing);
   });
 
-  testWidgets('204 runs the sign-out callback', (tester) async {
-    var signedOut = false;
-    await pump(
-      tester,
-      flavor: Flavor.dev,
-      api: _ImmediateApi(),
-      onDeletedNow: () async => signedOut = true,
-    );
+  testWidgets('dismissing the re-auth sheet calls nothing and says nothing', (tester) async {
+    final api = FakeDeletion();
+    await pump(tester, flavor: Flavor.dev, api: api);
 
     await tapDeleteNowAndConfirm(tester);
+    expect(find.text("Confirm it's you"), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10)); // the barrier above the sheet
+    await tester.pumpAndSettle();
+
+    expect(api.immediateProofs, isEmpty);
+    expect(find.byType(BalsmErrorBanner), findsNothing);
+  });
+
+  testWidgets('204 after re-auth sends the password proof and signs out', (tester) async {
+    var signedOut = false;
+    final api = FakeDeletion();
+    await pump(tester, flavor: Flavor.dev, api: api, onDeletedNow: () async => signedOut = true);
+
+    await tapDeleteNowAndConfirm(tester);
+    await reauthWithPassword(tester);
 
     expect(signedOut, isTrue);
+    expect(api.immediateProofs.single?.toJson(), {'method': 'password', 'password': 'correct-horse'});
   });
 
   testWidgets('404 says the server does not allow it and stays signed in', (tester) async {
@@ -109,13 +111,32 @@ void main() {
     await pump(
       tester,
       flavor: Flavor.dev,
-      api: _ImmediateApi(status: 404),
+      api: FakeDeletion(immediateError: httpError(404)),
       onDeletedNow: () async => signedOut = true,
     );
 
     await tapDeleteNowAndConfirm(tester);
+    await reauthWithPassword(tester);
+    await tester.pumpAndSettle();
 
     expect(find.text("This server doesn't allow immediate deletion"), findsOneWidget);
+    expect(signedOut, isFalse);
+  });
+
+  testWidgets('a wrong password is refused with a localized message', (tester) async {
+    var signedOut = false;
+    await pump(
+      tester,
+      flavor: Flavor.dev,
+      api: FakeDeletion(immediateError: httpError(403, code: 'ReauthFailed')),
+      onDeletedNow: () async => signedOut = true,
+    );
+
+    await tapDeleteNowAndConfirm(tester);
+    await reauthWithPassword(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("That didn't match your account"), findsOneWidget);
     expect(signedOut, isFalse);
   });
 }
