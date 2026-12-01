@@ -63,8 +63,8 @@ Future<void> initPostHog({
     // device's notification subscription with PostHog for nothing.
     ..capturePushNotificationSubscriptions = false
     ..capturePushNotificationOpened = false
-    // Feature flags are not in use. Off keeps a network round-trip and a
-    // person-properties evaluation out of every cold start.
+    // Off keeps a network round-trip out of every cold start; the app's own
+    // flag sync asks for flags, and applyFlagTargetingProperties reloads them.
     ..preloadFeatureFlags = false
     ..sendFeatureFlagEvents = false
     ..debug = kDebugMode
@@ -100,7 +100,21 @@ Future<void> initPostHog({
   for (final entry in superProperties.entries) {
     await Posthog().register(entry.key, entry.value);
   }
+  // Opted-out launches stay untouched: reloading flags is a network call to
+  // PostHog, which a patient who declined analytics must not trigger.
+  if (analyticsEnabled) await applyFlagTargetingProperties();
 }
+
+/// Tells PostHog which build is evaluating feature flags, so a flag can be
+/// targeted by `flavor` / `brand` (see `docs/feature-flags.md`, "Targeting a
+/// build"). Flags are reloaded (the SDK default) so the properties apply now.
+///
+/// Super properties ride on events only; flag evaluation reads *person*
+/// properties, so the same brand + flavor pair is set again here. Build
+/// metadata only — no PHI, no user data. Call again after `Posthog().reset()`,
+/// which may clear them natively.
+Future<void> applyFlagTargetingProperties() =>
+    Posthog().setPersonPropertiesForFlags(postHogBuildProperties(FlavorConfig.current));
 
 /// The build a session came from: which brand (`balsm` / `balsm_pro`) and which
 /// environment (`dev` / `staging` / `prod`).
