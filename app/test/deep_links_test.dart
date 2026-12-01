@@ -1,7 +1,9 @@
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/care/care_entity.dart';
+import 'package:app/balsm_app/deep_link_handler.dart' show deepLinkKind, deletionLinkWebUri;
 import 'package:app/balsm_app/deep_links.dart';
 import 'package:app/balsm_app/routes.dart';
+import 'package:deletion/deletion.dart' show DeletionLinkAction;
 import 'package:flutter_test/flutter_test.dart';
 
 /// The deep-link route table. Every URL shape the app can be opened with —
@@ -75,6 +77,44 @@ void main() {
     test('cancel', () {
       expect(parse('https://app.balsm.health/delete-account-cancel'), isA<DeleteAccountCancelTarget>());
       expect(parse('https://app.balsm.health/account/delete-cancelled'), isA<DeleteAccountCancelTarget>());
+    });
+  });
+
+  group('emailed deletion confirm / cancel links', () {
+    test('confirm on the API host, the token from token= (or the older t=)', () {
+      final t = parse('https://api.balsm.health/deletion/confirm?token=Tok_AbC')! as DeletionEmailLinkTarget;
+      expect((t.confirm, t.token, t.requiresSession), (true, 'Tok_AbC', false));
+      expect((parse('https://api-stg.balsm.health/deletion/confirm?t=x')! as DeletionEmailLinkTarget).token, 'x');
+    });
+
+    test('cancel, and the balsm:// form', () {
+      final t = parse('balsm://deletion/cancel?token=k')! as DeletionEmailLinkTarget;
+      expect((t.confirm, t.token), (false, 'k'));
+    });
+
+    test('a truncated link carries no token', () {
+      expect((parse('https://api.balsm.health/deletion/confirm')! as DeletionEmailLinkTarget).token, isNull);
+      expect((parse('balsm://deletion/cancel?token=')! as DeletionEmailLinkTarget).token, isNull);
+    });
+
+    test('the telemetry kind never carries the token', () {
+      final t = parse('https://api.balsm.health/deletion/confirm?token=secret')!;
+      expect(t.kind, 'account_delete_link_confirm');
+      expect(deepLinkKind(Uri.parse('balsm://deletion/cancel?token=secret')), 'account_delete_link_cancel');
+    });
+
+    test('the browser fallback opens the https link as is, or rebuilds a balsm:// one on the API host', () {
+      final https = Uri.parse('https://api.balsm.health/deletion/confirm?token=a');
+      expect(deletionLinkWebUri(https, 'https://other', DeletionLinkAction.confirm, 'a'), https);
+      expect(
+        deletionLinkWebUri(
+          Uri.parse('balsm://deletion/cancel?t=b'),
+          'https://api-stg.balsm.health',
+          DeletionLinkAction.cancel,
+          'b',
+        ).toString(),
+        'https://api-stg.balsm.health/deletion/cancel?token=b',
+      );
     });
   });
 
