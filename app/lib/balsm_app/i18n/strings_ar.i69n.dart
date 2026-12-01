@@ -2806,7 +2806,20 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_analytics_h => "ساعدنا على تحسين التطبيق";
   String get pv_replay => "مشاركة تسجيلات الشاشة";
   String get pv_replay_h =>
-      "تسجيلات مُخفاة لشاشات تسجيل الدخول فقط — وليس شاشاتك الصحية أبدًا";
+      "فقط عندما يطلب منك دعم بلسم ذلك. يُسجِّل التطبيق مع إخفاء كل النصوص والصور، ويتوقف تلقائيًا بعد 7 أيام.";
+  String get pv_replay_on_h =>
+      "التسجيل يعمل الآن مع إخفاء كل النصوص والصور. يتوقف تلقائيًا بعد 7 أيام.";
+  String pv_replay_restart_h(Gender gender) => "أعِد${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} تشغيل بلسم لبدء التسجيل. يتوقف تلقائيًا بعد 7 أيام.";
+  String get pv_replay_code => "رمز الدعم";
+  String pv_replay_code_h(Gender gender) => "أرسل${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} هذا الرمز إلى دعم بلسم ليجدوا تسجيلك.";
+  String get pv_replay_code_copy => "نسخ رمز الدعم";
+  String get pv_replay_code_copied => "تم نسخ رمز الدعم";
   String get pv_research => "المساهمة في الأبحاث";
   String get pv_research_h => "بيانات مجهولة للأبحاث الطبية";
   String get pv_security => "الأمان";
@@ -2871,6 +2884,18 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_replay;
       case 'pv_replay_h':
         return pv_replay_h;
+      case 'pv_replay_on_h':
+        return pv_replay_on_h;
+      case 'pv_replay_restart_h':
+        return pv_replay_restart_h;
+      case 'pv_replay_code':
+        return pv_replay_code;
+      case 'pv_replay_code_h':
+        return pv_replay_code_h;
+      case 'pv_replay_code_copy':
+        return pv_replay_code_copy;
+      case 'pv_replay_code_copied':
+        return pv_replay_code_copied;
       case 'pv_research':
         return pv_research;
       case 'pv_research_h':

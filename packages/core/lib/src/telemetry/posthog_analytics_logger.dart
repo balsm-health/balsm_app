@@ -6,6 +6,7 @@ import 'package:posthog_flutter/posthog_flutter.dart';
 import 'allowlist.dart';
 import 'analytics_consent.dart';
 import 'analytics_logger.dart';
+import 'posthog_init.dart';
 import 'telemetry_scrubber.dart';
 
 /// Event name for a `log` at `warning`/`error` level. PostHog is a product
@@ -45,7 +46,11 @@ class LivePostHogClient implements PostHogClient {
   Future<void> identify(String userId) => Posthog().identify(userId: userId);
 
   @override
-  Future<void> reset() => Posthog().reset();
+  Future<void> reset() async {
+    await Posthog().reset();
+    // The native reset clears the person properties flags are targeted on.
+    await applyFlagTargetingProperties();
+  }
 
   @override
   Future<void> enable() => Posthog().enable();

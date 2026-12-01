@@ -46,7 +46,8 @@ Telemetry has two destinations, both behind core's `AnalyticsLogger` facade and
 both scrubbed deny-by-default against `kTelemetryAllowlist`: **Sentry**
 (crashes/diagnostics, always on) and **PostHog EU Cloud** (product analytics,
 opt-out — the patient switches it off in Profile → Privacy & data). Session replay
-is off on every surface. See
+is off unless a patient turns it on for Balsm support (masked, 7 days; see
+`docs/feature-flags.md`). See
 `docs/superpowers/specs/2026-09-30-posthog-product-analytics.md`.
 
 ## Layers and the boundary rule

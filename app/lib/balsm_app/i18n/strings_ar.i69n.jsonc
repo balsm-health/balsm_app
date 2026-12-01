@@ -794,9 +794,18 @@
     "pv_share_team_h": "يرى أطباؤك قراءاتك اليومية",
     "pv_analytics": "تحليلات مجهولة",
     "pv_analytics_h": "ساعدنا على تحسين التطبيق",
-    // Screen recording: opt-in, needs analytics on, sign-in screens only, fully masked.
+    // Support-only screen recording: off by default, turned on when Balsm
+    // support asks, everything masked, off by itself after 7 days, needs
+    // analytics on. Starting needs a restart; stopping is immediate.
     "pv_replay": "مشاركة تسجيلات الشاشة",
-    "pv_replay_h": "تسجيلات مُخفاة لشاشات تسجيل الدخول فقط — وليس شاشاتك الصحية أبدًا",
+    "pv_replay_h": "فقط عندما يطلب منك دعم بلسم ذلك. يُسجِّل التطبيق مع إخفاء كل النصوص والصور، ويتوقف تلقائيًا بعد 7 أيام.",
+    "pv_replay_on_h": "التسجيل يعمل الآن مع إخفاء كل النصوص والصور. يتوقف تلقائيًا بعد 7 أيام.",
+    "pv_replay_restart_h(Gender gender)": "أعِد${_select(gender, female: 'ي', other: '')} تشغيل بلسم لبدء التسجيل. يتوقف تلقائيًا بعد 7 أيام.",
+    // Shown while support recording is on; the patient sends it to support.
+    "pv_replay_code": "رمز الدعم",
+    "pv_replay_code_h(Gender gender)": "أرسل${_select(gender, female: 'ي', other: '')} هذا الرمز إلى دعم بلسم ليجدوا تسجيلك.",
+    "pv_replay_code_copy": "نسخ رمز الدعم",
+    "pv_replay_code_copied": "تم نسخ رمز الدعم",
     "pv_research": "المساهمة في الأبحاث",
     "pv_research_h": "بيانات مجهولة للأبحاث الطبية",
     "pv_security": "الأمان",
