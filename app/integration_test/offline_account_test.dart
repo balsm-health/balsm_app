@@ -69,6 +69,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:app/balsm_app/care/care_entity.dart' show DeviceLocationIssue, deviceLocationProvider;
 import 'package:app/balsm_app/i18n/strings.i69n.dart' as en;
 import 'package:app/balsm_app/i18n/strings_ar.i69n.dart' as ar;
 import 'package:app/balsm_app/kit.dart' show PButton, RoundBtn;
@@ -262,7 +263,12 @@ void main() {
     final print = debugPrint;
     network = _RecordingAdapter();
     await app.bootstrap(
-      extraOverrides: e2eApiOverrides(auth: auth),
+      extraOverrides: [
+        ...e2eApiOverrides(auth: auth),
+        // No device location: Home's "Nearby" would otherwise raise the iOS
+        // location prompt, a native alert the test cannot answer.
+        deviceLocationProvider.overrideWith((ref) async => (position: null, issue: DeviceLocationIssue.denied)),
+      ],
       onContainerReady: (c) async {
         container = c;
         c.read(balsmApiClientProvider).dio.httpClientAdapter = network;
