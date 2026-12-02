@@ -188,10 +188,11 @@ class FlavorConfig {
     List<ServerPreset>? servers,
     String? googleServerClientId,
     String? googleIosClientId,
+    String? posthogApiKey,
   }) {
     const serversRaw = String.fromEnvironment('ENVS');
     const sentryDsn = String.fromEnvironment('SENTRY_DSN');
-    const posthogApiKey = String.fromEnvironment('POSTHOG_API_KEY');
+    const envPosthogApiKey = String.fromEnvironment('POSTHOG_API_KEY');
     const posthogHost = String.fromEnvironment('POSTHOG_HOST', defaultValue: kDefaultPosthogHost);
     const envGoogleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
     const envGoogleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
@@ -203,7 +204,7 @@ class FlavorConfig {
       flavor: flavor,
       servers: resolved,
       sentryDsn: sentryDsn.isEmpty ? null : sentryDsn,
-      posthogApiKey: posthogApiKey.isEmpty ? null : posthogApiKey,
+      posthogApiKey: posthogApiKey ?? (envPosthogApiKey.isEmpty ? null : envPosthogApiKey),
       posthogHost: posthogHost.isEmpty ? kDefaultPosthogHost : posthogHost,
       appName: '$base$envSuffix',
       appNameSuffix: envSuffix,

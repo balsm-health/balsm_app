@@ -32,6 +32,10 @@ abstract class PostHogClient {
   Future<void> enable();
   Future<void> disable();
   Future<void> flush();
+
+  /// Sets the build's flag targeting properties without fetching flags (see
+  /// [applyFlagTargetingProperties]).
+  Future<void> applyFlagTargeting();
 }
 
 /// [PostHogClient] backed by the real SDK. Requires `initPostHog()` to have run.
@@ -49,6 +53,8 @@ class LivePostHogClient implements PostHogClient {
   Future<void> reset() async {
     await Posthog().reset();
     // The native reset may drop the person properties flags are targeted on.
+    // Reloaded here: nothing else fetches flags after a sign-out, and the new
+    // anonymous id needs its own answers.
     await applyFlagTargetingProperties();
   }
 
@@ -60,6 +66,9 @@ class LivePostHogClient implements PostHogClient {
 
   @override
   Future<void> flush() => Posthog().flush();
+
+  @override
+  Future<void> applyFlagTargeting() => applyFlagTargetingProperties(reloadFeatureFlags: false);
 }
 
 /// PostHog-backed [AnalyticsLogger] — the product-analytics backend (which
@@ -99,6 +108,10 @@ class PostHogAnalyticsLogger implements AnalyticsLogger, AnalyticsConsentSink {
     // this class, and the SDK opt-out stops what is not — `$application_opened`
     // and friends are captured natively.
     _fire(enabled ? _client.enable() : _client.disable());
+    // An opted-out launch never set the flag targeting properties. Set, not
+    // fetched: the consent change triggers the app's flag refresh, which
+    // makes the one fetch.
+    if (enabled) _fire(_client.applyFlagTargeting());
   }
 
   @override

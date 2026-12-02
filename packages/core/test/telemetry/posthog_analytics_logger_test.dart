@@ -9,6 +9,10 @@ class _FakePostHogClient implements PostHogClient {
   int enables = 0;
   int disables = 0;
   int flushes = 0;
+  int flagTargetings = 0;
+
+  @override
+  Future<void> applyFlagTargeting() async => flagTargetings++;
 
   @override
   Future<void> capture(String eventName, Map<String, Object>? properties) async {
@@ -52,6 +56,9 @@ class _ThrowingPostHogClient implements PostHogClient {
 
   @override
   Future<void> flush() async => throw StateError('boom');
+
+  @override
+  Future<void> applyFlagTargeting() async => throw StateError('boom');
 }
 
 void main() {
@@ -184,6 +191,24 @@ void main() {
       expect(client.enables, 1);
       expect(logger.enabled, isTrue);
       expect(client.captures, hasLength(1));
+    });
+
+    // An opted-out launch skipped them in initPostHog; flags are then fetched
+    // once, by the app's flag refresh that follows the consent change.
+    test('opting back in sets the flag targeting properties', () async {
+      final client = _FakePostHogClient();
+      PostHogAnalyticsLogger(client: client, enabled: false).setAnalyticsEnabled(true);
+      await pumpEventQueue();
+
+      expect(client.flagTargetings, 1);
+    });
+
+    test('opting out does not touch the flag targeting properties', () async {
+      final client = _FakePostHogClient();
+      PostHogAnalyticsLogger(client: client).setAnalyticsEnabled(false);
+      await pumpEventQueue();
+
+      expect(client.flagTargetings, 0);
     });
 
     test('an unchanged consent value does not re-toggle the SDK', () async {

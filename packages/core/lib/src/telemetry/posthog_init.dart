@@ -63,8 +63,9 @@ Future<void> initPostHog({
     // device's notification subscription with PostHog for nothing.
     ..capturePushNotificationSubscriptions = false
     ..capturePushNotificationOpened = false
-    // Off keeps a network round-trip out of every cold start; the app's own
-    // flag sync asks for flags, and applyFlagTargetingProperties reloads them.
+    // Off keeps a network round-trip out of every cold start: the app's own
+    // flag sync (PostHogFlagSource.refresh) is the one fetch, made after the
+    // targeting properties below are set.
     ..preloadFeatureFlags = false
     ..sendFeatureFlagEvents = false
     ..debug = kDebugMode
@@ -100,21 +101,28 @@ Future<void> initPostHog({
   for (final entry in superProperties.entries) {
     await Posthog().register(entry.key, entry.value);
   }
-  // Opted-out launches stay untouched: reloading flags is a network call to
-  // PostHog, which a patient who declined analytics must not trigger.
-  if (analyticsEnabled) await applyFlagTargetingProperties();
+  // Set, not fetched: the app's flag sync makes the launch's one fetch right
+  // after, with these properties. Opted-out launches stay untouched; opting
+  // back in sets them (PostHogAnalyticsLogger.setAnalyticsEnabled).
+  if (analyticsEnabled) await applyFlagTargetingProperties(reloadFeatureFlags: false);
 }
 
 /// Tells PostHog which build is evaluating feature flags, so a flag can be
 /// targeted by `flavor` / `brand` (see `docs/feature-flags.md`, "Targeting a
-/// build"). Flags are reloaded (the SDK default) so the properties apply now.
+/// build").
+///
+/// With [reloadFeatureFlags] (the SDK default) flags are fetched again so the
+/// properties apply now; pass false when a flag fetch follows anyway (start-up,
+/// opting back in), so there is one fetch, not two.
 ///
 /// Super properties ride on events only; flag evaluation reads *person*
 /// properties, so the same brand + flavor pair is set again here. Build
 /// metadata only — no PHI, no user data. Call again after `Posthog().reset()`,
 /// which may clear them natively.
-Future<void> applyFlagTargetingProperties() =>
-    Posthog().setPersonPropertiesForFlags(postHogBuildProperties(FlavorConfig.current));
+Future<void> applyFlagTargetingProperties({bool reloadFeatureFlags = true}) => Posthog().setPersonPropertiesForFlags(
+      postHogBuildProperties(FlavorConfig.current),
+      reloadFeatureFlags: reloadFeatureFlags,
+    );
 
 /// The build a session came from: which brand (`balsm` / `balsm_pro`) and which
 /// environment (`dev` / `staging` / `prod`).
