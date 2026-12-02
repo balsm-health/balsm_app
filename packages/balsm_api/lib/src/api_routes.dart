@@ -24,6 +24,9 @@ class ApiRoutes {
   static const auth_password_sign_in = '$_auth/password/sign-in';
   static const auth_password = '$_auth/password';
   static const auth_password_reset = '$_auth/password/reset';
+  // Which social providers this server accepts (anonymous; 404 on servers
+  // older than the route).
+  static const auth_providers = '$_auth/providers';
 
   // ── Account ───────────────────────────────────────────────────────────────
   static const _account = '/account';

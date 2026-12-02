@@ -89,3 +89,15 @@ class EmailIdentityStartResponse {
 
   final int expiresInSeconds;
 }
+
+/// GET /auth/providers — whether this server accepts Sign in with Apple and
+/// with Google (the inner `data` map). A provider the answer leaves out is off.
+class AuthProvidersResponse {
+  const AuthProvidersResponse({required this.apple, required this.google});
+
+  factory AuthProvidersResponse.fromJson(Map<String, dynamic> json) =>
+      AuthProvidersResponse(apple: json['apple'] == true, google: json['google'] == true);
+
+  final bool apple;
+  final bool google;
+}

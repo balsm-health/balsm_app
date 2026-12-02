@@ -93,6 +93,15 @@ class FakeAuthApi implements AuthApi {
   @override
   Future<void> resetPassword(ResetPasswordRequest request, {CancelToken? cancelToken}) async {}
 
+  /// What GET /auth/providers answers. Both off by default, as on a server
+  /// with `SocialSignIn:Enabled` unset; null answers 404, as a server older
+  /// than the route does.
+  AuthProvidersResponse? providers = const AuthProvidersResponse(apple: false, google: false);
+
+  @override
+  Future<AuthProvidersResponse> getProviders({CancelToken? cancelToken}) async =>
+      providers ?? (throw const ApiException(code: 'not_found', statusCode: 404));
+
   /// The account's sign-in methods; starts with the email identity only.
   final List<AccountIdentity> identities = [
     const AccountIdentity(provider: 'email', email: 'test@example.com', canDisconnect: false),

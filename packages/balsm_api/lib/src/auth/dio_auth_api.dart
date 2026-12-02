@@ -77,6 +77,11 @@ class DioAuthApi implements AuthApi {
       _post(ApiRoutes.auth_password_reset, request.toJson(), cancelToken: cancelToken);
 
   @override
+  Future<AuthProvidersResponse> getProviders({CancelToken? cancelToken}) async => AuthProvidersResponse.fromJson(
+        unwrapEnvelope(await _net.get(ApiRoutes.auth_providers, cancelToken: cancelToken)),
+      );
+
+  @override
   Future<AccountIdentitiesResponse> getIdentities({CancelToken? cancelToken}) async =>
       AccountIdentitiesResponse.fromJson(
         unwrapEnvelope(await _net.get(ApiRoutes.account_identities, cancelToken: cancelToken)),

@@ -48,6 +48,10 @@ abstract class AuthApi {
   /// token (send it first via [requestOtp]).
   Future<void> resetPassword(ResetPasswordRequest request, {CancelToken? cancelToken});
 
+  /// GET /auth/providers — which social providers this server accepts
+  /// (anonymous). A server older than the route answers 404.
+  Future<AuthProvidersResponse> getProviders({CancelToken? cancelToken});
+
   /// GET /account/identities — the signed-in user's sign-in methods.
   Future<AccountIdentitiesResponse> getIdentities({CancelToken? cancelToken});
 
