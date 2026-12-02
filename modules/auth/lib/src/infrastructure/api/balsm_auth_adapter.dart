@@ -319,6 +319,7 @@ class BalsmAuthAdapter {
       return AuthException(
         code: 'account_locked',
         message: authStrings.current.errorLockedFor(retryAfter),
+        statusCode: 423,
       );
     }
     // Use generic message; never echo server text (may contain PII). The code
@@ -326,7 +327,11 @@ class BalsmAuthAdapter {
     // only the message falls back to the status when the name is not one we
     // know (CountryDenied → 403 → "Access denied.").
     final message = _messageFromCode(e.code) ?? _messageFromCode(ApiException.codeForStatus(e.statusCode));
-    return AuthException(code: e.code, message: message ?? authStrings.current.errorUnexpected);
+    return AuthException(
+      code: e.code,
+      message: message ?? authStrings.current.errorUnexpected,
+      statusCode: e.statusCode,
+    );
   }
 
   /// The user-facing message for an API error [code], in the active language, or null for a code this

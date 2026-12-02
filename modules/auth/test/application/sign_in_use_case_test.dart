@@ -220,7 +220,10 @@ void main() {
       ('not_found', NotFoundFailure),
       ('unauthorized', UnauthorizedFailure),
       ('CountryDenied', GeofenceFailure),
-      ('RateLimitExceeded', NetworkFailure),
+      // Named refusals map as they do for Connected accounts.
+      ('InvalidProviderToken', UnauthorizedFailure),
+      ('RateLimitExceeded', ValidationFailure),
+      ('IdentityInUse', ConflictFailure),
     ]) {
       test('$code from the exchange is reported as $type', () async {
         when(() => adapter.signInWithGoogle(any(), any(), any(), any()))
@@ -232,6 +235,15 @@ void main() {
         expect(r.error.message, 'm');
       });
     }
+
+    test('any 404 from the exchange is reported as NotFoundFailure', () async {
+      when(() => adapter.signInWithGoogle(any(), any(), any(), any()))
+          .thenThrow(const AuthException(code: 'SocialSignInDisabled', message: 'm', statusCode: 404));
+
+      final r = await usecase.signInWithGoogle(idToken: 'idtok', email: '', countryCode: 'EG');
+
+      expect(r.error, isA<NotFoundFailure>());
+    });
   });
 
   group('signInWithApple', () {
@@ -302,6 +314,7 @@ void main() {
       ('not_found', NotFoundFailure),
       ('unauthorized', UnauthorizedFailure),
       ('CountryDenied', GeofenceFailure),
+      ('InvalidProviderToken', UnauthorizedFailure),
     ]) {
       test('$code from the exchange is reported as $type', () async {
         when(() => adapter.signInWithApple(any(), any(), any(), any(), any(), any()))

@@ -7,6 +7,7 @@ import '../../domain/events/lockout_triggered.dart';
 import '../../domain/events/user_signed_in.dart';
 import '../../infrastructure/api/auth_exception.dart';
 import '../../infrastructure/api/balsm_auth_adapter.dart';
+import 'auth_failure.dart';
 
 const _kAccessToken = 'balsm.access_token';
 const _kRefreshToken = 'balsm.refresh_token';
@@ -394,14 +395,10 @@ class SignInUseCase {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   /// The Apple/Google exchange's refusals, by kind, so the screen can say
-  /// "unavailable" (404: not offered, e.g. switched off for new accounts; 403
-  /// CountryDenied) or "failed" (401: the token or nonce did not check out).
-  AppFailure _socialFailure(AuthException e) => switch (e.code) {
-        'not_found' => NotFoundFailure(e.message),
-        'unauthorized' => UnauthorizedFailure(e.message),
-        'CountryDenied' => GeofenceFailure(e.message),
-        _ => NetworkFailure(e.message),
-      };
+  /// "unavailable" (any 404: not offered, e.g. switched off for new accounts;
+  /// 403 CountryDenied) or "failed" (the token or nonce did not check out).
+  /// Same mapping as the account's sign-in methods ([authFailureOf]).
+  AppFailure _socialFailure(AuthException e) => authFailureOf(e);
 
   AppResult<SignInResult> _handleLockout(AuthException e, String email) {
     // Parse seconds from message: "...in X seconds."

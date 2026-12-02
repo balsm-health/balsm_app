@@ -120,6 +120,17 @@ void main() {
     expect(failureOf(await useCase.disconnect(SignInMethodProvider.google)), isA<NotFoundFailure>());
   });
 
+  // A 404 means the row is stale (already gone): the section re-reads the list
+  // on NotFoundFailure, whatever name the server gave the refusal.
+  for (final code in ['IdentityNotLinked', 'SomethingNew']) {
+    test('404 $code is a NotFoundFailure', () async {
+      when(() => api.unlinkIdentity(any(), cancelToken: any(named: 'cancelToken')))
+          .thenThrow(ApiException(code: code, statusCode: 404));
+
+      expect(failureOf(await useCase.disconnect(SignInMethodProvider.apple)), isA<NotFoundFailure>());
+    });
+  }
+
   test('422 InvalidProviderToken is an UnauthorizedFailure', () async {
     when(() => api.linkApple(any(), cancelToken: any(named: 'cancelToken')))
         .thenThrow(const ApiException(code: 'InvalidProviderToken', statusCode: 422));
@@ -193,6 +204,9 @@ void main() {
 
         expect(f, isA<ValidationFailure>());
         expect(f.message, isNot(authStrings.current.errorUnexpected));
+        // The sheet tells a refused address (back to the email step) from a
+        // refused password by the server's code.
+        expect((f as ValidationFailure).code, code);
       });
     }
 
