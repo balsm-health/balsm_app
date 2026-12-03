@@ -74,7 +74,7 @@
     },
     {
       "label": "Build",
-      "detail": "Pick brand, artifact and flavor. Collects to output/<brand>/<platform>/.",
+      "detail": "Pick brand, artifact and flavor. Collects to output/<brand>/<version>/.",
       "type": "shell",
       "group": {
         "kind": "build",

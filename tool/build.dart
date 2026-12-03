@@ -25,11 +25,13 @@
 //                                             APK that is built alongside
 //
 // Every build collects its artifact into
-//   output/<brand>/<platform>/<brand>-<version>-<env>[.<ext>]
-// so the thing you just built is findable without digging through build/.
+//   output/<brand>/<version>/<brand>-v<version>-<flavor>[-<suffix>].<ext>
+// (flavor = the env: dev | staging | prod; version = pubspec `version:`, build
+// number included) so the thing you just built is findable without digging
+// through build/. Naming rules and collision suffixes: tool/output_layout.dart.
 // An obfuscated build also collects what is needed to read its crash reports
-// into output/<brand>/symbols/<brand>-<version>-<env>-<platform>/. Keep that
-// folder; never ship it.
+// into output/<brand>/<version>/symbols/<brand>-v<version>-<flavor>-<platform>/.
+// Keep that folder; never ship it.
 //
 // Examples:
 //   dart run tool/build.dart run balsm dev -d <device-id>
@@ -43,6 +45,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'build_config.dart';
+import 'output_layout.dart';
 
 final Set<String> _actions = {'run', 'test', 'integration', 'gen', 'install', 'build', ..._artifacts.keys};
 
@@ -380,7 +383,7 @@ Future<void> main(List<String> argv) async {
   }
   // run/test/integration produce no artifact to collect.
   if (code == 0 && artifact != null) {
-    _collect(artifact, brandKey, env, appDir);
+    _collect(artifactKey, artifact, brandKey, env, appDir);
     if (obfuscate) _collectSymbols(artifact, brandKey, env, appDir, symbolsDir);
   }
 
@@ -403,7 +406,7 @@ Future<void> main(List<String> argv) async {
       runInShell: true,
     );
     code = await apkProc.exitCode;
-    if (code == 0) _collect(apk, brandKey, env, appDir);
+    if (code == 0) _collect('apk', apk, brandKey, env, appDir);
   }
   exit(code);
 }
@@ -417,7 +420,8 @@ String? _takeOption(List<String> args, String name) {
 }
 
 /// Copies what was just built to
-/// `output/<brand>/<platform>/<brand>-<version>-<env>[.<ext>]`.
+/// `output/<brand>/<version>/<brand>-v<version>-<env>[-<suffix>].<ext>` (see
+/// `output_layout.dart` for the collision rules).
 ///
 /// A copy, not a move: `flutter build` prints the path under `build/`, and
 /// tooling that expects it there (an Xcode Organizer upload, a CI step written
@@ -425,11 +429,12 @@ String? _takeOption(List<String> args, String name) {
 ///
 /// Collection failing never fails the build — the artifact exists either way,
 /// and turning a good build red over a file copy would be worse than a warning.
-void _collect(Artifact artifact, String brand, String env, String appDir) {
+void _collect(String artifactKey, Artifact artifact, String brand, String env, String appDir) {
   final root = Directory.fromUri(Platform.script.resolve('..'));
   final version = _appVersion(appDir);
-  final stem = '$brand-$version-$env';
-  final outDir = Directory('${root.path}/output/$brand/${artifact.platform}');
+  final destPath =
+      '${root.path}/output/${collectedPath(brand: brand, version: version, flavor: env, artifactKey: artifactKey, platform: artifact.platform, ext: artifact.ext)}';
+  final outDir = File(destPath).parent;
   final src = Directory('$appDir/${artifact.dir}');
 
   // ext == null: the artifact IS this directory (web output, a desktop
@@ -441,7 +446,7 @@ void _collect(Artifact artifact, String brand, String env, String appDir) {
       stderr.writeln('build: warning — built ok but ${artifact.dir} is missing');
       return;
     }
-    final dest = Directory('${outDir.path}/$stem');
+    final dest = Directory(destPath);
     if (dest.existsSync()) dest.deleteSync(recursive: true);
     _copyDir(src, dest);
     stderr.writeln('build: collected → ${_rel(dest.path, root.path)}');
@@ -454,7 +459,7 @@ void _collect(Artifact artifact, String brand, String env, String appDir) {
     return;
   }
 
-  final dest = '${outDir.path}/$stem.${artifact.ext}';
+  final dest = destPath;
   outDir.createSync(recursive: true);
   // A macOS .app carries the right extension but is a directory.
   if (found is Directory) {
@@ -610,7 +615,7 @@ List<String> _exposed(Artifact artifact, String appDir, {required bool obfuscate
 }
 
 /// Keeps what is needed to read crash reports from an obfuscated build, in
-/// `output/<brand>/symbols/<brand>-<version>-<env>-<platform>/`:
+/// `output/<brand>/<version>/symbols/<brand>-v<version>-<env>-<platform>/`:
 ///
 ///  * `dart/` — the split debug info; `flutter symbolize` and Sentry use it to
 ///    turn an obfuscated Dart stack trace back into names;
@@ -622,7 +627,8 @@ List<String> _exposed(Artifact artifact, String appDir, {required bool obfuscate
 /// set that matches a build, that build's crashes cannot be read.
 void _collectSymbols(Artifact artifact, String brand, String env, String appDir, String symbolsDir) {
   final root = Directory.fromUri(Platform.script.resolve('..'));
-  final dest = Directory('${root.path}/output/$brand/symbols/$brand-${_appVersion(appDir)}-$env-${artifact.platform}');
+  final dest = Directory(
+      '${root.path}/output/${collectedSymbolsPath(brand: brand, version: _appVersion(appDir), flavor: env, platform: artifact.platform)}');
   final src = Directory('$appDir/$symbolsDir');
   if (!src.existsSync() || src.listSync().isEmpty) {
     stderr.writeln('build: warning — obfuscated, but no debug info under $symbolsDir; '
@@ -797,7 +803,8 @@ Future<void> _install(String brand, String env, List<String> args) async {
   final root = Directory.fromUri(Platform.script.resolve('..'));
   final appDir = Platform.script.resolve('../app').toFilePath();
   final version = _appVersion(appDir);
-  final file = File('${root.path}/output/$brand/${artifact.platform}/$brand-$version-$env.${artifact.ext}');
+  final file = File(
+      '${root.path}/output/${collectedPath(brand: brand, version: version, flavor: env, artifactKey: wanted, platform: artifact.platform, ext: artifact.ext)}');
 
   if (!file.existsSync()) {
     _fail('install: no ${_rel(file.path, root.path)}\n'
