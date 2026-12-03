@@ -222,7 +222,8 @@
     },
     {
       "id": "storeBuildNumber",
-      "description": "Build number: above every build already uploaded (and the latest Release run number)",
+      "description": "Build number: leave empty for the UTC time as YYDDDHHMM (CI's scheme), or for upload-last-build the number it was built with",
+      "default": "",
       "type": "promptString"
     },
     {

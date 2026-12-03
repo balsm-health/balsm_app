@@ -109,7 +109,7 @@ which runs only if that store's upload job really uploaded:
 |---|---|---|
 | `submit-app-store` | waits for the build to finish processing, creates (or reuses) App Store version `0.2.0`, sets What's new for `en-US` and `ar-SA`, attaches the build, release type **Manual**, and submits it (`tool/appstore_submit.py`, App Store Connect API) | Apple approves → *Pending Developer Release*: nobody gets it until a person releases it |
 | `submit-google-play` | turns the production draft into a **staged rollout** (status `inProgress`, 10% by default) with release notes `en-US` and `ar` (`tool/play_upload.sh --version-code`) | Google reviews it, then it rolls out to that share of users |
-| `submit-appgallery` | sets What's new for the English and Arabic languages and submits the version being edited (`tool/appgallery_submit.sh`) | Huawei approves → live for everyone |
+| `submit-appgallery` | sets What's new for the English and Arabic languages and submits the version being edited as a **phased release** (10% by default) (`tool/appgallery_submit.sh`) | Huawei approves → it reaches that share of users |
 
 **The approval gate.** All three run in the `store-submission` environment,
 which has required reviewers and holds its own copies of the store secrets.
@@ -160,6 +160,25 @@ then re-run the job.
 After review, raise the share in Play Console → Production → the release →
 **Update rollout** (e.g. 10% → 50% → 100%).
 
+### Phased release (AppGallery)
+
+AppGallery gets the same treatment: `submit-appgallery` submits the version
+as a phased release (`releaseType=3`) that starts at 10% of users once Huawei
+approves it. To change the share, set the `APPGALLERY_PHASED_PERCENT`
+variable (a number above 0 and at most 100, e.g. `20`) on the
+`store-submission` environment before approving; `100` submits a full
+release. The phase's start time is the moment of submission and its end time
+30 days later (`--phased-days`, or `APPGALLERY_PHASED_DAYS` when running the
+script by hand).
+
+After approval, in AppGallery Connect → the app → **Version information** →
+the released version → **Phased release**:
+
+- **Advance:** **Change** (or **Edit**) the phase and raise the percentage
+  (e.g. 10% → 50%), or **Release to all** to finish it.
+- **Stop:** **Pause** (suspend) the phase: nobody new gets the version; users
+  who already updated keep it. Resume it later, or ship a fixed version.
+
 ### Releasing the iOS version after approval
 
 Apple's approval puts the version in *Pending Developer Release*. When you
@@ -177,8 +196,10 @@ the version → **Release This Version**. To hold users back further, turn on
   review) or simply do not release; after release, pause a phased release,
   or ship a fix. Apple has no rollback to the previous build.
 - **AppGallery:** while in review, cancel the review in AppGallery Connect;
-  after release, publish a fixed version (AppGallery Connect can also take
-  the version off sale).
+  during the phased release, pause the phase (see
+  [Phased release](#phased-release-appgallery)); after a full release,
+  publish a fixed version (AppGallery Connect can also take the version off
+  sale).
 
 In every store the fix is a new production release: fix on `main`, Promote
 alpha, then production.
@@ -191,17 +212,18 @@ When the jobs cannot run, the same scripts work locally (each has
 ```
 tool/store_whats_new.py --version 0.2.0 --out /tmp/notes
 ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_PRIVATE_KEY_FILE=AuthKey_….p8 \
-  tool/appstore_submit.py --version 0.2.0 --build-number 61 \
+  tool/appstore_submit.py --version 0.2.0 --build-number 263371530 \
   --notes en-US=/tmp/notes/appstore.en-US.txt --notes ar-SA=/tmp/notes/appstore.ar-SA.txt
 PLAY_SERVICE_ACCOUNT=google-play-upload@balsm-health.iam.gserviceaccount.com \
-  tool/play_upload.sh --version-code 61 --track production --status inProgress --user-fraction 0.1 \
+  tool/play_upload.sh --version-code 263371530 --track production --status inProgress --user-fraction 0.1 \
   --notes en-US=/tmp/notes/play.en-US.txt --notes ar=/tmp/notes/play.ar.txt
 HUAWEI_CLIENT_ID=… HUAWEI_CLIENT_SECRET=… HUAWEI_APP_ID=… \
-  tool/appgallery_submit.sh --version 0.2.0 \
+  tool/appgallery_submit.sh --version 0.2.0 --phased-percent 10 \
   --notes-en /tmp/notes/appgallery.en.txt --notes-ar /tmp/notes/appgallery.ar.txt
 ```
 
-The build number is the release run's number (the versionCode on Play).
+The build number is the one the release run used (its `setup` job prints
+it; it is the versionCode on Play), see [Build numbers](#build-numbers).
 
 ### Huawei: phones without Google services
 
@@ -233,18 +255,18 @@ same places as the store jobs, with the same checks and nothing submitted for
 review:
 
 ```
-tool/release_local.sh alpha --build-number=61 --dry-run   # check config, print the plan
-tool/release_local.sh alpha --build-number=61             # all three stores
-tool/release_local.sh beta --build-number=62 --stores=play,huawei
+tool/release_local.sh alpha --dry-run                 # check config, print the plan
+tool/release_local.sh alpha                           # all three stores
+tool/release_local.sh beta --stores=play,huawei
 ```
 
 - **Channel** sets the backend and destination exactly as in CI: alpha and
   beta build against staging, production against prod (Play gets a draft).
-- **Build number** is required and must be above every build already
-  uploaded; the script reads Play's highest versionCode and refuses a lower
-  one. CI numbers builds with the run number, so after a local release with
-  N, a CI release with a run number of N or less is refused by Play: pick N
-  just above the latest Release run, or set the next CI run past it.
+- **Build number** is the UTC time as `YYDDDHHMM`, the scheme CI uses (see
+  [Build numbers](#build-numbers)); `--build-number=N` overrides it. The
+  script reads Play's highest versionCode and refuses a number that is not
+  above it. `--skip-build` reuses the number the last build used
+  (`dist/local/build-number`).
 - **Production** builds only a committed, clean commit tagged `v<version>`
   (Promote makes the tag). Alpha and beta refuse uncommitted changes unless
   `--allow-dirty`, for test builds.
@@ -252,7 +274,7 @@ tool/release_local.sh beta --build-number=62 --stores=play,huawei
 
 Or from VS Code: **Tasks: Run Task** → **Stores: check (dry run)**, **Stores:
 build & upload** or **Stores: upload last build**; each asks for the channel,
-build number and stores.
+build number (leave it empty for the default) and stores.
 
 Credentials are read from `.env.release` in the checkout:
 
@@ -305,7 +327,7 @@ tool/firebase_local.sh alpha --skip-build                  # send what dist/loca
 | `alpha` \| `beta` | the tester group: `alpha-testers` or `beta-testers`; both build against staging |
 | `--platforms=android,ios` | which apps (default both) |
 | `--notes="..."` | added to the release notes |
-| `--build-number=N` | override the build number (local range only, see below) |
+| `--build-number=N` | override the build number, 1..2100000000 (default: the UTC time, see [Build numbers](#build-numbers)) |
 | `--skip-build` | send `dist/local/balsm-<channel>-firebase.apk` / `balsm-<channel>-adhoc.ipa` from an earlier run |
 | `--allow-dirty` | build with uncommitted changes (the notes say so) |
 | `--dry-run` | checks config and tools and prints the plan and the notes; reads no secret, does not sign in, builds and sends nothing; works without `.env.release` |
@@ -353,24 +375,30 @@ build and name the branch, short commit, uncommitted changes if any, your
 
 ### Build numbers
 
-CI numbers builds with the Release workflow's run number (tens today). Local
-test builds use a separate range, **100000000 and up**, so the two never
-collide: by default the build number is the UTC time as `YYDDDHHMM` (year,
-day of the year, hour, minute; `263371530` is 3 December 2026, 15:30 UTC). It
-needs no coordination and every later local build is higher than the earlier
-ones, whoever sends it. `--build-number=N` overrides it, within
-100000000..2100000000 only. The version name (`0.8.0`) is the one in
-`app/pubspec.yaml`.
+Every build, from CI or from a Mac, is numbered by one scheme: the UTC time
+as `YYDDDHHMM` (year, day of the year, hour, minute; `263371530` is
+3 December 2026, 15:30 UTC). `release.yml`'s `setup` job computes it once per
+run and every platform and store of that release uses it (Android
+versionCode, iOS build number, Play, TestFlight, AppGallery, Firebase);
+`tool/firebase_local.sh` and `tool/release_local.sh` compute it the same way.
+There is no separate local range: a tester can move between local and CI
+builds in either direction, because whichever was built later has the higher
+number. `--build-number=N` overrides it in both scripts (a whole number,
+1..2100000000). The version name (`0.8.0`) is the one in `app/pubspec.yaml`.
 
-The trade-off: Android refuses to install a lower versionCode over a higher
-one. Once a tester has a local build, **CI alpha/beta builds no longer install
-over it on Android**; the next local build does. To go back to CI builds they
-uninstall the app first, which deletes what the app keeps on the device (back
-up in the app first). Send local builds to testers who know this, and prefer
-`alpha-testers`. iOS ad-hoc installs are not known to block a lower build
-number, but check on a device before relying on it. The local range never
-reaches a store: this script uploads to Firebase only, and CI's numbers stay
-far below it.
+- **The switch:** builds were numbered by the run number before, so the first
+  CI build under this scheme jumps from about 50 to about 263000000. Every
+  store accepts that (a build number only has to rise).
+- **Limit:** Play's versionCode ceiling is 2100000000. The largest number
+  this scheme makes is 993662359 (31 December 2099, 23:59), so it fits until
+  2099; in 2100 the year wraps to `00` and the scheme must change.
+- **Same minute:** two builds started in the same UTC minute get the same
+  number. Play refuses a versionCode it already has (CI's upload fails;
+  `tool/release_local.sh` checks Play's highest versionCode first and stops),
+  and TestFlight refuses a duplicate build number. Start the second one a
+  minute later, or pass `--build-number`.
+- **Re-runs:** re-running failed jobs of a Release run keeps its number (the
+  `setup` job is not re-run); re-running all jobs makes a new, higher one.
 
 ### Troubleshooting
 
@@ -418,7 +446,8 @@ so a tag pushed by hand is held to the same rules:
   testers, never reuses a tag that exists, and refuses an alpha of a version
   already released when there are no notes to raise it.
 
-The build number is `release.yml`'s run number, so it rises with every
+The build number is the UTC time when the release run started
+(`YYDDDHHMM`, see [Build numbers](#build-numbers)), so it rises with every
 release and the stores never see one twice.
 
 ## Hotfixing a released version

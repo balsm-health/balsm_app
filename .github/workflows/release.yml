@@ -72,6 +72,7 @@ jobs:
       prerelease: ${{ steps.d.outputs.prerelease }}
       tag: ${{ steps.d.outputs.tag }}
       distribute: ${{ steps.d.outputs.distribute }}
+      build_number: ${{ steps.d.outputs.build_number }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,6 +83,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
+          # One build number for the whole run: every platform and store of a
+          # release carries the same one. It is the UTC time as YYDDDHHMM
+          # (year, day of year, hour, minute; e.g. 263371530), the scheme
+          # tool/firebase_local.sh and tool/release_local.sh use too, so local
+          # and CI builds share one rising sequence. 10# drops the leading zero
+          # of years 2000-2009. The largest, 993662359 (2099-12-31 23:59), is
+          # below Play's versionCode ceiling of 2100000000; in 2100 the year
+          # wraps to 00 and the scheme must change. Re-running failed jobs
+          # keeps this job's output; re-running all jobs makes a new number.
+          BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
           PUBSPEC_NAME=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)
           [ -n "$PUBSPEC_NAME" ] || { echo "::error::no version in app/pubspec.yaml"; exit 1; }
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF_TYPE" != tag ]; then
@@ -127,14 +138,14 @@ jobs:
             fi
             DIST=true
           else
-            # `version: 0.1.0+9` → 0.1.0. The run number, not the pubspec build
-            # number, keeps the tag unique: a doc-only push does not raise it.
+            # `version: 0.1.0+9` → 0.1.0. The build number, not the pubspec
+            # one, keeps the label unique: a doc-only push does not raise it.
             BUILD_NAME="$PUBSPEC_NAME"
             case "$GITHUB_REF_NAME" in
               main) CH=main; ENVF=prod;    SUFFIX=main ;;
               *)    CH=rc;   ENVF=staging; SUFFIX=rc ;;
             esac
-            TAG="v${BUILD_NAME}-${SUFFIX}.${{ github.run_number }}"
+            TAG="v${BUILD_NAME}-${SUFFIX}.${BUILD_NUMBER}"
             GRP=""; PRE=true; DIST=false
           fi
           echo "channel=$CH"            >> "$GITHUB_OUTPUT"
@@ -144,7 +155,8 @@ jobs:
           echo "prerelease=$PRE"        >> "$GITHUB_OUTPUT"
           echo "tag=$TAG"               >> "$GITHUB_OUTPUT"
           echo "distribute=$DIST"       >> "$GITHUB_OUTPUT"
-          echo "Channel=$CH env=$ENVF tag=$TAG build_name=$BUILD_NAME build_number=${{ github.run_number }}"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Channel=$CH env=$ENVF tag=$TAG build_name=$BUILD_NAME build_number=$BUILD_NUMBER"
 
   android:
     name: Android APK (${{ needs.setup.outputs.channel }})
@@ -193,7 +205,7 @@ jobs:
         run: |
           ./bin/balsm apk balsm ${{ needs.setup.outputs.env_file }} \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ needs.setup.outputs.build_number }}
           mkdir -p dist
           cp app/build/app/outputs/flutter-apk/*.apk "dist/balsm-${{ needs.setup.outputs.channel }}.apk"
       - if: github.ref_type == 'tag'
@@ -211,7 +223,7 @@ jobs:
         run: |
           ./bin/balsm aab balsm ${{ needs.setup.outputs.env_file }} --no-apk \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ needs.setup.outputs.build_number }}
           mkdir -p dist
           find app/build/app/outputs/bundle -name '*.aab' -exec cp {} "dist/balsm-${{ needs.setup.outputs.channel }}.aab" \;
       - if: github.ref_type == 'tag' && env.HAS_ANDROID_SIGNING == 'true'
@@ -283,7 +295,7 @@ jobs:
         run: |
           ./bin/balsm ipa balsm ${{ needs.setup.outputs.env_file }} \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ needs.setup.outputs.build_number }}
           mkdir -p dist
           cp app/build/ios/ipa/*.ipa "dist/balsm-${{ needs.setup.outputs.channel }}.ipa"
       - name: Build iOS (unsigned fallback)
@@ -291,7 +303,7 @@ jobs:
         run: |
           ./bin/balsm ipa-archive balsm ${{ needs.setup.outputs.env_file }} \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ needs.setup.outputs.build_number }}
           mkdir -p dist
           (cd app/build/ios/archive/Runner.xcarchive/Products/Applications && zip -r "$GITHUB_WORKSPACE/dist/balsm-${{ needs.setup.outputs.channel }}-ios-unsigned.zip" Runner.app)
       - if: github.ref_type == 'tag'
@@ -329,7 +341,7 @@ jobs:
         run: |
           ./bin/balsm macos balsm ${{ needs.setup.outputs.env_file }} \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ needs.setup.outputs.build_number }}
           mkdir -p dist
           (cd app/build/macos/Build/Products/Release && zip -r "$GITHUB_WORKSPACE/dist/balsm-${{ needs.setup.outputs.channel }}-macos.zip" *.app)
       - if: github.ref_type == 'tag'
@@ -372,7 +384,7 @@ jobs:
         run: |
           ./bin/balsm windows balsm ${{ needs.setup.outputs.env_file }} \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ needs.setup.outputs.build_number }}
           mkdir -p dist
           (cd app/build/windows/x64/runner/Release && 7z a "$GITHUB_WORKSPACE/dist/balsm-${{ needs.setup.outputs.channel }}-windows.zip" ./*)
       - if: github.ref_type == 'tag'
@@ -414,7 +426,7 @@ jobs:
         run: |
           ./bin/balsm linux balsm ${{ needs.setup.outputs.env_file }} \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ needs.setup.outputs.build_number }}
           mkdir -p dist
           tar -C app/build/linux/x64/release/bundle -czf "dist/balsm-${{ needs.setup.outputs.channel }}-linux.tar.gz" .
       - if: github.ref_type == 'tag'
@@ -455,7 +467,7 @@ jobs:
           fi
           ./bin/balsm web balsm ${{ needs.setup.outputs.env_file }} \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }} $EXTRA
+            --build-number=${{ needs.setup.outputs.build_number }} $EXTRA
           mkdir -p dist
           (cd app/build/web && zip -r "$GITHUB_WORKSPACE/dist/balsm-${{ needs.setup.outputs.channel }}-web.zip" .)
       - if: github.ref_type == 'tag'
@@ -562,7 +574,7 @@ jobs:
         if: env.HAS_FIREBASE == 'true' && (env.SEND_ANDROID == 'true' || env.SEND_IOS == 'true')
         run: |
           {
-            echo "Balsm $TAG (build ${{ github.run_number }})"
+            echo "Balsm $TAG (build ${{ needs.setup.outputs.build_number }})"
             echo "What's new: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
             echo "Changelog: ${{ github.server_url }}/${{ github.repository }}/blob/$TAG/CHANGELOG.md"
           } > "$RUNNER_TEMP/release-notes.txt"
@@ -672,7 +684,7 @@ jobs:
         run: |
           ./bin/balsm web balsm prod \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }} \
+            --build-number=${{ needs.setup.outputs.build_number }} \
             --base-href=/
       # A build with the wrong base path, or without the files iOS, Android and
       # installed apps fetch, would take the site or deep links down. Refuse
@@ -848,7 +860,7 @@ jobs:
         run: |
           ./bin/balsm ipa-appstore balsm ${{ needs.setup.outputs.env_file }} \
             --build-name=${{ needs.setup.outputs.build_name }} \
-            --build-number=${{ github.run_number }}
+            --build-number=${{ needs.setup.outputs.build_number }}
           mkdir -p dist
           cp app/build/ios/ipa/*.ipa "dist/balsm-${{ needs.setup.outputs.channel }}-appstore.ipa"
       # altool finds the key as AuthKey_<id>.p8 in ~/.appstoreconnect/private_keys.
@@ -870,7 +882,7 @@ jobs:
             --file "dist/balsm-${{ needs.setup.outputs.channel }}-appstore.ipa" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
-          echo "Uploaded build ${{ github.run_number }} (${{ needs.setup.outputs.tag }}) to App Store Connect. Not submitted for review." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded build ${{ needs.setup.outputs.build_number }} (${{ needs.setup.outputs.tag }}) to App Store Connect. Not submitted for review." >> "$GITHUB_STEP_SUMMARY"
       - name: Remove signing material
         if: always() && env.HAS_TESTFLIGHT == 'true'
         run: |
@@ -948,7 +960,7 @@ jobs:
           serviceAccountJson: ${{ steps.gcp.outputs.credentials_file_path }}
           packageName: app.balsm.health
           releaseFiles: dist/balsm-${{ needs.setup.outputs.channel }}.aab
-          releaseName: ${{ needs.setup.outputs.tag }} (${{ github.run_number }})
+          releaseName: ${{ needs.setup.outputs.tag }} (${{ needs.setup.outputs.build_number }})
           track: ${{ steps.track.outputs.track }}
           status: ${{ steps.track.outputs.status }}
       - name: Summary
@@ -1027,8 +1039,9 @@ jobs:
   #   Google Play the production draft becomes a staged rollout (inProgress,
   #               PLAY_ROLLOUT_FRACTION, default 10%) with release notes; it
   #               reaches users once Google approves it.
-  #   AppGallery  What's new en/ar, then the version is submitted; it goes live
-  #               for everyone once Huawei approves it.
+  #   AppGallery  What's new en/ar, then the version is submitted as a phased
+  #               release (APPGALLERY_PHASED_PERCENT, default 10%); it reaches
+  #               that share of users once Huawei approves it.
   #
   # Re-running is harmless: a version already submitted is a notice, not a
   # failure. Missing secrets skip that store with a notice. See
@@ -1116,7 +1129,7 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           ASC_CONTENT_RIGHTS: ${{ vars.ASC_CONTENT_RIGHTS }}
           VERSION: ${{ needs.setup.outputs.build_name }}
-          BUILD: ${{ github.run_number }}
+          BUILD: ${{ needs.setup.outputs.build_number }}
         run: |
           python3 -I tool/appstore_submit.py --version "$VERSION" --build-number "$BUILD" \
             --notes en-US=store-notes/appstore.en-US.txt --notes ar-SA=store-notes/appstore.ar-SA.txt \
@@ -1125,7 +1138,7 @@ jobs:
         if: env.HAS_ASC == 'true'
         run: |
           case "${{ steps.submit.outputs.APPSTORE_RESULT }}" in
-            submitted) echo "App Store: ${{ needs.setup.outputs.build_name }} (build ${{ github.run_number }}) **submitted for review**, release type MANUAL. After approval, press Release in App Store Connect." ;;
+            submitted) echo "App Store: ${{ needs.setup.outputs.build_name }} (build ${{ needs.setup.outputs.build_number }}) **submitted for review**, release type MANUAL. After approval, press Release in App Store Connect." ;;
             *) echo "App Store: ${{ needs.setup.outputs.build_name }} was already submitted (${{ steps.submit.outputs.APPSTORE_RESULT }}); nothing changed." ;;
           esac >> "$GITHUB_STEP_SUMMARY"
 
@@ -1168,7 +1181,7 @@ jobs:
       - name: Check the rollout fraction
         if: env.HAS_PLAY == 'true'
         run: |
-          bash tool/play_upload.sh --version-code "${{ github.run_number }}" --track production \
+          bash tool/play_upload.sh --version-code "${{ needs.setup.outputs.build_number }}" --track production \
             --status inProgress --user-fraction "$FRACTION" --dry-run > /dev/null
       - name: Authenticate to Google Cloud (keyless)
         id: gcp
@@ -1186,16 +1199,16 @@ jobs:
         env:
           PLAY_ACCESS_TOKEN: ${{ steps.gcp.outputs.access_token }}
         run: |
-          bash tool/play_upload.sh --version-code "${{ github.run_number }}" --track production \
+          bash tool/play_upload.sh --version-code "${{ needs.setup.outputs.build_number }}" --track production \
             --status inProgress --user-fraction "$FRACTION" \
-            --name "${{ needs.setup.outputs.tag }} (${{ github.run_number }})" \
+            --name "${{ needs.setup.outputs.tag }} (${{ needs.setup.outputs.build_number }})" \
             --notes en-US=store-notes/play.en-US.txt --notes ar=store-notes/play.ar.txt
       - name: Summary
         if: env.HAS_PLAY == 'true'
         run: |
           case "${{ steps.submit.outputs.PLAY_RESULT }}" in
-            already-*) echo "Google Play: versionCode ${{ github.run_number }} was already released (${{ steps.submit.outputs.PLAY_RESULT }}); nothing changed." ;;
-            *) echo "Google Play: ${{ needs.setup.outputs.tag }} (versionCode ${{ github.run_number }}) **sent for review** as a staged rollout to $FRACTION of users (${{ steps.submit.outputs.PLAY_RESULT }})." ;;
+            already-*) echo "Google Play: versionCode ${{ needs.setup.outputs.build_number }} was already released (${{ steps.submit.outputs.PLAY_RESULT }}); nothing changed." ;;
+            *) echo "Google Play: ${{ needs.setup.outputs.tag }} (versionCode ${{ needs.setup.outputs.build_number }}) **sent for review** as a staged rollout to $FRACTION of users (${{ steps.submit.outputs.PLAY_RESULT }})." ;;
           esac >> "$GITHUB_STEP_SUMMARY"
 
   submit-appgallery:
@@ -1214,6 +1227,9 @@ jobs:
     timeout-minutes: 40
     env:
       HAS_HUAWEI: ${{ secrets.HUAWEI_CLIENT_ID != '' && secrets.HUAWEI_CLIENT_SECRET != '' && secrets.HUAWEI_APP_ID != '' }}
+      # Phased release: the share of users (percent) it starts at. The
+      # variable, else 10%, as Play's 0.1.
+      APPGALLERY_PHASED_PERCENT: ${{ vars.APPGALLERY_PHASED_PERCENT || '10' }}
     steps:
       - name: Skip notice
         if: env.HAS_HUAWEI != 'true'
@@ -1229,7 +1245,13 @@ jobs:
         with:
           name: store-notes
           path: store-notes
-      - name: Submit for review
+      # Checked before signing in, so a bad percentage fails without touching Huawei.
+      - name: Check the phased-release percentage
+        if: env.HAS_HUAWEI == 'true'
+        run: |
+          bash tool/appgallery_submit.sh --version "${{ needs.setup.outputs.build_name }}" \
+            --notes-en store-notes/appgallery.en.txt --notes-ar store-notes/appgallery.ar.txt --dry-run > /dev/null
+      - name: Submit for review (phased release)
         id: submit
         if: env.HAS_HUAWEI == 'true'
         env:
@@ -1244,6 +1266,7 @@ jobs:
         if: env.HAS_HUAWEI == 'true'
         run: |
           case "${{ steps.submit.outputs.APPGALLERY_RESULT }}" in
-            submitted) echo "AppGallery: ${{ needs.setup.outputs.build_name }} **submitted for review**; it goes live once Huawei approves." ;;
+            submitted) echo "AppGallery: ${{ needs.setup.outputs.build_name }} **submitted for review** as a phased release to $APPGALLERY_PHASED_PERCENT% of users; it starts once Huawei approves. Raise, pause or complete the phase in AppGallery Connect." ;;
+            submitted-full) echo "AppGallery: ${{ needs.setup.outputs.build_name }} **submitted for review** as a full release (APPGALLERY_PHASED_PERCENT is 100); it goes live once Huawei approves." ;;
             *) echo "AppGallery: ${{ needs.setup.outputs.build_name }} was already submitted (${{ steps.submit.outputs.APPGALLERY_RESULT }}); nothing changed." ;;
           esac >> "$GITHUB_STEP_SUMMARY"

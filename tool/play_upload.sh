@@ -18,7 +18,7 @@
 #
 # Usage:
 #   tool/play_upload.sh --file app.aab --track internal|alpha|beta|production \
-#     [--status completed|draft] [--name "v1.2.0 (51)"] [--package app.balsm.health] [--dry-run]
+#     [--status completed|draft] [--name "v1.2.0 (263371530)"] [--package app.balsm.health] [--dry-run]
 #   tool/play_upload.sh --version-code 61 --track production --status inProgress \
 #     --user-fraction 0.1 [--notes en-US=en.txt --notes ar=ar.txt] [--name ...] [--dry-run]
 #

@@ -8,9 +8,9 @@
 #
 #   --platforms=android,ios   which apps (default: both)
 #   --notes="..."             added to the release notes
-#   --build-number=N          override the build number; must be in the local
-#                             range 100000000..2100000000 (default: the UTC
-#                             time as YYDDDHHMM, e.g. 263381530)
+#   --build-number=N          override the build number, 1..2100000000
+#                             (default: the UTC time as YYDDDHHMM, e.g.
+#                             263371530, the scheme CI uses too)
 #   --skip-build              send what dist/local/ already holds
 #   --allow-dirty             build with uncommitted changes
 #   --dry-run                 check the set-up and print the plan; reads no
@@ -53,10 +53,10 @@ DEFAULT_SA=firebase-distributor@balsm-health.iam.gserviceaccount.com
 UPLOADERS_GROUP=firebase-uploaders@balsm.health
 BUNDLE_ID=app.balsm.health
 API=https://firebaseappdistribution.googleapis.com
-# Local builds own this range; CI numbers builds with the Release run number,
-# which stays far below it.
-LOCAL_MIN=100000000
-LOCAL_MAX=2100000000   # Play's versionCode ceiling, kept for the APK
+# Build numbers: the UTC time as YYDDDHHMM, the scheme CI (release.yml →
+# setup) and tool/release_local.sh use, so local and CI builds share one rising
+# sequence and a tester's phone takes either over the other.
+MAX_BUILD_NUMBER=2100000000   # Play's versionCode ceiling, kept for the APK
 
 CHANNEL=""
 PLATFORMS="android,ios"
@@ -91,12 +91,11 @@ for p in ${PLATFORMS//,/ }; do case "$p" in android|ios) ;; *) die "unknown plat
 if has ios && [ "$(uname)" != Darwin ]; then die "iOS needs macOS"; fi
 
 if [ -z "$BUILD_NUMBER" ]; then
-  BUILD_NUMBER="$(date -u +%y%j%H%M)"
-  BUILD_NUMBER="${BUILD_NUMBER#0}"
+  # 10# drops the leading zero of years 2000-2009.
+  BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
 fi
-[[ "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || die "--build-number must be a positive integer"
-[ "$BUILD_NUMBER" -ge "$LOCAL_MIN" ] && [ "$BUILD_NUMBER" -le "$LOCAL_MAX" ] \
-  || die "--build-number=$BUILD_NUMBER is outside the local range $LOCAL_MIN..$LOCAL_MAX (lower numbers belong to CI)"
+[[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]] && [ "$BUILD_NUMBER" -le "$MAX_BUILD_NUMBER" ] \
+  || die "--build-number must be a whole number above 0 and at most $MAX_BUILD_NUMBER, not '$BUILD_NUMBER'"
 BUILD_NAME="$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)"
 [ -n "$BUILD_NAME" ] || die "no version in app/pubspec.yaml"
 DIST="$ROOT/dist/local"
@@ -451,20 +450,20 @@ for k in sys.argv[2].split("."):
 print("" if d is None else (str(d).lower() if isinstance(d,bool) else d))' "$WORK/resp.json" "$1"; }
 
 send() { # <file> <app id> <label>
-  local file="$1" app="$2" label="$3" op rel i done
+  local file="$1" app="$2" label="$3" op rel i finished
   step "$label: uploading $(basename "$file") to Firebase"
   call POST "$API/upload/v1/projects/$PROJECT_NUMBER/apps/$app/releases:upload" \
     -H "X-Goog-Upload-File-Name: $(basename "$file")" -H "X-Goog-Upload-Protocol: raw" \
     -H "Content-Type: application/octet-stream" -T "$file" \
     || die "upload refused (on 404: open App Distribution for this app in the Firebase console once and accept the terms)"
   op="$(field name)"; [ -n "$op" ] || die "upload returned no operation"
-  done=false
+  finished=false
   for i in $(seq 1 60); do
     call GET "$API/v1/$op" || die "could not read the upload's progress"
-    [ "$(field done)" = true ] && { done=true; break; }
+    [ "$(field "done")" = true ] && { finished=true; break; }
     sleep $(( i < 10 ? 2 : 5 ))
   done
-  $done || die "Firebase is still processing the upload after several minutes; check the console"
+  $finished || die "Firebase is still processing the upload after several minutes; check the console"
   [ -z "$(field error.message)" ] || die "Firebase refused the build: $(field error.message)"
   rel="$(field response.release.name)"; [ -n "$rel" ] || die "upload finished without a release"
   note "$(field response.result): $(field response.release.displayVersion) ($(field response.release.buildVersion))"

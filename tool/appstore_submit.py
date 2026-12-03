@@ -22,7 +22,7 @@ time: one still being prepared under another number is renamed to X.Y.Z, as
 App Store Connect itself does.
 
 Usage:
-  tool/appstore_submit.py --version 1.2.0 --build-number 61 \
+  tool/appstore_submit.py --version 1.2.0 --build-number 263371530 \
     --notes en-US=en.txt --notes ar-SA=ar.txt [--bundle-id app.balsm.health] \
     [--info-plist app/ios/Runner/Info.plist] [--content-rights DOES_NOT_USE_THIRD_PARTY_CONTENT] \
     [--wait-minutes 90] [--dry-run]
