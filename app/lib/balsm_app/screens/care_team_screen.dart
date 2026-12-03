@@ -31,7 +31,7 @@ import 'profile_subscreens.dart';
 /// on-device PHI like the rest of the profile — nothing is fabricated and
 /// nothing leaves the device.
 ///
-void openCareTeam(BuildContext context) => pushSubScreen(context, (s) => const CareTeamScreen());
+void openCareTeam(BuildContext context) => pushSubScreen(context, name: 'care_team', (s) => const CareTeamScreen());
 
 /// One provider's attachments — vault files and links together, oldest first.
 final StreamProviderFamily<List<CareProviderFile>, CareProviderId> careProviderFilesProvider =
@@ -120,6 +120,7 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
   Future<void> _add() async {
     final added = await showAppSheet<bool>(
       context,
+      name: 'care_team/add',
       size: SheetSize.lg,
       builder: (_) => const AddCareProviderSheet(),
     );
@@ -134,6 +135,7 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
   Future<void> _import() async {
     final result = await showAppSheet<int>(
       context,
+      name: 'care_team/import',
       size: SheetSize.lg,
       builder: (_) => const CareImportSheet(),
     );
@@ -155,6 +157,7 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
   Future<void> _edit(CareProvider p) async {
     final saved = await showAppSheet<bool>(
       context,
+      name: 'care_team/edit',
       size: SheetSize.lg,
       builder: (_) => AddCareProviderSheet(provider: p),
     );

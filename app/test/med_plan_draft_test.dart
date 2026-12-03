@@ -214,6 +214,7 @@ void main() {
                 child: TextButton(
                   onPressed: () => showAppSheet<void>(
                     context,
+                    name: 'test/sheet',
                     builder: (_) => StatefulBuilder(
                       builder: (_, setState) => SingleChildScrollView(
                         child: MedPlanCard(draft: d, onChanged: (next) => setState(() => d = next)),

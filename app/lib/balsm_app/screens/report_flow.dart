@@ -41,6 +41,7 @@ void openCheckin(BuildContext context) {
   if (MediaQuery.sizeOf(context).width < BalsmWindow.mediumMin) {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'checkin'),
         fullscreenDialog: true,
         builder: (_) => Directionality(textDirection: s.dir, child: ReportFlow(s: s)),
       ),
@@ -48,6 +49,7 @@ void openCheckin(BuildContext context) {
     return;
   }
   showDialog<void>(
+    routeSettings: const RouteSettings(name: 'checkin'),
     context: context,
     barrierColor: AppColors.scrim, // rgba(20,32,43,0.38)
     builder: (ctx) {
@@ -177,6 +179,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     final c = s.strings.checkin;
     final leave = await showAppSheet<bool>(
       context,
+      name: 'checkin/leave',
       textDirection: s.dir,
       builder: (ctx) => Container(
         decoration: const BoxDecoration(

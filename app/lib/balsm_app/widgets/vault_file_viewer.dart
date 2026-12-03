@@ -59,7 +59,10 @@ class VaultFileViewer extends ConsumerStatefulWidget {
   static Future<void> openAll(BuildContext context, {required List<String> paths, int index = 0, String? title}) {
     if (paths.isEmpty) return Future<void>.value();
     return Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(builder: (_) => VaultFileViewer(paths: paths, index: index, title: title)),
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'vault/file_viewer'),
+        builder: (_) => VaultFileViewer(paths: paths, index: index, title: title),
+      ),
     );
   }
 

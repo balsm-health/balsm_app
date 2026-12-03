@@ -113,6 +113,7 @@ class _PregnancyStartScreenState extends ConsumerState<PregnancyStartScreen> {
     final dir = AppScope.of(context).dir;
     Navigator.of(context, rootNavigator: true).pushReplacement(
       MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'pregnancy/home'),
         builder: (_) =>
             Directionality(textDirection: dir, child: AdaptiveFrame(child: PregnancyScreen(mother: widget.mother))),
       ),

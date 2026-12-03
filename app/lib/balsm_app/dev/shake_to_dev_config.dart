@@ -79,6 +79,7 @@ Future<void> openDevConfig(BuildContext context) async {
   final screenshot = await captureApp();
   await navigator.push(
     MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'dev/server_selector'),
       builder: (_) => ServerSelectorScreen(controller: controller, screenshot: screenshot),
     ),
   );
@@ -117,6 +118,7 @@ class _ShakeToDevConfigState extends ConsumerState<ShakeToDevConfig> {
     await nav
         .push(
           MaterialPageRoute<void>(
+            settings: const RouteSettings(name: 'dev/server_selector'),
             builder: (_) => ServerSelectorScreen(
               controller: ref.read(balsmApiControllerProvider),
               screenshot: screenshot,

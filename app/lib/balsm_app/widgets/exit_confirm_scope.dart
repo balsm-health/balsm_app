@@ -39,7 +39,13 @@ class ExitConfirmScope extends StatelessWidget {
 
   Future<void> _confirmExit(BuildContext context) async {
     final c = AppScope.of(context).strings.common;
-    final leave = await showFamilyConfirmSheet(context, title: c.exit_t, body: c.exit_b, confirmLabel: c.exit_cta);
+    final leave = await showFamilyConfirmSheet(
+      context,
+      name: 'exit_confirm',
+      title: c.exit_t,
+      body: c.exit_b,
+      confirmLabel: c.exit_cta,
+    );
     if (leave) await SystemNavigator.pop();
   }
 }

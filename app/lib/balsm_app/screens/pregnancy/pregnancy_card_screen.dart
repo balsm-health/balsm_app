@@ -16,7 +16,7 @@ import 'pregnancy_kit.dart';
 /// Opens the emergency card in pregnancy mode — the account holder's, or
 /// family member [mother]'s.
 Future<void> openPregnancyCard(BuildContext context, {HealthProfileId? mother}) =>
-    pushFamilyScreen<void>(context, (_) => PregnancyCardScreen(mother: mother));
+    pushFamilyScreen<void>(context, name: 'pregnancy/card', (_) => PregnancyCardScreen(mother: mother));
 
 /// The account holder's own emergency card in pregnancy mode (design
 /// `MCCardScreen` for self): the shared [MemberEmergencyCard] with the

@@ -107,7 +107,12 @@ class EntryAttributionChip extends ConsumerWidget {
 /// Opens the "Edit history" sheet for [history].
 Future<void> showEntryHistorySheet(BuildContext context, EntryHistory history) {
   final s = AppScope.of(context);
-  return showAppSheet<void>(context, textDirection: s.dir, builder: (_) => EntryHistorySheet(history: history));
+  return showAppSheet<void>(
+    context,
+    name: 'entry_history',
+    textDirection: s.dir,
+    builder: (_) => EntryHistorySheet(history: history),
+  );
 }
 
 /// `MCByHistory` — every event newest first, with role and date, and the

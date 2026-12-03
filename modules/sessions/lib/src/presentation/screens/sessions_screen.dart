@@ -93,6 +93,7 @@ class SessionsScreen extends ConsumerWidget {
     final m = ref.read(sessionsStringsProvider);
     final common = coreMessagesOf(context).common;
     final confirmed = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'sessions/sign_out_everywhere'),
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(m.signOutAllTitle),
@@ -184,6 +185,7 @@ class _SessionsList extends ConsumerWidget {
     final m = ref.read(sessionsStringsProvider);
     final common = coreMessagesOf(context).common;
     final confirmed = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'sessions/revoke'),
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(m.revokeTitle),

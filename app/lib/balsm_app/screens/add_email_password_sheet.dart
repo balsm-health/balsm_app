@@ -19,6 +19,7 @@ Future<List<SignInMethod>?> showAddEmailPasswordSheet(BuildContext context) {
   final s = AppScope.of(context);
   return showAppSheet<List<SignInMethod>>(
     context,
+    name: 'profile/add_email_password',
     textDirection: s.dir,
     builder: (_) => AddEmailPasswordSheet(s: s),
   );

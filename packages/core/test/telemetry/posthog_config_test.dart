@@ -48,4 +48,62 @@ void main() {
   test('the recording lasts at most 7 days', () {
     expect(kSupportReplayDuration, const Duration(days: 7));
   });
+
+  group('captureEvents false (test build or device)', () {
+    PostHogConfig test_({bool supportReplay = false}) => buildPostHogConfig(
+          token: 'phc_test',
+          host: 'https://eu.i.posthog.com',
+          analyticsEnabled: true,
+          captureEvents: false,
+          supportReplay: supportReplay,
+        );
+
+    test('stays opted in, so feature flags still load', () {
+      expect(test_().optOut, isFalse);
+    });
+
+    test('every native capture path is off', () {
+      final c = test_(supportReplay: true);
+      expect(c.captureApplicationLifecycleEvents, isFalse);
+      expect(c.rageClickConfig.enabled, isFalse);
+      expect(c.surveys, isFalse);
+      expect(c.sessionReplay, isFalse);
+      expect(c.sendFeatureFlagEvents, isFalse);
+      expect(c.capturePushNotificationSubscriptions, isFalse);
+    });
+
+    test('beforeSend drops every Dart-captured event', () async {
+      final c = test_();
+      final event = PostHogEvent(event: 'screen_view', properties: {'route': 'app/home'});
+      expect(await c.beforeSend.single(event), isNull);
+    });
+
+    test('a store build keeps capturing', () async {
+      final c = build(analytics: true);
+      expect(c.captureApplicationLifecycleEvents, isTrue);
+      expect(c.rageClickConfig.enabled, isTrue);
+      final event = PostHogEvent(event: 'screen_view', properties: {'route': 'app/home'});
+      expect(await c.beforeSend.single(event), isNotNull);
+    });
+  });
+
+  group('postHogCaptureAllowed', () {
+    test('only a prod build on a real device from the store', () {
+      expect(postHogCaptureAllowed(flavor: Flavor.prod, physicalDevice: true, testDistribution: false), isTrue);
+    });
+
+    test('dev and staging builds never', () {
+      for (final f in [Flavor.dev, Flavor.staging]) {
+        expect(postHogCaptureAllowed(flavor: f, physicalDevice: true, testDistribution: false), isFalse);
+      }
+    });
+
+    test('the simulator or emulator never', () {
+      expect(postHogCaptureAllowed(flavor: Flavor.prod, physicalDevice: false, testDistribution: false), isFalse);
+    });
+
+    test('TestFlight, App Store review and Firebase Test Lab never', () {
+      expect(postHogCaptureAllowed(flavor: Flavor.prod, physicalDevice: true, testDistribution: true), isFalse);
+    });
+  });
 }

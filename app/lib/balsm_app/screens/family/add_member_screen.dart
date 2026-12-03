@@ -16,7 +16,12 @@ const _stepBarRadius = 2.0;
 /// Opens the add-member form, or the same form to edit [editing]'s details.
 /// True when the edit form closed [editing]'s profile.
 Future<bool> openAddMember(BuildContext context, {FamilyMember? editing}) async =>
-    await pushFamilyScreen<bool>(context, (_) => AddMemberScreen(editing: editing)) ?? false;
+    await pushFamilyScreen<bool>(
+      context,
+      name: editing == null ? 'family/add_member' : 'family/edit_member',
+      (_) => AddMemberScreen(editing: editing),
+    ) ??
+    false;
 
 /// The design's relation chips (`MC_RELS` picks). A child or parent chip also
 /// sets the member's sex; the stored relationship is the core

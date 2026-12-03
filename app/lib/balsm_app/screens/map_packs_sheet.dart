@@ -16,6 +16,7 @@ void showMapPacksSheet(BuildContext context) {
   unawaited(
     showAppSheet<void>(
       context,
+      name: 'map/packs',
       textDirection: s.dir,
       builder: (_) => const _MapPacksSheet(),
     ),

@@ -51,6 +51,7 @@ void main() {
                     child: TextButton(
                       onPressed: () => showAppSheet<void>(
                         context,
+                        name: 'test/sheet',
                         textDirection: state.dir,
                         builder: (_) => AddFamilyMemberSheet(
                           s: state,

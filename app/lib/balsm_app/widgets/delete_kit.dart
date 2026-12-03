@@ -60,6 +60,7 @@ mixin DeleteKit<W extends StatefulWidget, K> on State<W> {
     required FutureOr<void> Function() onConfirmed,
   }) async {
     final ok = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'delete_confirm'),
       context: context,
       barrierColor: AppColors.scrim,
       builder: (_) => ConfirmDeleteDialog(title: title, body: body),

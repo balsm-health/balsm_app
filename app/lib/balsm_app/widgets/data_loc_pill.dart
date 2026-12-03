@@ -37,6 +37,7 @@ class DataLocPill extends StatelessWidget {
         child: Pressable(
           onTap: () => showAppSheet<void>(
             context,
+            name: 'data_location',
             textDirection: s.dir,
             builder: (_) => _WhereSheet(s: s, category: category),
           ),

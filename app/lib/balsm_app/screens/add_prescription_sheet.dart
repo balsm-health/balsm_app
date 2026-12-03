@@ -15,6 +15,7 @@ Future<void> showAddPrescription(BuildContext context) async => maintenancePause
     ? null
     : showAppSheet<void>(
         context,
+        name: 'prescriptions/add',
         size: SheetSize.lg,
         builder: (_) => const AddPrescriptionSheet(),
       );

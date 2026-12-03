@@ -161,6 +161,7 @@ Future<PickedAttach?> pasteAttachment() async {
 Future<PickedAttach?> pickAttachment(BuildContext context) async {
   final source = await showAppSheet<AttachSource>(
     context,
+    name: 'attach/source',
     textDirection: AppScope.of(context).dir,
     builder: (_) => const AttachSourceSheet(),
   );
@@ -182,6 +183,7 @@ Future<PickedAttach?> askForLink(BuildContext context) async {
   final s = AppScope.of(context);
   final url = await showAppSheet<String>(
     context,
+    name: 'attach/link',
     textDirection: s.dir,
     builder: (_) => const _LinkPromptSheet(),
   );

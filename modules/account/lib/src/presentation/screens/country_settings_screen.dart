@@ -44,6 +44,7 @@ class _CountrySettingsScreenState extends ConsumerState<CountrySettingsScreen> {
     final m = ref.read(accountStringsProvider);
     final common = coreMessagesOf(context).common;
     final ok = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'country/confirm_identity'),
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(m.confirmIdentityTitle),
@@ -69,6 +70,7 @@ class _CountrySettingsScreenState extends ConsumerState<CountrySettingsScreen> {
     final m = ref.read(accountStringsProvider);
     if (!mounted) return;
     await showDialog<void>(
+      routeSettings: const RouteSettings(name: 'country/authority'),
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(m.privacyDisclosureTitle),
