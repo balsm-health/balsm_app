@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:balsm_api/balsm_api.dart' show DeletionReauth;
 import 'package:core/core.dart';
 import 'package:deletion/deletion.dart';
 import 'package:deletion/src/presentation/providers/deletion_flow.dart';
@@ -27,7 +28,7 @@ class _FakeRequest implements RequestDeletionUseCase {
   final AppResult<DeletionIntakeResult> answer;
 
   @override
-  Future<AppResult<DeletionIntakeResult>> call() async => answer;
+  Future<AppResult<DeletionIntakeResult>> call({DeletionReauth? reauth}) async => answer;
 }
 
 class _FakeCancel implements CancelDeletionUseCase {
@@ -227,6 +228,29 @@ void main() {
     expect(after.failure, isNull, reason: 'its Retry button would request the deletion');
   });
 
+  test('on the confirm screen a 403 ReauthRequired asks for re-auth instead of failing', () async {
+    final c = make(
+      request: AppResult.failure(const ReauthRequiredFailure('x', methods: ['password', 'email_code'])),
+    );
+    hold(c, DeletionEntry.confirm);
+    final ask = await c.read(deletionFlowProvider(DeletionEntry.confirm).notifier).requestDeletion();
+
+    expect(ask?.methods, {DeletionReauthMethod.password, DeletionReauthMethod.emailCode});
+    final state = c.read(deletionFlowProvider(DeletionEntry.confirm));
+    expect(state.submitting, isFalse);
+    expect(state.failure, isNull);
+    expect(state.stage, DeletionStage.preconfirm);
+  });
+
+  test('a public entry cannot open the sheet, so a 403 ReauthRequired is shown', () async {
+    final c = make(request: AppResult.failure(const ReauthRequiredFailure('x')));
+    hold(c, DeletionEntry.publicDeleteVerified);
+    final ask = await c.read(deletionFlowProvider(DeletionEntry.publicDeleteVerified).notifier).requestDeletion();
+
+    expect(ask, isNull);
+    expect(c.read(deletionFlowProvider(DeletionEntry.publicDeleteVerified)).failure, isA<ReauthRequiredFailure>());
+  });
+
   test('the state compares by value over every field', () {
     final a = DeletionFlow(stage: DeletionStage.scheduled, graceUntil: DateTime.utc(2030));
     final b = DeletionFlow(stage: DeletionStage.scheduled, graceUntil: DateTime.utc(2030));
@@ -236,5 +260,8 @@ void main() {
     expect(a == a.copyWith(submitting: true), isFalse);
     expect(a == a.failed(const NetworkFailure()), isFalse);
     expect(a == a.copyWith(graceUntil: DateTime.utc(2031)), isFalse);
+    expect(a == a.copyWith(resendLeft: 3), isFalse);
+    expect(a == a.copyWith(notice: DeletionNotice.resendSent), isFalse);
+    expect(a == a.copyWith(deletedNow: true), isFalse);
   });
 }

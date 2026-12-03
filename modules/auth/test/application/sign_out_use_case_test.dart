@@ -72,4 +72,16 @@ void main() {
     expect(r.isFailure, isTrue);
     expect(r.error, isA<StorageFailure>());
   });
+
+  test('local only (the account was just deleted): no server call, tokens cleared, event published', () async {
+    final r = await usecase.call(serverSignOut: false);
+    await flush();
+
+    expect(r.isSuccess, isTrue);
+    verifyNever(() => adapter.signOut());
+    verify(() => storage.deleteToken(_at)).called(1);
+    verify(() => storage.deleteToken(_rt)).called(1);
+    verify(() => storage.deleteToken(_uid)).called(1);
+    expect(events.whereType<UserSignedOut>().length, 1);
+  });
 }

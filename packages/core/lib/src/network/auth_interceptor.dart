@@ -74,9 +74,16 @@ class AuthInterceptor extends Interceptor {
       path == ApiRoutes.auth_password_sign_in ||
       path == ApiRoutes.auth_password_reset;
 
+  /// Bootstrap paths, plus requests marked [kPublicRequest] (an emailed
+  /// deletion link: its token is the proof). Marked per request, not by path:
+  /// `/deletion/cancel` is also the signed-in cancel, which needs the bearer.
+  /// Neither kind carries a token, is refused in device-only mode, or has its
+  /// `401` refreshed — a link that no longer works must never sign anyone out.
+  bool _isPublic(RequestOptions options) => options.extra[kPublicRequest] == true || _isBootstrap(options.path);
+
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
-    if (!_isBootstrap(options.path)) {
+    if (!_isPublic(options)) {
       if (AccountMode.fromWire(await _storage.read(key: kAccountModeKey)) == AccountMode.deviceOnly) {
         return handler.reject(
           DioException(
@@ -127,7 +134,7 @@ class AuthInterceptor extends Interceptor {
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final req = err.requestOptions;
-    if (err.response?.statusCode != 401 || _isBootstrap(req.path) || req.extra[_retriedFlag] == true) {
+    if (err.response?.statusCode != 401 || _isPublic(req) || req.extra[_retriedFlag] == true) {
       return handler.next(err);
     }
 
