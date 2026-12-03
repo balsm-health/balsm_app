@@ -140,3 +140,126 @@ Return `null` from `read` when the tool has no value for the key, so the next
 source or the fallback decides. Then add it to the `sources` list in
 `app/lib/brands/balsm/main_balsm.dart`. Order is priority. Nothing else
 changes.
+
+## Session replay (support only)
+
+PostHog session replay (screen recording) is **off by default**. A patient
+turns it on only when Balsm support asks them to, so support can watch a
+problem happen. Balsm holds health data, so the rules are strict.
+
+### What the app does
+
+- **Profile → Privacy & data → "Share screen recordings"** is the consent.
+  Default off. It is stored as an expiry time (`telemetry.supportReplayUntil`)
+  and **switches itself off 7 days** after it was turned on: the first launch
+  after that clears it. The old `telemetry.replayEnabled` (a yes to recording
+  the sign-in screens, from 0.8.0/0.9.0) is deleted on launch and does not
+  carry over.
+- `buildPostHogConfig` (`packages/core/lib/src/telemetry/posthog_init.dart`)
+  sets `PostHogConfig.sessionReplay = true` only when that consent is on and
+  unexpired **and** analytics consent is on. Otherwise the native recorder is
+  never created. This is the only gate that works: with `sessionReplay = true`
+  the native iOS/Android recorder starts at `setup`, before any Dart code runs,
+  and `$snapshot` events do not pass through `beforeSend`.
+- When on: all text, images, custom paint and platform views are masked,
+  native screens are not captured, and touches are not recorded. The app
+  root is wrapped in `PostHogWidget` (the SDK reads the config when the widget
+  mounts, so it must be mounted after `setup`, which it is).
+- **Turning it on takes effect on the next app start.** The row then says
+  "Restart Balsm to start recording". Re-running `Posthog().setup()` at runtime
+  was not used: `PostHogWidget` only picks up `sessionReplay` when it mounts, so
+  a live re-setup would need the app root rebuilt, and a restart is simpler to
+  reason about.
+- **Turning it off stops the recording at once** (`stopSessionRecording()`,
+  which both native SDKs honour unconditionally), and so does switching
+  analytics off (`SupportReplayStopper`). A stopped recording does not restart
+  until the next app start.
+- The app sends the person property `replay_support_consent` (`true`/`false`)
+  for flag evaluation with `brand` and `flavor` (`applyFlagTargetingProperties`):
+  at launch (only with analytics consent), when the switch changes, and after
+  sign-out. It is sent with the `/flags` request only, never as `$set`.
+- There is no per-screen pause. The previous design recorded only the sign-in
+  screens (`SessionReplayGate`), but the app's route state only knows
+  top-level routes (the whole signed-in app is one route), so it could not
+  pause on health screens, and a support recording needs those screens.
+  Masking is the protection.
+
+### What a recording carries
+
+- **Person:** an online account is identified with its opaque Balsm user id
+  (UUID) on sign-in (`PostHogAnalyticsLogger.setUser` → `Posthog().identify`),
+  so its recordings are on that person. Never email, phone, name or health
+  data. A device-only account is not identified and stays anonymous; find it
+  by its support code.
+- **Device, OS, app version:** added by the native SDK to every event of the
+  session, `$snapshot` included: `$app_version`, `$app_build`,
+  `$device_manufacturer`, `$device_model`, `$os_name`, `$os_version`
+  (`PostHogContext.swift` in posthog-ios, `PostHogAndroidContext.kt` in
+  posthog-android). The app adds nothing for these.
+- **Build:** `brand` and `flavor` super properties (`postHogBuildProperties`),
+  registered on every launch.
+- **Support recording:** on a recording launch only, three more super
+  properties: `support_recording: true`, `support_recording_expires_at` (ISO
+  8601, UTC) and `support_code`. They are removed when the recording stops,
+  and on the next launch that does not record (super properties persist
+  natively).
+- **Support code:** 8 random characters (no 0/O/1/I/L), made when the switch
+  is turned on and kept for its 7 days; it is not derived from any id. Privacy
+  & data shows it under the switch with a copy button, so the patient can send
+  it to support. All three keys are on `kNonPhiAllowlist`, and a test checks
+  that.
+
+### How support finds a recording
+
+In PostHog → Session replay, filter by:
+
+- the event property `support_code` = the code the patient sent (works for
+  device-only accounts too), or
+- the person / distinct id = the patient's Balsm user id, for an online
+  account,
+
+and narrow with `support_recording = true`, `flavor`, `brand` and
+`$app_version`.
+
+### How support enables it
+
+1. Ask the patient to open **Profile → Privacy & data** (the app's settings), turn on **Share
+   screen recordings** (analytics must be on too), then close and reopen
+   Balsm.
+2. In PostHog, the project's session recording must be **on** with the
+   **linked flag** `session_replay_support`. That flag's release condition:
+   person property `replay_support_consent` = `true`, 100% of matching users.
+   No other condition may let a user match without the property.
+3. Keep **Capture console logs** and **Capture network requests** off in the
+   project's replay settings. The app also turns logcat and native network
+   capture off in the SDK.
+4. Ask the patient for the support code shown under the switch.
+5. The patient's recording stops by itself after 7 days, or when they turn
+   the switch off.
+
+### Before switching project recording on
+
+Turning on project recording also reaches app builds older than this change
+(0.8.0 and 0.9.0 ship `sessionReplay = true` with a sign-in-screens gate).
+They never send `replay_support_consent`, so they are safe **only if** the
+native SDK honours the linked flag. Checked in the source of the SDKs those
+builds bundle (`posthog_flutter` 5.50.7, `posthog-ios` 3.85.3 pinned in
+`Package.resolved`, `posthog-android` `[3.71.0, 4.0.0)`):
+
+- iOS `PostHogRemoteConfig.isRecordingActive`: with a `linkedFlag` set,
+  recording is active only if that flag's value is `true` (or a variant);
+  a missing flag disables it. `startSessionRecording` and the replay
+  integration refuse to record while `isSessionReplayFlagActive()` is false.
+- Android `PostHogRemoteConfig.isRecordingActive` (core 6.49.1, and
+  android-v3.71.0, the lowest version the range allows): the same rule;
+  `startSessionReplay` and the replay integration check
+  `isSessionReplayFlagActive()`.
+- `setPersonPropertiesForFlags` stores the property locally and sends it only
+  with the `/flags` request, so it never reaches a person on the server where
+  an old build could pick it up.
+
+So old builds should not record. This is a reading of the SDK source, not a
+test: before switching recording on in production, switch it on in the
+**staging** project and confirm with a 0.9.0 build (with "Share screen
+recordings" on) that no recording appears. Until that is done, or until no
+0.8.0/0.9.0 installs remain, leave project recording **off**.

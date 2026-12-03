@@ -807,9 +807,18 @@
     "pv_share_team_h": "Your doctors can see your daily readings",
     "pv_analytics": "Anonymous analytics",
     "pv_analytics_h": "Help us improve the app",
-    // Screen recording: opt-in, needs analytics on, sign-in screens only, fully masked.
+    // Support-only screen recording: off by default, turned on when Balsm
+    // support asks, everything masked, off by itself after 7 days, needs
+    // analytics on. Starting needs a restart; stopping is immediate.
     "pv_replay": "Share screen recordings",
-    "pv_replay_h": "Masked recordings of sign-in screens only — never your health screens",
+    "pv_replay_h": "Only when Balsm support asks you to. Records the app with all text and images hidden, and turns itself off after 7 days.",
+    "pv_replay_on_h": "Recording now, with all text and images hidden. Turns itself off after 7 days.",
+    "pv_replay_restart_h(Gender gender)": "Restart Balsm to start recording. Turns itself off after 7 days.",
+    // Shown while support recording is on; the patient sends it to support.
+    "pv_replay_code": "Support code",
+    "pv_replay_code_h(Gender gender)": "Send this code to Balsm support so they can find your recording.",
+    "pv_replay_code_copy": "Copy support code",
+    "pv_replay_code_copied": "Support code copied",
     "pv_research": "Research contributions",
     "pv_research_h": "De-identified data for medical studies",
     "pv_signin_disconnect_title(String provider)": "Disconnect $provider?",

@@ -2636,7 +2636,16 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String get pv_analytics_h => "Help us improve the app";
   String get pv_replay => "Share screen recordings";
   String get pv_replay_h =>
-      "Masked recordings of sign-in screens only — never your health screens";
+      "Only when Balsm support asks you to. Records the app with all text and images hidden, and turns itself off after 7 days.";
+  String get pv_replay_on_h =>
+      "Recording now, with all text and images hidden. Turns itself off after 7 days.";
+  String pv_replay_restart_h(Gender gender) =>
+      "Restart Balsm to start recording. Turns itself off after 7 days.";
+  String get pv_replay_code => "Support code";
+  String pv_replay_code_h(Gender gender) =>
+      "Send this code to Balsm support so they can find your recording.";
+  String get pv_replay_code_copy => "Copy support code";
+  String get pv_replay_code_copied => "Support code copied";
   String get pv_research => "Research contributions";
   String get pv_research_h => "De-identified data for medical studies";
   String pv_signin_disconnect_title(String provider) => "Disconnect $provider?";
@@ -2727,6 +2736,18 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_replay;
       case 'pv_replay_h':
         return pv_replay_h;
+      case 'pv_replay_on_h':
+        return pv_replay_on_h;
+      case 'pv_replay_restart_h':
+        return pv_replay_restart_h;
+      case 'pv_replay_code':
+        return pv_replay_code;
+      case 'pv_replay_code_h':
+        return pv_replay_code_h;
+      case 'pv_replay_code_copy':
+        return pv_replay_code_copy;
+      case 'pv_replay_code_copied':
+        return pv_replay_code_copied;
       case 'pv_research':
         return pv_research;
       case 'pv_research_h':

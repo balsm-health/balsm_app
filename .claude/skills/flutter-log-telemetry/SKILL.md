@@ -112,9 +112,11 @@ analytics.setUser(userId);                             // opaque id ONLY
 6. **`setUser` takes an opaque id only** — never email/handle/DOB. On sign-out
    (`setUser(null)`) PostHog is `reset()`, so the next account on the device does
    not inherit the previous person.
-7. **Session replay stays off.** It screenshots whatever is on screen, which in
-   this app is the patient's own health data. `sessionReplay = false` in
-   `posthog_init.dart` is not a default to revisit.
+7. **Session replay is support-only.** It screenshots whatever is on screen,
+   which in this app is the patient's own health data. `sessionReplay` is true
+   only for a patient who turned on "Share screen recordings" in the last 7
+   days (with analytics on), fully masked. Never widen that gate; see
+   `docs/feature-flags.md`, "Session replay (support only)".
 8. **`$`-prefixed PostHog properties pass the scrub** — they are SDK-generated
    (`$screen_name`, `$app_version`). Never set one yourself from app data.
 

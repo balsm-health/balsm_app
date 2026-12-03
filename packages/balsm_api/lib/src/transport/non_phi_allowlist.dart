@@ -55,6 +55,9 @@ const Set<String> kNonPhiAllowlist = {
   // Product-analytics dimensions. Structural only — a funnel step index, an
   // experiment arm, the state a toggle moved to.
   'step', 'variant', 'enabled', 'source', 'result',
+  // Support-only session replay (super properties while it runs): a flag, when
+  // the consent runs out, and a random code with no link to the person.
+  'support_recording', 'support_recording_expires_at', 'support_code',
   // Campaign attribution. These describe the ad that produced the install,
   // never the person.
   // Plain `utm_*` = the campaign on THIS event (e.g. the link that just opened

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -863,8 +864,11 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
     ref.read(analyticsLoggerProvider).logEvent('analytics_consent_changed', props: {'enabled': enabled});
   }
 
-  /// Screen-recording consent: opt-in, and only meaningful with analytics on
-  /// — off analytics, the switch shows off and does nothing.
+  /// Support-recording consent ("Share screen recordings"): off by default,
+  /// for when Balsm support asks, and only meaningful with analytics on — off
+  /// analytics, the switch shows off and does nothing. On takes effect on the
+  /// next app start (the SDK reads it at setup); off stops a running
+  /// recording at once.
   void _setReplay(bool enabled) {
     if (!ref.read(analyticsConsentProvider).enabled) return;
     unawaited(ref.read(replayConsentProvider).set(enabled));
@@ -874,8 +878,13 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
   @override
   Widget build(BuildContext context) {
     final analytics = ref.watch(analyticsConsentProvider).enabled;
-    final replayConsent = ref.watch(replayConsentProvider).enabled;
-    final replay = analytics && replayConsent;
+    final replayConsent = ref.watch(replayConsentProvider);
+    final replay = analytics && replayConsent.enabled;
+    final replayDesc = !replay
+        ? s.strings.privacy.pv_replay_h
+        : replayConsent.recording
+            ? s.strings.privacy.pv_replay_on_h
+            : s.strings.privacy.pv_replay_restart_h(s.gender);
     return SubScreen(
       s: s,
       title: s.strings.profile.p_privacy,
@@ -889,7 +898,8 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
             (v) => setState(() => shareTeam = v),
           ),
           _toggle(s.strings.privacy.pv_analytics, s.strings.privacy.pv_analytics_h, analytics, _setAnalytics),
-          _toggle(s.strings.privacy.pv_replay, s.strings.privacy.pv_replay_h, replay, _setReplay),
+          _toggle(s.strings.privacy.pv_replay, replayDesc, replay, _setReplay),
+          if (replay && replayConsent.supportCode != null) _supportCode(replayConsent.supportCode!),
           _toggle(
             s.strings.privacy.pv_research,
             s.strings.privacy.pv_research_h,
@@ -951,6 +961,53 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
       ],
     );
   }
+
+  /// The support code, shown while support recording is on, with a copy
+  /// button so the patient can paste it into a message to support.
+  Widget _supportCode(String code) => _Row(
+        [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.strings.privacy.pv_replay_code,
+                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 2),
+                Text(s.strings.privacy.pv_replay_code_h(s.gender), style: Typo.meta(ar: s.rtl)),
+                const SizedBox(height: 6),
+                // A code, not prose: always left-to-right, even in Arabic.
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: SelectableText(
+                    code,
+                    key: const ValueKey('support-code'),
+                    style: Typo.body().copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          IconButton(
+            key: const ValueKey('support-code-copy'),
+            tooltip: s.strings.privacy.pv_replay_code_copy,
+            icon: const Icon(LucideIcons.copy, size: 20, color: AppColors.textSecondary),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              if (!mounted) return;
+              ScaffoldMessenger.maybeOf(context)
+                  ?.showSnackBar(SnackBar(content: Text(s.strings.privacy.pv_replay_code_copied)));
+            },
+          ),
+        ],
+        false,
+      );
 
   Widget _toggle(String title, String desc, bool on, ValueChanged<bool> set, {bool last = false}) => _Row(
         [

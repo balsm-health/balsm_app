@@ -30,28 +30,89 @@ import 'session_replay.dart';
 /// carries which ad produced the install. Empty for an organic launch.
 Future<void> initPostHog({
   required bool analyticsEnabled,
+  bool supportReplay = false,
+  Map<String, Object> supportRecording = const {},
   Map<String, String> campaign = const {},
 }) async {
   final token = FlavorConfig.current.posthogApiKey;
   if (token == null || token.isEmpty) return;
 
-  final config = PostHogConfig(token)
-    ..host = FlavorConfig.current.posthogHost
+  final config = buildPostHogConfig(
+    token: token,
+    host: FlavorConfig.current.posthogHost,
+    analyticsEnabled: analyticsEnabled,
+    supportReplay: supportReplay,
+  );
+
+  await Posthog().setup(config);
+
+  // Register AFTER setup — super properties need an initialised SDK.
+  final superProperties = <String, Object>{
+    ...postHogBuildProperties(FlavorConfig.current),
+    // `initial_utm_*`, not `utm_*` — see initialCampaignSuperProperties.
+    ...initialCampaignSuperProperties(campaign),
+    // supportRecordingSuperProperties, only on a launch that records, so
+    // support can filter recordings by them.
+    if (supportReplay) ...supportRecording,
+  };
+  for (final entry in superProperties.entries) {
+    await Posthog().register(entry.key, entry.value);
+  }
+  // Super properties persist natively across launches: drop a previous
+  // recording launch's labels so this launch's events do not carry them.
+  if (!supportReplay) {
+    for (final key in kSupportRecordingKeys) {
+      await Posthog().unregister(key);
+    }
+  }
+  // Opted-out launches stay untouched: reloading flags is a network call to
+  // PostHog, which a patient who declined analytics must not trigger.
+  // Set without a fetch: the app's flag sync makes the launch's one fetch
+  // right after. With replay on, fetch now so the linked flag answers with
+  // the consent property before the recorder decides.
+  if (analyticsEnabled) {
+    await applyFlagTargetingProperties(
+      replaySupportConsent: config.sessionReplay,
+      reloadFeatureFlags: config.sessionReplay,
+    );
+  }
+}
+
+/// The PostHog SDK configuration. Pure (no platform calls) so a test can pin
+/// the privacy-relevant switches — above all when session replay is on.
+///
+/// [supportReplay] is `supportReplayActive(...)`: analytics consent AND an
+/// unexpired "Share screen recordings" yes. Replay is never on without
+/// [analyticsEnabled], whatever [supportReplay] says.
+@visibleForTesting
+PostHogConfig buildPostHogConfig({
+  required String token,
+  required String host,
+  required bool analyticsEnabled,
+  bool supportReplay = false,
+}) {
+  final replay = analyticsEnabled && supportReplay;
+  return PostHogConfig(token)
+    ..host = host
     ..optOut = !analyticsEnabled
     // Sessions / DAU / retention come from these; non-PHI and captured
     // natively, which is why the consent flag has to reach the SDK itself.
     ..captureApplicationLifecycleEvents = true
-    // Screen recording is configured but held stopped: it is stopped right
-    // after setup, before the first frame, and only SessionReplayGate starts
-    // it — with analytics consent, screen-recording consent (opt-in), and on
-    // an allowed, health-free screen. Everything is masked regardless, and
-    // touches are not captured: on a known keypad they spell out what was
-    // typed, masks or not.
-    ..sessionReplay = true
+    // Session replay is for support only (see session_replay.dart). The
+    // native recorder starts AT setup when this is true, before any Dart code
+    // can stop it, so this flag is the gate: false means no recorder exists
+    // and no `$snapshot` is ever captured. It is true only for a patient who
+    // turned on "Share screen recordings" in the last 7 days. Even then the
+    // project's linked flag must also be on for them (see
+    // docs/feature-flags.md). Everything is masked, and touches are not
+    // captured: on a known keypad they spell out what was typed.
+    ..sessionReplay = replay
     ..sessionReplayConfig = (PostHogSessionReplayConfig()
       ..maskAllTexts = true
       ..maskAllImages = true
       ..maskCustomPaint = true
+      ..maskAllPlatformViews = true
+      ..captureNativeScreens = false
       ..captureTouches = false)
     // Choice-only surveys (thumbs, ratings, fixed answers) for "how did this
     // feel" feedback. ChoiceOnlySurveyPlatform refuses any survey with typed
@@ -64,9 +125,10 @@ Future<void> initPostHog({
     ..capturePushNotificationSubscriptions = false
     ..capturePushNotificationOpened = false
     // Off keeps a network round-trip out of every cold start: the app's own
-    // flag sync (PostHogFlagSource.refresh) is the one fetch, made after the
-    // targeting properties below are set.
-    ..preloadFeatureFlags = false
+    // flag sync (PostHogFlagSource.refresh) is the one fetch. With replay on
+    // flags are preloaded, so the native SDK waits for the linked flag before
+    // deciding whether the opening seconds are kept.
+    ..preloadFeatureFlags = replay
     ..sendFeatureFlagEvents = false
     ..debug = kDebugMode
     // Defence-in-depth, mirroring `sentry_init`'s `beforeSend`: a second scrub
@@ -87,42 +149,37 @@ Future<void> initPostHog({
         return event;
       },
     ];
-
-  await Posthog().setup(config);
-  // Deny by default: nothing records until SessionReplayGate says so.
-  await Posthog().stopSessionRecording();
-
-  // Register AFTER setup — super properties need an initialised SDK.
-  final superProperties = <String, Object>{
-    ...postHogBuildProperties(FlavorConfig.current),
-    // `initial_utm_*`, not `utm_*` — see initialCampaignSuperProperties.
-    ...initialCampaignSuperProperties(campaign),
-  };
-  for (final entry in superProperties.entries) {
-    await Posthog().register(entry.key, entry.value);
-  }
-  // Set, not fetched: the app's flag sync makes the launch's one fetch right
-  // after, with these properties. Opted-out launches stay untouched; opting
-  // back in sets them (PostHogAnalyticsLogger.setAnalyticsEnabled).
-  if (analyticsEnabled) await applyFlagTargetingProperties(reloadFeatureFlags: false);
 }
 
-/// Tells PostHog which build is evaluating feature flags, so a flag can be
-/// targeted by `flavor` / `brand` (see `docs/feature-flags.md`, "Targeting a
-/// build").
+bool _replaySupportConsent = false;
+
+/// The person properties PostHog evaluates feature flags on: build metadata
+/// (`brand`, `flavor`) and whether support recording is on
+/// ([kReplaySupportConsentProperty]). Nothing about the patient's health.
+Map<String, Object> flagTargetingProperties(FlavorConfig config, {required bool replaySupportConsent}) => {
+      ...postHogBuildProperties(config),
+      kReplaySupportConsentProperty: replaySupportConsent,
+    };
+
+/// Tells PostHog which build is evaluating feature flags and whether support
+/// recording is on, so flags (and the session-replay linked flag)
+/// can be targeted on them (see `docs/feature-flags.md`, "Targeting a build").
 ///
 /// With [reloadFeatureFlags] (the SDK default) flags are fetched again so the
-/// properties apply now; pass false when a flag fetch follows anyway (start-up,
-/// opting back in), so there is one fetch, not two.
+/// properties apply now; pass false when a flag fetch follows anyway (start-up
+/// without replay, opting back in), so there is one fetch, not two.
 ///
-/// Super properties ride on events only; flag evaluation reads *person*
-/// properties, so the same brand + flavor pair is set again here. Build
-/// metadata only — no PHI, no user data. Call again after `Posthog().reset()`,
-/// which may clear them natively.
-Future<void> applyFlagTargetingProperties({bool reloadFeatureFlags = true}) => Posthog().setPersonPropertiesForFlags(
-      postHogBuildProperties(FlavorConfig.current),
-      reloadFeatureFlags: reloadFeatureFlags,
-    );
+/// Flag evaluation reads *person* properties, which these are — sent with the
+/// flags request only, never as `$set` (beforeSend drops those anyway).
+/// [replaySupportConsent] is remembered, so a call without it (after
+/// `Posthog().reset()`, which clears them natively) sends the last value.
+Future<void> applyFlagTargetingProperties({bool? replaySupportConsent, bool reloadFeatureFlags = true}) {
+  if (replaySupportConsent != null) _replaySupportConsent = replaySupportConsent;
+  return Posthog().setPersonPropertiesForFlags(
+    flagTargetingProperties(FlavorConfig.current, replaySupportConsent: _replaySupportConsent),
+    reloadFeatureFlags: reloadFeatureFlags,
+  );
+}
 
 /// The build a session came from: which brand (`balsm` / `balsm_pro`) and which
 /// environment (`dev` / `staging` / `prod`).
@@ -147,17 +204,19 @@ Map<String, Object> postHogBuildProperties(FlavorConfig config) => {
     };
 
 /// [ReplayRecorder] over PostHog's session recording; driven by
-/// [SessionReplayGate].
+/// [SupportReplayStopper].
 class PostHogReplayRecorder implements ReplayRecorder {
   const PostHogReplayRecorder();
 
   @override
-  Future<void> start() => Posthog().startSessionRecording();
-
-  @override
-  Future<void> stop() => Posthog().stopSessionRecording();
+  Future<void> stop() async {
+    await Posthog().stopSessionRecording();
+    for (final key in kSupportRecordingKeys) {
+      await Posthog().unregister(key);
+    }
+  }
 }
 
-/// The root PostHog takes replay screenshots from. Capture still only runs
-/// while [SessionReplayGate] has the recorder started.
+/// The root PostHog takes replay screenshots from. Mounted only on a launch
+/// that set the SDK up with replay on; the widget captures nothing otherwise.
 Widget sessionReplayRoot(Widget child) => PostHogWidget(child: child);
