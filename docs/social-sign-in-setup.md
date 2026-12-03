@@ -1,27 +1,31 @@
 # Sign in with Google / Apple — console setup
 
-> **Status: ENABLED, behind PostHog flags.** The app shows each button only
-> when its flag is on: `sign_in_apple` and `sign_in_google` (both fall back to
-> off, so a device that has never been online shows neither, and neither does a
-> patient who opted out of analytics). Create a boolean flag with each key in
-> PostHog and roll it out. Google also needs its client ids in the build env.
-> The Apple entitlement is in `Runner.entitlements`. The API gate is
-> `SocialSignIn:Enabled`. With it on, the API refuses to boot if
-> `Google:ClientId` or `Apple:ClientId` is missing.
+> **Status: ENABLED, switched by the API, braked by PostHog flags.** The app
+> shows a provider when the API offers it (`GET /auth/providers`, see
+> [Who sees a button](#who-sees-a-button)) and its PostHog flag
+> (`sign_in_apple` / `sign_in_google`) is not explicitly off. Google also needs
+> its client ids in the build env. The Apple entitlement is in
+> `Runner.entitlements`. The API gate is `SocialSignIn:Enabled`. With it on,
+> the API refuses to boot if `Google:ClientId` or `Apple:ClientId` is missing.
 >
 > **Switching off** (e.g. to stop accruing users):
 > 1. Turn the PostHog flag `sign_in_apple` and/or `sign_in_google` off; the
->    button hides on the next flag refresh, with no release.
+>    button hides on the next flag refresh, with no release. This reaches only
+>    patients whose app reads flags: one who opted out of analytics still sees
+>    the button.
 > 2. Set the GitHub Actions variable `SOCIAL_SIGN_IN_ENABLED` to `false` (or
-   `PROD_SOCIAL_SIGN_IN_ENABLED` for production only) and redeploy the API; it
-   becomes `SocialSignIn__Enabled` in the container. This stops **new**
->    accounts only: a `/auth/google` or `/auth/apple` sign-in from a subject
->    that has no Balsm account yet returns 404 (the app says sign-in is
->    unavailable and points to email). Users who already signed in with Apple
->    or Google can still sign in at the API, but only by a client that shows the button:
->    with the PostHog flag off the app hides it for them too, and for many it
->    is their only way in, so prefer step 2 alone to stop accruing users and
->    keep the flags on. `/auth/apple/notifications`
+>    `PROD_SOCIAL_SIGN_IN_ENABLED` for production only) and redeploy the API; it
+>    becomes `SocialSignIn__Enabled` in the container. `GET /auth/providers`
+>    then answers both off, and every app hides both buttons (on Welcome, the
+>    email screen and Account details) the next time it asks: at start or when
+>    one of those screens opens; the answer may be cached for up to 5 minutes.
+>    At the API this stops **new** accounts only: a `/auth/google` or
+>    `/auth/apple` sign-in from a subject that has no Balsm account yet returns
+>    404 (the app says sign-in is unavailable and points to email). Users who
+>    already signed in with Apple or Google can still sign in at the API, but
+>    the app no longer shows them the button, and for many it is their only way
+>    in: before switching off, make sure those users have added email &
+>    password (Account details → Connected accounts). `/auth/apple/notifications`
 >    keeps working, so an Apple user who withdraws consent is still signed
 >    out. Leave `Google:ClientId` and `Apple:ClientId` set: without them the
 >    existing users are refused too (404) and Apple notifications return 404.
@@ -48,9 +52,34 @@ are designed to be shipped inside apps. Nothing here belongs in a secret store.
 
 **Scope:** Google on iOS, Android and macOS; Apple on iOS only. Provider
 availability lives in `social_providers.dart`, and the buttons are
-`social_sign_in_block.dart` (Welcome and email screens). The Apple button is
-hidden off iOS because the Android web flow needs
+`social_sign_in_block.dart` (Welcome and email screens) and
+`sign_in_methods_section.dart` (Account details → Connected accounts). The
+Apple button is hidden off iOS because the Android web flow needs
 a Service ID whose token audience differs from the bundle id the API validates.
+
+## Who sees a button
+
+One rule, `offeredSocialProviders` in `social_providers.dart`, decides for
+Welcome, the email screen and Account details alike. A provider shows when all
+of these hold:
+
+1. **This build can run it here.** Apple on iOS only; Google on Android and
+   macOS, and on iOS only with `GOOGLE_IOS_CLIENT_ID`; never on web, Windows or
+   Linux.
+2. **The API offers it.** `GET /auth/providers` (anonymous) answers
+   `{"data":{"apple":true|false,"google":true|false}}`: a provider is `true`
+   when `SocialSignIn:Enabled` is on and its client id is set. The app asks at
+   start and whenever Welcome, the email screen or Account details opens, and
+   keeps the last answer on the device. Never answered on this device: hidden.
+   An API older than the route answers 404: the PostHog flag alone decides,
+   and must be on.
+3. **Its PostHog flag is not explicitly off.** `sign_in_apple` /
+   `sign_in_google` are a rollout brake only: off hides the button; on, or
+   unreadable (analytics opted out, flags not loaded yet), follows the API.
+4. **On iOS, Google only alongside Apple** (App Review guideline 4.8).
+
+With nothing on offer, Account details shows no Connected accounts section and
+does not request the account's sign-in methods.
 
 ## Values to fill in
 
