@@ -628,7 +628,8 @@ List<String> _exposed(Artifact artifact, String appDir, {required bool obfuscate
 void _collectSymbols(Artifact artifact, String brand, String env, String appDir, String symbolsDir) {
   final root = Directory.fromUri(Platform.script.resolve('..'));
   final dest = Directory(
-      '${root.path}/output/${collectedSymbolsPath(brand: brand, version: _appVersion(appDir), flavor: env, platform: artifact.platform)}');
+    '${root.path}/output/${collectedSymbolsPath(brand: brand, version: _appVersion(appDir), flavor: env, platform: artifact.platform)}',
+  );
   final src = Directory('$appDir/$symbolsDir');
   if (!src.existsSync() || src.listSync().isEmpty) {
     stderr.writeln('build: warning — obfuscated, but no debug info under $symbolsDir; '
@@ -804,7 +805,8 @@ Future<void> _install(String brand, String env, List<String> args) async {
   final appDir = Platform.script.resolve('../app').toFilePath();
   final version = _appVersion(appDir);
   final file = File(
-      '${root.path}/output/${collectedPath(brand: brand, version: version, flavor: env, artifactKey: wanted, platform: artifact.platform, ext: artifact.ext)}');
+    '${root.path}/output/${collectedPath(brand: brand, version: version, flavor: env, artifactKey: wanted, platform: artifact.platform, ext: artifact.ext)}',
+  );
 
   if (!file.existsSync()) {
     _fail('install: no ${_rel(file.path, root.path)}\n'
