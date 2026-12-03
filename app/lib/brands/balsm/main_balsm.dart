@@ -22,6 +22,7 @@ import 'package:profile/profile.dart';
 import '../../balsm_app/app_state.dart';
 import '../../balsm_app/auth/boot_session.dart';
 import '../../balsm_app/auth/go_online_controller.dart';
+import '../../balsm_app/auth/server_social_providers.dart';
 import '../../balsm_app/care/map_packs/drift_map_pack_download_store.dart';
 import '../../balsm_app/care/map_packs/map_pack_download_controller.dart';
 import '../../balsm_app/care/map_packs/map_pack_download_store.dart';
@@ -386,6 +387,9 @@ Future<void> bootstrap({
 
   // Seed the in-session user id from the boot-time session.
   container.read(_sessionUserIdProvider.notifier).state = containerUserId;
+  // Which social providers the server accepts (GET /auth/providers): asked at
+  // every start; Welcome, the email screen and Account details ask again.
+  unawaited(container.read(serverSocialProvidersProvider.notifier).refresh());
   // Bind telemetry to the restored session (opaque id only). Null when signed
   // out, which resets the analytics identity — see the sign-out listener —
   // and null for a device-only account, whose id never leaves the phone.

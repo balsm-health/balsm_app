@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/balsm_app/app_state.dart';
+import 'package:app/balsm_app/auth/server_social_providers.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/kit.dart' show PButton;
 import 'package:app/balsm_app/screens/add_email_password_sheet.dart';
@@ -14,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'support/flag_overrides.dart';
+import 'support/server_providers.dart';
 
 /// Account settings → Sign-in methods: Email (info), Apple (iOS only) and
 /// Google rows per `availableSocialProviders`; Connect runs the provider sheet
@@ -48,6 +50,7 @@ AppResult<List<SignInMethod>> _ok(List<SignInMethod> m) => AppResult.success(m);
 void main() {
   late PatientAppState state;
   late _MockUseCase useCase;
+  late FixedServerSocialProviders server;
 
   setUpAll(() => registerFallbackValue(SignInMethodProvider.email));
 
@@ -61,6 +64,7 @@ void main() {
     );
     state = PatientAppState()..attachFlags(flagsWith({AppFlags.signInApple: true, AppFlags.signInGoogle: true}));
     useCase = _MockUseCase();
+    server = FixedServerSocialProviders();
     when(() => useCase.list()).thenAnswer((_) async => _ok([_emailOnly]));
   });
 
@@ -79,6 +83,7 @@ void main() {
         retry: noProviderRetry,
         overrides: [
           signInMethodsUseCaseProvider.overrideWithValue(useCase),
+          serverSocialProvidersProvider.overrideWith(() => server),
           if (apple != null) appleCredentialsPortProvider.overrideWithValue(apple),
           if (google != null) googleCredentialsPortProvider.overrideWithValue(google),
         ],
@@ -114,6 +119,41 @@ void main() {
       await pump(tester);
       expect(find.text('Sign-in methods'), findsNothing);
       expect(find.text('Email'), findsNothing);
+    });
+  });
+
+  testWidgets('opening asks the server which providers it accepts', (tester) async {
+    await onPlatform(TargetPlatform.android, () async {
+      await pump(tester);
+      expect(server.refreshes, 1);
+    });
+  });
+
+  // The same rule as the sign-in screens (offeredSocialProviders): on iOS a
+  // server that accepts Google but not Apple offers neither.
+  testWidgets('server switch: iOS with Google only on the server offers nothing', (tester) async {
+    server = FixedServerSocialProviders(const ServerProvidersKnown(apple: false, google: true));
+    await onPlatform(TargetPlatform.iOS, () async {
+      await pump(tester);
+      expect(find.text('Sign-in methods'), findsNothing);
+      verifyNever(() => useCase.list());
+    });
+  });
+
+  testWidgets('flags unreadable: rows follow the server switch', (tester) async {
+    state.attachFlags(FeatureFlags(flags: AppFlags.all));
+    await onPlatform(TargetPlatform.iOS, () async {
+      await pump(tester);
+      expect(find.text('Apple ID'), findsOneWidget);
+      expect(find.text('Google account'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the list is read once a provider comes on offer', (tester) async {
+    server = FixedServerSocialProviders(const ServerProvidersUnknown());
+    await onPlatform(TargetPlatform.android, () async {
+      await pump(tester);
+      verifyNever(() => useCase.list());
     });
   });
 
@@ -272,22 +312,20 @@ void main() {
 
   testWidgets('Apple connected, viewed on Android: Apple row with Disconnect, no Connect', (tester) async {
     when(() => useCase.list()).thenAnswer((_) async => _ok([_email, _apple]));
-    state.attachFlags(flagsWith({AppFlags.signInApple: true, AppFlags.signInGoogle: false}));
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester);
 
       expect(find.text('Apple ID'), findsOneWidget);
       expect(find.text('Remove'), findsNWidgets(2)); // email and Apple
-      expect(find.text('Connect'), findsNothing);
-      expect(find.text('Google account'), findsNothing);
+      expect(find.text('Connect'), findsOneWidget); // Google only
     });
   });
 
-  testWidgets('nothing offered and nothing connected: no section (after the GET)', (tester) async {
+  testWidgets('nothing offered: no section and no GET', (tester) async {
     state.attachFlags(flagsWith({AppFlags.signInApple: false, AppFlags.signInGoogle: false}));
     await onPlatform(TargetPlatform.android, () async {
       await pump(tester);
-      verify(() => useCase.list()).called(1);
+      verifyNever(() => useCase.list());
       expect(find.text('Sign-in methods'), findsNothing);
     });
   });

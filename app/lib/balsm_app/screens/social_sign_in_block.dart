@@ -8,6 +8,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../auth/server_social_providers.dart';
 import '../flags.dart';
 import '../kit.dart';
 import 'auth_flow.dart' show enterAfterSignIn;
@@ -16,8 +17,9 @@ import 'social_providers.dart';
 /// Sign in with Apple and Google, then "or with email" — auth.jsx
 /// `SocialButtons` + `OrDivider` on the Welcome and email screens.
 ///
-/// Draws nothing, and holds no space, when this build offers no provider
-/// ([availableSocialProviders]). A provider's outcome: cancel says nothing;
+/// Draws nothing, and holds no space, when no provider is offered
+/// ([offeredSocialProviders]: this platform, the server's switch, the flag
+/// brake). Opening it asks the server again (`GET /auth/providers`). A provider's outcome: cancel says nothing;
 /// a failure says why under the divider; success enters the app directly
 /// (a new account's name, when the provider gave one, prefills Personal
 /// details — the Profile tab's gaps card owns completion).
@@ -36,6 +38,13 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
   /// The provider whose flow is running; both buttons are inert while set.
   SocialProvider? _busy;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Welcome and the email screen: re-read the server's provider switch.
+    unawaited(ref.read(serverSocialProvidersProvider.notifier).refresh());
+  }
 
   Future<void> _signIn(PatientAppState s, SocialProvider provider) async {
     if (_busy != null) return;
@@ -128,14 +137,16 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
 
   @override
   Widget build(BuildContext context) {
-    // AppScope rebuilds on a flag change, so the buttons follow the flags.
+    // AppScope rebuilds on a flag change and the provider on a server answer,
+    // so the buttons follow both.
     final s = AppScope.of(context);
-    final providers = availableSocialProviders(
+    final providers = offeredSocialProviders(
       config: FlavorConfig.current,
       platform: defaultTargetPlatform,
       isWeb: kIsWeb,
-      appleEnabled: s.flags.isOn(AppFlags.signInApple),
-      googleEnabled: s.flags.isOn(AppFlags.signInGoogle),
+      server: ref.watch(serverSocialProvidersProvider),
+      appleFlag: flagAnswer(s.flags, AppFlags.signInApple),
+      googleFlag: flagAnswer(s.flags, AppFlags.signInGoogle),
     );
     if (providers.isEmpty) return const SizedBox.shrink();
 

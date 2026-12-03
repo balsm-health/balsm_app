@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../auth/server_social_providers.dart';
 import '../flags.dart';
 import '../kit.dart';
 import 'add_email_password_sheet.dart';
@@ -21,11 +22,12 @@ import 'social_sign_in_block.dart' show kGoogleGSvg;
 /// The email row is always there: Add opens [showAddEmailPasswordSheet]
 /// (address → emailed code → password) for an account that signs in with
 /// Apple or Google only.
-/// The Apple / Google rows follow [availableSocialProviders] (Apple on iOS
-/// only, Google needs its client ids, both behind the `sign_in_apple` /
-/// `sign_in_google` flags); with neither on offer there is nothing to connect,
-/// so the section draws nothing. The list is read on open and redrawn from
-/// every change's answer. Connect opens the provider sheet (backing out says
+/// The Apple / Google rows follow [offeredSocialProviders], the same rule as
+/// the sign-in screens (platform, the server's switch, the flag brake);
+/// opening the section asks the server again. With neither on offer there is
+/// nothing to connect, so the section draws nothing and the list is not
+/// requested. Otherwise it is read once something is on offer and redrawn
+/// from every change's answer. Connect opens the provider sheet (backing out says
 /// nothing); Disconnect asks first. The account's last method shows no
 /// Disconnect, only why.
 ///
@@ -51,6 +53,13 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
   /// Whether the list has been asked for; it is read once something is on
   /// offer, so a build with no provider makes no request.
   bool _requested = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Account details: re-read the server's provider switch.
+    unawaited(ref.read(serverSocialProvidersProvider.notifier).refresh());
+  }
 
   Future<void> _load() async {
     setState(() => _loadFailed = false);
@@ -194,15 +203,17 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final offered = availableSocialProviders(
+    final offered = offeredSocialProviders(
       config: FlavorConfig.current,
       platform: defaultTargetPlatform,
       isWeb: kIsWeb,
-      appleEnabled: s.flags.isOn(AppFlags.signInApple),
-      googleEnabled: s.flags.isOn(AppFlags.signInGoogle),
+      server: ref.watch(serverSocialProvidersProvider),
+      appleFlag: flagAnswer(s.flags, AppFlags.signInApple),
+      googleFlag: flagAnswer(s.flags, AppFlags.signInGoogle),
     );
-    // A device-only account has no server identity to list or change.
-    if (s.accountMode == AccountMode.deviceOnly) return const SizedBox.shrink();
+    // A device-only account has no server identity to list or change, and
+    // with nothing on offer there is nothing to connect: no section, no GET.
+    if (s.accountMode == AccountMode.deviceOnly || offered.isEmpty) return const SizedBox.shrink();
     if (!_requested) {
       _requested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -210,14 +221,12 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
       });
     }
 
-    // Providers already on the account show (to disconnect, no SDK needed)
-    // even where this build cannot offer them; with nothing connected and
-    // nothing on offer there is nothing to do here.
+    // A provider already on the account shows (to disconnect, no SDK needed)
+    // even where this build cannot offer it.
     final connectedSocial = [
       for (final m in _methods ?? const <SignInMethod>[])
         if (m.provider != SignInMethodProvider.email) m.provider,
     ];
-    if (offered.isEmpty && connectedSocial.isEmpty) return const SizedBox.shrink();
 
     final p = s.strings.privacy;
     final Widget body;

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/balsm_app/app_state.dart';
+import 'package:app/balsm_app/auth/server_social_providers.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
@@ -15,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'support/flag_overrides.dart';
+import 'support/server_providers.dart';
 
 /// Sign in with Apple and Google, per the Auth Flow design: the providers sit
 /// above "Create an account" on Welcome and above the email field on the
@@ -67,6 +69,7 @@ void main() {
   late PatientAppState state;
   late _MockSignInUseCase signIn;
   late _MockDisclosureDao disclosure;
+  late FixedServerSocialProviders server;
 
   setUpAll(() => registerFallbackValue(const DisclosureId.value('consolidated')));
 
@@ -80,6 +83,7 @@ void main() {
     );
     state = PatientAppState()..attachFlags(flagsWith({AppFlags.signInApple: true, AppFlags.signInGoogle: true}));
     signIn = _MockSignInUseCase();
+    server = FixedServerSocialProviders();
     disclosure = _MockDisclosureDao();
     when(() => disclosure.watchAcceptance(any(), any())).thenAnswer((_) => Stream<DisclosureAcceptance?>.value(null));
   });
@@ -116,6 +120,7 @@ void main() {
         overrides: [
           signInUseCaseProvider.overrideWithValue(signIn),
           disclosureDaoProvider.overrideWithValue(disclosure),
+          serverSocialProvidersProvider.overrideWith(() => server),
           if (apple != null) appleCredentialsPortProvider.overrideWithValue(apple),
           if (google != null) googleCredentialsPortProvider.overrideWithValue(google),
         ],
@@ -225,15 +230,60 @@ void main() {
       });
     });
 
-    testWidgets('welcome_appleFlagOff_hidesApple', (tester) async {
+    testWidgets('welcome_opening_asksTheServerAgain', (tester) async {
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        expect(server.refreshes, greaterThan(0));
+      });
+    });
+
+    testWidgets('welcome_serverSwitchOff_hidesProvidersDespiteFlagsOn', (tester) async {
+      server = FixedServerSocialProviders(const ServerProvidersKnown(apple: false, google: false));
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester);
+        expect(googleButton(), findsNothing);
+        expect(orEmail(), findsNothing);
+      });
+    });
+
+    testWidgets('welcome_serverNeverAnswered_showsNoProvider', (tester) async {
+      server = FixedServerSocialProviders(const ServerProvidersUnknown());
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        expect(appleButton(), findsNothing);
+        expect(googleButton(), findsNothing);
+      });
+    });
+
+    testWidgets('welcome_flagsUnreadable_followTheServerSwitch', (tester) async {
+      // Analytics opted out: PostHog is never asked, every flag sits at its fallback.
+      state.attachFlags(FeatureFlags(flags: AppFlags.all));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        expect(appleButton(), findsOneWidget);
+        expect(googleButton(), findsOneWidget);
+      });
+    });
+
+    testWidgets('welcome_onIosServerGoogleOnly_showsNothing', (tester) async {
+      server = FixedServerSocialProviders(const ServerProvidersKnown(apple: false, google: true));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        expect(appleButton(), findsNothing);
+        expect(googleButton(), findsNothing);
+      });
+    });
+
+    // App Review 4.8: on iOS, Google is offered only alongside Apple.
+    testWidgets('welcome_appleFlagOffOnIos_hidesGoogleToo', (tester) async {
       state.attachFlags(flagsWith({AppFlags.signInApple: false, AppFlags.signInGoogle: true}));
 
       await onPlatform(TargetPlatform.iOS, () async {
         await pump(tester);
 
         expect(appleButton(), findsNothing);
-        expect(googleButton(), findsOneWidget);
-        expect(orEmail(), findsOneWidget);
+        expect(googleButton(), findsNothing);
+        expect(orEmail(), findsNothing);
       });
     });
 
