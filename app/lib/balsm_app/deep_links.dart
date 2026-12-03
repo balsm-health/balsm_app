@@ -78,6 +78,28 @@ final class DeleteAccountCancelTarget extends DeepLinkTarget {
   bool get requiresSession => false;
 }
 
+/// The emailed deletion confirm / cancel link:
+/// `https://<api host>/deletion/confirm?token=…` (or `…/deletion/cancel?token=…`;
+/// `t=` is the older name), or the same path under `balsm://`. [token] is null
+/// when the link arrived truncated.
+///
+/// The API host does not serve an association file yet, so today only the
+/// `balsm://` form reaches the app and the https link opens the server's web
+/// page (see docs/deep-links.md).
+final class DeletionEmailLinkTarget extends DeepLinkTarget {
+  const DeletionEmailLinkTarget({required this.confirm, required this.token});
+
+  /// True for confirm, false for cancel.
+  final bool confirm;
+  final String? token;
+
+  @override
+  String get kind => confirm ? 'account_delete_link_confirm' : 'account_delete_link_cancel';
+
+  @override
+  bool get requiresSession => false;
+}
+
 /// What the emailed link was sent for. The API adds `p=` to the link for
 /// anything other than a plain sign-in.
 enum MagicLinkPurpose {
@@ -205,6 +227,13 @@ DeepLinkTarget? parseDeepLink(Uri uri) {
     case PublicQrPaths.deleteAccountCancel:
     case 'account/delete-cancelled':
       return const DeleteAccountCancelTarget();
+    case 'deletion/confirm':
+    case 'deletion/cancel':
+      final token = uri.queryParameters['token'] ?? uri.queryParameters['t'];
+      return DeletionEmailLinkTarget(
+        confirm: path == 'deletion/confirm',
+        token: token == null || token.isEmpty ? null : token,
+      );
     case 'auth/link':
       final token = uri.queryParameters['t'];
       return MagicLinkTarget(

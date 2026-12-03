@@ -442,11 +442,23 @@ void _pushDeletionRouted(BuildContext context) {
   final s = AppScope.of(context);
   final theme = Theme.of(context);
   final rootNav = Navigator.of(context, rootNavigator: true);
+  final container = ProviderScope.containerOf(context, listen: false);
   rootNav.push(
     MaterialPageRoute<void>(
       builder: (_) => _ScopedDeletionHost(
         dir: s.dir,
         theme: theme,
+        // Dev builds' "Delete now": the account is gone, so clear the local
+        // session (tokens + UserSignedOut, then reset account-scoped UI) and
+        // land on Welcome. No server sign-out: there is no account left to
+        // sign out of.
+        deleteNowEnabled: s.flags.isOn(AppFlags.accountDeleteNow),
+        onDeletedNow: () async {
+          await container.read(signOutUseCaseProvider).call(serverSignOut: false);
+          s.resetForSignOut();
+          if (rootNav.canPop()) rootNav.pop();
+          s.go(AppRoutes.welcome);
+        },
         onExit: () {
           // Defer to avoid re-entrant navigation during the scoped route change.
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -466,10 +478,14 @@ class _ScopedDeletionHost extends StatefulWidget {
     required this.dir,
     required this.theme,
     required this.onExit,
+    required this.onDeletedNow,
+    required this.deleteNowEnabled,
   });
   final TextDirection dir;
   final ThemeData theme;
   final VoidCallback onExit;
+  final Future<void> Function() onDeletedNow;
+  final bool deleteNowEnabled;
   @override
   State<_ScopedDeletionHost> createState() => _ScopedDeletionHostState();
 }
@@ -498,7 +514,10 @@ class _ScopedDeletionHostState extends State<_ScopedDeletionHost> {
                 GoRoute(
                   path: 'confirm',
                   name: 'deletion.confirm',
-                  builder: (_, __) => const DeletionConfirmScreen(),
+                  builder: (_, __) => DeletionConfirmScreen(
+                    onDeletedNow: widget.onDeletedNow,
+                    deleteNowEnabled: widget.deleteNowEnabled,
+                  ),
                 ),
                 GoRoute(
                   path: 'cancelled',
