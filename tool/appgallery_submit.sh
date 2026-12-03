@@ -63,7 +63,7 @@ while [ $# -gt 0 ]; do
     --wait-minutes) WAIT_MINUTES="${2:-}"; shift 2 ;;
     --wait-minutes=*) WAIT_MINUTES="${1#*=}"; shift ;;
     --dry-run) DRY_RUN=true; shift ;;
-    -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
     *) die "unknown argument: $1 (see --help)" ;;
   esac
 done

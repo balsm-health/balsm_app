@@ -76,7 +76,7 @@ while [ $# -gt 0 ]; do
     --notes) NOTES+=("${2:-}"); shift 2 ;;
     --notes=*) NOTES+=("${1#*=}"); shift ;;
     --dry-run) DRY_RUN=true; shift ;;
-    -h|--help) sed -n '2,44p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,43p' "$0"; exit 0 ;;
     *) die "unknown argument: $1 (see --help)" ;;
   esac
 done

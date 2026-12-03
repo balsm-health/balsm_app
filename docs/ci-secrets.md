@@ -306,6 +306,99 @@ URL → upload → attach to the app. It never submits for review. Run
 without network or secrets. The APK is signed with the same upload key as the
 Play build; the app record must exist in AppGallery Connect first.
 
+## Store submission (environment `store-submission`)
+
+Production tags submit their store uploads for review in the `submit-*` jobs
+of `release.yml` (what they do: `docs/releasing.md` → Store submission).
+Those jobs run in their own environment, **`store-submission`**, which needs
+required reviewers: approving it is what sends a release to Apple, Google and
+Huawei. GitHub environments do not share secrets, so it holds its own copies
+of the store credentials. Each job skips with a notice when its secrets are
+missing; alpha and beta never reach these jobs.
+
+### The environment
+
+```bash
+R=balsm-health/balsm_app
+gh api -X PUT repos/$R/environments/store-submission --input - <<'JSON'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true},
+ "reviewers": [{"type": "User", "id": <reviewer user id>}], "prevent_self_review": false}
+JSON
+gh api -X POST repos/$R/environments/store-submission/deployment-branch-policies -f name='v*' -f type=tag
+```
+
+(Or Settings → Environments → New environment `store-submission` → Required
+reviewers; Deployment branches and tags → Selected → add tag rule `v*`.)
+`gh api users/<login> --jq .id` gives a reviewer's id.
+
+### Secrets and variables
+
+| Name | Kind | Value |
+|---|---|---|
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` | secrets | same as in `release-production` (the App Store Connect API key, role **App Manager**) |
+| `HUAWEI_CLIENT_ID`, `HUAWEI_CLIENT_SECRET`, `HUAWEI_APP_ID` | secrets | same as in `release-production` |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | variable | `projects/398864750921/locations/global/workloadIdentityPools/github/providers/balsm-app` |
+| `GCP_PLAY_SERVICE_ACCOUNT` | variable | `google-play-upload@balsm-health.iam.gserviceaccount.com` |
+| `PLAY_ROLLOUT_FRACTION` | variable, optional | share of Play users for the staged rollout, `0 < f <= 1`; default `0.1` |
+| `ASC_CONTENT_RIGHTS` | variable, optional | `DOES_NOT_USE_THIRD_PARTY_CONTENT` or `USES_THIRD_PARTY_CONTENT`; read only when the app has no content-rights answer in App Store Connect yet (the job stops and names this variable then) |
+
+```bash
+for s in ASC_KEY_ID ASC_ISSUER_ID HUAWEI_CLIENT_ID HUAWEI_CLIENT_SECRET HUAWEI_APP_ID; do
+  gh secret set $s -R $R --env store-submission      # paste the value
+done
+gh secret set ASC_PRIVATE_KEY -R $R --env store-submission < AuthKey_<id>.p8
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER -R $R --env store-submission \
+  --body projects/398864750921/locations/global/workloadIdentityPools/github/providers/balsm-app
+gh variable set GCP_PLAY_SERVICE_ACCOUNT -R $R --env store-submission \
+  --body google-play-upload@balsm-health.iam.gserviceaccount.com
+```
+
+Export compliance is not a setting: `submit-app-store` answers it from
+`ITSAppUsesNonExemptEncryption` in `app/ios/Runner/Info.plist` (false today)
+when a build has no answer, and stops if the key is missing or true.
+
+### Google: let `store-submission` act as the Play account
+
+`submit-google-play` signs in keylessly like `google-play`, asking for a
+short-lived access token (scope `androidpublisher`) for
+`google-play-upload@`. Google refuses it until the provider admits the
+`store-submission` environment and the account trusts it. Run these once in
+project `balsm-health` (after the Firebase steps above, which add
+`attribute.environment` to the mapping and narrow the Play account to
+`release-production`). Check the current condition first, since
+`update-oidc` replaces it whole:
+
+```bash
+gcloud iam workload-identity-pools providers describe balsm-app \
+  --project=balsm-health --location=global --workload-identity-pool=github \
+  --format='yaml(attributeMapping,attributeCondition)'
+```
+
+1. Let `store-submission` act as the Play account (it must never be able to
+   act as the Firebase one, so no repo-wide binding):
+
+   ```bash
+   POOL=principalSet://iam.googleapis.com/projects/398864750921/locations/global/workloadIdentityPools/github
+   gcloud iam service-accounts add-iam-policy-binding \
+     google-play-upload@balsm-health.iam.gserviceaccount.com --project=balsm-health \
+     --role=roles/iam.workloadIdentityUser --member="$POOL/attribute.environment/store-submission"
+   ```
+
+2. Admit the environment in the provider (keep every environment already
+   there):
+
+   ```bash
+   gcloud iam workload-identity-pools providers update-oidc balsm-app \
+     --project=balsm-health --location=global --workload-identity-pool=github \
+     --attribute-condition="assertion.repository_id == '1173167451' && (assertion.environment == 'release-production' || assertion.environment == 'firebase-distribution' || assertion.environment == 'store-submission')"
+   ```
+
+`roles/iam.workloadIdentityUser` covers minting the access token; no
+Token Creator role is needed. The Play Console permissions the account
+already has (**Release to production / manage releases**) cover starting a
+staged rollout. If Play's *Managed publishing* is on, approved changes wait
+until someone publishes them in Play Console.
+
 ## Channel → tag cheatsheet
 
 Release with the **Promote** workflow (Actions → Promote), which picks the tag

@@ -358,7 +358,7 @@ def submit(c, a, ver, build, notes, uses_encryption):
         'filter[app]': app_id, 'filter[platform]': 'IOS', 'limit': 50})['data']
 
     def items_of(sid):
-        return c.call('GET', f'/v1/reviewSubmissions/{sid}/items', params={'limit': 50})['data']
+        return c.call('GET', f'/v1/reviewSubmissions/{sid}/items', params={'include': 'appStoreVersion', 'limit': 50})['data']
 
     def has_version(items):
         for it in items:

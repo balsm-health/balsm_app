@@ -10,7 +10,7 @@ approves a tag, and production is that same commit tagged again.
 |---|---|---|---|
 | `v0.2.0-alpha.N` | alpha | staging | Firebase `alpha-testers` (internal team, QA) |
 | `v0.2.0-beta.N` | beta | staging | Firebase `beta-testers` (wider testers) |
-| `v0.2.0` | production | prod | Firebase `production`, the stores (as drafts, see [Store uploads](#store-uploads)), app.balsm.health |
+| `v0.2.0` | production | prod | Firebase `production`, the stores (uploaded, then submitted for review after its own approval: [Store submission](#store-submission)), app.balsm.health |
 
 `N` counts up from 1 for each version. The version in a tag is always the
 `version:` in `app/pubspec.yaml` at that commit, and only Promote raises it.
@@ -53,9 +53,11 @@ check before submitting it for store review.
 ## Store uploads
 
 Every release tag also sends its build to the three stores, once the GitHub
-Release exists (every build of the tag succeeded). Nothing is submitted for
-review and no rollout starts on its own: a person finishes each upload in the
-store's console. Branch pushes and pull requests never upload.
+Release exists (every build of the tag succeeded). The upload itself submits
+nothing for review and starts no rollout. For alpha and beta a person
+finishes each upload in the store's console; a production tag goes on to
+[Store submission](#store-submission). Branch pushes and pull requests never
+upload.
 
 | Channel | App Store Connect | Google Play | Huawei AppGallery |
 |---|---|---|---|
@@ -83,18 +85,123 @@ Promote.
 
 - **App Store Connect:** wait for the build to finish processing (an email
   arrives), answer the export-compliance question if asked, and add it to a
-  TestFlight group. For production, add the build to the App Store version,
-  check the listing (`docs/store/listing-copy.md`) and submit for review.
+  TestFlight group. For production, `submit-app-store` does the rest up to
+  review; a person releases the approved version (below).
 - **Google Play Console:** alpha and beta reach their testers on their own.
-  For production, open the draft release under Production, set the rollout
-  percentage, add release notes, and send it for review. While the app has
+  For production, `submit-google-play` turns the draft into a staged rollout
+  and sends it for review; without its approval or secrets, open the draft
+  under Production and do the same by hand. While the app has
   never been published, Play accepts only draft releases on every track: the
   alpha and beta uploads fail until the first release is out, or until the
   status in `release.yml` is changed to `draft` for that period.
-- **AppGallery Connect:** open the app, check the package on the version
-  information page, fill in what is new, and submit for review. AppGallery
-  has no testing tracks in this flow, so alpha and beta packages replace the
-  package on the draft version; only submit the production one.
+- **AppGallery Connect:** AppGallery has no testing tracks in this flow, so
+  alpha and beta packages replace the package on the draft version; only the
+  production one is submitted, by `submit-appgallery` (or by hand: fill in
+  what is new on the version information page and submit).
+
+## Store submission
+
+A production tag (`v0.2.0`, never alpha or beta) sends what the upload jobs
+put in each store to review. Each store has its own job in `release.yml`,
+which runs only if that store's upload job really uploaded:
+
+| Job | What it does | What happens after review |
+|---|---|---|
+| `submit-app-store` | waits for the build to finish processing, creates (or reuses) App Store version `0.2.0`, sets What's new for `en-US` and `ar-SA`, attaches the build, release type **Manual**, and submits it (`tool/appstore_submit.py`, App Store Connect API) | Apple approves → *Pending Developer Release*: nobody gets it until a person releases it |
+| `submit-google-play` | turns the production draft into a **staged rollout** (status `inProgress`, 10% by default) with release notes `en-US` and `ar` (`tool/play_upload.sh --version-code`) | Google reviews it, then it rolls out to that share of users |
+| `submit-appgallery` | sets What's new for the English and Arabic languages and submits the version being edited (`tool/appgallery_submit.sh`) | Huawei approves → live for everyone |
+
+**The approval gate.** All three run in the `store-submission` environment,
+which has required reviewers and holds its own copies of the store secrets.
+After the uploads, the run waits; a reviewer opens it, reads the **Store
+"What's new"** job's summary (the exact text each store will get), checks
+the production build, and approves the waiting submit jobs (Review
+deployments). Rejecting them leaves everything uploaded and unsubmitted, as
+before. This is the third approval of a production release: Promote's makes
+the tag, `release-production`'s uploads, this one submits.
+
+**Re-running is harmless.** A version already waiting for review, in review,
+approved, live or rolling out is reported as a notice and left alone. A store
+whose secrets are missing in `store-submission` is skipped with a notice.
+
+### What's new
+
+`tool/store_whats_new.py` picks the text, and the `store-notes` job checks it
+as soon as the tag is known (it fails the run long before anyone approves):
+
+- **English:** `docs/store/whats-new/<version>.en.txt` when it exists,
+  otherwise the version's section of `CHANGELOG.md`, one bullet per entry
+  without the ticket links. From the changelog, entries that do not fit the
+  limit are left out with a warning; write the file to choose them yourself.
+- **Arabic:** `docs/store/whats-new/<version>.ar.txt`, **required**: there is
+  no Arabic changelog, and a production tag without it fails.
+
+Limits: App Store 4000 characters, Google Play 500, AppGallery 500. A written
+file over a limit fails. Write both files in the voice of
+`docs/store/listing-copy.md` and merge them before Promote's production run;
+the tag's commit is the one read. Check what it will produce:
+
+```
+tool/store_whats_new.py --version 0.2.0 --dry-run
+```
+
+### Rollout percentage (Google Play)
+
+10% unless told otherwise. To change it, set the `PLAY_ROLLOUT_FRACTION`
+variable (a number above 0 and at most 1, e.g. `0.2`) on the
+`store-submission` environment, before approving: the job reads it when it
+starts. A release run started by hand (Actions → Release → Run workflow → the
+tag) can also take `play_rollout_fraction`, which wins over the variable;
+that is a whole new run, with new builds. `1` releases to everyone at once. Play refuses a new
+staged rollout while the previous version is still rolling out: the job
+stops and says so. Complete that rollout (or halt it) in Play Console first,
+then re-run the job.
+
+After review, raise the share in Play Console → Production → the release →
+**Update rollout** (e.g. 10% → 50% → 100%).
+
+### Releasing the iOS version after approval
+
+Apple's approval puts the version in *Pending Developer Release*. When you
+are ready (usually alongside Play's rollout): App Store Connect → the app →
+the version → **Release This Version**. To hold users back further, turn on
+*Phased Release for Automatic Updates* on the version before releasing it.
+
+### Halting or rolling back
+
+- **Google Play:** Play Console → Production → the release → **Halt
+  rollout**. Users who already updated keep it; nobody new gets it. Resume, or
+  ship a fixed build (Play cannot roll back to a lower versionCode: the fix
+  goes out as a new, higher build).
+- **App Store:** before release, **Remove from review** (while waiting for
+  review) or simply do not release; after release, pause a phased release,
+  or ship a fix. Apple has no rollback to the previous build.
+- **AppGallery:** while in review, cancel the review in AppGallery Connect;
+  after release, publish a fixed version (AppGallery Connect can also take
+  the version off sale).
+
+In every store the fix is a new production release: fix on `main`, Promote
+alpha, then production.
+
+### Submitting from a Mac
+
+When the jobs cannot run, the same scripts work locally (each has
+`--dry-run`, which needs no credentials):
+
+```
+tool/store_whats_new.py --version 0.2.0 --out /tmp/notes
+ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_PRIVATE_KEY_FILE=AuthKey_….p8 \
+  tool/appstore_submit.py --version 0.2.0 --build-number 61 \
+  --notes en-US=/tmp/notes/appstore.en-US.txt --notes ar-SA=/tmp/notes/appstore.ar-SA.txt
+PLAY_SERVICE_ACCOUNT=google-play-upload@balsm-health.iam.gserviceaccount.com \
+  tool/play_upload.sh --version-code 61 --track production --status inProgress --user-fraction 0.1 \
+  --notes en-US=/tmp/notes/play.en-US.txt --notes ar=/tmp/notes/play.ar.txt
+HUAWEI_CLIENT_ID=… HUAWEI_CLIENT_SECRET=… HUAWEI_APP_ID=… \
+  tool/appgallery_submit.sh --version 0.2.0 \
+  --notes-en /tmp/notes/appgallery.en.txt --notes-ar /tmp/notes/appgallery.ar.txt
+```
+
+The build number is the release run's number (the versionCode on Play).
 
 ### Huawei: phones without Google services
 
@@ -364,6 +471,10 @@ actors can still create, move or delete release tags.
   (`docs/ci-secrets.md`), and under Deployment branches and tags allow tags
   matching `v*` besides `main` and `release/*`; without the tag rule every
   store job is refused.
+- **Environment `store-submission`** (store review): tags `v*` only,
+  required reviewers, and copies of the store secrets; Google must also trust
+  it for Play. Commands in `docs/ci-secrets.md` → Store submission. Without
+  its secrets, production uploads stay unsubmitted, as before.
 - **Firebase App Distribution**: the `firebase-distribution` environment
   (tags `v*` only, no reviewers) holds its variables; the Google Cloud and
   Firebase setup, tester groups and signing secrets are in

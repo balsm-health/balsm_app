@@ -22,8 +22,11 @@ name: Release
 # uploads anything.
 #
 # Release tags also upload to App Store Connect (TestFlight), Google Play and
-# Huawei AppGallery, without submitting anything for review: see the store
-# jobs at the end and docs/releasing.md → Store uploads.
+# Huawei AppGallery: see the store jobs at the end and docs/releasing.md →
+# Store uploads. Production tags then submit what was uploaded for store
+# review, behind their own approval (store-submission environment): see the
+# submit-* jobs and docs/releasing.md → Store submission. Alpha and beta are
+# never submitted.
 #
 # Release tags send the signed APK and ad-hoc IPA to the channel's Firebase
 # App Distribution group (the firebase-distribution job), signing in to Google
@@ -35,6 +38,13 @@ on:
   # How Promote starts a release: a tag it creates with GITHUB_TOKEN starts no
   # workflow, but a dispatch does. Only a tag is accepted (see setup).
   workflow_dispatch:
+    inputs:
+      play_rollout_fraction:
+        description: >-
+          Production only: share of Play users the release reaches once Google
+          approves it (0 < f <= 1). Empty: the PLAY_ROLLOUT_FRACTION variable, else 0.1.
+        required: false
+        default: ''
   push:
     branches: [main, 'release/**']
     # The tags branch pushes create are made with GITHUB_TOKEN, which starts no
@@ -699,10 +709,12 @@ jobs:
 
   # ── Store uploads ────────────────────────────────────────────────────────
   # Release tags only (alpha, beta, production), and only once the GitHub
-  # Release exists, i.e. every build of the tag succeeded. Nothing here submits
-  # for store review or starts a rollout: TestFlight gets a build, Play gets a
-  # release (a draft for production), AppGallery gets a package on the version
-  # being edited. A person finishes each in its console (docs/releasing.md).
+  # Release exists, i.e. every build of the tag succeeded. The upload jobs
+  # submit nothing for store review and start no rollout: TestFlight gets a
+  # build, Play gets a release (a draft for production), AppGallery gets a
+  # package on the version being edited. For a production tag the submit-*
+  # jobs after them send those uploads to review, behind a second approval
+  # (store-submission); alpha and beta stay in the consoles (docs/releasing.md).
   #
   # Store signing is production: every store job runs in the
   # release-production environment, which holds the store secrets and waits
@@ -731,6 +743,9 @@ jobs:
     environment: release-production
     permissions:
       contents: read
+    # Read by submit-app-store: it submits only a build this job uploaded.
+    outputs:
+      uploaded: ${{ steps.upload.outputs.uploaded }}
     concurrency:
       group: store-ios
       cancel-in-progress: false
@@ -840,6 +855,7 @@ jobs:
       # Uploads only: the build appears in TestFlight after processing, and
       # nothing is submitted for App Store review.
       - name: Upload to App Store Connect (TestFlight)
+        id: upload
         if: env.HAS_TESTFLIGHT == 'true'
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -853,6 +869,7 @@ jobs:
           xcrun altool --upload-app --type ios \
             --file "dist/balsm-${{ needs.setup.outputs.channel }}-appstore.ipa" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
           echo "Uploaded build ${{ github.run_number }} (${{ needs.setup.outputs.tag }}) to App Store Connect. Not submitted for review." >> "$GITHUB_STEP_SUMMARY"
       - name: Remove signing material
         if: always() && env.HAS_TESTFLIGHT == 'true'
@@ -877,6 +894,9 @@ jobs:
       && needs.github-release.result == 'success'
     runs-on: ubuntu-latest
     environment: release-production
+    # Read by submit-google-play: it releases only a bundle this job uploaded.
+    outputs:
+      uploaded: ${{ steps.uploaded.outputs.uploaded }}
     permissions:
       contents: read
       # Keyless Google sign-in (Workload Identity Federation): GitHub mints an
@@ -933,7 +953,10 @@ jobs:
           status: ${{ steps.track.outputs.status }}
       - name: Summary
         if: env.HAS_PLAY == 'true' && env.SIGNED == 'true'
-        run: echo "Uploaded ${{ needs.setup.outputs.tag }} to Google Play track **${{ steps.track.outputs.track }}** (status ${{ steps.track.outputs.status }})." >> "$GITHUB_STEP_SUMMARY"
+        id: uploaded
+        run: |
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
+          echo "Uploaded ${{ needs.setup.outputs.tag }} to Google Play track **${{ steps.track.outputs.track }}** (status ${{ steps.track.outputs.status }})." >> "$GITHUB_STEP_SUMMARY"
 
   # Android → Huawei AppGallery, the signed APK from the `android` job
   # (tool/appgallery_upload.sh). The package lands on the version being edited
@@ -947,6 +970,9 @@ jobs:
       && needs.github-release.result == 'success'
     runs-on: ubuntu-latest
     environment: release-production
+    # Read by submit-appgallery: it submits only a package this job uploaded.
+    outputs:
+      uploaded: ${{ steps.upload.outputs.uploaded }}
     permissions:
       contents: read
     concurrency:
@@ -976,6 +1002,7 @@ jobs:
           name: android-apk
           path: dist
       - name: Upload to AppGallery Connect (not submitted)
+        id: upload
         if: env.HAS_HUAWEI == 'true' && env.SIGNED == 'true'
         env:
           HUAWEI_CLIENT_ID: ${{ secrets.HUAWEI_CLIENT_ID }}
@@ -983,4 +1010,240 @@ jobs:
           HUAWEI_APP_ID: ${{ secrets.HUAWEI_APP_ID }}
         run: |
           bash tool/appgallery_upload.sh --file "dist/balsm-${{ needs.setup.outputs.channel }}.apk"
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
           echo "Uploaded ${{ needs.setup.outputs.tag }} to AppGallery Connect. Not submitted for review." >> "$GITHUB_STEP_SUMMARY"
+
+  # ── Store submission ─────────────────────────────────────────────────────
+  # Production tags only (never alpha or beta): what the upload jobs above put
+  # in each store is sent for review. Each store has its own job, which runs
+  # only when that store's upload job uploaded (a skipped or failed upload
+  # skips it) and waits for a reviewer of the store-submission environment
+  # (required reviewers, tags v* only; it holds its own copies of the store
+  # secrets). The reviewer approves the waiting submit jobs of a run together,
+  # after reading the "What's new" texts the store-notes job printed.
+  #
+  #   App Store   version X.Y.Z with the build, What's new en-US/ar-SA,
+  #               release type MANUAL: after Apple approves, a person releases.
+  #   Google Play the production draft becomes a staged rollout (inProgress,
+  #               PLAY_ROLLOUT_FRACTION, default 10%) with release notes; it
+  #               reaches users once Google approves it.
+  #   AppGallery  What's new en/ar, then the version is submitted; it goes live
+  #               for everyone once Huawei approves it.
+  #
+  # Re-running is harmless: a version already submitted is a notice, not a
+  # failure. Missing secrets skip that store with a notice. See
+  # docs/releasing.md → Store submission and docs/ci-secrets.md.
+
+  # The "What's new" text for each store and language, checked against each
+  # store's limit (tool/store_whats_new.py). Runs as soon as the tag is known,
+  # so a missing Arabic text fails the run while the builds are still going,
+  # long before anyone is asked to approve a submission.
+  store-notes:
+    name: Store "What's new" (${{ needs.setup.outputs.build_name }})
+    needs: setup
+    if: needs.setup.outputs.channel == 'production'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          sparse-checkout: |
+            tool/store_whats_new.py
+            CHANGELOG.md
+            docs/store/whats-new
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Resolve the texts
+        env:
+          VERSION: ${{ needs.setup.outputs.build_name }}
+        run: |
+          set -euo pipefail
+          python3 -I tool/store_whats_new.py --version "$VERSION" --out store-notes
+          {
+            echo "### What's new in $VERSION, as the stores will get it"
+            for f in store-notes/*.txt; do
+              echo; echo "**$(basename "$f" .txt)** ($(python3 -I -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read().strip()))' "$f") characters)"
+              echo; echo '```'; cat "$f"; echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: store-notes
+          path: store-notes/
+          if-no-files-found: error
+
+  submit-app-store:
+    name: Submit to App Store review (${{ needs.setup.outputs.tag }})
+    needs: [setup, testflight, store-notes]
+    if: >-
+      always() && needs.setup.outputs.channel == 'production'
+      && needs.store-notes.result == 'success' && needs.testflight.outputs.uploaded == 'true'
+    runs-on: ubuntu-latest
+    environment: store-submission
+    permissions:
+      contents: read
+    concurrency:
+      group: store-submit-ios
+      cancel-in-progress: false
+    # Waits for the build to finish processing (up to 90 minutes).
+    timeout-minutes: 120
+    env:
+      HAS_ASC: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_PRIVATE_KEY != '' }}
+    steps:
+      - name: Skip notice
+        if: env.HAS_ASC != 'true'
+        run: echo "::notice::ASC_KEY_ID / ASC_ISSUER_ID / ASC_PRIVATE_KEY are not all set in store-submission — App Store submission skipped; submit in App Store Connect. See docs/ci-secrets.md."
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        if: env.HAS_ASC == 'true'
+        with:
+          sparse-checkout: |
+            tool/appstore_submit.py
+            app/ios/Runner/Info.plist
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: env.HAS_ASC == 'true'
+        with:
+          name: store-notes
+          path: store-notes
+      - name: Submit for review (release type MANUAL)
+        id: submit
+        if: env.HAS_ASC == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_CONTENT_RIGHTS: ${{ vars.ASC_CONTENT_RIGHTS }}
+          VERSION: ${{ needs.setup.outputs.build_name }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          python3 -I tool/appstore_submit.py --version "$VERSION" --build-number "$BUILD" \
+            --notes en-US=store-notes/appstore.en-US.txt --notes ar-SA=store-notes/appstore.ar-SA.txt \
+            --wait-minutes 90
+      - name: Summary
+        if: env.HAS_ASC == 'true'
+        run: |
+          case "${{ steps.submit.outputs.APPSTORE_RESULT }}" in
+            submitted) echo "App Store: ${{ needs.setup.outputs.build_name }} (build ${{ github.run_number }}) **submitted for review**, release type MANUAL. After approval, press Release in App Store Connect." ;;
+            *) echo "App Store: ${{ needs.setup.outputs.build_name }} was already submitted (${{ steps.submit.outputs.APPSTORE_RESULT }}); nothing changed." ;;
+          esac >> "$GITHUB_STEP_SUMMARY"
+
+  submit-google-play:
+    name: Submit to Google Play review (${{ needs.setup.outputs.tag }})
+    needs: [setup, google-play, store-notes]
+    if: >-
+      always() && needs.setup.outputs.channel == 'production'
+      && needs.store-notes.result == 'success' && needs.google-play.outputs.uploaded == 'true'
+    runs-on: ubuntu-latest
+    environment: store-submission
+    permissions:
+      contents: read
+      # Keyless, as in google-play: Google must trust the store-submission
+      # environment for google-play-upload@ (docs/ci-secrets.md → Store submission).
+      id-token: write
+    concurrency:
+      group: store-submit-android
+      cancel-in-progress: false
+    env:
+      HAS_PLAY: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_PLAY_SERVICE_ACCOUNT != '' }}
+      # Dispatch input, else the variable, else 10%.
+      FRACTION: ${{ inputs.play_rollout_fraction || vars.PLAY_ROLLOUT_FRACTION || '0.1' }}
+    steps:
+      - name: Skip notice
+        if: env.HAS_PLAY != 'true'
+        run: echo "::notice::GCP_WORKLOAD_IDENTITY_PROVIDER / GCP_PLAY_SERVICE_ACCOUNT are not set in store-submission — Google Play submission skipped; the production release stays a draft in Play Console. See docs/ci-secrets.md."
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        if: env.HAS_PLAY == 'true'
+        with:
+          sparse-checkout: tool/play_upload.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: env.HAS_PLAY == 'true'
+        with:
+          name: store-notes
+          path: store-notes
+      # Checked before signing in, so a bad value fails without touching Google.
+      - name: Check the rollout fraction
+        if: env.HAS_PLAY == 'true'
+        run: |
+          bash tool/play_upload.sh --version-code "${{ github.run_number }}" --track production \
+            --status inProgress --user-fraction "$FRACTION" --dry-run > /dev/null
+      - name: Authenticate to Google Cloud (keyless)
+        id: gcp
+        if: env.HAS_PLAY == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Start the staged rollout (Google reviews it first)
+        id: submit
+        if: env.HAS_PLAY == 'true'
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.gcp.outputs.access_token }}
+        run: |
+          bash tool/play_upload.sh --version-code "${{ github.run_number }}" --track production \
+            --status inProgress --user-fraction "$FRACTION" \
+            --name "${{ needs.setup.outputs.tag }} (${{ github.run_number }})" \
+            --notes en-US=store-notes/play.en-US.txt --notes ar=store-notes/play.ar.txt
+      - name: Summary
+        if: env.HAS_PLAY == 'true'
+        run: |
+          case "${{ steps.submit.outputs.PLAY_RESULT }}" in
+            already-*) echo "Google Play: versionCode ${{ github.run_number }} was already released (${{ steps.submit.outputs.PLAY_RESULT }}); nothing changed." ;;
+            *) echo "Google Play: ${{ needs.setup.outputs.tag }} (versionCode ${{ github.run_number }}) **sent for review** as a staged rollout to $FRACTION of users (${{ steps.submit.outputs.PLAY_RESULT }})." ;;
+          esac >> "$GITHUB_STEP_SUMMARY"
+
+  submit-appgallery:
+    name: Submit to AppGallery review (${{ needs.setup.outputs.tag }})
+    needs: [setup, appgallery, store-notes]
+    if: >-
+      always() && needs.setup.outputs.channel == 'production'
+      && needs.store-notes.result == 'success' && needs.appgallery.outputs.uploaded == 'true'
+    runs-on: ubuntu-latest
+    environment: store-submission
+    permissions:
+      contents: read
+    concurrency:
+      group: store-submit-huawei
+      cancel-in-progress: false
+    timeout-minutes: 40
+    env:
+      HAS_HUAWEI: ${{ secrets.HUAWEI_CLIENT_ID != '' && secrets.HUAWEI_CLIENT_SECRET != '' && secrets.HUAWEI_APP_ID != '' }}
+    steps:
+      - name: Skip notice
+        if: env.HAS_HUAWEI != 'true'
+        run: echo "::notice::HUAWEI_CLIENT_ID / HUAWEI_CLIENT_SECRET / HUAWEI_APP_ID are not all set in store-submission — AppGallery submission skipped; submit in AppGallery Connect. See docs/ci-secrets.md."
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        if: env.HAS_HUAWEI == 'true'
+        with:
+          sparse-checkout: tool/appgallery_submit.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: env.HAS_HUAWEI == 'true'
+        with:
+          name: store-notes
+          path: store-notes
+      - name: Submit for review
+        id: submit
+        if: env.HAS_HUAWEI == 'true'
+        env:
+          HUAWEI_CLIENT_ID: ${{ secrets.HUAWEI_CLIENT_ID }}
+          HUAWEI_CLIENT_SECRET: ${{ secrets.HUAWEI_CLIENT_SECRET }}
+          HUAWEI_APP_ID: ${{ secrets.HUAWEI_APP_ID }}
+        run: |
+          bash tool/appgallery_submit.sh --version "${{ needs.setup.outputs.build_name }}" \
+            --notes-en store-notes/appgallery.en.txt --notes-ar store-notes/appgallery.ar.txt \
+            --wait-minutes 15
+      - name: Summary
+        if: env.HAS_HUAWEI == 'true'
+        run: |
+          case "${{ steps.submit.outputs.APPGALLERY_RESULT }}" in
+            submitted) echo "AppGallery: ${{ needs.setup.outputs.build_name }} **submitted for review**; it goes live once Huawei approves." ;;
+            *) echo "AppGallery: ${{ needs.setup.outputs.build_name }} was already submitted (${{ steps.submit.outputs.APPGALLERY_RESULT }}); nothing changed." ;;
+          esac >> "$GITHUB_STEP_SUMMARY"
