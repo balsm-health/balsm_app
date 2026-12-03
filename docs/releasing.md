@@ -178,6 +178,123 @@ was already), and `app/android/key.properties` and
 `xcrun altool`, `tool/play_upload.sh` (Play Developer API, curl and openssl)
 and `tool/appgallery_upload.sh`.
 
+## Sending a test build from a Mac (Firebase)
+
+To put a branch in testers' hands without a release, `tool/firebase_local.sh`
+builds it on your Mac against the **staging** backend and sends the signed
+Android APK and the ad-hoc iOS IPA to Firebase App Distribution. It sends to
+`alpha-testers` or `beta-testers` only: no store, never the `production`
+group (it refuses `production`).
+
+```
+tool/firebase_local.sh alpha --dry-run                     # check the set-up, print the plan
+tool/firebase_local.sh alpha                               # Android + iOS → alpha-testers
+tool/firebase_local.sh beta --platforms=android --notes="Check the new reminders screen"
+tool/firebase_local.sh alpha --skip-build                  # send what dist/local/ holds again
+```
+
+| Option | What |
+|---|---|
+| `alpha` \| `beta` | the tester group: `alpha-testers` or `beta-testers`; both build against staging |
+| `--platforms=android,ios` | which apps (default both) |
+| `--notes="..."` | added to the release notes |
+| `--build-number=N` | override the build number (local range only, see below) |
+| `--skip-build` | send `dist/local/balsm-<channel>-firebase.apk` / `balsm-<channel>-adhoc.ipa` from an earlier run |
+| `--allow-dirty` | build with uncommitted changes (the notes say so) |
+| `--dry-run` | checks config and tools and prints the plan and the notes; reads no secret, does not sign in, builds and sends nothing; works without `.env.release` |
+
+Or from VS Code: **Tasks: Run Task** → **Firebase: check (dry run)** or
+**Firebase: send test build**; they ask for the group, the platforms and the
+notes.
+
+Before anything is sent, the script checks that the APK is signed with the
+upload key from `.env.release` (never the debug key) and that the IPA carries
+an ad-hoc profile for `app.balsm.health`. The release notes say it is a local
+build and name the branch, short commit, uncommitted changes if any, your
+`git config user.email`, the time, and your `--notes`.
+
+### Prerequisites (once per developer)
+
+1. **Be in `firebase-uploaders@balsm.health`.** Its members may impersonate
+   `firebase-distributor@balsm-health.iam.gserviceaccount.com` (Service Account
+   Token Creator), the account that may only distribute builds. Ask a Google
+   Workspace admin of balsm.health to add you (Admin console → Directory →
+   Groups). There is no key file; nobody needs one.
+2. **`gcloud`** (`brew install --cask google-cloud-sdk`), signed in with your
+   balsm.health account: `gcloud auth login`.
+3. **Android SDK build-tools** (for `apksigner`) and a JDK (`keytool`), as for
+   any release build; Xcode for iOS.
+4. **`.env.release`** (`cp .env.release.example .env.release && chmod 600
+   .env.release`), the same file and `keychain:` / `file:` conventions as
+   [Releasing from a Mac](#releasing-from-a-mac). From the shared password
+   manager, keep these outside the repo and point the keys at them:
+
+   | Key | Password-manager item |
+   |---|---|
+   | `ANDROID_KEY_PROPERTIES`, or `ANDROID_KEYSTORE`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | Android upload keystore file, its store and key passwords, and the alias |
+   | `APPLE_TEAM_ID`, `APPLE_DIST_CERT_P12`, `APPLE_DIST_CERT_PASSWORD` | Apple Distribution certificate `.p12` and its password |
+   | `ADHOC_PROFILE` | the ad-hoc provisioning profile (`.mobileprovision`) for `app.balsm.health` |
+   | `FIREBASE_SERVICE_ACCOUNT` | preset to `firebase-distributor@…`; leave it |
+   | `SHARED_ENV_JSON_FILE` | server list, only if `app/env/shared.json` is missing |
+
+   Only the keys of the platforms you send are needed.
+5. **iOS testers' devices** must be in the ad-hoc profile. A new tester
+   registers in Firebase (which collects the UDID); someone with Apple
+   Developer access adds the device and regenerates the profile, and the new
+   profile goes back into the password manager. Until then the app will not
+   install on that device.
+
+### Build numbers
+
+CI numbers builds with the Release workflow's run number (tens today). Local
+test builds use a separate range, **100000000 and up**, so the two never
+collide: by default the build number is the UTC time as `YYDDDHHMM` (year,
+day of the year, hour, minute; `263371530` is 3 December 2026, 15:30 UTC). It
+needs no coordination and every later local build is higher than the earlier
+ones, whoever sends it. `--build-number=N` overrides it, within
+100000000..2100000000 only. The version name (`0.8.0`) is the one in
+`app/pubspec.yaml`.
+
+The trade-off: Android refuses to install a lower versionCode over a higher
+one. Once a tester has a local build, **CI alpha/beta builds no longer install
+over it on Android**; the next local build does. To go back to CI builds they
+uninstall the app first, which deletes what the app keeps on the device (back
+up in the app first). Send local builds to testers who know this, and prefer
+`alpha-testers`. iOS ad-hoc installs are not known to block a lower build
+number, but check on a device before relying on it. The local range never
+reaches a store: this script uploads to Firebase only, and CI's numbers stay
+far below it.
+
+### Troubleshooting
+
+- **"may not act as firebase-distributor@…"**: you are not (yet) in
+  `firebase-uploaders@balsm.health`, or gcloud is signed in as another
+  account (`gcloud auth list`; `gcloud auth login`). Group changes can take a
+  few minutes to apply.
+- **"gcloud is not signed in"**: `gcloud auth login`.
+- **"… is signed with the debug key" / "not signed with the upload key"**:
+  `.env.release` points at the wrong keystore or alias; the APK is not sent.
+- **"… is not ad-hoc" / "a development profile"**: `ADHOC_PROFILE` is an App
+  Store or development profile; download the ad-hoc one.
+- **Xcode: "No signing certificate" / profile does not match**: the `.p12`
+  is not the certificate the ad-hoc profile was made with.
+- **"upload refused (404 …)"**: App Distribution has not been opened for that
+  app in the Firebase console yet (once, by a project owner; docs/ci-secrets.md).
+- **"could not distribute to …"**: the group alias does not exist in App
+  Distribution → Testers & Groups.
+- **A tester cannot install on iOS**: their device is not in the profile (see
+  prerequisite 5). **On Android, "App not installed"**: a higher build is
+  already on the phone (see Build numbers).
+
+The script leaves nothing behind: the certificate goes into a temporary
+keychain it deletes, the profile is installed only for the build (unless it
+already was), and `app/android/key.properties` and
+`app/ios/signing/adhoc.plist` are put back afterwards. It calls the App
+Distribution REST API directly with `curl`, the same requests as
+`firebase-tools appdistribution:distribute` in CI, because firebase-tools
+cannot use a gcloud-impersonated token without overwriting your
+application-default credentials.
+
 ## What is checked
 
 Promote checks before it tags, and `release.yml` checks again on every tag,
@@ -247,4 +364,8 @@ actors can still create, move or delete release tags.
   (`docs/ci-secrets.md`), and under Deployment branches and tags allow tags
   matching `v*` besides `main` and `release/*`; without the tag rule every
   store job is refused.
-- Firebase tester groups and signing secrets: `docs/ci-secrets.md`.
+- **Firebase App Distribution**: the `firebase-distribution` environment
+  (tags `v*` only, no reviewers) holds its variables; the Google Cloud and
+  Firebase setup, tester groups and signing secrets are in
+  `docs/ci-secrets.md` → Firebase App Distribution. Without it, tags still
+  release and the job skips with a notice.

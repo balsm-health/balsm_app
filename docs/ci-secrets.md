@@ -1,8 +1,8 @@
 # CI/CD Secrets
 
 GitHub Actions secrets consumed by `.github/workflows/ci.yml` and
-`release.yml`. **Every signing/Firebase step is guarded** — if a secret is
-absent the step is skipped and an *unsigned* artifact is still built, so the
+`release.yml`. **Every signing/Firebase step is guarded** — if a secret or
+variable is absent the step is skipped and an *unsigned* artifact is still built, so the
 pipeline stays green before these are wired.
 
 Add under **Repo → Settings → Secrets and variables → Actions**.
@@ -81,14 +81,152 @@ Store Connect distribution cert + a matching profile whose bundle id is
 
 ## Firebase App Distribution (Android + iOS)
 
-| Secret | What |
-|---|---|
-| `FIREBASE_SERVICE_ACCOUNT` | JSON of a service account with the *Firebase App Distribution Admin* role |
-| `FIREBASE_APP_ID_ANDROID` | e.g. `1:1234567890:android:abcdef` |
-| `FIREBASE_APP_ID_IOS` | e.g. `1:1234567890:ios:abcdef` |
+No key. Release tags (alpha, beta, production) send the signed APK and the
+ad-hoc IPA to the channel's tester group from the `firebase-distribution` job
+in `release.yml`. Like Google Play, it signs in to Google Cloud keylessly
+(Workload Identity Federation) and acts as a service account; the
+`balsm.health` org policy forbids service-account keys, so there is no
+`FIREBASE_SERVICE_ACCOUNT` secret any more.
 
-Create tester groups in the Firebase console named exactly: `alpha-testers`,
-`beta-testers`, `production`.
+| Variable (environment `firebase-distribution`) | Value |
+|---|---|
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | `projects/398864750921/locations/global/workloadIdentityPools/github/providers/balsm-app` (same as release-production) |
+| `GCP_FIREBASE_SERVICE_ACCOUNT` | `firebase-distributor@balsm-health.iam.gserviceaccount.com` |
+| `FIREBASE_APP_ID_ANDROID` | Firebase app id of the Android app, e.g. `1:398864750921:android:…` |
+| `FIREBASE_APP_ID_IOS` | Firebase app id of the iOS app, e.g. `1:398864750921:ios:…` |
+
+App ids are not secrets, so they are variables. The job skips a platform with
+a notice when its app id is missing, its build failed, or its file is not
+signed (no `ANDROID_KEYSTORE_BASE64`; no `APPLE_CERT_P12` /
+`APPLE_PROVISIONING_PROFILE`): it never sends the debug-signed APK or the
+unsigned iOS zip. Without the two `GCP_*` variables the whole job skips. The
+IPA must be **ad-hoc** (`IOS_EXPORT_METHOD` unset or `ad-hoc`) and testers'
+devices must be in that profile; Firebase collects the UDIDs when testers
+register.
+
+Tester groups (aliases must match exactly): `alpha-testers` (alpha),
+`beta-testers` (beta), `production` (production). Release notes name the tag
+and link to its GitHub Release and `CHANGELOG.md`; the Release appears once
+every build of the tag has finished. Uploads run
+`npx firebase-tools@<pinned> appdistribution:distribute`.
+
+### One-time setup
+
+The app itself uses no Firebase SDK; registering the apps only gives App
+Distribution somewhere to put builds. Run with an account that owns
+`balsm-health` (project number `398864750921`).
+
+1. **Add Firebase to the project and register the apps** (or Firebase
+   console → Add project → pick `balsm-health`, then add an Android and an
+   Apple app; skip the config-file and SDK steps):
+
+   ```bash
+   gcloud services enable firebase.googleapis.com firebaseappdistribution.googleapis.com \
+     iamcredentials.googleapis.com sts.googleapis.com --project=balsm-health
+   npx firebase-tools@15.36.0 projects:addfirebase balsm-health
+   npx firebase-tools@15.36.0 apps:create ANDROID "Balsm" --package-name app.balsm.health --project balsm-health
+   npx firebase-tools@15.36.0 apps:create IOS "Balsm" --bundle-id app.balsm.health --project balsm-health
+   npx firebase-tools@15.36.0 apps:list --project balsm-health   # → the two app ids
+   ```
+
+2. **Tester groups** (or console → App Distribution → Testers & Groups):
+
+   ```bash
+   npx firebase-tools@15.36.0 appdistribution:group:create "Alpha testers" alpha-testers --project balsm-health
+   npx firebase-tools@15.36.0 appdistribution:group:create "Beta testers" beta-testers --project balsm-health
+   npx firebase-tools@15.36.0 appdistribution:group:create "Production" production --project balsm-health
+   ```
+
+   In the console, open App Distribution once for each app and accept the
+   terms, or the first upload is refused.
+
+3. **Service account** that may only distribute builds:
+
+   ```bash
+   gcloud iam service-accounts create firebase-distributor --project=balsm-health \
+     --display-name="Firebase App Distribution (GitHub Actions)"
+   gcloud projects add-iam-policy-binding balsm-health --condition=None \
+     --member=serviceAccount:firebase-distributor@balsm-health.iam.gserviceaccount.com \
+     --role=roles/firebaseappdistro.admin
+   ```
+
+4. **Let the `firebase-distribution` environment, and only it, act as that
+   account.** The provider so far admits only `release-production`, and the
+   Play account trusts every token of this repo the provider admits. So the
+   provider must also map the environment, each account must trust only its
+   own environment, and only then may the condition admit the new one;
+   otherwise a `firebase-distribution` job (no reviewers) could upload to
+   Google Play. First look at the current mapping, since `update-oidc`
+   replaces it whole:
+
+   ```bash
+   gcloud iam workload-identity-pools providers describe balsm-app \
+     --project=balsm-health --location=global --workload-identity-pool=github \
+     --format='yaml(attributeMapping,attributeCondition)'
+   ```
+
+   a. Add `attribute.environment` to the mapping (keep every existing entry;
+   the ones below are the usual GitHub set):
+
+   ```bash
+   gcloud iam workload-identity-pools providers update-oidc balsm-app \
+     --project=balsm-health --location=global --workload-identity-pool=github \
+     --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment"
+   ```
+
+   b. Narrow the Play account to `release-production`, then remove its
+   repo-wide binding:
+
+   ```bash
+   POOL=principalSet://iam.googleapis.com/projects/398864750921/locations/global/workloadIdentityPools/github
+   gcloud iam service-accounts add-iam-policy-binding \
+     google-play-upload@balsm-health.iam.gserviceaccount.com --project=balsm-health \
+     --role=roles/iam.workloadIdentityUser --member="$POOL/attribute.environment/release-production"
+   gcloud iam service-accounts remove-iam-policy-binding \
+     google-play-upload@balsm-health.iam.gserviceaccount.com --project=balsm-health \
+     --role=roles/iam.workloadIdentityUser --member="$POOL/attribute.repository_id/1173167451"
+   ```
+
+   c. Let `firebase-distribution` act as the Firebase account:
+
+   ```bash
+   gcloud iam service-accounts add-iam-policy-binding \
+     firebase-distributor@balsm-health.iam.gserviceaccount.com --project=balsm-health \
+     --role=roles/iam.workloadIdentityUser --member="$POOL/attribute.environment/firebase-distribution"
+   ```
+
+   d. Admit the new environment (the repository check stays, so an
+   environment of the same name in another repo gets nothing):
+
+   ```bash
+   gcloud iam workload-identity-pools providers update-oidc balsm-app \
+     --project=balsm-health --location=global --workload-identity-pool=github \
+     --attribute-condition="assertion.repository_id == '1173167451' && (assertion.environment == 'release-production' || assertion.environment == 'firebase-distribution')"
+   ```
+
+   IAM changes take a few minutes to apply.
+
+5. **GitHub environment** `firebase-distribution`, deployable from tags `v*`
+   only, no required reviewers (alpha builds go straight to QA), and its
+   variables:
+
+   ```bash
+   R=balsm-health/balsm_app
+   gh api -X PUT repos/$R/environments/firebase-distribution --input - <<'JSON'
+   {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+   JSON
+   gh api -X POST repos/$R/environments/firebase-distribution/deployment-branch-policies -f name='v*' -f type=tag
+   gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER -R $R --env firebase-distribution \
+     --body projects/398864750921/locations/global/workloadIdentityPools/github/providers/balsm-app
+   gh variable set GCP_FIREBASE_SERVICE_ACCOUNT -R $R --env firebase-distribution \
+     --body firebase-distributor@balsm-health.iam.gserviceaccount.com
+   gh variable set FIREBASE_APP_ID_ANDROID -R $R --env firebase-distribution --body '<android app id>'
+   gh variable set FIREBASE_APP_ID_IOS -R $R --env firebase-distribution --body '<ios app id>'
+   ```
+
+   Then delete the old secrets if they exist: `gh secret delete
+   FIREBASE_SERVICE_ACCOUNT -R $R`, and likewise `FIREBASE_APP_ID_ANDROID` and
+   `FIREBASE_APP_ID_IOS`.
 
 ## Store uploads (environment secrets)
 
@@ -137,9 +275,13 @@ Set up once in Google Cloud project `balsm-health`:
 - Workload identity pool `github`, OIDC provider `balsm-app` (issuer
   `https://token.actions.githubusercontent.com`), condition
   `assertion.repository_id == '1173167451' && assertion.environment == 'release-production'`
-  — only this repo's `release-production` jobs can get a token.
+  — only this repo's `release-production` jobs can get a token (Firebase App
+  Distribution adds `firebase-distribution`, below).
 - The service account grants `roles/iam.workloadIdentityUser` to
-  `principalSet://iam.googleapis.com/projects/398864750921/locations/global/workloadIdentityPools/github/attribute.repository_id/1173167451`.
+  `principalSet://iam.googleapis.com/projects/398864750921/locations/global/workloadIdentityPools/github/attribute.repository_id/1173167451`;
+  once Firebase App Distribution is set up, to
+  `.../attribute.environment/release-production` instead (see
+  [Firebase App Distribution](#firebase-app-distribution-android--ios), step 4).
 - **Google Play Android Developer API** enabled.
 - Play Console → Users and permissions → invite the service account's email
   with **Release to testing tracks** and **Release to production / manage
