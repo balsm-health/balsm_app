@@ -6,8 +6,10 @@
 ///   `<brand>/<version>/<brand>-v<version>-<flavor>[-<suffix>].<ext>`
 ///   `<brand>/<version>/symbols/<brand>-v<version>-<flavor>-<platform>/`
 ///
-/// `flavor` is the environment (dev | staging | prod); `version` is the
-/// `version:` line of app/pubspec.yaml, build number included (`0.1.0+1`).
+/// `flavor` is the environment (dev | staging | prod); `version` is the version
+/// actually built, `<build-name>+<build-number>`: whatever was passed to flutter
+/// as `--build-name` / `--build-number`, each falling back to its half of the
+/// `version:` line in app/pubspec.yaml (see [resolveVersion]).
 ///
 /// Collisions are resolved by the smallest suffix that keeps names readable:
 ///  * `ipa` (ad-hoc, the default) takes the bare name; `ipa-appstore` and
@@ -17,6 +19,31 @@
 ///  * a macOS `.app` keeps the bare name — its extension already sets it apart;
 ///  * `aab` and its companion `apk` share a folder and differ by extension.
 library;
+
+/// The value of `--<name>=v` or `--<name> v` in [args], or null.
+String? _flagValue(List<String> args, String name) {
+  for (var i = 0; i < args.length; i++) {
+    final a = args[i];
+    if (a.startsWith('--$name=')) return a.substring(name.length + 3);
+    if (a == '--$name' && i + 1 < args.length) return args[i + 1];
+  }
+  return null;
+}
+
+/// The version a build carries: `<build-name>+<build-number>`.
+///
+/// [args] are the arguments handed to flutter; `--build-name` and
+/// `--build-number` in them win over the matching half of [pubspecVersion]
+/// (`0.8.0+1`). A pubspec version with no `+` and no number override yields
+/// just the name.
+String resolveVersion(List<String> args, String pubspecVersion) {
+  final plus = pubspecVersion.indexOf('+');
+  final pubName = plus < 0 ? pubspecVersion : pubspecVersion.substring(0, plus);
+  final pubNumber = plus < 0 ? null : pubspecVersion.substring(plus + 1);
+  final name = _flagValue(args, 'build-name') ?? pubName;
+  final number = _flagValue(args, 'build-number') ?? pubNumber;
+  return number == null || number.isEmpty ? name : '$name+$number';
+}
 
 /// Artifact keys whose output shares an extension with another key, and the
 /// suffix that tells them apart. A key absent here gets no suffix.

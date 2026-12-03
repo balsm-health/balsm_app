@@ -66,7 +66,10 @@ Anything after `--` passes through to `flutter` untouched.
   just built is findable without digging through `build/`. See
   [Where builds land](#where-builds-land).
 - **`install`** — pushes a previously collected artifact to a device:
-  `balsm install balsm dev --artifact=ipa` (installable: `apk`, `ipa`).
+  `balsm install balsm dev --artifact=ipa` (installable: `apk`, `ipa`). It picks
+  the newest collected copy for that brand/flavor/artifact across version
+  folders; pin one with `--build-name=` / `--build-number=` (same fallback to
+  the pubspec as a build).
 
 ## Where builds land
 
@@ -78,8 +81,12 @@ output/<brand>/<version>/symbols/<brand>-v<version>-<flavor>-<platform>/
 ```
 
 `<flavor>` is the environment (`dev`, `staging`, `prod`). `<version>` is the
-`version:` line of `app/pubspec.yaml`, build number included (`0.1.0+1`), so
-two builds of one version never overwrite each other. Names that would
+version actually built, `<build-name>+<build-number>`: the `--build-name` /
+`--build-number` passed to the build, each falling back to its half of the
+`version:` line in `app/pubspec.yaml`. So
+`balsm apk balsm staging --build-number=263371530` lands in
+`output/balsm/0.8.0+263371530/balsm-v0.8.0+263371530-staging.apk`, and two
+builds never overwrite each other. Names that would
 otherwise collide:
 
 | Artifact | Collected as |

@@ -383,8 +383,9 @@ Future<void> main(List<String> argv) async {
   }
   // run/test/integration produce no artifact to collect.
   if (code == 0 && artifact != null) {
-    _collect(artifactKey, artifact, brandKey, env, appDir);
-    if (obfuscate) _collectSymbols(artifact, brandKey, env, appDir, symbolsDir);
+    final version = resolveVersion(flutterArgs, _appVersion(appDir));
+    _collect(artifactKey, artifact, brandKey, env, appDir, version);
+    if (obfuscate) _collectSymbols(artifact, brandKey, env, appDir, symbolsDir, version);
   }
 
   if (code == 0 && alsoApk) {
@@ -406,7 +407,7 @@ Future<void> main(List<String> argv) async {
       runInShell: true,
     );
     code = await apkProc.exitCode;
-    if (code == 0) _collect('apk', apk, brandKey, env, appDir);
+    if (code == 0) _collect('apk', apk, brandKey, env, appDir, resolveVersion(flutterArgs, _appVersion(appDir)));
   }
   exit(code);
 }
@@ -429,9 +430,8 @@ String? _takeOption(List<String> args, String name) {
 ///
 /// Collection failing never fails the build — the artifact exists either way,
 /// and turning a good build red over a file copy would be worse than a warning.
-void _collect(String artifactKey, Artifact artifact, String brand, String env, String appDir) {
+void _collect(String artifactKey, Artifact artifact, String brand, String env, String appDir, String version) {
   final root = Directory.fromUri(Platform.script.resolve('..'));
-  final version = _appVersion(appDir);
   final destPath =
       '${root.path}/output/${collectedPath(brand: brand, version: version, flavor: env, artifactKey: artifactKey, platform: artifact.platform, ext: artifact.ext)}';
   final outDir = File(destPath).parent;
@@ -625,10 +625,10 @@ List<String> _exposed(Artifact artifact, String appDir, {required bool obfuscate
 /// These files undo the obfuscation, so they stay with whoever builds: they
 /// are never uploaded with the app and `output/` is git-ignored. Without the
 /// set that matches a build, that build's crashes cannot be read.
-void _collectSymbols(Artifact artifact, String brand, String env, String appDir, String symbolsDir) {
+void _collectSymbols(Artifact artifact, String brand, String env, String appDir, String symbolsDir, String version) {
   final root = Directory.fromUri(Platform.script.resolve('..'));
   final dest = Directory(
-    '${root.path}/output/${collectedSymbolsPath(brand: brand, version: _appVersion(appDir), flavor: env, platform: artifact.platform)}',
+    '${root.path}/output/${collectedSymbolsPath(brand: brand, version: version, flavor: env, platform: artifact.platform)}',
   );
   final src = Directory('$appDir/$symbolsDir');
   if (!src.existsSync() || src.listSync().isEmpty) {
@@ -659,7 +659,8 @@ File? _newestNamed(Directory dir, String name) {
   return hits.first;
 }
 
-/// The `version:` line from app/pubspec.yaml, e.g. `0.1.0+1`.
+/// The `version:` line from app/pubspec.yaml, e.g. `0.1.0+1`. `--build-name` /
+/// `--build-number` override its halves; see `resolveVersion`.
 ///
 /// The build number is kept: two builds of one version are different
 /// artifacts, and dropping it would have the second silently overwrite the
@@ -803,10 +804,33 @@ Future<void> _install(String brand, String env, List<String> args) async {
   final artifact = _artifacts[wanted]!;
   final root = Directory.fromUri(Platform.script.resolve('..'));
   final appDir = Platform.script.resolve('../app').toFilePath();
-  final version = _appVersion(appDir);
-  final file = File(
-    '${root.path}/output/${collectedPath(brand: brand, version: version, flavor: env, artifactKey: wanted, platform: artifact.platform, ext: artifact.ext)}',
-  );
+  String pathFor(String version) => '${root.path}/output/${collectedPath(
+        brand: brand,
+        version: version,
+        flavor: env,
+        artifactKey: wanted,
+        platform: artifact.platform,
+        ext: artifact.ext,
+      )}';
+
+  // Which version: one named with --build-name / --build-number (the same
+  // flags a build takes, each falling back to the pubspec), else the newest
+  // collected copy of this brand/flavor/artifact across all version folders —
+  // a build number is usually a CI timestamp nobody wants to retype.
+  final pinned = args.any((a) => a.startsWith('--build-name') || a.startsWith('--build-number'));
+  var file = File(pathFor(resolveVersion(args, _appVersion(appDir))));
+  if (!pinned) {
+    final brandDir = Directory('${root.path}/output/$brand');
+    final hits = brandDir.existsSync()
+        ? [
+            for (final d in brandDir.listSync().whereType<Directory>())
+              if (File(pathFor(d.uri.pathSegments.where((p) => p.isNotEmpty).last)) case final f when f.existsSync()) f,
+          ]
+        : <File>[]
+      // The folder name is the version, which also fixes the filename; newest wins.
+      ..sort((x, y) => y.statSync().modified.compareTo(x.statSync().modified));
+    if (hits.isNotEmpty) file = hits.first;
+  }
 
   if (!file.existsSync()) {
     _fail('install: no ${_rel(file.path, root.path)}\n'

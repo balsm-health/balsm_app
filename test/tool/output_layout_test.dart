@@ -29,4 +29,23 @@ void main() {
       'balsm/1.2.3+4/symbols/balsm-v1.2.3+4-prod-android',
     );
   });
+
+  group('resolveVersion', () {
+    test('falls back to the pubspec version', () {
+      expect(resolveVersion(['--release'], '0.8.0+1'), '0.8.0+1');
+    });
+    test('build number override keeps the pubspec name', () {
+      expect(resolveVersion(['--build-number=263371530'], '0.8.0+1'), '0.8.0+263371530');
+    });
+    test('build name override keeps the pubspec number', () {
+      expect(resolveVersion(['--build-name=1.0.0'], '0.8.0+7'), '1.0.0+7');
+    });
+    test('both overrides, in space-separated form too', () {
+      expect(resolveVersion(['--build-name', '2.0.0', '--build-number=5'], '0.8.0+1'), '2.0.0+5');
+    });
+    test('pubspec without a build number', () {
+      expect(resolveVersion([], '0.8.0'), '0.8.0');
+      expect(resolveVersion(['--build-number=9'], '0.8.0'), '0.8.0+9');
+    });
+  });
 }
