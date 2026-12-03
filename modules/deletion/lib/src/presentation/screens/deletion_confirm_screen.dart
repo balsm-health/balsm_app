@@ -57,6 +57,10 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
   /// status endpoint (then this session's own answer decides).
   DeletionStatus? _status;
 
+  /// Bumped by every status read and every action: a read whose number is no
+  /// longer current lands after something newer and is dropped.
+  int _statusGeneration = 0;
+
   /// Seconds before Resend works again; counted down by the ticker.
   int _resendLeft = 0;
   Timer? _ticker;
@@ -77,8 +81,13 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
   }
 
   Future<void> _loadStatus() async {
+    // A request in flight decides the state when it answers; a read now would
+    // race it.
+    if (_submitting) return;
+    final generation = ++_statusGeneration;
     final result = await ref.read(loadDeletionStatusUseCaseProvider).call();
-    if (!mounted) return;
+    // Stale: an action (or a later read) happened while this one was out.
+    if (!mounted || generation != _statusGeneration) return;
     // A failed read changes nothing: the screen keeps what it already knows.
     if (result case AppSuccess(:final value)) _apply(value);
   }
@@ -122,16 +131,22 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
     _syncTicker();
   }
 
+  bool get _scheduled => _status?.state == DeletionStatusState.scheduled;
+
   bool get _awaitingEmail => switch (_status) {
         final s? => s.state == DeletionStatusState.awaitingEmailConfirmation,
         null => ref.watch(deletionAwaitingEmailProvider),
       };
 
-  void _begin() => setState(() {
-        _submitting = true;
-        _error = null;
-        _info = null;
-      });
+  void _begin() {
+    // Whatever a read still out would say is older than this action's answer.
+    _statusGeneration++;
+    setState(() {
+      _submitting = true;
+      _error = null;
+      _info = null;
+    });
+  }
 
   void _fail(String message) => setState(() {
         _submitting = false;
@@ -263,6 +278,8 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
     await result.fold(
       (deleted) async {
         if (deleted) {
+          // The account is gone: nothing about its deletion is pending.
+          ref.read(deletionAwaitingEmailProvider.notifier).clear();
           await widget.onDeletedNow?.call();
           return;
         }
@@ -276,7 +293,8 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
   Widget build(BuildContext context) {
     final m = ref.watch(deletionStringsProvider);
     final grace = _graceUntil;
-    final scheduled = grace != null;
+    // Scheduled with or without a readable date: never "Are you sure?" again.
+    final scheduled = _scheduled;
     final awaitingEmail = !scheduled && _awaitingEmail;
     final sentTo = _status?.emailSentTo;
     final wait = _resendLeft;
@@ -328,9 +346,16 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                       color: AppColors.textTertiary,
                     ),
                   ),
-                  if (grace != null) ...[
+                  if (scheduled) ...[
                     const SizedBox(height: 24),
-                    _GraceCountdownCard(graceUntil: grace),
+                    if (grace != null)
+                      _GraceCountdownCard(graceUntil: grace)
+                    else
+                      Text(
+                        m.scheduledDateUnknown,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textSecondary),
+                      ),
                   ],
                   if (_info case final info?) ...[
                     const SizedBox(height: 20),

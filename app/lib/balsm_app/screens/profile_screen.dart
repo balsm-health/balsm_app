@@ -448,12 +448,13 @@ void _pushDeletionRouted(BuildContext context) {
       builder: (_) => _ScopedDeletionHost(
         dir: s.dir,
         theme: theme,
-        // Dev builds' "Delete now": the account is gone, so sign out exactly
-        // as the profile's Sign out does (tokens + UserSignedOut, then reset
-        // account-scoped UI) and land on Welcome.
+        // Dev builds' "Delete now": the account is gone, so clear the local
+        // session (tokens + UserSignedOut, then reset account-scoped UI) and
+        // land on Welcome. No server sign-out: there is no account left to
+        // sign out of.
         deleteNowEnabled: s.flags.isOn(AppFlags.accountDeleteNow),
         onDeletedNow: () async {
-          await container.read(signOutUseCaseProvider).call();
+          await container.read(signOutUseCaseProvider).call(serverSignOut: false);
           s.resetForSignOut();
           if (rootNav.canPop()) rootNav.pop();
           s.go(AppRoutes.welcome);

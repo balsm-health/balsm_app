@@ -6,13 +6,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_state.dart';
-import 'flags.dart';
 import 'screens/social_providers.dart';
 
-/// Binds `deletion`'s [DeletionReauthPort] to the sign-in credential ports, so
-/// re-authenticating before a deletion offers exactly the providers the sign-in
-/// screen does (same flags, same platform rules) and Apple gets a fresh raw
-/// nonce per attempt.
+/// Binds `deletion`'s [DeletionReauthPort] to the sign-in credential ports.
+/// It reports the providers this device can run (the sign-in platform and
+/// config rules); the sheet offers one only when the server's 403 `methods`
+/// also lists it for this account. The sign-in flags do not apply: they gate
+/// new sign-ins, and an account that already has an Apple or Google identity
+/// must be able to prove it. Apple gets a fresh raw nonce per attempt.
 ///
 /// Tokens pass straight through to the request: nothing here logs them.
 class AppDeletionReauthPort implements DeletionReauthPort {
@@ -36,8 +37,8 @@ class AppDeletionReauthPort implements DeletionReauthPort {
           config: FlavorConfig.current,
           platform: _platform ?? defaultTargetPlatform,
           isWeb: _isWeb ?? kIsWeb,
-          appleEnabled: _state.flags.isOn(AppFlags.signInApple),
-          googleEnabled: _state.flags.isOn(AppFlags.signInGoogle),
+          appleEnabled: true,
+          googleEnabled: true,
         ))
           switch (p) {
             SocialProvider.apple => DeletionReauthProvider.apple,

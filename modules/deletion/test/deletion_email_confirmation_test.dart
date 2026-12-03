@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
 import 'package:deletion/deletion.dart';
@@ -221,4 +223,74 @@ void main() {
       expect(find.text(label), findsOneWidget);
     });
   }
+
+  group('scheduled without a usable grace date', () {
+    testWidgets('status scheduled with no grace_until still shows the scheduled state', (tester) async {
+      await pump(tester, FakeDeletion(status: const DeletionStatusResponse(state: 'scheduled')));
+
+      expect(find.text('Deletion scheduled'), findsOneWidget);
+      expect(find.text('Cancel deletion'), findsOneWidget);
+      expect(find.text('Your account will be deleted when the grace period ends.'), findsOneWidget);
+      expect(find.text('Are you sure?'), findsNothing);
+      expect(find.text('Yes, delete my account'), findsNothing);
+    });
+
+    testWidgets('an intake that starts the grace period without a date shows the scheduled state', (tester) async {
+      final api = FakeDeletion(intake: const DeletionIntakeResponse(graceUntil: null, confirmation: 'none'));
+      await pump(tester, api);
+
+      await requestWithPassword(tester);
+      await tester.pump();
+
+      expect(find.text('Deletion scheduled'), findsOneWidget);
+      expect(find.text('Cancel deletion'), findsOneWidget);
+      expect(find.text(checkEmail), findsNothing);
+    });
+  });
+
+  group('stale status reads', () {
+    testWidgets("an older status read can't overwrite a newer request result", (tester) async {
+      final gate = Completer<void>();
+      // The first read is slow and will answer "nothing pending".
+      final api = FakeDeletion()..statusGate = gate;
+      FlavorConfig.init(brand: AppBrand.balsm, flavor: Flavor.prod);
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          overrides: [deletionApiProvider.overrideWithValue(api)],
+          child: const MaterialApp(home: DeletionConfirmScreen()),
+        ),
+      );
+      await tester.pump();
+      // Later reads answer at once; only the first one is held.
+      api.statusGate = null;
+
+      await requestWithPassword(tester);
+      expect(find.text(checkEmail), findsOneWidget);
+
+      // The first read lands last, with its old "nothing pending".
+      gate.complete();
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(checkEmail), findsOneWidget);
+      expect(find.text('Are you sure?'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('coming back while a request is in flight does not re-read', (tester) async {
+      final gate = Completer<void>();
+      final api = FakeDeletion(status: awaiting)..cancelPendingGate = gate;
+      await pump(tester, api);
+      expect(api.statusCalls, 1);
+
+      await tester.tap(find.text('Cancel request'));
+      // In flight: resume arrives before the answer.
+      await resume(tester);
+
+      expect(api.statusCalls, 1);
+      gate.complete();
+      await tester.pumpAndSettle();
+    });
+  });
 }

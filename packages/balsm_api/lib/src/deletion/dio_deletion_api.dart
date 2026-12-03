@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart' show CancelToken;
+import 'package:dio/dio.dart' show CancelToken, Options;
 
 import '../api_routes.dart';
 import '../transport/envelope.dart';
@@ -57,15 +57,35 @@ class DioDeletionApi implements DeletionApi {
   }
 
   @override
+  Future<DeletionReauthCodeResponse> sendReauthCode({CancelToken? cancelToken}) async {
+    final res = await _net.post(ApiRoutes.account_deletion_reauth_code, cancelToken: cancelToken);
+    return DeletionReauthCodeResponse.fromJson(unwrapEnvelope(res));
+  }
+
+  /// The emailed links work without a session: the token is the proof. Sent
+  /// as public so no bearer is attached and a 401 never refreshes or signs out.
+  static final _public = Options(extra: {kPublicRequest: true});
+
+  @override
   Future<DeletionLinkConfirmResponse> confirmByLink(String token, {CancelToken? cancelToken}) async {
     // Token in the body, not the query: a query string ends up in access logs.
-    final res = await _net.post(ApiRoutes.deletion_confirm, data: {'token': token}, cancelToken: cancelToken);
+    final res = await _net.post(
+      ApiRoutes.deletion_confirm,
+      data: {'token': token},
+      cancelToken: cancelToken,
+      options: _public,
+    );
     return DeletionLinkConfirmResponse.fromJson(unwrapEnvelope(res));
   }
 
   @override
   Future<DeletionStatusResponse> cancelByLink(String token, {CancelToken? cancelToken}) async {
-    final res = await _net.post(ApiRoutes.deletion_cancel, data: {'token': token}, cancelToken: cancelToken);
+    final res = await _net.post(
+      ApiRoutes.deletion_cancel,
+      data: {'token': token},
+      cancelToken: cancelToken,
+      options: _public,
+    );
     return DeletionStatusResponse.fromJson(unwrapEnvelope(res));
   }
 }

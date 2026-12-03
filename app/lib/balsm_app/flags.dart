@@ -56,11 +56,6 @@ abstract final class AppFlags {
         'Family profiles, the people picker, per-member emergency cards, child vaccinations and growth, and pregnancy tracking.',
   );
 
-  /// Family links (P003b, Identity & Access): add someone with their own
-  /// Balsm account by scanning their profile QR, approve or decline incoming
-  /// requests, and share a sealed emergency card per link. Off by default — it
-  /// sends data to the server. Only takes effect with [motherChild] on too:
-  /// its screens are the Mother & Child ones ([familyLinkOn]).
   /// Dev builds only: "Delete now (dev)" on the deletion confirm screen erases
   /// the account at once (the server must also allow it). Never shown in
   /// staging or prod builds, whatever this flag says.
@@ -70,6 +65,11 @@ abstract final class AppFlags {
     label: 'Delete account now (dev)',
   );
 
+  /// Family links (P003b, Identity & Access): add someone with their own
+  /// Balsm account by scanning their profile QR, approve or decline incoming
+  /// requests, and share a sealed emergency card per link. Off by default — it
+  /// sends data to the server. Only takes effect with [motherChild] on too:
+  /// its screens are the Mother & Child ones ([familyLinkOn]).
   static const familyLink = FeatureFlag(
     'family_link',
     fallback: false,

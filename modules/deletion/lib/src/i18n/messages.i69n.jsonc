@@ -80,5 +80,14 @@
   "offlineError": "You're offline. Check your connection and try again.",
   "linkCancelTitle": "Keep your account?",
   "linkCancelBody": "This cancels the deletion request, and nothing will be deleted. If you didn't ask to delete your account, change your password.",
-  "keepAccount": "Keep my account"
+  "keepAccount": "Keep my account",
+  "reauthEmailCode": "Email me a code",
+  "reauthCodeSentTo(String email)": "We sent a 6-digit code to $email. It works for 10 minutes.",
+  "reauthCodeSent": "We sent a 6-digit code to your email. It works for 10 minutes.",
+  "reauthCodeLabel": "6-digit code",
+  "reauthResendCode": "Resend code",
+  "reauthResendCodeIn(String time)": "Resend code in $time",
+  "reauthNoEmail": "There's no email address on this account to send a code to.",
+  "reauthUnavailable": "This device can't confirm your sign-in. Try on the device you use to sign in.",
+  "scheduledDateUnknown": "Your account will be deleted when the grace period ends."
 }

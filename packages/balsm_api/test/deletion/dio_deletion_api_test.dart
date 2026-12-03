@@ -91,6 +91,71 @@ void main() {
     });
   });
 
+  group('re-auth methods and the emailed code (review fixes)', () {
+    test('403 ReauthRequired carries the methods this account can use', () {
+      final adapter = FakeHttpAdapter(
+        (_) => jsonResponse(
+          '{"error": {"code": "ReauthRequired", "methods": ["password", "apple", "email_code"]}}',
+          status: 403,
+        ),
+      );
+      expect(
+        DioDeletionApi(net: fakeNet(adapter)).requestIntake(),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.code, 'code', 'ReauthRequired')
+              .having((e) => e.methods, 'methods', ['password', 'apple', 'email_code']),
+        ),
+      );
+    });
+
+    test('an error without methods has none', () {
+      final adapter = FakeHttpAdapter((_) => jsonResponse('{"error": {"code": "ReauthRequired"}}', status: 403));
+      expect(
+        DioDeletionApi(net: fakeNet(adapter)).requestIntake(),
+        throwsA(isA<ApiException>().having((e) => e.methods, 'methods', isNull)),
+      );
+    });
+
+    test('sendReauthCode POSTs /account/deletion/reauth-code and reads where it went', () async {
+      final adapter = FakeHttpAdapter(
+        (_) => jsonResponse('{"data": {"sent_to": "m***@p***.com", "expires_in_seconds": 600}}'),
+      );
+      final res = await DioDeletionApi(net: fakeNet(adapter)).sendReauthCode();
+      expect((adapter.requests.single.method, adapter.requests.single.path), ('POST', '/account/deletion/reauth-code'));
+      expect(res.sentTo, 'm***@p***.com');
+      expect(res.expiresIn, const Duration(seconds: 600));
+    });
+
+    test('email_code proof is sent under reauth and never prints the code', () async {
+      final adapter = FakeHttpAdapter((_) => jsonResponse('{"data": {"grace_until": null, "confirmation": "email"}}'));
+      await DioDeletionApi(net: fakeNet(adapter)).requestIntake(reauth: const EmailCodeReauth('123456'));
+      expect(adapter.requests.single.data, {
+        'reauth': {'method': 'email_code', 'code': '123456'},
+      });
+      expect('${const EmailCodeReauth('123456')}', isNot(contains('123456')));
+    });
+
+    test('an unparseable grace_until reads as unknown, not a crash', () async {
+      final adapter = FakeHttpAdapter(
+        (_) => jsonResponse('{"data": {"grace_until": "soon", "deletion_state": "DELETION_REQUESTED"}}'),
+      );
+      final res = await DioDeletionApi(net: fakeNet(adapter)).requestIntake();
+      expect(res.graceUntil, isNull);
+    });
+  });
+
+  group('emailed-link calls are public', () {
+    test('confirm and cancel by link are marked public; the signed-in cancel is not', () async {
+      final adapter = FakeHttpAdapter((_) => jsonResponse('{"data": {"state": "none"}}'));
+      final api = DioDeletionApi(net: fakeNet(adapter));
+      await api.confirmByLink('a');
+      await api.cancelByLink('b');
+      await api.cancel();
+      expect(adapter.requests.map((r) => r.extra[kPublicRequest] == true), [true, true, false]);
+    });
+  });
+
   group('status, resend, cancel-pending', () {
     test('status GETs /account/deletion/status and parses the awaiting state', () async {
       final adapter = FakeHttpAdapter(

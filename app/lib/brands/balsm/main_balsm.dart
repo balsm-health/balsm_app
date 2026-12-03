@@ -276,14 +276,10 @@ Future<void> bootstrap({
       currentUserIdProvider.overrideWith((ref) => ref.watch(_sessionUserIdProvider)),
       // Flutter-side API controller owns the shared BalsmApiClient; the derived
       // balsmApiClientProvider reads `.client` off it.
+      // Emails the server writes (deletion confirmation, codes) follow the app's
+      // language, read through apiLanguageProvider (overridden below).
       balsmApiControllerProvider.overrideWith(
-        (ref) => BalsmApiController.create(
-          storage: SecureStorageWrapper.storage,
-          bus: ref.watch(eventBusProvider),
-          // Emails the server writes (deletion confirmation, codes) follow the
-          // app's language.
-          language: () => state.lang.value,
-        ),
+        (ref) => balsmApiControllerFor(ref, storage: SecureStorageWrapper.storage),
       ),
       secureStorageProvider.overrideWithValue(keychain),
       userFileStoreProvider.overrideWithValue(fileStore),

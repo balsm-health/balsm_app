@@ -33,6 +33,11 @@ abstract class DeletionApi {
   /// link has not been confirmed yet.
   Future<DeletionStatusResponse> cancelPending({CancelToken? cancelToken});
 
+  /// POST /account/deletion/reauth-code — emails a 6-digit code that proves a
+  /// recent sign-in ([EmailCodeReauth]). 404 `NoEmailOnFile`; 429 past 3 in
+  /// 15 minutes.
+  Future<DeletionReauthCodeResponse> sendReauthCode({CancelToken? cancelToken});
+
   /// POST /deletion/confirm (JSON) — confirms by the emailed link's token. No
   /// session needed. 410 when the link expired, was used, or is unknown.
   Future<DeletionLinkConfirmResponse> confirmByLink(String token, {CancelToken? cancelToken});

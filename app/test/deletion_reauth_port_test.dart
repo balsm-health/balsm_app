@@ -61,10 +61,15 @@ void main() {
     expect(port.providers, [DeletionReauthProvider.apple, DeletionReauthProvider.google]);
   });
 
-  test('follows the sign-in flags and platform rules', () async {
-    expect((await make(apple: false)).$1.providers, [DeletionReauthProvider.google]);
+  test('follows the platform rules, not the sign-in flags', () async {
+    // An account with an Apple or Google identity must be able to prove it,
+    // even where new sign-ins with that provider are switched off.
+    expect(
+      (await make(apple: false, google: false)).$1.providers,
+      [DeletionReauthProvider.apple, DeletionReauthProvider.google],
+    );
     expect((await make(platform: TargetPlatform.android)).$1.providers, [DeletionReauthProvider.google]);
-    expect((await make(apple: false, google: false)).$1.providers, isEmpty);
+    expect((await make(platform: TargetPlatform.windows)).$1.providers, isEmpty);
   });
 
   test('required for online accounts, skipped for device-only ones', () async {

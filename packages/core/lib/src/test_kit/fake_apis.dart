@@ -255,6 +255,9 @@ class FakeDeletionApi implements DeletionApi {
   Future<DeletionStatusResponse> cancelPending({CancelToken? cancelToken}) async => _unimplemented();
 
   @override
+  Future<DeletionReauthCodeResponse> sendReauthCode({CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
   Future<DeletionLinkConfirmResponse> confirmByLink(String token, {CancelToken? cancelToken}) async => _unimplemented();
 
   @override

@@ -48,3 +48,17 @@ final class GoogleReauth extends DeletionReauth {
   @override
   String toString() => 'GoogleReauth(•••)';
 }
+
+/// A 6-digit code the server emailed for this (`POST /account/deletion/reauth-code`).
+/// Single use, short-lived; never log it.
+final class EmailCodeReauth extends DeletionReauth {
+  const EmailCodeReauth(this.code);
+
+  final String code;
+
+  @override
+  Map<String, dynamic> toJson() => {'method': 'email_code', 'code': code};
+
+  @override
+  String toString() => 'EmailCodeReauth(•••)';
+}

@@ -32,11 +32,15 @@ final class SocialReauthFailed extends SocialReauthResult {
 /// credential ports sign-in uses (Apple with a fresh raw nonce, Google).
 abstract interface class DeletionReauthPort {
   /// False for device-only accounts, which have no identity to prove: the
-  /// sheet never opens for them. Other exempt accounts (an email account with
-  /// no password) are recognised by the server, which then asks for nothing.
+  /// sheet never opens for them. Every other account is asked by the server
+  /// (403 `ReauthRequired`), which lists the methods it can use — an account
+  /// with no password proves it with a code sent to its email.
   bool get isRequired;
 
-  /// Providers this build offers on this device, in the order drawn.
+  /// Providers this build can run on this device, in the order drawn. The
+  /// sheet offers one only when the server also lists it for this account
+  /// (the 403 `methods`): sign-in flags do not apply here, since an account
+  /// that has an Apple or Google identity must be able to prove it.
   List<DeletionReauthProvider> get providers;
 
   Future<SocialReauthResult> obtain(DeletionReauthProvider provider);

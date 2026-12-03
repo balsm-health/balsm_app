@@ -5,9 +5,10 @@ export 'src/application/ports/deletion_reauth_port.dart';
 export 'src/application/ports/reauth_port.dart';
 export 'src/application/use_cases/cancel_deletion_use_case.dart';
 export 'src/application/use_cases/delete_account_now_use_case.dart';
-export 'src/application/use_cases/deletion_failures.dart' show isReauthRequired;
+export 'src/application/use_cases/deletion_failures.dart' show DeletionReauthMethod, isReauthRequired, reauthMethodsOf;
 export 'src/application/use_cases/deletion_status_use_cases.dart';
 export 'src/application/use_cases/request_deletion_use_case.dart';
+export 'src/application/use_cases/send_reauth_code_use_case.dart';
 // Domain
 export 'src/domain/aggregates/deletion_request.dart';
 export 'src/domain/events/deletion_events.dart';

@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:balsm_api/balsm_api.dart';
 import 'package:deletion/deletion.dart';
 
-ApiException httpError(int status, {String? code, int? retryAfter}) => ApiException(
+ApiException httpError(int status, {String? code, int? retryAfter, List<String>? methods}) => ApiException(
       code: code ?? ApiException.codeForStatus(status),
       statusCode: status,
       retryAfterSeconds: retryAfter,
+      methods: methods,
     );
 
 /// Scriptable [DeletionApi]: set what each call answers, read what it was sent.
@@ -18,6 +21,8 @@ class FakeDeletion implements DeletionApi {
     this.resendError,
     this.confirmError,
     this.requireReauth = true,
+    this.reauthMethods,
+    this.codeError,
   }) : statusResponse = status ?? const DeletionStatusResponse(state: 'none');
 
   DeletionIntakeResponse intake;
@@ -32,6 +37,18 @@ class FakeDeletion implements DeletionApi {
   /// a request without proof is answered 403 `ReauthRequired`.
   bool requireReauth;
 
+  /// What the 403 `ReauthRequired` lists; null like an older server.
+  List<String>? reauthMethods;
+
+  ApiException? codeError;
+  int codeCalls = 0;
+
+  /// When set, `status()` waits for it: a test decides when a read lands.
+  Completer<void>? statusGate;
+
+  /// When set, `cancelPending()` waits for it: keeps a request in flight.
+  Completer<void>? cancelPendingGate;
+
   final intakeProofs = <DeletionReauth?>[];
   final immediateProofs = <DeletionReauth?>[];
   final confirmedTokens = <String>[];
@@ -43,7 +60,7 @@ class FakeDeletion implements DeletionApi {
   @override
   Future<DeletionIntakeResponse> requestIntake({DeletionReauth? reauth, CancelToken? cancelToken}) async {
     intakeProofs.add(reauth);
-    if (requireReauth && reauth == null) throw httpError(403, code: 'ReauthRequired');
+    if (requireReauth && reauth == null) throw httpError(403, code: 'ReauthRequired', methods: reauthMethods);
     if (intakeError case final e?) throw e;
     // Like the server: the request now shows up in the status.
     statusResponse = intake.awaitsEmailConfirmation
@@ -59,15 +76,18 @@ class FakeDeletion implements DeletionApi {
   @override
   Future<void> deleteImmediately({DeletionReauth? reauth, CancelToken? cancelToken}) async {
     immediateProofs.add(reauth);
-    if (requireReauth && reauth == null) throw httpError(403, code: 'ReauthRequired');
+    if (requireReauth && reauth == null) throw httpError(403, code: 'ReauthRequired', methods: reauthMethods);
     if (immediateError case final e?) throw e;
   }
 
   @override
   Future<DeletionStatusResponse> status({CancelToken? cancelToken}) async {
     statusCalls++;
+    // What the server says now, delivered whenever the gate opens.
+    final answer = statusResponse;
+    if (statusGate case final gate?) await gate.future;
     if (statusError case final e?) throw e;
-    return statusResponse;
+    return answer;
   }
 
   @override
@@ -80,7 +100,15 @@ class FakeDeletion implements DeletionApi {
   @override
   Future<DeletionStatusResponse> cancelPending({CancelToken? cancelToken}) async {
     cancelPendingCalls++;
+    if (cancelPendingGate case final gate?) await gate.future;
     return statusResponse = const DeletionStatusResponse(state: 'none');
+  }
+
+  @override
+  Future<DeletionReauthCodeResponse> sendReauthCode({CancelToken? cancelToken}) async {
+    codeCalls++;
+    if (codeError case final e?) throw e;
+    return const DeletionReauthCodeResponse(sentTo: 'm***@p***.com', expiresIn: Duration(minutes: 10));
   }
 
   @override

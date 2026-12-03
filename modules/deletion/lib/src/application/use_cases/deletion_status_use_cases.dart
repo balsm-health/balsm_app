@@ -164,6 +164,8 @@ final followDeletionLinkUseCaseProvider =
 /// explainer's button). Read afresh each time a screen opens; null when it
 /// cannot be read.
 final FutureProvider<DeletionStatus?> deletionStatusProvider = FutureProvider.autoDispose<DeletionStatus?>((ref) async {
+  // Another person's answer is never shown: re-read when the session changes.
+  ref.watch(currentUserIdProvider);
   final result = await ref.watch(loadDeletionStatusUseCaseProvider).call();
   return switch (result) {
     AppSuccess(:final value) => value,

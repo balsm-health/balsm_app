@@ -2,10 +2,8 @@ class DeletionIntakeResponse {
   const DeletionIntakeResponse({required this.graceUntil, this.deletionState, this.confirmation});
 
   factory DeletionIntakeResponse.fromJson(Map<String, dynamic> json) => DeletionIntakeResponse(
-        graceUntil: switch (json['grace_until']) {
-          final String s => DateTime.parse(s).toUtc(),
-          _ => null,
-        },
+        // Unparseable reads as unknown: the request still went through.
+        graceUntil: _utc(json['grace_until']),
         deletionState: json['deletion_state'] as String?,
         confirmation: json['confirmation'] as String?,
       );
@@ -66,6 +64,24 @@ class DeletionLinkConfirmResponse {
       DeletionLinkConfirmResponse(graceUntil: _utc(json['grace_until']));
 
   final DateTime? graceUntil;
+}
+
+/// `POST /account/deletion/reauth-code`: where the code went (masked) and how
+/// long it works.
+class DeletionReauthCodeResponse {
+  const DeletionReauthCodeResponse({this.sentTo, this.expiresIn});
+
+  factory DeletionReauthCodeResponse.fromJson(Map<String, dynamic> json) => DeletionReauthCodeResponse(
+        sentTo: json['sent_to'] as String?,
+        expiresIn: switch (json['expires_in_seconds']) {
+          final int s => Duration(seconds: s),
+          _ => null,
+        },
+      );
+
+  /// Masked by the server (`m***@p***.com`).
+  final String? sentTo;
+  final Duration? expiresIn;
 }
 
 DateTime? _utc(Object? raw) => raw is String ? DateTime.tryParse(raw)?.toUtc() : null;

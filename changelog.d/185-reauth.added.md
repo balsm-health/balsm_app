@@ -1,1 +1,1 @@
-Deleting your account now asks you to sign in again first (your password, or Continue with Apple/Google) when the server requires it; accounts without a password skip it. ([#185](https://github.com/balsm-health/balsm_app/pull/185))
+Deleting your account now asks you to confirm it's you first when the server requires it, with only the ways your account can use: your password, Continue with Apple or Google, or a 6-digit code sent to your email. ([#185](https://github.com/balsm-health/balsm_app/pull/185))

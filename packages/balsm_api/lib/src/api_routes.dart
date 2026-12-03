@@ -37,6 +37,7 @@ class ApiRoutes {
   static const account_deletion_status = '$_account/deletion/status';
   static const account_deletion_resend = '$_account/deletion/resend';
   static const account_deletion_cancel_pending = '$_account/deletion/cancel-pending';
+  static const account_deletion_reauth_code = '$_account/deletion/reauth-code';
 
   // ── Emergency QR ──────────────────────────────────────────────────────────
   static const _emergency_qr = '/emergency-qr';

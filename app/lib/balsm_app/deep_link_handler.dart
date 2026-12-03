@@ -30,15 +30,18 @@ const kDeepLinkOpened = 'deep_link_opened';
 String deepLinkKind(Uri uri) => parseDeepLink(uri)?.kind ?? 'other';
 
 /// Fallback when the app cannot finish an emailed deletion link: the server's
-/// own web page, in an in-app browser view (a browser view never hands a link
-/// back to the app, so it cannot loop). A `balsm://` link is rebuilt on the
-/// API host the app talks to.
+/// own web page on the API host the app talks to, in an in-app browser view.
+///
+/// Always the API host: a link on any other host (`balsm://`, the web app's
+/// own domain, a dev server) is rebuilt there. On web, opening the app's own
+/// domain would route straight back into this screen and loop.
 @visibleForTesting
 Uri deletionLinkWebUri(Uri link, String apiBaseUrl, DeletionLinkAction action, String token) {
-  if (link.scheme == 'https') return link;
   final base = Uri.parse(apiBaseUrl);
+  if (link.scheme == base.scheme && link.host == base.host && link.port == base.port) return link;
+  final prefix = base.path.endsWith('/') ? base.path.substring(0, base.path.length - 1) : base.path;
   return base.replace(
-    path: '/deletion/${action == DeletionLinkAction.confirm ? 'confirm' : 'cancel'}',
+    path: '$prefix/deletion/${action == DeletionLinkAction.confirm ? 'confirm' : 'cancel'}',
     queryParameters: {'token': token},
   );
 }

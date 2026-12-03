@@ -10,7 +10,8 @@ import 'deletion_failures.dart';
 class DeletionIntakeResult {
   const DeletionIntakeResult({required this.graceUntil, required this.state, this.awaitsEmailConfirmation = false});
 
-  /// Null while [awaitsEmailConfirmation].
+  /// Null while [awaitsEmailConfirmation], or when the server sent no
+  /// readable date (still scheduled).
   final DateTime? graceUntil;
 
   /// The server emailed a confirmation link; the grace period starts once it
@@ -38,13 +39,15 @@ class RequestDeletionUseCase {
       final res = await _api.requestIntake(reauth: reauth);
       final state = _parseState(res.deletionState);
 
-      if (res.awaitsEmailConfirmation || res.graceUntil == null) {
+      if (res.awaitsEmailConfirmation) {
         return AppResult.success(
           DeletionIntakeResult(graceUntil: null, state: state, awaitsEmailConfirmation: true),
         );
       }
 
-      _bus.publish(DeletionRequested(graceUntil: res.graceUntil!));
+      // Scheduled. A missing or unreadable date does not undo that: the
+      // screen shows the scheduled state without a countdown.
+      if (res.graceUntil case final grace?) _bus.publish(DeletionRequested(graceUntil: grace));
 
       return AppResult.success(
         DeletionIntakeResult(graceUntil: res.graceUntil, state: state),
@@ -76,11 +79,17 @@ final requestDeletionUseCaseProvider = Provider<RequestDeletionUseCase>((ref) {
 /// True after this session's deletion request was answered with an emailed
 /// confirmation link, so the deletion screen shows "check your email" when it
 /// is reopened.
+///
+/// Belongs to the signed-in person: it resets whenever [currentUserIdProvider]
+/// changes (sign-out, session expiry, another account signing in).
 final deletionAwaitingEmailProvider = NotifierProvider<DeletionAwaitingEmail, bool>(DeletionAwaitingEmail.new);
 
 class DeletionAwaitingEmail extends Notifier<bool> {
   @override
-  bool build() => false;
+  bool build() {
+    ref.watch(currentUserIdProvider);
+    return false;
+  }
 
   void markAwaiting() => state = true;
 

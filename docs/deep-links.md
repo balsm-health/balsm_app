@@ -125,5 +125,11 @@ To turn it on:
 
 If the app cannot finish a link (offline, an older server), "Open in browser"
 shows the server's page in an in-app browser view, which never hands the link
-back to the app.
+back to the app. It always opens `/deletion/{confirm|cancel}?token=…` on the
+API host the app talks to: a link on any other host (`balsm://`, the web app's
+own domain) is rebuilt there, so on web it cannot route back into the app.
+
+The in-app `POST /deletion/confirm` and `/deletion/cancel` calls are public:
+they are marked `kPublicRequest`, so they carry no bearer token, go out in
+device-only mode, and a `401` on them never refreshes or signs out.
 
