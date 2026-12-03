@@ -269,7 +269,13 @@ record must already exist in App Store Connect.
 
 No key. The `google-play` job signs in to Google Cloud keylessly (Workload
 Identity Federation) and acts as a service account that Play trusts. Org policy
-on `balsm.health` forbids service-account keys, so do not create one.
+on `balsm.health` forbids service-account keys, so do not create one. The
+scripts accept no key either (`tool/play_upload.sh` takes `PLAY_ACCESS_TOKEN`
+or `PLAY_SERVICE_ACCOUNT`, never a JSON key).
+
+The GitHub secret `PLAY_SERVICE_ACCOUNT_JSON` was deleted from
+`release-production` on 2026-12-03. It held a key of the deleted old GCP
+project, so it was already dead.
 
 | Variable (release-production) | Value |
 |---|---|

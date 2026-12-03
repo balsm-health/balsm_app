@@ -8,7 +8,7 @@
 # docs/releasing.md.
 #
 # Steps (https://developers.google.com/android-publisher/edits):
-#   1. POST oauth2.googleapis.com/token             service-account JWT → access token
+#   1. sign in                                      access token (keyless; see Environment)
 #   2. POST .../edits                               open an edit
 #   3. POST upload/.../edits/<id>/bundles           the .aab → its versionCode
 #                                                   (--version-code: skipped, and the
@@ -36,11 +36,11 @@
 #   PLAY_SERVICE_ACCOUNT             service account email; signs in keylessly by
 #                                    impersonating it with your `gcloud` login
 #                                    (needs Service Account Token Creator on it)
-#   PLAY_SERVICE_ACCOUNT_JSON_FILE   path to a service account JSON key
-#                                    (or PLAY_SERVICE_ACCOUNT_JSON: the JSON itself)
+# There is no service-account key path: org policy forbids keys.
 #
 # --dry-run prints the requests it would make and touches no network, and
-# needs no key. Requires bash, curl, openssl and python3.
+# needs no credentials. Requires bash, curl and python3 (plus gcloud for
+# PLAY_SERVICE_ACCOUNT).
 set -euo pipefail
 
 PACKAGE=app.balsm.health
@@ -113,7 +113,7 @@ fi
 
 EDITS="$API/androidpublisher/v3/applications/$PACKAGE/edits"
 if $DRY_RUN; then
-  step "POST https://oauth2.googleapis.com/token  (service-account JWT, scope androidpublisher)"
+  step "sign in: PLAY_ACCESS_TOKEN, or gcloud impersonation of PLAY_SERVICE_ACCOUNT (scope androidpublisher)"
   step "POST $EDITS"
   if [ -n "$VERSION_CODE_ARG" ]; then
     step "GET  $EDITS/<id>/tracks/$TRACK  (is versionCode $VERSION_CODE_ARG there, and already released?)"
@@ -130,7 +130,7 @@ if $DRY_RUN; then
 fi
 
 [ -z "$FILE" ] || [ -f "$FILE" ] || die "$FILE does not exist"
-for t in curl openssl python3; do command -v "$t" >/dev/null || die "$t is required"; done
+for t in curl python3; do command -v "$t" >/dev/null || die "$t is required"; done
 
 WORK="$(mktemp -d)"
 EDIT_ID=""
@@ -145,20 +145,8 @@ cleanup() {
 trap cleanup EXIT
 chmod 700 "$WORK"
 
-if [ -n "${PLAY_ACCESS_TOKEN:-}" ] || [ -n "${PLAY_SERVICE_ACCOUNT:-}" ]; then
-  :
-elif [ -n "${PLAY_SERVICE_ACCOUNT_JSON_FILE:-}" ]; then
-  [ -f "$PLAY_SERVICE_ACCOUNT_JSON_FILE" ] || die "PLAY_SERVICE_ACCOUNT_JSON_FILE: $PLAY_SERVICE_ACCOUNT_JSON_FILE does not exist"
-  cp "$PLAY_SERVICE_ACCOUNT_JSON_FILE" "$WORK/sa.json"
-elif [ -n "${PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
-  (umask 077; printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$WORK/sa.json")
-else
-  die "set PLAY_ACCESS_TOKEN or PLAY_SERVICE_ACCOUNT (keyless), or PLAY_SERVICE_ACCOUNT_JSON_FILE"
-fi
-
-# JSON field from a file: json <file> <python expression on d>
-json() { python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
-b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+[ -n "${PLAY_ACCESS_TOKEN:-}" ] || [ -n "${PLAY_SERVICE_ACCOUNT:-}" ] \
+  || die "no Play credentials: set PLAY_ACCESS_TOKEN (CI, keyless) or PLAY_SERVICE_ACCOUNT (gcloud impersonation); service-account JSON keys are not supported"
 
 if [ -n "${PLAY_ACCESS_TOKEN:-}" ]; then
 step "Signing in with the access token in PLAY_ACCESS_TOKEN"
@@ -167,24 +155,6 @@ elif [ -n "${PLAY_SERVICE_ACCOUNT:-}" ]; then
 step "Signing in as $PLAY_SERVICE_ACCOUNT (impersonated with gcloud)"
 TOKEN="$(gcloud auth print-access-token --impersonate-service-account="$PLAY_SERVICE_ACCOUNT" \
   --scopes=https://www.googleapis.com/auth/androidpublisher 2>/dev/null)" || die "gcloud could not impersonate $PLAY_SERVICE_ACCOUNT (gcloud auth login; Service Account Token Creator)"
-else
-step "Signing in as $(json "$WORK/sa.json" "d['client_email']")"
-(umask 077; json "$WORK/sa.json" "d['private_key']" > "$WORK/key.pem")
-TOKEN_URI="$(json "$WORK/sa.json" "d.get('token_uri') or 'https://oauth2.googleapis.com/token'")"
-NOW="$(date +%s)"
-HEADER="$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)"
-CLAIMS="$(EMAIL="$(json "$WORK/sa.json" "d['client_email']")" AUD="$TOKEN_URI" NOW="$NOW" python3 -I -c '
-import json, os
-n = int(os.environ["NOW"])
-print(json.dumps({"iss": os.environ["EMAIL"], "scope": "https://www.googleapis.com/auth/androidpublisher",
-                  "aud": os.environ["AUD"], "iat": n, "exp": n + 3600}, separators=(",", ":")), end="")' | b64url)"
-SIG="$(printf '%s.%s' "$HEADER" "$CLAIMS" | openssl dgst -sha256 -sign "$WORK/key.pem" | b64url)"
-rm -f "$WORK/key.pem"
-RESP="$(curl -sS -X POST "$TOKEN_URI" \
-  --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer \
-  --data-urlencode "assertion=$HEADER.$CLAIMS.$SIG")"
-TOKEN="$(printf '%s' "$RESP" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("access_token",""))')"
-[ -n "$TOKEN" ] || die "sign-in failed: $RESP"
 fi
 AUTH=(-H "Authorization: Bearer $TOKEN")
 

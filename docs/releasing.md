@@ -295,7 +295,7 @@ first line of a file, so passwords need not sit in the file at all:
 | `APPSTORE_PROFILE` | path to the App Store `.mobileprovision` |
 | `ASC_PRIVATE_KEY_FILE` | path to `AuthKey_<id>.p8` |
 | `ANDROID_KEY_PROPERTIES` | an existing `key.properties` (keystore, alias, passwords); or `ANDROID_KEYSTORE`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD` |
-| `PLAY_SERVICE_ACCOUNT` | `google-play-upload@balsm-health.iam.gserviceaccount.com` — keyless: the script impersonates it with your `gcloud auth login` (you need **Service Account Token Creator** on it). Alternatively `PLAY_SERVICE_ACCOUNT_JSON_FILE`, a JSON key, though the `balsm.health` org policy forbids creating new keys |
+| `PLAY_SERVICE_ACCOUNT` | `google-play-upload@balsm-health.iam.gserviceaccount.com` — keyless: the script impersonates it with your `gcloud auth login` (you need **Service Account Token Creator** on it). Required for Play; there is no JSON-key option (the `balsm.health` org policy forbids keys) |
 | `HUAWEI_CLIENT_ID`, `HUAWEI_CLIENT_SECRET`, `HUAWEI_APP_ID` | as the CI secrets |
 | `CLOUDFLARE_API_TOKEN` | production only: deploys app.balsm.health (`--stores=web`, part of a production release by default) |
 | `SHARED_ENV_JSON_FILE` | server list, used when `app/env/shared.json` is missing |

@@ -159,14 +159,8 @@ if has play || has huawei; then
   note "Android: keystore $(basename "$KEYSTORE"), alias $ANDROID_KEY_ALIAS"
 fi
 if has play; then
-  PLAY_SA="$(cfg PLAY_SERVICE_ACCOUNT)"
-  if [ -n "$PLAY_SA" ]; then
-    PLAY_JSON=""
-    note "Play: $PLAY_SA (keyless, gcloud impersonation)"
-  else
-    PLAY_JSON="$(need_file PLAY_SERVICE_ACCOUNT_JSON_FILE)"
-    note "Play: $(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["client_email"])' "$PLAY_JSON")"
-  fi
+  PLAY_SA="$(need PLAY_SERVICE_ACCOUNT)"
+  note "Play: $PLAY_SA (keyless, gcloud impersonation)"
 fi
 if has huawei; then
   HUAWEI_CLIENT_ID="$(need HUAWEI_CLIENT_ID)"
@@ -229,26 +223,11 @@ trap cleanup EXIT
 # Play refuses a versionCode it already has; find out before a long build.
 if has play; then
   step "Checking Play's highest versionCode"
-  PLAY_TOKEN=""
-  if [ -n "$PLAY_SA" ]; then
-    PLAY_TOKEN="$(gcloud auth print-access-token --impersonate-service-account="$PLAY_SA" \
-      --scopes=https://www.googleapis.com/auth/androidpublisher 2>/dev/null)" || die "gcloud could not impersonate $PLAY_SA"
-  fi
-  HIGHEST="$(PLAY_TOKEN="$PLAY_TOKEN" PLAY_SERVICE_ACCOUNT_JSON_FILE="$PLAY_JSON" python3 -I - <<'PY'
-import base64, json, os, subprocess, tempfile, time, urllib.parse, urllib.request
-def jwt_token():
-  sa = json.load(open(os.environ["PLAY_SERVICE_ACCOUNT_JSON_FILE"]))
-  b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=")
-  now = int(time.time())
-  msg = b(b'{"alg":"RS256","typ":"JWT"}') + b"." + b(json.dumps({"iss": sa["client_email"],
-        "scope": "https://www.googleapis.com/auth/androidpublisher", "aud": sa["token_uri"],
-        "iat": now, "exp": now + 600}).encode())
-  with tempfile.NamedTemporaryFile("w") as k:  # created 0600
-      k.write(sa["private_key"]); k.flush()
-      sig = subprocess.run(["openssl", "dgst", "-sha256", "-sign", k.name], input=msg, capture_output=True, check=True).stdout
-  return json.load(urllib.request.urlopen(sa["token_uri"], urllib.parse.urlencode({
-      "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": (msg + b"." + b(sig)).decode()}).encode()))["access_token"]
-tok = os.environ.get("PLAY_TOKEN") or jwt_token()
+  PLAY_TOKEN="$(gcloud auth print-access-token --impersonate-service-account="$PLAY_SA" \
+    --scopes=https://www.googleapis.com/auth/androidpublisher 2>/dev/null)" || die "gcloud could not impersonate $PLAY_SA (gcloud auth login; Service Account Token Creator)"
+  HIGHEST="$(PLAY_TOKEN="$PLAY_TOKEN" python3 -I - <<'PY'
+import json, os, urllib.request
+tok = os.environ["PLAY_TOKEN"]
 base = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/app.balsm.health/edits"
 req = lambda url, method="GET": urllib.request.urlopen(urllib.request.Request(url, method=method, data=b"{}" if method == "POST" else None,
       headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"}))
@@ -366,7 +345,7 @@ fi
 if has play; then
   step "Google Play"
   AAB="$DIST/balsm-$CHANNEL.aab"; [ -f "$AAB" ] || die "no $AAB (build it first)"
-  PLAY_SERVICE_ACCOUNT="$PLAY_SA" PLAY_SERVICE_ACCOUNT_JSON_FILE="$PLAY_JSON" tool/play_upload.sh --file "$AAB" \
+  PLAY_SERVICE_ACCOUNT="$PLAY_SA" tool/play_upload.sh --file "$AAB" \
     --track "$PLAY_TRACK" --status "$PLAY_STATUS" --name "$LABEL"
 fi
 if has huawei; then
