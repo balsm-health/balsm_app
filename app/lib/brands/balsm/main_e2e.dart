@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:marionette_flutter/marionette_flutter.dart';
 
+import '../../balsm_app/care/care_entity.dart' show DeviceLocationIssue, deviceLocationProvider;
 import '../../debug/marionette_config.dart';
 import 'main_balsm.dart';
 
@@ -24,5 +25,14 @@ import 'main_balsm.dart';
 ///     --dart-define-from-file=env/shared.json
 Future<void> main() {
   if (!kReleaseMode) MarionetteBinding.ensureInitialized(balsmMarionetteConfiguration());
-  return bootstrap(extraOverrides: e2eApiOverrides());
+  return bootstrap(
+    extraOverrides: [
+      ...e2eApiOverrides(),
+      // No device location: Home's "Nearby" would otherwise raise the iOS
+      // location prompt, a native alert that blocks a black-box driver. The map
+      // shows its "location off" state, with the directory centred on the
+      // fallback.
+      deviceLocationProvider.overrideWith((ref) async => (position: null, issue: DeviceLocationIssue.denied)),
+    ],
+  );
 }
