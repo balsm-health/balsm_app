@@ -208,18 +208,30 @@ class _AddEmailPasswordSheetState extends ConsumerState<AddEmailPasswordSheet> {
       ];
 
   /// The address the code went to, after [help]; tapping it goes back to change it.
-  Widget _sentTo(AddEmailState state, String help) => RichText(
-        text: TextSpan(
-          style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
-          children: [
-            TextSpan(text: '$help '),
-            TextSpan(
-              text: state.email,
-              style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
-            ),
-          ],
+  Widget _sentTo(AddEmailState state, String help) {
+    final onTap = state.busy ? null : _controller.editEmail;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      hint: s.strings.privacy.pv_email_add_change,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: RichText(
+          text: TextSpan(
+            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+            children: [
+              TextSpan(text: '$help '),
+              TextSpan(
+                text: state.email,
+                style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
         ),
-      );
+      ),
+    );
+  }
 
   List<Widget> _codeStep(AddEmailState state) {
     final code = _code.text;

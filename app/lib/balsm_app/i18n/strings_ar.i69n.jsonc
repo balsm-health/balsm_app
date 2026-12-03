@@ -816,6 +816,7 @@
     "pv_email_add_code_label": "رمز التحقق",
     "pv_email_add_next": "متابعة",
     "pv_email_add_resend": "إرسال رمز جديد",
+    "pv_email_add_change": "تغيير البريد الإلكتروني",
     "pv_email_add_pw_help": "اختر كلمة مرور لتسجيل الدخول بها",
     "pv_email_add_pw_label": "كلمة المرور",
     "pv_email_add_save": "إضافة البريد الإلكتروني وكلمة المرور",

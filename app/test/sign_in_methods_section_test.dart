@@ -478,6 +478,30 @@ void main() {
       });
     });
 
+    testWidgets('tapping the address on the code step goes back to change it', (tester) async {
+      final handle = tester.ensureSemantics();
+      when(() => useCase.list()).thenAnswer((_) async => _ok([_appleLast]));
+      when(() => useCase.startEmail(any())).thenAnswer((_) async => AppResult.success(null));
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester);
+        await tester.tap(find.text('Add'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('addEmailField')), 'layla@example.com');
+        await tester.pump();
+        await tester.tap(find.text('Send code'));
+        await tester.pumpAndSettle();
+
+        // Announced as a button that changes the address.
+        expect(find.semantics.byHint('Change email'), findsOne);
+        await tester.tap(find.textContaining('layla@example.com', findRichText: true));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('addEmailField')), findsOneWidget);
+        expect(find.text('Send code'), findsOneWidget);
+      });
+      handle.dispose();
+    });
+
     testWidgets('the email row disconnects like the others', (tester) async {
       when(() => useCase.list()).thenAnswer((_) async => _ok([_email, _apple]));
       when(() => useCase.disconnect(SignInMethodProvider.email)).thenAnswer((_) async => _ok([_appleLast]));

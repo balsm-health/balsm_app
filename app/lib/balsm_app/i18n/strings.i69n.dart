@@ -2660,6 +2660,7 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String get pv_email_add_code_label => "Verification code";
   String get pv_email_add_next => "Continue";
   String get pv_email_add_resend => "Send a new code";
+  String get pv_email_add_change => "Change email";
   String get pv_email_add_pw_help => "Choose a password to sign in with";
   String get pv_email_add_pw_label => "Password";
   String get pv_email_add_save => "Add email & password";
@@ -2764,6 +2765,8 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_email_add_next;
       case 'pv_email_add_resend':
         return pv_email_add_resend;
+      case 'pv_email_add_change':
+        return pv_email_add_change;
       case 'pv_email_add_pw_help':
         return pv_email_add_pw_help;
       case 'pv_email_add_pw_label':

@@ -118,6 +118,23 @@ void main() {
     expect(state().error, isA<ValidationFailure>());
   });
 
+  test('an address the server refuses on complete goes back to the email step', () async {
+    await toPasswordStep();
+    when(
+      () => useCase.completeEmail(
+        email: any(named: 'email'),
+        code: any(named: 'code'),
+        password: any(named: 'password'),
+      ),
+    ).thenAnswer((_) async => AppResult.failure(const ValidationFailure('bad address', code: 'InvalidEmail')));
+
+    await controller().complete('correct horse');
+
+    expect(state().step, AddEmailStep.email);
+    expect(state().email, 'layla@example.com');
+    expect(state().error, isA<ValidationFailure>());
+  });
+
   test('editEmail returns to the first step keeping the address', () async {
     await toPasswordStep();
 

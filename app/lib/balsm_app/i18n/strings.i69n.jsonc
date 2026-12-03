@@ -829,6 +829,7 @@
     "pv_email_add_code_label": "Verification code",
     "pv_email_add_next": "Continue",
     "pv_email_add_resend": "Send a new code",
+    "pv_email_add_change": "Change email",
     "pv_email_add_pw_help": "Choose a password to sign in with",
     "pv_email_add_pw_label": "Password",
     "pv_email_add_save": "Add email & password",

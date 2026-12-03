@@ -2831,6 +2831,7 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_email_add_code_label => "رمز التحقق";
   String get pv_email_add_next => "متابعة";
   String get pv_email_add_resend => "إرسال رمز جديد";
+  String get pv_email_add_change => "تغيير البريد الإلكتروني";
   String get pv_email_add_pw_help => "اختر كلمة مرور لتسجيل الدخول بها";
   String get pv_email_add_pw_label => "كلمة المرور";
   String get pv_email_add_save => "إضافة البريد الإلكتروني وكلمة المرور";
@@ -2936,6 +2937,8 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_email_add_next;
       case 'pv_email_add_resend':
         return pv_email_add_resend;
+      case 'pv_email_add_change':
+        return pv_email_add_change;
       case 'pv_email_add_pw_help':
         return pv_email_add_pw_help;
       case 'pv_email_add_pw_label':

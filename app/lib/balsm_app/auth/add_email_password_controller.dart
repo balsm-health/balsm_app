@@ -74,8 +74,9 @@ class AddEmailPasswordController extends Notifier<AddEmailState> {
   }
 
   /// Adds the email identity with [password]. A wrong or expired code goes
-  /// back to the code step, an address another account has to the first;
-  /// anything else stays here with its message.
+  /// back to the code step, an address another account has (or the server
+  /// refuses, `InvalidEmail`) to the first; anything else stays here with its
+  /// message.
   Future<void> complete(String password) async {
     if (state.busy || state.step != AddEmailStep.password) return;
     final (email, code) = (state.email, state.code);
@@ -86,7 +87,7 @@ class AddEmailPasswordController extends Notifier<AddEmailState> {
       (methods) => AddEmailState(step: AddEmailStep.done, email: email, methods: methods),
       (f) => switch (f) {
         UnauthorizedFailure() => AddEmailState(step: AddEmailStep.code, email: email, error: f),
-        ConflictFailure() => AddEmailState(email: email, error: f),
+        ConflictFailure() || ValidationFailure(code: 'InvalidEmail') => AddEmailState(email: email, error: f),
         _ => AddEmailState(step: AddEmailStep.password, email: email, code: code, error: f),
       },
     );
