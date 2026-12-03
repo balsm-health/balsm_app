@@ -1,4 +1,6 @@
 {
   "APP": "balsm",
-  "FLAVOR": "dev"
+  "FLAVOR": "dev",
+  "GOOGLE_SERVER_CLIENT_ID": "398864750921-cbpq873b9r1pp6gkvc46joalrt7n61uo.apps.googleusercontent.com",
+  "GOOGLE_IOS_CLIENT_ID": "398864750921-nbusmk3hu7p1ampa9a3td01p2m4e92jo.apps.googleusercontent.com"
 }

@@ -21,7 +21,11 @@ sealed class AppFailure {
 }
 
 final class ValidationFailure extends AppFailure {
-  const ValidationFailure(super.message);
+  const ValidationFailure(super.message, {this.code});
+
+  /// Why, machine-readable, when the source named it (e.g. the server's
+  /// `InvalidEmail`), so a caller can branch without matching [message].
+  final String? code;
 }
 
 final class NotFoundFailure extends AppFailure {

@@ -135,13 +135,17 @@ class BalsmAuthAdapter {
         ),
       );
 
-  /// POST /auth/apple
+  /// POST /auth/apple — [givenName] / [familyName] are what Apple handed the
+  /// app (first authorization only); the server keeps them for a new account.
   Future<AuthTokens> signInWithApple(
     String idToken,
     String authCode,
+    String nonce,
     String deviceId,
     String deviceLabel,
     String countryCode, {
+    String? givenName,
+    String? familyName,
     CancelToken? cancelToken,
   }) =>
       _guard(
@@ -150,9 +154,12 @@ class BalsmAuthAdapter {
             AppleSignInRequest(
               idToken: idToken,
               authorizationCode: authCode,
+              nonce: nonce,
               deviceId: deviceId,
               deviceLabel: deviceLabel,
               countryCode: countryCode,
+              givenName: givenName,
+              familyName: familyName,
             ),
             cancelToken: cancelToken,
           ),
@@ -236,6 +243,59 @@ class BalsmAuthAdapter {
         ),
       );
 
+  /// GET /account/identities
+  Future<List<AccountIdentity>> getIdentities({CancelToken? cancelToken}) =>
+      _guard(() async => (await _api.getIdentities(cancelToken: cancelToken)).identities);
+
+  /// POST /account/identities/google
+  Future<List<AccountIdentity>> linkGoogle(String idToken, {CancelToken? cancelToken}) => _guard(
+        () async =>
+            (await _api.linkGoogle(LinkGoogleIdentityRequest(idToken: idToken), cancelToken: cancelToken)).identities,
+      );
+
+  /// POST /account/identities/apple — [nonce] is the raw nonce.
+  Future<List<AccountIdentity>> linkApple(
+    String idToken,
+    String authorizationCode,
+    String nonce, {
+    CancelToken? cancelToken,
+  }) =>
+      _guard(
+        () async => (await _api.linkApple(
+          LinkAppleIdentityRequest(idToken: idToken, authorizationCode: authorizationCode, nonce: nonce),
+          cancelToken: cancelToken,
+        ))
+            .identities,
+      );
+
+  /// DELETE /account/identities/{provider}
+  Future<List<AccountIdentity>> unlinkIdentity(String provider, {CancelToken? cancelToken}) =>
+      _guard(() async => (await _api.unlinkIdentity(provider, cancelToken: cancelToken)).identities);
+
+  /// POST /account/identities/email/start — emails a code to [email]; the
+  /// email is written in the app's language.
+  Future<void> startEmailIdentity(String email, {CancelToken? cancelToken}) => _guard(
+        () => _api.startEmailIdentity(
+          StartEmailIdentityRequest(email: email, language: _language?.call()),
+          cancelToken: cancelToken,
+        ),
+      );
+
+  /// POST /account/identities/email/complete
+  Future<List<AccountIdentity>> completeEmailIdentity(
+    String email,
+    String code,
+    String password, {
+    CancelToken? cancelToken,
+  }) =>
+      _guard(
+        () async => (await _api.completeEmailIdentity(
+          CompleteEmailIdentityRequest(email: email, code: code, password: password),
+          cancelToken: cancelToken,
+        ))
+            .identities,
+      );
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   Future<T> _guard<T>(Future<T> Function() run) async {
@@ -259,15 +319,25 @@ class BalsmAuthAdapter {
       return AuthException(
         code: 'account_locked',
         message: authStrings.current.errorLockedFor(retryAfter),
+        statusCode: 423,
       );
     }
-    // Use generic message; never echo server text (may contain PII).
-    return AuthException(code: e.code, message: _messageFromCode(e.code));
+    // Use generic message; never echo server text (may contain PII). The code
+    // stays the server's, since callers branch on names like EmailRegistered;
+    // only the message falls back to the status when the name is not one we
+    // know (CountryDenied → 403 → "Access denied.").
+    final message = _messageFromCode(e.code) ?? _messageFromCode(ApiException.codeForStatus(e.statusCode));
+    return AuthException(
+      code: e.code,
+      message: message ?? authStrings.current.errorUnexpected,
+      statusCode: e.statusCode,
+    );
   }
 
-  /// The user-facing message for an API error [code], in the active language. Infrastructure reads the
-  /// module bundle synchronously (`authStrings.current`), as its docs allow outside presentation.
-  String _messageFromCode(String code) {
+  /// The user-facing message for an API error [code], in the active language, or null for a code this
+  /// adapter does not know. Infrastructure reads the module bundle synchronously (`authStrings.current`),
+  /// as its docs allow outside presentation.
+  String? _messageFromCode(String code) {
     final m = authStrings.current;
     return switch (code) {
       'invalid_request' => m.errorInvalidRequest,
@@ -277,11 +347,18 @@ class BalsmAuthAdapter {
       'conflict' => m.errorConflict,
       'validation_error' => m.errorValidation,
       'account_locked' => m.errorLocked,
-      'rate_limited' => m.errorRateLimited,
+      'rate_limited' || 'RateLimitExceeded' => m.errorRateLimited,
       'server_error' => m.errorServer,
       'otp_expired' => m.errorOtpExpired,
       'otp_invalid' => m.errorOtpInvalid,
-      _ => m.errorUnexpected,
+      'IdentityInUse' => m.identity.inUse,
+      'ProviderAlreadyLinked' => m.identity.alreadyLinked,
+      'LastSignInMethod' => m.identity.lastMethod,
+      'EmailInUse' => m.identity.emailInUse,
+      'InvalidCode' => m.identity.invalidCode,
+      'WeakPassword' => m.identity.weakPassword,
+      'InvalidEmail' => m.identity.invalidEmail,
+      _ => null,
     };
   }
 }

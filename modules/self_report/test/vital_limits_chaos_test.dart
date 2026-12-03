@@ -49,7 +49,17 @@ void main() {
 
   group('weight handles every double, including the unrepresentable', () {
     test('NaN, infinities, negatives, subnormals', () {
-      for (final w in [double.nan, double.infinity, double.negativeInfinity, -0.0, -1.0, 5e-324, 1e308, 0.4999, 500.0001]) {
+      for (final w in [
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+        -0.0,
+        -1.0,
+        5e-324,
+        1e308,
+        0.4999,
+        500.0001
+      ]) {
         expect(() => VitalLimits.weightKgOk(w), returnsNormally);
         expect(VitalLimits.weightKgOk(w), isFalse, reason: '$w');
       }

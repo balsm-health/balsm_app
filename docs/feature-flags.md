@@ -59,6 +59,8 @@ the device.
 | `mother_child` | off | Mother & Child: family member profiles kept on this phone, the people picker under the Home header that switches every screen to one of them, each member's emergency card, children's vaccinations and growth log, and pregnancy tracking (babies, pregnancy records, birth). Off, the app keeps one profile and the account switcher's session-only family list, exactly as before. |
 | `family_link` | off | Family links: in the Add family member sheet, "Scan their QR code" asks someone with their own Balsm account to link; they approve or decline in their own app (pulled on app start, resume, the Family screen and pull-to-refresh — there is no push). Linked people show in Family as read-only, with their emergency card when they choose to share it — sealed so only the other person's phone can open it. Sends the link request, the relation and the device public keys to the server; never a readable card. Needs `mother_child` on as well. Off, nothing is sent and Family is as before. |
 | `maintenance` | on | Maintenance mode: the app reads the `maintenance` block of the release manifest (`/version/<brand>.json` on the web host, see `docs/app-update.md`) and `GET /api/v1/maintenance` (anonymous, no patient data), taking the stricter answer, on launch, on resume, every 5 minutes and on "Check again". In read-only maintenance a strip sits above the tab bar and logging, adding, syncing, sharing and sign-in are paused; in a full block only the emergency card and the emergency number stay reachable. Neither source answering never blocks the app. Off, neither is read. |
+| `sign_in_apple` | off | Rollout **brake** for Sign in with Apple (iOS only) on Welcome, the email screen and Account details. Whether the button shows is the server's switch, `GET /auth/providers` (see [Social sign-in: who sees a button](social-sign-in-setup.md#who-sees-a-button)); this flag explicitly **off** hides it on the next flag refresh, no release needed. Unreadable (analytics opted out, flags not loaded yet) does **not** hide it. Against an older API without that route (404) the flag alone decides and must be on. |
+| `sign_in_google` | off | Rollout brake for Sign in with Google (Android, macOS, iOS), same rule as `sign_in_apple`. Also needs `GOOGLE_SERVER_CLIENT_ID` (and `GOOGLE_IOS_CLIENT_ID` on iOS) in the build; without them the button stays hidden whatever the flag says. On iOS it shows only when Apple shows too (App Review 4.8). |
 
 ## Turning a flag on
 
@@ -75,7 +77,24 @@ Asking PostHog for flags sends it the device's analytics id. A patient who
 opted out of analytics is therefore never asked about, and gets fallbacks (or
 the build define). The same is true of the web build, which carries no PostHog
 at all. A feature that must reach those users needs a source that does not
-depend on analytics consent.
+depend on analytics consent. Sign in with Apple and Google are such features: the server decides
+(`GET /auth/providers`) and their flags only brake, so an unreadable flag does
+not hide them.
+
+### Targeting a build
+
+The app sets two person properties for flag evaluation (build metadata only,
+nothing about the patient): `flavor` (`dev` | `staging` | `prod`) and `brand`
+(`balsm` | `balsm_pro`). They are set on launch and again after sign-out, and
+flags are reloaded each time. Use them in a PostHog flag's release conditions.
+
+Current rules:
+
+- `sign_in_apple`, `sign_in_google`: `flavor` in [`dev`, `staging`]
+- `account_delete_now`: `flavor` = `dev`
+
+Builds older than this change do not send the properties, so they never match
+a rule that requires one. As above, a patient who opted out is never asked.
 
 ## Adding a flag for a new feature
 

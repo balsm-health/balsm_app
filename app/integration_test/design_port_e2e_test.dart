@@ -1356,8 +1356,11 @@ void main() {
     for (final e in errors) {
       debugPrint('MONKEY ERROR: $e');
     }
-    expect(errors, isEmpty,
-        reason: 'errors:\n${errors.join('\n')}\n\nlast actions:\n${trail.reversed.take(15).join('\n')}',);
+    expect(
+      errors,
+      isEmpty,
+      reason: 'errors:\n${errors.join('\n')}\n\nlast actions:\n${trail.reversed.take(15).join('\n')}',
+    );
     await shutDown(tester);
   });
 }

@@ -24,6 +24,9 @@ class ApiRoutes {
   static const auth_password_sign_in = '$_auth/password/sign-in';
   static const auth_password = '$_auth/password';
   static const auth_password_reset = '$_auth/password/reset';
+  // Which social providers this server accepts (anonymous; 404 on servers
+  // older than the route).
+  static const auth_providers = '$_auth/providers';
 
   // ── Account ───────────────────────────────────────────────────────────────
   static const _account = '/account';
@@ -34,6 +37,15 @@ class ApiRoutes {
   static const account_language = '$_account/language';
   static const account_country = '$_account/country';
   static const account_profile = '$_account/profile';
+  // Sign-in methods (server module: Auth). GET lists, POST {provider} links,
+  // DELETE {provider} unlinks.
+  static const account_identities = '$_account/identities';
+  static const account_identities_google = '$account_identities/google';
+  static const account_identities_apple = '$account_identities/apple';
+  static String accountIdentity(String provider) => '$account_identities/$provider';
+  // Add email + password: start emails a code, complete redeems it.
+  static const account_identities_email_start = '$account_identities/email/start';
+  static const account_identities_email_complete = '$account_identities/email/complete';
 
   // ── Emergency QR ──────────────────────────────────────────────────────────
   static const _emergency_qr = '/emergency-qr';

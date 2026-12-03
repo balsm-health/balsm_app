@@ -1,0 +1,1 @@
+Connect or disconnect Apple and Google from Account details → Connected accounts, so an account can add or remove a way to sign in (the last remaining method cannot be removed). ([#187](https://github.com/balsm-health/balsm_app/pull/187))
