@@ -223,8 +223,21 @@ trap cleanup EXIT
 # Play refuses a versionCode it already has; find out before a long build.
 if has play; then
   step "Checking Play's highest versionCode"
-  PLAY_TOKEN="$(gcloud auth print-access-token --impersonate-service-account="$PLAY_SA" \
-    --scopes=https://www.googleapis.com/auth/androidpublisher 2>/dev/null)" || die "gcloud could not impersonate $PLAY_SA (gcloud auth login; Service Account Token Creator)"
+  PLAY_ERR="$(mktemp)"
+  if ! PLAY_TOKEN="$(gcloud auth print-access-token --impersonate-service-account="$PLAY_SA" \
+      --scopes=https://www.googleapis.com/auth/androidpublisher 2>"$PLAY_ERR")"; then
+    if grep -qiE 'PERMISSION_DENIED|getAccessToken|403' "$PLAY_ERR"; then
+      rm -f "$PLAY_ERR"
+      die "your gcloud account may not act as $PLAY_SA.
+    Ask a Workspace admin to add you to store-uploaders@balsm.health (Admin
+    console → Directory → Groups), wait a few minutes, and run again.
+    Make sure gcloud is signed in as your balsm.health account: gcloud auth login"
+    fi
+    sed 's/^/    gcloud: /' "$PLAY_ERR" >&2
+    rm -f "$PLAY_ERR"
+    die "gcloud could not impersonate $PLAY_SA (gcloud auth login with your balsm.health account)"
+  fi
+  rm -f "$PLAY_ERR"
   HIGHEST="$(PLAY_TOKEN="$PLAY_TOKEN" python3 -I - <<'PY'
 import json, os, urllib.request
 tok = os.environ["PLAY_TOKEN"]
