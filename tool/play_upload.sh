@@ -15,8 +15,11 @@
 #   tool/play_upload.sh --file app.aab --track internal|alpha|beta|production \
 #     [--status completed|draft] [--name "v1.2.0 (51)"] [--package app.balsm.health] [--dry-run]
 #
-# Environment:
-#   PLAY_SERVICE_ACCOUNT_JSON_FILE   path to the service account's JSON key
+# Environment (one of):
+#   PLAY_SERVICE_ACCOUNT             service account email; signs in keylessly by
+#                                    impersonating it with your `gcloud` login
+#                                    (needs Service Account Token Creator on it)
+#   PLAY_SERVICE_ACCOUNT_JSON_FILE   path to a service account JSON key
 #                                    (or PLAY_SERVICE_ACCOUNT_JSON: the JSON itself)
 #
 # --dry-run prints the requests it would make and touches no network, and
@@ -83,19 +86,26 @@ cleanup() {
 trap cleanup EXIT
 chmod 700 "$WORK"
 
-if [ -n "${PLAY_SERVICE_ACCOUNT_JSON_FILE:-}" ]; then
+if [ -n "${PLAY_SERVICE_ACCOUNT:-}" ]; then
+  :
+elif [ -n "${PLAY_SERVICE_ACCOUNT_JSON_FILE:-}" ]; then
   [ -f "$PLAY_SERVICE_ACCOUNT_JSON_FILE" ] || die "PLAY_SERVICE_ACCOUNT_JSON_FILE: $PLAY_SERVICE_ACCOUNT_JSON_FILE does not exist"
   cp "$PLAY_SERVICE_ACCOUNT_JSON_FILE" "$WORK/sa.json"
 elif [ -n "${PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
   (umask 077; printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$WORK/sa.json")
 else
-  die "set PLAY_SERVICE_ACCOUNT_JSON_FILE (or PLAY_SERVICE_ACCOUNT_JSON)"
+  die "set PLAY_SERVICE_ACCOUNT (keyless) or PLAY_SERVICE_ACCOUNT_JSON_FILE"
 fi
 
 # JSON field from a file: json <file> <python expression on d>
 json() { python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 
+if [ -n "${PLAY_SERVICE_ACCOUNT:-}" ]; then
+step "Signing in as $PLAY_SERVICE_ACCOUNT (impersonated with gcloud)"
+TOKEN="$(gcloud auth print-access-token --impersonate-service-account="$PLAY_SERVICE_ACCOUNT" \
+  --scopes=https://www.googleapis.com/auth/androidpublisher 2>/dev/null)" || die "gcloud could not impersonate $PLAY_SERVICE_ACCOUNT (gcloud auth login; Service Account Token Creator)"
+else
 step "Signing in as $(json "$WORK/sa.json" "d['client_email']")"
 (umask 077; json "$WORK/sa.json" "d['private_key']" > "$WORK/key.pem")
 TOKEN_URI="$(json "$WORK/sa.json" "d.get('token_uri') or 'https://oauth2.googleapis.com/token'")"
@@ -113,6 +123,7 @@ RESP="$(curl -sS -X POST "$TOKEN_URI" \
   --data-urlencode "assertion=$HEADER.$CLAIMS.$SIG")"
 TOKEN="$(printf '%s' "$RESP" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("access_token",""))')"
 [ -n "$TOKEN" ] || die "sign-in failed: $RESP"
+fi
 AUTH=(-H "Authorization: Bearer $TOKEN")
 
 # call <method> <url> [curl args...] → body on stdout; fails on HTTP >= 400
