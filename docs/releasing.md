@@ -307,6 +307,44 @@ was already), and `app/android/key.properties` and
 `xcrun altool`, `tool/play_upload.sh` (Play Developer API, curl and openssl)
 and `tool/appgallery_upload.sh`.
 
+## Ad-hoc APKs (Build APKs workflow)
+
+Release builds come from `release.yml` only (Promote or a release tag). The
+**Build APKs** workflow (`build-apks.yml`) is for everything else: a dev-server
+APK to try on a phone, or one build to hand a tester without a release. It
+starts only when someone runs it; no push or tag does. It makes GitHub Actions
+artifacts and nothing else: no GitHub Release, no Firebase, no store.
+
+Run it from GitHub: **Actions → Build APKs → Run workflow**, pick the branch,
+then set:
+
+| Input | What |
+|---|---|
+| `environments` | `dev` (default), `staging`, `prod`, or a comma list such as `dev,staging` |
+| `brand` | the app, `balsm` |
+
+Or from a terminal: `gh workflow run build-apks.yml --ref <branch> -f environments=dev,staging`.
+
+It builds the way the release workflow's Android job does: the server list
+from the `SHARED_ENV_JSON` secret (with a warning and the template list when
+it is missing), the upload keystore when `ANDROID_KEYSTORE_BASE64` is set
+(else the debug key, with a notice), the version from `app/pubspec.yaml`, and
+a time-based build number (see [Build numbers](#build-numbers)), the same for
+every environment in one run.
+
+Each environment is one artifact, `balsm-<env>-<version>+<build>-apk`, with
+`-debugsigned` added when the APK is not signed with the upload key. It holds
+`balsm-<env>-<version>+<build>.apk` and its `.sha256`. The run's summary lists
+environment, version and build, signing, artifact name and backend. Artifacts
+are private to repo members and expire after 14 days.
+
+To install: open the run, download the artifact (needs repo access), unzip it,
+check it with `sha256sum -c <apk>.sha256`, and copy the APK to the phone
+(`adb install -r <apk>`, or open it on the phone and allow installs from that
+source). A debug-signed APK cannot update an install signed with the upload
+key (or the other way round): uninstall the old one first, which clears its
+data.
+
 ## Sending a test build from a Mac (Firebase)
 
 To put a branch in testers' hands without a release, `tool/firebase_local.sh`
