@@ -4,7 +4,6 @@ import 'package:account/account.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:disclosure/disclosure.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -25,6 +24,7 @@ import '../widgets/auth_fields.dart';
 import '../widgets/language_pill.dart';
 import '../widgets/legal_sheet.dart';
 import 'remove_device_account.dart';
+import 'social_sign_in_block.dart';
 import 'walkthrough_screen.dart';
 
 // A step dot growing into the active pill.
@@ -78,10 +78,9 @@ class _WelcomeScreen extends ConsumerWidget {
                   children: [
                     // `.wbody { margin-top: auto }` — lockup + CTAs sit on the cream
                     // fade; watercolor fills the space above.
-                    // `.wbody { margin-top: auto }` with a safety valve. The design's
-                    // 168px lockup assumes the prototype's welcome, which has no social
-                    // buttons; Flutter still shows Google on Android/web/macOS, and that
-                    // extra block plus an error line overflows a 402x900 viewport.
+                    // `.wbody { margin-top: auto }` with a safety valve. The 168px
+                    // lockup, the Apple and Google buttons and an error line together
+                    // overflow a 402x900 viewport.
                     // reverse: true keeps the content bottom-anchored exactly as the
                     // Spacer did, and scrolls instead of clipping when it cannot fit.
                     Expanded(
@@ -125,9 +124,12 @@ class _WelcomeScreen extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(height: 30),
-                              // auth.jsx WelcomeScreen: one button per way in, so the next
-                              // screen knows whether it registers, signs in or creates a
-                              // device-only account.
+                              // auth.jsx WelcomeScreen: Apple and Google first, then "or
+                              // with email". Nothing, and no space, where no provider is
+                              // offered.
+                              const SocialSignInBlock(compact: false),
+                              // One button per way in, so the next screen knows whether it
+                              // registers, signs in or creates a device-only account.
                               PButton(
                                 s.strings.onboarding.w_create,
                                 large: true,
@@ -158,11 +160,6 @@ class _WelcomeScreen extends ConsumerWidget {
                                 onTap: () => _start(s, AuthIntent.deviceOnly),
                               ),
                               const SizedBox(height: 16),
-                              // No social button on this platform, so no separator and
-                              // no space held for one: the design dropped both with the
-                              // buttons (auth.jsx WelcomeScreen). Holding 18px here left
-                              // an empty band under the CTAs that pushed the block up.
-                              if (_googleAvailable) const _GoogleSignInBlock(),
                             ],
                           ),
                         ),
@@ -296,100 +293,6 @@ class _DevConfigPillState extends ConsumerState<_DevConfigPill> {
   }
 }
 
-/// Google sign-in ships on Android and macOS only. Web is off until the
-/// Google Identity Services button is wired: google_sign_in's `signIn()` on
-/// web returns no ID token, so the Balsm token exchange cannot run. iOS deliberately
-/// has NO third-party sign-in: offering one there triggers App Review
-/// guideline 4.8 (Sign in with Apple becomes mandatory), and the Apple
-/// provider stays off until team ownership is settled (account ids are
-/// team-scoped — a transfer would strand every Apple user). Windows/Linux
-/// have no google_sign_in SDK implementation yet.
-bool get _googleAvailable {
-  if (!FlavorConfig.current.socialSignInEnabled) return false;
-  if (FlavorConfig.current.googleServerClientId.isEmpty) return false;
-  if (kIsWeb) return false;
-  return defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.macOS;
-}
-
-/// The welcome screen's "or" + Google button, and the line that says why a
-/// Google sign-in did not go through.
-class _GoogleSignInBlock extends ConsumerWidget {
-  const _GoogleSignInBlock();
-
-  /// Native Google flow, then the Balsm token exchange. A new account enters
-  /// the app directly — the Profile tab's gaps card owns completion, and
-  /// everything DOB-gated stays fail-closed until details are saved.
-  Future<void> _signIn(BuildContext context, WidgetRef ref, PatientAppState s) async {
-    final done = await ref.read(googleSignInControllerProvider.notifier).signIn(countryCode: s.country.value);
-    if (done == null || !context.mounted) return;
-    if (done.isNewUser) {
-      // Google hands the name over now — prefill Personal details.
-      s.setSocialName(givenName: done.givenName, familyName: done.familyName);
-    }
-    unawaited(enterAfterSignIn(context, ref, s));
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = AppScope.of(context);
-    final st = ref.watch(googleSignInControllerProvider);
-    final error = switch (st.error) {
-      null => null,
-      AuthError(kind: AuthErrorKind.lockout, :final lockoutSecs) =>
-        s.strings.auth.auth_locked_retry(lockoutSecs.toString()),
-      AuthError(kind: AuthErrorKind.socialUnavailable) => s.strings.auth.social_unavailable,
-      AuthError(kind: AuthErrorKind.server, :final message) => message,
-      _ => s.strings.auth.social_failed,
-    };
-    return Column(
-      children: [
-        _OrDivider(label: s.strings.onboarding.w_or, ar: s.rtl),
-        const SizedBox(height: 14),
-        _SocialButton(
-          label: s.strings.onboarding.w_google,
-          dark: false,
-          googleG: true,
-          busy: st.busy,
-          onTap: st.busy ? null : () => unawaited(_signIn(context, ref, s)),
-        ),
-        const SizedBox(height: 14),
-        if (error != null) ...[
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              error,
-              textAlign: TextAlign.center,
-              style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-      ],
-    );
-  }
-}
-
-/// Welcome `.wactions` hairline divider — `or` between 28% white rules.
-class _OrDivider extends StatelessWidget {
-  const _OrDivider({required this.label, required this.ar});
-  final String label;
-  final bool ar;
-  @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          const Expanded(child: ColoredBox(color: AppColors.white30, child: SizedBox(height: 1))),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              label,
-              style: Typo.meta(ar: ar).copyWith(color: AppColors.white70, fontWeight: FontWeight.w500),
-            ),
-          ),
-          const Expanded(child: ColoredBox(color: AppColors.white30, child: SizedBox(height: 1))),
-        ],
-      );
-}
-
 // ── Auth header with step dots ───────────────────────────────
 class _AuthHeader extends StatelessWidget {
   const _AuthHeader({required this.onBack, this.step, this.total = 3});
@@ -499,15 +402,10 @@ class _UnderEighteenScreen extends StatelessWidget {
                     // PUBLIC status page (`{BASE_URL}/status`), which carries the
                     // mailto support link — reachable in ≤2 taps, no auth.
                     TextButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const StatusScreen(),
-                        ),
-                      ),
+                      onPressed: () =>
+                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StatusScreen())),
                       icon: const Icon(LucideIcons.lifeBuoy, size: 18),
-                      label: Text(
-                        s.strings.settings.na_status_support,
-                      ),
+                      label: Text(s.strings.settings.na_status_support),
                     ),
                   ],
                 ),
@@ -567,8 +465,9 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
   /// the device-only create (a generic retry prompt, never the exception).
   String? _errorText(PatientAppState s, AuthError? e) => switch (e) {
         null => null,
-        AuthError(kind: AuthErrorKind.lockout, :final lockoutSecs) =>
-          s.strings.auth.auth_locked_retry(lockoutSecs.toString()),
+        AuthError(kind: AuthErrorKind.lockout, :final lockoutSecs) => s.strings.auth.auth_locked_retry(
+            lockoutSecs.toString(),
+          ),
         AuthError(kind: AuthErrorKind.invalidCredentials) => s.strings.auth.pw_invalid_creds,
         AuthError(kind: AuthErrorKind.emailRegistered) => s.strings.auth.signup_email_registered,
         AuthError(kind: AuthErrorKind.server, :final message) => message,
@@ -729,6 +628,9 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                         const SizedBox(height: 8),
                         Text(help, style: Typo.body(ar: s.rtl)),
                         const SizedBox(height: 24),
+                        // auth.jsx PhoneScreen: the providers above the email field,
+                        // for an account that lives on the server (not device-only).
+                        if (!_device) const SocialSignInBlock(compact: true),
                         _Label(s.strings.emergency.em_label, ar: s.rtl),
                         const SizedBox(height: 8),
                         AuthInput(
@@ -852,10 +754,7 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                           ),
                         AuthIntent.deviceOnly => const SizedBox.shrink(),
                       },
-                      if (s.authIntent != AuthIntent.signIn) ...[
-                        const SizedBox(height: 8),
-                        TermsLine(s: s),
-                      ],
+                      if (s.authIntent != AuthIntent.signIn) ...[const SizedBox(height: 8), TermsLine(s: s)],
                     ],
                   ),
                 ),
@@ -895,7 +794,10 @@ class _SwitchLine extends StatelessWidget {
               constraints: const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
               child: Align(
                 widthFactor: 1,
-                child: Text(action, style: style.copyWith(color: s.accent.main, fontWeight: FontWeight.w700)),
+                child: Text(
+                  action,
+                  style: style.copyWith(color: s.accent.main, fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ),
@@ -983,7 +885,10 @@ class _UnlockScreenState extends ConsumerState<_UnlockScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Semantics(header: true, child: Text(s.strings.auth.unlock_title, style: Typo.title(ar: s.rtl))),
+                      Semantics(
+                        header: true,
+                        child: Text(s.strings.auth.unlock_title, style: Typo.title(ar: s.rtl)),
+                      ),
                       const SizedBox(height: 8),
                       Text(s.strings.auth.unlock_help, style: Typo.body(ar: s.rtl)),
                       const SizedBox(height: 24),
@@ -1143,7 +1048,10 @@ class _MergeOrDiscardScreenState extends ConsumerState<_MergeOrDiscardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Semantics(header: true, child: Text(st.merge_title, style: Typo.title(ar: s.rtl))),
+                      Semantics(
+                        header: true,
+                        child: Text(st.merge_title, style: Typo.title(ar: s.rtl)),
+                      ),
                       const SizedBox(height: 8),
                       Text(st.merge_help(s.gender), style: Typo.body(ar: s.rtl)),
                       const SizedBox(height: 24),
@@ -1231,7 +1139,10 @@ class _DiscardConfirmSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(st.discard_confirm_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  st.discard_confirm_title,
+                  style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   st.discard_confirm_body,
@@ -1292,10 +1203,7 @@ Future<void> enterAfterSignIn(BuildContext context, WidgetRef ref, PatientAppSta
   try {
     accepted = await ref
         .read(disclosureDaoProvider)
-        .watchAcceptance(
-          const DisclosureId.value(kDisclosureId),
-          kDisclosureVersion,
-        )
+        .watchAcceptance(const DisclosureId.value(kDisclosureId), kDisclosureVersion)
         .first
         .timeout(_disclosureReadTimeout);
   } on Object catch (_) {
@@ -1315,11 +1223,8 @@ Future<void> enterAfterSignIn(BuildContext context, WidgetRef ref, PatientAppSta
   }
   // Not accepted → present the gate. Pushed over the current screen so backing
   // out (without accepting) simply returns here — no 'app' access is granted.
-  final didAccept = await Navigator.of(context).push<bool>(
-    MaterialPageRoute<bool>(
-      builder: (_) => _DisclosureGateScreen(state: s),
-    ),
-  );
+  final didAccept =
+      await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => _DisclosureGateScreen(state: s)));
   if (!context.mounted) return;
   if (didAccept == true) s.go(AppRoutes.app);
 }
@@ -1354,7 +1259,10 @@ class _AdoptPasswordSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(c.em_adopt_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  c.em_adopt_title,
+                  style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   c.em_adopt_help,
@@ -1400,10 +1308,8 @@ class _OtpScreenState extends ConsumerState<_OtpScreen> with WidgetsBindingObser
 
   /// Asks whether to adopt the password typed before the code was requested.
   /// Null when the sheet is dismissed, which means no.
-  Future<bool?> _askAdoptPassword(PatientAppState s) => showAppSheet<bool>(
-        context,
-        builder: (_) => _AdoptPasswordSheet(s: s),
-      );
+  Future<bool?> _askAdoptPassword(PatientAppState s) =>
+      showAppSheet<bool>(context, builder: (_) => _AdoptPasswordSheet(s: s));
 
   /// For callbacks; the build watches the provider itself.
   bool get _verifying => ref.read(otpControllerProvider).verifying;
@@ -1505,13 +1411,15 @@ class _OtpScreenState extends ConsumerState<_OtpScreen> with WidgetsBindingObser
   @override
   Widget build(BuildContext context) {
     // Not the countdown: it ticks every second, and only [_OtpResendLine] shows it.
-    final (errorState, verifying, noticeState) =
-        ref.watch(otpControllerProvider.select((st) => (st.error, st.verifying, st.notice)));
+    final (errorState, verifying, noticeState) = ref.watch(
+      otpControllerProvider.select((st) => (st.error, st.verifying, st.notice)),
+    );
     final s = AppScope.of(context);
     final error = switch (errorState) {
       null => null,
-      AuthError(kind: AuthErrorKind.lockout, :final lockoutSecs) =>
-        s.strings.auth.auth_locked_retry(lockoutSecs.toString()),
+      AuthError(kind: AuthErrorKind.lockout, :final lockoutSecs) => s.strings.auth.auth_locked_retry(
+          lockoutSecs.toString(),
+        ),
       AuthError(kind: AuthErrorKind.emailRegistered) => s.strings.auth.signup_email_registered,
       AuthError(:final message) => message,
     };
@@ -1792,10 +1700,7 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                         child: Icon(LucideIcons.shieldCheck, size: 34, color: s.accent.main),
                       ),
                       const SizedBox(height: 20),
-                      Text(
-                        s.strings.privacy.pv_title,
-                        style: Typo.display(ar: s.rtl),
-                      ),
+                      Text(s.strings.privacy.pv_title, style: Typo.display(ar: s.rtl)),
                       const SizedBox(height: 10),
                       Text(
                         s.strings.privacy.pv_intro_body,
@@ -1814,12 +1719,7 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                         s.strings.privacy.pv_protect,
                         s.strings.privacy.pv_protect_body,
                       ),
-                      _GateSection(
-                        s,
-                        LucideIcons.scale,
-                        s.strings.privacy.pv_rights,
-                        s.strings.privacy.pv_rights_body,
-                      ),
+                      _GateSection(s, LucideIcons.scale, s.strings.privacy.pv_rights, s.strings.privacy.pv_rights_body),
                       _GateSection(
                         s,
                         LucideIcons.landmark,
@@ -1841,10 +1741,7 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                       const SizedBox(height: 8),
                       if (!_readToEnd)
                         Center(
-                          child: Text(
-                            s.strings.privacy.pv_scroll_hint,
-                            style: Typo.meta(ar: s.rtl),
-                          ),
+                          child: Text(s.strings.privacy.pv_scroll_hint, style: Typo.meta(ar: s.rtl)),
                         ),
                     ],
                   ),
@@ -1953,11 +1850,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     if (d == null) return;
     final ageResult = ref.read(ageGateUseCaseProvider).validate(d);
     if (ageResult.isFailure) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const _UnderEighteenScreen(),
-        ),
-      );
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _UnderEighteenScreen()));
       return;
     }
     // The OTP-verify step already established the session (bearer token
@@ -2123,7 +2016,10 @@ class _UsernameField extends ConsumerWidget {
   void _onChanged(WidgetRef ref, String raw) {
     final v = ref.read(handleCheckProvider(checkKey).notifier).changed(raw);
     if (controller.text != v) {
-      controller.value = TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length));
+      controller.value = TextEditingValue(
+        text: v,
+        selection: TextSelection.collapsed(offset: v.length),
+      );
     }
   }
 
@@ -2164,7 +2060,10 @@ class _UsernameField extends ConsumerWidget {
           if (msg.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(msg, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: col)),
+              child: Text(
+                msg,
+                style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: col),
+              ),
             ),
           if (controller.text.isNotEmpty)
             Padding(
@@ -2289,8 +2188,10 @@ class _Label extends StatelessWidget {
   final String text;
   final bool ar;
   @override
-  Widget build(BuildContext context) =>
-      Text(text, style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary));
+  Widget build(BuildContext context) => Text(
+        text,
+        style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+      );
 }
 
 class _Field extends StatelessWidget {
@@ -2328,7 +2229,10 @@ class _DeviceOnlyWarning extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(text, style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.45)),
+              child: Text(
+                text,
+                style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.45),
+              ),
             ),
           ],
         ),
@@ -2377,11 +2281,9 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
 
   Future<void> _reset() async {
     if (!_resetOk) return;
-    await ref.read(passwordResetControllerProvider.notifier).reset(
-          email: _email.text.trim(),
-          code: _code.text.trim(),
-          newPassword: _newPw.text,
-        );
+    await ref
+        .read(passwordResetControllerProvider.notifier)
+        .reset(email: _email.text.trim(), code: _code.text.trim(), newPassword: _newPw.text);
   }
 
   @override
@@ -2410,7 +2312,10 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
               ),
               const SizedBox(height: 8),
               if (_step == ResetStep.email) ...[
-                Text(s.strings.auth.fp_help, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+                Text(
+                  s.strings.auth.fp_help,
+                  style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                ),
                 const SizedBox(height: 16),
                 AuthInput(
                   controller: _email,
@@ -2460,8 +2365,11 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => setState(() => _showPw = !_showPw),
-                      child:
-                          Icon(_showPw ? LucideIcons.eyeOff : LucideIcons.eye, size: 18, color: AppColors.textTertiary),
+                      child: Icon(
+                        _showPw ? LucideIcons.eyeOff : LucideIcons.eye,
+                        size: 18,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
                   ),
                   onChanged: (_) => setState(() {}),
@@ -2519,87 +2427,6 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
     );
   }
 }
-
-class _SocialButton extends StatelessWidget {
-  const _SocialButton({
-    required this.label,
-    required this.dark,
-    required this.onTap,
-    this.googleG = false,
-    this.busy = false,
-  });
-  final String label;
-  final bool dark;
-  final bool googleG;
-
-  /// Spinner in place of the mark + label while this provider's flow runs.
-  final bool busy;
-
-  /// Null while any provider flow is in flight, so neither button re-enters.
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        height: 52,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: dark ? AppColors.nearBlack : AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          border: dark ? null : Border.all(color: AppColors.nearBlackSoft.withValues(alpha: 0.18), width: 1.5),
-        ),
-        child: busy
-            ? Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: dark ? AppColors.white : AppColors.nearBlackSoft,
-                  ),
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (googleG) const _GoogleMark(),
-                  const SizedBox(width: 10),
-                  // Flexible, not bare: the label is translated and text-scaled,
-                  // so a fixed-width row overflows on a narrow phone in Arabic.
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Typo.body(ar: s.rtl).copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: dark ? AppColors.white : AppColors.nearBlackSoft,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-class _GoogleMark extends StatelessWidget {
-  const _GoogleMark();
-  @override
-  Widget build(BuildContext context) => SvgPicture.string(_kGoogleGSvg, width: 18, height: 18);
-}
-
-const _kGoogleGSvg = '''
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
-  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-</svg>
-''';
 
 /// Holds [child] to at least [lines] lines of [style], centred inside.
 ///
@@ -2685,7 +2512,10 @@ class _GateSection extends StatelessWidget {
                   style: Typo.subhead(ar: s.rtl).copyWith(fontSize: FontSizes.bodyLg, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
-                Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+                Text(
+                  body,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                ),
               ],
             ),
           ),

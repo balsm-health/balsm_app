@@ -6,8 +6,10 @@
 /// What may stay as `setState` is view-local state only: focus, toggles, a
 /// button's in-flight flag, animation plumbing.
 const Map<String, int> setStateBaseline = {
+  // develop #173, merged in: a busy flag and the confirm toggle, view state only.
   'app/lib/balsm_app/kit.dart': 3,
   'app/lib/balsm_app/maintenance/maintenance_widgets.dart': 1,
+  'app/lib/balsm_app/screens/add_email_password_sheet.dart': 9,
   'app/lib/balsm_app/screens/add_prescription_sheet.dart': 2,
   'app/lib/balsm_app/screens/auth_flow.dart': 20,
   'app/lib/balsm_app/screens/care_import_sheet.dart': 5,
@@ -36,6 +38,8 @@ const Map<String, int> setStateBaseline = {
   'app/lib/balsm_app/screens/records_detail.dart': 9,
   'app/lib/balsm_app/screens/records_screen.dart': 6,
   'app/lib/balsm_app/screens/report_flow.dart': 5,
+  'app/lib/balsm_app/screens/sign_in_methods_section.dart': 14,
+  'app/lib/balsm_app/screens/social_sign_in_block.dart': 7,
   'app/lib/balsm_app/screens/storage_sheet.dart': 3,
   'app/lib/balsm_app/screens/trends_screen.dart': 2,
   'app/lib/balsm_app/screens/walkthrough_screen.dart': 9,
@@ -44,7 +48,6 @@ const Map<String, int> setStateBaseline = {
   'app/lib/balsm_app/widgets/body_map.dart': 3,
   'app/lib/balsm_app/widgets/delete_kit.dart': 14,
   'app/lib/balsm_app/widgets/family_qr_scan.dart': 2,
-  // develop #173, merged in: a busy flag and the confirm toggle, view state only.
   'app/lib/balsm_app/widgets/lost_data_screen.dart': 3,
   'app/lib/balsm_app/widgets/num_pad.dart': 1,
   'app/lib/balsm_app/widgets/phone_field.dart': 3,

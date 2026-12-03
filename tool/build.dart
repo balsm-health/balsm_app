@@ -309,9 +309,12 @@ Future<void> main(List<String> argv) async {
 
   final extra = args; // remaining args pass straight through to flutter
   final target = 'lib/brands/$brandKey/main_$brandKey.dart';
+  // Later files win on a duplicate key, so the tracked per-brand file goes
+  // last: brand-owned values (APP, FLAVOR, HOST_SUFFIX, the Google OAuth client
+  // ids) cannot be overridden by a machine's or CI's shared server list.
   final defines = [
-    '--dart-define-from-file=env/$brandKey/$env.json',
     '--dart-define-from-file=env/$servers.json',
+    '--dart-define-from-file=env/$brandKey/$env.json',
   ];
   // Omitted where Flutter has no flavor concept — see [Artifact.flavor].
   final flavor = (artifact?.flavor ?? true) ? ['--flavor', brand.flavor] : const <String>[];
@@ -561,9 +564,6 @@ void _collect(Artifact artifact, String brand, String env, String appDir) {
   for (final e in defines.entries) {
     final v = e.value;
     if (v is! String || !v.contains('REPLACE_ME')) continue;
-    // Placeholder sign-in ids only matter when the buttons are shown.
-    final social = e.key.startsWith('GOOGLE_') || e.key.startsWith('APPLE_');
-    if (social && defines['SOCIAL_SIGN_IN_ENABLED'] != true) continue;
     blockers.add('${e.key} is still the REPLACE_ME placeholder');
   }
 

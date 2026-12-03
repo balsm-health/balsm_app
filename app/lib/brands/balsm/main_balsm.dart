@@ -22,6 +22,7 @@ import 'package:profile/profile.dart';
 import '../../balsm_app/app_state.dart';
 import '../../balsm_app/auth/boot_session.dart';
 import '../../balsm_app/auth/go_online_controller.dart';
+import '../../balsm_app/auth/server_social_providers.dart';
 import '../../balsm_app/care/map_packs/drift_map_pack_download_store.dart';
 import '../../balsm_app/care/map_packs/map_pack_download_controller.dart';
 import '../../balsm_app/care/map_packs/map_pack_download_store.dart';
@@ -135,11 +136,45 @@ Future<void> bootstrap({
     );
     analyticsConsent.addSink(surveyGuard);
   }
-  await initPostHog(analyticsEnabled: analyticsConsent.enabled, campaign: campaign);
-  // Screen recording: opt-in, separate from analytics, Android and iOS only.
+  // Session replay is for support only: off unless the patient turned on
+  // "Share screen recordings" (Privacy & data) in the last 7 days, because
+  // Balsm support asked them to — and never without analytics consent. Read
+  // before setup: the native recorder starts AT setup when replay is on, so
+  // the SDK config is the only gate; a change takes effect on the next start.
+  // Android and iOS only.
   final replayConsent = await ReplayConsent.load(globalKV);
   final replayOnThisPlatform =
       !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+  final postHogConfigured = (FlavorConfig.current.posthogApiKey ?? '').isNotEmpty;
+  final supportReplay = postHogConfigured &&
+      replayOnThisPlatform &&
+      supportReplayActive(analyticsEnabled: analyticsConsent.enabled, replay: replayConsent);
+  await initPostHog(
+    analyticsEnabled: analyticsConsent.enabled,
+    supportReplay: supportReplay,
+    supportRecording: supportReplay
+        ? supportRecordingSuperProperties(until: replayConsent.until!, code: replayConsent.supportCode!)
+        : const {},
+    campaign: campaign,
+  );
+  if (supportReplay) {
+    // Withdrawing either consent stops the recording now, not next launch.
+    replayConsent.markRecording();
+    final stopper = SupportReplayStopper(recorder: const PostHogReplayRecorder(), replay: replayConsent);
+    analyticsConsent.addSink(stopper);
+  }
+  if (postHogConfigured) {
+    // Keep the linked-flag person property in step with the switch, so the
+    // next launch's preloaded flags already match it, and switching it off
+    // also turns the project's linked flag off for this device at once.
+    // Not back on within a recording launch: that recorder was stopped and
+    // must stay stopped until the next start.
+    replayConsent.addListener(() {
+      final on = replayConsent.enabled;
+      if (!analyticsConsent.enabled || (on && supportReplay)) return;
+      unawaited(applyFlagTargetingProperties(replaySupportConsent: on));
+    });
+  }
 
   // Feature flags. Sources are asked in order and the first that knows a flag
   // wins: PostHog (remote, consent-gated), then this build's FEATURE_FLAGS
@@ -209,18 +244,6 @@ Future<void> bootstrap({
     hasOfflinePassword: boot.hasOfflinePassword,
   );
   state.attachFlags(flags);
-  // Records only the sign-in funnel — screens with no health data — and only
-  // with both consents; everything else, including the whole signed-in app,
-  // keeps the recorder stopped (SessionReplayGate).
-  if (replayOnThisPlatform) {
-    final replayGate = SessionReplayGate(
-      recorder: const PostHogReplayRecorder(),
-      allowedRoutes: kReplayAllowedRoutes,
-    )..update(replayEnabled: replayConsent.enabled, route: state.route);
-    analyticsConsent.addSink(replayGate);
-    replayConsent.addListener(() => replayGate.update(replayEnabled: replayConsent.enabled));
-    state.addListener(() => replayGate.update(route: state.route));
-  }
   final fileStore = await createUserFileStore(
     activeUser: () => containerUserId,
     keychain: keychain,
@@ -386,6 +409,9 @@ Future<void> bootstrap({
 
   // Seed the in-session user id from the boot-time session.
   container.read(_sessionUserIdProvider.notifier).state = containerUserId;
+  // Which social providers the server accepts (GET /auth/providers): asked at
+  // every start; Welcome, the email screen and Account details ask again.
+  unawaited(container.read(serverSocialProvidersProvider.notifier).refresh());
   // Bind telemetry to the restored session (opaque id only). Null when signed
   // out, which resets the analytics identity — see the sign-out listener —
   // and null for a device-only account, whose id never leaves the phone.
@@ -497,7 +523,7 @@ Future<void> bootstrap({
     UncontrolledProviderScope(
       container: container,
       child: _ReplayRoot(
-        replayOnThisPlatform,
+        supportReplay,
         PatientApp(
           navObservers: [
             AnalyticsRouteObserver(analytics),

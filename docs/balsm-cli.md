@@ -134,7 +134,7 @@ it ignored.
 | `--obfuscate=off` on a phone or desktop build | stops |
 | A flag passed through to flutter that undoes the protection: `--no-obfuscate`, `--source-maps`, `--no-shrink`, `--no-minify`, `--dump-info`, `--debug`, `--profile`, or a web optimisation level below the release default | stops |
 | No server named `Production` in `ENVS`, or it is not `https://` | stops |
-| A define still set to a `REPLACE_ME` placeholder (sign-in ids only count when `SOCIAL_SIGN_IN_ENABLED` is true) | stops |
+| A define still set to a `REPLACE_ME` placeholder | stops |
 | `app/ios/Runner/Info.plist` ships a `REPLACE_ME` value | stops |
 | The server-list file is not valid JSON | stops |
 | `apk` with no `key.properties` | warning |

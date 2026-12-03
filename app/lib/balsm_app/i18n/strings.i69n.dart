@@ -2431,7 +2431,7 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
   String get w_create => "Create an account";
   String get w_device => "Use on this device only";
   String get w_signin => "Sign in";
-  String get w_or => "or";
+  String get w_or_email => "or with email";
   String get w_apple => "Continue with Apple";
   String get w_google => "Continue with Google";
   String get lang_to_en => "Switch to English";
@@ -2474,8 +2474,8 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
         return w_device;
       case 'w_signin':
         return w_signin;
-      case 'w_or':
-        return w_or;
+      case 'w_or_email':
+        return w_or_email;
       case 'w_apple':
         return w_apple;
       case 'w_google':
@@ -2636,9 +2636,45 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String get pv_analytics_h => "Help us improve the app";
   String get pv_replay => "Share screen recordings";
   String get pv_replay_h =>
-      "Masked recordings of sign-in screens only — never your health screens";
+      "Only when Balsm support asks you to. Records the app with all text and images hidden, and turns itself off after 7 days.";
+  String get pv_replay_on_h =>
+      "Recording now, with all text and images hidden. Turns itself off after 7 days.";
+  String pv_replay_restart_h(Gender gender) =>
+      "Restart Balsm to start recording. Turns itself off after 7 days.";
+  String get pv_replay_code => "Support code";
+  String pv_replay_code_h(Gender gender) =>
+      "Send this code to Balsm support so they can find your recording.";
+  String get pv_replay_code_copy => "Copy support code";
+  String get pv_replay_code_copied => "Support code copied";
   String get pv_research => "Research contributions";
   String get pv_research_h => "De-identified data for medical studies";
+  String pv_signin_disconnect_title(String provider) => "Disconnect $provider?";
+  String pv_signin_disconnect_body(String provider) =>
+      "You won't be able to sign in with $provider anymore. You can connect it again later.";
+  String pv_signin_connect_a11y(String provider) => "Connect $provider";
+  String pv_signin_disconnect_a11y(String provider) => "Disconnect $provider";
+  String pv_signin_busy(String provider) => "Updating $provider…";
+  String get pv_signin_last =>
+      "Your only way to sign in. Connect another method before disconnecting it.";
+  String get pv_signin_load_failed =>
+      "Couldn't load your sign-in methods. Tap to try again.";
+  String get pv_signin_email_password => "Email & password";
+  String get pv_signin_add => "Add";
+  String get pv_signin_add_a11y => "Add email and password";
+  String get pv_email_add_title => "Add email & password";
+  String get pv_email_add_help =>
+      "Sign in with an email and password too. We'll send a code to confirm the email is yours.";
+  String get pv_email_add_send => "Send code";
+  String get pv_email_add_code_help => "Enter the 6-digit code we sent to";
+  String get pv_email_add_code_label => "Verification code";
+  String get pv_email_add_next => "Continue";
+  String get pv_email_add_resend => "Send a new code";
+  String get pv_email_add_change => "Change email";
+  String get pv_email_add_pw_help => "Choose a password to sign in with";
+  String get pv_email_add_pw_label => "Password";
+  String get pv_email_add_save => "Add email & password";
+  String get pv_email_add_failed =>
+      "Couldn't add your email. Please try again.";
   String get pv_security => "Security";
   String get pv_bio => "Biometric app lock";
   String pv_bio_h(Gender gender) => "Unlock with Face ID / fingerprint";
@@ -2700,10 +2736,66 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_replay;
       case 'pv_replay_h':
         return pv_replay_h;
+      case 'pv_replay_on_h':
+        return pv_replay_on_h;
+      case 'pv_replay_restart_h':
+        return pv_replay_restart_h;
+      case 'pv_replay_code':
+        return pv_replay_code;
+      case 'pv_replay_code_h':
+        return pv_replay_code_h;
+      case 'pv_replay_code_copy':
+        return pv_replay_code_copy;
+      case 'pv_replay_code_copied':
+        return pv_replay_code_copied;
       case 'pv_research':
         return pv_research;
       case 'pv_research_h':
         return pv_research_h;
+      case 'pv_signin_disconnect_title':
+        return pv_signin_disconnect_title;
+      case 'pv_signin_disconnect_body':
+        return pv_signin_disconnect_body;
+      case 'pv_signin_connect_a11y':
+        return pv_signin_connect_a11y;
+      case 'pv_signin_disconnect_a11y':
+        return pv_signin_disconnect_a11y;
+      case 'pv_signin_busy':
+        return pv_signin_busy;
+      case 'pv_signin_last':
+        return pv_signin_last;
+      case 'pv_signin_load_failed':
+        return pv_signin_load_failed;
+      case 'pv_signin_email_password':
+        return pv_signin_email_password;
+      case 'pv_signin_add':
+        return pv_signin_add;
+      case 'pv_signin_add_a11y':
+        return pv_signin_add_a11y;
+      case 'pv_email_add_title':
+        return pv_email_add_title;
+      case 'pv_email_add_help':
+        return pv_email_add_help;
+      case 'pv_email_add_send':
+        return pv_email_add_send;
+      case 'pv_email_add_code_help':
+        return pv_email_add_code_help;
+      case 'pv_email_add_code_label':
+        return pv_email_add_code_label;
+      case 'pv_email_add_next':
+        return pv_email_add_next;
+      case 'pv_email_add_resend':
+        return pv_email_add_resend;
+      case 'pv_email_add_change':
+        return pv_email_add_change;
+      case 'pv_email_add_pw_help':
+        return pv_email_add_pw_help;
+      case 'pv_email_add_pw_label':
+        return pv_email_add_pw_label;
+      case 'pv_email_add_save':
+        return pv_email_add_save;
+      case 'pv_email_add_failed':
+        return pv_email_add_failed;
       case 'pv_security':
         return pv_security;
       case 'pv_bio':
@@ -2822,6 +2914,8 @@ class ProfileStrings implements i69n.I69nMessageBundle {
   String get conn_accounts => "Connected accounts";
   String get conn_apple => "Apple ID";
   String get conn_google => "Google account";
+  String get conn_primary => "Connected";
+  String get conn_remove => "Remove";
   String get conn_connect => "Connect";
   String get p_cond => "Medical profile";
   String get p_care => "Care team";
@@ -2941,6 +3035,10 @@ class ProfileStrings implements i69n.I69nMessageBundle {
         return conn_apple;
       case 'conn_google':
         return conn_google;
+      case 'conn_primary':
+        return conn_primary;
+      case 'conn_remove':
+        return conn_remove;
       case 'conn_connect':
         return conn_connect;
       case 'p_cond':

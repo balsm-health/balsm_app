@@ -10,7 +10,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:gal/gal.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +30,7 @@ import 'go_online_sheet.dart';
 import 'profile_edit_draft.dart';
 import 'profile_screen.dart' show ProfileScreen;
 import 'profile_subscreens.dart';
+import 'sign_in_methods_section.dart';
 
 // An emoji flag glyph, sized to its row rather than to the text scale.
 const _flagEmojiSize = 20.0;
@@ -42,7 +42,10 @@ void openPersonalDetails(BuildContext context) {
   final s = AppScope.of(context);
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
-      builder: (_) => Directionality(textDirection: s.dir, child: AdaptiveFrame(child: PersonalDetailsScreen(s: s))),
+      builder: (_) => Directionality(
+        textDirection: s.dir,
+        child: AdaptiveFrame(child: PersonalDetailsScreen(s: s)),
+      ),
     ),
   );
 }
@@ -93,11 +96,6 @@ final FutureProvider<Set<ProfileGap>> profileGapsProvider = FutureProvider.autoD
   };
 });
 
-/// Connected accounts (Apple / Google) on Account details. Off until Apple ID
-/// and Google sign-in are configured — the rows could only ever show
-/// "disconnected" and a Connect button that links nothing.
-const _showConnectedAccounts = false;
-
 class PersonalDetailsScreen extends ConsumerStatefulWidget {
   const PersonalDetailsScreen({required this.s, super.key});
   final PatientAppState s;
@@ -144,7 +142,10 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
   void _setHandle(String raw) {
     final v = _handleCheck.changed(raw, original: ref.read(profileEditDraftProvider(_form)).origHandle);
     if (handle.text != v) {
-      handle.value = TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length));
+      handle.value = TextEditingValue(
+        text: v,
+        selection: TextSelection.collapsed(offset: v.length),
+      );
     }
   }
 
@@ -404,27 +405,10 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                   // Account (handle + QR share)
                   _Section(icon: LucideIcons.atSign, title: s.strings.profile.pd_account, s: s),
                   _Card([_HandleField(controller: handle, checkKey: _handleKey, onChanged: _setHandle, s: s)]),
-                  // Connected accounts — visual match of home.jsx. Hidden behind
-                  // [_showConnectedAccounts] until Apple/Google sign-in is set up.
-                  if (_showConnectedAccounts) ...[
-                    _Section(icon: LucideIcons.link, title: s.strings.profile.conn_accounts, s: s),
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.white,
-                        borderRadius: BorderRadius.circular(AppRadii.lg),
-                        border: Border.all(color: AppColors.border),
-                        boxShadow: AppShadows.sm,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          _ConnectedRow(apple: true, label: s.strings.profile.conn_apple, last: false, s: s),
-                          _ConnectedRow(apple: false, label: s.strings.profile.conn_google, last: true, s: s),
-                        ],
-                      ),
-                    ),
-                  ],
+                  // Connected accounts (home.jsx): connect / remove Apple and Google.
+                  SignInMethodsSection(
+                    title: _Section(icon: LucideIcons.link, title: s.strings.profile.conn_accounts, s: s),
+                  ),
                   // Basic info — name (→ display_name), date of birth (PHI, 18+),
                   // gender. All persisted via PATCH /account/profile.
                   _Section(icon: LucideIcons.user, title: s.strings.profile.pd_basic_info, s: s),
@@ -456,7 +440,11 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                   // Contact — phone, national ID (PHI/PII, encrypted), nationality.
                   _Section(icon: LucideIcons.phone, title: s.strings.profile.pd_contact_section, s: s),
                   _Card([
-                    _Labeled(label: s.strings.profile.pd_phone, s: s, child: PhoneField(controller: _phoneCtrl)),
+                    _Labeled(
+                      label: s.strings.profile.pd_phone,
+                      s: s,
+                      child: PhoneField(controller: _phoneCtrl),
+                    ),
                     const SizedBox(height: 14),
                     _TextFieldRow(label: s.strings.profile.pd_nid, controller: _nidCtrl, mono: true, s: s),
                     const SizedBox(height: 14),
@@ -472,9 +460,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                   _Card([
                     ...contacts.indexed.map(
                       (e) => Padding(
-                        padding: EdgeInsets.only(
-                          bottom: e.$1 < contacts.length - 1 || !atMaxContacts ? 12 : 0,
-                        ),
+                        padding: EdgeInsets.only(bottom: e.$1 < contacts.length - 1 || !atMaxContacts ? 12 : 0),
                         child: _ContactRow(contact: e.$2, s: s),
                       ),
                     ),
@@ -489,7 +475,11 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                         child: _RelationField(form: _form, onTap: _pickRelationship, s: s),
                       ),
                       const SizedBox(height: 14),
-                      _Labeled(label: s.strings.profile.pd_em_phone, s: s, child: PhoneField(controller: emPhone)),
+                      _Labeled(
+                        label: s.strings.profile.pd_em_phone,
+                        s: s,
+                        child: PhoneField(controller: emPhone),
+                      ),
                       const SizedBox(height: 14),
                       PButton(
                         s.strings.profile.pd_add_contact,
@@ -661,7 +651,8 @@ class _HandleField extends ConsumerWidget {
                   ? const Center(widthFactor: 1, child: Spinner(size: 16, stroke: 2, color: AppColors.textTertiary))
                   : (icon == null ? null : Icon(icon, size: 18, color: statusColor)),
               suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              filled: true, fillColor: AppColors.white,
+              filled: true,
+              fillColor: AppColors.white,
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               // InputDecorator animates the border colour over ~200ms as the
               // handle validates (border tints mint / red / amber).
@@ -674,10 +665,7 @@ class _HandleField extends ConsumerWidget {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(
-                  color: status == UsernameStatus.idle ? s.accent.main : statusColor,
-                  width: 1.5,
-                ),
+                borderSide: BorderSide(color: status == UsernameStatus.idle ? s.accent.main : statusColor, width: 1.5),
               ),
             ),
           ),
@@ -694,7 +682,7 @@ class _HandleField extends ConsumerWidget {
                     style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: statusColor),
                   ),
                 ),
-              _ => const SizedBox(width: double.infinity)
+              _ => const SizedBox(width: double.infinity),
             },
           ),
           const SizedBox(height: 6),
@@ -707,54 +695,6 @@ class _HandleField extends ConsumerWidget {
                 style: Typo.num(size: FontSizes.meta, color: AppColors.textTertiary),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ConnectedRow extends StatelessWidget {
-  const _ConnectedRow({required this.apple, required this.label, required this.last, required this.s});
-  final bool apple;
-  final String label;
-  final bool last;
-  final PatientAppState s;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100))),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: apple ? AppColors.nearBlack : AppColors.white,
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              border: apple ? null : Border.all(color: AppColors.ink100),
-            ),
-            child: apple
-                ? const Icon(Icons.apple, size: 20, color: AppColors.white)
-                : SvgPicture.string(_kGoogleGSvg, width: 18, height: 18),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              label,
-              style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-            ),
-          ),
-          PButton(
-            s.strings.profile.conn_connect,
-            variant: BtnVariant.soft,
-            size: BtnSize.sm,
-            accent: s.accent,
-            ar: s.rtl,
-            onTap: () {},
           ),
         ],
       ),
@@ -1023,9 +963,7 @@ class _Seg extends StatelessWidget {
             child: Text(
               label,
               style: Typo.bodySm(ar: s.rtl).copyWith(
-                fontWeight: FontWeight.w600,
-                color: active ? AppColors.textPrimary : AppColors.textTertiary,
-              ),
+                  fontWeight: FontWeight.w600, color: active ? AppColors.textPrimary : AppColors.textTertiary),
             ),
           ),
         ),
@@ -1403,7 +1341,9 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
               if (scans == null || scans.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: Text(s.strings.emergency.eqr_scans_empty, style: Typo.body(ar: ar))),
+                  child: Center(
+                    child: Text(s.strings.emergency.eqr_scans_empty, style: Typo.body(ar: ar)),
+                  ),
                 )
               else
                 Flexible(
@@ -1565,8 +1505,10 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(bottom: 18),
-                        child:
-                            Text(desc, style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textTertiary, height: 1.5)),
+                        child: Text(
+                          desc,
+                          style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textTertiary, height: 1.5),
+                        ),
                       ),
                       if (hasToken)
                         ..._activeToken()
@@ -1643,8 +1585,10 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
                         // High EC so the centered flower stays scannable.
                         errorCorrectionLevel: QrErrorCorrectLevel.H,
                         eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.circle, color: AppColors.ink900),
-                        dataModuleStyle:
-                            const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.circle, color: AppColors.ink900),
+                        dataModuleStyle: const QrDataModuleStyle(
+                          dataModuleShape: QrDataModuleShape.circle,
+                          color: AppColors.ink900,
+                        ),
                       ),
                       // Center flower mark with white halo (clears QR dots).
                       Container(
@@ -1875,10 +1819,7 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
   /// Pre-mint affordance: Generate, plus any mint error.
   List<Widget> _mintAffordance() => [
         ..._identity(),
-        if (_error case final error?) ...[
-          const SizedBox(height: 14),
-          _ErrorBox(error),
-        ],
+        if (_error case final error?) ...[const SizedBox(height: 14), _ErrorBox(error)],
         const SizedBox(height: 18),
         if (_minting)
           _busyButton(primary: true)
@@ -1984,7 +1925,10 @@ class _HandleChangeSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(p.hc_title, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  p.hc_title,
+                  style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700),
+                ),
                 Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 0, 18),
                   child: Row(
@@ -1997,7 +1941,9 @@ class _HandleChangeSheet extends StatelessWidget {
                         child: const Icon(LucideIcons.alertTriangle, size: 21, color: AppColors.sun500),
                       ),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(p.hc_body, style: Typo.bodySm(ar: ar).copyWith(height: 1.55))),
+                      Expanded(
+                        child: Text(p.hc_body, style: Typo.bodySm(ar: ar).copyWith(height: 1.55)),
+                      ),
                     ],
                   ),
                 ),
@@ -2030,15 +1976,6 @@ class _HandleChangeSheet extends StatelessWidget {
     );
   }
 }
-
-const _kGoogleGSvg = '''
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
-  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-</svg>
-''';
 
 class _Card extends StatelessWidget {
   const _Card(this.children);
@@ -2109,7 +2046,10 @@ class _HandleRow extends StatelessWidget {
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.md)),
         child: Row(
           children: [
-            Text(label, style: Typo.meta(ar: ar).copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              label,
+              style: Typo.meta(ar: ar).copyWith(fontWeight: FontWeight.w700),
+            ),
             const Spacer(),
             Flexible(
               child: Text(
@@ -2117,8 +2057,11 @@ class _HandleRow extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Typo.num(size: FontSizes.bodySm, weight: bold ? FontWeight.w700 : FontWeight.w400, color: color)
-                    .copyWith(decoration: strike ? TextDecoration.lineThrough : null, decorationColor: color),
+                style: Typo.num(
+                  size: FontSizes.bodySm,
+                  weight: bold ? FontWeight.w700 : FontWeight.w400,
+                  color: color,
+                ).copyWith(decoration: strike ? TextDecoration.lineThrough : null, decorationColor: color),
               ),
             ),
           ],

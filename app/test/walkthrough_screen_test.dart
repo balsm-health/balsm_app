@@ -27,7 +27,6 @@ void main() {
     allowDemoOverflow(tester);
   }
 
-
   /// The width of the animated slot Back lives in (the button inside is laid out full width and clipped).
   double slot(WidgetTester tester, Finder back) =>
       tester.getSize(find.ancestor(of: back, matching: find.byType(SizedBox)).first).width;

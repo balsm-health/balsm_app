@@ -7,6 +7,7 @@ import '../../domain/events/lockout_triggered.dart';
 import '../../domain/events/user_signed_in.dart';
 import '../../infrastructure/api/auth_exception.dart';
 import '../../infrastructure/api/balsm_auth_adapter.dart';
+import 'auth_failure.dart';
 
 const _kAccessToken = 'balsm.access_token';
 const _kRefreshToken = 'balsm.refresh_token';
@@ -334,7 +335,7 @@ class SignInUseCase {
       return AppResult.success(SignInSuccess(isNewUser: tokens.isNewUser));
     } on AuthException catch (e) {
       if (e.code == 'account_locked') return _handleLockout(e, email);
-      return AppResult.failure(NetworkFailure(e.message));
+      return AppResult.failure(_socialFailure(e));
     } on Object catch (_) {
       return AppResult.failure(const NetworkFailure());
     }
@@ -345,14 +346,28 @@ class SignInUseCase {
   Future<AppResult<SignInResult>> signInWithApple({
     required String idToken,
     required String authCode,
+    required String nonce,
     required String email,
     required String countryCode,
+    String? givenName,
+    String? familyName,
   }) async {
     try {
       final deviceId = await _ensureDeviceId();
       final deviceLabel = _deviceLabel();
 
-      final tokens = await _adapter.signInWithApple(idToken, authCode, deviceId, deviceLabel, countryCode);
+      // Apple hands the name over on the first authorization only; the server
+      // keeps it when this sign-in creates the account.
+      final tokens = await _adapter.signInWithApple(
+        idToken,
+        authCode,
+        nonce,
+        deviceId,
+        deviceLabel,
+        countryCode,
+        givenName: givenName,
+        familyName: familyName,
+      );
 
       await _persistTokens(
         accessToken: tokens.accessToken,
@@ -371,13 +386,19 @@ class SignInUseCase {
       return AppResult.success(SignInSuccess(isNewUser: tokens.isNewUser));
     } on AuthException catch (e) {
       if (e.code == 'account_locked') return _handleLockout(e, email);
-      return AppResult.failure(NetworkFailure(e.message));
+      return AppResult.failure(_socialFailure(e));
     } on Object catch (_) {
       return AppResult.failure(const NetworkFailure());
     }
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
+
+  /// The Apple/Google exchange's refusals, by kind, so the screen can say
+  /// "unavailable" (any 404: not offered, e.g. switched off for new accounts;
+  /// 403 CountryDenied) or "failed" (the token or nonce did not check out).
+  /// Same mapping as the account's sign-in methods ([authFailureOf]).
+  AppFailure _socialFailure(AuthException e) => authFailureOf(e);
 
   AppResult<SignInResult> _handleLockout(AuthException e, String email) {
     // Parse seconds from message: "...in X seconds."

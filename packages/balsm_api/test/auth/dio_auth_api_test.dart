@@ -140,6 +140,7 @@ void main() {
       const AppleSignInRequest(
         idToken: 'aid',
         authorizationCode: 'code',
+        nonce: 'raw-n',
         deviceId: 'd1',
         deviceLabel: 'iPhone',
         countryCode: 'EG',
@@ -150,10 +151,37 @@ void main() {
     expect(adapter.requests.single.data, {
       'id_token': 'aid',
       'authorization_code': 'code',
+      'nonce': 'raw-n',
       'device_id': 'd1',
       'device_label': 'iPhone',
       'country_code': 'EG',
     });
+  });
+
+  test('AppleSignInRequest sends the given and family name only when Apple gave them', () {
+    const base = AppleSignInRequest(
+      idToken: 'aid',
+      authorizationCode: 'code',
+      nonce: 'raw-n',
+      deviceId: 'd1',
+      deviceLabel: 'iPhone',
+      countryCode: 'EG',
+    );
+    const named = AppleSignInRequest(
+      idToken: 'aid',
+      authorizationCode: 'code',
+      nonce: 'raw-n',
+      deviceId: 'd1',
+      deviceLabel: 'iPhone',
+      countryCode: 'EG',
+      givenName: 'Layla',
+      familyName: 'Hassan',
+    );
+
+    expect(base.toJson().keys, isNot(contains('given_name')));
+    expect(base.toJson().keys, isNot(contains('family_name')));
+    expect(named.toJson(), containsPair('given_name', 'Layla'));
+    expect(named.toJson(), containsPair('family_name', 'Hassan'));
   });
 
   test('signOut posts empty body', () async {

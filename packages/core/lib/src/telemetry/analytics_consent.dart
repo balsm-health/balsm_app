@@ -28,10 +28,27 @@ class TelemetryPrefs extends ModulePreferences {
 
   Future<void> setAnalyticsEnabled(bool v) => write('analyticsEnabled', v);
 
-  /// Screen-recording consent; see `kReplayConsentDefault` (off).
-  Future<bool> replayEnabled() async => await read<bool>('replayEnabled') ?? false;
+  /// Support-recording consent: when it switches itself off, or null while
+  /// off (the default, `kReplayConsentDefault`). See `ReplayConsent`.
+  Future<DateTime?> supportReplayUntil() async {
+    final ms = await read<int>('supportReplayUntil');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  }
 
-  Future<void> setReplayEnabled(bool v) => write('replayEnabled', v);
+  Future<void> setSupportReplayUntil(DateTime? until) => until == null
+      ? remove('supportReplayUntil')
+      : write<int>('supportReplayUntil', until.toUtc().millisecondsSinceEpoch);
+
+  /// The random support code shown while support recording is on; see
+  /// `ReplayConsent.supportCode`.
+  Future<String?> supportCode() => read<String>('supportCode');
+
+  Future<void> setSupportCode(String? code) =>
+      code == null ? remove('supportCode') : write<String>('supportCode', code);
+
+  /// Older builds stored a sign-in-screens-only recording yes as
+  /// `replayEnabled`. It does not carry over to support recordings.
+  Future<void> clearLegacyReplayEnabled() => remove('replayEnabled');
 
   /// First-touch campaign parameters, as captured from the link that first
   /// opened the app. Raw here; `CampaignAttribution` does the filtering.
