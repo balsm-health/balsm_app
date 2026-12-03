@@ -25,8 +25,12 @@ name: Release
 # Huawei AppGallery, without submitting anything for review: see the store
 # jobs at the end and docs/releasing.md → Store uploads.
 #
-# Signing + Firebase steps are guarded on secrets — absent secrets skip the
-# step and still upload an unsigned artifact. See docs/ci-secrets.md.
+# Release tags send the signed APK and ad-hoc IPA to the channel's Firebase
+# App Distribution group (the firebase-distribution job), signing in to Google
+# keylessly like Google Play.
+#
+# Signing + Firebase steps are guarded on secrets/variables — absent ones skip
+# the step and still upload an unsigned artifact. See docs/ci-secrets.md.
 on:
   # How Promote starts a release: a tag it creates with GITHUB_TOKEN starts no
   # workflow, but a dispatch does. Only a tag is accepted (see setup).
@@ -142,7 +146,6 @@ jobs:
       signed: ${{ steps.signed.outputs.signed }}
     env:
       HAS_ANDROID_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-      HAS_FIREBASE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && secrets.FIREBASE_APP_ID_ANDROID != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -207,23 +210,17 @@ jobs:
           name: android-aab
           path: dist/balsm-${{ needs.setup.outputs.channel }}.aab
           if-no-files-found: error
-      - name: Firebase App Distribution
-        if: env.HAS_FIREBASE == 'true' && needs.setup.outputs.distribute == 'true'
-        uses: wzieba/Firebase-Distribution-Github-Action@v1
-        with:
-          appId: ${{ secrets.FIREBASE_APP_ID_ANDROID }}
-          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          groups: ${{ needs.setup.outputs.firebase_group }}
-          file: dist/balsm-${{ needs.setup.outputs.channel }}.apk
-          releaseNotes: "Balsm ${{ needs.setup.outputs.tag }} (build ${{ github.run_number }})"
 
   ios:
     name: iOS IPA (${{ needs.setup.outputs.channel }})
     needs: setup
     runs-on: macos-latest
+    # Read by firebase-distribution: it sends testers only a signed IPA, never
+    # the unsigned fallback zip.
+    outputs:
+      signed: ${{ steps.signed.outputs.signed }}
     env:
       HAS_IOS_SIGNING: ${{ secrets.APPLE_CERT_P12 != '' && secrets.APPLE_PROVISIONING_PROFILE != '' }}
-      HAS_FIREBASE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && secrets.FIREBASE_APP_ID_IOS != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-flutter
@@ -269,6 +266,8 @@ jobs:
             <key>compileBitcode</key><false/>
           </dict></plist>
           EOF
+      - id: signed
+        run: echo "signed=$HAS_IOS_SIGNING" >> "$GITHUB_OUTPUT"
       - name: Build IPA (signed)
         if: env.HAS_IOS_SIGNING == 'true'
         run: |
@@ -291,15 +290,6 @@ jobs:
           name: ios-build
           path: dist/*
           if-no-files-found: error
-      - name: Firebase App Distribution
-        if: env.HAS_FIREBASE == 'true' && env.HAS_IOS_SIGNING == 'true' && needs.setup.outputs.distribute == 'true'
-        uses: wzieba/Firebase-Distribution-Github-Action@v1
-        with:
-          appId: ${{ secrets.FIREBASE_APP_ID_IOS }}
-          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          groups: ${{ needs.setup.outputs.firebase_group }}
-          file: dist/balsm-${{ needs.setup.outputs.channel }}.ipa
-          releaseNotes: "Balsm ${{ needs.setup.outputs.tag }} (build ${{ github.run_number }})"
 
   macos:
     name: macOS
@@ -490,6 +480,125 @@ jobs:
           generate_release_notes: true
           files: assets/**/*
           fail_on_unmatched_files: true
+
+  # ── Firebase App Distribution ────────────────────────────────────────────
+  # Release tags only: the signed APK (upload key) and the ad-hoc IPA go to
+  # the channel's tester group (alpha-testers, beta-testers, production). It
+  # follows the builds, not the GitHub Release, so testers get a build even if
+  # a desktop or web build of the tag failed.
+  #
+  # Keyless, like Google Play: GitHub's OIDC token is exchanged through
+  # Workload Identity Federation for the firebase-distributor service account.
+  # Its own environment, firebase-distribution (tags v* only, no reviewers),
+  # so alpha builds reach QA without waiting for a release-production
+  # reviewer, and Google lets that environment act only as this account, not
+  # as the Play one. Each platform skips with a notice when its app id, a
+  # successful build or a signed file is missing; the job passes.
+  firebase-distribution:
+    name: Firebase App Distribution (${{ needs.setup.outputs.channel }})
+    needs: [setup, android, ios]
+    if: >-
+      github.ref_type == 'tag' && !cancelled()
+      && needs.setup.result == 'success' && needs.setup.outputs.distribute == 'true'
+      && (needs.android.result == 'success' || needs.ios.result == 'success')
+    runs-on: ubuntu-latest
+    environment: firebase-distribution
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: firebase-distribution
+      cancel-in-progress: false
+    env:
+      HAS_FIREBASE: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_FIREBASE_SERVICE_ACCOUNT != '' }}
+      SEND_ANDROID: >-
+        ${{ vars.FIREBASE_APP_ID_ANDROID != '' && needs.android.result == 'success'
+        && needs.android.outputs.signed == 'true' }}
+      SEND_IOS: >-
+        ${{ vars.FIREBASE_APP_ID_IOS != '' && needs.ios.result == 'success'
+        && needs.ios.outputs.signed == 'true' }}
+      # firebase-tools, pinned to an exact release.
+      FIREBASE_TOOLS: firebase-tools@15.36.0
+      GROUP: ${{ needs.setup.outputs.firebase_group }}
+      TAG: ${{ needs.setup.outputs.tag }}
+      CHANNEL: ${{ needs.setup.outputs.channel }}
+    steps:
+      - name: Skip notices
+        env:
+          ANDROID_APP: ${{ vars.FIREBASE_APP_ID_ANDROID }}
+          IOS_APP: ${{ vars.FIREBASE_APP_ID_IOS }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          ANDROID_SIGNED: ${{ needs.android.outputs.signed }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          IOS_SIGNED: ${{ needs.ios.outputs.signed }}
+        run: |
+          if [ "$HAS_FIREBASE" != true ]; then
+            echo "::notice::GCP_WORKLOAD_IDENTITY_PROVIDER / GCP_FIREBASE_SERVICE_ACCOUNT are not set in firebase-distribution — Firebase App Distribution skipped. See docs/ci-secrets.md."
+            exit 0
+          fi
+          if [ "$SEND_ANDROID" != true ]; then
+            if [ -z "$ANDROID_APP" ]; then why="FIREBASE_APP_ID_ANDROID is not set"
+            elif [ "$ANDROID_RESULT" != success ]; then why="the Android build did not succeed"
+            else why="the APK is not signed (ANDROID_KEYSTORE_BASE64 is not set)"; fi
+            echo "::notice::Android not sent to Firebase: $why. See docs/ci-secrets.md."
+          fi
+          if [ "$SEND_IOS" != true ]; then
+            if [ -z "$IOS_APP" ]; then why="FIREBASE_APP_ID_IOS is not set"
+            elif [ "$IOS_RESULT" != success ]; then why="the iOS build did not succeed"
+            else why="there is no signed IPA (APPLE_CERT_P12 / APPLE_PROVISIONING_PROFILE are not set)"; fi
+            echo "::notice::iOS not sent to Firebase: $why. See docs/ci-secrets.md."
+          fi
+      - name: Release notes
+        if: env.HAS_FIREBASE == 'true' && (env.SEND_ANDROID == 'true' || env.SEND_IOS == 'true')
+        run: |
+          {
+            echo "Balsm $TAG (build ${{ github.run_number }})"
+            echo "What's new: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
+            echo "Changelog: ${{ github.server_url }}/${{ github.repository }}/blob/$TAG/CHANGELOG.md"
+          } > "$RUNNER_TEMP/release-notes.txt"
+          cat "$RUNNER_TEMP/release-notes.txt"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: env.HAS_FIREBASE == 'true' && env.SEND_ANDROID == 'true'
+        with:
+          name: android-apk
+          path: dist/android
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: env.HAS_FIREBASE == 'true' && env.SEND_IOS == 'true'
+        with:
+          name: ios-build
+          path: dist/ios
+      - name: Authenticate to Google Cloud (keyless)
+        if: env.HAS_FIREBASE == 'true' && (env.SEND_ANDROID == 'true' || env.SEND_IOS == 'true')
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_FIREBASE_SERVICE_ACCOUNT }}
+          # firebase-tools reads it through GOOGLE_APPLICATION_CREDENTIALS.
+          create_credentials_file: true
+      - name: Distribute Android (APK)
+        if: env.HAS_FIREBASE == 'true' && env.SEND_ANDROID == 'true'
+        env:
+          APP_ID: ${{ vars.FIREBASE_APP_ID_ANDROID }}
+        run: |
+          set -euo pipefail
+          FILE="dist/android/balsm-$CHANNEL.apk"
+          test -s "$FILE" || { echo "::error::$FILE is missing from the android-apk artifact"; exit 1; }
+          npx --yes "$FIREBASE_TOOLS" appdistribution:distribute "$FILE" \
+            --app "$APP_ID" --groups "$GROUP" \
+            --release-notes-file "$RUNNER_TEMP/release-notes.txt"
+          echo "Sent Android $TAG to Firebase group **$GROUP**." >> "$GITHUB_STEP_SUMMARY"
+      - name: Distribute iOS (ad-hoc IPA)
+        if: env.HAS_FIREBASE == 'true' && env.SEND_IOS == 'true'
+        env:
+          APP_ID: ${{ vars.FIREBASE_APP_ID_IOS }}
+        run: |
+          set -euo pipefail
+          FILE="dist/ios/balsm-$CHANNEL.ipa"
+          test -s "$FILE" || { echo "::error::$FILE is missing from the ios-build artifact"; exit 1; }
+          npx --yes "$FIREBASE_TOOLS" appdistribution:distribute "$FILE" \
+            --app "$APP_ID" --groups "$GROUP" \
+            --release-notes-file "$RUNNER_TEMP/release-notes.txt"
+          echo "Sent iOS $TAG to Firebase group **$GROUP**." >> "$GITHUB_STEP_SUMMARY"
 
   # app.balsm.health — the web app, the app-update manifests and the
   # release-notes page (deploy/web/). Production tags only: alpha and beta

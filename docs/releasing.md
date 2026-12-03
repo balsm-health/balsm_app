@@ -247,4 +247,8 @@ actors can still create, move or delete release tags.
   (`docs/ci-secrets.md`), and under Deployment branches and tags allow tags
   matching `v*` besides `main` and `release/*`; without the tag rule every
   store job is refused.
-- Firebase tester groups and signing secrets: `docs/ci-secrets.md`.
+- **Firebase App Distribution**: the `firebase-distribution` environment
+  (tags `v*` only, no reviewers) holds its variables; the Google Cloud and
+  Firebase setup, tester groups and signing secrets are in
+  `docs/ci-secrets.md` → Firebase App Distribution. Without it, tags still
+  release and the job skips with a notice.
