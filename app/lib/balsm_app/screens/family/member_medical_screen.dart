@@ -14,7 +14,7 @@ import 'medical_summary_draft.dart';
 
 /// Opens member [m]'s medical profile (mother-child.jsx `MCMedicalScreen`).
 Future<void> openMemberMedical(BuildContext context, FamilyMember m) =>
-    pushFamilyScreen<void>(context, (_) => MemberMedicalScreen(id: m.id));
+    pushFamilyScreen<void>(context, name: 'family/member_medical', (_) => MemberMedicalScreen(id: m.id));
 
 /// A family member's medical profile: blood type, allergies and long-term
 /// conditions, which show on their emergency card. Editable while you manage

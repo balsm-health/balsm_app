@@ -207,12 +207,50 @@ void main() {
           if (call.allMatches(_stripCommentsAndImports(f.text)).length case final n when n > 0) f.rel(root): n,
     };
     final paths = {...counts.keys, ...setStateBaseline.keys};
-    final offenders = paths
-        .map((path) => _setStateOffence(path, counts[path] ?? 0, setStateBaseline[path] ?? 0))
-        .nonNulls
-        .toList();
+    final offenders =
+        paths.map((path) => _setStateOffence(path, counts[path] ?? 0, setStateBaseline[path] ?? 0)).nonNulls.toList();
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
+
+  test('every route, sheet and dialog has a screen name', () {
+    // Product analytics names a screen after its route (AnalyticsRouteObserver);
+    // an unnamed route is a screen PostHog cannot see. showAppSheet and
+    // pushFamilyScreen take a required `name`; raw routes pass `settings:` or
+    // `routeSettings:` with RouteSettings(name: …).
+    final opener = RegExp(
+      r'\b(MaterialPageRoute|CupertinoPageRoute|PageRouteBuilder|DialogRoute|ModalBottomSheetRoute|'
+      'showModalBottomSheet|showDialog|showGeneralDialog|showCupertinoModalPopup|showCupertinoDialog|'
+      r'showDatePicker|showTimePicker|showDateRangePicker)\b(<[^(]*>)?\(',
+    );
+    final offenders = <String>[];
+    for (final dir in [
+      '${root.path}/app/lib',
+      '${root.path}/packages/core/lib',
+      for (final m in modules) '${root.path}/modules/$m/lib',
+    ]) {
+      for (final f in _dartFiles(dir)) {
+        final text = _stripCommentsAndImports(f.text);
+        for (final m in opener.allMatches(text)) {
+          final args = _callArguments(text, m.end);
+          if (!args.contains('settings:') && !args.contains('routeSettings:')) {
+            offenders.add('${f.rel(root)}: ${m.group(1)} without a RouteSettings name');
+          }
+        }
+      }
+    }
+    expect(offenders, isEmpty, reason: offenders.join('\n'));
+  });
+}
+
+/// The text between the `(` that ends at [start] and its matching `)`.
+String _callArguments(String text, int start) {
+  var depth = 1;
+  for (var i = start; i < text.length; i++) {
+    final c = text[i];
+    if (c == '(') depth++;
+    if (c == ')' && --depth == 0) return text.substring(start, i);
+  }
+  return text.substring(start);
 }
 
 /// The message for one file whose `setState` count breaks the ratchet in

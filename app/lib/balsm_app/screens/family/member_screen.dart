@@ -30,7 +30,7 @@ import 'vaccinations_screen.dart';
 
 /// Opens member [id]'s home (mother-child.jsx `MCMemberScreen`).
 Future<void> openMember(BuildContext context, HealthProfileId id) =>
-    pushFamilyScreen<void>(context, (_) => MemberScreen(id: id));
+    pushFamilyScreen<void>(context, name: 'family/member', (_) => MemberScreen(id: id));
 
 /// A member's own screen: their head and tiles, with edit and close in the
 /// app bar menu. Leaves itself when the member is closed.
@@ -67,6 +67,7 @@ Future<void> _showMemberMenu(BuildContext context, WidgetRef ref, FamilyMember m
   final f = s.strings.family;
   return showAppSheet<void>(
     context,
+    name: 'family/member_menu',
     textDirection: s.dir,
     builder: (ctx) => FamilySheet(
       title: m.displayName,

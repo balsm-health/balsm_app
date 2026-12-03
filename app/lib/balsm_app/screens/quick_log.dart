@@ -31,7 +31,7 @@ void showQuickLog(BuildContext context, {String source = ProductSource.tabBar}) 
   final s = AppScope.of(context);
   unawaited(
     showAppSheet<void>(
-      context,
+      context, name: 'quick_log',
       useRootNavigator: true,
       size: SheetSize.lg,
       // The sheet drags itself from its header: the route's own drag pops
@@ -89,6 +89,7 @@ Future<CheckIn?> showEditReading(
   );
   return showAppSheet<CheckIn>(
     context,
+    name: 'quick_log/edit_reading',
     useRootNavigator: true,
     size: SheetSize.lg,
     enableDrag: false,

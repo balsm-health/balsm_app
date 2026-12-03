@@ -12,7 +12,7 @@ import 'pregnancy_kit.dart';
 
 /// Opens baby [id]'s screen; with [rename] its name sheet opens at once.
 Future<void> openBaby(BuildContext context, HealthProfileId id, {bool rename = false, HealthProfileId? mother}) =>
-    pushFamilyScreen<void>(context, (_) => BabyScreen(id: id, rename: rename, mother: mother));
+    pushFamilyScreen<void>(context, name: 'pregnancy/baby', (_) => BabyScreen(id: id, rename: rename, mother: mother));
 
 /// One baby of the pregnancy (mother-child.jsx `MCBabyScreen`): its scans,
 /// measurements and documents, an optional name, and "Add a record".
@@ -44,7 +44,12 @@ class _BabyScreenState extends ConsumerState<BabyScreen> {
     final b = _baby(ref.read(activePregnancyOfProvider(widget.mother)));
     if (b == null || !mounted) return;
     final s = AppScope.of(context);
-    await showAppSheet<void>(context, textDirection: s.dir, builder: (_) => _RenameSheet(baby: b));
+    await showAppSheet<void>(
+      context,
+      name: 'pregnancy/baby_rename',
+      textDirection: s.dir,
+      builder: (_) => _RenameSheet(baby: b),
+    );
   }
 
   @override

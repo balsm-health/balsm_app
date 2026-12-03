@@ -203,6 +203,7 @@ class _Timing extends StatelessWidget {
   Future<void> _pick(BuildContext context, int i) async {
     final parts = draft.times[i].split(':');
     final picked = await showTimePicker(
+      routeSettings: const RouteSettings(name: 'time_picker'),
       context: context,
       initialTime: TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])),
     );

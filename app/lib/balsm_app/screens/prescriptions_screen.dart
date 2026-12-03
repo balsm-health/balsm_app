@@ -56,8 +56,12 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
   }
 
   Future<void> _openDetail(Prescription rx) async {
-    final deleted =
-        await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PrescriptionDetailScreen(rx: rx)));
+    final deleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: 'prescriptions/detail'),
+        builder: (_) => PrescriptionDetailScreen(rx: rx),
+      ),
+    );
     if (deleted == true && mounted) showDeleted(_rxLabel(rx));
   }
 
@@ -271,6 +275,7 @@ class PrescriptionDetailScreen extends ConsumerWidget {
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final s = AppScope.of(context);
     final ok = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'prescriptions/delete'),
       context: context,
       barrierColor: AppColors.scrim,
       builder: (_) =>
@@ -466,6 +471,7 @@ class PrescriptionDetailScreen extends ConsumerWidget {
 /// read it across a counter. Nothing leaves the device — same local reference.
 void _showFullScreenQr(BuildContext context, PatientAppState s, String reference) {
   showDialog<void>(
+    routeSettings: const RouteSettings(name: 'prescriptions/qr_fullscreen'),
     context: context,
     barrierColor: AppColors.white94,
     builder: (ctx) => Directionality(

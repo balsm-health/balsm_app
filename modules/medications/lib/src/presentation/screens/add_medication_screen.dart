@@ -177,13 +177,21 @@ class _TimesSection extends ConsumerWidget {
   final Object form;
 
   Future<void> _addTime(BuildContext context, WidgetRef ref) async {
-    final picked = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+    final picked = await showTimePicker(
+      routeSettings: const RouteSettings(name: 'time_picker'),
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
     if (picked == null || !context.mounted) return;
     ref.read(medicationDraftProvider(form).notifier).addTime(picked);
   }
 
   Future<void> _editTime(BuildContext context, WidgetRef ref, int index, TimeOfDay current) async {
-    final picked = await showTimePicker(context: context, initialTime: current);
+    final picked = await showTimePicker(
+      routeSettings: const RouteSettings(name: 'time_picker'),
+      context: context,
+      initialTime: current,
+    );
     if (picked == null || !context.mounted) return;
     ref.read(medicationDraftProvider(form).notifier).replaceTime(index, picked);
   }
@@ -241,8 +249,7 @@ class _DatesSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(medicationsStringsProvider);
-    final (:start, :end) =
-        ref.watch(medicationDraftProvider(form).select((d) => (start: d.startDate, end: d.endDate)));
+    final (:start, :end) = ref.watch(medicationDraftProvider(form).select((d) => (start: d.startDate, end: d.endDate)));
     return Column(
       children: [
         _DateRow(

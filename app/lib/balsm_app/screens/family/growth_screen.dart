@@ -14,7 +14,7 @@ import 'profile_bar.dart';
 
 /// Opens person [id]'s growth log (mother-child.jsx `MCGrowthScreen`).
 Future<void> openGrowth(BuildContext context, HealthProfileId id) =>
-    pushFamilyScreen<void>(context, (_) => GrowthScreen(id: id));
+    pushFamilyScreen<void>(context, name: 'family/growth', (_) => GrowthScreen(id: id));
 
 /// A person's growth log — a manual list, no charts: the add form (weight
 /// and/or height, and the day measured) above every entry, newest first.
@@ -104,7 +104,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   Future<void> _delete(GrowthEntry e) async {
     final g = s.strings.growth;
     final messenger = ScaffoldMessenger.of(context);
-    final yes = await showFamilyConfirmSheet(context, title: g.delete_t, body: g.delete_b);
+    final yes = await showFamilyConfirmSheet(context, name: 'growth/delete', title: g.delete_t, body: g.delete_b);
     if (!yes || !mounted) return;
     final result = await ref.read(deleteGrowthEntryUseCaseProvider)(e.id, profileId: widget.id);
     if (!mounted) return;

@@ -128,6 +128,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
     final name = _name(s, provider);
     final p = s.strings.privacy;
     final confirmed = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'profile/sign_in_disconnect'),
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(p.pv_signin_disconnect_title(name)),

@@ -13,7 +13,7 @@ import 'member_card_screen.dart';
 
 /// Opens the account linked over [linkId].
 Future<void> openLinkedMember(BuildContext context, String linkId) =>
-    pushFamilyScreen<void>(context, (_) => LinkedMemberScreen(linkId: linkId));
+    pushFamilyScreen<void>(context, name: 'family/linked_member', (_) => LinkedMemberScreen(linkId: linkId));
 
 /// Someone with their own Balsm account, linked to this one (design
 /// `m.readOnly`): their name and relation, the emergency card they chose to
@@ -86,6 +86,7 @@ class LinkedMemberScreen extends ConsumerWidget {
     final s = AppScope.of(context);
     final f = s.strings.family;
     final yes = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'family/unlink'),
       context: context,
       builder: (ctx) => Directionality(
         textDirection: s.dir,

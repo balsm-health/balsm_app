@@ -17,7 +17,11 @@ Future<void> openPregnancyAdd(
   List<HealthProfileId> babyIds = const [],
   HealthProfileId? mother,
 }) =>
-    pushFamilyScreen<void>(context, (_) => PregnancyAddScreen(babyIds: babyIds, mother: mother));
+    pushFamilyScreen<void>(
+      context,
+      name: 'pregnancy/add_record',
+      (_) => PregnancyAddScreen(babyIds: babyIds, mother: mother),
+    );
 
 /// Attach a pregnancy record (mother-child.jsx `MCPregAddScreen`): about me,
 /// one baby or several (a shared report); a scan, measurements (one baby at a

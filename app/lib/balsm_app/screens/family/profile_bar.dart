@@ -148,7 +148,12 @@ class ProfileBar extends ConsumerWidget {
 /// one re-points the active profile, so every profile-scoped screen follows.
 Future<void> showProfilePicker(BuildContext context) {
   final s = AppScope.of(context);
-  return showAppSheet<void>(context, textDirection: s.dir, builder: (_) => const _PickerSheet());
+  return showAppSheet<void>(
+    context,
+    name: 'family/profile_picker',
+    textDirection: s.dir,
+    builder: (_) => const _PickerSheet(),
+  );
 }
 
 class _PickerSheet extends ConsumerWidget {

@@ -64,6 +64,7 @@ class DateTimeWhen extends StatelessWidget {
             value: dateText,
             onTap: () async {
               final picked = await showDatePicker(
+                routeSettings: const RouteSettings(name: 'date_picker'),
                 context: context,
                 initialDate: when,
                 firstDate: DateTime(1900),
@@ -82,6 +83,7 @@ class DateTimeWhen extends StatelessWidget {
             value: timeText,
             onTap: () async {
               final picked = await showTimePicker(
+                routeSettings: const RouteSettings(name: 'time_picker'),
                 context: context,
                 initialTime: TimeOfDay.fromDateTime(when),
               );
@@ -100,6 +102,7 @@ class DateTimeWhen extends StatelessWidget {
               muted: expiry == null,
               onTap: () async {
                 final picked = await showDatePicker(
+                  routeSettings: const RouteSettings(name: 'date_picker'),
                   context: context,
                   initialDate: expiry ?? when,
                   firstDate: DateTime(when.year, when.month, when.day),
