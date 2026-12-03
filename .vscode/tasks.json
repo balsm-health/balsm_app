@@ -147,6 +147,28 @@
         "id": "cloud-upload",
         "color": "terminal.ansiBlue"
       }
+    },
+    {
+      "label": "Firebase: check (dry run)",
+      "detail": "Checks .env.release and gcloud, and prints what a Firebase test build would build and send. Reads no secret; touches nothing.",
+      "type": "shell",
+      "command": "${workspaceFolder}/tool/firebase_local.sh ${input:firebaseChannel} --platforms=${input:firebasePlatforms} --dry-run",
+      "problemMatcher": [],
+      "icon": {
+        "id": "checklist",
+        "color": "terminal.ansiYellow"
+      }
+    },
+    {
+      "label": "Firebase: send test build",
+      "detail": "Builds a staging test build on this Mac and sends it to the alpha or beta testers in Firebase App Distribution. No store, never production.",
+      "type": "shell",
+      "command": "${workspaceFolder}/tool/firebase_local.sh ${input:firebaseChannel} --platforms=${input:firebasePlatforms} --notes=\"${input:firebaseNotes}\"",
+      "problemMatcher": [],
+      "icon": {
+        "id": "rocket",
+        "color": "terminal.ansiGreen"
+      }
     }
   ],
   "inputs": [
@@ -217,6 +239,33 @@
         "web"
       ],
       "default": "ios,play,huawei"
+    },
+    {
+      "id": "firebaseChannel",
+      "description": "Firebase tester group: alpha \u2192 alpha-testers, beta \u2192 beta-testers (both on staging)",
+      "type": "pickString",
+      "options": [
+        "alpha",
+        "beta"
+      ],
+      "default": "alpha"
+    },
+    {
+      "id": "firebasePlatforms",
+      "description": "Which apps to send",
+      "type": "pickString",
+      "options": [
+        "android,ios",
+        "android",
+        "ios"
+      ],
+      "default": "android,ios"
+    },
+    {
+      "id": "firebaseNotes",
+      "description": "What testers should look at (added to the release notes; may be empty)",
+      "type": "promptString",
+      "default": ""
     }
   ]
 }
