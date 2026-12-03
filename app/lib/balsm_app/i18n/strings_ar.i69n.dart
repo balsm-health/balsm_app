@@ -2599,9 +2599,9 @@ class OnboardingStrings_ar extends OnboardingStrings {
   String get w_create => "إنشاء حساب";
   String get w_device => "استخدمه على هذا الجهاز فقط";
   String get w_signin => "تسجيل الدخول";
-  String get w_or => "أو";
-  String get w_apple => "المتابعة مع Apple";
-  String get w_google => "المتابعة مع Google";
+  String get w_or_email => "أو بالبريد الإلكتروني";
+  String get w_apple => "المتابعة باستخدام Apple";
+  String get w_google => "المتابعة باستخدام Google";
   String get lang_to_en => "التبديل إلى الإنجليزية";
   String get lang_to_ar => "التبديل إلى العربية";
   String get pf_title => "عرّفنا بنفسك";
@@ -2645,8 +2645,8 @@ class OnboardingStrings_ar extends OnboardingStrings {
         return w_device;
       case 'w_signin':
         return w_signin;
-      case 'w_or':
-        return w_or;
+      case 'w_or_email':
+        return w_or_email;
       case 'w_apple':
         return w_apple;
       case 'w_google':
@@ -2822,6 +2822,34 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_replay_code_copied => "تم نسخ رمز الدعم";
   String get pv_research => "المساهمة في الأبحاث";
   String get pv_research_h => "بيانات مجهولة للأبحاث الطبية";
+  String pv_signin_disconnect_title(String provider) => "فصل $provider؟";
+  String pv_signin_disconnect_body(String provider) =>
+      "لن تتمكن من تسجيل الدخول باستخدام $provider بعد الآن. يمكنك ربطه مرة أخرى لاحقًا.";
+  String pv_signin_connect_a11y(String provider) => "ربط $provider";
+  String pv_signin_disconnect_a11y(String provider) => "فصل $provider";
+  String pv_signin_busy(String provider) => "جارٍ تحديث $provider…";
+  String get pv_signin_last =>
+      "هذه طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى قبل فصلها.";
+  String get pv_signin_load_failed =>
+      "تعذّر تحميل طرق تسجيل الدخول. انقر للمحاولة مرة أخرى.";
+  String get pv_signin_email_password => "البريد الإلكتروني وكلمة المرور";
+  String get pv_signin_add => "إضافة";
+  String get pv_signin_add_a11y => "إضافة بريد إلكتروني وكلمة مرور";
+  String get pv_email_add_title => "إضافة بريد إلكتروني وكلمة مرور";
+  String get pv_email_add_help =>
+      "سجّل الدخول ببريد إلكتروني وكلمة مرور أيضًا. سنرسل رمزًا لتأكيد أن البريد لك.";
+  String get pv_email_add_send => "إرسال الرمز";
+  String get pv_email_add_code_help =>
+      "أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى";
+  String get pv_email_add_code_label => "رمز التحقق";
+  String get pv_email_add_next => "متابعة";
+  String get pv_email_add_resend => "إرسال رمز جديد";
+  String get pv_email_add_change => "تغيير البريد الإلكتروني";
+  String get pv_email_add_pw_help => "اختر كلمة مرور لتسجيل الدخول بها";
+  String get pv_email_add_pw_label => "كلمة المرور";
+  String get pv_email_add_save => "إضافة البريد الإلكتروني وكلمة المرور";
+  String get pv_email_add_failed =>
+      "تعذّرت إضافة بريدك الإلكتروني. حاول مرة أخرى.";
   String get pv_security => "الأمان";
   String get pv_bio => "قفل بالبصمة / الوجه";
   String pv_bio_h(Gender gender) =>
@@ -2900,6 +2928,50 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_research;
       case 'pv_research_h':
         return pv_research_h;
+      case 'pv_signin_disconnect_title':
+        return pv_signin_disconnect_title;
+      case 'pv_signin_disconnect_body':
+        return pv_signin_disconnect_body;
+      case 'pv_signin_connect_a11y':
+        return pv_signin_connect_a11y;
+      case 'pv_signin_disconnect_a11y':
+        return pv_signin_disconnect_a11y;
+      case 'pv_signin_busy':
+        return pv_signin_busy;
+      case 'pv_signin_last':
+        return pv_signin_last;
+      case 'pv_signin_load_failed':
+        return pv_signin_load_failed;
+      case 'pv_signin_email_password':
+        return pv_signin_email_password;
+      case 'pv_signin_add':
+        return pv_signin_add;
+      case 'pv_signin_add_a11y':
+        return pv_signin_add_a11y;
+      case 'pv_email_add_title':
+        return pv_email_add_title;
+      case 'pv_email_add_help':
+        return pv_email_add_help;
+      case 'pv_email_add_send':
+        return pv_email_add_send;
+      case 'pv_email_add_code_help':
+        return pv_email_add_code_help;
+      case 'pv_email_add_code_label':
+        return pv_email_add_code_label;
+      case 'pv_email_add_next':
+        return pv_email_add_next;
+      case 'pv_email_add_resend':
+        return pv_email_add_resend;
+      case 'pv_email_add_change':
+        return pv_email_add_change;
+      case 'pv_email_add_pw_help':
+        return pv_email_add_pw_help;
+      case 'pv_email_add_pw_label':
+        return pv_email_add_pw_label;
+      case 'pv_email_add_save':
+        return pv_email_add_save;
+      case 'pv_email_add_failed':
+        return pv_email_add_failed;
       case 'pv_security':
         return pv_security;
       case 'pv_bio':
@@ -3023,6 +3095,8 @@ class ProfileStrings_ar extends ProfileStrings {
   String get conn_accounts => "الحسابات المرتبطة";
   String get conn_apple => "Apple ID";
   String get conn_google => "حساب Google";
+  String get conn_primary => "متصل";
+  String get conn_remove => "إزالة";
   String get conn_connect => "ربط";
   String get p_cond => "الملف الطبي";
   String get p_care => "فريق الرعاية";
@@ -3144,6 +3218,10 @@ class ProfileStrings_ar extends ProfileStrings {
         return conn_apple;
       case 'conn_google':
         return conn_google;
+      case 'conn_primary':
+        return conn_primary;
+      case 'conn_remove':
+        return conn_remove;
       case 'conn_connect':
         return conn_connect;
       case 'p_cond':

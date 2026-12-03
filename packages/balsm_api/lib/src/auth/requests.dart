@@ -132,21 +132,37 @@ class AppleSignInRequest {
   const AppleSignInRequest({
     required this.idToken,
     required this.authorizationCode,
+    required this.nonce,
     required this.deviceId,
     required this.deviceLabel,
     required this.countryCode,
+    this.givenName,
+    this.familyName,
   });
   final String idToken;
   final String authorizationCode;
+
+  /// The RAW nonce; the server hashes it (SHA-256 hex) and compares it with the
+  /// ID token's `nonce` claim. Never log it.
+  final String nonce;
   final String deviceId;
   final String deviceLabel;
   final String countryCode;
+
+  /// The name Apple hands the app on the first authorization only (it is not
+  /// in the ID token). The server saves it to the profile when this sign-in
+  /// creates the account. Omitted when Apple gave none.
+  final String? givenName;
+  final String? familyName;
   Map<String, dynamic> toJson() => {
         'id_token': idToken,
         'authorization_code': authorizationCode,
+        'nonce': nonce,
         'device_id': deviceId,
         'device_label': deviceLabel,
         'country_code': countryCode,
+        if (givenName case final given? when given.trim().isNotEmpty) 'given_name': given,
+        if (familyName case final family? when family.trim().isNotEmpty) 'family_name': family,
       };
 }
 
@@ -211,4 +227,42 @@ class ResetPasswordRequest {
   final String code;
   final String newPassword;
   Map<String, dynamic> toJson() => {'email': email, 'code': code, 'new_password': newPassword};
+}
+
+/// POST /account/identities/google — connect Google to the signed-in user.
+class LinkGoogleIdentityRequest {
+  const LinkGoogleIdentityRequest({required this.idToken});
+  final String idToken;
+  Map<String, dynamic> toJson() => {'id_token': idToken};
+}
+
+/// POST /account/identities/apple — connect Apple to the signed-in user.
+/// [nonce] is the RAW nonce; the server compares its SHA-256 hex with the
+/// token's `nonce` claim.
+class LinkAppleIdentityRequest {
+  const LinkAppleIdentityRequest({required this.idToken, required this.authorizationCode, required this.nonce});
+  final String idToken;
+  final String authorizationCode;
+  final String nonce;
+  Map<String, dynamic> toJson() => {'id_token': idToken, 'authorization_code': authorizationCode, 'nonce': nonce};
+}
+
+/// POST /account/identities/email/start — email a code to [email] so it can be
+/// added, with a password, to the signed-in account. [language] picks the
+/// email's language.
+class StartEmailIdentityRequest {
+  const StartEmailIdentityRequest({required this.email, this.language});
+  final String email;
+  final String? language;
+  Map<String, dynamic> toJson() => {'email': email, if (language != null) 'language': language};
+}
+
+/// POST /account/identities/email/complete — the emailed [code] and the
+/// [password] to sign in with. Never log any of them.
+class CompleteEmailIdentityRequest {
+  const CompleteEmailIdentityRequest({required this.email, required this.code, required this.password});
+  final String email;
+  final String code;
+  final String password;
+  Map<String, dynamic> toJson() => {'email': email, 'code': code, 'password': password};
 }

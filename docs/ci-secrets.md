@@ -123,9 +123,27 @@ record must already exist in App Store Connect.
 
 ### Google Play
 
-| Secret | What | Where to create it |
-|---|---|---|
-| `PLAY_SERVICE_ACCOUNT_JSON` | JSON key of a Google Cloud service account | Google Cloud console → IAM → Service accounts → create → Keys → Add key (JSON); then Play Console → Users and permissions → Invite the account's email with **Release to testing tracks** and **Release to production / manage releases** for this app |
+No key. The `google-play` job signs in to Google Cloud keylessly (Workload
+Identity Federation) and acts as a service account that Play trusts. Org policy
+on `balsm.health` forbids service-account keys, so do not create one.
+
+| Variable (release-production) | Value |
+|---|---|
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | `projects/398864750921/locations/global/workloadIdentityPools/github/providers/balsm-app` |
+| `GCP_PLAY_SERVICE_ACCOUNT` | `google-play-upload@balsm-health.iam.gserviceaccount.com` |
+
+Set up once in Google Cloud project `balsm-health`:
+
+- Workload identity pool `github`, OIDC provider `balsm-app` (issuer
+  `https://token.actions.githubusercontent.com`), condition
+  `assertion.repository_id == '1173167451' && assertion.environment == 'release-production'`
+  — only this repo's `release-production` jobs can get a token.
+- The service account grants `roles/iam.workloadIdentityUser` to
+  `principalSet://iam.googleapis.com/projects/398864750921/locations/global/workloadIdentityPools/github/attribute.repository_id/1173167451`.
+- **Google Play Android Developer API** enabled.
+- Play Console → Users and permissions → invite the service account's email
+  with **Release to testing tracks** and **Release to production / manage
+  releases** for this app.
 
 Uploaded with `r0adkll/upload-google-play` (pinned to a commit). Package
 `app.balsm.health`. Tracks: alpha → `internal`, beta → `alpha` (closed

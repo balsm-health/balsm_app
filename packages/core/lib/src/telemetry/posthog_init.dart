@@ -67,7 +67,15 @@ Future<void> initPostHog({
   }
   // Opted-out launches stay untouched: reloading flags is a network call to
   // PostHog, which a patient who declined analytics must not trigger.
-  if (analyticsEnabled) await applyFlagTargetingProperties(replaySupportConsent: config.sessionReplay);
+  // Set without a fetch: the app's flag sync makes the launch's one fetch
+  // right after. With replay on, fetch now so the linked flag answers with
+  // the consent property before the recorder decides.
+  if (analyticsEnabled) {
+    await applyFlagTargetingProperties(
+      replaySupportConsent: config.sessionReplay,
+      reloadFeatureFlags: config.sessionReplay,
+    );
+  }
 }
 
 /// The PostHog SDK configuration. Pure (no platform calls) so a test can pin
@@ -116,10 +124,10 @@ PostHogConfig buildPostHogConfig({
     // device's notification subscription with PostHog for nothing.
     ..capturePushNotificationSubscriptions = false
     ..capturePushNotificationOpened = false
-    // Off keeps a network round-trip out of every cold start;
-    // applyFlagTargetingProperties reloads flags right after setup. With
-    // replay on it is preloaded, so the native SDK waits for the linked flag
-    // before deciding whether the opening seconds are kept.
+    // Off keeps a network round-trip out of every cold start: the app's own
+    // flag sync (PostHogFlagSource.refresh) is the one fetch. With replay on
+    // flags are preloaded, so the native SDK waits for the linked flag before
+    // deciding whether the opening seconds are kept.
     ..preloadFeatureFlags = replay
     ..sendFeatureFlagEvents = false
     ..debug = kDebugMode
@@ -155,17 +163,21 @@ Map<String, Object> flagTargetingProperties(FlavorConfig config, {required bool 
 
 /// Tells PostHog which build is evaluating feature flags and whether support
 /// recording is on, so flags (and the session-replay linked flag)
-/// can be targeted on them. Flags are reloaded (the SDK default) so the
-/// properties apply now.
+/// can be targeted on them (see `docs/feature-flags.md`, "Targeting a build").
+///
+/// With [reloadFeatureFlags] (the SDK default) flags are fetched again so the
+/// properties apply now; pass false when a flag fetch follows anyway (start-up
+/// without replay, opting back in), so there is one fetch, not two.
 ///
 /// Flag evaluation reads *person* properties, which these are — sent with the
 /// flags request only, never as `$set` (beforeSend drops those anyway).
 /// [replaySupportConsent] is remembered, so a call without it (after
 /// `Posthog().reset()`, which clears them natively) sends the last value.
-Future<void> applyFlagTargetingProperties({bool? replaySupportConsent}) {
+Future<void> applyFlagTargetingProperties({bool? replaySupportConsent, bool reloadFeatureFlags = true}) {
   if (replaySupportConsent != null) _replaySupportConsent = replaySupportConsent;
   return Posthog().setPersonPropertiesForFlags(
     flagTargetingProperties(FlavorConfig.current, replaySupportConsent: _replaySupportConsent),
+    reloadFeatureFlags: reloadFeatureFlags,
   );
 }
 

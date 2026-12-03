@@ -7,7 +7,7 @@ read once at startup by `FlavorConfig.resolve` (`packages/core/lib/src/config/fl
 
 | File | Tracked | What it holds |
 |---|---|---|
-| `<brand>/dev.json`, `staging.json`, `prod.json` | yes | per-environment, non-secret |
+| `<brand>/dev.json`, `staging.json`, `prod.json` | yes | per-brand, per-environment, non-secret: `APP`, `FLAVOR`, `HOST_SUFFIX`, and the public Google OAuth client ids (`GOOGLE_SERVER_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`). Passed **after** `shared.json`, so these win on a duplicate key |
 | `shared*.json` | **no — git-ignored** | server list + Sentry DSN + PostHog token |
 | `shared.example.json` | yes | the template the above is copied from |
 

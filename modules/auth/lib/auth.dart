@@ -11,6 +11,7 @@ export 'src/application/offline/offline_password_hasher.dart';
 export 'src/application/ports/social_credentials_port.dart';
 export 'src/application/use_cases/age_gate_use_case.dart';
 export 'src/application/use_cases/recovery_claim_use_case.dart';
+export 'src/application/use_cases/sign_in_methods_use_case.dart';
 export 'src/application/use_cases/sign_in_use_case.dart';
 export 'src/application/use_cases/sign_out_use_case.dart';
 export 'src/application/use_cases/sign_up_use_case.dart';

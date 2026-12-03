@@ -1,0 +1,2 @@
+Sign in with Apple on iPhone, and Sign in with Google on iPhone, Android and Mac, from the welcome and email screens, so an account can be created or opened without typing a password. The Balsm server decides which of the two are offered, on these screens and in Connected accounts alike, so a patient who turned analytics off sees them too; on iPhone, Google appears only alongside Apple.
+([#187](https://github.com/balsm-health/balsm_app/pull/187))
