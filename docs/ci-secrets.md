@@ -95,6 +95,12 @@ in `release.yml`. Like Google Play, it signs in to Google Cloud keylessly
 | `FIREBASE_APP_ID_ANDROID` | Firebase app id of the Android app, e.g. `1:398864750921:android:…` |
 | `FIREBASE_APP_ID_IOS` | Firebase app id of the iOS app, e.g. `1:398864750921:ios:…` |
 
+**Status (3 December 2026): done.** The `firebase-distribution` environment
+and the four variables above exist; `firebase-distributor@` exists with the
+Firebase apps and the tester groups; `firebase-uploaders@balsm.health` may
+impersonate `firebase-distributor@` (for `tool/firebase_local.sh`). The steps
+below are kept for reference and for setting it up again.
+
 App ids are not secrets, so they are variables. The job skips a platform with
 a notice when its app id is missing, its build failed, or its file is not
 signed (no `ANDROID_KEYSTORE_BASE64`; no `APPLE_CERT_P12` /
@@ -316,6 +322,22 @@ Huawei. GitHub environments do not share secrets, so it holds its own copies
 of the store credentials. Each job skips with a notice when its secrets are
 missing; alpha and beta never reach these jobs.
 
+**Status (3 December 2026): done.** Everything in this section is set up:
+
+- GitHub environment `store-submission` exists, with required reviewer
+  `hossameldinmi` and deployments from tags `v*` only.
+- Its secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY`,
+  `HUAWEI_CLIENT_ID`, `HUAWEI_CLIENT_SECRET`, `HUAWEI_APP_ID` and variables
+  `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_PLAY_SERVICE_ACCOUNT` are set. The
+  optional variables (`PLAY_ROLLOUT_FRACTION`, `APPGALLERY_PHASED_PERCENT`,
+  `ASC_CONTENT_RIGHTS`) are not, so the defaults apply.
+- Google Cloud: `google-play-upload@` trusts
+  `attribute.environment/store-submission`, and the provider's condition
+  admits `release-production`, `firebase-distribution` and
+  `store-submission`.
+
+The commands below are kept for reference and for setting it up again.
+
 ### The environment
 
 ```bash
@@ -340,6 +362,7 @@ reviewers; Deployment branches and tags → Selected → add tag rule `v*`.)
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | variable | `projects/398864750921/locations/global/workloadIdentityPools/github/providers/balsm-app` |
 | `GCP_PLAY_SERVICE_ACCOUNT` | variable | `google-play-upload@balsm-health.iam.gserviceaccount.com` |
 | `PLAY_ROLLOUT_FRACTION` | variable, optional | share of Play users for the staged rollout, `0 < f <= 1`; default `0.1` |
+| `APPGALLERY_PHASED_PERCENT` | variable, optional | share of AppGallery users the phased release starts at, in percent, `0 < p <= 100`; default `10`; `100` is a full release |
 | `ASC_CONTENT_RIGHTS` | variable, optional | `DOES_NOT_USE_THIRD_PARTY_CONTENT` or `USES_THIRD_PARTY_CONTENT`; read only when the app has no content-rights answer in App Store Connect yet (the job stops and names this variable then) |
 
 ```bash
