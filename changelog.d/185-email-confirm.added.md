@@ -1,0 +1,1 @@
+When the server asks for it, deleting your account now sends a confirmation link to your email; the 7-day grace period starts only after you confirm, and the deletion screen shows "Check your email" until then. ([#185](https://github.com/balsm-health/balsm_app/pull/185))

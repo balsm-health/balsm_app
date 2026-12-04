@@ -1,6 +1,8 @@
 import 'package:balsm_api/balsm_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../event_bus/event_bus.dart';
 import 'balsm_api_controller.dart';
 
 /// Root override point — the app's ProviderScope must override this with a
@@ -19,6 +21,15 @@ final balsmApiClientProvider = Provider<BalsmApiClient>((ref) {
 /// not a value: the language can change while a provider that read it lives
 /// on. English until the app overrides it with its own state.
 final apiLanguageProvider = Provider<String Function()>((ref) => () => 'en');
+
+/// The app's [BalsmApiController], built from the providers that already own
+/// its inputs: the event bus, and [apiLanguageProvider] for `Accept-Language`
+/// (one source for the language, not a second closure over app state).
+BalsmApiController balsmApiControllerFor(Ref ref, {required FlutterSecureStorage storage}) => BalsmApiController.create(
+      storage: storage,
+      bus: ref.watch(eventBusProvider),
+      language: ref.watch(apiLanguageProvider),
+    );
 
 /// Shared transport wrapper — one per client, injected into every typed API.
 final networkManagerProvider = Provider<NetworkManager>((ref) {

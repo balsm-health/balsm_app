@@ -3,19 +3,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/use_cases/deletion_status_use_cases.dart';
+import '../../domain/value_objects/deletion_status.dart';
 import '../i18n/i18n.dart';
 
 /// Account-deletion explainer + entry point.
 ///
 /// Reachable in <=2 taps from Settings (SC-012). Shows a 3-column disclosure
 /// table (Retained / Deleted / Wiped) and a danger CTA that advances to the
-/// confirm step.
+/// confirm step. With a request already pending (emailed link, or a running
+/// grace period) the button reads "View deletion request" instead.
 class DeleteAccountScreen extends ConsumerWidget {
   const DeleteAccountScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(deletionStringsProvider);
+    final pending = switch (ref.watch(deletionStatusProvider).value?.state) {
+      DeletionStatusState.awaitingEmailConfirmation || DeletionStatusState.scheduled => true,
+      _ => false,
+    };
     final retained = [m.itemDisclosureRecord, m.itemDeletionLog];
 
     // Deleted from Balsm's own servers. Care team is named explicitly rather than
@@ -63,9 +70,9 @@ class DeleteAccountScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
               child: BalsmButton(
-                label: m.requestDeletion,
-                variant: BalsmButtonVariant.danger,
-                icon: Icons.delete_outline,
+                label: pending ? m.viewRequest : m.requestDeletion,
+                variant: pending ? BalsmButtonVariant.secondary : BalsmButtonVariant.danger,
+                icon: pending ? Icons.mark_email_unread_outlined : Icons.delete_outline,
                 onPressed: () => context.goNamed('deletion.confirm'),
               ),
             ),
@@ -140,7 +147,7 @@ class _DisclosureColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsetsDirectional.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadii.lg),
@@ -163,7 +170,7 @@ class _DisclosureColumn extends StatelessWidget {
           const SizedBox(height: 8),
           ...items.map(
             (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsetsDirectional.only(bottom: 6),
               child: Text(
                 item,
                 style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textSecondary),

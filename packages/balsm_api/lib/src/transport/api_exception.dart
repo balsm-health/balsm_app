@@ -14,6 +14,7 @@ class ApiException implements Exception, OfflineAware {
     this.retryAfterSeconds,
     this.fromEnvelope = false,
     this.isOffline = false,
+    this.methods,
   });
 
   factory ApiException.fromDioException(DioException e) {
@@ -26,13 +27,16 @@ class ApiException implements Exception, OfflineAware {
     final data = e.response?.data;
     String? code;
     String? message;
+    List<String>? methods;
     if (data is Map<String, dynamic>) {
       code = data['code'] as String?;
       message = data['message'] as String?;
+      methods = _methods(data['methods']);
       final error = data['error'];
       if (error is Map<String, dynamic>) {
         code ??= error['code'] as String?;
         message ??= error['message'] as String?;
+        methods ??= _methods(error['methods']);
       }
     }
     final retryAfterRaw = e.response?.headers.value('Retry-After');
@@ -42,6 +46,7 @@ class ApiException implements Exception, OfflineAware {
       serverMessage: message,
       retryAfterSeconds: retryAfterRaw == null ? null : int.tryParse(retryAfterRaw),
       isOffline: isOfflineError(e),
+      methods: methods,
     );
   }
 
@@ -60,6 +65,9 @@ class ApiException implements Exception, OfflineAware {
       fromEnvelope: true,
     );
   }
+
+  /// The string entries of a `methods` list; anything else reads as absent.
+  static List<String>? _methods(Object? raw) => raw is List ? List<String>.unmodifiable(raw.whereType<String>()) : null;
 
   /// Machine-readable code: server-provided `code` when present, else
   /// derived from the HTTP status via [codeForStatus].
@@ -89,6 +97,11 @@ class ApiException implements Exception, OfflineAware {
   /// server bug.
   @override
   final bool isOffline;
+
+  /// The ways this account can prove a recent sign-in, from a 403
+  /// `ReauthRequired` body (`password`, `apple`, `google`, `email_code`). Null
+  /// when the server sent no list (older servers, and every other error).
+  final List<String>? methods;
 
   bool get isUnauthorized => statusCode == 401 || statusCode == 403;
 

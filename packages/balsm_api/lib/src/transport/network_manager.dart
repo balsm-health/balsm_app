@@ -9,6 +9,12 @@ import 'api_exception.dart';
 /// typed `DioXxxApi` clients own request/response DTOs and envelope handling
 /// (auth is flat, other areas use the `{data, error}` envelope). It therefore
 /// stays envelope-agnostic and returns the raw decoded [Response].
+/// `RequestOptions.extra` key marking a request that needs no session (an
+/// emailed link's token is its own proof). The auth interceptor sends it
+/// without a bearer token, lets it through in device-only mode, and never
+/// refreshes or signs out over its 401.
+const kPublicRequest = 'balsm.public';
+
 class NetworkManager {
   const NetworkManager({required Dio dio}) : _dio = dio;
 
@@ -38,6 +44,7 @@ class NetworkManager {
     CancelToken? cancelToken,
     ProgressCallback? onSendProgress,
     ProgressCallback? onReceiveProgress,
+    Options? options,
   }) =>
       _guard(
         () => _dio.post<Map<String, dynamic>>(
@@ -47,6 +54,7 @@ class NetworkManager {
           cancelToken: cancelToken,
           onSendProgress: onSendProgress,
           onReceiveProgress: onReceiveProgress,
+          options: options,
         ),
       );
 
