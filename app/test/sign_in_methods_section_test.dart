@@ -5,6 +5,7 @@ import 'package:app/balsm_app/auth/server_social_providers.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/kit.dart' show PButton;
 import 'package:app/balsm_app/screens/add_email_password_sheet.dart';
+import 'package:app/balsm_app/screens/family/family_kit.dart' show FamilyConfirmSheet;
 import 'package:app/balsm_app/screens/set_password_sheet.dart';
 import 'package:app/balsm_app/screens/sign_in_methods_section.dart';
 import 'package:auth/auth.dart';
@@ -100,9 +101,16 @@ void main() {
           if (apple != null) appleCredentialsPortProvider.overrideWithValue(apple),
           if (google != null) googleCredentialsPortProvider.overrideWithValue(google),
         ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: AppScope(state: state, child: const SignInMethodsSection(title: Text('Sign-in methods'))),
+        // The scope is also above the Navigator, as in the app, so pushed sheets can read it.
+        child: AppScope(
+          state: state,
+          child: MaterialApp(
+            home: Scaffold(
+              body: AppScope(
+                state: state,
+                child: const SignInMethodsSection(title: Text('Sign-in methods')),
+              ),
+            ),
           ),
         ),
       ),
@@ -250,13 +258,15 @@ void main() {
       await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
       expect(find.text('Disconnect Google account?'), findsOneWidget);
+      expect(find.byType(FamilyConfirmSheet), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       verifyNever(() => useCase.disconnect(any()));
 
       await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Remove')));
+      await tester.tap(find.descendant(of: find.byType(FamilyConfirmSheet), matching: find.text('Remove')));
       await tester.pumpAndSettle();
 
       verify(() => useCase.disconnect(SignInMethodProvider.google)).called(1);
@@ -282,7 +292,7 @@ void main() {
       await pump(tester);
       await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Remove')));
+      await tester.tap(find.descendant(of: find.byType(FamilyConfirmSheet), matching: find.text('Remove')));
       await tester.pumpAndSettle();
 
       expect(find.text(msg), findsOneWidget);
@@ -523,7 +533,7 @@ void main() {
         await tester.tap(find.text('Remove').first);
         await tester.pumpAndSettle();
         expect(find.text('Disconnect Email & password?'), findsOneWidget);
-        await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Remove')));
+        await tester.tap(find.descendant(of: find.byType(FamilyConfirmSheet), matching: find.text('Remove')));
         await tester.pumpAndSettle();
 
         verify(() => useCase.disconnect(SignInMethodProvider.email)).called(1);
