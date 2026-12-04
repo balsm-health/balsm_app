@@ -90,10 +90,11 @@ class PostDeletionLoginScreen extends ConsumerWidget {
             ),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
-              child: BalsmButton(
-                label: m.publicCancelAction,
+              child: PButton(
+                m.publicCancelAction,
+                block: true,
                 loading: submitting,
-                onPressed: submitting ? null : cancel,
+                onTap: submitting ? null : cancel,
               ),
             ),
           ],

@@ -86,11 +86,12 @@ class _PreConfirm extends ConsumerWidget {
           BalsmErrorBanner(message: failure.message, onRetry: confirm),
         ],
         const SizedBox(height: 20),
-        BalsmButton(
-          label: m.requestDeletion,
-          variant: BalsmButtonVariant.danger,
+        PButton(
+          m.requestDeletion,
+          block: true,
+          variant: BtnVariant.danger,
           loading: submitting,
-          onPressed: submitting ? null : confirm,
+          onTap: submitting ? null : confirm,
         ),
       ],
     );

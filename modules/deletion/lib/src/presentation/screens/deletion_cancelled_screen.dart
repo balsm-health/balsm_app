@@ -58,9 +58,10 @@ class DeletionCancelledScreen extends ConsumerWidget {
             const Spacer(),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
-              child: BalsmButton(
-                label: m.returnHome,
-                onPressed: () => context.go('/'),
+              child: PButton(
+                m.returnHome,
+                block: true,
+                onTap: () => context.go('/'),
               ),
             ),
           ],

@@ -2,7 +2,6 @@ import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../kit.dart';
 import 'balsm_mark.dart';
 
 /// Web only: shown in place of the app when another tab already owns the

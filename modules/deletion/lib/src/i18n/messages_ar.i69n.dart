@@ -81,6 +81,8 @@ class Messages_ar extends Messages {
   String get reauthTitle => "تأكيد هويتك";
   String get reauthBody => "لحمايتك، سجّل الدخول مرة أخرى قبل حذف حسابك.";
   String get reauthPasswordLabel => "كلمة المرور";
+  String get reauthShowPassword => "إظهار كلمة المرور";
+  String get reauthHidePassword => "إخفاء كلمة المرور";
   String get reauthContinue => "متابعة";
   String get reauthOr => "أو";
   String get reauthApple => "المتابعة باستخدام Apple";
@@ -241,6 +243,10 @@ class Messages_ar extends Messages {
         return reauthBody;
       case 'reauthPasswordLabel':
         return reauthPasswordLabel;
+      case 'reauthShowPassword':
+        return reauthShowPassword;
+      case 'reauthHidePassword':
+        return reauthHidePassword;
       case 'reauthContinue':
         return reauthContinue;
       case 'reauthOr':

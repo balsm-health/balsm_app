@@ -448,6 +448,7 @@ void _pushDeletionRouted(BuildContext context) {
       builder: (_) => _ScopedDeletionHost(
         dir: s.dir,
         theme: theme,
+        accent: s.accent,
         // Dev builds' "Delete now": the account is gone, so clear the local
         // session (tokens + UserSignedOut, then reset account-scoped UI) and
         // land on Welcome. No server sign-out: there is no account left to
@@ -477,12 +478,18 @@ class _ScopedDeletionHost extends StatefulWidget {
   const _ScopedDeletionHost({
     required this.dir,
     required this.theme,
+    required this.accent,
     required this.onExit,
     required this.onDeletedNow,
     required this.deleteNowEnabled,
   });
   final TextDirection dir;
   final ThemeData theme;
+
+  /// The app accent. This host is pushed on the root navigator, above the
+  /// shell's [AccentScope], so it publishes the accent again — without it the
+  /// deletion screens' [PButton]s fell back to blue.
+  final Accent accent;
   final VoidCallback onExit;
   final Future<void> Function() onDeletedNow;
   final bool deleteNowEnabled;
@@ -556,7 +563,10 @@ class _ScopedDeletionHostState extends State<_ScopedDeletionHost> {
       routerConfig: _router,
       builder: (_, child) => Directionality(
         textDirection: widget.dir,
-        child: AdaptiveFrame(child: child ?? const SizedBox.shrink()),
+        child: AccentScope(
+          accent: widget.accent,
+          child: AdaptiveFrame(child: child ?? const SizedBox.shrink()),
+        ),
       ),
     );
   }

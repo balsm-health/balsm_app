@@ -4,6 +4,7 @@ import 'package:balsm_api/balsm_api.dart' show DeletionReauth, EmailCodeReauth, 
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/ports/deletion_reauth_port.dart';
@@ -29,11 +30,8 @@ Future<void> sendWithReauth(
   final ask = await send(null);
   if (ask == null || !context.mounted) return;
   final port = ref.read(deletionReauthPortProvider);
-  final proof = await showModalBottomSheet<DeletionReauth>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: AppColors.cream50,
+  final proof = await showAppSheet<DeletionReauth>(
+    context,
     builder: (_) => DeletionReauthSheet(port: port, methods: ask.methods),
   );
   if (proof == null) return;
@@ -53,15 +51,22 @@ class DeletionReauthSheet extends ConsumerStatefulWidget {
   ConsumerState<DeletionReauthSheet> createState() => _DeletionReauthSheetState();
 }
 
-/// Owns the two text fields; everything else is [deletionReauthSheetProvider].
+/// Owns the two text fields and the password's show/hide toggle; everything
+/// else is [deletionReauthSheetProvider].
+///
+/// Drawn with the sign-in screen's parts from core — [AuthInput], [PButton],
+/// [OrDivider], [SocialButton] — inside [showAppSheet], so re-authenticating
+/// looks like signing in, not like a stock Material form.
 class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
   final _password = TextEditingController();
   final _code = TextEditingController();
+  final _showPassword = ValueNotifier<bool>(false);
 
   @override
   void dispose() {
     _password.dispose();
     _code.dispose();
+    _showPassword.dispose();
     super.dispose();
   }
 
@@ -97,97 +102,111 @@ class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
     final sheet = ref.watch(deletionReauthSheetProvider);
     final busy = sheet.busy;
     final password = _offers(DeletionReauthMethod.password);
-    final providers = [
-      for (final p in widget.port.providers)
-        if (_offers(_methodOf(p))) p,
-    ];
+    final providers = widget.port.providers.where((p) => _offers(_methodOf(p))).toList();
     final emailCode = _offers(DeletionReauthMethod.emailCode);
     final others = providers.isNotEmpty || emailCode;
+    final accent = AccentScope.of(context);
+    final ar = Directionality.of(context) == TextDirection.rtl;
     return Padding(
       padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              m.reauthTitle,
-              style: const TextStyle(
-                fontSize: FontSizes.subhead,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              password || others ? m.reauthBody : m.reauthUnavailable,
-              style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
-            ),
-            if (password) ...[
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadiusDirectional.vertical(top: Radius.circular(AppRadii.xl)),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 10, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetGrab(),
               const SizedBox(height: 16),
-              BalsmTextField(
-                key: const ValueKey('deletion-reauth-password'),
-                label: m.reauthPasswordLabel,
-                controller: _password,
-                obscureText: true,
-                keyboardType: TextInputType.visiblePassword,
+              Text(m.reauthTitle, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text(
+                password || others ? m.reauthBody : m.reauthUnavailable,
+                style: Typo.body(ar: ar).copyWith(color: AppColors.textSecondary),
               ),
-              const SizedBox(height: 12),
-              ListenableBuilder(
-                listenable: _password,
-                builder: (_, __) => BalsmButton(
-                  label: m.reauthContinue,
-                  onPressed: _password.text.isNotEmpty && !busy ? _submitPassword : null,
-                ),
-              ),
-            ],
-            if (password && others) ...[
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Expanded(child: Divider()),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-                    child: Text(m.reauthOr, style: const TextStyle(color: AppColors.textTertiary)),
+              if (password) ...[
+                const SizedBox(height: 16),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _showPassword,
+                  builder: (_, show, __) => AuthInput(
+                    id: 'deletion-reauth-password',
+                    controller: _password,
+                    hint: m.reauthPasswordLabel,
+                    accent: accent,
+                    obscure: !show,
+                    keyboard: TextInputType.visiblePassword,
+                    autofillHints: const [AutofillHints.password],
+                    suffixIcon: Semantics(
+                      button: true,
+                      label: show ? m.reauthHidePassword : m.reauthShowPassword,
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _showPassword.value = !show,
+                        child: Icon(
+                          show ? LucideIcons.eyeOff : LucideIcons.eye,
+                          size: 18,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                    ),
                   ),
-                  const Expanded(child: Divider()),
+                ),
+                const SizedBox(height: 12),
+                ListenableBuilder(
+                  listenable: _password,
+                  builder: (_, __) => PButton(
+                    m.reauthContinue,
+                    key: const ValueKey('deletion-reauth-continue'),
+                    block: true,
+                    onTap: _password.text.isNotEmpty && !busy ? _submitPassword : null,
+                  ),
+                ),
+              ],
+              if (password && others) ...[
+                const SizedBox(height: 16),
+                OrDivider(label: m.reauthOr),
+              ],
+              ...providers.expand(
+                (provider) => [
+                  const SizedBox(height: 12),
+                  SocialButton(
+                    brand: switch (provider) {
+                      DeletionReauthProvider.apple => SocialBrand.apple,
+                      DeletionReauthProvider.google => SocialBrand.google,
+                    },
+                    label: switch (provider) {
+                      DeletionReauthProvider.apple => m.reauthApple,
+                      DeletionReauthProvider.google => m.reauthGoogle,
+                    },
+                    onTap: busy ? null : () => unawaited(_social(provider)),
+                  ),
                 ],
               ),
+              if (emailCode) ...[
+                const SizedBox(height: 12),
+                if (sheet.codeSent)
+                  ..._codeEntry(m, sheet, accent, ar)
+                else
+                  PButton(
+                    m.reauthEmailCode,
+                    icon: LucideIcons.mail,
+                    variant: BtnVariant.secondary,
+                    block: true,
+                    loading: busy,
+                    onTap: busy || sheet.codeWait > 0 ? null : _sendCode,
+                  ),
+              ],
+              if (sheet.failure case final failure?) ...[
+                const SizedBox(height: 16),
+                BalsmErrorBanner(message: failure.message),
+              ],
             ],
-            for (final provider in providers) ...[
-              const SizedBox(height: 12),
-              BalsmButton(
-                label: switch (provider) {
-                  DeletionReauthProvider.apple => m.reauthApple,
-                  DeletionReauthProvider.google => m.reauthGoogle,
-                },
-                icon: switch (provider) {
-                  DeletionReauthProvider.apple => Icons.apple,
-                  DeletionReauthProvider.google => Icons.account_circle_outlined,
-                },
-                variant: BalsmButtonVariant.secondary,
-                onPressed: busy ? null : () => unawaited(_social(provider)),
-              ),
-            ],
-            if (emailCode) ...[
-              const SizedBox(height: 12),
-              if (sheet.codeSent)
-                ..._codeEntry(m, sheet)
-              else
-                BalsmButton(
-                  label: m.reauthEmailCode,
-                  icon: Icons.mail_outline,
-                  variant: BalsmButtonVariant.secondary,
-                  loading: busy,
-                  onPressed: busy || sheet.codeWait > 0 ? null : _sendCode,
-                ),
-            ],
-            if (sheet.failure case final failure?) ...[
-              const SizedBox(height: 16),
-              BalsmErrorBanner(message: failure.message),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -195,7 +214,7 @@ class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
 
   void _sendCode() => unawaited(ref.read(deletionReauthSheetProvider.notifier).sendCode());
 
-  List<Widget> _codeEntry(Messages m, DeletionReauthSheetState sheet) {
+  List<Widget> _codeEntry(Messages m, DeletionReauthSheetState sheet, Accent accent, bool ar) {
     final sentTo = sheet.codeSentTo;
     final wait = sheet.codeWait;
     final busy = sheet.busy;
@@ -204,30 +223,37 @@ class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
         // The address is Latin inside Arabic text: isolate it so the bidi
         // algorithm cannot reorder it.
         sentTo == null ? m.reauthCodeSent : m.reauthCodeSentTo('\u2066$sentTo\u2069'),
-        style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textSecondary),
+        style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary),
       ),
       const SizedBox(height: 12),
-      BalsmTextField(
-        key: const ValueKey('deletion-reauth-code'),
-        label: m.reauthCodeLabel,
+      AuthInput(
+        id: 'deletion-reauth-code',
         controller: _code,
-        keyboardType: TextInputType.number,
+        hint: m.reauthCodeLabel,
+        accent: accent,
+        mono: true,
+        forceLtr: true,
+        keyboard: TextInputType.number,
+        autofillHints: const [AutofillHints.oneTimeCode],
         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
       ),
       const SizedBox(height: 12),
       ListenableBuilder(
         listenable: _code,
-        builder: (_, __) => BalsmButton(
-          label: m.reauthContinue,
-          onPressed: _code.text.length == 6 && !busy ? _submitCode : null,
+        builder: (_, __) => PButton(
+          m.reauthContinue,
+          key: const ValueKey('deletion-reauth-code-continue'),
+          block: true,
+          onTap: _code.text.length == 6 && !busy ? _submitCode : null,
         ),
       ),
       const SizedBox(height: 10),
-      BalsmButton(
-        label: wait > 0 ? m.reauthResendCodeIn(_clock(wait)) : m.reauthResendCode,
-        variant: BalsmButtonVariant.secondary,
+      PButton(
+        wait > 0 ? m.reauthResendCodeIn(_clock(wait)) : m.reauthResendCode,
+        variant: BtnVariant.secondary,
+        block: true,
         loading: busy,
-        onPressed: busy || wait > 0 ? null : _sendCode,
+        onTap: busy || wait > 0 ? null : _sendCode,
       ),
     ];
   }

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/use_cases/request_deletion_use_case.dart';
@@ -194,11 +194,12 @@ class _ConfirmActions extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        BalsmButton(
-          label: m.confirmAction,
-          variant: BalsmButtonVariant.danger,
+        PButton(
+          m.confirmAction,
+          block: true,
+          variant: BtnVariant.danger,
           loading: submitting,
-          onPressed: submitting
+          onTap: submitting
               ? null
               : () => unawaited(
                     sendWithReauth(context, ref, (proof) => ref.read(provider.notifier).requestDeletion(proof: proof)),
@@ -206,10 +207,11 @@ class _ConfirmActions extends ConsumerWidget {
         ),
         if (_showDeleteNow) ...[
           const SizedBox(height: 10),
-          BalsmButton(
-            label: m.deleteNowAction,
-            variant: BalsmButtonVariant.secondary,
-            onPressed: submitting ? null : () => unawaited(_deleteNow(context, ref)),
+          PButton(
+            m.deleteNowAction,
+            block: true,
+            variant: BtnVariant.secondary,
+            onTap: submitting ? null : () => unawaited(_deleteNow(context, ref)),
           ),
         ],
       ],
@@ -220,21 +222,13 @@ class _ConfirmActions extends ConsumerWidget {
     final m = ref.read(deletionStringsProvider);
     // Read before the dialog: this widget may be gone when it closes.
     final notifier = ref.read(_DeletionConfirmScreenState._provider.notifier);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(m.deleteNowTitle),
-        content: Text(m.deleteNowBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(coreMessagesOf(ctx).common.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(m.deleteNowConfirm, style: const TextStyle(color: AppColors.danger)),
-          ),
-        ],
+    final confirmed = await showAppSheet<bool>(
+      context,
+      builder: (_) => _DeleteNowSheet(
+        title: m.deleteNowTitle,
+        body: m.deleteNowBody,
+        confirm: m.deleteNowConfirm,
+        cancel: coreMessagesOf(context).common.cancel,
       ),
     );
     if (confirmed != true || !context.mounted) return;
@@ -254,22 +248,25 @@ class _AwaitingEmailActions extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        BalsmButton(
-          label: wait == 0 ? m.resendEmail : m.resendIn(_clock(wait)),
-          variant: BalsmButtonVariant.secondary,
+        PButton(
+          wait == 0 ? m.resendEmail : m.resendIn(_clock(wait)),
+          block: true,
+          variant: BtnVariant.secondary,
           loading: submitting,
-          onPressed: submitting || wait > 0 ? null : () => unawaited(ref.read(provider.notifier).resendEmail()),
+          onTap: submitting || wait > 0 ? null : () => unawaited(ref.read(provider.notifier).resendEmail()),
         ),
         const SizedBox(height: 10),
-        BalsmButton(
-          label: m.cancelRequest,
-          variant: BalsmButtonVariant.secondary,
-          onPressed: submitting ? null : () => unawaited(ref.read(provider.notifier).cancelPending()),
+        PButton(
+          m.cancelRequest,
+          block: true,
+          variant: BtnVariant.secondary,
+          onTap: submitting ? null : () => unawaited(ref.read(provider.notifier).cancelPending()),
         ),
         const SizedBox(height: 10),
-        BalsmButton(
-          label: coreMessagesOf(context).common.done,
-          onPressed: () => context.go('/'),
+        PButton(
+          coreMessagesOf(context).common.done,
+          block: true,
+          onTap: () => context.go('/'),
         ),
       ],
     );
@@ -288,16 +285,18 @@ class _ScheduledActions extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        BalsmButton(
-          label: m.publicCancelAction,
+        PButton(
+          m.publicCancelAction,
+          block: true,
           loading: submitting,
-          onPressed: submitting ? null : () => unawaited(ref.read(provider.notifier).cancelDeletion()),
+          onTap: submitting ? null : () => unawaited(ref.read(provider.notifier).cancelDeletion()),
         ),
         const SizedBox(height: 10),
-        BalsmButton(
-          label: coreMessagesOf(context).common.done,
-          variant: BalsmButtonVariant.secondary,
-          onPressed: () => context.go('/'),
+        PButton(
+          coreMessagesOf(context).common.done,
+          block: true,
+          variant: BtnVariant.secondary,
+          onTap: () => context.go('/'),
         ),
       ],
     );
@@ -378,5 +377,54 @@ class _GraceCountdownCardState extends ConsumerState<_GraceCountdownCard> {
     final seconds = d.inSeconds % 60;
     if (days > 0) return m.remainingDays(days, hours);
     return m.remainingTime(hours, minutes, seconds);
+  }
+}
+
+/// "Delete now?" in the app's sheet style: a danger [PButton] to go ahead and
+/// a secondary one to back out. Pops `true` only for the danger button.
+class _DeleteNowSheet extends StatelessWidget {
+  const _DeleteNowSheet({required this.title, required this.body, required this.confirm, required this.cancel});
+
+  final String title;
+  final String body;
+  final String confirm;
+  final String cancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = Directionality.of(context) == TextDirection.rtl;
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadiusDirectional.vertical(top: Radius.circular(AppRadii.xl)),
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 10, 20, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetGrab(),
+          const SizedBox(height: 16),
+          Text(title, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Text(body, style: Typo.body(ar: ar).copyWith(color: AppColors.textSecondary)),
+          const SizedBox(height: 20),
+          PButton(
+            confirm,
+            key: const ValueKey('deletion-delete-now-confirm'),
+            variant: BtnVariant.danger,
+            block: true,
+            onTap: () => Navigator.pop(context, true),
+          ),
+          const SizedBox(height: 10),
+          PButton(
+            cancel,
+            variant: BtnVariant.secondary,
+            block: true,
+            onTap: () => Navigator.pop(context, false),
+          ),
+        ],
+      ),
+    );
   }
 }

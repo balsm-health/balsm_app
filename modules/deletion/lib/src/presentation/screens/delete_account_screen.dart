@@ -69,11 +69,12 @@ class DeleteAccountScreen extends ConsumerWidget {
             ),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
-              child: BalsmButton(
-                label: pending ? m.viewRequest : m.requestDeletion,
-                variant: pending ? BalsmButtonVariant.secondary : BalsmButtonVariant.danger,
+              child: PButton(
+                pending ? m.viewRequest : m.requestDeletion,
+                block: true,
+                variant: pending ? BtnVariant.secondary : BtnVariant.danger,
                 icon: pending ? Icons.mark_email_unread_outlined : Icons.delete_outline,
-                onPressed: () => context.goNamed('deletion.confirm'),
+                onTap: () => context.goNamed('deletion.confirm'),
               ),
             ),
           ],

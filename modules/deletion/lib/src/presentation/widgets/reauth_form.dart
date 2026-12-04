@@ -24,12 +24,12 @@ class ReauthForm extends ConsumerStatefulWidget {
     required this.entry,
     required this.submitLabel,
     super.key,
-    this.submitVariant = BalsmButtonVariant.primary,
+    this.submitVariant = BtnVariant.primary,
   });
 
   final DeletionEntry entry;
   final String submitLabel;
-  final BalsmButtonVariant submitVariant;
+  final BtnVariant submitVariant;
 
   @override
   ConsumerState<ReauthForm> createState() => _ReauthFormState();
@@ -76,8 +76,10 @@ class _ReauthFormState extends ConsumerState<ReauthForm> {
   Widget build(BuildContext context) {
     final m = ref.watch(deletionStringsProvider);
     final (:channel, :submitting, :failure) = ref.watch(
-      deletionFlowProvider(widget.entry).select((f) => (channel: f.channel, submitting: f.submitting, failure: f.failure)),
+      deletionFlowProvider(widget.entry)
+          .select((f) => (channel: f.channel, submitting: f.submitting, failure: f.failure)),
     );
+    final accent = AccentScope.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -95,37 +97,40 @@ class _ReauthFormState extends ConsumerState<ReauthForm> {
           style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
         ),
         const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          children: [
-            ...ReauthChannel.values.map(
-              (c) => ChoiceChip(
-                label: Text(c.label),
-                selected: channel == c,
-                onSelected: (_) => _flow.selectChannel(c),
-              ),
-            ),
-          ],
+        BalsmSegmented<ReauthChannel>(
+          options: ReauthChannel.values,
+          labelOf: (c) => c.label,
+          selected: channel,
+          onChanged: _flow.selectChannel,
         ),
         const SizedBox(height: 16),
-        BalsmTextField(
-          label: channel.label,
+        AuthInput(
+          id: 'deletion-reauth-identifier',
+          hint: channel.label,
           controller: _identifier,
-          keyboardType: channel.keyboardType,
+          accent: accent,
+          keyboard: channel.keyboardType,
+          forceLtr: true,
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
-        BalsmButton(
-          label: _codeSent ? m.sendCodeAgain : m.sendCode,
-          variant: BalsmButtonVariant.secondary,
-          onPressed: _hasIdentifier && !submitting ? _requestCode : null,
+        PButton(
+          _codeSent ? m.sendCodeAgain : m.sendCode,
+          block: true,
+          variant: BtnVariant.secondary,
+          onTap: _hasIdentifier && !submitting ? _requestCode : null,
         ),
         if (_codeSent) ...[
           const SizedBox(height: 12),
-          BalsmTextField(
-            label: m.otpLabel,
+          AuthInput(
+            id: 'deletion-reauth-otp',
+            hint: m.otpLabel,
             controller: _secret,
-            keyboardType: TextInputType.number,
+            accent: accent,
+            mono: true,
+            forceLtr: true,
+            keyboard: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
             onChanged: (_) => setState(() {}),
           ),
         ],
@@ -134,11 +139,12 @@ class _ReauthFormState extends ConsumerState<ReauthForm> {
           BalsmErrorBanner(message: failure.message),
         ],
         const SizedBox(height: 20),
-        BalsmButton(
-          label: widget.submitLabel,
+        PButton(
+          widget.submitLabel,
+          block: true,
           variant: widget.submitVariant,
           loading: submitting,
-          onPressed: (_valid && !submitting) ? () => _submit(channel) : null,
+          onTap: (_valid && !submitting) ? () => _submit(channel) : null,
         ),
       ],
     );
