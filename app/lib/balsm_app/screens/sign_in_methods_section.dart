@@ -13,6 +13,7 @@ import '../auth/server_social_providers.dart';
 import '../flags.dart';
 import '../kit.dart';
 import 'add_email_password_sheet.dart';
+import 'set_password_sheet.dart';
 import 'social_providers.dart';
 import 'social_sign_in_block.dart' show kGoogleGSvg;
 
@@ -21,7 +22,10 @@ import 'social_sign_in_block.dart' show kGoogleGSvg;
 ///
 /// The email row is always there: Add opens [showAddEmailPasswordSheet]
 /// (address → emailed code → password) for an account that signs in with
-/// Apple or Google only.
+/// Apple or Google only. An email identity without a password (a Google /
+/// Apple sign-up gets one, `has_password: false`) offers Set password instead
+/// of Remove ([showSetPasswordSheet]); success re-reads the list. A server that
+/// does not send `has_password` gets today's row.
 /// The Apple / Google rows follow [offeredSocialProviders], the same rule as
 /// the sign-in screens (platform, the server's switch, the flag brake);
 /// opening the section asks the server again. With neither on offer there is
@@ -159,6 +163,15 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
     setState(() => _error = null);
     final methods = await showAddEmailPasswordSheet(context);
     if (methods != null && mounted) setState(() => _methods = methods);
+  }
+
+  Future<void> _setPassword(PatientAppState s) async {
+    if (_busy != null) return;
+    final set = await showSetPasswordSheet(context);
+    if (set != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.strings.privacy.pv_set_pw_done)));
+    // POST /auth/password answers no identities: redraw from a fresh read.
+    await _load();
   }
 
   void _apply(PatientAppState s, AppResult<List<SignInMethod>> result) {
@@ -320,6 +333,20 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
         onTap,
         PButton(
           email ? p.pv_signin_add : s.strings.profile.conn_connect,
+          variant: BtnVariant.soft,
+          size: BtnSize.sm,
+          accent: s.accent,
+          ar: s.rtl,
+          onTap: onTap,
+        ),
+      );
+    } else if (email && connected && method.hasPassword == false) {
+      final onTap = inert ? null : () => unawaited(_setPassword(s));
+      action = _labelled(
+        p.pv_signin_set_pw_a11y,
+        onTap,
+        PButton(
+          p.pv_signin_set_pw,
           variant: BtnVariant.soft,
           size: BtnSize.sm,
           accent: s.accent,

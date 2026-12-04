@@ -23,6 +23,33 @@ void main() {
     expect(res.identities.last.linkedAt, DateTime.utc(2026, 11, 30, 10));
   });
 
+  test('has_password parses when present and stays null when the server omits it', () {
+    final withField = AccountIdentitiesResponse.fromJson({
+      'identities': [
+        {'provider': 'email', 'email': 'a@b.c', 'can_disconnect': true, 'has_password': false},
+        {'provider': 'google', 'can_disconnect': true, 'has_password': false},
+      ],
+    });
+    expect(withField.identities.first.hasPassword, isFalse);
+    expect(withField.identities.last.hasPassword, isFalse);
+
+    final set = AccountIdentity.fromJson({'provider': 'email', 'can_disconnect': true, 'has_password': true});
+    expect(set.hasPassword, isTrue);
+
+    // An older server: unknown, not "no password".
+    final older = AccountIdentity.fromJson({'provider': 'email', 'can_disconnect': true});
+    expect(older.hasPassword, isNull);
+  });
+
+  test('setPassword POSTs only the password to /auth/password', () async {
+    final adapter = FakeHttpAdapter((_) => jsonResponse('{"data": {"password_set": true}}'));
+    await DioAuthApi(net: fakeNet(adapter)).setPassword(const SetPasswordRequest(password: 'correct-horse'));
+
+    expect(adapter.requests.single.method, 'POST');
+    expect(adapter.requests.single.path, '/auth/password');
+    expect(adapter.requests.single.data, {'password': 'correct-horse'});
+  });
+
   test('linkGoogle POSTs only the id_token', () async {
     final adapter = FakeHttpAdapter((_) => jsonResponse(_list));
     final res = await DioAuthApi(net: fakeNet(adapter)).linkGoogle(const LinkGoogleIdentityRequest(idToken: 'gt'));
