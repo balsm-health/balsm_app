@@ -167,8 +167,9 @@ void main() {
   });
 
   group('set password', () {
-    test('sends the password and succeeds', () async {
+    test('sends the password with this device id and succeeds', () async {
       when(() => api.setPassword(any(), cancelToken: any(named: 'cancelToken'))).thenAnswer((_) async {});
+      useCase = SignInMethodsUseCase(adapter: BalsmAuthAdapter(api: api), deviceId: () async => 'dev-1');
 
       final r = await useCase.setPassword('correct-horse');
 
@@ -176,6 +177,7 @@ void main() {
       final req = verify(() => api.setPassword(captureAny(), cancelToken: any(named: 'cancelToken'))).captured.single
           as SetPasswordRequest;
       expect(req.password, 'correct-horse');
+      expect(req.toJson(), {'password': 'correct-horse', 'device_id': 'dev-1'});
     });
 
     test('400 WeakPassword is a ValidationFailure with its own message', () async {

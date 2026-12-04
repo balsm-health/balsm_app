@@ -52,9 +52,15 @@ class SignInMethod {
 ///
 /// PHI constraint: never log tokens, codes, nonces or emails.
 class SignInMethodsUseCase {
-  const SignInMethodsUseCase({required BalsmAuthAdapter adapter}) : _adapter = adapter;
+  const SignInMethodsUseCase({required BalsmAuthAdapter adapter, Future<String> Function()? deviceId})
+      : _adapter = adapter,
+        _deviceId = deviceId;
 
   final BalsmAuthAdapter _adapter;
+
+  /// The id this device signed in with (`SignInUseCase.deviceId`), sent with
+  /// [setPassword] so the server keeps this device signed in.
+  final Future<String> Function()? _deviceId;
 
   Future<AppResult<List<SignInMethod>>> list() => _run(_adapter.getIdentities);
 
@@ -99,14 +105,15 @@ class SignInMethodsUseCase {
       _run(() => _adapter.completeEmailIdentity(email.trim(), code.trim(), password));
 
   /// Sets a password on the signed-in account (POST /auth/password), for the
-  /// passwordless email identity a Google / Apple sign-up has. A refused
+  /// passwordless email identity a Google / Apple sign-up has. It sends this
+  /// device's id, so the server signs out only the other devices. A refused
   /// password is [ValidationFailure] (`WeakPassword`): the server answers a
   /// bare 400 ProblemDetails, with no code, for it. A 404 (no email identity)
   /// is [NotFoundFailure], a 401 [UnauthorizedFailure]. The caller re-reads
   /// [list] afterwards: this call answers no identities.
   Future<AppResult<void>> setPassword(String password) async {
     try {
-      await _adapter.setPassword(password);
+      await _adapter.setPassword(password, deviceId: await _deviceId?.call());
       return AppResult.success(null);
     } on AuthException catch (e) {
       if (e.statusCode == 400 && (e.code == 'invalid_request' || e.code == 'validation_error')) {
