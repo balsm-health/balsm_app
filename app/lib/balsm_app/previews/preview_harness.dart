@@ -44,7 +44,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../kit.dart';
 import '../theme.dart';
 
 /// Default preview context: English, LTR, the app's violet accent.

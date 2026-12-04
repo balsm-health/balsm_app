@@ -117,26 +117,29 @@ class _DeletionLinkScreenState extends ConsumerState<DeletionLinkScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!finished)
-                    BalsmButton(
-                      label: _confirming ? m.confirm : m.keepAccount,
-                      variant: _confirming ? BalsmButtonVariant.danger : BalsmButtonVariant.primary,
+                    PButton(
+                      _confirming ? m.confirm : m.keepAccount,
+                      block: true,
+                      variant: _confirming ? BtnVariant.danger : BtnVariant.primary,
                       loading: busy,
-                      onPressed: busy ? null : () => unawaited(_go()),
+                      onTap: busy ? null : () => unawaited(_go()),
                     ),
                   if (error != null && widget.onOpenInBrowser != null) ...[
                     const SizedBox(height: 10),
-                    BalsmButton(
-                      label: m.openInBrowser,
-                      variant: BalsmButtonVariant.secondary,
+                    PButton(
+                      m.openInBrowser,
+                      block: true,
+                      variant: BtnVariant.secondary,
                       icon: Icons.open_in_new,
-                      onPressed: widget.onOpenInBrowser,
+                      onTap: widget.onOpenInBrowser,
                     ),
                   ],
                   if (finished)
-                    BalsmButton(
-                      label: coreMessagesOf(context).common.done,
-                      variant: BalsmButtonVariant.secondary,
-                      onPressed: _close,
+                    PButton(
+                      coreMessagesOf(context).common.done,
+                      block: true,
+                      variant: BtnVariant.secondary,
+                      onTap: _close,
                     ),
                 ],
               ),

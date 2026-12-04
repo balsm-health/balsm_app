@@ -11,10 +11,9 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../auth/server_social_providers.dart';
 import '../flags.dart';
-import '../kit.dart';
 import 'add_email_password_sheet.dart';
+import 'family/family_kit.dart' show showFamilyConfirmSheet;
 import 'social_providers.dart';
-import 'social_sign_in_block.dart' show kGoogleGSvg;
 
 /// Account details → "Connected accounts": Email & password, then Apple and
 /// Google, each with Add/Connect or Remove.
@@ -127,21 +126,14 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
     if (_busy != null) return;
     final name = _name(s, provider);
     final p = s.strings.privacy;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(p.pv_signin_disconnect_title(name)),
-        content: Text(p.pv_signin_disconnect_body(name)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.strings.common.cancel)),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(s.strings.profile.conn_remove, style: const TextStyle(color: AppColors.danger)),
-          ),
-        ],
-      ),
+    // The app's confirm sheet (danger PButton + Cancel), not a stock AlertDialog.
+    final confirmed = await showFamilyConfirmSheet(
+      context,
+      title: p.pv_signin_disconnect_title(name),
+      body: p.pv_signin_disconnect_body(name),
+      confirmLabel: s.strings.profile.conn_remove,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     setState(() {
       _busy = provider;
       _error = null;
