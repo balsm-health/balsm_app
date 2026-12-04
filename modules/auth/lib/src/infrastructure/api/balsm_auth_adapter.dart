@@ -222,9 +222,10 @@ class BalsmAuthAdapter {
       );
 
   /// POST /auth/password — set/change the signed-in user's password.
-  Future<void> setPassword(String password, {CancelToken? cancelToken}) => _guard(
+  /// [deviceId] keeps this device signed in (the server signs out the rest).
+  Future<void> setPassword(String password, {String? deviceId, CancelToken? cancelToken}) => _guard(
         () => _api.setPassword(
-          SetPasswordRequest(password: password),
+          SetPasswordRequest(password: password, deviceId: deviceId),
           cancelToken: cancelToken,
         ),
       );

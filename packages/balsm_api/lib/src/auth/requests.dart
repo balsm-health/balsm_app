@@ -211,10 +211,14 @@ class PasswordSignInRequest {
       };
 }
 
+/// POST /auth/password. The server signs out every device except [deviceId]
+/// (the id this device signed in with); without it the current device is
+/// signed out too.
 class SetPasswordRequest {
-  const SetPasswordRequest({required this.password});
+  const SetPasswordRequest({required this.password, this.deviceId});
   final String password;
-  Map<String, dynamic> toJson() => {'password': password};
+  final String? deviceId;
+  Map<String, dynamic> toJson() => {'password': password, if (deviceId != null) 'device_id': deviceId};
 }
 
 class ResetPasswordRequest {

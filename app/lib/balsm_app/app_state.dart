@@ -246,6 +246,17 @@ class PatientAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Fills the account email from a social provider after a successful sign-in
+  /// (Google's verified address; Apple's real or private-relay address, sent
+  /// on the first authorization only). Never replaces an email already set,
+  /// and ignores a blank one. Display only — never log it.
+  void adoptProviderEmail(String email) {
+    final address = email.trim();
+    if (authEmail.isNotEmpty || address.isEmpty) return;
+    authEmail = address;
+    notifyListeners();
+  }
+
   /// Set the auth intent (called from the welcome screen before go('phone')).
   void setAuthIntent(AuthIntent intent) {
     authIntent = intent;
