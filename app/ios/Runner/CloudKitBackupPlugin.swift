@@ -98,8 +98,11 @@ final class CloudKitBackupPlugin {
         if Self.isUnknownItem(error) { return Self.replyOnMain(result, nil) }
         return Self.reply(result, .failure(error))
       }
+      // The record exists, so an unreadable asset is an error, not "missing".
       guard let url = (record?["asset"] as? CKAsset)?.fileURL, let data = try? Data(contentsOf: url) else {
-        return Self.replyOnMain(result, nil)
+        return DispatchQueue.main.async {
+          result(FlutterError(code: "cloudkit", message: "The stored asset could not be read", details: nil))
+        }
       }
       Self.replyOnMain(result, FlutterStandardTypedData(bytes: data))
     }
@@ -116,7 +119,13 @@ final class CloudKitBackupPlugin {
     guard let batch = batches.first else { return Self.replyOnMain(result, nil) }
     let operation = CKModifyRecordsOperation(recordsToSave: nil, recordIDsToDelete: batch)
     operation.qualityOfService = .userInitiated
+    // A missing record is fine; any other per-record failure must surface.
+    var deleteError: Error?
+    operation.perRecordDeleteBlock = { _, outcome in
+      if case .failure(let error) = outcome, !Self.isUnknownItem(error), deleteError == nil { deleteError = error }
+    }
     operation.modifyRecordsResultBlock = { [self] outcome in
+      if let deleteError { return Self.reply(result, .failure(deleteError)) }
       switch outcome {
       case .failure(let error): Self.reply(result, .failure(error))
       case .success: deleteBatches(batches.dropFirst(), result: result)
