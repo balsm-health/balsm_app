@@ -82,9 +82,11 @@ class BackupService {
     Future<bool> Function()? hasCloudCopy,
     Future<CloudQuota?> Function()? driveQuota,
     Future<bool> Function()? connectDrive,
+    Future<bool> Function()? restorePending,
     Stream<bool>? onlineStream,
     void Function(BackupProgress? progress)? onProgress,
   })  : _connectDrive = connectDrive,
+        _restorePending = restorePending ?? (() async => false),
         _engineFor = engineFor,
         _status = status,
         _analytics = analytics,
@@ -146,6 +148,11 @@ class BackupService {
   /// with the account picker); true once granted. Null where no prompt can
   /// be shown (the background task), which never needs it.
   final Future<bool> Function()? _connectDrive;
+
+  /// A restore has replaced the phone's data but is not settled (files still
+  /// to restore, or its account not set up yet): the phone's accounts cannot
+  /// be told, so nothing runs, writes or erases until it is.
+  final Future<bool> Function() _restorePending;
   final void Function(BackupProgress?)? _onProgress;
 
   StreamSubscription<void>? _flushSub;
@@ -219,6 +226,8 @@ class BackupService {
 
   Future<void> _flushOnce(bool manual) async {
     final s = await _settings();
+    // Owed: the next launch or online event after it settles runs it.
+    if (await _restorePending()) return _local.writeToken(_kDirty, '1');
     final purge = await _resolve();
     if (!s.enabled) return _eraseWhileDisabled(s.target, purge);
     if (purge.unreadable) return _purgeRecordUnreadable(s.target);
@@ -538,6 +547,7 @@ class BackupService {
     }
     var result = const TargetSwitch();
     await _serial(() async {
+      if (await _restorePending()) return;
       final purge = await _resolve();
       if (purge.unreadable) return _purgeRecordUnreadable(from);
       if (purge.unknown) return _ownersUnknown();

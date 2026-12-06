@@ -150,4 +150,18 @@ void main() {
       expect((await AppBackupAccountsReader(keychain: keychain).accounts()).single.displayName, '');
     });
   });
+
+  group('restoreUnsettled', () {
+    test('a restored account still to set up, or files cut short, hold backups off', () async {
+      final keychain = FakeSecureStorage();
+      expect(await restoreUnsettled(prefs, keychain), isFalse);
+
+      await prefs.setBackupRestoredAccountPending(true);
+      expect(await restoreUnsettled(prefs, keychain), isTrue);
+
+      await prefs.setBackupRestoredAccountPending(false);
+      await keychain.writeToken(RestoreEngine.restoreIncompleteStorageKey, 'b1');
+      expect(await restoreUnsettled(prefs, keychain), isTrue);
+    });
+  });
 }

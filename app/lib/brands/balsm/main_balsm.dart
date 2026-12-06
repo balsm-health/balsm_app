@@ -412,6 +412,7 @@ Future<void> bootstrap({
           local: keychain,
           localOwners: () => localBackupOwners(ref.read(appDatabaseProvider), fileStore),
           hasCloudCopy: () => hasKeptBackup(keychain),
+          restorePending: () => restoreUnsettled(paPrefs, keychain),
           driveQuota: () async {
             final drive = DriveBackupStore(clientFactory: driveAppDataClient);
             try {

@@ -364,7 +364,7 @@ class BackupEngine {
         appVersion: _device.appVersion,
         wrappedKey: wrappedKey,
       ),
-      accounts: (await _accounts.accounts()).where((a) => !purgeAccounts.contains(a.id)).toList(),
+      accounts: await _manifestAccounts(previous, purgeAccounts),
       generations: [current, ...keep],
     );
     final encoded = await ManifestCodec.encode(manifest, manifestKey);
@@ -387,6 +387,16 @@ class BackupEngine {
       dbBytes + distinct.values.fold<int>(0, (a, b) => a + b),
       distinct.keys.where((o) => !alreadyUploaded.contains(o)).length,
     );
+  }
+
+  /// The accounts to record, never the purged ones. When none can be read
+  /// (e.g. between a restore and its account being set up) the previous
+  /// manifest's are carried: a manifest naming no account could not be
+  /// restored into one.
+  Future<List<ManifestAccount>> _manifestAccounts(BackupManifest? previous, Set<String> purge) async {
+    final read = await _accounts.accounts();
+    final source = read.isEmpty ? previous?.accounts ?? const <ManifestAccount>[] : read;
+    return source.where((a) => !purge.contains(a.id)).toList();
   }
 
   Future<void> _collectGarbage(String id, BackupManifest manifest) async {

@@ -81,7 +81,8 @@ void backupCallbackDispatcher() {
 ///
 /// Skipped when backup is off (flag or setting), when the database key is
 /// lost, when a restore is mid-swap (boot recovery belongs to the next app
-/// launch, never here: the app may have the database open), or when a backup
+/// launch, never here: the app may have the database open) or is not settled
+/// (its account still to set up, or files cut short), or when a backup
 /// succeeded within [_recentEnough].
 ///
 /// Limits of the background engine: it has no telemetry backend, and on
@@ -107,6 +108,7 @@ Future<bool> runBackgroundBackup() async {
 
   final keychain = SecureStorageWrapper();
   if (await keychain.readToken(RestoreEngine.stagingDbKeyStorageKey) != null) return true;
+  if (await restoreUnsettled(prefs, keychain)) return true;
   if (await checkDbKey() == DbKeyStatus.lost) return true;
   final last = DateTime.tryParse(await keychain.readToken(BackupService.lastSuccessStorageKey) ?? '');
   if (last != null && DateTime.now().difference(last) < _recentEnough) return true;
@@ -134,6 +136,7 @@ Future<bool> runBackgroundBackup() async {
       onWifi: onUnmeteredNetwork,
       local: keychain,
       localOwners: () => localBackupOwners(db, vault),
+      restorePending: () => restoreUnsettled(prefs, keychain),
     );
     await service.flush();
     service.dispose();

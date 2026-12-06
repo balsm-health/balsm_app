@@ -245,6 +245,13 @@ Future<Set<String>> localBackupOwners(GeneratedDatabase db, UserFileStore vault)
   };
 }
 
+/// A restore that has replaced the phone's data but is not settled: its
+/// account is still to be set up, or its files were cut short. No backup
+/// runs meanwhile (it could record no account, or erase the wrong one).
+Future<bool> restoreUnsettled(PatientAppPrefs prefs, SecureStorageWrapper keychain) async =>
+    await prefs.backupRestoredAccountPending() ||
+    await keychain.readToken(RestoreEngine.restoreIncompleteStorageKey) != null;
+
 /// Whether the key vault holds a backup id: a cloud copy this phone made or
 /// restored exists (also while backup is off).
 Future<bool> hasKeptBackup(SecureStorageWrapper keychain) async {

@@ -284,6 +284,18 @@ void main() {
     expect(m.generations.first.files.keys, isNot(contains('u2/c.pdf')));
   });
 
+  test('no account readable (e.g. mid-restore) keeps the previous manifest accounts, minus purged ones', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    accounts.list = const [];
+
+    await e.run(passwordRequired: false);
+    expect((await manifest()).accounts.map((a) => a.id), ['u1', 'u2']);
+
+    await e.run(passwordRequired: false, purgeAccounts: {'u2'});
+    expect((await manifest()).accounts.map((a) => a.id), ['u1']);
+  });
+
   test("each operation releases the store's connection when it ends", () async {
     final e = engine();
     await e.run(passwordRequired: false);

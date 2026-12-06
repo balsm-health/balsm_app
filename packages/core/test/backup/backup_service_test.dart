@@ -994,6 +994,58 @@ void main() {
     again.dispose();
   });
 
+  group('a restore not settled yet', () {
+    late bool pending;
+
+    BackupService withRestore() => BackupService(
+          bus: bus,
+          engineFor: (t) => engines[t]!,
+          status: status,
+          analytics: analytics,
+          settings: () async => settings,
+          onWifi: () async => wifi,
+          local: local,
+          localOwners: () async => owners,
+          hasCloudCopy: () async => hasCopy,
+          restorePending: () async => pending,
+        );
+
+    setUp(() => pending = true);
+
+    test('no run, manual or not, until it is; the run stays owed', () async {
+      final svc = withRestore();
+      await svc.flush();
+      await svc.flush(manual: true);
+      expect(drive().runs, isEmpty);
+      expect(await local.readToken('balsm.backup.dirty'), '1');
+
+      pending = false;
+      await svc.flush(manual: true);
+      expect(drive().runs, hasLength(1));
+      svc.dispose();
+    });
+
+    test('nothing is erased either while it is pending', () async {
+      settings = const BackupSettings(enabled: false, target: BackupTarget.drive);
+      hasCopy = true;
+      owners = {'u1'};
+      final svc = withRestore();
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
+      expect(drive().deleteAlls, 0);
+      svc.dispose();
+    });
+
+    test('switching target waits too', () async {
+      final svc = withRestore();
+      final r = await svc.switchTarget(BackupTarget.icloud, deleteOld: true);
+      expect(r.switched, isFalse);
+      expect(engines[BackupTarget.icloud]!.runs, isEmpty);
+      expect(drive().storedDeletes, 0);
+      svc.dispose();
+    });
+  });
+
   group('connect (Google Drive authorization)', () {
     BackupService withConnector(Future<bool> Function() connectDrive) => BackupService(
           bus: bus,
