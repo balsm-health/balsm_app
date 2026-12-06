@@ -126,7 +126,7 @@ console steps are described in sections 1-5 above.
       Balsm cannot read it, how to delete it.
 - [ ] App Store privacy labels updated.
 - [ ] Google Play Data safety form updated.
-- [ ] CHANGELOG line added at PR time, ending with the issue / PR as a full
+- [ ] CHANGELOG has a line for this feature ending with the PR as a full
       Markdown link.
 - [ ] Device test matrix passed:
       [qa/cloud-backup-test-matrix.md](qa/cloud-backup-test-matrix.md).
