@@ -39,6 +39,7 @@ import '../../balsm_app/pregnancy/profile_pregnancy_babies.dart';
 import '../../balsm_app/routes.dart';
 import '../../balsm_app/screens/backup_consent_sheet.dart' show startBackupConsent;
 import '../../balsm_app/screens/care_team_screen.dart';
+import '../../balsm_app/screens/restore_flow.dart' show reopenAppDatabaseProvider;
 import '../../balsm_app/shell.dart';
 import '../../balsm_app/storage_target.dart';
 import '../../balsm_app/vault/bind_file_store.dart';
@@ -339,6 +340,9 @@ Future<void> bootstrap({
       globalKVDataSourceProvider.overrideWithValue(globalKV),
       // ── Real P001 module provider seams (recovered from bootstrap.dart) ─────
       appDatabaseProvider.overrideWith((ref) => dbHandle.current),
+      // Restored rows kept in the signed-in account: a fresh connection makes
+      // every open screen re-read them (see `RestoredData.keep`).
+      reopenAppDatabaseProvider.overrideWithValue(dbHandle.closeForRestore),
       // Cached server read models (account summary, deny list, care directory).
       // Shares the encrypted database but its own table — see `_cacheSchema`.
       cacheStoreProvider.overrideWith((ref) => DriftCacheStore(ref.watch(appDatabaseProvider))),

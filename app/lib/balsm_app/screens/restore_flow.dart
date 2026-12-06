@@ -118,19 +118,33 @@ class RestoredAccountRecord {
 
 /// Moves or deletes the rows and files a restore brought back for an account.
 class RestoredData {
-  RestoredData({required GeneratedDatabase Function() db, required UserFileStore Function() files})
-      : _db = db,
-        _files = files;
+  RestoredData({
+    required GeneratedDatabase Function() db,
+    required UserFileStore Function() files,
+    required Future<void> Function() reopen,
+  })  : _db = db,
+        _files = files,
+        _reopen = reopen;
 
   final GeneratedDatabase Function() _db;
   final UserFileStore Function() _files;
+  final Future<void> Function() _reopen;
 
   /// Hands [from]'s rows and files to [to]. The outbox is dropped: the
   /// restored rows belong to the old installation's sync, not [to]'s.
-  /// [intoExisting]: [to] may already own files on this phone.
+  /// [intoExisting]: [to] is the signed-in account, which may already own
+  /// rows and files here. Its open screens resolved its self profile against
+  /// the restored database before the rows were its own (creating an empty
+  /// one), so [from]'s self profile is merged into it rather than becoming a
+  /// second one, and the database is reopened: every provider re-reads it.
   Future<void> keep({required String from, required String to, bool intoExisting = false}) async {
-    await rekeyOwner(_db(), from: from, to: to, dropOutbox: true);
-    await (intoExisting ? _files().mergeOwnerFiles(from: from, to: to) : _files().rekeyOwnerFiles(from: from, to: to));
+    if (!intoExisting) {
+      await rekeyOwner(_db(), from: from, to: to, dropOutbox: true);
+      return _files().rekeyOwnerFiles(from: from, to: to);
+    }
+    await mergeOwner(_db(), from: from, to: to);
+    await _files().mergeOwnerFiles(from: from, to: to);
+    await _reopen();
   }
 
   /// Deletes everything [owner] has on this phone.
@@ -142,7 +156,20 @@ class RestoredData {
 
 /// Read per call: a restore swaps the database underneath.
 final restoredDataProvider = Provider<RestoredData>(
-  (ref) => RestoredData(db: () => ref.read(appDatabaseProvider), files: () => ref.read(userFileStoreProvider)),
+  (ref) => RestoredData(
+    db: () => ref.read(appDatabaseProvider),
+    files: () => ref.read(userFileStoreProvider),
+    reopen: () async {
+      await ref.read(reopenAppDatabaseProvider)();
+      ref.invalidate(appDatabaseProvider);
+    },
+  ),
+);
+
+/// Gives `appDatabaseProvider` a fresh connection to the same file (the
+/// app's `AppDatabaseHandle`). Overridden at bootstrap.
+final reopenAppDatabaseProvider = Provider<Future<void> Function()>(
+  (ref) => throw UnimplementedError('reopenAppDatabaseProvider must be overridden in bootstrap()'),
 );
 
 /// Run before entering the app after any sign-in: when a restored account is

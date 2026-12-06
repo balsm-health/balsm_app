@@ -1439,6 +1439,7 @@ void main() {
     late _Db db;
     late _Files files;
     late RestoredData restored;
+    late int reopened;
 
     Future<List<String?>> owners(String table) async =>
         (await db.customSelect('SELECT user_id FROM $table ORDER BY rowid').get())
@@ -1455,7 +1456,8 @@ void main() {
       when(() => files.rekeyOwnerFiles(from: any(named: 'from'), to: any(named: 'to'))).thenAnswer((_) async {});
       when(() => files.mergeOwnerFiles(from: any(named: 'from'), to: any(named: 'to'))).thenAnswer((_) async {});
       when(() => files.deleteOwnerFiles(owner: any(named: 'owner'))).thenAnswer((_) async {});
-      restored = RestoredData(db: () => db, files: () => files);
+      reopened = 0;
+      restored = RestoredData(db: () => db, files: () => files, reopen: () async => reopened++);
     });
 
     tearDown(() => db.close());
@@ -1467,6 +1469,7 @@ void main() {
       expect(await owners('sync_outbox'), ['other']);
       verify(() => files.rekeyOwnerFiles(from: 'restored', to: 'local')).called(1);
       verifyNever(() => files.mergeOwnerFiles(from: any(named: 'from'), to: any(named: 'to')));
+      expect(reopened, 0);
     });
 
     test('keep into an account already on the phone merges the files', () async {
@@ -1475,6 +1478,8 @@ void main() {
       expect(await owners('prescription'), ['srv', 'other']);
       verify(() => files.mergeOwnerFiles(from: 'restored', to: 'srv')).called(1);
       verifyNever(() => files.rekeyOwnerFiles(from: any(named: 'from'), to: any(named: 'to')));
+      // The open screens re-read the moved rows.
+      expect(reopened, 1);
     });
 
     test("discard deletes the owner's rows and files only", () async {
