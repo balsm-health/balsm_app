@@ -276,6 +276,44 @@ Or from VS Code: **Tasks: Run Task** → **Stores: check (dry run)**, **Stores:
 build & upload** or **Stores: upload last build**; each asks for the channel,
 build number (leave it empty for the default) and stores.
 
+### Prerequisites (once per developer)
+
+- **Group membership**: you are in `store-uploaders@balsm.health`, which may
+  impersonate `google-play-upload@` (Service Account Token Creator). Without it
+  the script stops with "ask a Workspace admin to add you".
+- **gcloud**: installed and signed in with your balsm.health account:
+  `gcloud auth login`.
+- **Password-manager items**, copied into your own `.env.release` (mode 600;
+  keep files outside the repo, prefer `keychain:` / `file:` refs):
+  - *App Store Connect API key* (`.p8`, key id, issuer id) →
+    `ASC_PRIVATE_KEY_FILE`, `ASC_KEY_ID`, `ASC_ISSUER_ID`.
+  - *Apple distribution* (team id, `.p12` and its password, App Store
+    `.mobileprovision`) → `APPLE_TEAM_ID`, `APPLE_DIST_CERT_P12`,
+    `APPLE_DIST_CERT_PASSWORD`, `APPSTORE_PROFILE`.
+  - *Android upload key* (keystore, alias, passwords) → `ANDROID_KEYSTORE`,
+    `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, or
+    `ANDROID_KEY_PROPERTIES`. Keystore paths must be absolute, or set
+    `ANDROID_KEYSTORE`: a relative `storeFile` in `key.properties` resolves
+    against `app/android/`.
+  - *Huawei AppGallery API client* → `HUAWEI_CLIENT_ID`,
+    `HUAWEI_CLIENT_SECRET`, `HUAWEI_APP_ID`.
+
+**Granting and revoking.** Play access is group membership only: add or remove
+the person in Google Admin (Directory → Groups), or
+
+```
+gcloud identity groups memberships add --group-email=store-uploaders@balsm.health \
+  --member-email=<dev>@balsm.health --billing-project=balsm-health
+```
+
+(`memberships delete` revokes). The other stores have no per-person access:
+the App Store Connect key and the Huawei secret are shared credentials. When a
+developer leaves, remove them from the group, then rotate both (App Store
+Connect → Users and Access → Integrations; AppGallery Connect → API key),
+update the password-manager items, and update the GitHub environment secrets
+(`release-production`, `store-submission`). Rotate the signing material too if
+they held it.
+
 Credentials are read from `.env.release` in the checkout:
 
 ```
@@ -295,7 +333,7 @@ first line of a file, so passwords need not sit in the file at all:
 | `APPSTORE_PROFILE` | path to the App Store `.mobileprovision` |
 | `ASC_PRIVATE_KEY_FILE` | path to `AuthKey_<id>.p8` |
 | `ANDROID_KEY_PROPERTIES` | an existing `key.properties` (keystore, alias, passwords); or `ANDROID_KEYSTORE`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD` |
-| `PLAY_SERVICE_ACCOUNT` | `google-play-upload@balsm-health.iam.gserviceaccount.com` — keyless: the script impersonates it with your `gcloud auth login` (you need **Service Account Token Creator** on it). Required for Play; there is no JSON-key option (the `balsm.health` org policy forbids keys) |
+| `PLAY_SERVICE_ACCOUNT` | `google-play-upload@balsm-health.iam.gserviceaccount.com` — keyless: the script impersonates it with your `gcloud auth login`; membership of `store-uploaders@balsm.health` grants that. Required for Play; there is no JSON-key option (the `balsm.health` org policy forbids keys) |
 | `HUAWEI_CLIENT_ID`, `HUAWEI_CLIENT_SECRET`, `HUAWEI_APP_ID` | as the CI secrets |
 | `CLOUDFLARE_API_TOKEN` | production only: deploys app.balsm.health (`--stores=web`, part of a production release by default) |
 | `SHARED_ENV_JSON_FILE` | server list, used when `app/env/shared.json` is missing |
