@@ -8,6 +8,7 @@ import '../../core.dart' show BackupService;
 import 'backup_adapter.dart';
 import 'backup_service.dart' show BackupService;
 import 'google_sign_in_gate.dart';
+import 'store/backup_store.dart' show BackupUnavailableException;
 
 /// Stores the encrypted backup blob in the user's **private** Google Drive
 /// `appDataFolder` (hidden from their Drive UI; only this app can read it).
@@ -104,11 +105,4 @@ class _AuthHeaderClient extends http.BaseClient {
     request.headers.addAll(_headers);
     return _inner.send(request);
   }
-}
-
-class BackupUnavailableException implements Exception {
-  const BackupUnavailableException(this.message);
-  final String message;
-  @override
-  String toString() => 'BackupUnavailableException: $message';
 }
