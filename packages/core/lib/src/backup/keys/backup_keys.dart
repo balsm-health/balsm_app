@@ -35,6 +35,9 @@ class BackupKeys {
   }
 }
 
+/// KDF/format identifier written into every [WrappedKey].
+const kWrappedKeyKdf = 'argon2id-m65536-t3-p1';
+
 /// A master key encrypted under a password-derived key (AES-256-GCM).
 class WrappedKey {
   const WrappedKey({
@@ -42,25 +45,40 @@ class WrappedKey {
     required this.nonce,
     required this.mac,
     required this.cipherText,
+    this.kdf = kWrappedKeyKdf,
   });
 
-  factory WrappedKey.fromJson(Map<String, dynamic> json) => WrappedKey(
+  /// Throws [BackupDecryptException] if any field is missing or malformed.
+  factory WrappedKey.fromJson(Map<String, dynamic> json) {
+    try {
+      return WrappedKey(
         salt: base64Decode(json['salt'] as String),
         nonce: base64Decode(json['nonce'] as String),
         mac: base64Decode(json['mac'] as String),
         cipherText: base64Decode(json['cipherText'] as String),
+        kdf: json['kdf'] as String,
       );
+    } on FormatException {
+      throw const BackupDecryptException('malformed wrapped key');
+      // Missing/mistyped JSON fields surface as TypeError from the casts.
+      // ignore: avoid_catching_errors
+    } on TypeError {
+      throw const BackupDecryptException('malformed wrapped key');
+    }
+  }
 
   final Uint8List salt;
   final Uint8List nonce;
   final Uint8List mac;
   final Uint8List cipherText;
+  final String kdf;
 
   Map<String, String> toJson() => {
         'salt': base64Encode(salt),
         'nonce': base64Encode(nonce),
         'mac': base64Encode(mac),
         'cipherText': base64Encode(cipherText),
+        'kdf': kdf,
       };
 }
 
@@ -87,6 +105,9 @@ Future<WrappedKey> wrapMaster(Uint8List master, String password) async {
 /// Recovers the master key; throws [BackupDecryptException] on a wrong
 /// password or corrupt data.
 Future<Uint8List> unwrapMaster(WrappedKey w, String password) async {
+  if (w.kdf != kWrappedKeyKdf) {
+    throw const BackupDecryptException('unsupported kdf');
+  }
   try {
     final key = await deriveKey(password, w.salt);
     final clear = await _aes.decrypt(

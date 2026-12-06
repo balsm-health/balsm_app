@@ -26,7 +26,48 @@ void main() {
     final master = BackupKeys.generate().master;
     final w = await wrapMaster(master, 'correct horse');
     expect(await unwrapMaster(WrappedKey.fromJson(w.toJson()), 'correct horse'), master);
-    expect(() => unwrapMaster(w, 'wrong pass'), throwsA(isA<BackupDecryptException>()));
+    await expectLater(unwrapMaster(w, 'wrong pass'), throwsA(isA<BackupDecryptException>()));
+  });
+
+  test('tampered cipherText fails to unwrap', () async {
+    final w = await wrapMaster(BackupKeys.generate().master, 'correct horse');
+    final tampered = WrappedKey(
+      salt: w.salt,
+      nonce: w.nonce,
+      mac: w.mac,
+      cipherText: Uint8List.fromList(w.cipherText)..[0] ^= 1,
+    );
+    await expectLater(unwrapMaster(tampered, 'correct horse'), throwsA(isA<BackupDecryptException>()));
+  });
+
+  test('fromJson rejects missing fields and unknown kdf', () async {
+    final json = (await wrapMaster(Uint8List(32), 'correct horse')).toJson();
+    expect(json['kdf'], 'argon2id-m65536-t3-p1');
+    expect(
+      () => WrappedKey.fromJson(Map<String, dynamic>.of(json)..remove('mac')),
+      throwsA(isA<BackupDecryptException>()),
+    );
+    expect(
+      () => WrappedKey.fromJson(Map<String, dynamic>.of(json)..['salt'] = '***'),
+      throwsA(isA<BackupDecryptException>()),
+    );
+    expect(
+      () => WrappedKey.fromJson(Map<String, dynamic>.of(json)..remove('kdf')),
+      throwsA(isA<BackupDecryptException>()),
+    );
+    final other = WrappedKey.fromJson(Map<String, dynamic>.of(json)..['kdf'] = 'other');
+    await expectLater(unwrapMaster(other, 'correct horse'), throwsA(isA<BackupDecryptException>()));
+  });
+
+  test('known-answer vectors are stable', () async {
+    expect(
+      hex(await BackupKeys(Uint8List(32)).snapshotKey()),
+      '1ba292c53643b9423a3545f87f5b0364615817677a3311e2387b57e46425d316',
+    );
+    expect(
+      await objectNameFor(Uint8List(32), Uint8List.fromList(utf8.encode('balsm'))),
+      '84bbc4e3a05e87c2a2eca26ca2ff909d5f29f2e8a2a232de98962fdb9183a732',
+    );
   });
 
   test('object names are deterministic per key and differ across keys', () async {
