@@ -151,11 +151,11 @@ class _SectionLabel extends StatelessWidget {
           child: Text(
             text.toUpperCase(),
             semanticsLabel: text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: FontSizes.meta,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
-              color: AppColors.textTertiary,
+              color: ContrastPalette.of(context).textTertiary,
             ),
           ),
         ),

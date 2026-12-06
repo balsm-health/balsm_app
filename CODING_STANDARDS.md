@@ -429,7 +429,7 @@ Arabic is a first-class language: layouts are written direction-neutral, never m
   still (w800–w900) instead of flattening to the body. For text inks, outlines and focus rings in shared widgets read
   `ContrastPalette.of(context)` (`textTertiary`, `border`, `boxBorder`, `outline(1.5, focused: …)`, `ink(color)`,
   `accent(accent)`) rather than the raw `AppColors` role, so Increase Contrast darkens them (≥ 7:1) and draws 2px
-  outlines. `AccentScope.of` already returns the high-contrast accent. `app/test/a11y/low_vision_settings_test.dart`
+  outlines. Screens do the same: `Typo.metaOf(context, ar:)` / `bodyOf` / `bodySmOf` where the style keeps its default colour, `ContrastPalette.of(context)` for any grey ink or outline, and `ContrastPalette.of(context).accent(s.accent).main` for accent text and thin lines (fills stay `s.accent`). `AccentScope.of` already returns the high-contrast accent. `app/test/a11y/low_vision_settings_test.dart`
   pins both.
 - Tablets and wide windows: forms, readers and dialogs are constrained to a readable max width (~600–720 dp) and
   centered, not stretched edge to edge; grids add columns as width grows.

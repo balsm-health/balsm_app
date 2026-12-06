@@ -18,7 +18,8 @@ class LogField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final labelStyle = Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary);
+    final labelStyle =
+        Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary);
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: Column(
@@ -28,14 +29,14 @@ class LogField extends StatelessWidget {
             children: [
               Expanded(child: Text(label, style: labelStyle)),
               if (trailing case final trailing?)
-                Text(trailing, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                Text(trailing, style: Typo.meta(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
             ],
           ),
           const SizedBox(height: 8),
           child,
           if (hint case final hint?) ...[
             const SizedBox(height: 6),
-            Text(hint, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+            Text(hint, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
           ],
         ],
       ),
@@ -44,24 +45,26 @@ class LogField extends StatelessWidget {
 }
 
 /// The `.b-input` look for a [TextField] in these forms.
-InputDecoration logInputDecoration(PatientAppState s, String? hint) => InputDecoration(
+InputDecoration logInputDecoration(BuildContext context, PatientAppState s, String? hint) => InputDecoration(
       hintText: hint,
-      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
+      hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
       filled: true,
       fillColor: AppColors.white,
       counterText: '',
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: BorderSide(color: s.accent.main, width: 1.5),
+        borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
       ),
     );
 
@@ -113,12 +116,12 @@ class LogDateField extends StatelessWidget {
       child: GestureDetector(
         onTap: () => _pick(context),
         child: InputDecorator(
-          decoration: logInputDecoration(s, null),
+          decoration: logInputDecoration(context, s, null),
           child: Row(
             children: [
               // The glyph goes first at large text, so the date is not split.
               if (!BalsmWindow.isLargeText(context)) ...[
-                const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
+                Icon(LucideIcons.calendar, size: 17, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 10),
               ],
               Expanded(
@@ -127,7 +130,7 @@ class LogDateField extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                   textAlign: s.rtl ? TextAlign.right : TextAlign.left,
                   style: Typo.body(ar: s.rtl)
-                      .copyWith(color: day == null ? AppColors.textTertiary : AppColors.textPrimary),
+                      .copyWith(color: day == null ? ContrastPalette.of(context).textTertiary : AppColors.textPrimary),
                 ),
               ),
               if (day != null && onClear != null)
@@ -136,14 +139,14 @@ class LogDateField extends StatelessWidget {
                   child: Semantics(
                     button: true,
                     label: s.strings.vacc.f_next_clear,
-                    child: const Padding(
-                      padding: EdgeInsets.all(2),
-                      child: Icon(LucideIcons.x, size: 16, color: AppColors.textTertiary),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(LucideIcons.x, size: 16, color: ContrastPalette.of(context).textTertiary),
                     ),
                   ),
                 )
               else
-                const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+                Icon(LucideIcons.chevronDown, size: 15, color: ContrastPalette.of(context).textTertiary),
             ],
           ),
         ),

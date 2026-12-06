@@ -41,7 +41,7 @@ class DoseHistoryScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(32),
                 child: Text(
                   m.historyEmpty,
-                  style: const TextStyle(color: AppColors.textTertiary),
+                  style: TextStyle(color: ContrastPalette.of(context).textTertiary),
                 ),
               ),
             );
@@ -136,17 +136,17 @@ class _TimelineTile extends ConsumerWidget {
                     const SizedBox(height: 4),
                     Text(
                       DateFormat('EEE, d MMM yyyy').format(event.scheduledAt),
-                      style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textTertiary),
+                      style: TextStyle(fontSize: FontSizes.bodySm, color: ContrastPalette.of(context).textTertiary),
                     ),
                     if (event.outcome == DoseOutcome.snoozed && event.snoozeUntil != null)
                       Text(
                         m.snoozedUntil(DateFormat('HH:mm').format(event.snoozeUntil!)),
-                        style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textTertiary),
+                        style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
                       ),
                     if (event.parentEventId != null)
                       Text(
                         m.correction,
-                        style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textTertiary),
+                        style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
                       ),
                   ],
                 ),

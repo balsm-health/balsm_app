@@ -44,12 +44,12 @@ class _AccountSheet extends ConsumerWidget {
           child: summary == null
               ? Row(
                   children: [
-                    const Icon(LucideIcons.userCircle2, size: 22, color: AppColors.textTertiary),
+                    Icon(LucideIcons.userCircle2, size: 22, color: ContrastPalette.of(context).textTertiary),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         s.strings.common.acc_not_signed_in,
-                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                       ),
                     ),
                   ],
@@ -68,11 +68,11 @@ class _AccountSheet extends ConsumerWidget {
                               style: Typo.body(ar: s.rtl)
                                   .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                             ),
-                          Text(f.acc_signed_in, style: Typo.meta(ar: s.rtl)),
+                          Text(f.acc_signed_in, style: Typo.metaOf(context, ar: s.rtl)),
                         ],
                       ),
                     ),
-                    Icon(LucideIcons.checkCircle2, size: 22, color: s.accent.main),
+                    Icon(LucideIcons.checkCircle2, size: 22, color: ContrastPalette.of(context).accent(s.accent).main),
                   ],
                 ),
         ),
@@ -90,7 +90,7 @@ class _AccountSheet extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppColors.ink50,
                 borderRadius: BorderRadius.circular(AppRadii.lg),
-                border: Border.all(color: AppColors.border),
+                border: ContrastPalette.of(context).boxBorder,
               ),
               child: Row(
                 children: [
@@ -105,7 +105,7 @@ class _AccountSheet extends ConsumerWidget {
                           style: Typo.bodySm(ar: s.rtl)
                               .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                         ),
-                        Text(f.acc_family_b(s.gender), style: Typo.meta(ar: s.rtl)),
+                        Text(f.acc_family_b(s.gender), style: Typo.metaOf(context, ar: s.rtl)),
                       ],
                     ),
                   ),

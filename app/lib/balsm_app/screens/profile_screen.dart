@@ -124,7 +124,7 @@ class ProfileScreen extends ConsumerWidget {
                   Text(
                     s.strings.profile.acct_load_failed,
                     textAlign: TextAlign.center,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                    style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                   ),
                   const SizedBox(height: 8),
                   PButton(
@@ -647,7 +647,8 @@ class _ListRow extends StatelessWidget {
     final value = switch (trailing) {
       final trailing? => Text(
           trailing,
-          style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+          style: Typo.bodySm(ar: s.rtl)
+              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
         ),
       null => null,
     };
@@ -676,7 +677,10 @@ class _ListRow extends StatelessWidget {
                             .copyWith(fontWeight: FontWeight.w500, color: labelColor ?? AppColors.textPrimary),
                       ),
                       if (sub case final sub?)
-                        Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, style: Typo.meta(ar: s.rtl))),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(sub, style: Typo.metaOf(context, ar: s.rtl)),
+                        ),
                       // Large text: the value goes under the label instead of
                       // squeezing it from the end.
                       if (large && value != null) Padding(padding: const EdgeInsets.only(top: 2), child: value),
@@ -758,11 +762,14 @@ class _CompleteProfileCard extends StatelessWidget {
                               Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                         ),
                         const SizedBox(height: 2),
-                        Text(missing, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+                        Text(
+                          missing,
+                          style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+                        ),
                       ],
                     ),
                   ),
-                  Icon(forwardChevron(context), size: 18, color: AppColors.textTertiary),
+                  Icon(forwardChevron(context), size: 18, color: ContrastPalette.of(context).textTertiary),
                 ],
               ),
             ),
@@ -911,7 +918,10 @@ class _SheetShell extends StatelessWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 0),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                child: Text(
+                  subtitle,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                ),
               ),
             ),
           const SizedBox(height: 8),
@@ -986,14 +996,17 @@ class _SelectRow extends StatelessWidget {
                         child: codeMono
                             ? Text(
                                 code,
-                                style: Typo.num(size: 15, color: selected ? s.accent.d : AppColors.textSecondary),
+                                style: Typo.num(
+                                  size: 15,
+                                  color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+                                ),
                               )
                             : Text(
                                 code,
                                 style: Typo.display(ar: s.rtl).copyWith(
                                   fontSize: FontSizes.subheadSm,
                                   fontWeight: FontWeight.w700,
-                                  color: selected ? s.accent.d : AppColors.textSecondary,
+                                  color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
                                 ),
                               ),
                       ),
@@ -1012,7 +1025,10 @@ class _SelectRow extends StatelessWidget {
                         if (sub case final sub?)
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
-                            child: Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                            child: Text(
+                              sub,
+                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                            ),
                           ),
                       ],
                     ),
@@ -1022,7 +1038,8 @@ class _SelectRow extends StatelessWidget {
                       padding: const EdgeInsetsDirectional.only(end: 8, start: 8),
                       child: Pill(badge, kind: badgeOk ? PillKind.neutral : PillKind.warn, dot: false, ar: s.rtl),
                     ),
-                  if (selected) Icon(LucideIcons.checkCircle2, size: 22, color: s.accent.main),
+                  if (selected)
+                    Icon(LucideIcons.checkCircle2, size: 22, color: ContrastPalette.of(context).accent(s.accent).main),
                 ],
               ),
             ),

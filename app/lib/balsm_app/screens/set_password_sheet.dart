@@ -83,7 +83,11 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: controller.toggleObscured,
-        child: Icon(state.obscured ? LucideIcons.eye : LucideIcons.eyeOff, size: 18, color: AppColors.textTertiary),
+        child: Icon(
+          state.obscured ? LucideIcons.eye : LucideIcons.eyeOff,
+          size: 18,
+          color: ContrastPalette.of(context).textTertiary,
+        ),
       ),
     );
     final label = Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary);
@@ -110,7 +114,10 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
                   const SizedBox(height: 16),
                   Text(p.pv_set_pw_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  Text(p.pv_set_pw_help, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+                  Text(
+                    p.pv_set_pw_help,
+                    style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+                  ),
                   const SizedBox(height: 16),
                   Text(p.pv_email_add_pw_label, style: label),
                   const SizedBox(height: 8),
@@ -125,7 +132,7 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
                     suffixIcon: eye,
                   ),
                   const SizedBox(height: 6),
-                  Text(s.strings.auth.pw_min_hint, style: Typo.meta(ar: s.rtl)),
+                  Text(s.strings.auth.pw_min_hint, style: Typo.metaOf(context, ar: s.rtl)),
                   const SizedBox(height: 16),
                   Text(p.pv_set_pw_confirm_label, style: label),
                   const SizedBox(height: 8),

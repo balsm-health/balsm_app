@@ -62,7 +62,7 @@ class PregnancyHomeCards extends ConsumerWidget {
                         p.title,
                         style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                       ),
-                      Text(p.prompt_b, style: Typo.meta(ar: s.rtl)),
+                      Text(p.prompt_b, style: Typo.metaOf(context, ar: s.rtl)),
                     ],
                   ),
                 ),
@@ -80,7 +80,7 @@ class PregnancyHomeCards extends ConsumerWidget {
                 icon: LucideIcons.x,
                 semanticLabel: p.hide_a11y,
                 ghost: true,
-                fg: AppColors.textTertiary,
+                fg: ContrastPalette.of(context).textTertiary,
                 iconSize: 17,
                 onTap: () => _askToHide(context, ref, s),
               ),
@@ -114,12 +114,12 @@ Future<void> _askToHide(BuildContext context, WidgetRef ref, PatientAppState s) 
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsetsDirectional.only(top: 2),
-                child: Icon(LucideIcons.info, size: 16, color: AppColors.textTertiary),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 2),
+                child: Icon(LucideIcons.info, size: 16, color: ContrastPalette.of(context).textTertiary),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(p.hide_note, style: Typo.bodySm(ar: s.rtl))),
+              Expanded(child: Text(p.hide_note, style: Typo.bodySmOf(context, ar: s.rtl))),
             ],
           ),
         ),
@@ -184,7 +184,7 @@ class _TrackerCard extends ConsumerWidget {
                         Text(p.week_n(info.week), style: Typo.heading(ar: s.rtl).copyWith(fontWeight: FontWeight.w800)),
                         Text(
                           '${trimesterLabel(s, info.trimester)} · ${dueLine(s, info)}',
-                          style: Typo.bodySm(ar: s.rtl),
+                          style: Typo.bodySmOf(context, ar: s.rtl),
                         ),
                       ],
                     ),
@@ -216,9 +216,9 @@ class _TrackerCard extends ConsumerWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Icon(LucideIcons.calendar, size: 15, color: AppColors.textSecondary),
+                    Icon(LucideIcons.calendar, size: 15, color: ContrastPalette.of(context).textSecondary),
                     const SizedBox(width: 6),
-                    Text('${p.next_visit} ', style: Typo.bodySm(ar: s.rtl)),
+                    Text('${p.next_visit} ', style: Typo.bodySmOf(context, ar: s.rtl)),
                     Text(
                       formatDay(visit.date),
                       textDirection: TextDirection.ltr,

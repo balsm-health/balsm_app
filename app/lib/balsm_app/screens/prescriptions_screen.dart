@@ -152,19 +152,21 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
                     child: Column(
                       children: [
-                        const ExcludeSemantics(child: Icon(LucideIcons.fileText, size: 36, color: AppColors.textHint)),
+                        ExcludeSemantics(
+                          child: Icon(LucideIcons.fileText, size: 36, color: ContrastPalette.of(context).textHint),
+                        ),
                         const SizedBox(height: 14),
                         Text(
                           s.strings.meds.rx_empty,
                           textAlign: TextAlign.center,
                           style: Typo.body(ar: s.rtl)
-                              .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           s.strings.meds.rx_empty_h(s.gender),
                           textAlign: TextAlign.center,
-                          style: Typo.meta(ar: s.rtl),
+                          style: Typo.metaOf(context, ar: s.rtl),
                         ),
                       ],
                     ),
@@ -281,7 +283,7 @@ class _RxCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${_itemCount(s, rx.items.length)} · ${_formatShortDate(rx.issuedAt, s)}',
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                     ),
                     if (large) ...[const SizedBox(height: 6), status],
                   ],
@@ -414,7 +416,8 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                                       padding: const EdgeInsets.only(top: 2),
                                       child: Text(
                                         '${s.strings.meds.rx_prescribed_by} ${rx.clinician}',
-                                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                                        style: Typo.bodySm(ar: s.rtl)
+                                            .copyWith(color: ContrastPalette.of(context).textTertiary),
                                       ),
                                     ),
                                   if (!rx.isSelf && rx.specialty != null && rx.specialty!.isNotEmpty)
@@ -422,7 +425,8 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                                       padding: const EdgeInsets.only(top: 2),
                                       child: Text(
                                         rx.specialty!,
-                                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                                        style: Typo.bodySm(ar: s.rtl)
+                                            .copyWith(color: ContrastPalette.of(context).textTertiary),
                                       ),
                                     ),
                                   if (rx.isSelf)
@@ -464,12 +468,12 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(LucideIcons.info, size: 16, color: AppColors.textTertiary),
+                            Icon(LucideIcons.info, size: 16, color: ContrastPalette.of(context).textTertiary),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 s.strings.meds.rx_self_note,
-                                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                               ),
                             ),
                           ],
@@ -545,7 +549,10 @@ void _showFullScreenQr(BuildContext context, PatientAppState s, String reference
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(s.strings.meds.rx_scan.toUpperCase(), style: Typo.eyebrow(AppColors.textTertiary, ar: s.rtl)),
+              Text(
+                s.strings.meds.rx_scan.toUpperCase(),
+                style: Typo.eyebrow(ContrastPalette.of(context).textTertiary, ar: s.rtl),
+              ),
               const SizedBox(height: 20),
               Container(
                 padding: const EdgeInsets.all(20),
@@ -570,7 +577,7 @@ void _showFullScreenQr(BuildContext context, PatientAppState s, String reference
               Text(
                 reference,
                 textDirection: TextDirection.ltr,
-                style: Typo.num(color: AppColors.textSecondary).copyWith(letterSpacing: 0.8),
+                style: Typo.num(color: ContrastPalette.of(context).textSecondary).copyWith(letterSpacing: 0.8),
               ),
             ],
           ),
@@ -597,7 +604,10 @@ class _QrBlock extends StatelessWidget {
       decoration: BoxDecoration(color: AppColors.cream100, borderRadius: BorderRadius.circular(AppRadii.xl)),
       child: Column(
         children: [
-          Text(s.strings.meds.rx_scan.toUpperCase(), style: Typo.eyebrow(AppColors.textTertiary, ar: s.rtl)),
+          Text(
+            s.strings.meds.rx_scan.toUpperCase(),
+            style: Typo.eyebrow(ContrastPalette.of(context).textTertiary, ar: s.rtl),
+          ),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(14),
@@ -622,7 +632,8 @@ class _QrBlock extends StatelessWidget {
           Text(
             reference,
             textDirection: TextDirection.ltr,
-            style: Typo.num(size: FontSizes.bodySm, color: AppColors.textTertiary).copyWith(letterSpacing: 0.8),
+            style: Typo.num(size: FontSizes.bodySm, color: ContrastPalette.of(context).textTertiary)
+                .copyWith(letterSpacing: 0.8),
           ),
         ],
       ),
@@ -660,7 +671,7 @@ class _LinkAttach extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
+            border: ContrastPalette.of(context).boxBorder,
           ),
           child: Row(
             children: [
@@ -683,11 +694,15 @@ class _LinkAttach extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    Text(isPdf ? 'PDF' : 'Link', style: Typo.meta(ar: s.rtl)),
+                    Text(isPdf ? 'PDF' : 'Link', style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),
-              Icon(isPdf ? LucideIcons.eye : LucideIcons.externalLink, size: 16, color: AppColors.textHint),
+              Icon(
+                isPdf ? LucideIcons.eye : LucideIcons.externalLink,
+                size: 16,
+                color: ContrastPalette.of(context).textHint,
+              ),
             ],
           ),
         ),
@@ -713,7 +728,7 @@ class _Fact extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label.toUpperCase(), style: Typo.eyebrow(AppColors.textHint, ar: s.rtl)),
+          Text(label.toUpperCase(), style: Typo.eyebrow(ContrastPalette.of(context).textHint, ar: s.rtl)),
           const SizedBox(height: 3),
           Text(
             value,
@@ -758,11 +773,14 @@ class _ItemRow extends StatelessWidget {
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
                   if (item.dose case final dose? when item.dose!.isNotEmpty)
-                    Text(dose, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                    Text(dose, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
                   if (item.notes case final notes? when item.notes!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: Text(notes, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                      child: Text(
+                        notes,
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                      ),
                     ),
                 ],
               ),

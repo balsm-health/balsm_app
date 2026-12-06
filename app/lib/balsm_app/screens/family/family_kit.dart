@@ -160,10 +160,11 @@ class GroupHead extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                  style: Typo.bodySm(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
                 ),
               ),
-              Text('$count', style: Typo.meta(ar: s.rtl)),
+              Text('$count', style: Typo.metaOf(context, ar: s.rtl)),
             ],
           ),
         ),
@@ -214,7 +215,10 @@ class FamilySheet extends StatelessWidget {
                       ),
                       if (sub case final sub?) ...[
                         const SizedBox(height: 4),
-                        Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                        Text(
+                          sub,
+                          style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                        ),
                       ],
                     ],
                   ),
@@ -464,7 +468,7 @@ class FamilyTile extends StatelessWidget {
                     .copyWith(fontSize: FontSizes.bodyLg, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
               ),
               const SizedBox(height: 2),
-              Text(sub, style: Typo.meta(ar: s.rtl)),
+              Text(sub, style: Typo.metaOf(context, ar: s.rtl)),
             ],
           ),
         ),
@@ -485,9 +489,9 @@ class StaysLocalNote extends StatelessWidget {
       child: Row(
         mainAxisAlignment: center ? MainAxisAlignment.center : MainAxisAlignment.start,
         children: [
-          const Icon(LucideIcons.lock, size: 13, color: AppColors.textTertiary),
+          Icon(LucideIcons.lock, size: 13, color: ContrastPalette.of(context).textTertiary),
           const SizedBox(width: 6),
-          Flexible(child: Text(s.strings.family.stays_local, style: Typo.meta(ar: s.rtl))),
+          Flexible(child: Text(s.strings.family.stays_local, style: Typo.metaOf(context, ar: s.rtl))),
         ],
       ),
     );
@@ -598,15 +602,18 @@ class _GridChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: active ? s.accent.main : AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(color: active ? s.accent.main : AppColors.border, width: 1.5),
+            border: Border.all(
+              color: active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+              width: ContrastPalette.of(context).outline(1.5),
+            ),
           ),
           child: Text(
             label,
             semanticsLabel: spoken,
             textDirection: ltr ? TextDirection.ltr : null,
-            style: (ltr ? Typo.num(weight: FontWeight.w700) : Typo.bodySm(ar: s.rtl)).copyWith(
+            style: (ltr ? Typo.num(weight: FontWeight.w700) : Typo.bodySmOf(context, ar: s.rtl)).copyWith(
               fontWeight: FontWeight.w600,
-              color: active ? ColorContrast.onFill(s.accent.main) : AppColors.textSecondary,
+              color: active ? ColorContrast.onFill(s.accent.main) : ContrastPalette.of(context).textSecondary,
             ),
           ),
         ),

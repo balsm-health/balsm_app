@@ -145,11 +145,12 @@ class _SectionHead extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
           child: Row(
             children: [
-              Icon(icon, size: 16, color: s.accent.main),
+              Icon(icon, size: 16, color: ContrastPalette.of(context).accent(s.accent).main),
               const SizedBox(width: 8),
               Text(
                 title,
-                style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                style: Typo.bodySm(ar: s.rtl)
+                    .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
               ),
             ],
           ),
@@ -507,7 +508,7 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
                             fontSize: FontSizes.eyebrow,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
-                            color: AppColors.textTertiary,
+                            color: ContrastPalette.of(context).textTertiary,
                           ),
                         ),
                         Text(bmi.value, style: Typo.display().copyWith(fontSize: FontSizes.title)),
@@ -628,7 +629,7 @@ class _NumField extends StatelessWidget {
                 fontSize: FontSizes.eyebrow,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.8,
-                color: AppColors.textTertiary,
+                color: ContrastPalette.of(context).textTertiary,
               ),
             ),
             const SizedBox(height: 8),
@@ -645,11 +646,14 @@ class _NumField extends StatelessWidget {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                  borderSide: BorderSide(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                  borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
                 ),
               ),
             ),
@@ -740,18 +744,21 @@ class _ChipEditor extends StatelessWidget {
                     style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
                     decoration: InputDecoration(
                       hintText: hint,
-                      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
+                      hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
                       isDense: true,
                       filled: true,
                       fillColor: AppColors.white,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                        borderSide: BorderSide(
+                          color: ContrastPalette.of(context).border,
+                          width: ContrastPalette.of(context).outline(1.5),
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                        borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
                       ),
                     ),
                   ),
@@ -879,18 +886,20 @@ class _ConditionEditorState extends State<_ConditionEditor> {
         style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
+          hintStyle:
+              Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
           isDense: true,
           filled: true,
           fillColor: AppColors.white,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+            borderSide:
+                BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: BorderSide(color: s.accent.main, width: 1.5),
+            borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
           ),
         ),
       );
@@ -972,7 +981,10 @@ class _AddButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.white,
               borderRadius: BorderRadius.circular(AppRadii.md),
-              border: Border.all(color: AppColors.borderStrong),
+              border: Border.all(
+                color: ContrastPalette.of(context).borderStrong,
+                width: ContrastPalette.of(context).borderWidth,
+              ),
             ),
             child: const Icon(LucideIcons.plus, size: 18, color: AppColors.textPrimary),
           ),
@@ -1101,9 +1113,9 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(LucideIcons.shieldCheck, size: 14, color: AppColors.textTertiary),
+              Icon(LucideIcons.shieldCheck, size: 14, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 6),
-              Flexible(child: Text(s.strings.privacy.pv_encrypted, style: Typo.meta(ar: s.rtl))),
+              Flexible(child: Text(s.strings.privacy.pv_encrypted, style: Typo.metaOf(context, ar: s.rtl))),
             ],
           ),
         ),
@@ -1124,7 +1136,7 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 2),
-                Text(s.strings.privacy.pv_replay_code_h(s.gender), style: Typo.meta(ar: s.rtl)),
+                Text(s.strings.privacy.pv_replay_code_h(s.gender), style: Typo.metaOf(context, ar: s.rtl)),
                 const SizedBox(height: 6),
                 // A code, not prose: always left-to-right, even in Arabic.
                 Directionality(
@@ -1146,7 +1158,7 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
           IconButton(
             key: const ValueKey('support-code-copy'),
             tooltip: s.strings.privacy.pv_replay_code_copy,
-            icon: const Icon(LucideIcons.copy, size: 20, color: AppColors.textSecondary),
+            icon: Icon(LucideIcons.copy, size: 20, color: ContrastPalette.of(context).textSecondary),
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: code));
               if (!mounted) return;
@@ -1174,7 +1186,7 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
                     const SizedBox(height: 2),
-                    Text(desc, style: Typo.meta(ar: s.rtl)),
+                    Text(desc, style: Typo.metaOf(context, ar: s.rtl)),
                     // Large text: the switch under the words, which keep the
                     // row's width.
                     if (BalsmWindow.isLargeText(context)) ...[
@@ -1213,7 +1225,7 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
             color: danger ? AppColors.dangerBackground : AppColors.ink50,
             borderRadius: BorderRadius.circular(AppRadii.md),
           ),
-          child: Icon(icon, size: 18, color: danger ? AppColors.danger : AppColors.textSecondary),
+          child: Icon(icon, size: 18, color: danger ? AppColors.danger : ContrastPalette.of(context).textSecondary),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -1226,7 +1238,7 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
                     .copyWith(fontWeight: FontWeight.w600, color: danger ? AppColors.danger : AppColors.textPrimary),
               ),
               const SizedBox(height: 2),
-              Text(desc, textDirection: ltrDesc ? TextDirection.ltr : null, style: Typo.meta(ar: s.rtl)),
+              Text(desc, textDirection: ltrDesc ? TextDirection.ltr : null, style: Typo.metaOf(context, ar: s.rtl)),
             ],
           ),
         ),
@@ -1279,9 +1291,9 @@ class EmergencyScreen extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(LucideIcons.mapPin, size: 12, color: AppColors.textTertiary),
+          Icon(LucideIcons.mapPin, size: 12, color: ContrastPalette.of(context).textTertiary),
           const SizedBox(width: 4),
-          Text(country, style: Typo.meta(ar: s.rtl)),
+          Text(country, style: Typo.metaOf(context, ar: s.rtl)),
         ],
       ),
       children: [
@@ -1289,7 +1301,7 @@ class EmergencyScreen extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 0, 16),
           child: Text(
             lines.isEmpty ? e.em_none(country, s.gender) : e.em_intro(country, s.gender),
-            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
           ),
         ),
         if (lines.isNotEmpty) ...[
@@ -1307,7 +1319,7 @@ class EmergencyScreen extends StatelessWidget {
               return Wrap(
                 spacing: gap,
                 runSpacing: gap,
-                children: lines.map((ct) => SizedBox(width: tileW, child: _tile(ct))).toList(),
+                children: lines.map((ct) => SizedBox(width: tileW, child: _tile(context, ct))).toList(),
               );
             },
           ),
@@ -1316,9 +1328,9 @@ class EmergencyScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(LucideIcons.phoneCall, size: 15, color: AppColors.textTertiary),
+                Icon(LucideIcons.phoneCall, size: 15, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 6),
-                Flexible(child: Text(e.em_tap_call(s.gender), style: Typo.meta(ar: s.rtl))),
+                Flexible(child: Text(e.em_tap_call(s.gender), style: Typo.metaOf(context, ar: s.rtl))),
               ],
             ),
           ),
@@ -1329,7 +1341,7 @@ class EmergencyScreen extends StatelessWidget {
 
   // `.emergency-tile:active { transform: scale(0.98) }` — tap-to-call tile.
   // Read as "Ambulance, 123": the service and the number it calls.
-  Widget _tile(_EmergencyLine ct) => Semantics(
+  Widget _tile(BuildContext context, _EmergencyLine ct) => Semantics(
         container: true,
         button: true,
         label: s.strings.emergency.a11y_number(ct.$1, ct.$3),
@@ -1342,7 +1354,7 @@ class EmergencyScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.white,
               borderRadius: BorderRadius.circular(AppRadii.lg),
-              border: Border.all(color: AppColors.border),
+              border: ContrastPalette.of(context).boxBorder,
               boxShadow: AppShadows.sm,
             ),
             child: Column(

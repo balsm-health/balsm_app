@@ -193,7 +193,7 @@ class _AddEmailPasswordSheetState extends ConsumerState<AddEmailPasswordSheet> {
   List<Widget> _emailStep() => [
         Text(
           s.strings.privacy.pv_email_add_help,
-          style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+          style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
         ),
         const SizedBox(height: 16),
         AuthInput(
@@ -220,7 +220,7 @@ class _AddEmailPasswordSheetState extends ConsumerState<AddEmailPasswordSheet> {
         onTap: onTap,
         child: RichText(
           text: TextSpan(
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+            style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
             children: [
               TextSpan(text: '$help '),
               TextSpan(
@@ -279,12 +279,16 @@ class _AddEmailPasswordSheetState extends ConsumerState<AddEmailPasswordSheet> {
         child: _secs > 0
             ? RichText(
                 text: TextSpan(
-                  style: Typo.meta(ar: s.rtl),
+                  style: Typo.metaOf(context, ar: s.rtl),
                   children: [
                     TextSpan(text: '${s.strings.auth.otp_in} '),
                     TextSpan(
                       text: '${_secs}s',
-                      style: Typo.num(size: FontSizes.meta, weight: FontWeight.w700, color: AppColors.textTertiary),
+                      style: Typo.num(
+                        size: FontSizes.meta,
+                        weight: FontWeight.w700,
+                        color: ContrastPalette.of(context).textTertiary,
+                      ),
                     ),
                   ],
                 ),
@@ -322,13 +326,17 @@ class _AddEmailPasswordSheetState extends ConsumerState<AddEmailPasswordSheet> {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _showPw = !_showPw),
-              child: Icon(_showPw ? LucideIcons.eyeOff : LucideIcons.eye, size: 18, color: AppColors.textTertiary),
+              child: Icon(
+                _showPw ? LucideIcons.eyeOff : LucideIcons.eye,
+                size: 18,
+                color: ContrastPalette.of(context).textTertiary,
+              ),
             ),
           ),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 6),
-        Text(s.strings.auth.pw_min_hint, style: Typo.meta(ar: s.rtl)),
+        Text(s.strings.auth.pw_min_hint, style: Typo.metaOf(context, ar: s.rtl)),
       ];
 
   Widget _primary(AddEmailState state) {

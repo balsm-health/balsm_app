@@ -72,7 +72,10 @@ class ProfileBar extends ConsumerWidget {
             decoration: BoxDecoration(
               color: tone?.bg ?? AppColors.ink50,
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: m == null ? AppColors.border : Colors.transparent),
+              border: Border.all(
+                color: m == null ? ContrastPalette.of(context).border : Colors.transparent,
+                width: ContrastPalette.of(context).borderWidth,
+              ),
             ),
             child: Row(
               children: [
@@ -117,7 +120,7 @@ class ProfileBar extends ConsumerWidget {
                           ],
                         ),
                         // Whose record is on screen is never cut short; it wraps.
-                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
                       ),
                       if (large) ...[const SizedBox(height: 2), change],
                     ],
@@ -242,12 +245,14 @@ class _PickerSheet extends ConsumerWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Icon(LucideIcons.repeat, size: 15, color: AppColors.textTertiary),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(LucideIcons.repeat, size: 15, color: ContrastPalette.of(context).textTertiary),
             ),
             const SizedBox(width: 9),
-            Expanded(child: Text(f.picker_note(s.gender), style: Typo.meta(ar: s.rtl).copyWith(height: 1.5))),
+            Expanded(
+              child: Text(f.picker_note(s.gender), style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
+            ),
           ],
         ),
       ],
@@ -286,11 +291,12 @@ class _PickRow extends StatelessWidget {
                         name,
                         style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                       ),
-                    Text(sub, style: Typo.meta(ar: s.rtl)),
+                    Text(sub, style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),
-              if (on) Icon(LucideIcons.checkCircle2, size: 22, color: s.accent.main),
+              if (on)
+                Icon(LucideIcons.checkCircle2, size: 22, color: ContrastPalette.of(context).accent(s.accent).main),
             ],
           ),
         ),

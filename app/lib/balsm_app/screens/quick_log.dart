@@ -558,7 +558,7 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                                     icon: LucideIcons.check,
                                     semanticLabel: s.strings.checkin.ql_save,
                                     bg: valid ? accent : AppColors.ink100,
-                                    fg: valid ? AppColors.white : AppColors.textHint,
+                                    fg: valid ? AppColors.white : ContrastPalette.of(context).textHint,
                                     outlined: false,
                                     iconSize: 19,
                                     onTap: valid && !saving ? _saveEntry : null,
@@ -773,22 +773,23 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
         style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
         decoration: InputDecoration(
           hintText: s.strings.checkin.ql_search,
-          hintStyle: Typo.body(ar: ar).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+          hintStyle:
+              Typo.body(ar: ar).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
           filled: true,
           fillColor: AppColors.white,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          prefixIcon: const Icon(LucideIcons.search, size: 16, color: AppColors.textHint),
+          prefixIcon: Icon(LucideIcons.search, size: 16, color: ContrastPalette.of(context).textHint),
           prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
           suffixIcon: searchCtrl.text.isEmpty
               ? null
               : IconButton(
-                  icon: const Icon(LucideIcons.x, size: 15, color: AppColors.textHint),
+                  icon: Icon(LucideIcons.x, size: 15, color: ContrastPalette.of(context).textHint),
                   tooltip: s.strings.care.map_clear,
                   onPressed: searchCtrl.clear,
                 ),
-          border: _searchBorder(AppColors.border),
-          enabledBorder: _searchBorder(AppColors.border),
+          border: _searchBorder(ContrastPalette.of(context).border),
+          enabledBorder: _searchBorder(ContrastPalette.of(context).border),
           focusedBorder: _searchBorder(s.accent.main),
         ),
       ),
@@ -883,11 +884,12 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 28),
         child: Column(
           children: [
-            const Icon(LucideIcons.searchX, size: 26, color: AppColors.textHint),
+            Icon(LucideIcons.searchX, size: 26, color: ContrastPalette.of(context).textHint),
             const SizedBox(height: 8),
             Text(
               s.strings.checkin.ql_no_results,
-              style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textHint),
+              style: Typo.bodySm(ar: ar)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textHint),
             ),
           ],
         ),
@@ -951,7 +953,7 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
         },
         radius: AppRadii.lg,
         color: AppColors.white,
-        border: Border.all(color: AppColors.border, width: 1.5),
+        border: Border.all(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
         child: Padding(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: 6, vertical: 12),
           child: Column(
@@ -961,8 +963,11 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
               Text(
                 recordTypeLabelOne(s, type),
                 textAlign: TextAlign.center,
-                style: Typo.bodySm(ar: ar)
-                    .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary, height: 1.25),
+                style: Typo.bodySm(ar: ar).copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: ContrastPalette.of(context).textSecondary,
+                  height: 1.25,
+                ),
               ),
             ],
           ),
@@ -1008,7 +1013,10 @@ class MemberLogBanner extends StatelessWidget {
                   ),
                   style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
                 ),
-                Text(c.ql_self_hint(s.gender), style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta)),
+                Text(
+                  c.ql_self_hint(s.gender),
+                  style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.meta),
+                ),
               ],
             ),
           ),
@@ -1115,7 +1123,7 @@ class _DiscardPrompt extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     c.ql_discard_body,
-                    style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.5),
+                    style: Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.5),
                   ),
                   const SizedBox(height: 18),
                   PButton(
@@ -1166,7 +1174,7 @@ class _GroupLabel extends StatelessWidget {
         excludeSemantics: true,
         child: Text(
           label.toUpperCase(),
-          style: Typo.eyebrow(AppColors.textHint, ar: ar).copyWith(letterSpacing: ar ? 0 : 0.88),
+          style: Typo.eyebrow(ContrastPalette.of(context).textHint, ar: ar).copyWith(letterSpacing: ar ? 0 : 0.88),
         ),
       ),
     );
@@ -1193,8 +1201,11 @@ class _LabelledRule extends StatelessWidget {
             child: Text(
               label,
               softWrap: false,
-              style: Typo.meta(ar: ar)
-                  .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: AppColors.textHint),
+              style: Typo.meta(ar: ar).copyWith(
+                fontSize: FontSizes.meta,
+                fontWeight: FontWeight.w600,
+                color: ContrastPalette.of(context).textHint,
+              ),
             ),
           ),
           const Expanded(child: Divider(height: 1, color: AppColors.ink100)),

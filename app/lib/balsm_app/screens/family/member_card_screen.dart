@@ -57,7 +57,7 @@ class MemberCardScreen extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 4, 14),
-          child: Text(f.card_note(s.gender), style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+          child: Text(f.card_note(s.gender), style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
         ),
         // Stacked, full width: side by side on a phone both labels were cut
         // to "البيانات ال…" / "إضافة جه…".
@@ -237,7 +237,10 @@ class EmergencyCardBody extends StatelessWidget {
                     SvgPicture.asset(Assets.brand_icon, width: 16, height: 16),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: Text(f.card_brand, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600)),
+                      child: Text(
+                        f.card_brand,
+                        style: Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ],
                 ),
@@ -247,7 +250,7 @@ class EmergencyCardBody extends StatelessWidget {
                   header: true,
                   child: Text(name, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
                 ),
-                if (meta.isNotEmpty) Text(meta, style: Typo.meta(ar: s.rtl)),
+                if (meta.isNotEmpty) Text(meta, style: Typo.metaOf(context, ar: s.rtl)),
                 const SizedBox(height: 12),
                 // "Blood type O positive." as one sentence, not "Blood type"
                 // then "O plus".
@@ -257,7 +260,7 @@ class EmergencyCardBody extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(f.f_blood, style: Typo.meta(ar: s.rtl)),
+                      Text(f.f_blood, style: Typo.metaOf(context, ar: s.rtl)),
                       Text(
                         blood ?? '—',
                         textDirection: TextDirection.ltr,
@@ -302,12 +305,14 @@ class EmergencyCardBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Semantics(header: true, child: Text(f.card_contacts, style: Typo.meta(ar: s.rtl))),
+                Semantics(header: true, child: Text(f.card_contacts, style: Typo.metaOf(context, ar: s.rtl))),
                 if (contacts.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child:
-                        Text(f.card_no_contacts, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                    child: Text(
+                      f.card_no_contacts,
+                      style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                    ),
                   ),
                 ...contacts.indexed.map(
                   (e) => _ContactRow(
@@ -356,7 +361,8 @@ class _ContactRow extends StatelessWidget {
                         if (c.relation != null)
                           TextSpan(
                             text: ' · ${c.relation}',
-                            style: const TextStyle(fontWeight: FontWeight.w400, color: AppColors.textTertiary),
+                            style:
+                                TextStyle(fontWeight: FontWeight.w400, color: ContrastPalette.of(context).textTertiary),
                           ),
                       ],
                     ),
@@ -366,7 +372,7 @@ class _ContactRow extends StatelessWidget {
                     c.phone,
                     textDirection: TextDirection.ltr,
                     style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500)
-                        .copyWith(color: AppColors.textSecondary),
+                        .copyWith(color: ContrastPalette.of(context).textSecondary),
                   ),
                 ],
               ),
@@ -386,7 +392,7 @@ class _ContactRow extends StatelessWidget {
               icon: LucideIcons.x,
               semanticLabel: s.strings.family.a11y_remove_contact(c.name),
               ghost: true,
-              fg: AppColors.textTertiary,
+              fg: ContrastPalette.of(context).textTertiary,
               iconSize: 16,
               onTap: onRemove,
             ),
@@ -495,7 +501,7 @@ class _Cell extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: Typo.meta(ar: s.rtl)),
+              Text(label, style: Typo.metaOf(context, ar: s.rtl)),
               Text(
                 value,
                 style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),

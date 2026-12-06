@@ -65,6 +65,19 @@ class Typo {
       bodyFace(ar).copyWith(fontSize: FontSizes.bodySm, height: 1.5, color: AppColors.textSecondary);
   static TextStyle meta({bool ar = false}) =>
       bodyFace(ar).copyWith(fontSize: FontSizes.meta, height: 1.4, color: AppColors.textTertiary);
+
+  /// [body] in the reader's body ink: [ContrastPalette.textSecondary], which is [AppColors.textSecondary] unless
+  /// Increase Contrast is on. Use it in a build method wherever [body] keeps its default colour.
+  static TextStyle bodyOf(BuildContext context, {bool ar = false}) =>
+      body(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary);
+
+  /// [bodySm] in the reader's body ink ([ContrastPalette.textSecondary]).
+  static TextStyle bodySmOf(BuildContext context, {bool ar = false}) =>
+      bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary);
+
+  /// [meta] in the reader's meta ink: [ContrastPalette.textTertiary], 7:1 or more under Increase Contrast.
+  static TextStyle metaOf(BuildContext context, {bool ar = false}) =>
+      meta(ar: ar).copyWith(color: ContrastPalette.of(context).textTertiary);
   static TextStyle eyebrow(Color color, {bool ar = false}) => bodyFace(ar)
       .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w700, letterSpacing: ar ? 0 : 1.76, color: color);
 

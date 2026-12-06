@@ -106,7 +106,7 @@ class _RequestRowState extends ConsumerState<_RequestRow> {
                       ),
                     Text(
                       f.link_asks(linkRelationPick(s, l.relation)),
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                     ),
                   ],
                 ),
@@ -172,7 +172,8 @@ class _LinkRow extends ConsumerWidget {
                     linkName(s, l),
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
-                  if (sub.isNotEmpty) Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                  if (sub.isNotEmpty)
+                    Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
                   const SizedBox(height: 4),
                   Pill(
                     l.isPending ? f.link_waiting : f.link_read_only,

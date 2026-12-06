@@ -185,7 +185,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         if (entries == null)
           const SizedBox.shrink()
         else if (entries.isEmpty)
-          Text(g.empty, style: Typo.bodySm(ar: s.rtl))
+          Text(g.empty, style: Typo.bodySmOf(context, ar: s.rtl))
         else
           PCard(
             padding: EdgeInsets.zero,
@@ -209,7 +209,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         if (entries != null && entries.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 10),
-            child: Text(g.tap_hint(s.gender), style: Typo.meta(ar: s.rtl)),
+            child: Text(g.tap_hint(s.gender), style: Typo.metaOf(context, ar: s.rtl)),
           ),
       ],
     );
@@ -231,7 +231,7 @@ class _MeasureField extends StatelessWidget {
         ],
         textDirection: TextDirection.ltr,
         style: Typo.num(weight: FontWeight.w500),
-        decoration: logInputDecoration(AppScope.of(context), null),
+        decoration: logInputDecoration(context, AppScope.of(context), null),
       );
 }
 
@@ -282,7 +282,8 @@ class _EntryRow extends StatelessWidget {
         formatDay(entry.measuredOn),
         textDirection: TextDirection.ltr,
         textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-        style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: AppColors.textTertiary),
+        style:
+            Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: ContrastPalette.of(context).textTertiary),
       ),
     );
     final weight = ExcludeSemantics(
@@ -338,7 +339,7 @@ class _EntryRow extends StatelessWidget {
                 semanticLabel: g.a11y_delete,
                 ghost: true,
                 iconSize: 16,
-                fg: AppColors.textTertiary,
+                fg: ContrastPalette.of(context).textTertiary,
                 onTap: onDelete,
               ),
             ],

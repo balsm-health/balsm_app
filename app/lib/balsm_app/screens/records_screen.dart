@@ -150,7 +150,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
               count == 1 ? r.rec_delete_1_title : r.rec_delete_n_title('$count'),
               style: Typo.subhead(ar: s.rtl),
             ),
-            content: Text(r.rec_delete_n_body, style: Typo.body(ar: s.rtl)),
+            content: Text(r.rec_delete_n_body, style: Typo.bodyOf(context, ar: s.rtl)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -337,12 +337,13 @@ class _SearchField extends StatelessWidget {
       style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
       decoration: InputDecoration(
         hintText: s.strings.records.rec_search_ph,
-        hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+        hintStyle:
+            Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
         filled: true,
         fillColor: AppColors.white,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 15),
-        prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textHint),
+        prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textHint),
         prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
         suffixIcon: controller.text.isEmpty
             ? null
@@ -369,15 +370,15 @@ class _SearchField extends StatelessWidget {
                         height: 28,
                         alignment: Alignment.center,
                         decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                        child: const Icon(LucideIcons.x, size: 15, color: AppColors.textSecondary),
+                        child: Icon(LucideIcons.x, size: 15, color: ContrastPalette.of(context).textSecondary),
                       ),
                     ),
                   ),
                 ),
               ),
         suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-        border: _border(AppColors.border),
-        enabledBorder: _border(AppColors.border),
+        border: _border(ContrastPalette.of(context).border),
+        enabledBorder: _border(ContrastPalette.of(context).border),
         focusedBorder: _border(s.accent.main),
       ),
     );
@@ -433,12 +434,18 @@ class _FilterChips extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: on ? s.accent.bg : AppColors.white,
                       borderRadius: BorderRadius.circular(AppRadii.pill),
-                      border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
+                      border: Border.all(
+                        color:
+                            on ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+                        width: ContrastPalette.of(context).outline(1.5),
+                      ),
                     ),
                     child: Text(
                       label,
-                      style: Typo.bodySm(ar: s.rtl)
-                          .copyWith(fontWeight: FontWeight.w600, color: on ? s.accent.d : AppColors.textSecondary),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: on ? s.accent.d : ContrastPalette.of(context).textSecondary,
+                      ),
                     ),
                   ),
                 ),
@@ -492,7 +499,10 @@ class _RecordCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isSelected ? s.accent.main : AppColors.white,
                   borderRadius: BorderRadius.circular(AppRadii.sm),
-                  border: Border.all(color: isSelected ? s.accent.main : AppColors.ink300, width: 2),
+                  border: Border.all(
+                    color: isSelected ? ContrastPalette.of(context).accent(s.accent).main : AppColors.ink300,
+                    width: 2,
+                  ),
                 ),
                 child: isSelected ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
               ),
@@ -521,12 +531,12 @@ class _RecordCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      const Icon(LucideIcons.calendar, size: 12, color: AppColors.textTertiary),
+                      Icon(LucideIcons.calendar, size: 12, color: ContrastPalette.of(context).textTertiary),
                       const SizedBox(width: 5),
                       Flexible(
                         child: Text(
                           formatRecordDate(record.takenAt, s),
-                          style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
+                          style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.meta),
                         ),
                       ),
                     ],
@@ -537,7 +547,7 @@ class _RecordCard extends StatelessWidget {
                       source,
                       maxLines: large ? null : 1,
                       overflow: large ? null : TextOverflow.ellipsis,
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                     ),
                   if (attributed)
                     Padding(
@@ -619,12 +629,17 @@ class _EmptyState extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 36),
         child: Column(
           children: [
-            Icon(filtering ? LucideIcons.searchX : LucideIcons.folderOpen, size: 36, color: AppColors.textHint),
+            Icon(
+              filtering ? LucideIcons.searchX : LucideIcons.folderOpen,
+              size: 36,
+              color: ContrastPalette.of(context).textHint,
+            ),
             const SizedBox(height: 14),
             Text(
               filtering ? r.rec_no_results : r.rec_empty,
               textAlign: TextAlign.center,
-              style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+              style: Typo.body(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
             ),
             const SizedBox(height: 8),
             Text(
@@ -632,7 +647,7 @@ class _EmptyState extends StatelessWidget {
                   ? (query.isNotEmpty ? '${r.rec_no_results_h} "$query"' : r.rec_no_results_h2)
                   : r.rec_empty_h(s.gender),
               textAlign: TextAlign.center,
-              style: Typo.meta(ar: s.rtl),
+              style: Typo.metaOf(context, ar: s.rtl),
             ),
             const SizedBox(height: 16),
             if (filtering)

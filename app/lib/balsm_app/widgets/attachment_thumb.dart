@@ -390,7 +390,7 @@ class VaultAttachmentGallery extends StatelessWidget {
                 // Arabic marks the singular differently, so it gets its own key
                 // rather than an interpolated count.
                 paths.length == 1 ? s.strings.records.att_one_file : s.strings.records.att_n_files('${paths.length}'),
-                style: Typo.meta(ar: s.rtl),
+                style: Typo.metaOf(context, ar: s.rtl),
               ),
             ],
           ),

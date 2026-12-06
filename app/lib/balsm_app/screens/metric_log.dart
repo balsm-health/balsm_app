@@ -324,7 +324,8 @@ class _NoteField extends StatelessWidget {
           padding: const EdgeInsets.only(top: 18, bottom: 8),
           child: Text(
             s.strings.checkin.note_lbl,
-            style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+            style: Typo.bodySm(ar: ar)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
           ),
         ),
         TextField(
@@ -335,17 +336,20 @@ class _NoteField extends StatelessWidget {
           style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: s.strings.checkin.note_ph(s.gender),
-            hintStyle: Typo.body(ar: ar).copyWith(color: AppColors.textHint),
+            hintStyle: Typo.body(ar: ar).copyWith(color: ContrastPalette.of(context).textHint),
             filled: true,
             fillColor: AppColors.white,
             contentPadding: const EdgeInsets.all(14),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+              borderSide: BorderSide(
+                color: ContrastPalette.of(context).border,
+                width: ContrastPalette.of(context).outline(1.5),
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: BorderSide(color: s.accent.main, width: 1.5),
+              borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
             ),
           ),
         ),
@@ -390,7 +394,7 @@ class _FlowSubmit extends StatelessWidget {
               child: Text(
                 s.strings.checkin.ql_save_hint(s.gender),
                 textAlign: TextAlign.center,
-                style: Typo.meta(ar: ar).copyWith(color: AppColors.textTertiary),
+                style: Typo.meta(ar: ar).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
             ),
           const SizedBox(height: 10),
@@ -439,10 +443,10 @@ class _BigReading extends StatelessWidget {
         liveRegion: true,
         excludeSemantics: true,
         onTap: onTap,
-        child: _bigBox(),
+        child: _bigBox(context),
       );
 
-  Widget _bigBox() => Pressable(
+  Widget _bigBox(BuildContext context) => Pressable(
         onTap: onTap,
         scale: onTap == null ? 1 : 0.98,
         child: AnimatedContainer(
@@ -456,12 +460,18 @@ class _BigReading extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadii.md),
             // `.vital-num` carries a transparent 1.5px border at rest so the
             // box does not jump when the accent border appears.
-            border: Border.all(color: active ? s.accent.main : Colors.transparent, width: 1.5),
+            border: Border.all(
+              color: active ? ContrastPalette.of(context).accent(s.accent).main : Colors.transparent,
+              width: 1.5,
+            ),
           ),
           child: Text(
             value.isEmpty ? '—' : value,
             // The empty dash was ink300, 1.4:1 — too faint to find.
-            style: Typo.num(size: FontSizes.hero, color: value.isEmpty ? AppColors.textHint : AppColors.textPrimary),
+            style: Typo.num(
+              size: FontSizes.hero,
+              color: value.isEmpty ? ContrastPalette.of(context).textHint : AppColors.textPrimary,
+            ),
           ),
         ),
       );
@@ -488,24 +498,29 @@ class _Chip extends StatelessWidget {
           // difference back so the chips sit where they did.
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
-            child: Align(widthFactor: 1, child: _pill()),
+            child: Align(widthFactor: 1, child: _pill(context)),
           ),
         ),
       );
 
-  Widget _pill() => AnimatedContainer(
+  Widget _pill(BuildContext context) => AnimatedContainer(
         duration: Motion.base,
         curve: Motion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         decoration: BoxDecoration(
           color: selected ? s.accent.bg : AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
+          border: Border.all(
+            color: selected ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+            width: ContrastPalette.of(context).outline(1.5),
+          ),
         ),
         child: Text(
           label,
-          style: Typo.bodySm(ar: s.rtl)
-              .copyWith(fontWeight: FontWeight.w600, color: selected ? s.accent.d : AppColors.textSecondary),
+          style: Typo.bodySm(ar: s.rtl).copyWith(
+            fontWeight: FontWeight.w600,
+            color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+          ),
         ),
       );
 }
@@ -738,14 +753,18 @@ class _BpLogState extends ConsumerState<_BpLog> with _MetricLogState {
               children: [
                 Text(
                   s.strings.checkin.sys,
-                  style: Typo.meta(ar: ar)
-                      .copyWith(fontWeight: FontWeight.w600, color: onSys ? s.accent.main : AppColors.textTertiary),
+                  style: Typo.meta(ar: ar).copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: onSys ? s.accent.main : ContrastPalette.of(context).textTertiary,
+                  ),
                 ),
                 const SizedBox(width: 60),
                 Text(
                   s.strings.checkin.dia,
-                  style: Typo.meta(ar: ar)
-                      .copyWith(fontWeight: FontWeight.w600, color: onSys ? AppColors.textTertiary : s.accent.main),
+                  style: Typo.meta(ar: ar).copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: onSys ? ContrastPalette.of(context).textTertiary : s.accent.main,
+                  ),
                 ),
               ],
             ),
@@ -754,8 +773,11 @@ class _BpLogState extends ConsumerState<_BpLog> with _MetricLogState {
           ExcludeSemantics(
             child: Text(
               s.strings.checkin.unit_bp,
-              style: Typo.bodySm(ar: ar)
-                  .copyWith(fontSize: FontSizes.body, fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+              style: Typo.bodySm(ar: ar).copyWith(
+                fontSize: FontSizes.body,
+                fontWeight: FontWeight.w600,
+                color: ContrastPalette.of(context).textTertiary,
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -875,8 +897,11 @@ class _GlucoseLogState extends ConsumerState<_GlucoseLog> with _MetricLogState {
           ExcludeSemantics(
             child: Text(
               s.strings.checkin.unit_glu,
-              style: Typo.bodySm(ar: s.rtl)
-                  .copyWith(fontSize: FontSizes.body, fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+              style: Typo.bodySm(ar: s.rtl).copyWith(
+                fontSize: FontSizes.body,
+                fontWeight: FontWeight.w600,
+                color: ContrastPalette.of(context).textTertiary,
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -971,8 +996,11 @@ class _WeightLogState extends ConsumerState<_WeightLog> with _MetricLogState {
           ExcludeSemantics(
             child: Text(
               s.strings.profile.pd_kg,
-              style: Typo.bodySm(ar: s.rtl)
-                  .copyWith(fontSize: FontSizes.body, fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+              style: Typo.bodySm(ar: s.rtl).copyWith(
+                fontSize: FontSizes.body,
+                fontWeight: FontWeight.w600,
+                color: ContrastPalette.of(context).textTertiary,
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -1067,8 +1095,11 @@ class _O2LogState extends ConsumerState<_O2Log> with _MetricLogState {
           ExcludeSemantics(
             child: Text(
               s.strings.checkin.unit_spo2,
-              style: Typo.bodySm(ar: s.rtl)
-                  .copyWith(fontSize: FontSizes.body, fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+              style: Typo.bodySm(ar: s.rtl).copyWith(
+                fontSize: FontSizes.body,
+                fontWeight: FontWeight.w600,
+                color: ContrastPalette.of(context).textTertiary,
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -1206,8 +1237,11 @@ class _PulseLogState extends ConsumerState<_PulseLog> with _MetricLogState {
             ExcludeSemantics(
               child: Text(
                 c.unit_bpm,
-                style: Typo.bodySm(ar: ar)
-                    .copyWith(fontSize: FontSizes.body, fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+                style: Typo.bodySm(ar: ar).copyWith(
+                  fontSize: FontSizes.body,
+                  fontWeight: FontWeight.w600,
+                  color: ContrastPalette.of(context).textTertiary,
+                ),
               ),
             ),
             const SizedBox(height: 4),
@@ -1239,7 +1273,7 @@ class _PulseLogState extends ConsumerState<_PulseLog> with _MetricLogState {
               child: Text(
                 running ? c.pulse_keep : c.pulse_how(s.gender),
                 textAlign: TextAlign.center,
-                style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.5),
+                style: Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.5),
               ),
             ),
             const SizedBox(height: 14),
@@ -1284,8 +1318,8 @@ class _PulseLogState extends ConsumerState<_PulseLog> with _MetricLogState {
                           const SizedBox(height: 4),
                           Text(
                             running ? c.pulse_left('$left') : c.pulse_start(s.gender),
-                            style:
-                                Typo.meta(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+                            style: Typo.meta(ar: ar)
+                                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
                           ),
                         ],
                       ),
@@ -1398,7 +1432,8 @@ class _PainLogState extends ConsumerState<_PainLog> with _MetricLogState {
                   ),
                   Text(
                     info.lbl,
-                    style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+                    style: Typo.body(ar: ar)
+                        .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
                   ),
                 ],
               ),
@@ -1782,7 +1817,8 @@ class PainSlider extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               ...const [0, 5, 10].map(
-                (n) => Text('$n', style: Typo.num(size: FontSizes.eyebrow, color: AppColors.textHint)),
+                (n) =>
+                    Text('$n', style: Typo.num(size: FontSizes.eyebrow, color: ContrastPalette.of(context).textHint)),
               ),
             ],
           ),
@@ -1882,14 +1918,15 @@ class _SymptomDetailCard extends StatelessWidget {
                           style: Typo.num(
                             size: FontSizes.title,
                             weight: FontWeight.w700,
-                            color: detail.urineMl == null ? AppColors.textHint : AppColors.textPrimary,
+                            color:
+                                detail.urineMl == null ? ContrastPalette.of(context).textHint : AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(width: 6),
                         Text(
                           c.sd_ml,
-                          style:
-                              Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+                          style: Typo.bodySm(ar: ar)
+                              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
                         ),
                       ],
                     ),
@@ -1929,7 +1966,7 @@ class _SymptomDetailCard extends StatelessWidget {
                     Icon(
                       LucideIcons.droplet,
                       size: 17,
-                      color: detail.blood ? AppColors.danger : AppColors.textTertiary,
+                      color: detail.blood ? AppColors.danger : ContrastPalette.of(context).textTertiary,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1937,7 +1974,7 @@ class _SymptomDetailCard extends StatelessWidget {
                         c.sd_blood,
                         style: Typo.bodySm(ar: ar).copyWith(
                           fontWeight: FontWeight.w600,
-                          color: detail.blood ? AppColors.danger : AppColors.textSecondary,
+                          color: detail.blood ? AppColors.danger : ContrastPalette.of(context).textSecondary,
                         ),
                       ),
                     ),
@@ -1952,7 +1989,10 @@ class _SymptomDetailCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: detail.blood ? AppColors.danger : AppColors.white,
                         borderRadius: BorderRadius.circular(AppRadii.sm),
-                        border: Border.all(color: detail.blood ? AppColors.danger : AppColors.borderStrong, width: 1.5),
+                        border: Border.all(
+                          color: detail.blood ? AppColors.danger : ContrastPalette.of(context).borderStrong,
+                          width: ContrastPalette.of(context).outline(1.5),
+                        ),
                       ),
                       child: detail.blood ? const Icon(LucideIcons.check, size: 14, color: AppColors.white) : null,
                     ),
@@ -1983,7 +2023,8 @@ class _Head extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               label,
-              style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+              style: Typo.bodySm(ar: ar)
+                  .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
             ),
           ],
         ),
@@ -2061,7 +2102,7 @@ class _Swatch extends StatelessWidget {
                 fontSize: _swatchLabelFontSize,
                 height: 1.2,
                 fontWeight: FontWeight.w600,
-                color: selected ? accent : AppColors.textTertiary,
+                color: selected ? accent : ContrastPalette.of(context).textTertiary,
               ),
             ),
           ],
@@ -2098,9 +2139,12 @@ class _StepBtn extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
-                child: Icon(icon, size: 17, color: AppColors.textSecondary),
+                child: Icon(icon, size: 17, color: ContrastPalette.of(context).textSecondary),
               ),
             ),
           ),
@@ -2123,7 +2167,8 @@ class _SectionLabel extends StatelessWidget {
           header: true,
           child: Text(
             text,
-            style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+            style: Typo.bodySm(ar: ar)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
           ),
         ),
       );

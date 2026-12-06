@@ -620,11 +620,11 @@ class AdaptiveFrame extends StatelessWidget {
           child: Center(
             child: Container(
               width: BalsmWindow.appContentMax,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.surface,
                 border: BorderDirectional(
-                  start: BorderSide(color: AppColors.border),
-                  end: BorderSide(color: AppColors.border),
+                  start: ContrastPalette.of(context).side,
+                  end: ContrastPalette.of(context).side,
                 ),
               ),
               child: child,
@@ -903,7 +903,7 @@ class PhoneTabBar extends StatelessWidget {
     final s = AppScope.of(context);
     final large = BalsmWindow.isLargeText(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final style = _Tab.labelStyle(s);
+    final style = _Tab.labelStyle(context, s);
     // The widest single word of [label] at the reader's text size. The slots
     // drop their side padding at large text: on a 320pt phone the four words
     // and the disc fit only edge to edge.
@@ -928,9 +928,9 @@ class PhoneTabBar extends StatelessWidget {
     // frosted plate for the solid surface. Nothing here clips, so the centre
     // FAB still rides 22px above the bar.
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
+        border: Border(top: ContrastPalette.of(context).side),
       ),
       child: Padding(
         padding: EdgeInsetsDirectional.only(bottom: tabBarBottomPadding(MediaQuery.paddingOf(context).bottom)),
@@ -966,14 +966,14 @@ class _Tab extends StatelessWidget {
   /// Space either side of the label.
   final double padX;
 
-  static TextStyle labelStyle(PatientAppState s) =>
-      Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600);
+  static TextStyle labelStyle(BuildContext context, PatientAppState s) =>
+      Typo.bodyOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final active = s.tab == id;
-    final color = active ? s.accent.main : AppColors.textHint;
+    final color = active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).textHint;
     return Expanded(
       flex: flex,
       child: GestureDetector(
@@ -987,7 +987,7 @@ class _Tab extends StatelessWidget {
               Icon(icon, size: 24, color: color),
               const SizedBox(height: 3),
               // Centred, so a label that wraps at large text stays under its icon.
-              Text(label, textAlign: TextAlign.center, style: labelStyle(s).copyWith(color: color)),
+              Text(label, textAlign: TextAlign.center, style: labelStyle(context, s).copyWith(color: color)),
             ],
           ),
         ),
@@ -1117,9 +1117,9 @@ class _SideNav extends StatelessWidget {
       padding: expanded
           ? const EdgeInsetsDirectional.fromSTEB(12, 16, 12, 20)
           : const EdgeInsetsDirectional.fromSTEB(6, 12, 6, 16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        border: BorderDirectional(end: BorderSide(color: AppColors.border)),
+        border: BorderDirectional(end: ContrastPalette.of(context).side),
       ),
       child: SafeArea(
         child: Column(
@@ -1209,7 +1209,7 @@ class _RailItem extends StatelessWidget {
     final child = wide
         ? Row(
             children: [
-              Icon(icon, size: 20, color: active ? s.accent.d : AppColors.textSecondary),
+              Icon(icon, size: 20, color: active ? s.accent.d : ContrastPalette.of(context).textSecondary),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -1219,7 +1219,7 @@ class _RailItem extends StatelessWidget {
                   style: Typo.body(ar: s.rtl).copyWith(
                     fontSize: FontSizes.bodySm,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    color: active ? s.accent.d : AppColors.textSecondary,
+                    color: active ? s.accent.d : ContrastPalette.of(context).textSecondary,
                   ),
                 ),
               ),
@@ -1228,7 +1228,12 @@ class _RailItem extends StatelessWidget {
         : Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 24, color: active ? s.accent.main : AppColors.textHint),
+              Icon(
+                icon,
+                size: 24,
+                color:
+                    active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).textHint,
+              ),
               const SizedBox(height: 4),
               Text(
                 label,
@@ -1239,7 +1244,7 @@ class _RailItem extends StatelessWidget {
                   fontSize: FontSizes.eyebrow,
                   fontWeight: FontWeight.w600,
                   height: 1.2,
-                  color: active ? s.accent.main : AppColors.textHint,
+                  color: active ? s.accent.main : ContrastPalette.of(context).textHint,
                 ),
               ),
             ],

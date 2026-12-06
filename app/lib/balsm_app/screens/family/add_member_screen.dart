@@ -159,7 +159,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
         controller: _name,
         onChanged: (v) => ref.read(memberFormProvider(_key).notifier).setName(v),
         style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-        decoration: _memberInputDecoration(s, f.f_name_ph(s.gender)),
+        decoration: _memberInputDecoration(context, s, f.f_name_ph(s.gender)),
       ),
     );
     return FamilyScaffold(
@@ -239,7 +239,7 @@ class _MedicalRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              Icon(LucideIcons.clipboardList, size: 18, color: s.accent.main),
+              Icon(LucideIcons.clipboardList, size: 18, color: ContrastPalette.of(context).accent(s.accent).main),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -249,11 +249,11 @@ class _MedicalRow extends StatelessWidget {
                       f.tile_medical,
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    Text(f.medical_row_sub, style: Typo.meta(ar: s.rtl)),
+                    Text(f.medical_row_sub, style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),
-              Icon(forwardChevron(context), size: 18, color: AppColors.textTertiary),
+              Icon(forwardChevron(context), size: 18, color: ContrastPalette.of(context).textTertiary),
             ],
           ),
         ),
@@ -278,7 +278,8 @@ class _Labeled extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            style: Typo.meta(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 8),
           child,
@@ -356,7 +357,7 @@ class _GroupPicker extends ConsumerWidget {
             maxLength: MemberGroup.maxNameLength,
             onChanged: (v) => notifier().setNewGroupName(v),
             style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-            decoration: _memberInputDecoration(s, f.new_group_ph).copyWith(counterText: ''),
+            decoration: _memberInputDecoration(context, s, f.new_group_ph).copyWith(counterText: ''),
           ),
         ],
       ],
@@ -407,21 +408,22 @@ class _DobField extends ConsumerWidget {
           child: GestureDetector(
             onTap: () => _pick(context, ref, dob),
             child: InputDecorator(
-              decoration: _memberInputDecoration(s, null),
+              decoration: _memberInputDecoration(context, s, null),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
+                  Icon(LucideIcons.calendar, size: 17, color: ContrastPalette.of(context).textTertiary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       dob == null ? f.f_dob_ph : formatDay(dob),
                       textDirection: TextDirection.ltr,
                       textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                      style: Typo.body(ar: s.rtl)
-                          .copyWith(color: dob == null ? AppColors.textTertiary : AppColors.textPrimary),
+                      style: Typo.body(ar: s.rtl).copyWith(
+                        color: dob == null ? ContrastPalette.of(context).textTertiary : AppColors.textPrimary,
+                      ),
                     ),
                   ),
-                  const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+                  Icon(LucideIcons.chevronDown, size: 15, color: ContrastPalette.of(context).textTertiary),
                 ],
               ),
             ),
@@ -429,7 +431,7 @@ class _DobField extends ConsumerWidget {
         ),
         if (age != null) ...[
           const SizedBox(height: 6),
-          Text([ageLabel(s, age), if (adult) f.consent_next].join(' · '), style: Typo.meta(ar: s.rtl)),
+          Text([ageLabel(s, age), if (adult) f.consent_next].join(' · '), style: Typo.metaOf(context, ar: s.rtl)),
         ],
       ],
     );
@@ -514,7 +516,7 @@ class _ConsentStep extends ConsumerWidget {
         const SizedBox(height: 8),
         Text(
           female ? f.consent_body_f(first, s.gender) : f.consent_body_m(first, s.gender),
-          style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+          style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
         ),
         const SizedBox(height: 16),
         ...[f.consent_stays, f.consent_close(s.gender)].map(
@@ -525,7 +527,12 @@ class _ConsentStep extends ConsumerWidget {
               children: [
                 const Icon(LucideIcons.check, size: 18, color: AppColors.hueEmerald),
                 const SizedBox(width: 10),
-                Expanded(child: Text(line, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary))),
+                Expanded(
+                  child: Text(
+                    line,
+                    style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+                  ),
+                ),
               ],
             ),
           ),
@@ -546,7 +553,7 @@ class _ConsentStep extends ConsumerWidget {
               ),
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 32, top: 4),
-                child: Text(f.consent_hint, style: Typo.meta(ar: s.rtl)),
+                child: Text(f.consent_hint, style: Typo.metaOf(context, ar: s.rtl)),
               ),
             ],
           ),
@@ -556,23 +563,25 @@ class _ConsentStep extends ConsumerWidget {
   }
 }
 
-InputDecoration _memberInputDecoration(PatientAppState s, String? hint) => InputDecoration(
+InputDecoration _memberInputDecoration(BuildContext context, PatientAppState s, String? hint) => InputDecoration(
       hintText: hint,
-      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
+      hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
       filled: true,
       fillColor: AppColors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: BorderSide(color: s.accent.main, width: 1.5),
+        borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
       ),
     );
 
@@ -610,7 +619,10 @@ class _Steps extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(step == 2 ? f.step_2_of_2 : (two ? f.step_1_of_2 : f.step_basic), style: Typo.meta(ar: s.rtl)),
+          Text(
+            step == 2 ? f.step_2_of_2 : (two ? f.step_1_of_2 : f.step_basic),
+            style: Typo.metaOf(context, ar: s.rtl),
+          ),
         ],
       ),
     );
@@ -645,7 +657,8 @@ class _ChoiceChip extends StatelessWidget {
         onTap: onTap,
         // A floor, not a fixed height: the chip grows with large system text.
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+          // A short label ("أخ") still leaves a 48-wide target.
+          constraints: const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
           child: Center(
             widthFactor: 1,
             child: BChip(label, active: active, accent: s.accent.main, ar: s.rtl, onTap: onTap),

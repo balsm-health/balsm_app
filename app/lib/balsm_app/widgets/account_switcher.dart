@@ -356,7 +356,8 @@ class _LinkRequests extends StatelessWidget {
             header: true,
             child: Text(
               s.strings.common.fam_link_requests.toUpperCase(),
-              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, letterSpacing: s.rtl ? 0 : 1.6),
+              style:
+                  Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w700, letterSpacing: s.rtl ? 0 : 1.6),
             ),
           ),
           const SizedBox(height: 10),
@@ -796,7 +797,7 @@ class _RelationField extends ConsumerWidget {
           children: _relations
               .map(
                 (r) => ListTile(
-                  title: Text(r.$2, style: Typo.body(ar: s.rtl)),
+                  title: Text(r.$2, style: Typo.bodyOf(context, ar: s.rtl)),
                   onTap: () => Navigator.pop(ctx, r.$2),
                 ),
               )

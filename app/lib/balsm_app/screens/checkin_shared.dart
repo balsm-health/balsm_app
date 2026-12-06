@@ -143,11 +143,18 @@ class MoodCell extends StatelessWidget {
               decoration: BoxDecoration(
                 color: selected ? s.accent.bg : AppColors.white,
                 borderRadius: BorderRadius.circular(AppRadii.lg),
-                border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
+                border: Border.all(
+                  color:
+                      selected ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+                  width: ContrastPalette.of(context).outline(1.5),
+                ),
               ),
               // A 360dp phone leaves each square ~51dp — less than the face and
               // label need — so the content scales down rather than overflow.
-              padding: const EdgeInsets.all(4),
+              // 4 inside the 1.5 outline; under Increase Contrast the outline is
+              // 2 and the padding gives the half point back, so the face and
+              // label keep their size instead of shrinking with the cell.
+              padding: EdgeInsets.all(5.5 - ContrastPalette.of(context).outline(1.5)),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Column(
@@ -161,7 +168,7 @@ class MoodCell extends StatelessWidget {
                       style: Typo.meta(ar: s.rtl).copyWith(
                         fontSize: FontSizes.eyebrow,
                         fontWeight: FontWeight.w600,
-                        color: selected ? s.accent.d : AppColors.textTertiary,
+                        color: selected ? s.accent.d : ContrastPalette.of(context).textTertiary,
                       ),
                     ),
                   ],
@@ -239,7 +246,8 @@ class CheckInDayRow extends StatelessWidget {
                 ),
                 Text(
                   checkInMonthShort(s, d),
-                  style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow, letterSpacing: s.rtl ? 0 : 1.1),
+                  style: Typo.metaOf(context, ar: s.rtl)
+                      .copyWith(fontSize: FontSizes.eyebrow, letterSpacing: s.rtl ? 0 : 1.1),
                 ),
               ],
             ),
@@ -382,7 +390,7 @@ class CheckInSteps extends StatelessWidget {
                               size: 12,
                               weight: FontWeight.w700,
                               // textHint on ink100 measured 4.16:1, under the 4.5 floor.
-                              color: i <= current ? AppColors.white : AppColors.textTertiary,
+                              color: i <= current ? AppColors.white : ContrastPalette.of(context).textTertiary,
                             ),
                           ),
                   ),
@@ -399,8 +407,8 @@ class CheckInSteps extends StatelessWidget {
                         color: i == current
                             ? AppColors.textPrimary
                             : i < current
-                                ? AppColors.textTertiary
-                                : AppColors.textHint,
+                                ? ContrastPalette.of(context).textTertiary
+                                : ContrastPalette.of(context).textHint,
                       ),
                     ),
                   ],

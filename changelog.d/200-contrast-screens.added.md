@@ -1,0 +1,1 @@
+Increase Contrast now reaches every screen, not only the shared controls: grey body, meta and placeholder text darkens to 7:1 or more, outlines thicken to 2px and accent text and lines take the darker accent ink; nothing changes with the setting off ([#200](https://github.com/balsm-health/balsm_app/pull/200))

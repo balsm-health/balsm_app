@@ -201,7 +201,10 @@ class _EmailStep extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(s.strings.offline.go_help, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+          Text(
+            s.strings.offline.go_help,
+            style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+          ),
           const SizedBox(height: 16),
           AuthInput(
             controller: email,
@@ -241,7 +244,7 @@ class _CodeStep extends StatelessWidget {
         children: [
           RichText(
             text: TextSpan(
-              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+              style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
               children: [
                 TextSpan(text: '${s.strings.offline.go_code_help(s.gender)} '),
                 TextSpan(
@@ -310,12 +313,16 @@ class _ResendLine extends ConsumerWidget {
     if (secs > 0) {
       return RichText(
         text: TextSpan(
-          style: Typo.meta(ar: s.rtl),
+          style: Typo.metaOf(context, ar: s.rtl),
           children: [
             TextSpan(text: '${s.strings.auth.otp_in} '),
             TextSpan(
               text: '${secs}s',
-              style: Typo.num(size: FontSizes.meta, weight: FontWeight.w700, color: AppColors.textTertiary),
+              style: Typo.num(
+                size: FontSizes.meta,
+                weight: FontWeight.w700,
+                color: ContrastPalette.of(context).textTertiary,
+              ),
             ),
           ],
         ),
@@ -359,7 +366,7 @@ class _DoneStep extends StatelessWidget {
           Text(
             s.strings.offline.go_done_help,
             textAlign: TextAlign.center,
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+            style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
           ),
         ],
       );

@@ -81,7 +81,10 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: Text(f.intro(s.gender), style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+          child: Text(
+            f.intro(s.gender),
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+          ),
         ),
         if (links) const FamilyLinkSections(),
         if (sections == null)
@@ -143,7 +146,7 @@ class _Empty extends StatelessWidget {
             child: Text(
               f.empty_b(s.gender),
               textAlign: TextAlign.center,
-              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
             ),
           ),
         ],
@@ -190,7 +193,7 @@ class _MemberRow extends StatelessWidget {
                       member.displayName,
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                    Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
                   ],
                 ),
               ),
@@ -269,14 +272,14 @@ class _AddRow extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.lg),
-              border: Border.all(color: AppColors.border),
+              border: ContrastPalette.of(context).boxBorder,
             ),
             child: Row(
               children: [
                 IconSquare(
                   icon,
                   bg: accent ? s.accent.bg : AppColors.ink50,
-                  fg: accent ? s.accent.main : AppColors.textSecondary,
+                  fg: accent ? s.accent.main : ContrastPalette.of(context).textSecondary,
                   size: 44,
                   iconSize: 22,
                 ),
@@ -290,7 +293,10 @@ class _AddRow extends StatelessWidget {
                         style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                       ),
                       const SizedBox(height: 2),
-                      Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                      Text(
+                        sub,
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                      ),
                     ],
                   ),
                 ),

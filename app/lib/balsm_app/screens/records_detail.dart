@@ -98,14 +98,14 @@ class RecordDetailScreen extends ConsumerWidget {
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            const Icon(LucideIcons.calendar, size: 13, color: AppColors.textTertiary),
+                            Icon(LucideIcons.calendar, size: 13, color: ContrastPalette.of(context).textTertiary),
                             const SizedBox(width: 7),
                             Expanded(
                               child: Text(
                                 meta.join('  ·  '),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Typo.meta(ar: s.rtl),
+                                style: Typo.metaOf(context, ar: s.rtl),
                               ),
                             ),
                           ],
@@ -177,7 +177,7 @@ class RecordDetailScreen extends ConsumerWidget {
                           height: 42,
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                          child: const Icon(LucideIcons.user, size: 20, color: AppColors.textSecondary),
+                          child: Icon(LucideIcons.user, size: 20, color: ContrastPalette.of(context).textSecondary),
                         ),
                         const SizedBox(width: 13),
                         Expanded(
@@ -285,7 +285,7 @@ class _DocPreview extends StatelessWidget {
             child: Icon(style.icon, size: 28, color: style.fg),
           ),
           const SizedBox(height: 10),
-          Text(s.strings.records.rec_preview, style: Typo.meta(ar: s.rtl)),
+          Text(s.strings.records.rec_preview, style: Typo.metaOf(context, ar: s.rtl)),
         ],
       ),
     );
@@ -306,7 +306,7 @@ class _ResultCallout extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
         boxShadow: AppShadows.sm,
       ),
       child: Row(
@@ -371,7 +371,7 @@ class _StorageRow extends StatelessWidget {
                           ),
                           TextSpan(
                             text: '  · ${target.label(s.strings.storage)}',
-                            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                           ),
                         ],
                       ),
@@ -380,12 +380,12 @@ class _StorageRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        const Icon(LucideIcons.settings2, size: 11, color: AppColors.textTertiary),
+                        Icon(LucideIcons.settings2, size: 11, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 5),
                         Flexible(
                           child: Text(
                             s.strings.storage.store_manage,
-                            style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
+                            style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.meta),
                           ),
                         ),
                       ],
@@ -568,7 +568,7 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
                       ),
                       TextSpan(
                         text: '  · ${target.label(st)}',
-                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                       ),
                     ],
                   ),
@@ -589,9 +589,9 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
           decoration: BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.lg)),
           child: Row(
             children: [
-              const Icon(LucideIcons.info, size: 16, color: AppColors.textTertiary),
+              Icon(LucideIcons.info, size: 16, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 10),
-              Expanded(child: Text(st.store_choose_help, style: Typo.meta(ar: s.rtl).copyWith(height: 1.4))),
+              Expanded(child: Text(st.store_choose_help, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.4))),
             ],
           ),
         ),
@@ -613,7 +613,7 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(st.store_delete_rec_h, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+        Text(st.store_delete_rec_h, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
         const SizedBox(height: 16),
         PButton(
           st.store_delete_rec,
@@ -973,7 +973,7 @@ class _SuggestedTag extends StatelessWidget {
             child: Align(
               widthFactor: 1,
               child: DashedBorder(
-                color: AppColors.borderStrong,
+                color: ContrastPalette.of(context).borderStrong,
                 strokeWidth: 1.5,
                 radius: AppRadii.pill,
                 child: Container(
@@ -986,12 +986,12 @@ class _SuggestedTag extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(LucideIcons.plus, size: 13, color: AppColors.textTertiary),
+                      Icon(LucideIcons.plus, size: 13, color: ContrastPalette.of(context).textTertiary),
                       const SizedBox(width: 5),
                       Text(
                         label,
                         style: Typo.bodySm(ar: s.rtl)
-                            .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                            .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
                       ),
                     ],
                   ),
@@ -1017,7 +1017,8 @@ class _RecordAttachment extends StatelessWidget {
     final r = s.strings.records;
     final label = Text(
       r.rec_attach,
-      style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+      style: Typo.bodySm(ar: s.rtl)
+          .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
     );
     if (initial case final record?) {
       final path = record.filePath;
@@ -1080,12 +1081,13 @@ class _RecordInput extends StatelessWidget {
       style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+        hintStyle:
+            Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
         filled: true,
         fillColor: AppColors.white,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        border: b(AppColors.border),
-        enabledBorder: b(AppColors.border),
+        border: b(ContrastPalette.of(context).border),
+        enabledBorder: b(ContrastPalette.of(context).border),
         focusedBorder: b(s.accent.main),
       ),
     );
@@ -1110,7 +1112,8 @@ class _TypeRow extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border, width: 1.5),
+            border:
+                Border.all(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
           ),
           child: Row(
             children: [
@@ -1170,7 +1173,7 @@ class _RecordAdded extends StatelessWidget {
           ),
           if (!edited) ...[
             const SizedBox(height: 8),
-            Text(r.rec_added_h, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+            Text(r.rec_added_h, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: s.rtl)),
           ],
         ],
       ),
@@ -1193,7 +1196,8 @@ class _Field extends StatelessWidget {
           header: true,
           child: Text(
             label,
-            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            style: Typo.bodySm(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
           ),
         ),
         const SizedBox(height: 8),

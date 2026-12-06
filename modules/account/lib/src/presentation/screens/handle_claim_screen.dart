@@ -86,7 +86,7 @@ class _HandleClaimScreenState extends ConsumerState<HandleClaimScreen> {
                   const SizedBox(height: 8),
                   Text(
                     m.claimIntro,
-                    style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+                    style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
                   ),
                   const SizedBox(height: 20),
                   _HandleField(
@@ -150,10 +150,10 @@ class _Suggestions extends ConsumerWidget {
         const SizedBox(height: 20),
         Text(
           m.suggestions,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: FontSizes.bodySm,
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+            color: ContrastPalette.of(context).textSecondary,
           ),
         ),
         const SizedBox(height: 10),
@@ -232,16 +232,19 @@ class _HandleField extends ConsumerWidget {
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: _borderColor(status), width: 1.5),
+            border: Border.all(
+              color: ContrastPalette.of(context).ink(_borderColor(status)),
+              width: ContrastPalette.of(context).outline(1.5),
+            ),
           ),
           child: Row(
             children: [
-              const Text(
+              Text(
                 '@',
                 style: TextStyle(
                   fontSize: FontSizes.subhead,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textTertiary,
+                  color: ContrastPalette.of(context).textTertiary,
                 ),
               ),
               Expanded(

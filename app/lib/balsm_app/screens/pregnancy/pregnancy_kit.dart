@@ -117,21 +117,21 @@ class DayField extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: InputDecorator(
-          decoration: fieldDecoration(s, null),
+          decoration: fieldDecoration(context, s, null),
           child: Row(
             children: [
-              const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
+              Icon(LucideIcons.calendar, size: 17, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   v == null ? placeholder : formatDay(v),
                   textDirection: TextDirection.ltr,
                   textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                  style:
-                      Typo.body(ar: s.rtl).copyWith(color: v == null ? AppColors.textTertiary : AppColors.textPrimary),
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(color: v == null ? ContrastPalette.of(context).textTertiary : AppColors.textPrimary),
                 ),
               ),
-              const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+              Icon(LucideIcons.chevronDown, size: 15, color: ContrastPalette.of(context).textTertiary),
             ],
           ),
         ),
@@ -141,23 +141,25 @@ class DayField extends StatelessWidget {
 }
 
 /// The outlined input look of the family forms.
-InputDecoration fieldDecoration(PatientAppState s, String? hint) => InputDecoration(
+InputDecoration fieldDecoration(BuildContext context, PatientAppState s, String? hint) => InputDecoration(
       hintText: hint,
-      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
+      hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
       filled: true,
       fillColor: AppColors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: BorderSide(color: s.accent.main, width: 1.5),
+        borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
       ),
     );
 
@@ -177,13 +179,14 @@ class LabelledField extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            style: Typo.meta(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 8),
           child,
           if (help case final help?) ...[
             const SizedBox(height: 6),
-            Text(help, style: Typo.meta(ar: s.rtl)),
+            Text(help, style: Typo.metaOf(context, ar: s.rtl)),
           ],
         ],
       ),
@@ -257,7 +260,7 @@ class PregnancyItemRow extends StatelessWidget {
                   it.title ?? itemKindLabel(s, it.kind),
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
-                Text('${formatDay(it.recordedOn)} · ${p.week_lower(week)}', style: Typo.meta(ar: s.rtl)),
+                Text('${formatDay(it.recordedOn)} · ${p.week_lower(week)}', style: Typo.metaOf(context, ar: s.rtl)),
                 if (values.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -265,7 +268,7 @@ class PregnancyItemRow extends StatelessWidget {
                       spacing: 10,
                       runSpacing: 2,
                       children: [
-                        ...values.map((v) => Text.rich(v, style: Typo.bodySm(ar: s.rtl))),
+                        ...values.map((v) => Text.rich(v, style: Typo.bodySmOf(context, ar: s.rtl))),
                       ],
                     ),
                   ),
@@ -325,17 +328,18 @@ class _Badge extends StatelessWidget {
       decoration: BoxDecoration(
         color: outlined ? AppColors.white : AppColors.neutralBackground,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: outlined ? Border.all(color: AppColors.border) : null,
+        border: outlined ? ContrastPalette.of(context).boxBorder : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: AppColors.textSecondary),
+          Icon(icon, size: 12, color: ContrastPalette.of(context).textSecondary),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
               label,
-              style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+              style: Typo.meta(ar: s.rtl)
+                  .copyWith(color: ContrastPalette.of(context).textSecondary, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -387,7 +391,13 @@ class ChevronRow extends StatelessWidget {
           child: Row(
             children: [
               if (icon case final icon?) ...[
-                IconSquare(icon, bg: AppColors.ink50, fg: AppColors.textSecondary, size: 34, iconSize: 18),
+                IconSquare(
+                  icon,
+                  bg: AppColors.ink50,
+                  fg: ContrastPalette.of(context).textSecondary,
+                  size: 34,
+                  iconSize: 18,
+                ),
                 const SizedBox(width: 12),
               ],
               Expanded(
@@ -397,7 +407,7 @@ class ChevronRow extends StatelessWidget {
                       .copyWith(color: danger ? AppColors.danger : AppColors.textPrimary, fontWeight: FontWeight.w500),
                 ),
               ),
-              Icon(forwardChevron(context), size: 18, color: AppColors.textHint),
+              Icon(forwardChevron(context), size: 18, color: ContrastPalette.of(context).textHint),
             ],
           ),
         ),

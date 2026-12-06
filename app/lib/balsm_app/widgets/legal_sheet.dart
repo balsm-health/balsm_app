@@ -108,7 +108,7 @@ class _LegalSheet extends ConsumerWidget {
                           style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                         ),
                         const SizedBox(height: 6),
-                        Text(sec.$2, style: Typo.bodySm(ar: ar).copyWith(height: 1.65)),
+                        Text(sec.$2, style: Typo.bodySmOf(context, ar: ar).copyWith(height: 1.65)),
                       ],
                     ),
                   );
@@ -126,7 +126,7 @@ class _LegalSheet extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    style: Typo.meta(ar: ar).copyWith(fontSize: FontSizes.eyebrow),
+                    style: Typo.metaOf(context, ar: ar).copyWith(fontSize: FontSizes.eyebrow),
                   ),
                 ),
               ],
@@ -163,7 +163,7 @@ class _TermsLineState extends State<TermsLine> {
   Widget build(BuildContext context) {
     final s = widget.s;
     final a = s.strings.auth;
-    final base = Typo.meta(ar: s.rtl).copyWith(height: 1.5);
+    final base = Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5);
     final link = base.copyWith(
       color: ContrastPalette.of(context).accent(s.accent).d,
       fontWeight: FontWeight.w600,

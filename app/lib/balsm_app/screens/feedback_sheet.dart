@@ -179,7 +179,8 @@ class _FeedbackForm extends ConsumerWidget {
                 _ratingLabel(s, rating),
                 style: Typo.bodySm(ar: s.rtl).copyWith(
                   fontWeight: FontWeight.w700,
-                  color: rating > 0 ? AppColors.textSecondary : AppColors.textTertiary,
+                  color:
+                      rating > 0 ? ContrastPalette.of(context).textSecondary : ContrastPalette.of(context).textTertiary,
                 ),
               ),
             ),
@@ -188,7 +189,7 @@ class _FeedbackForm extends ConsumerWidget {
                 padding: const EdgeInsets.only(top: 3),
                 child: Text(
                   '${f.fb_last} ${_fmt(lastSentAt)}',
-                  style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow),
+                  style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow),
                 ),
               ),
           ],
@@ -196,7 +197,8 @@ class _FeedbackForm extends ConsumerWidget {
         const SizedBox(height: 20),
         Text(
           f.fb_about,
-          style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          style: Typo.bodySm(ar: s.rtl)
+              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -217,9 +219,13 @@ class _FeedbackForm extends ConsumerWidget {
           children: [
             Text(
               f.fb_note_lbl,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+              style: Typo.bodySm(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
             ),
-            Text(' · ${f.fb_optional}', style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+            Text(
+              ' · ${f.fb_optional}',
+              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -233,12 +239,12 @@ class _FeedbackForm extends ConsumerWidget {
           style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: f.fb_ph,
-            hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
+            hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
             filled: true,
             fillColor: AppColors.white,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: _b(AppColors.border),
-            enabledBorder: _b(AppColors.border),
+            border: _b(ContrastPalette.of(context).border),
+            enabledBorder: _b(ContrastPalette.of(context).border),
             focusedBorder: _b(s.accent.main),
           ),
         ),
@@ -246,12 +252,12 @@ class _FeedbackForm extends ConsumerWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 1),
-              child: Icon(LucideIcons.shieldCheck, size: 16, color: AppColors.textTertiary),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(LucideIcons.shieldCheck, size: 16, color: ContrastPalette.of(context).textTertiary),
             ),
             const SizedBox(width: 10),
-            Expanded(child: Text(f.fb_privacy, style: Typo.meta(ar: s.rtl))),
+            Expanded(child: Text(f.fb_privacy, style: Typo.metaOf(context, ar: s.rtl))),
           ],
         ),
         const SizedBox(height: 18),
@@ -329,12 +335,17 @@ class _TopicChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? s.accent.bg : AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
+          border: Border.all(
+            color: selected ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+            width: ContrastPalette.of(context).outline(1.5),
+          ),
         ),
         child: Text(
           label,
-          style: Typo.bodySm(ar: s.rtl)
-              .copyWith(fontWeight: FontWeight.w600, color: selected ? s.accent.d : AppColors.textSecondary),
+          style: Typo.bodySm(ar: s.rtl).copyWith(
+            fontWeight: FontWeight.w600,
+            color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+          ),
         ),
       ),
     );
@@ -357,7 +368,7 @@ class _Thanks extends StatelessWidget {
         const SizedBox(height: 10),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 260),
-          child: Text(f.fb_thanks_sub, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+          child: Text(f.fb_thanks_sub, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: s.rtl)),
         ),
         const SizedBox(height: 26),
         PButton(f.fb_done, block: true, accent: s.accent, ar: s.rtl, onTap: () => Navigator.of(context).pop()),

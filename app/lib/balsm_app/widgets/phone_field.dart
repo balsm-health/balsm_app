@@ -356,7 +356,7 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
               child: items.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.symmetric(vertical: 40),
-                      child: Text(c.ph_no_match, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+                      child: Text(c.ph_no_match, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: s.rtl)),
                     )
                   : ListView.separated(
                       padding: EdgeInsetsDirectional.fromSTEB(20, 0, 20, sheetBottomInset(context, base: 34)),

@@ -56,7 +56,13 @@ class DashedBorder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        painter: _DashedBorderPainter(color: color, radius: radius, strokeWidth: strokeWidth, dash: dash, gap: gap),
+        painter: _DashedBorderPainter(
+          color: ContrastPalette.of(context).ink(color),
+          radius: radius,
+          strokeWidth: strokeWidth,
+          dash: dash,
+          gap: gap,
+        ),
         child: child,
       );
 }
@@ -1403,8 +1409,14 @@ class BCheck extends StatelessWidget {
                   Flexible(
                     child: Text(
                       label,
-                      style: Typo.body(ar: ar)
-                          .copyWith(fontSize: FontSizes.description, height: 1.45, color: AppColors.textPrimary),
+                      // Arabic at 14 is a thin face next to the 15pt stroke icon: w500
+                      // keeps a short label ("البراز") as solid as the icon beside it.
+                      style: Typo.body(ar: ar).copyWith(
+                        fontSize: FontSizes.description,
+                        height: 1.45,
+                        fontWeight: ar ? FontWeight.w500 : null,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ],

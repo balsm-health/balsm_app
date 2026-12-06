@@ -314,10 +314,10 @@ class _MarkSlide extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 13),
-                    Text(slide.body, textAlign: TextAlign.center, style: Typo.body(ar: ar)),
+                    Text(slide.body, textAlign: TextAlign.center, style: Typo.bodyOf(context, ar: ar)),
                     if (slide.note case final note?) ...[
                       const SizedBox(height: 12),
-                      Text(note, textAlign: TextAlign.center, style: Typo.meta(ar: ar)),
+                      Text(note, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: ar)),
                     ],
                   ],
                 ),
@@ -353,20 +353,20 @@ class _MarkStage extends StatelessWidget {
               height: 132,
               alignment: Alignment.center,
               decoration: const BoxDecoration(color: AppColors.white, shape: BoxShape.circle, boxShadow: _tileShadow),
-              child: _slideGlyph(slide),
+              child: _slideGlyph(context, slide),
             ),
           ],
         ),
       );
 }
 
-Widget _slideGlyph(_Slide slide) {
+Widget _slideGlyph(BuildContext context, _Slide slide) {
   // Vision slide (emerald) shows the ring brand mark at markSize=104;
   // the data-ownership slide (aqua) shows a single accent icon at size=50 —
   // both per `<WtGlyph slide={slide} size={50} markSize={104} .../>` in
   // wt-treatments.jsx's Petal skin.
   if (slide.accent == Accent.emerald) return const BalsmFlower(size: 104);
-  return Icon(LucideIcons.shieldCheck, size: 50, color: slide.accent.main);
+  return Icon(LucideIcons.shieldCheck, size: 50, color: ContrastPalette.of(context).accent(slide.accent).main);
 }
 
 /// `.wt-aura` — four offset, blurred radial-gradient blobs arranged in a
@@ -598,14 +598,18 @@ class _DemoTab extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 14, color: on ? accent.main : AppColors.textTertiary),
+              Icon(
+                icon,
+                size: 14,
+                color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textTertiary,
+              ),
               const SizedBox(width: 5),
               Text(
                 label,
                 style: Typo.body(ar: ar).copyWith(
                   fontSize: _tabLabelFontSize,
                   fontWeight: FontWeight.w600,
-                  color: on ? accent.main : AppColors.textTertiary,
+                  color: on ? accent.main : ContrastPalette.of(context).textTertiary,
                 ),
               ),
             ],
@@ -643,7 +647,7 @@ class _DemoRecords extends StatelessWidget {
                     height: 28,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: accent.bg, borderRadius: BorderRadius.circular(_iconTileRadius)),
-                    child: Icon(r.$1, size: 15, color: accent.main),
+                    child: Icon(r.$1, size: 15, color: ContrastPalette.of(context).accent(accent).main),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -662,8 +666,11 @@ class _DemoRecords extends StatelessWidget {
                         const SizedBox(height: 1),
                         Text(
                           r.$3,
-                          style: Typo.body(ar: ar)
-                              .copyWith(fontSize: FontSizes.eyebrow, color: AppColors.textHint, height: 1.2),
+                          style: Typo.body(ar: ar).copyWith(
+                            fontSize: FontSizes.eyebrow,
+                            color: ContrastPalette.of(context).textHint,
+                            height: 1.2,
+                          ),
                         ),
                       ],
                     ),
@@ -753,9 +760,17 @@ class _MoodButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: on ? accent.bg : AppColors.white,
-              border: Border.all(color: on ? accent.main : AppColors.ink100, width: 1.5),
+              border: Border.all(
+                color: on ? ContrastPalette.of(context).accent(accent).main : AppColors.ink100,
+                width: 1.5,
+              ),
             ),
-            child: Icon(icon, size: 18, color: on ? accent.main : AppColors.textHint, semanticLabel: label),
+            child: Icon(
+              icon,
+              size: 18,
+              color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textHint,
+              semanticLabel: label,
+            ),
           ),
         ),
       );
@@ -840,7 +855,9 @@ class _DemoMap extends StatelessWidget {
                         child: Icon(
                           LucideIcons.mapPin,
                           size: i == pin ? 20 : 16,
-                          color: i == pin ? accent.main : AppColors.textHint,
+                          color: i == pin
+                              ? ContrastPalette.of(context).accent(accent).main
+                              : ContrastPalette.of(context).textHint,
                         ),
                       ),
                     ),
@@ -861,7 +878,7 @@ class _DemoMap extends StatelessWidget {
                         style: Typo.body(ar: ar).copyWith(
                           fontSize: FontSizes.eyebrow,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
+                          color: ContrastPalette.of(context).textSecondary,
                         ),
                       ),
                     ),
@@ -893,8 +910,11 @@ class _SkipButton extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget, minWidth: BalsmWindow.touchTarget),
             alignment: Alignment.center,
             padding: const EdgeInsets.all(8),
-            child:
-                Text(label, style: Typo.bodySm().copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary)),
+            child: Text(
+              label,
+              style:
+                  Typo.bodySm().copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
+            ),
           ),
         ),
       );

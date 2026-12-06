@@ -81,7 +81,7 @@ Future<void> _showMemberMenu(BuildContext context, WidgetRef ref, FamilyMember m
           final (icon, label, danger, action) = e;
           return ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(icon, color: danger ? AppColors.danger : AppColors.textSecondary),
+            leading: Icon(icon, color: danger ? AppColors.danger : ContrastPalette.of(context).textSecondary),
             title: Text(
               label,
               style: Typo.body(ar: s.rtl).copyWith(color: danger ? AppColors.danger : AppColors.textPrimary),
@@ -221,7 +221,7 @@ class MemberBody extends ConsumerWidget {
               Text(
                 meta,
                 textAlign: TextAlign.center,
-                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
               if (blood != null || (health?.conditions.isNotEmpty ?? false)) ...[
                 const SizedBox(height: 10),
@@ -323,7 +323,7 @@ class _Badge extends StatelessWidget {
         textDirection: ltr ? TextDirection.ltr : null,
         style: ltr
             ? Typo.num(size: FontSizes.meta, weight: FontWeight.w700)
-            : Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+            : Typo.meta(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
       ),
     );
   }

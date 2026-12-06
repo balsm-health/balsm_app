@@ -263,7 +263,7 @@ class _MemberShortcuts extends ConsumerWidget {
         tile(
           LucideIcons.user,
           AppColors.ink50,
-          AppColors.textSecondary,
+          ContrastPalette.of(context).textSecondary,
           h.sc_full_profile,
           0,
           relationLabel(s, m.relationship, m.sex),
@@ -376,7 +376,7 @@ class _MemberRecent extends StatelessWidget {
                   child: Text(
                     s.strings.home.member_recent_empty(member.shortName),
                     textAlign: TextAlign.center,
-                    style: Typo.meta(ar: s.rtl),
+                    style: Typo.metaOf(context, ar: s.rtl),
                   ),
                 )
               : Column(

@@ -124,7 +124,7 @@ class PregnancyScreen extends ConsumerWidget {
           ),
         _Head(owner == null ? p.my_records : p.records_of(owner.shortName)),
         if (mine.isEmpty)
-          Text(owner == null ? p.my_records_empty : p.records_of_empty, style: Typo.bodySm(ar: s.rtl))
+          Text(owner == null ? p.my_records_empty : p.records_of_empty, style: Typo.bodySmOf(context, ar: s.rtl))
         else
           RowsCard(
             children: mine.map<Widget>((it) => PregnancyItemRow(item: it, pregnancy: preg, babies: babies)).toList(),
@@ -192,7 +192,7 @@ Future<bool?> _confirmSheet(
     builder: (ctx) => FamilySheet(
       title: title,
       children: [
-        Text(body, style: Typo.body(ar: s.rtl)),
+        Text(body, style: Typo.bodyOf(context, ar: s.rtl)),
         const SizedBox(height: 18),
         PButton(
           cta,
@@ -292,7 +292,7 @@ class _Hero extends StatelessWidget {
                       ? Typo.num(size: FontSizes.heading, weight: FontWeight.w800)
                       : Typo.num().copyWith(height: 1.6),
                 ),
-                Text(small, style: Typo.meta(ar: s.rtl)),
+                Text(small, style: Typo.metaOf(context, ar: s.rtl)),
               ],
             ),
           ),
@@ -332,7 +332,7 @@ class _Hero extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
                       '${p.day_n(info.day)} · ${trimesterLabel(s, info.trimester)}',
-                      style: Typo.bodySm(ar: s.rtl),
+                      style: Typo.bodySmOf(context, ar: s.rtl),
                     ),
                   ),
                 ),
@@ -375,7 +375,9 @@ class _Hero extends StatelessWidget {
                         shorts[i],
                         style: Typo.meta(ar: s.rtl).copyWith(
                           fontSize: FontSizes.eyebrow,
-                          color: i + 1 == info.trimester ? AppColors.textPrimary : AppColors.textTertiary,
+                          color: i + 1 == info.trimester
+                              ? AppColors.textPrimary
+                              : ContrastPalette.of(context).textTertiary,
                           fontWeight: i + 1 == info.trimester ? FontWeight.w700 : FontWeight.w400,
                         ),
                       ),
@@ -434,14 +436,14 @@ class _NextVisitCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(p.next_visit_t, style: Typo.meta(ar: s.rtl)),
+                  Text(p.next_visit_t, style: Typo.metaOf(context, ar: s.rtl)),
                   Text(
                     when,
                     textDirection: TextDirection.ltr,
                     textAlign: s.rtl ? TextAlign.right : TextAlign.left,
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
-                  if (who.isNotEmpty) Text(who, style: Typo.meta(ar: s.rtl)),
+                  if (who.isNotEmpty) Text(who, style: Typo.metaOf(context, ar: s.rtl)),
                 ],
               ),
             ),
@@ -515,12 +517,12 @@ class _VisitSheetState extends ConsumerState<_VisitSheet> {
             controller: _time,
             keyboardType: TextInputType.datetime,
             textDirection: TextDirection.ltr,
-            decoration: fieldDecoration(s, p.visit_time_ph),
+            decoration: fieldDecoration(context, s, p.visit_time_ph),
           ),
         ),
         LabelledField(
           label: p.visit_clinic,
-          child: TextField(controller: _clinic, decoration: fieldDecoration(s, null)),
+          child: TextField(controller: _clinic, decoration: fieldDecoration(context, s, null)),
         ),
         PButton(
           s.strings.family.save,
@@ -606,11 +608,11 @@ class _BabyCard extends ConsumerWidget {
               s.strings.family.records_n(its.length),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Typo.meta(ar: s.rtl),
+              style: Typo.metaOf(context, ar: s.rtl),
             ),
             if (last != null) ...[
               const SizedBox(height: 10),
-              Text('${p.last_measure} · ${formatDay(last.recordedOn)}', style: Typo.meta(ar: s.rtl)),
+              Text('${p.last_measure} · ${formatDay(last.recordedOn)}', style: Typo.metaOf(context, ar: s.rtl)),
               if (last.fetalHeartRateBpm != null)
                 Text.rich(
                   TextSpan(
@@ -620,7 +622,7 @@ class _BabyCard extends ConsumerWidget {
                       TextSpan(text: ' ${p.bpm}'),
                     ],
                   ),
-                  style: Typo.bodySm(ar: s.rtl),
+                  style: Typo.bodySmOf(context, ar: s.rtl),
                 ),
               if (last.estimatedFetalWeightG != null)
                 Text.rich(
@@ -631,7 +633,7 @@ class _BabyCard extends ConsumerWidget {
                       TextSpan(text: ' ${p.grams}'),
                     ],
                   ),
-                  style: Typo.bodySm(ar: s.rtl),
+                  style: Typo.bodySmOf(context, ar: s.rtl),
                 ),
             ],
           ],
@@ -666,7 +668,7 @@ Future<void> _babyMenu(
           final (icon, text, action) = e;
           return ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(icon, color: AppColors.textSecondary),
+            leading: Icon(icon, color: ContrastPalette.of(context).textSecondary),
             title: Text(text, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary)),
             onTap: () {
               Navigator.pop(ctx);
@@ -735,11 +737,12 @@ class _BornRow extends ConsumerWidget {
                       name,
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    if (dob != null) Text(s.strings.pregnancy.born_on(formatDay(dob)), style: Typo.meta(ar: s.rtl)),
+                    if (dob != null)
+                      Text(s.strings.pregnancy.born_on(formatDay(dob)), style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),
-              Icon(forwardChevron(context), size: 18, color: AppColors.textHint),
+              Icon(forwardChevron(context), size: 18, color: ContrastPalette.of(context).textHint),
             ],
           ),
         ),

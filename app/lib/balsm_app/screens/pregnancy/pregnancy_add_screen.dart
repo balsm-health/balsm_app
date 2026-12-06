@@ -231,7 +231,7 @@ class _PregnancyAddScreenState extends ConsumerState<PregnancyAddScreen> {
               controller: _title,
               maxLength: PregnancyItem.maxTitleLength,
               onChanged: (_) => setState(() {}),
-              decoration: fieldDecoration(s, kind == ItemKind.measure ? p.title_ph_measure : p.title_ph)
+              decoration: fieldDecoration(context, s, kind == ItemKind.measure ? p.title_ph_measure : p.title_ph)
                   .copyWith(counterText: ''),
             ),
           ),
@@ -293,7 +293,7 @@ class _MeasureFields extends StatelessWidget {
             _MeasureField(label: p.value, controller: otherValue, hint: p.value_ph, onChanged: onChanged),
           ],
         ),
-        Text(p.as_written, style: Typo.meta(ar: s.rtl)),
+        Text(p.as_written, style: Typo.metaOf(context, ar: s.rtl)),
       ],
     );
   }
@@ -322,7 +322,7 @@ class _MeasureField extends StatelessWidget {
             keyboardType: number ? TextInputType.number : TextInputType.text,
             maxLength: PregnancyItem.maxOtherLength,
             onChanged: (_) => onChanged(),
-            decoration: fieldDecoration(AppScope.of(context), hint).copyWith(counterText: ''),
+            decoration: fieldDecoration(context, AppScope.of(context), hint).copyWith(counterText: ''),
           ),
         ),
       );
@@ -352,7 +352,7 @@ class _FileField extends StatelessWidget {
               IconSquare(
                 f == null ? LucideIcons.camera : LucideIcons.paperclip,
                 bg: AppColors.ink50,
-                fg: AppColors.textSecondary,
+                fg: ContrastPalette.of(context).textSecondary,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -365,7 +365,7 @@ class _FileField extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    Text(p.file_local, style: Typo.meta(ar: s.rtl)),
+                    Text(p.file_local, style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),
@@ -397,7 +397,10 @@ class _WhoOption extends StatelessWidget {
           decoration: BoxDecoration(
             color: on ? s.accent.bg : AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
+            border: Border.all(
+              color: on ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+              width: ContrastPalette.of(context).outline(1.5),
+            ),
           ),
           child: Row(
             children: [
@@ -424,7 +427,12 @@ class _WhoOption extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: on ? s.accent.main : AppColors.white,
                   borderRadius: BorderRadius.circular(me ? 999 : 5),
-                  border: on ? null : Border.all(color: AppColors.borderStrong, width: 1.5),
+                  border: on
+                      ? null
+                      : Border.all(
+                          color: ContrastPalette.of(context).borderStrong,
+                          width: ContrastPalette.of(context).outline(1.5),
+                        ),
                 ),
                 child: on ? const Icon(LucideIcons.check, size: 13, color: AppColors.white) : null,
               ),

@@ -343,7 +343,7 @@ class _Shortcut extends StatelessWidget {
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 1),
-                Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
               ],
             ),
           ),
@@ -553,7 +553,10 @@ class _ViewingBanner extends StatelessWidget {
                   style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 2),
-                Text(s.strings.home.viewing_own_data(s.gender), style: Typo.meta(ar: s.rtl).copyWith(height: 1.4)),
+                Text(
+                  s.strings.home.viewing_own_data(s.gender),
+                  style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.4),
+                ),
               ],
             ),
           ),
@@ -586,7 +589,7 @@ class HomeGreeting extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(s.strings.home.greet, style: Typo.meta(ar: s.rtl)),
+        Text(s.strings.home.greet, style: Typo.metaOf(context, ar: s.rtl)),
         if (name.isNotEmpty)
           Text(
             name,

@@ -205,7 +205,7 @@ class EntryHistorySheet extends ConsumerWidget {
                     children: [
                       Icon(LucideIcons.lock, size: 13, color: ContrastPalette.of(context).textTertiary),
                       const SizedBox(width: 6),
-                      Expanded(child: Text(a.locked, style: Typo.meta(ar: s.rtl))),
+                      Expanded(child: Text(a.locked, style: Typo.metaOf(context, ar: s.rtl))),
                     ],
                   ),
                 ],
@@ -280,7 +280,7 @@ class _HistoryLine extends StatelessWidget {
                     verb,
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
-                  Text(meta, style: Typo.meta(ar: s.rtl)),
+                  Text(meta, style: Typo.metaOf(context, ar: s.rtl)),
                 ],
               ),
             ),

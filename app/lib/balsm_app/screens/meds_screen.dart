@@ -234,7 +234,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                             const SizedBox(height: 2),
                             Text(
                               member == null ? s.strings.meds.regimen : s.strings.meds.regimen_of(member.shortName),
-                              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                             ),
                             // Large text: the storage pill and the actions go
                             // under the title, which keeps the row's width.
@@ -308,7 +308,8 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                                 const SizedBox(height: 2),
                                 Text(
                                   s.strings.meds.last_7d,
-                                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                                  style:
+                                      Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                                 ),
                                 const SizedBox(height: 8),
                                 if (total > 0 && adherencePct >= 80)
@@ -352,7 +353,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                                       .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                                 ),
                                 const SizedBox(height: 1),
-                                Text(s.strings.meds.rx_manage, style: Typo.meta(ar: s.rtl)),
+                                Text(s.strings.meds.rx_manage, style: Typo.metaOf(context, ar: s.rtl)),
                                 if (large) ...[const SizedBox(height: 6), rxCount],
                               ],
                             ),
@@ -427,9 +428,11 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                     padding: const EdgeInsetsDirectional.fromSTEB(22, 12, 22, 0),
                     child: Row(
                       children: [
-                        const Icon(LucideIcons.pencil, size: 13, color: AppColors.textTertiary),
+                        Icon(LucideIcons.pencil, size: 13, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 6),
-                        Expanded(child: Text(s.strings.meds.med_edit_hint(s.gender), style: Typo.meta(ar: s.rtl))),
+                        Expanded(
+                          child: Text(s.strings.meds.med_edit_hint(s.gender), style: Typo.metaOf(context, ar: s.rtl)),
+                        ),
                       ],
                     ),
                   ),
@@ -500,7 +503,7 @@ class _GroupHead extends StatelessWidget {
                 ),
               ),
             ),
-            Text('· $count', style: Typo.meta(ar: ar)),
+            Text('· $count', style: Typo.metaOf(context, ar: ar)),
           ],
         ),
       ),
@@ -615,7 +618,10 @@ class _MedDoseRow extends StatelessWidget {
                       ),
                     ),
                     ExcludeSemantics(
-                      child: Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                      child: Text(
+                        subtitle,
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                      ),
                     ),
                     if (med.history.isAttributed)
                       Padding(
@@ -683,7 +689,9 @@ class _EmptyState extends StatelessWidget {
               radius: AppRadii.sm,
             ),
             const SizedBox(width: 14),
-            Expanded(child: Text(text, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textTertiary))),
+            Expanded(
+              child: Text(text, style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
+            ),
           ],
         ),
       );
@@ -704,15 +712,20 @@ class _MemberEmptyState extends StatelessWidget {
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 26, vertical: 36),
       child: Column(
         children: [
-          const Icon(LucideIcons.pill, size: 36, color: AppColors.textHint),
+          Icon(LucideIcons.pill, size: 36, color: ContrastPalette.of(context).textHint),
           const SizedBox(height: 14),
           Text(
             m.member_meds_empty(name),
             textAlign: TextAlign.center,
-            style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+            style: Typo.body(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 8),
-          Text(m.member_meds_empty_h(s.gender, name), textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+          Text(
+            m.member_meds_empty_h(s.gender, name),
+            textAlign: TextAlign.center,
+            style: Typo.metaOf(context, ar: s.rtl),
+          ),
           const SizedBox(height: 16),
           PButton(m.med_add_title, icon: LucideIcons.plus, accent: s.accent, ar: s.rtl, onTap: onAdd),
         ],
@@ -818,7 +831,10 @@ class _SheetButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: primary ? accent : AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.md),
-          border: Border.all(color: primary ? accent : AppColors.borderStrong, width: 1.5),
+          border: Border.all(
+            color: primary ? accent : ContrastPalette.of(context).borderStrong,
+            width: ContrastPalette.of(context).outline(1.5),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -861,7 +877,7 @@ class _DoseActionSheet extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: Text(
               '${s.strings.meds.med_scheduled} · ${_hhmm(dose.scheduledAt)}',
-              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
             ),
           ),
           const SizedBox(height: 16),
@@ -965,15 +981,16 @@ class _AddMedSheetState extends ConsumerState<_AddMedSheet> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: Icon(LucideIcons.info, size: 16, color: AppColors.textTertiary),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(LucideIcons.info, size: 16, color: ContrastPalette.of(context).textTertiary),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     m.med_self_note,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.45),
+                    style:
+                        Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.45),
                   ),
                 ),
               ],

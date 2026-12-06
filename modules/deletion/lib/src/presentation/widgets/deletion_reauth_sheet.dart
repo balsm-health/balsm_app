@@ -127,7 +127,7 @@ class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
               const SizedBox(height: 8),
               Text(
                 password || others ? m.reauthBody : m.reauthUnavailable,
-                style: Typo.body(ar: ar).copyWith(color: AppColors.textSecondary),
+                style: Typo.body(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary),
               ),
               if (password) ...[
                 const SizedBox(height: 16),
@@ -151,7 +151,7 @@ class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
                         child: Icon(
                           show ? LucideIcons.eyeOff : LucideIcons.eye,
                           size: 18,
-                          color: AppColors.textTertiary,
+                          color: ContrastPalette.of(context).textTertiary,
                         ),
                       ),
                     ),
@@ -224,7 +224,7 @@ class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
         // The address is Latin inside Arabic text: isolate it so the bidi
         // algorithm cannot reorder it.
         sentTo == null ? m.reauthCodeSent : m.reauthCodeSentTo('\u2066$sentTo\u2069'),
-        style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary),
+        style: Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary),
       ),
       const SizedBox(height: 12),
       AuthInput(

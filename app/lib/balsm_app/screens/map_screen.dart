@@ -382,7 +382,7 @@ class _SearchField extends StatelessWidget {
           filled: true,
           fillColor: AppColors.white,
           hintText: s.strings.care.map_search_ph,
-          prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
+          prefixIcon: Icon(LucideIcons.search, size: 18, color: ContrastPalette.of(context).textHint),
           suffixIcon: value.text.isEmpty
               ? null
               : Semantics(
@@ -401,7 +401,7 @@ class _SearchField extends StatelessWidget {
                           height: 20,
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(color: AppColors.ink200, shape: BoxShape.circle),
-                          child: const Icon(LucideIcons.x, size: 11, color: AppColors.textSecondary),
+                          child: Icon(LucideIcons.x, size: 11, color: ContrastPalette.of(context).textSecondary),
                         ),
                       ),
                     ),
@@ -410,11 +410,12 @@ class _SearchField extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+            borderSide:
+                BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: BorderSide(color: s.accent.main, width: 1.5),
+            borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
           ),
         ),
       ),
@@ -438,12 +439,12 @@ class _StaleNotice extends StatelessWidget {
         decoration: BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.lg)),
         child: Row(
           children: [
-            const Icon(LucideIcons.database, size: 16, color: AppColors.textTertiary),
+            Icon(LucideIcons.database, size: 16, color: ContrastPalette.of(context).textTertiary),
             const SizedBox(width: 10),
             Flexible(
               child: Text(
                 s.strings.common.offline_stale_places,
-                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
               ),
             ),
           ],
@@ -502,7 +503,11 @@ class _MapBody extends StatelessWidget {
             ),
             child: Text(
               s.strings.care.map_found_count(pinCount),
-              style: Typo.num(size: FontSizes.meta, weight: FontWeight.w700, color: AppColors.textSecondary),
+              style: Typo.num(
+                size: FontSizes.meta,
+                weight: FontWeight.w700,
+                color: ContrastPalette.of(context).textSecondary,
+              ),
             ),
           ),
         ),
@@ -532,7 +537,7 @@ class _MapBody extends StatelessWidget {
               icon: LucideIcons.download,
               semanticLabel: s.strings.common.a11y_download,
               bg: AppColors.white,
-              fg: AppColors.textSecondary,
+              fg: ContrastPalette.of(context).textSecondary,
               onTap: () => showMapPacksSheet(context),
             ),
           ),
@@ -630,7 +635,10 @@ class _CareListRow extends StatelessWidget {
           decoration: BoxDecoration(
             color: active ? e.type.bg : AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: active ? e.type.color : AppColors.border, width: 1.5),
+            border: Border.all(
+              color: active ? e.type.color : ContrastPalette.of(context).border,
+              width: ContrastPalette.of(context).outline(1.5),
+            ),
             boxShadow: AppShadows.sm,
           ),
           child: Row(
@@ -649,7 +657,7 @@ class _CareListRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       pick(e.addr, ar: s.rtl),
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                     ),
                     const SizedBox(height: 8),
                     // Directory data has real gaps: no source supplies opening
@@ -895,11 +903,16 @@ class _EmptyOverlay extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(zoomedOut ? LucideIcons.zoomIn : LucideIcons.mapPinOff, size: 40, color: AppColors.textHint),
+            Icon(
+              zoomedOut ? LucideIcons.zoomIn : LucideIcons.mapPinOff,
+              size: 40,
+              color: ContrastPalette.of(context).textHint,
+            ),
             const SizedBox(height: 12),
             Text(
               zoomedOut ? s.strings.care.map_zoomed_out : s.strings.care.map_no_results,
-              style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+              style: Typo.body(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
             ),
             const SizedBox(height: 6),
             SizedBox(
@@ -907,7 +920,7 @@ class _EmptyOverlay extends ConsumerWidget {
               child: Text(
                 zoomedOut ? s.strings.care.map_zoomed_out_h : s.strings.care.map_no_res_h,
                 textAlign: TextAlign.center,
-                style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                style: Typo.meta(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
             ),
             // Clearing filters cannot fix being zoomed out, so do not offer it there.
@@ -1305,7 +1318,7 @@ class _TypeDropdown extends StatelessWidget {
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            side: const BorderSide(color: AppColors.border),
+            side: ContrastPalette.of(context).side,
           ),
         ),
       ),
@@ -1330,7 +1343,10 @@ class _TypeDropdown extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1348,7 +1364,7 @@ class _TypeDropdown extends StatelessWidget {
                       turns: controller.isOpen ? 0.5 : 0,
                       duration: Motion.base,
                       curve: Motion.easeOut,
-                      child: const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+                      child: Icon(LucideIcons.chevronDown, size: 15, color: ContrastPalette.of(context).textTertiary),
                     ),
                   ],
                 ),
@@ -1404,7 +1420,12 @@ class _TypeDropdown extends StatelessWidget {
               decoration: BoxDecoration(
                 color: checked ? s.accent.main : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppRadii.checkbox),
-                border: checked ? null : Border.all(color: AppColors.borderStrong, width: 1.5),
+                border: checked
+                    ? null
+                    : Border.all(
+                        color: ContrastPalette.of(context).borderStrong,
+                        width: ContrastPalette.of(context).outline(1.5),
+                      ),
               ),
               child: checked ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
             ),
@@ -1460,12 +1481,12 @@ class _SearchAreaButton extends ConsumerWidget {
                       color: AppColors.white,
                       borderRadius: BorderRadius.circular(AppRadii.pill),
                       boxShadow: AppShadows.sm,
-                      border: Border.all(color: AppColors.border),
+                      border: ContrastPalette.of(context).boxBorder,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(LucideIcons.search, size: 15, color: s.accent.main),
+                        Icon(LucideIcons.search, size: 15, color: ContrastPalette.of(context).accent(s.accent).main),
                         const SizedBox(width: 7),
                         Text(
                           s.strings.care.map_search_area,
@@ -1494,18 +1515,19 @@ class _EmptyList extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
             child: Column(
               children: [
-                const Icon(LucideIcons.mapPinOff, size: 32, color: AppColors.textHint),
+                Icon(LucideIcons.mapPinOff, size: 32, color: ContrastPalette.of(context).textHint),
                 const SizedBox(height: 12),
                 Text(
                   s.strings.care.map_no_results,
                   textAlign: TextAlign.center,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   s.strings.care.map_no_res_h,
                   textAlign: TextAlign.center,
-                  style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                  style: Typo.meta(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                 ),
               ],
             ),
@@ -1581,14 +1603,14 @@ class _MetaBit extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: star ? AppColors.sun500 : AppColors.textHint),
+          Icon(icon, size: 11, color: star ? AppColors.sun500 : ContrastPalette.of(context).textHint),
           const SizedBox(width: 4),
           Text(
             text,
             style: Typo.num(
               size: FontSizes.meta,
               weight: star ? FontWeight.w700 : FontWeight.w400,
-              color: star ? AppColors.textSecondary : AppColors.textTertiary,
+              color: star ? ContrastPalette.of(context).textSecondary : ContrastPalette.of(context).textTertiary,
             ),
           ),
         ],
@@ -1607,13 +1629,15 @@ class _DetailRow extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 9),
         child: Row(
           children: [
-            Icon(icon, size: 16, color: star ? AppColors.sun500 : AppColors.textHint),
+            Icon(icon, size: 16, color: star ? AppColors.sun500 : ContrastPalette.of(context).textHint),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 text,
-                style: Typo.bodySm(ar: s.rtl)
-                    .copyWith(color: AppColors.textSecondary, fontWeight: star ? FontWeight.w600 : FontWeight.w400),
+                style: Typo.bodySm(ar: s.rtl).copyWith(
+                  color: ContrastPalette.of(context).textSecondary,
+                  fontWeight: star ? FontWeight.w600 : FontWeight.w400,
+                ),
               ),
             ),
           ],

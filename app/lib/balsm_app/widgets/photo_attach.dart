@@ -472,7 +472,7 @@ class _SourceRow extends StatelessWidget {
                         ),
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Text(sub, style: Typo.meta(ar: s.rtl)),
+                          child: Text(sub, style: Typo.metaOf(context, ar: s.rtl)),
                         ),
                       ],
                     ),
@@ -589,7 +589,7 @@ class UploadDropzone extends StatelessWidget {
             Icon(LucideIcons.uploadCloud, size: 28, color: palette.textTertiary),
             if (help case final help?) ...[
               const SizedBox(height: 12),
-              Text(help, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+              Text(help, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: s.rtl)),
             ],
             const SizedBox(height: 12),
             // Wrap, not Row: three labels at the largest text scale — and in
@@ -785,7 +785,7 @@ class _FileChip extends StatelessWidget {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+              style: Typo.bodySmOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
             ),
           ),
           IconButton(

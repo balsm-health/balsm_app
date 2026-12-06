@@ -653,7 +653,7 @@ class _SymptomLine extends StatelessWidget {
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
               ),
-              const Icon(LucideIcons.pencil, size: 15, color: AppColors.textHint),
+              Icon(LucideIcons.pencil, size: 15, color: ContrastPalette.of(context).textHint),
             ],
           ),
         ),
@@ -734,7 +734,11 @@ class _ValueText extends StatelessWidget {
             if (row.unit.isNotEmpty)
               TextSpan(
                 text: ' ${row.unit}',
-                style: Typo.num(size: FontSizes.meta, weight: FontWeight.w500, color: AppColors.textHint),
+                style: Typo.num(
+                  size: FontSizes.meta,
+                  weight: FontWeight.w500,
+                  color: ContrastPalette.of(context).textHint,
+                ),
               ),
           ],
         ),
@@ -756,11 +760,11 @@ class _TimeMeta extends StatelessWidget {
       TextSpan(
         children: [
           if (prefix.isNotEmpty) TextSpan(text: prefix),
-          const WidgetSpan(
+          WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: Padding(
-              padding: EdgeInsetsDirectional.only(end: 5),
-              child: Icon(LucideIcons.clock, size: 12, color: AppColors.textTertiary),
+              padding: const EdgeInsetsDirectional.only(end: 5),
+              child: Icon(LucideIcons.clock, size: 12, color: ContrastPalette.of(context).textTertiary),
             ),
           ),
           TextSpan(text: time),
@@ -768,7 +772,7 @@ class _TimeMeta extends StatelessWidget {
       ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Typo.meta(ar: s.rtl),
+      style: Typo.metaOf(context, ar: s.rtl),
     );
   }
 }
@@ -784,12 +788,12 @@ class _EmptyDay extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
       child: Column(
         children: [
-          const Icon(LucideIcons.calendarX, size: 28, color: AppColors.textHint),
+          Icon(LucideIcons.calendarX, size: 28, color: ContrastPalette.of(context).textHint),
           const SizedBox(height: 8),
           Text(
             text,
             textAlign: TextAlign.center,
-            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5),
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
           ),
         ],
       ),
