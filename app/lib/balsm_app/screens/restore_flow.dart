@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show SocketException;
 
-import 'package:account/account.dart' show formatBackupBytes;
+import 'package:account/account.dart'
+    show BackupNote, BackupSheetFrame, accountMessagesOf, accountStrings, backupDigits, formatBackupBytes;
 import 'package:auth/auth.dart' show OfflineAccountService, UserSignedOut, offlineAccountServiceProvider;
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,7 @@ import '../auth/device_account_remover.dart' show kDeviceAccountFlowKeys, kDevic
 import '../auth/go_online_controller.dart' show GoOnlineController;
 import '../backup/app_backup_prefs.dart';
 import '../prefs.dart';
+import '../widgets/backup_step.dart';
 
 // ── What the welcome screen and Settings offer ─────────────────────────────
 
@@ -35,6 +37,10 @@ enum RestoreOffer {
 /// How long the welcome screen waits for the cloud to answer before it hides
 /// the restore entry.
 const _discoverTimeout = Duration(seconds: 8);
+
+/// Wrong passwords after which the unlock screen gives way to the
+/// "That password doesn't open this backup" screen (`BK_ERRORS.wrongpw`).
+const _kWrongPasswordScreen = 5;
 
 /// Which restore entry to show. A restored account still to set up, or a
 /// restore cut short, is "Finish restore". Otherwise, with the backup flag on
@@ -261,8 +267,19 @@ class _Choose extends _RestoreView {
 }
 
 class _Password extends _RestoreView {
-  const _Password({required this.wrong});
+  const _Password({required this.wrong, this.tries = 0});
   final bool wrong;
+
+  /// Wrong passwords so far; from the second the screen adds a hint.
+  final int tries;
+}
+
+/// The password did not open the backup [tries] times (BkRestoreError
+/// `wrongpw`), or the user said they forgot it ([tries] 0). Keep trying or
+/// start fresh; the backup is never touched.
+class _WrongPassword extends _RestoreView {
+  const _WrongPassword({required this.tries});
+  final int tries;
 }
 
 class _Unrecoverable extends _RestoreView {
@@ -289,7 +306,19 @@ class _Blocked extends _RestoreView {
 }
 
 class _Failed extends _RestoreView {
-  const _Failed();
+  const _Failed({this.searching = false});
+
+  /// The cloud could not be searched (offline, or the account picker was
+  /// cancelled): not "no backup", which is only said after a real look.
+  final bool searching;
+}
+
+/// The restored data is in place and belongs to the account on this phone:
+/// what came back, then Continue. [at] is when the backup was made, when
+/// known.
+class _Done extends _RestoreView {
+  const _Done(this.at);
+  final DateTime? at;
 }
 
 class _Progress extends _RestoreView {
@@ -364,6 +393,9 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// The backupId of a restore cut short: picked without asking, and not
   /// confirmed again (the phone already holds its database).
   String? _finishing;
+
+  /// Wrong passwords typed for the chosen backup.
+  int _wrongTries = 0;
   bool _disposed = false;
 
   void _show(_RestoreView v) {
@@ -401,7 +433,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       found = await _engine!.discover();
     } on Object {
       // Offline, or the Google account picker was cancelled: not "no backup".
-      return _show(const _Failed());
+      return _show(const _Failed(searching: true));
     }
     final finishing = found.where((c) => c.backupId == _finishing).toList();
     final candidates = finishing.isNotEmpty ? finishing : found;
@@ -411,6 +443,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   }
 
   Future<void> choose(BackupCandidate c) async {
+    if (_candidate?.backupId != c.backupId) _wrongTries = 0;
     _candidate = c;
     _show(const _Loading());
     await _resolve(null);
@@ -422,6 +455,18 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     await _resolve(password);
   }
 
+  /// "Forgot the password?": what that means, and the ways on.
+  void forgotPassword() => _show(const _WrongPassword(tries: 0));
+
+  /// Back to the password from the wrong-password screen.
+  void askPasswordAgain() => _show(_Password(wrong: false, tries: _wrongTries));
+
+  /// The restored data is in place: says so, then [done] leaves.
+  void _finished() => _show(_Done(_candidate?.header.createdAt));
+
+  /// Continue on the done screen.
+  void done() => exit(const RestoreExitDone());
+
   Future<void> _resolve(String? password) async {
     final engine = _engine;
     final c = _candidate;
@@ -430,13 +475,18 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     try {
       resolution = await engine.resolveKey(c, password: password);
     } on RestoreWrongPasswordException {
-      return _show(const _Password(wrong: true));
+      _wrongTries++;
+      return _show(
+        _wrongTries >= _kWrongPasswordScreen
+            ? _WrongPassword(tries: _wrongTries)
+            : _Password(wrong: true, tries: _wrongTries),
+      );
     } on Object {
       return _show(const _Failed());
     }
     switch (resolution) {
       case PasswordNeeded():
-        _show(const _Password(wrong: false));
+        _show(_Password(wrong: false, tries: _wrongTries));
       case Unrecoverable():
         _show(const _Unrecoverable());
       case KeyResolved(:final keys):
@@ -536,11 +586,11 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   Future<void> _accounts(List<ManifestAccount> accounts) async {
     _restoredAccounts = accounts;
     final account = accounts.firstOrNull;
-    if (account == null) return exit(const RestoreExitDone());
+    if (account == null) return _finished();
     final current = _current;
     if (current != null && accounts.any((a) => a.id == current)) {
       await _record.clear();
-      return exit(const RestoreExitDone());
+      return _finished();
     }
     await _record.write(account);
     if (current != null) return _show(_KeepOrDiscard(account, intoCurrent: true));
@@ -566,7 +616,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     } on Object {
       return _show(const _Failed());
     }
-    exit(const RestoreExitDone());
+    _finished();
   }
 
   Future<void> discard(ManifestAccount account) async {
@@ -708,7 +758,9 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
         _email.text = view.account.email ?? '';
       }
     });
-    unawaited(_c.start());
+    // The backup cards' dates are the account module's formatting, in the
+    // app's language (Arabic is a deferred library).
+    unawaited(accountStrings.loadFor(Locale(AppScope.of(context).lang.value)).whenComplete(_c.start));
   }
 
   @override
@@ -758,317 +810,663 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
       builder: (context, view, _) => PopScope(
         // Never leave once a backup is chosen until the restore has ended
         // (key, checks, swap), nor while restored data is being moved.
-        // Searching can be left.
-        canPop: view is! _Progress && !(view is _Loading && view.target == null),
-        child: Scaffold(
-          backgroundColor: AppColors.cream50,
-          body: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (view is! _Progress) BalsmAppBar(title: s.strings.restore.title),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 24),
-                    child: _body(context, s, view),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        // Searching can be left. Back while restoring asks "Stop restoring?",
+        // which never discards; Back on the done screen is Continue.
+        canPop: view is! _Progress && view is! _Done && !(view is _Loading && view.target == null),
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (view is _Progress) unawaited(_askStop(s));
+          if (view is _Done) _c.done();
+        },
+        child: _ViewPage(
+          s: s,
+          view: view,
+          c: _c,
+          password: _password,
+          email: _email,
+          lockPassword: _lockPassword,
+          lockConfirm: _lockConfirm,
+          onStop: () => unawaited(_askStop(s)),
+          onFresh: () => _exit(const RestoreExitFresh()),
         ),
       ),
     );
   }
 
-  Widget _body(BuildContext context, PatientAppState s, _RestoreView view) {
+  /// "Stop restoring?" (`BkRestoreProgress`'s dialog). The restore cannot be
+  /// cut off halfway (the data is being put in place), so it explains and
+  /// keeps going; nothing is ever discarded from here.
+  Future<void> _askStop(PatientAppState s) async {
     final r = s.strings.restore;
-    String targetName(BackupTarget t) =>
-        t == BackupTarget.icloud ? s.strings.storage.store_icloud : s.strings.storage.store_gdrive;
-    final ios = defaultTargetPlatform == TargetPlatform.iOS;
-    Widget driveButton() => _Secondary(s, r.from_drive, () => unawaited(_c.search(BackupTarget.drive)));
-    Widget tryAgain() => _Primary(s, r.try_again, () => unawaited(_c.retry()));
-    return switch (view) {
-      _Loading(:final target) => _Message(
-          s,
-          icon: LucideIcons.cloudDownload,
-          title: target == null ? r.title : r.searching(targetName(target)),
-          busy: true,
-        ),
-      _NoBackup(:final target) => _Message(
-          s,
-          icon: LucideIcons.cloudOff,
-          title: r.none(targetName(target)),
-          actions: [
-            if (ios && target == BackupTarget.icloud) driveButton(),
-            if (!ios) _Primary(s, r.try_again, () => unawaited(_c.search(target))),
-            _Secondary(s, r.start_fresh, () => _exit(const RestoreExitFresh())),
-          ],
-        ),
-      _Choose(:final candidates) => _Message(
-          s,
-          icon: LucideIcons.history,
-          title: r.choose,
-          actions: [
-            for (final c in candidates)
-              _Secondary(
-                s,
-                r.candidate(
-                  c.header.deviceModel,
-                  MaterialLocalizations.of(context).formatFullDate(c.header.createdAt.toLocal()),
-                ),
-                () => unawaited(_c.choose(c)),
-              ),
-          ],
-        ),
-      _Password(:final wrong) => _Message(
-          s,
-          icon: LucideIcons.lock,
-          title: r.pw_title,
-          body: r.pw_body,
-          error: wrong ? r.pw_wrong : null,
-          fields: [_Field(label: r.pw_label, controller: _password, obscure: true)],
-          actions: [_Primary(s, r.go_on, () => unawaited(_c.submitPassword(_password.text)))],
-        ),
-      _Unrecoverable() => _Message(
-          s,
-          icon: LucideIcons.lockKeyhole,
-          title: r.unrecoverable_title,
-          body: r.unrecoverable_body,
-          actions: [
-            if (ios && _c._target == BackupTarget.icloud) driveButton(),
-            _Primary(s, r.start_fresh, () => _exit(const RestoreExitFresh())),
-          ],
-        ),
-      _Newer() => _Message(
-          s,
-          icon: LucideIcons.download,
-          title: r.newer_title,
-          body: r.newer_body,
-          actions: [_Secondary(s, s.strings.common.cancel, () => _exit(const RestoreExitFresh()))],
-        ),
-      _Space(:final neededBytes) => _Message(
-          s,
-          icon: LucideIcons.hardDrive,
-          title: r.space(formatBackupBytes(neededBytes)),
-          actions: [tryAgain()],
-        ),
-      _Busy() => _Message(s, icon: LucideIcons.refreshCw, title: r.busy, actions: [tryAgain()]),
-      _Blocked() => _Message(s, icon: LucideIcons.lifeBuoy, title: r.blocked_title, body: r.blocked_body),
-      _Failed() => _Message(s, icon: LucideIcons.cloudOff, title: r.failed, actions: [tryAgain()]),
-      _Progress(:final stage, :final fraction) => _ProgressView(
-          s,
-          label: switch (stage) {
-            'database' => r.stage_database,
-            'files' => r.stage_files,
-            _ => r.stage_manifest,
-          },
-          fraction: fraction,
-        ),
-      _SignIn(:final account) => _Message(
-          s,
-          icon: LucideIcons.userCheck,
-          title: r.signin_title,
-          body: r.signin_body(account.email ?? account.displayName),
-          actions: [
-            _Primary(s, r.signin, () => _c.signIn(account)),
-            _Secondary(s, r.cant_signin, () => _c.cantSignIn(account)),
-          ],
-        ),
-      _KeepOrDiscard(:final account, :final intoCurrent) => _Message(
-          s,
-          icon: LucideIcons.archive,
-          title: intoCurrent ? r.other_title : r.keep_title,
-          body: intoCurrent ? r.other_body(account.email ?? account.displayName) : r.keep_body,
-          actions: [
-            _Primary(
-              s,
-              intoCurrent ? r.other_keep : r.keep_device,
-              () => intoCurrent ? unawaited(_c.keepInCurrent(account)) : _c.keepOnDevice(account),
-            ),
-            _Danger(s, r.discard, () => unawaited(_c.discard(account))),
-          ],
-        ),
-      _Lock(:final account, :final error) => _lockView(s, account, error),
-    };
-  }
-
-  Widget _lockView(PatientAppState s, ManifestAccount account, _LockError? error) {
-    final r = s.strings.restore;
-    return _Message(
-      s,
-      icon: LucideIcons.smartphone,
-      title: r.lock_title,
-      body: r.lock_body,
-      error: switch (error) {
-        null => null,
-        _LockError.short => r.pw_short('${OfflineAccountService.minPasswordLength}'),
-        _LockError.mismatch => r.pw_mismatch,
-        _LockError.failed => r.lock_failed,
-      },
-      fields: [
-        _Field(label: r.email_label, controller: _email, keyboard: TextInputType.emailAddress),
-        _Field(label: r.pw_new, controller: _lockPassword, obscure: true),
-        _Field(label: r.pw_confirm, controller: _lockConfirm, obscure: true),
-      ],
-      actions: [
-        _Primary(
-          s,
-          r.go_on,
-          () => unawaited(
-            _c.lock(account, email: _email.text.trim(), password: _lockPassword.text, confirm: _lockConfirm.text),
+    await showAppSheet<void>(
+      context,
+      name: 'restore/stop',
+      textDirection: s.dir,
+      builder: (ctx) => BackupSheetFrame(
+        title: r.stop_title,
+        closeLabel: s.strings.common.a11y_close,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: 12),
+            child: Text(r.stop_body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary)),
           ),
-        ),
-      ],
+          BackupNote(body: r.stop_note),
+          const SizedBox(height: 16),
+          BackupStepButton(s: s, id: 'restore.stopKeep', label: r.stop_keep, onTap: () => Navigator.pop(ctx)),
+        ],
+      ),
     );
   }
 }
 
-// ── Pieces ──────────────────────────────────────────────────────────────────
-
-class _Message extends StatelessWidget {
-  const _Message(
-    this.s, {
-    required this.icon,
-    required this.title,
-    this.body,
-    this.error,
-    this.busy = false,
-    this.fields = const [],
-    this.actions = const [],
+/// One screen of the flow, in the design's step layout (`backup.jsx`
+/// BkRestoreSearch / Offer / Unlock / Progress / Done / BkRestoreError).
+class _ViewPage extends StatelessWidget {
+  const _ViewPage({
+    required this.s,
+    required this.view,
+    required this.c,
+    required this.password,
+    required this.email,
+    required this.lockPassword,
+    required this.lockConfirm,
+    required this.onStop,
+    required this.onFresh,
   });
 
   final PatientAppState s;
-  final IconData icon;
-  final String title;
-  final String? body;
-  final String? error;
-  final bool busy;
-  final List<Widget> fields;
-  final List<Widget> actions;
+  final _RestoreView view;
+  final _RestoreFlowController c;
+  final TextEditingController password;
+  final TextEditingController email;
+  final TextEditingController lockPassword;
+  final TextEditingController lockConfirm;
+  final VoidCallback onStop;
+  final VoidCallback onFresh;
 
   @override
   Widget build(BuildContext context) {
-    final ar = s.rtl;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Icon(icon, size: 36, color: s.accent.main),
-        const SizedBox(height: 16),
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700),
-          ),
-        ),
-        if (body != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            body!,
-            textAlign: TextAlign.center,
-            style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textTertiary, height: 1.5),
-          ),
-        ],
-        if (busy) ...[
-          const SizedBox(height: 24),
-          const Center(child: CircularProgressIndicator()),
-        ],
-        if (fields.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          for (final f in fields) Padding(padding: const EdgeInsetsDirectional.only(bottom: 12), child: f),
-        ],
-        if (error != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: 8),
-            child: Text(
-              error!,
-              textAlign: TextAlign.center,
-              style: Typo.bodySm(ar: ar).copyWith(color: AppColors.danger),
+    final r = s.strings.restore;
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    final target = c._target;
+    void back() => Navigator.maybePop(context);
+    Widget button(
+      String id,
+      String label,
+      VoidCallback onTap, {
+      BtnVariant variant = BtnVariant.primary,
+      IconData? icon,
+    }) =>
+        BackupStepButton(s: s, id: id, label: label, onTap: onTap, variant: variant, icon: icon);
+    final tryAgain = button('restore.tryAgain', r.try_again, () => unawaited(c.retry()));
+    return switch (view) {
+      _Loading(target: final searching) => BackupStep(
+          s: s,
+          onBack: searching == null ? null : back,
+          children: [
+            _Searching(
+              s: s,
+              title: searching == null ? r.title : r.search_title,
+              body: searching == null ? null : r.search_in(backupCloudName(s, searching)),
             ),
-          ),
-        if (actions.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          for (final a in actions) Padding(padding: const EdgeInsetsDirectional.only(bottom: 10), child: a),
-        ],
-      ],
-    );
+          ],
+        ),
+      _NoBackup(:final target) => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.searchX,
+          tone: BackupHeroTone.neutral,
+          title: r.none_title,
+          body: r.none_body(backupCloudName(s, target)),
+          note: r.none_note,
+          actions: [
+            if (ios && target == BackupTarget.icloud)
+              button('restore.fromDrive', r.from_drive, () => unawaited(c.search(BackupTarget.drive)))
+            else
+              button('restore.searchAgain', r.search_other, () => unawaited(c.search(target))),
+            button('restore.startFresh', r.start_fresh, onFresh, variant: BtnVariant.ghost),
+          ],
+        ),
+      _Choose(:final candidates) => BackupStep(
+          s: s,
+          onBack: back,
+          foot: [button('restore.startFresh', r.offer_fresh, onFresh, variant: BtnVariant.ghost)],
+          children: [
+            const BackupHero(icon: LucideIcons.sparkles, tone: BackupHeroTone.mint),
+            BackupStepHeading(s: s, title: r.offer_title, body: r.choose),
+            ...candidates.indexed.map(
+              (e) => Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 10),
+                child: BackupFoundCard(
+                  s: s,
+                  target: target,
+                  header: e.$2.header,
+                  id: 'restore.candidate.${e.$1}',
+                  onTap: () => unawaited(c.choose(e.$2)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            BackupNote(body: r.offer_note),
+          ],
+        ),
+      _Password(:final wrong, :final tries) => _UnlockPage(
+          s: s,
+          target: target,
+          header: c._candidate?.header,
+          password: password,
+          wrong: wrong,
+          hint: tries > 1,
+          onBack: back,
+          onUnlock: () => unawaited(c.submitPassword(password.text)),
+          onForgot: c.forgotPassword,
+        ),
+      _WrongPassword(:final tries) => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.keyRound,
+          tone: BackupHeroTone.warn,
+          title: r.wrongpw_title,
+          body: tries > 0 ? r.wrongpw_body(_digits(s, '$tries')) : r.wrongpw_forgot_body,
+          actions: [
+            button('restore.tryAgain', r.try_again, c.askPasswordAgain),
+            button('restore.startFresh', r.start_fresh, onFresh, variant: BtnVariant.ghost),
+          ],
+        ),
+      _Unrecoverable() => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.lockKeyhole,
+          tone: BackupHeroTone.danger,
+          title: r.unrecoverable_title,
+          body: r.unrecoverable_body,
+          actions: [
+            if (ios && target == BackupTarget.icloud)
+              button('restore.fromDrive', r.from_drive, () => unawaited(c.search(BackupTarget.drive))),
+            button('restore.startFresh', r.start_fresh, onFresh),
+          ],
+        ),
+      _Newer() => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.download,
+          tone: BackupHeroTone.violet,
+          title: r.newer_title,
+          body: r.newer_body,
+          actions: [button('restore.later', r.later, onFresh, variant: BtnVariant.secondary)],
+        ),
+      _Space(:final neededBytes) => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.smartphone,
+          tone: BackupHeroTone.warn,
+          title: r.space_title,
+          body: r.space(formatBackupBytes(neededBytes, m: accountMessagesOf(s.lang.value))),
+          actions: [tryAgain, button('restore.later', r.later, onFresh, variant: BtnVariant.ghost)],
+        ),
+      _Busy() => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.refreshCw,
+          tone: BackupHeroTone.neutral,
+          title: r.busy,
+          actions: [tryAgain],
+        ),
+      _Blocked() => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.lifeBuoy,
+          tone: BackupHeroTone.danger,
+          title: r.blocked_title,
+          body: r.blocked_body,
+        ),
+      _Failed(searching: true) => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.wifiOff,
+          tone: BackupHeroTone.neutral,
+          title: r.nosearch_title,
+          body: r.nosearch_body,
+          note: r.nosearch_note,
+          actions: [tryAgain, button('restore.startFresh', r.fresh_anyway, onFresh, variant: BtnVariant.ghost)],
+        ),
+      _Failed() => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.cloudOff,
+          tone: BackupHeroTone.neutral,
+          title: r.failed,
+          actions: [tryAgain],
+        ),
+      _Progress(:final stage, :final fraction) => _ProgressPage(s: s, stage: stage, fraction: fraction, onStop: onStop),
+      _Done(:final at) => BackupStep(
+          s: s,
+          foot: [button('restore.done', s.strings.common.continue_, c.done)],
+          children: [
+            const BackupHero(icon: LucideIcons.circleCheck, tone: BackupHeroTone.mint),
+            BackupStepHeading(s: s, title: r.done_title, body: at == null ? null : r.done_body(backupWhen(s, at))),
+          ],
+        ),
+      _SignIn(:final account) => BackupStep(
+          s: s,
+          foot: [
+            button('restore.signIn', r.signin, () => c.signIn(account)),
+            button('restore.cantSignIn', r.cant_signin, () => c.cantSignIn(account), variant: BtnVariant.ghost),
+          ],
+          children: [
+            const BackupHero(icon: LucideIcons.userCheck, tone: BackupHeroTone.aqua),
+            BackupStepHeading(s: s, title: r.signin_title, body: r.signin_body(account.email ?? account.displayName)),
+            BackupNote(body: r.signin_note),
+          ],
+        ),
+      _KeepOrDiscard(:final account, :final intoCurrent) => BackupStep(
+          s: s,
+          foot: [
+            button(
+              'restore.keep',
+              intoCurrent ? r.other_keep : r.keep_device,
+              () => intoCurrent ? unawaited(c.keepInCurrent(account)) : c.keepOnDevice(account),
+            ),
+            BackupStepButton(
+              s: s,
+              id: 'restore.discard',
+              label: r.discard,
+              variant: BtnVariant.ghost,
+              color: AppColors.danger,
+              onTap: () => unawaited(c.discard(account)),
+            ),
+          ],
+          children: [
+            const BackupHero(icon: LucideIcons.archive),
+            BackupStepHeading(
+              s: s,
+              title: intoCurrent ? r.other_title : r.keep_title,
+              body: intoCurrent ? r.other_body(account.email ?? account.displayName) : r.keep_body,
+            ),
+          ],
+        ),
+      _Lock(:final account, :final error) => BackupStep(
+          s: s,
+          foot: [
+            button(
+              'restore.lock',
+              r.go_on,
+              () => unawaited(
+                c.lock(account, email: email.text.trim(), password: lockPassword.text, confirm: lockConfirm.text),
+              ),
+            ),
+          ],
+          children: [
+            const BackupHero(icon: LucideIcons.smartphone),
+            BackupStepHeading(s: s, title: r.lock_title, body: r.lock_body),
+            _Field(
+              id: 'restore.lockEmail',
+              label: r.email_label,
+              controller: email,
+              keyboard: TextInputType.emailAddress,
+            ),
+            _Field(id: 'restore.lockPassword', label: r.pw_new, controller: lockPassword, obscure: true),
+            _Field(id: 'restore.lockConfirm', label: r.pw_confirm, controller: lockConfirm, obscure: true),
+            if (error != null)
+              _ErrorLine(
+                s: s,
+                text: switch (error) {
+                  _LockError.short => r.pw_short(_digits(s, '${OfflineAccountService.minPasswordLength}')),
+                  _LockError.mismatch => r.pw_mismatch,
+                  _LockError.failed => r.lock_failed,
+                },
+              ),
+          ],
+        ),
+    };
   }
 }
 
-class _ProgressView extends StatelessWidget {
-  const _ProgressView(this.s, {required this.label, required this.fraction});
+/// [text]'s digits in the app's script (Arabic-Indic in Arabic).
+String _digits(PatientAppState s, String text) => backupDigits(accountMessagesOf(s.lang.value), text);
+
+/// `BkRestoreSearch`: a spinner, what is being looked for and where.
+class _Searching extends StatelessWidget {
+  const _Searching({required this.s, required this.title, this.body});
   final PatientAppState s;
-  final String label;
-  final double fraction;
+  final String title;
+  final String? body;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.only(top: 80),
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 420),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(LucideIcons.cloudDownload, size: 36, color: s.accent.main),
-            const SizedBox(height: 16),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+            const SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 3)),
+            const SizedBox(height: 14),
+            Semantics(
+              header: true,
+              liveRegion: true,
+              child: Text(title, textAlign: TextAlign.center, style: Typo.title(ar: s.rtl)),
             ),
-            const SizedBox(height: 20),
-            LinearProgressIndicator(value: fraction.clamp(0, 1), semanticsLabel: label),
+            if (body case final body?)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 14),
+                child: Text(body, textAlign: TextAlign.center, style: Typo.body(ar: s.rtl)),
+              ),
           ],
         ),
       );
 }
 
+/// `BkRestoreError`: a toned icon, what happened, a note, and the ways on.
+class _ErrorPage extends StatelessWidget {
+  const _ErrorPage({
+    required this.s,
+    required this.onBack,
+    required this.icon,
+    required this.tone,
+    required this.title,
+    this.body,
+    this.note,
+    this.actions = const [],
+  });
+
+  final PatientAppState s;
+  final VoidCallback onBack;
+  final IconData icon;
+  final BackupHeroTone tone;
+  final String title;
+  final String? body;
+  final String? note;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => BackupStep(
+        s: s,
+        onBack: onBack,
+        foot: actions,
+        children: [
+          BackupHero(icon: icon, tone: tone),
+          BackupStepHeading(s: s, title: title, body: body),
+          if (note case final note?) BackupNote(body: note),
+        ],
+      );
+}
+
+/// `BkRestoreUnlock`: the backup, its password field (`restore.password`),
+/// what went wrong, a hint after two tries, and "Forgot the password?".
+class _UnlockPage extends StatelessWidget {
+  const _UnlockPage({
+    required this.s,
+    required this.target,
+    required this.header,
+    required this.password,
+    required this.wrong,
+    required this.hint,
+    required this.onBack,
+    required this.onUnlock,
+    required this.onForgot,
+  });
+
+  final PatientAppState s;
+  final BackupTarget target;
+  final ManifestHeader? header;
+  final TextEditingController password;
+  final bool wrong;
+  final bool hint;
+  final VoidCallback onBack;
+  final VoidCallback onUnlock;
+  final VoidCallback onForgot;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    return BackupStep(
+      s: s,
+      onBack: onBack,
+      foot: [
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: password,
+          builder: (_, value, __) => BackupStepButton(
+            s: s,
+            id: 'restore.unlock',
+            label: r.unlock,
+            onTap: value.text.length < kMinBackupPasswordLength ? null : onUnlock,
+          ),
+        ),
+      ],
+      children: [
+        const BackupHero(icon: LucideIcons.lock),
+        BackupStepHeading(s: s, title: r.pw_title, body: r.pw_body),
+        BackupFoundCard(s: s, target: target, header: header),
+        const SizedBox(height: 16),
+        _Field(id: 'restore.password', label: r.pw_label, controller: password, obscure: true),
+        if (wrong) _ErrorLine(s: s, text: r.pw_wrong),
+        if (hint) ...[
+          const SizedBox(height: 6),
+          BackupNote(icon: LucideIcons.lightbulb, body: r.pw_hint),
+        ],
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            identifier: 'restore.forgot',
+            container: true,
+            child: PButton(r.forgot, variant: BtnVariant.link, accent: s.accent, ar: s.rtl, onTap: onForgot),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// `BkRestoreProgress`: what is coming back, as the restore reports it (the
+/// current stage and how far into it), with Stop in the corner.
+class _ProgressPage extends StatelessWidget {
+  const _ProgressPage({required this.s, required this.stage, required this.fraction, required this.onStop});
+  final PatientAppState s;
+  final String stage;
+  final double fraction;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    final label = switch (stage) {
+      'database' => r.stage_database,
+      'files' => r.stage_files,
+      _ => r.stage_manifest,
+    };
+    final files = stage == 'files';
+    final rows = [
+      (r.progress_records, files ? _Phase.done : _Phase.now),
+      (r.progress_files, files ? _Phase.now : _Phase.wait),
+    ];
+    return BackupStep(
+      s: s,
+      top: Semantics(
+        identifier: 'restore.stop',
+        container: true,
+        child: PButton(r.stop, variant: BtnVariant.ghost, accent: s.accent, ar: s.rtl, onTap: onStop),
+      ),
+      children: [
+        const BackupHero(icon: LucideIcons.cloudDownload),
+        BackupStepHeading(s: s, title: r.progress_title, body: r.progress_body),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                label,
+                style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                child: LinearProgressIndicator(
+                  value: fraction.clamp(0, 1),
+                  minHeight: 8,
+                  semanticsLabel: label,
+                  color: s.accent.main,
+                  backgroundColor: AppColors.ink100,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...rows.map(
+                (row) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          switch (row.$2) {
+                            _Phase.done => LucideIcons.circleCheck,
+                            _Phase.now => LucideIcons.loaderCircle,
+                            _Phase.wait => LucideIcons.circle,
+                          },
+                          size: 17,
+                          color: switch (row.$2) {
+                            _Phase.done => AppColors.hueMint600,
+                            _Phase.now => s.accent.main,
+                            _Phase.wait => AppColors.textHint,
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          row.$1,
+                          style: Typo.bodySm(ar: s.rtl).copyWith(
+                            color: row.$2 == _Phase.wait ? AppColors.textTertiary : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _Phase { done, now, wait }
+
+/// A red line under a field.
+class _ErrorLine extends StatelessWidget {
+  const _ErrorLine({required this.s, required this.text});
+  final PatientAppState s;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(top: 6, bottom: 4),
+        child: Semantics(
+          liveRegion: true,
+          child: Row(
+            children: [
+              const ExcludeSemantics(child: Icon(LucideIcons.circleAlert, size: 15, color: AppColors.danger)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  text,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.controller, this.obscure = false, this.keyboard});
+  const _Field({required this.id, required this.label, required this.controller, this.obscure = false, this.keyboard});
+  final String id;
   final String label;
   final TextEditingController controller;
   final bool obscure;
   final TextInputType? keyboard;
 
   @override
-  Widget build(BuildContext context) => TextField(
-        controller: controller,
-        obscureText: obscure,
-        keyboardType: keyboard,
-        autocorrect: false,
-        enableSuggestions: !obscure,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(bottom: 12),
+        child: Semantics(
+          identifier: id,
+          container: true,
+          child: TextField(
+            controller: controller,
+            obscureText: obscure,
+            keyboardType: keyboard,
+            autocorrect: false,
+            enableSuggestions: !obscure,
+            decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+          ),
+        ),
       );
 }
 
-class _Primary extends StatelessWidget {
-  const _Primary(this.s, this.label, this.onTap);
+/// `BkResumeCard`: a restore cut short (its data is partly in place, or its
+/// account was never set up), and the way to finish it. The design's
+/// percentage is left out: the restore records that it is unfinished, not
+/// how far it got.
+class RestoreResumeCard extends StatelessWidget {
+  const RestoreResumeCard({required this.s, required this.onResume, super.key});
+
   final PatientAppState s;
-  final String label;
-  final VoidCallback onTap;
+  final VoidCallback onResume;
 
   @override
-  Widget build(BuildContext context) => PButton(label, block: true, accent: s.accent, ar: s.rtl, onTap: onTap);
-}
-
-class _Secondary extends StatelessWidget {
-  const _Secondary(this.s, this.label, this.onTap);
-  final PatientAppState s;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) =>
-      PButton(label, variant: BtnVariant.secondary, block: true, accent: s.accent, ar: s.rtl, onTap: onTap);
-}
-
-class _Danger extends StatelessWidget {
-  const _Danger(this.s, this.label, this.onTap);
-  final PatientAppState s;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) =>
-      PButton(label, variant: BtnVariant.danger, block: true, accent: s.accent, ar: s.rtl, onTap: onTap);
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.warningBackground,
+                    borderRadius: BorderRadius.circular(AppRadii.control),
+                  ),
+                  child: const Icon(LucideIcons.history, size: 21, color: AppColors.warningInk),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      r.resume_title,
+                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(r.resume_body, style: Typo.bodySm(ar: s.rtl)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          BackupStepButton(s: s, id: 'restore.resume', label: r.entry_finish, onTap: onResume),
+        ],
+      ),
+    );
+  }
 }

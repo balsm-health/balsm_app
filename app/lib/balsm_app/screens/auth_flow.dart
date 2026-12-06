@@ -264,6 +264,12 @@ class _RestoreEntryState extends ConsumerState<_RestoreEntry> {
         builder: (context, snap) {
           final o = snap.data ?? RestoreOffer.none;
           if (o == RestoreOffer.none) return const SizedBox.shrink();
+          if (o == RestoreOffer.finish) {
+            return Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 10),
+              child: RestoreResumeCard(s: s, onResume: () => unawaited(_open(s))),
+            );
+          }
           return Padding(
             padding: const EdgeInsetsDirectional.only(bottom: 10),
             child: PButton(
