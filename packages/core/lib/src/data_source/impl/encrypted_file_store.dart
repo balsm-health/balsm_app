@@ -98,14 +98,19 @@ class EncryptedFileStore implements UserFileStore {
     // ignore: avoid_slow_async_io
     if (!await root.exists()) return [];
     final owners = await root.list().where((e) => e is Directory).cast<Directory>().toList();
-    final perOwner = await Future.wait(owners.map((dir) async {
-      final owner = dir.uri.pathSegments.where((s) => s.isNotEmpty).last;
-      final files = await dir.list().where((e) => e is File).cast<File>().toList();
-      return files
-          .map((f) => f.uri.pathSegments.last)
-          .where((name) => name.endsWith('.enc'))
-          .map((name) => VaultFile(owner: owner, fileName: name.substring(0, name.length - 4)));
-    }));
+    final perOwner = await Future.wait(
+      owners.map((dir) async {
+        final owner = dir.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        final files = await dir.list().where((e) => e is File).cast<File>().toList();
+        return files.map((f) => f.uri.pathSegments.last).where((name) => name.endsWith('.enc')).map(
+              (name) => VaultFile(
+                owner: owner,
+                fileName: name.substring(0, name.length - 4),
+                path: name,
+              ),
+            );
+      }),
+    );
     return perOwner.expand((e) => e).toList();
   }
 

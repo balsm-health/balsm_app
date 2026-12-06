@@ -23,6 +23,14 @@ class _CountingStore extends InMemoryBackupStore {
   }
 }
 
+/// Lists a file that read() then reports as gone.
+class _GhostVault extends EncryptedFileStore {
+  _GhostVault(EncryptedFileStore inner) : super(root: inner.root, activeUser: inner.activeUser, keyFor: inner.keyFor);
+
+  @override
+  Future<Uint8List?> read(String path, {UserId? scope}) async => null;
+}
+
 void main() {
   late Directory root;
   late Directory cache;
@@ -136,6 +144,45 @@ void main() {
     await restoreVault(files: refs, vault: target, store: store, backupId: 'b1', keys: keys, cacheDir: cache);
     expect(store.gets, isEmpty);
     expect(await target.read('u1/a.pdf.enc', scope: u1), bytesOf('alpha-content'));
+  });
+
+  test('uploadVault throws when a listed file cannot be read', () async {
+    await vault.save('a.pdf', bytesOf('alpha'), scope: u1);
+    final ghost = _GhostVault(vault);
+    expect(
+      () => uploadVault(vault: ghost, store: store, backupId: 'b1', keys: keys, alreadyUploaded: {}),
+      throwsStateError,
+    );
+  });
+
+  test('restore re-downloads when the cached object is truncated', () async {
+    await vault.save('a.pdf', bytesOf('alpha-content'), scope: u1);
+    final refs = await upload();
+    final ref = refs['u1/a.pdf']!;
+    final full = store.objects[BackupPaths.file('b1', ref.objectName)]!;
+    await File('${cache.path}/${ref.objectName}').writeAsBytes(full.sublist(0, 10));
+    store.gets.clear();
+
+    final target = await freshVault();
+    await restoreVault(files: refs, vault: target, store: store, backupId: 'b1', keys: keys, cacheDir: cache);
+    expect(store.gets, hasLength(1));
+    expect(await target.read('u1/a.pdf.enc', scope: u1), bytesOf('alpha-content'));
+  });
+
+  test('restore rejects an object name that is not a hash', () async {
+    const bad = FileRef(owner: 'u1', fileName: 'a.pdf', bytes: 1, objectName: '../escape');
+    final target = await freshVault();
+    expect(
+      () => restoreVault(
+        files: {'u1/a.pdf': bad},
+        vault: target,
+        store: store,
+        backupId: 'b1',
+        keys: keys,
+        cacheDir: cache,
+      ),
+      throwsA(isA<BackupDecryptException>()),
+    );
   });
 
   test('stored objects contain no plaintext', () async {

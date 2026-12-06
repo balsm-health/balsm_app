@@ -41,21 +41,20 @@ Future<Map<String, FileRef>> uploadVault({
   final refs = <String, FileRef>{};
 
   await Future.forEach(files, (file) async {
-    final plain = await vault.read('${file.fileName}.enc', scope: UserId.value(file.owner));
-    // A file listed but unreadable (removed concurrently) has nothing to back up.
-    if (plain != null) {
-      final objectName = await objectNameFor(namingKey, plain);
-      if (uploaded.add(objectName)) {
-        final box = await _aes.encrypt(plain, secretKey: fileKey, nonce: _randomNonce());
-        await store.put(BackupPaths.file(backupId, objectName), Uint8List.fromList(box.concatenation()));
-      }
-      refs['${file.owner}/${file.fileName}'] = FileRef(
-        owner: file.owner,
-        fileName: file.fileName,
-        bytes: plain.length,
-        objectName: objectName,
-      );
+    final plain = await vault.read(file.path, scope: UserId.value(file.owner));
+    // Never report success while a listed file is missing from the backup.
+    if (plain == null) throw StateError('vault file vanished during backup');
+    final objectName = await objectNameFor(namingKey, plain);
+    if (uploaded.add(objectName)) {
+      final box = await _aes.encrypt(plain, secretKey: fileKey, nonce: _randomNonce());
+      await store.put(BackupPaths.file(backupId, objectName), Uint8List.fromList(box.concatenation()));
     }
+    refs['${file.owner}/${file.fileName}'] = FileRef(
+      owner: file.owner,
+      fileName: file.fileName,
+      bytes: plain.length,
+      objectName: objectName,
+    );
     onProgress?.call(refs.length, files.length);
   });
   return refs;
@@ -75,23 +74,44 @@ Future<void> restoreVault({
   final fileKey = SecretKey(await keys.fileKey());
   await cacheDir.create(recursive: true);
 
+  final validName = RegExp(r'^[0-9a-f]{64}$');
+
   await Future.forEach(files.values, (ref) async {
+    if (!validName.hasMatch(ref.objectName)) throw const BackupDecryptException('invalid object name');
     final cached = File('${cacheDir.path}${Platform.pathSeparator}${ref.objectName}');
-    // Async on purpose: the sync variant would block the UI isolate.
-    // ignore: avoid_slow_async_io
-    if (!await cached.exists()) {
+
+    Future<void> download() async {
       final raw = await store.get(BackupPaths.file(backupId, ref.objectName));
       if (raw == null) throw const BackupDecryptException('missing backup file object');
-      await cached.writeAsBytes(raw, flush: true);
+      // Write-then-rename so an interrupted download never leaves a truncated cache entry.
+      final part = File('${cached.path}.part');
+      await part.writeAsBytes(raw, flush: true);
+      await part.rename(cached.path);
     }
-    final Uint8List plain;
-    try {
+
+    Future<Uint8List> decryptCached() async {
       final box = SecretBox.fromConcatenation(await cached.readAsBytes(), nonceLength: 12, macLength: 16);
-      plain = Uint8List.fromList(await _aes.decrypt(box, secretKey: fileKey));
+      return Uint8List.fromList(await _aes.decrypt(box, secretKey: fileKey));
+    }
+
+    // Async on purpose: the sync variant would block the UI isolate.
+    // ignore: avoid_slow_async_io
+    final hadCache = await cached.exists();
+    if (!hadCache) await download();
+    Uint8List plain;
+    try {
+      plain = await decryptCached();
     } on Object {
-      // A bad cache entry must not poison the next resume.
+      // A bad cache entry (e.g. from an older interrupted run) is dropped and fetched once more.
       await cached.delete();
-      throw const BackupDecryptException('backup file corrupt');
+      if (!hadCache) throw const BackupDecryptException('backup file corrupt');
+      await download();
+      try {
+        plain = await decryptCached();
+      } on Object {
+        await cached.delete();
+        throw const BackupDecryptException('backup file corrupt');
+      }
     }
     await vault.save(ref.fileName, plain, scope: UserId.value(ref.owner));
     await cached.delete();

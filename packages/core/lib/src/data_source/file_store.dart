@@ -21,7 +21,7 @@ import 'storage_exceptions.dart';
 /// protected; loose plaintext files would break the on-device story).
 abstract class UserFileStore {
   /// Every file in the vault, across all owners. [VaultFile.fileName] is the
-  /// name passed to [save] (no storage suffix).
+  /// name passed to [save] (no storage suffix); [VaultFile.path] is what to read it by.
   Future<List<VaultFile>> listAll();
 
   /// Writes [bytes] under the user's partition and returns the RELATIVE
@@ -62,8 +62,11 @@ abstract class UserFileStore {
 
 /// One file in the vault: who owns it and the name it was saved under.
 class VaultFile {
-  const VaultFile({required this.owner, required this.fileName});
+  const VaultFile({required this.owner, required this.fileName, required this.path});
 
   final String owner;
   final String fileName;
+
+  /// The exact path [UserFileStore.read] accepts for this file.
+  final String path;
 }
