@@ -47,11 +47,8 @@ class _FakeDrive {
       final q = r.url.queryParameters['q']!;
       queries.add(q);
       final exact = RegExp(r"name = '((?:[^'\\]|\\.)*)'").firstMatch(q)?.group(1);
-      final contains = RegExp(r"name contains '((?:[^'\\]|\\.)*)'").firstMatch(q)?.group(1);
       String unesc(String s) => s.replaceAll(r"\'", "'").replaceAll(r'\\', r'\');
-      final hits = files.entries
-          .where((e) => exact != null ? e.value.name == unesc(exact) : e.value.name.contains(unesc(contains!)))
-          .toList();
+      final hits = files.entries.where((e) => exact == null || e.value.name == unesc(exact)).toList();
       final start = int.parse(r.url.queryParameters['pageToken'] ?? '0');
       final page = hits.skip(start).take(pageSize);
       final more = start + pageSize < hits.length;
@@ -103,12 +100,14 @@ void main() {
           .map((p) => store.put(p, _b('x'))),
     );
     expect(await store.list('backup/a/'), {'backup/a/db/1', 'backup/a/db/2', 'backup/a/files/x'});
+    expect(fake.queries.any((q) => q.contains('name contains')), isFalse);
+    expect(fake.queries.last, contains("'appDataFolder' in parents"));
   });
 
   test('single quotes in paths are escaped in queries', () async {
     await store.put("backup/it's/manifest", _b('x'));
     expect(await store.list("backup/it's/"), {"backup/it's/manifest"});
-    expect(fake.queries.every((q) => q.contains(r"it\'s")), isTrue);
+    expect(fake.queries.any((q) => q.contains(r"it\'s")), isTrue);
   });
 
   test('delete removes one path; deletePrefix removes all under prefix', () async {
@@ -158,6 +157,39 @@ void main() {
     await expectLater(s.get('x'), throwsA(isA<BackupUnavailableException>()));
     await expectLater(s.put('x', _b('y')), throwsA(isA<BackupUnavailableException>()));
     await expectLater(s.list('x'), throwsA(isA<BackupUnavailableException>()));
+  });
+
+  group('resolveDriveAppDataToken', () {
+    Future<String?> run({required bool interactive, String? silent, List<String>? calls}) => resolveDriveAppDataToken(
+          interactive: interactive,
+          silent: () async {
+            calls?.add('silent');
+            return silent;
+          },
+          signIn: () async => calls?.add('signIn'),
+          authorize: () async {
+            calls?.add('authorize');
+            return 'tok';
+          },
+        );
+
+    test('silent token wins, no UI', () async {
+      final calls = <String>[];
+      expect(await run(interactive: true, silent: 's', calls: calls), 's');
+      expect(calls, ['silent']);
+    });
+
+    test('non-interactive without authorization returns null, no UI', () async {
+      final calls = <String>[];
+      expect(await run(interactive: false, calls: calls), isNull);
+      expect(calls, ['silent']);
+    });
+
+    test('interactive signs in before authorizing', () async {
+      final calls = <String>[];
+      expect(await run(interactive: true, calls: calls), 'tok');
+      expect(calls, ['silent', 'signIn', 'authorize']);
+    });
   });
 
   test('BackupPaths', () {

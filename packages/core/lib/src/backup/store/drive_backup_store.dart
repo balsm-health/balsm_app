@@ -86,7 +86,9 @@ class DriveBackupStore implements BackupStore {
     String? pageToken;
     do {
       final page = await api.files.list(
-        q: "name contains '${_escape(prefix)}' and '$_folder' in parents",
+        // No name filter: Drive's `name contains` matches word prefixes, not
+        // substrings, so filter by prefix client-side instead.
+        q: "'$_folder' in parents and trashed = false",
         spaces: _folder,
         pageSize: 1000,
         pageToken: pageToken,
@@ -116,14 +118,32 @@ Future<http.Client?> driveAppDataClient({bool interactive = false}) async {
   try {
     await GoogleSignInGate.ensureInitialized();
     final authz = GoogleSignIn.instance.authorizationClient;
-    var auth = await authz.authorizationForScopes(scopes);
-    if (auth == null && interactive) {
-      auth = await authz.authorizeScopes(scopes);
-    }
-    return auth == null ? null : _BearerClient(auth.accessToken);
+    final token = await resolveDriveAppDataToken(
+      interactive: interactive,
+      silent: () async => (await authz.authorizationForScopes(scopes))?.accessToken,
+      signIn: () => GoogleSignIn.instance.authenticate(scopeHint: scopes),
+      authorize: () async => (await authz.authorizeScopes(scopes)).accessToken,
+    );
+    return token == null ? null : _BearerClient(token);
   } on GoogleSignInException {
     return null;
   }
+}
+
+/// Decision logic of [driveAppDataClient], with the platform calls injected.
+/// Silent first; only when [interactive] does it sign in (iOS ties scope
+/// authorization to a signed-in user, so the account picker must come first)
+/// and then request the scope.
+Future<String?> resolveDriveAppDataToken({
+  required bool interactive,
+  required Future<String?> Function() silent,
+  required Future<void> Function() signIn,
+  required Future<String?> Function() authorize,
+}) async {
+  final existing = await silent();
+  if (existing != null || !interactive) return existing;
+  await signIn();
+  return authorize();
 }
 
 class _BearerClient extends http.BaseClient {
