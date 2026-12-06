@@ -37,10 +37,11 @@ class NoModuleToModuleImports extends DartLintRule {
     context.registry.addImportDirective((node) {
       final uri = node.uri.stringValue ?? '';
       final currentPkg = _pkgOf(resolver.path);
-      void report(String _) => reporter.atNode(node, _code);
-      _modules
-          .where((mod) => currentPkg != mod && _modules.contains(currentPkg) && uri.contains('package:$mod/'))
-          .forEach(report);
+      for (final mod in _modules) {
+        if (currentPkg != mod && _modules.contains(currentPkg) && uri.contains('package:$mod/')) {
+          reporter.atNode(node, _code);
+        }
+      }
     });
   }
 }

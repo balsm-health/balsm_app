@@ -93,18 +93,13 @@ class DevHostLocator {
   /// then the sweep.
   Future<String?> find(int port, {String? preferred}) async {
     final started = DateTime.now();
-    // One probe at a time, in order; once one answers, the rest are skipped.
-    final serving = await [lastKnown, preferred, '127.0.0.1', ...aliases]
-        .nonNulls
-        .where((candidate) => candidate.isNotEmpty)
-        .fold<Future<String?>>(
-          Future.value(),
-          (found, candidate) async => await found ?? (await _probe(candidate, port, probeTimeout) ? candidate : null),
-        );
-    if (serving != null) {
-      lastKnown = serving;
-      _log('serving on $serving:$port');
-      return serving;
+    for (final candidate in [lastKnown, preferred, '127.0.0.1', ...aliases]) {
+      if (candidate == null || candidate.isEmpty) continue;
+      if (await _probe(candidate, port, probeTimeout)) {
+        lastKnown = candidate;
+        _log('serving on $candidate:$port');
+        return candidate;
+      }
     }
 
     final prefixes = await _subnets();
@@ -116,27 +111,19 @@ class DevHostLocator {
     }
     _log('sweeping ${prefixes.map((p) => '$p.0/24').join(', ')} for :$port');
 
-    Iterable<List<String>> batchesOf(String prefix) {
+    for (final prefix in prefixes) {
       // .255 is broadcast and .0 is the network itself; neither is a host.
-      final hosts = List.generate(254, (i) => '$prefix.${i + 1}');
-      return Iterable.generate(
-        (hosts.length + sweepBatch - 1) ~/ sweepBatch,
-        (b) => hosts.sublist(b * sweepBatch, (b * sweepBatch + sweepBatch).clamp(0, hosts.length)),
-      );
-    }
-
-    // One batch at a time (its hosts probed together); once a batch has a
-    // hit, the rest are skipped.
-    final hit = await prefixes.expand(batchesOf).fold<Future<String?>>(Future.value(), (found, batch) async {
-      final earlier = await found;
-      if (earlier != null) return earlier;
-      final answers = await Future.wait(batch.map((h) async => await _probe(h, port, probeTimeout) ? h : null));
-      return answers.firstWhere((h) => h != null, orElse: () => null);
-    });
-    if (hit != null) {
-      lastKnown = hit;
-      _log('found $hit:$port in ${DateTime.now().difference(started).inMilliseconds}ms');
-      return hit;
+      final hosts = [for (var i = 1; i < 255; i++) '$prefix.$i'];
+      for (var i = 0; i < hosts.length; i += sweepBatch) {
+        final batch = hosts.sublist(i, (i + sweepBatch).clamp(0, hosts.length));
+        final answers = await Future.wait(batch.map((h) async => await _probe(h, port, probeTimeout) ? h : null));
+        final hit = answers.firstWhere((h) => h != null, orElse: () => null);
+        if (hit != null) {
+          lastKnown = hit;
+          _log('found $hit:$port in ${DateTime.now().difference(started).inMilliseconds}ms');
+          return hit;
+        }
+      }
     }
     _log('nothing answered $port on ${prefixes.join(', ')} — is the server '
         'bound to 0.0.0.0, and is the firewall open? (iOS: the local-network '

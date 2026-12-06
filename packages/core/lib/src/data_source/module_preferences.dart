@@ -96,10 +96,9 @@ abstract class ModulePreferences {
       );
     }
     final migrator = PrefsMigrator._(this);
-    await Future.forEach(
-      Iterable.generate(schemaVersion - stored, (i) => stored + 1 + i),
-      (v) => migrations[v]?.call(migrator),
-    );
+    for (var v = stored + 1; v <= schemaVersion; v++) {
+      await migrations[v]?.call(migrator);
+    }
     await write(_versionKey, schemaVersion);
   }
 }

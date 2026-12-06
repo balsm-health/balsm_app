@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../data_source/storage_exceptions.dart';
@@ -42,16 +43,15 @@ class EntryProvenanceStore {
       'SELECT * FROM $_table WHERE entry_kind = ? AND health_profile_id = ? ORDER BY rowid',
       variables: [Variable<String>(entryKind), Variable<String>(profile.value)],
     ).get();
-    final byEntry = <String, List<ProvenanceEvent>>{};
-    void file(QueryRow r) => (byEntry[r.data['entry_id'] as String] ??= []).add(_fromRow(r.data));
-    rows.forEach(file);
-    return byEntry.map((id, events) => MapEntry(id, EntryHistory(List.unmodifiable(events))));
+    return rows.groupListsBy((r) => r.data['entry_id'] as String).map(
+          (id, entryRows) => MapEntry(id, EntryHistory(List.unmodifiable(entryRows.map((r) => _fromRow(r.data))))),
+        );
   }
 
   /// Stores the events of [history] not stored yet, in order. Events already
   /// in the ledger are left exactly as they are.
   Future<void> append(String entryId, HealthProfileId profile, EntryHistory history) async {
-    Future<void> insert(ProvenanceEvent e) async {
+    for (final e in history.events) {
       await _db.customInsert(
         'INSERT OR IGNORE INTO $_table '
         '(id, health_profile_id, entry_kind, entry_id, actor_kind, actor_name, care_provider_id, action, occurred_at) '
@@ -69,8 +69,6 @@ class EntryProvenanceStore {
         ],
       );
     }
-
-    await Future.forEach(history.events, insert);
   }
 
   ProvenanceEvent _fromRow(Map<String, dynamic> row) {

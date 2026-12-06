@@ -35,9 +35,12 @@ class _BalsmOtpRowState extends State<BalsmOtpRow> {
 
   @override
   void dispose() {
-    void release(ChangeNotifier notifier) => notifier.dispose();
-    _controllers.forEach(release);
-    _focusNodes.forEach(release);
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    for (final f in _focusNodes) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -45,12 +48,10 @@ class _BalsmOtpRowState extends State<BalsmOtpRow> {
     // Handle paste
     if (val.length > 1) {
       final digits = toWesternDigits(val).replaceAll(RegExp(r'\D'), '');
-      void fill(int i) {
+      for (var i = 0; i < widget.length && i < digits.length; i++) {
         _controllers[i].text = digits[i];
         _values[i] = digits[i];
       }
-
-      Iterable<int>.generate(widget.length < digits.length ? widget.length : digits.length).forEach(fill);
       setState(() {});
       final filled = _values.join();
       if (filled.length == widget.length) {
