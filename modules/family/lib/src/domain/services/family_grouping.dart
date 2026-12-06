@@ -24,18 +24,16 @@ List<FamilySection> groupFamily(List<MemberGroup> groups, List<FamilyMember> mem
   final kept = <MemberGroup>[];
   final alias = <MemberGroupId, MemberGroupId>{};
   final byKey = <DefaultGroup, MemberGroup>{};
-  void file(MemberGroup g) {
+  for (final g in ordered) {
     final key = g.defaultGroup;
     final first = key == null ? null : byKey[key];
     if (first != null) {
       alias[g.id] = first.id;
-      return;
+      continue;
     }
     if (key != null) byKey[key] = g;
     kept.add(g);
   }
-
-  ordered.forEach(file);
   final fallback = byKey[DefaultGroup.family]?.id ?? (kept.isEmpty ? null : kept.first.id);
   final known = kept.map((g) => g.id).toSet();
 

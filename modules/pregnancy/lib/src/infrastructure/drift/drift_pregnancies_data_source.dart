@@ -130,7 +130,9 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
 
   @override
   Future<void> putBulk(Map<PregnancyId, Pregnancy> values, {HealthProfileId? scope}) async {
-    await Future.forEach(values.entries, (e) => put(e.key, e.value, scope: scope));
+    for (final e in values.entries) {
+      await put(e.key, e.value, scope: scope);
+    }
   }
 
   /// Soft: stamps `deleted_at`; the pregnancy and its items are kept.
@@ -151,7 +153,9 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
 
   @override
   Future<void> deleteMany(Iterable<PregnancyId> keys, {HealthProfileId? scope}) async {
-    await Future.forEach(keys, (k) => delete(k, scope: scope));
+    for (final k in keys) {
+      await delete(k, scope: scope);
+    }
   }
 
   /// Account wipe for one profile: rows go outright (items and links cascade).
@@ -252,13 +256,12 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
           Variable.withInt(item.createdAt.millisecondsSinceEpoch),
         ],
       );
-      await Future.forEach(
-        item.babyIds,
-        (baby) => _db.customInsert(
+      for (final baby in item.babyIds) {
+        await _db.customInsert(
           'INSERT INTO pregnancy_item_baby (item_id, health_profile_id) VALUES (?, ?)',
           variables: [Variable.withString(item.id.value), Variable.withString(baby.value)],
-        ),
-      );
+        );
+      }
     });
     _notifyChanged();
   }

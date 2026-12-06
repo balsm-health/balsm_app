@@ -71,10 +71,9 @@ class RefreshFamilyLinksUseCase {
       );
 
   Future<void> _forgetEnded(FamilyLinks links, Map<String, LinkLocalState> states) async {
-    await Future.forEach(
-      [...links.incoming, ...links.outgoing].where((l) => !l.status.isOpen && states.containsKey(l.id)),
-      (l) => _local.remove(l.id),
-    );
+    for (final l in [...links.incoming, ...links.outgoing]) {
+      if (!l.status.isOpen && states.containsKey(l.id)) await _local.remove(l.id);
+    }
   }
 
   Future<void> _keepCurrent(FamilyLinks links) async {
@@ -83,7 +82,7 @@ class RefreshFamilyLinksUseCase {
       ...links.outgoing.where((l) => l.status.isOpen),
       ...links.incoming.where((l) => l.isLinked),
     ];
-    Future<void> keep(FamilyLink link) async {
+    for (final link in open) {
       final state = await _local.read(link.id);
       if (state.uploadedKey != mine) {
         try {
@@ -95,7 +94,5 @@ class RefreshFamilyLinksUseCase {
       }
       if (link.isLinked) await _sharing.resealIfStale(link);
     }
-
-    await Future.forEach(open, keep);
   }
 }

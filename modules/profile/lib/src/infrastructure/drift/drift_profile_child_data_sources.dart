@@ -89,7 +89,9 @@ abstract class _DriftProfileChildSource<K extends UniqueId, V> extends ScopedDat
 
   @override
   Future<void> putBulk(Map<K, V> values, {HealthProfileId? scope}) async {
-    await Future.forEach(values.entries, (e) => put(e.key, e.value, scope: scope));
+    for (final e in values.entries) {
+      await put(e.key, e.value, scope: scope);
+    }
   }
 
   @override
@@ -103,7 +105,9 @@ abstract class _DriftProfileChildSource<K extends UniqueId, V> extends ScopedDat
 
   @override
   Future<void> deleteMany(Iterable<K> keys, {HealthProfileId? scope}) async {
-    await Future.forEach(keys, (k) => delete(k, scope: scope));
+    for (final k in keys) {
+      await delete(k, scope: scope);
+    }
   }
 
   @override

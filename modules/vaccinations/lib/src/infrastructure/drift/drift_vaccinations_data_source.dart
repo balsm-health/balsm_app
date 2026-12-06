@@ -132,7 +132,9 @@ class DriftVaccinationsDataSource extends ProfileDataSource<VaccinationRecordId,
     final profile = _require(scope);
     await _requireWritable(profile);
     await _db.transaction(() async {
-      await Future.forEach(values.entries, (e) => _write(e.key, e.value, profile));
+      for (final e in values.entries) {
+        await _write(e.key, e.value, profile);
+      }
     });
     _notifyChanged();
   }

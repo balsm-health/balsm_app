@@ -21,16 +21,11 @@ class EndPregnancyUseCase {
     if (p.isFailure) return p;
     final ended = p.value.end(now);
     if (ended.isFailure) return ended;
-    // One baby at a time, in list order; the first failure stops the rest.
-    final failure = await (await _babies.listBabies(id)).where((b) => b.isActive).fold(
-      Future<AppFailure?>.value(),
-      (previous, b) async {
-        if (await previous case final earlier?) return earlier;
-        final closed = await _babies.closeBaby(b.id, now: now);
-        return closed.isFailure ? closed.error : null;
-      },
-    );
-    if (failure != null) return AppResult.failure(failure);
+    for (final b in await _babies.listBabies(id)) {
+      if (!b.isActive) continue;
+      final closed = await _babies.closeBaby(b.id, now: now);
+      if (closed.isFailure) return AppResult.failure(closed.error);
+    }
     await _pregnancies.put(id, ended.value, scope: motherId);
     return ended;
   }

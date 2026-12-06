@@ -75,44 +75,32 @@ class SaveMedicalSummaryUseCase {
     }
 
     final wantAllergies = _distinct(allergies);
-    final removeAllergyFailure = await _untilFailure(
-      (current?.allergies ?? const <Allergy>[]).where((a) => !wantAllergies.containsKey(_key(a.name))),
-      (a) => _removeAllergy.execute(userId: userId, profileId: profileId, allergyId: a.id),
-    );
-    if (removeAllergyFailure != null) return AppResult.failure(removeAllergyFailure);
+    for (final a in current?.allergies ?? const <Allergy>[]) {
+      if (wantAllergies.containsKey(_key(a.name))) continue;
+      final r = await _removeAllergy.execute(userId: userId, profileId: profileId, allergyId: a.id);
+      if (r.isFailure) return AppResult.failure(r.error);
+    }
     final haveAllergies = (current?.allergies ?? const <Allergy>[]).map((a) => _key(a.name)).toSet();
-    final addAllergyFailure = await _untilFailure(
-      wantAllergies.entries.where((e) => !haveAllergies.contains(e.key)),
-      (e) => _addAllergy.execute(userId: userId, profileId: profileId, name: e.value, severity: 'mild'),
-    );
-    if (addAllergyFailure != null) return AppResult.failure(addAllergyFailure);
+    for (final e in wantAllergies.entries) {
+      if (haveAllergies.contains(e.key)) continue;
+      final r = await _addAllergy.execute(userId: userId, profileId: profileId, name: e.value, severity: 'mild');
+      if (r.isFailure) return AppResult.failure(r.error);
+    }
 
     final wantConditions = _distinct(conditions);
-    final removeConditionFailure = await _untilFailure(
-      (current?.conditions ?? const <ChronicCondition>[]).where((c) => !wantConditions.containsKey(_key(c.name))),
-      (c) => _removeCondition.execute(userId: userId, profileId: profileId, conditionId: c.id),
-    );
-    if (removeConditionFailure != null) return AppResult.failure(removeConditionFailure);
+    for (final c in current?.conditions ?? const <ChronicCondition>[]) {
+      if (wantConditions.containsKey(_key(c.name))) continue;
+      final r = await _removeCondition.execute(userId: userId, profileId: profileId, conditionId: c.id);
+      if (r.isFailure) return AppResult.failure(r.error);
+    }
     final haveConditions = (current?.conditions ?? const <ChronicCondition>[]).map((c) => _key(c.name)).toSet();
-    final addConditionFailure = await _untilFailure(
-      wantConditions.entries.where((e) => !haveConditions.contains(e.key)),
-      (e) => _addCondition.execute(userId: userId, profileId: profileId, name: e.value),
-    );
-    if (addConditionFailure != null) return AppResult.failure(addConditionFailure);
+    for (final e in wantConditions.entries) {
+      if (haveConditions.contains(e.key)) continue;
+      final r = await _addCondition.execute(userId: userId, profileId: profileId, name: e.value);
+      if (r.isFailure) return AppResult.failure(r.error);
+    }
     return AppResult.success(null);
   }
-
-  /// Runs [step] on each of [items] in order, one at a time, and stops at the
-  /// first failure, which it returns; null when every step succeeded.
-  static Future<AppFailure?> _untilFailure<T>(
-    Iterable<T> items,
-    Future<AppResult<HealthProfile>> Function(T) step,
-  ) =>
-      items.fold(Future<AppFailure?>.value(), (previous, item) async {
-        if (await previous case final earlier?) return earlier;
-        final r = await step(item);
-        return r.isFailure ? r.error : null;
-      });
 
   static String _key(String name) => name.trim().toLowerCase();
 

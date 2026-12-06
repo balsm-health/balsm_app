@@ -101,9 +101,12 @@ class DriftPrescriptionsDataSource extends PrescriptionsDataSource {
 
   @override
   Future<List<Prescription>> findMany(Iterable<PrescriptionId> keys, {HealthProfileId? scope}) async {
-    final found = <Prescription?>[];
-    await Future.forEach(keys, (k) async => found.add(await find(k, scope: scope)));
-    return found.nonNulls.toList();
+    final out = <Prescription>[];
+    for (final k in keys) {
+      final a = await find(k, scope: scope);
+      if (a != null) out.add(a);
+    }
+    return out;
   }
 
   @override
@@ -165,7 +168,9 @@ class DriftPrescriptionsDataSource extends PrescriptionsDataSource {
   @override
   Future<void> putBulk(Map<PrescriptionId, Prescription> values, {HealthProfileId? scope}) async {
     final profile = _require(scope);
-    await Future.forEach(values.entries, (e) => put(e.key, e.value, scope: profile));
+    for (final e in values.entries) {
+      await put(e.key, e.value, scope: profile);
+    }
   }
 
   @override
@@ -181,7 +186,9 @@ class DriftPrescriptionsDataSource extends PrescriptionsDataSource {
 
   @override
   Future<void> deleteMany(Iterable<PrescriptionId> keys, {HealthProfileId? scope}) async {
-    await Future.forEach(keys, (k) => delete(k, scope: scope));
+    for (final k in keys) {
+      await delete(k, scope: scope);
+    }
   }
 
   @override
