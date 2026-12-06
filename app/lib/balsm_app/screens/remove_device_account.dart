@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:account/account.dart' show BackupNote, BackupTone;
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -9,6 +11,7 @@ import '../auth/device_account_remover.dart';
 import '../backup/backup_wiring.dart' show keptBackupIdProvider;
 import '../kit.dart';
 import '../routes.dart';
+import '../widgets/backup_step.dart';
 import 'backup_host.dart';
 import 'restore_flow.dart';
 
@@ -52,18 +55,21 @@ const _discoverTimeout = Duration(seconds: 8);
 enum _GuardChoice { restore, remove }
 
 /// Asked right before a device-only account is removed (Profile's "Remove
-/// from this phone" and Unlock's "Start over"): when this phone has a cloud
-/// backup (the key vault holds one, or the default cloud lists one), offers
-/// to restore it instead.
+/// from this phone" and Unlock's "Start over") when this phone has a cloud
+/// backup (the key vault holds one, or the default cloud lists one).
 ///
-/// - Restore from backup: opens the restore flow; nothing is removed (false).
-///   With [onLockedRestore] (Unlock's "Start over", whose password is lost)
-///   the flow replaces the locked account: the restored account gets a new
-///   password, and [onLockedRestore] gets how the flow ended.
-/// - Remove anyway: pauses automatic backups first, so the emptied phone
-///   never overwrites the backup, then lets the removal go ahead (true).
-/// - Cancel: false.
+/// From Profile (`backup.jsx` BkGuardRemove): "Back up now, then remove"
+/// (offered while backup is on) runs a backup and goes ahead only once it
+/// finished; "Remove without backing up" goes ahead as is. Back: false.
 ///
+/// From Unlock's "Start over" ([onLockedRestore], the password is lost;
+/// BkGuardForgot): "Erase Balsm, then restore from backup" opens the restore
+/// flow, which replaces the locked account (the restored account gets a new
+/// password) and hands [onLockedRestore] how it ended; nothing is removed
+/// here (false). "Erase this phone and start fresh" goes ahead.
+///
+/// Either way, going ahead pauses automatic backups first, so the emptied
+/// phone never overwrites the backup; if the pause fails nothing is removed.
 /// No backup: true, nothing asked.
 Future<bool> guardRemovalWithBackup(
   BuildContext context,
@@ -86,15 +92,34 @@ Future<bool> guardRemovalWithBackup(
   await checking;
   if (backup == null) return true;
   if (!context.mounted) return false;
-  final date = backup.date;
-  final choice = await showAppSheet<_GuardChoice>(
-    context,
-    name: 'auth/remove_device_backup',
-    builder: (_) => _GuardSheet(
-      s: s,
-      title: date == null
-          ? s.strings.restore.guard_title_nodate
-          : s.strings.restore.guard_title(MaterialLocalizations.of(context).formatFullDate(date.toLocal())),
+  final service = ref.read(backupServiceProvider);
+  final status = ref.read(syncStatusProvider.notifier);
+  final forgot = onLockedRestore != null;
+  // Backs up and says whether a run really finished.
+  Future<bool> backUp() async {
+    final started = DateTime.now().subtract(const Duration(seconds: 1));
+    try {
+      await service.flush(manual: true);
+    } on Object {
+      return false;
+    }
+    final now = status.current;
+    return now.state == SyncState.synced && (now.lastSyncedAt?.isAfter(started) ?? false);
+  }
+
+  final choice = await Navigator.of(context).push<_GuardChoice>(
+    MaterialPageRoute<_GuardChoice>(
+      settings: const RouteSettings(name: 'auth/remove_device_backup'),
+      builder: (_) => Directionality(
+        textDirection: s.dir,
+        child: _GuardPage(
+          s: s,
+          target: s.backup.target,
+          header: backup.header,
+          forgot: forgot,
+          backUp: !forgot && s.backup.active ? backUp : null,
+        ),
+      ),
     ),
   );
   switch (choice) {
@@ -109,7 +134,7 @@ Future<bool> guardRemovalWithBackup(
       return false;
     case _GuardChoice.remove:
       try {
-        await ref.read(backupServiceProvider).pauseAutomatic();
+        await service.pauseAutomatic();
       } on Object {
         // Without the pause the next backup could replace the patient's
         // backup with an empty phone: do not remove.
@@ -121,9 +146,9 @@ Future<bool> guardRemovalWithBackup(
   }
 }
 
-/// This phone's backup, if any: `date` is when the backup the key vault
-/// names (else the newest listed) was written, null when unknown.
-Future<({DateTime? date})?> _backupOnRecord(WidgetRef ref) async {
+/// This phone's backup, if any: `header` is the backup the key vault names
+/// (else the newest listed), null when the cloud does not list it.
+Future<({ManifestHeader? header})?> _backupOnRecord(WidgetRef ref) async {
   Future<String?> keptId() async {
     try {
       return await ref.read(keptBackupIdProvider)().timeout(_discoverTimeout);
@@ -143,7 +168,7 @@ Future<({DateTime? date})?> _backupOnRecord(WidgetRef ref) async {
   final (kept, found) = await (keptId(), listed()).wait;
   if (kept == null && found.isEmpty) return null;
   final match = kept == null ? found.firstOrNull : found.where((c) => c.backupId == kept).firstOrNull;
-  return (date: match?.header.createdAt);
+  return (header: match?.header);
 }
 
 /// Removes the device-only account (see [DeviceAccountRemover]) and returns
@@ -233,59 +258,124 @@ class _ConfirmSheet extends StatelessWidget {
   }
 }
 
-/// "You have a backup from (date)": Restore / Remove anyway / Cancel.
-class _GuardSheet extends StatelessWidget {
-  const _GuardSheet({required this.s, required this.title});
+/// BkGuardRemove (from Profile) / BkGuardForgot (from Unlock): the backup
+/// this phone has, and the ways on. Pops a [_GuardChoice]; Back pops null.
+class _GuardPage extends StatefulWidget {
+  const _GuardPage({required this.s, required this.target, required this.header, required this.forgot, this.backUp});
+
   final PatientAppState s;
-  final String title;
+  final BackupTarget target;
+  final ManifestHeader? header;
+  final bool forgot;
+
+  /// Backs up now and says whether it finished; null when backup is off
+  /// (there is nothing to back up with).
+  final Future<bool> Function()? backUp;
+
+  @override
+  State<_GuardPage> createState() => _GuardPageState();
+}
+
+class _GuardPageState extends State<_GuardPage> {
+  // Not setState: view state lives in listenables (CODING_STANDARDS §7).
+  final _busy = ValueNotifier<bool>(false);
+  final _failed = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _busy.dispose();
+    _failed.dispose();
+    super.dispose();
+  }
+
+  Future<void> _backUpFirst(Future<bool> Function() backUp) async {
+    _busy.value = true;
+    _failed.value = false;
+    final done = await backUp();
+    if (!mounted) return;
+    _busy.value = false;
+    if (done) return Navigator.pop(context, _GuardChoice.remove);
+    _failed.value = true;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final s = widget.s;
     final r = s.strings.restore;
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-      ),
-      child: SingleChildScrollView(
-        padding: EdgeInsetsDirectional.fromSTEB(20, 10, 20, sheetBottomInset(context, base: 24)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final cloud = backupCloudName(s, widget.target);
+    final backUp = widget.backUp;
+    return ValueListenableBuilder<bool>(
+      valueListenable: _busy,
+      builder: (context, busy, _) => PopScope(
+        // A backup under way finishes before anything else is decided.
+        canPop: !busy,
+        child: BackupStep(
+          s: s,
+          onBack: busy ? null : () => Navigator.maybePop(context),
+          foot: widget.forgot
+              ? [
+                  BackupStepButton(
+                    s: s,
+                    id: 'backup.guardRestore',
+                    label: r.forgot_restore,
+                    icon: LucideIcons.cloudDownload,
+                    onTap: () => Navigator.pop(context, _GuardChoice.restore),
+                  ),
+                  BackupStepButton(
+                    s: s,
+                    id: 'backup.guardErase',
+                    label: r.forgot_erase,
+                    variant: BtnVariant.ghost,
+                    color: AppColors.danger,
+                    onTap: () => Navigator.pop(context, _GuardChoice.remove),
+                  ),
+                ]
+              : [
+                  if (backUp != null)
+                    BackupStepButton(
+                      s: s,
+                      id: 'backup.guardBackUpFirst',
+                      label: busy ? r.guard_backing_up : r.guard_backup_first,
+                      icon: busy ? null : LucideIcons.refreshCw,
+                      loading: busy,
+                      onTap: () => unawaited(_backUpFirst(backUp)),
+                    ),
+                  BackupStepButton(
+                    s: s,
+                    id: 'backup.guardRemove',
+                    label: r.guard_remove,
+                    variant: BtnVariant.ghost,
+                    color: AppColors.danger,
+                    onTap: busy ? null : () => Navigator.pop(context, _GuardChoice.remove),
+                  ),
+                ],
           children: [
-            const SheetGrab(),
-            const SizedBox(height: 16),
-            Semantics(
-              header: true,
-              child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+            BackupHero(icon: widget.forgot ? LucideIcons.lockKeyhole : LucideIcons.userRoundX),
+            BackupStepHeading(
+              s: s,
+              title: widget.forgot ? r.forgot_title : r.guard_title,
+              body: widget.forgot ? r.forgot_body : r.guard_body,
             ),
-            const SizedBox(height: 8),
-            Text(r.guard_body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5)),
-            const SizedBox(height: 20),
-            PButton(
-              r.entry_restore,
-              block: true,
-              accent: s.accent,
-              ar: s.rtl,
-              onTap: () => Navigator.pop(context, _GuardChoice.restore),
-            ),
-            const SizedBox(height: 8),
-            PButton(
-              r.guard_remove,
-              variant: BtnVariant.danger,
-              block: true,
-              accent: s.accent,
-              ar: s.rtl,
-              onTap: () => Navigator.pop(context, _GuardChoice.remove),
-            ),
-            const SizedBox(height: 8),
-            PButton(
-              s.strings.common.cancel,
-              variant: BtnVariant.secondary,
-              block: true,
-              accent: s.accent,
-              ar: s.rtl,
-              onTap: () => Navigator.pop(context),
-            ),
+            BackupFoundCard(s: s, target: widget.target, header: widget.header),
+            if (!widget.forgot) ...[
+              ValueListenableBuilder<bool>(
+                valueListenable: _failed,
+                builder: (context, failed, _) => failed
+                    ? Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 14),
+                        child: BackupNote(
+                          icon: Icons.warning_amber_rounded,
+                          tone: BackupTone.warn,
+                          body: r.guard_backup_failed,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(2, 14, 2, 0),
+                child: Text(r.guard_stays(cloud), style: Typo.meta(ar: s.rtl)),
+              ),
+            ],
           ],
         ),
       ),
