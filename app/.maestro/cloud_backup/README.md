@@ -58,18 +58,32 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `_add_fake_med.yaml` | adds the `TestMedAlpha` marker medication |
 | `_make_backup.yaml` | the three above + Back up now, waits for "Last backup just now" |
 | `_unlock.yaml` | relaunch + app-lock password |
-| `_open_backup_settings.yaml` | Profile -> Storage & sync -> Backup settings |
+| `_open_backup_settings.yaml` | Profile -> Storage & sync (the screen, flag on) |
+| `_unlock_backup.yaml` | backup password -> Unlock backup (when asked) |
+| `_restore_replace.yaml` | restore over this phone's data -> Replace -> Everything's back -> Continue |
 | `_restore_start.yaml` | Welcome -> Restore from backup -> account -> newest backup |
 | `_restore_finish.yaml` | lock password -> finish -> `TestMedAlpha` is back |
 | `NN-*.yaml` | one per matrix row (`00` reproduces the Back up now finding) |
 
-## Selector gaps (no product change made)
+## Selectors
 
-- Backup settings: "Back up now" and the status line are merged into one
-  Semantics node with the whole "Backed up to" card, so the flows tap it by
-  position (`50%,46%`) and read the status from the merged label.
-- Backup password sheet: the two password fields have no label, hint or
-  identifier; tapped by position.
-- Restore "Choose a backup": entries read `<model> · <date>` with no time, so
-  several backups from one day look identical; the flows take the first
-  (newest).
+The flows tap the backup screens by their Semantics identifiers (Flutter
+exposes them to Maestro as `id:`), not by position:
+
+- Storage & sync: `backup.status`, `backup.backUpNow`, `backup.keptRestore`,
+  `restore.open`, `storage.category.<id>`; the sheet's clouds
+  `storage.connect.<target>` / `storage.disconnect`.
+- Backup ask: `backup.consentTurnOn`, `backup.consentLater`,
+  `backup.where.<target>`, `backup.whereContinue`.
+- Password sheet: `backup.password`, `backup.passwordConfirm`,
+  `backup.passwordSaved` (the "I've saved my password" tick that Save waits
+  for), `backup.passwordSave`.
+- Restore: `restore.candidate.<n>` (newest first), `restore.password`,
+  `restore.unlock`, `restore.keep`, `restore.lockPassword`,
+  `restore.lockConfirm`, `restore.lock`, `restore.done`.
+- Removal guard: `backup.guardBackUpFirst`, `backup.guardRemove` (Profile);
+  `backup.guardRestore`, `backup.guardErase` (Unlock's Start over).
+
+Remaining gap: several backups from one day differ only by their time on the
+"Welcome back" cards; the flows take the first (newest).
+

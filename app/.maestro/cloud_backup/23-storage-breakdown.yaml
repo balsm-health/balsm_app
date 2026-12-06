@@ -1,15 +1,24 @@
 appId: app.balsm.health
-# Row 23: Storage breakdown has a row per category and a total. The OS
-# comparison (within 10%) is done by run.sh row 23 from `dumpsys diskstats`
-# and needs a release build to mean anything (debug ships ~164 MB of assets).
+# Row 23: Storage & sync's "Space on this phone" has a row per category and
+# a total. The OS comparison (within 10%) is done by run.sh row 23 from
+# `dumpsys diskstats` and needs a release build to mean anything (debug ships
+# ~164 MB of assets).
 ---
 - runFlow: _unlock.yaml
-- tapOn: "Profile"
-- tapOn: "Storage & sync.*"
-- extendedWaitUntil:
-    visible: "Breakdown"
-    timeout: 10000
+- runFlow: _open_backup_settings.yaml
+- scrollUntilVisible:
+    element: "Space on this phone"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "used by Balsm"
+    direction: DOWN
 - assertVisible: "Health data"
-- assertVisible: "On this phone: .*"
-# The "Backup: ..." line only shows while a cloud is on; not asserted here.
-- takeScreenshot: 23-breakdown
+# "In Google Drive" and the Drive quota card only show while backup is on;
+# not asserted here.
+- takeScreenshot: 23-space-on-phone
+- scrollUntilVisible:
+    element: "What syncs, and where"
+    direction: DOWN
+- assertVisible:
+    id: "storage.category.records"
+- takeScreenshot: 23-what-syncs

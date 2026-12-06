@@ -20,19 +20,17 @@ env:
     timeout: 20000
 - tapOn: ${DRIVE_ACCOUNT}
 - extendedWaitUntil:
-    visible: "Choose a backup|Enter your backup password|Lock Balsm on this phone"
+    visible: "Welcome back|Enter your backup password|Lock Balsm on this phone"
     timeout: 60000
-# Each install writes its own backup, so earlier runs leave more than one.
-# The list is newest first (RestoreEngine.discover sorts by createdAt).
-# Selector gap: entries read "<model> · <date>" with no time, so several
-# backups from one day are indistinguishable; the first one is tapped.
+# Each install writes its own backup, so earlier runs leave more than one:
+# "Welcome back" lists them as cards, newest first (RestoreEngine.discover
+# sorts by createdAt). The first card is the newest.
 - runFlow:
     when:
-      visible: "Choose a backup"
+      visible: "Welcome back"
     commands:
       - tapOn:
-          text: "samsung.*"
-          index: 0
+          id: "restore.candidate.0"
 - extendedWaitUntil:
     visible: "Enter your backup password|Lock Balsm on this phone"
     timeout: 60000

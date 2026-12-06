@@ -1,5 +1,5 @@
 appId: app.balsm.health
-# Row 18: app in use (Meds open) -> Backup settings -> Restore -> after the
+# Row 18: app in use (Meds open) -> Storage & sync -> Restore -> after the
 # restore the app shows the restored data with no relaunch; no error dialog.
 # Needs a restored account whose backup is off ("kept · Restore" row), e.g.
 # the state 03 leaves.
@@ -12,46 +12,17 @@ env:
     visible: ".*TestMedAlpha.*"
     timeout: 10000
 - runFlow: _open_backup_settings.yaml
-- tapOn: "Your backup in Google Drive is kept.*"
+- scrollUntilVisible:
+    element:
+      id: "backup.keptRestore"
+    direction: DOWN
+- tapOn:
+    id: "backup.keptRestore"
+- runFlow: _restore_replace.yaml
 - extendedWaitUntil:
-    visible: "Choose a backup|Enter your backup password|Replace the data on this phone\\?"
+    visible:
+      id: "backup.status"
     timeout: 60000
-- runFlow:
-    when:
-      visible: "Choose a backup"
-    commands:
-      - tapOn:
-          text: "samsung.*"
-          index: 0
-- extendedWaitUntil:
-    visible: "Enter your backup password|Replace the data on this phone\\?"
-    timeout: 60000
-- runFlow:
-    when:
-      visible: "Enter your backup password"
-    commands:
-      - tapOn: "Backup password"
-      - inputText: ${BACKUP_PASSWORD}
-      - pressKey: Enter
-      - tapOn: "Continue"
-- extendedWaitUntil:
-    visible: "Replace the data on this phone\\?"
-    timeout: 60000
-- tapOn: "Replace"
-- extendedWaitUntil:
-    visible: "Backup & sync|This isn't the account in your backup"
-    timeout: 120000
-# Same device-only account, yet the flow reports an account mismatch.
-- runFlow:
-    when:
-      visible: "This isn't the account in your backup"
-    commands:
-      - takeScreenshot: 18-account-mismatch
-      - tapOn: "Keep it in this account"
-- extendedWaitUntil:
-    visible: "Backup & sync"
-    timeout: 60000
-- back
 - back
 - tapOn: "Meds"
 - takeScreenshot: 18-meds-after-restore

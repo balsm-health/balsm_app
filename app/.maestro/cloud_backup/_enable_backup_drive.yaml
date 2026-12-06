@@ -1,5 +1,6 @@
 appId: app.balsm.health
-# From the "Back up to Google Drive?" consent sheet: Back up -> Google account
+# From the one-time "Keep a safe copy of your health records" ask: Turn on
+# backup -> Where (Google Drive, the Android default) -> Google account
 # chooser -> backup password. DRIVE_ACCOUNT is a regex for the Google account
 # already on the phone (never add/remove accounts). The account only holds the
 # Drive appData backup; it is not signed in to the Balsm server.
@@ -8,9 +9,17 @@ env:
   BACKUP_PASSWORD: "BackupPw2026x"
 ---
 - extendedWaitUntil:
-    visible: "Back up to Google Drive?"
+    visible:
+      id: "backup.consentTurnOn"
     timeout: 15000
-- tapOn: "Back up"
+- tapOn:
+    id: "backup.consentTurnOn"
+- extendedWaitUntil:
+    visible:
+      id: "backup.whereContinue"
+    timeout: 10000
+- tapOn:
+    id: "backup.whereContinue"
 - extendedWaitUntil:
     visible: "Choose an account"
     timeout: 20000
@@ -22,16 +31,19 @@ env:
     commands:
       - tapOn: "Allow"
 - extendedWaitUntil:
-    visible: "Backup password"
+    visible:
+      id: "backup.password"
     timeout: 30000
-# Selector gap: the two password fields carry no Semantics label/identifier,
-# so they are tapped by position (sheet layout on a 1080x2340 screen).
 - tapOn:
-    point: "50%,62%"
+    id: "backup.password"
 - inputText: ${BACKUP_PASSWORD}
 - hideKeyboard
 - tapOn:
-    point: "50%,72%"
+    id: "backup.passwordConfirm"
 - inputText: ${BACKUP_PASSWORD}
 - hideKeyboard
-- tapOn: "Save password"
+# Save stays off until "I've saved my password somewhere safe" is ticked.
+- tapOn:
+    id: "backup.passwordSaved"
+- tapOn:
+    id: "backup.passwordSave"

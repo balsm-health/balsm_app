@@ -1,0 +1,41 @@
+appId: app.balsm.health
+# From a restore opened over a phone that has data (Storage & sync's kept
+# backup): newest backup -> password -> Replace -> account question ->
+# "Everything's back" -> Continue. The caller waits for the screen it lands on.
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- extendedWaitUntil:
+    visible: "Welcome back|Enter your backup password|Replace the data on this phone\\?"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Welcome back"
+    commands:
+      - tapOn:
+          id: "restore.candidate.0"
+- extendedWaitUntil:
+    visible: "Enter your backup password|Replace the data on this phone\\?"
+    timeout: 60000
+- runFlow: _unlock_backup.yaml
+- extendedWaitUntil:
+    visible: "Replace the data on this phone\\?"
+    timeout: 60000
+- tapOn: "Replace"
+- extendedWaitUntil:
+    visible: "Everything.s back|This isn't the account in your backup"
+    timeout: 120000
+# Same device-only account, yet the flow may report an account mismatch.
+- runFlow:
+    when:
+      visible: "This isn't the account in your backup"
+    commands:
+      - takeScreenshot: restore-account-mismatch
+      - tapOn:
+          id: "restore.keep"
+- extendedWaitUntil:
+    visible: "Everything.s back"
+    timeout: 60000
+- takeScreenshot: restore-done
+- tapOn:
+    id: "restore.done"

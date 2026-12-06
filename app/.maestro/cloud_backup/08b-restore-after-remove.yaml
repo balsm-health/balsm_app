@@ -1,17 +1,10 @@
 appId: app.balsm.health
-# Row 8 (part 2): after "Remove anyway", the cloud copy still restores on a
-# "new phone" (run.sh reinstalls between 08 and 08b).
+# Row 8 (part 2): after "Remove without backing up", the cloud copy still
+# restores on a "new phone" (run.sh reinstalls between 08 and 08b).
 env:
   BACKUP_PASSWORD: "BackupPw2026x"
 ---
 - runFlow: _restore_start.yaml
-- runFlow:
-    when:
-      visible: "Enter your backup password"
-    commands:
-      - tapOn: "Backup password"
-      - inputText: ${BACKUP_PASSWORD}
-      - pressKey: Enter
-      - tapOn: "Continue"
+- runFlow: _unlock_backup.yaml
 - runFlow: _restore_finish.yaml
 - takeScreenshot: 08b-restored

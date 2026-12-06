@@ -1,6 +1,7 @@
 appId: app.balsm.health
 # Row 20: unlock screen of an existing account -> "Forgot password? Start
-# over" -> guard -> Restore from backup -> set a NEW app password -> restore
+# over" -> "Forgot your Balsm password?" -> Erase Balsm, then restore from
+# backup -> set a NEW app password -> restore
 # completes, and the new password unlocks the app after a relaunch.
 env:
   DRIVE_ACCOUNT: ".*@balsm\\.health"
@@ -22,12 +23,13 @@ env:
     timeout: 10000
 - tapOn: "Remove"
 - extendedWaitUntil:
-    visible: "You have a backup.*"
+    visible: "Forgot your Balsm password\\?"
     timeout: 15000
 - takeScreenshot: 20-guard
-- tapOn: "Restore from backup"
+- tapOn:
+    id: "backup.guardRestore"
 - extendedWaitUntil:
-    visible: "Choose an account|Choose a backup|Enter your backup password|Lock Balsm on this phone"
+    visible: "Choose an account|Welcome back|Enter your backup password|Lock Balsm on this phone|Replace the data on this phone\\?"
     timeout: 60000
 - runFlow:
     when:
@@ -35,15 +37,14 @@ env:
     commands:
       - tapOn: ${DRIVE_ACCOUNT}
 - extendedWaitUntil:
-    visible: "Choose a backup|Enter your backup password|Lock Balsm on this phone"
+    visible: "Welcome back|Enter your backup password|Lock Balsm on this phone|Replace the data on this phone\\?"
     timeout: 60000
 - runFlow:
     when:
-      visible: "Choose a backup"
+      visible: "Welcome back"
     commands:
       - tapOn:
-          text: "samsung.*"
-          index: 0
+          id: "restore.candidate.0"
 - extendedWaitUntil:
     visible: "Enter your backup password|Lock Balsm on this phone|Replace the data on this phone\\?"
     timeout: 60000
@@ -57,14 +58,17 @@ env:
 - extendedWaitUntil:
     visible: "Enter your backup password|Lock Balsm on this phone"
     timeout: 60000
+- runFlow: _unlock_backup.yaml
+# With a password the key is resolved first, so the replace question can
+# come after it.
+- extendedWaitUntil:
+    visible: "Lock Balsm on this phone|Replace the data on this phone\\?"
+    timeout: 60000
 - runFlow:
     when:
-      visible: "Enter your backup password"
+      visible: "Replace the data on this phone\\?"
     commands:
-      - tapOn: "Backup password"
-      - inputText: ${BACKUP_PASSWORD}
-      - pressKey: Enter
-      - tapOn: "Continue"
+      - tapOn: "Replace"
 - runFlow:
     file: _restore_finish.yaml
     env:

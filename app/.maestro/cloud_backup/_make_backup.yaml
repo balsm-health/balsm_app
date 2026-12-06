@@ -9,10 +9,9 @@ appId: app.balsm.health
     timeout: 20000
 - runFlow: _add_fake_med.yaml
 - runFlow: _open_backup_settings.yaml
-# "Back up now" sits inside a merged Semantics node; tapped by position.
 - tapOn:
-    point: "50%,46%"
+    id: "backup.backUpNow"
 - extendedWaitUntil:
-    visible: ".*Last backup just now.*"
+    visible: ".*(Last backup just now|Backup complete).*"
     timeout: 90000
 - takeScreenshot: backup-made

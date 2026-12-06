@@ -7,15 +7,18 @@ env:
 - extendedWaitUntil:
     visible: "Lock Balsm on this phone"
     timeout: 60000
-- tapOn: "Password"
+- tapOn:
+    id: "restore.lockPassword"
 - inputText: ${APP_PASSWORD}
-- pressKey: Enter
-- tapOn: "Confirm password"
+- hideKeyboard
+- tapOn:
+    id: "restore.lockConfirm"
 - inputText: ${APP_PASSWORD}
-- pressKey: Enter
-- tapOn: "Continue"
+- hideKeyboard
+- tapOn:
+    id: "restore.lock"
 - extendedWaitUntil:
-    visible: "Don.t allow|Back up to Google Drive\\?|Profile|Finish restore"
+    visible: "Don.t allow|Keep a safe copy of your health records|Profile|Finish restoring"
     timeout: 120000
 - runFlow:
     when:
@@ -24,10 +27,11 @@ env:
       - tapOn: "Don.t allow"
 - runFlow:
     when:
-      visible: "Back up to Google Drive\\?"
+      visible: "Keep a safe copy of your health records"
     commands:
       - takeScreenshot: restore-consent-asked-again
-      - tapOn: "Not now"
+      - tapOn:
+          id: "backup.consentLater"
 - tapOn: "Meds"
 - extendedWaitUntil:
     visible: ".*TestMedAlpha.*"
