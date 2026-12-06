@@ -386,7 +386,11 @@ void main() {
     });
 
     test('every prop key is on the telemetry allowlist', () {
-      expect(kTelemetryAllowlist, containsAll(['target', 'duration_ms', 'size_bucket', 'files_bucket', 'error_class']));
+      expect(
+        kTelemetryAllowlist,
+        containsAll(['target', 'duration_ms', 'size_bucket', 'files_bucket', 'error_class', 'key_source']),
+      );
+      expect(scrubTelemetry({'key_source': 'password'}), {'key_source': 'password'});
     });
 
     test('buckets', () {

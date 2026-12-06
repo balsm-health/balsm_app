@@ -56,9 +56,10 @@ const Set<String> kNonPhiAllowlist = {
   // experiment arm, the state a toggle moved to.
   'step', 'variant', 'enabled', 'source', 'result',
   // Cloud backup outcomes: the target ('icloud' | 'drive'), coarse size and
-  // uploaded-file buckets, and a constant error class. Never names or counts
+  // uploaded-file buckets, a constant error class, and where a restored key
+  // came from ('keychain' | 'password'). Never names or counts
   // of medical items.
-  'target', 'size_bucket', 'files_bucket', 'error_class',
+  'target', 'size_bucket', 'files_bucket', 'error_class', 'key_source',
   // Support-only session replay (super properties while it runs): a flag, when
   // the consent runs out, and a random code with no link to the person.
   'support_recording', 'support_recording_expires_at', 'support_code',
