@@ -209,6 +209,24 @@ void main() {
     svc.dispose();
   });
 
+  test('a retry during a run that leaves the backup owed runs once more after it', () async {
+    drive()
+      ..gate = Completer<void>()
+      ..results.add(const SocketException('down'));
+    final svc = build();
+    final first = svc.flush();
+    await pumpEventQueue();
+    await local.writeToken('balsm.backup.dirty', '1'); // owed from earlier
+    online.add(true);
+    await pumpEventQueue();
+    drive().gate!.complete();
+    await first;
+    await pumpEventQueue();
+    expect(drive().runs, hasLength(2));
+    expect(status.state.state, SyncState.synced);
+    svc.dispose();
+  });
+
   group('outcomes that need the user survive a relaunch', () {
     Future<SyncStatus> relaunch() async {
       final fresh = SyncStatusNotifier();
@@ -446,7 +464,7 @@ void main() {
     test('backs up to the new target, then deletes the old copy when asked', () async {
       settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
       final svc = build();
-      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isTrue);
+      expect((await svc.switchTarget(BackupTarget.drive, deleteOld: true)).switched, isTrue);
       expect(drive().runs, hasLength(1));
       expect(engines[BackupTarget.icloud]!.storedDeletes, 1);
       expect(engines[BackupTarget.icloud]!.deleteAlls, 0);
@@ -457,7 +475,7 @@ void main() {
       settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
       final svc = build();
       await svc.pauseAutomatic();
-      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isFalse);
+      expect((await svc.switchTarget(BackupTarget.drive, deleteOld: true)).switched, isFalse);
       expect(drive().runs, isEmpty);
       expect(engines[BackupTarget.icloud]!.storedDeletes, 0);
       svc.dispose();
@@ -467,7 +485,7 @@ void main() {
       settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
       drive().results.add(const BackupNeedsPassword());
       final svc = build();
-      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isFalse);
+      expect((await svc.switchTarget(BackupTarget.drive, deleteOld: true)).switched, isFalse);
       expect(engines[BackupTarget.icloud]!.storedDeletes, 0);
       expect(status.state.state, SyncState.needsPassword);
       svc.dispose();
@@ -476,22 +494,45 @@ void main() {
     test('disabled: nothing happens', () async {
       settings = const BackupSettings(enabled: false, target: BackupTarget.icloud);
       final svc = build();
-      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isFalse);
+      expect((await svc.switchTarget(BackupTarget.drive, deleteOld: true)).switched, isFalse);
       expect(drive().runs, isEmpty);
       expect(engines[BackupTarget.icloud]!.storedDeletes, 0);
       svc.dispose();
     });
 
-    test('an owed account erasure is applied to the new copy, and stays owed while the old one is kept', () async {
+    test('an owed erasure: purged from the new copy, the old copy deleted even when kept by choice', () async {
       settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
       await local.writeToken('balsm.backup.pending_purge', '{"all":false,"accounts":["u1"]}');
       final svc = build();
-      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: false), isTrue);
+      final r = await svc.switchTarget(BackupTarget.drive, deleteOld: false);
+      expect((r.switched, r.oldDeleted, r.oldDeletedForErasure), (true, true, true));
       expect(drive().runs.single.purge, {'u1'});
-      expect(await local.readToken('balsm.backup.pending_purge'), isNotNull);
-
-      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isTrue);
+      expect(engines[BackupTarget.icloud]!.storedDeletes, 1);
       expect(await local.readToken('balsm.backup.pending_purge'), isNull);
+      svc.dispose();
+    });
+
+    test('no erasure owed and the old copy kept by choice: it stays', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      final svc = build();
+      final r = await svc.switchTarget(BackupTarget.drive, deleteOld: false);
+      expect((r.switched, r.oldDeleted, r.oldDeletedForErasure), (true, false, false));
+      expect(engines[BackupTarget.icloud]!.storedDeletes, 0);
+      svc.dispose();
+    });
+
+    test('the old copy cannot be deleted: no switch, and the erasure stays owed', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      await local.writeToken('balsm.backup.pending_purge', '{"all":false,"accounts":["u1"]}');
+      engines[BackupTarget.icloud] = _ThrowingStoredDeleteEngine();
+      final svc = build();
+      final r = await svc.switchTarget(BackupTarget.drive, deleteOld: true);
+      expect(r.switched, isFalse);
+      expect(await local.readToken('balsm.backup.pending_purge'), '{"all":false,"accounts":["u1"]}');
+      expect(status.state.state, SyncState.offline);
+      // The old target's next run still purges the account.
+      await svc.flush(manual: true);
+      expect(engines[BackupTarget.icloud]!.runs.single.purge, {'u1'});
       svc.dispose();
     });
 
@@ -499,7 +540,7 @@ void main() {
       settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
       await local.writeToken('balsm.backup.pending_purge', '{"all":true,"accounts":["u1"]}');
       final svc = build();
-      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isFalse);
+      expect((await svc.switchTarget(BackupTarget.drive, deleteOld: true)).switched, isFalse);
       expect(drive().runs, isEmpty);
       expect(engines[BackupTarget.icloud]!.deleteAlls, 1);
       svc.dispose();
@@ -619,6 +660,11 @@ void main() {
     svc.dispose();
     again.dispose();
   });
+}
+
+class _ThrowingStoredDeleteEngine extends _FakeEngine {
+  @override
+  Future<void> deleteStoredBackup() async => throw const SocketException('down');
 }
 
 class _ThrowingDeleteEngine extends _FakeEngine {

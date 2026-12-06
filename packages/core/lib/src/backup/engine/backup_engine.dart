@@ -205,13 +205,13 @@ class BackupEngine {
           appVersion: h.appVersion,
           wrappedKey: wrapped,
         );
-        await _store.put(
-          path,
-          await ManifestCodec.encode(
-            BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
-            manifestKey,
-          ),
+        final encoded = await ManifestCodec.encode(
+          BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
+          manifestKey,
         );
+        // Lease check; see the note on _ensureHeld.
+        await _ensureHeld();
+        await _store.put(path, encoded);
       });
 
   /// Deletes this backup's objects, legacy objects and every local copy of
@@ -230,6 +230,7 @@ class BackupEngine {
 
   Future<void> _deleteStored() async {
     final vaulted = await _keyVault.read();
+    await _ensureHeld();
     if (vaulted != null) await _store.deletePrefix(BackupPaths.root(vaulted.backupId));
     await _deleteLegacy();
   }
@@ -298,6 +299,7 @@ class BackupEngine {
     try {
       final bytes = await snapshot.readAsBytes();
       dbBytes = bytes.length;
+      // Lease check; see the note on _ensureHeld.
       await _ensureHeld();
       await _store.put(BackupPaths.db(id, generation), bytes);
     } finally {
@@ -331,6 +333,7 @@ class BackupEngine {
       generations: [current, ...keep],
     );
     final encoded = await ManifestCodec.encode(manifest, manifestKey);
+    // Lease check; see the note on _ensureHeld.
     await _ensureHeld();
     await _store.put(BackupPaths.manifest(id), encoded);
     await _local.deleteToken(pendingTakeoverStorageKey);
@@ -359,11 +362,19 @@ class BackupEngine {
     final staleDb = (await _store.list(dbPrefix)).where((p) => !keepDb.contains(p.substring(dbPrefix.length)));
     final staleFiles =
         (await _store.list(filesPrefix)).where((p) => !keepFiles.contains(p.substring(filesPrefix.length)));
-    await Future.forEach([...staleDb, ...staleFiles], _store.delete);
+    await Future.forEach([...staleDb, ...staleFiles], _heldDelete);
     await _deleteLegacy();
   }
 
-  Future<void> _deleteLegacy() async => Future.forEach(await _store.list(BackupPaths.legacyPrefix), _store.delete);
+  Future<void> _deleteLegacy() async => Future.forEach(await _store.list(BackupPaths.legacyPrefix), _heldDelete);
+
+  /// Deletes [path] only while this engine still owns the lock, so a holder
+  /// that lost it stops collecting at once (the new holder's fresh objects
+  /// are never touched).
+  Future<void> _heldDelete(String path) async {
+    await _ensureHeld();
+    await _store.delete(path);
+  }
 
   /// The local wrapped key if it is bound to [backupId]; a key for another
   /// backup (or in an unreadable form) is deleted.
@@ -394,7 +405,13 @@ class BackupEngine {
 
   static VaultedKey _newKey() => VaultedKey(const Uuid().v4(), BackupKeys.generate().master);
 
-  /// Throws [_LockLost] when another holder has taken the lock over.
+  /// Throws [_LockLost] when another holder has taken the lock over. Called
+  /// right before each store write or delete that must not race a new holder.
+  ///
+  /// Accepted lease limit: the check and the write are not atomic. A put or
+  /// delete already in flight when a suspended holder's lock is taken over
+  /// can still land afterwards. Full fencing would need conditional writes in
+  /// the store (Drive etag / CloudKit change tag), which is out of scope.
   Future<void> _ensureHeld() async {
     if (!await _lock.stillHeld()) throw const _LockLost();
   }
@@ -405,6 +422,8 @@ class BackupEngine {
         await _acquireWithin(DateTime.now().add(_lockWait));
         try {
           await op();
+        } on _LockLost {
+          throw const BackupBusyException();
         } finally {
           await _lock.release();
         }

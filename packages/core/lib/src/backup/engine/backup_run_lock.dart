@@ -49,6 +49,9 @@ class BackupRunLock {
   /// Takes the lock if it is free (or stale); false when another holder has it.
   Future<bool> tryAcquire() async {
     if (_token != null && await stillHeld()) return true;
+    // A lock lost to a take-over: stop its heartbeat before trying again.
+    _beat?.cancel();
+    _beat = null;
     _token = null;
     if (await _create()) return true;
     if (!await _isStale(file)) return false;

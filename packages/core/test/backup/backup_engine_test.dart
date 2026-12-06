@@ -490,6 +490,42 @@ void main() {
       await other.release();
     });
 
+    Future<BackupRunLock> takeOver() async {
+      lockFile().setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 10)));
+      final other = BackupRunLock(lockFile());
+      expect(await other.tryAcquire(), isTrue);
+      return other;
+    }
+
+    test('garbage collection stops at the first delete after the lock is lost', () async {
+      await engine().run(passwordRequired: false);
+      await vault.save('more.pdf', bytesOf('more'), scope: u1);
+      await engine().run(passwordRequired: false);
+      await vault.save('again.pdf', bytesOf('again'), scope: u1);
+      store.objects['balsm-backup-a.aes'] = bytesOf('legacy');
+      store.objects['balsm-backup-b.aes'] = bytesOf('legacy');
+      BackupRunLock? other;
+      final hooked = _HookStore(store, onDelete: () async => other ??= await takeOver());
+
+      expect(await engine(backupStore: hooked).run(passwordRequired: false), isA<BackupCompleted>());
+      expect(hooked.deletes, 1, reason: 'one delete was in flight when the lock went; no more after it');
+      expect(store.objects.keys.where((k) => k.startsWith('balsm-backup-')), isNotEmpty);
+      expect(await other!.stillHeld(), isTrue);
+      await other!.release();
+    });
+
+    test('setPassword does not rewrite the manifest once the lock is lost', () async {
+      await engine().run(passwordRequired: false);
+      final id = await backupId();
+      final before = store.objects[BackupPaths.manifest(id)];
+      BackupRunLock? other;
+      final hooked = _HookStore(store, onGet: () async => other ??= await takeOver());
+
+      await expectLater(engine(backupStore: hooked).setPassword('pw12345678'), throwsA(isA<BackupBusyException>()));
+      expect(store.objects[BackupPaths.manifest(id)], before);
+      await other!.release();
+    });
+
     test('the lock is released when a run fails', () async {
       store.failNextPutAt('backup/', const BackupUnavailableException('offline'));
       await expectLater(engine().run(passwordRequired: false), throwsA(isA<BackupUnavailableException>()));
@@ -521,6 +557,38 @@ void main() {
       expect(lockFile().existsSync(), isFalse);
     });
   });
+}
+
+/// Delegates to [_inner], calling a hook before each `get` / `delete`.
+class _HookStore extends InMemoryBackupStore {
+  _HookStore(this._inner, {this.onGet, this.onDelete});
+
+  final InMemoryBackupStore _inner;
+  final Future<void> Function()? onGet;
+  final Future<void> Function()? onDelete;
+  int deletes = 0;
+
+  @override
+  Future<void> put(String path, Uint8List bytes) => _inner.put(path, bytes);
+
+  @override
+  Future<Uint8List?> get(String path) async {
+    await onGet?.call();
+    return _inner.get(path);
+  }
+
+  @override
+  Future<Set<String>> list(String prefix) => _inner.list(prefix);
+
+  @override
+  Future<void> delete(String path) async {
+    await onDelete?.call();
+    deletes++;
+    return _inner.delete(path);
+  }
+
+  @override
+  Future<void> deletePrefix(String prefix) => _inner.deletePrefix(prefix);
 }
 
 /// Holds the first `put` open until [gate] completes.

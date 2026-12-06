@@ -38,6 +38,22 @@ class BackupProgress {
   final int filesTotal;
 }
 
+/// Outcome of [BackupService.switchTarget].
+class TargetSwitch {
+  const TargetSwitch({this.switched = false, this.oldDeleted = false, this.oldDeletedForErasure = false});
+
+  /// The new copy is complete (and the old one deleted where required): save
+  /// the new target.
+  final bool switched;
+
+  /// The copy in the previous target was deleted.
+  final bool oldDeleted;
+
+  /// It was deleted although the user chose to keep it, because it held an
+  /// account whose erasure was owed. Tell the user.
+  final bool oldDeletedForErasure;
+}
+
 /// Non-null while a backup run is in flight.
 final backupProgressProvider = StateProvider<BackupProgress?>((_) => null);
 
@@ -115,6 +131,10 @@ class BackupService {
   bool _rerun = false;
   bool _rerunManual = false;
 
+  /// A retry (reconnect, launch) arrived during a run: run again after it
+  /// only if the run left the backup still owed.
+  bool _rerunIfDirty = false;
+
   /// A password protects the key unless the platform keychain syncs it
   /// (iPhone + iCloud).
   bool passwordRequiredFor(BackupTarget t) =>
@@ -136,7 +156,9 @@ class BackupService {
 
   Future<void> _flushChain(bool manual) async {
     await _serial(() => _flushOnce(manual));
-    if (!_rerun) return;
+    final retry = _rerunIfDirty;
+    _rerunIfDirty = false;
+    if (!_rerun && !(retry && await _local.readToken(_kDirty) == '1')) return;
     final again = _rerunManual;
     _rerun = false;
     _rerunManual = false;
@@ -274,10 +296,16 @@ class BackupService {
         _ => 'other',
       };
 
-  /// A run in flight already covers what is owed, so no back-to-back re-run.
+  /// During a run in flight the retry is queued, not dropped: it runs after
+  /// that run only if the backup is still owed then (so a launch that owes a
+  /// run does not run twice back to back).
   Future<void> _retryIfDirty() async {
     if (await _local.readToken(_kDirty) != '1') return;
-    if (_flushing != null) return;
+    final running = _flushing;
+    if (running != null) {
+      _rerunIfDirty = true;
+      return running;
+    }
     await flush();
   }
 
@@ -358,31 +386,46 @@ class BackupService {
 
   /// Backs up fully to [to]; only once that completed, and when [deleteOld],
   /// deletes the copy in the previous target (the key is kept: the same
-  /// backup carries on in [to]). Returns whether the backup to [to] completed;
-  /// the caller then saves [to] as the target.
+  /// backup carries on in [to]). When [TargetSwitch.switched], the caller
+  /// saves [to] as the target; otherwise it keeps the old one.
   ///
   /// Like a flush it needs backup enabled and not paused (paused: the phone
-  /// may hold nothing worth keeping), and it honours owed erasure: deleted
-  /// accounts are purged from the new copy, and while the last account's
-  /// erasure is owed nothing is written anywhere (the backup is deleted
-  /// instead). When the old copy is kept, owed erasure stays owed for it.
-  Future<bool> switchTarget(BackupTarget to, {required bool deleteOld}) async {
+  /// may hold nothing worth keeping), and it honours owed erasure:
+  /// - deleted accounts are purged from the new copy;
+  /// - the old copy still holds them, so it is deleted even when [deleteOld]
+  ///   is false ([TargetSwitch.oldDeletedForErasure], for the UI to say so);
+  /// - the erasure record is cleared only after that delete succeeded; if it
+  ///   fails the switch does not happen and the erasure stays owed for the
+  ///   old target, whose next run purges it;
+  /// - while the last account's erasure is owed nothing is written anywhere
+  ///   (the backup is deleted instead).
+  Future<TargetSwitch> switchTarget(BackupTarget to, {required bool deleteOld}) async {
     final s = await _settings();
-    if (!s.enabled) return false;
+    if (!s.enabled) return const TargetSwitch();
     final from = s.target;
     if (await isPaused()) {
       _status.set(SyncState.paused);
-      return false;
+      return const TargetSwitch();
     }
-    var completed = false;
+    var result = const TargetSwitch();
     await _serial(() async {
       final purge = await _pendingPurge();
       if (purge.unreadable) return _purgeRecordUnreadable(from);
       if (purge.all) return _deleteWholeBackup(from);
-      completed = await _run(to, purge: purge.accounts, clearPurge: deleteOld);
-      if (completed && deleteOld && from != to) await _engineFor(from).deleteStoredBackup();
+      final erasureOwed = purge.accounts.isNotEmpty;
+      final removeOld = from != to && (deleteOld || erasureOwed);
+      if (!await _run(to, purge: purge.accounts, clearPurge: false)) return;
+      if (removeOld) {
+        try {
+          await _engineFor(from).deleteStoredBackup();
+        } on Object catch (e) {
+          return _failed(from, e);
+        }
+      }
+      if (erasureOwed) await _clearPurged(purge.accounts);
+      result = TargetSwitch(switched: true, oldDeleted: removeOld, oldDeletedForErasure: removeOld && !deleteOld);
     });
-    return completed;
+    return result;
   }
 
   /// Stops every backup, manual included, until [resume].
