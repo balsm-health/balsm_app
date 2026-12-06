@@ -1,1 +1,0 @@
-Bold Text and Increase Contrast are honoured: with Bold Text on, headings stay heavier than the thickened body text; with Increase Contrast on, outlines go to 2px in a darker grey, focus and selection rings to 3px, secondary and hint text darken to at least 7:1 and the accent switches to its darkest shade ([#200](https://github.com/balsm-health/balsm_app/pull/200))
