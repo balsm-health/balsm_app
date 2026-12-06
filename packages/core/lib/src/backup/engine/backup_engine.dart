@@ -1,0 +1,337 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:uuid/uuid.dart';
+
+import '../../data_source/file_store.dart';
+import '../../secure_storage/secure_storage_wrapper.dart';
+import '../keys/backup_key_vault.dart';
+import '../keys/backup_keys.dart';
+import '../manifest/backup_manifest.dart';
+import '../store/backup_store.dart';
+import 'db_snapshotter.dart';
+import 'vault_backup.dart';
+
+/// Supplies the accounts recorded in the manifest.
+// An injectable port, not a function, so implementations can hold state.
+// ignore: one_member_abstracts
+abstract interface class BackupAccountsReader {
+  Future<List<ManifestAccount>> accounts();
+}
+
+/// This installation, as written into the manifest header.
+class DeviceIdentity {
+  const DeviceIdentity({
+    required this.installId,
+    required this.model,
+    required this.platform,
+    required this.appVersion,
+  });
+
+  final String installId;
+  final String model;
+
+  /// 'ios' | 'android'.
+  final String platform;
+  final String appVersion;
+}
+
+/// Outcome of one [BackupEngine.run].
+sealed class BackupRunResult {
+  const BackupRunResult();
+}
+
+class BackupCompleted extends BackupRunResult {
+  const BackupCompleted(this.at, this.totalBytes, this.filesUploaded);
+
+  final DateTime at;
+
+  /// DB snapshot bytes plus the plaintext bytes of every distinct file object.
+  final int totalBytes;
+
+  /// File objects newly uploaded by this run.
+  final int filesUploaded;
+}
+
+/// Another installation writes this backup; nothing was uploaded.
+class BackupOwnedElsewhere extends BackupRunResult {
+  const BackupOwnedElsewhere(this.deviceModel, this.lastAt);
+
+  final String deviceModel;
+  final DateTime lastAt;
+}
+
+/// A password is required but no wrapped key exists yet; nothing was uploaded.
+class BackupNeedsPassword extends BackupRunResult {
+  const BackupNeedsPassword();
+}
+
+/// Too little local space for the DB snapshot; nothing was uploaded.
+class BackupInsufficientSpace extends BackupRunResult {
+  const BackupInsufficientSpace(this.neededBytes);
+
+  final int neededBytes;
+}
+
+/// Performs one backup run against a [BackupStore]: files, then the DB
+/// snapshot, then the manifest (last), then garbage collection.
+///
+/// Errors before the manifest write propagate and leave the previous manifest
+/// untouched. GC errors after it are swallowed: the backup is already safe and
+/// orphans are collected by the next run.
+///
+/// Only one [run] may be in flight; a second concurrent call throws
+/// [StateError]. [setPassword], [deleteAll] and [startSeparateBackup] queue
+/// behind any operation in progress.
+///
+/// `schemaVersion` is the app's DB schema version (drift `schemaVersion`),
+/// recorded per generation so restore can refuse newer backups.
+///
+/// The local wrapped key (`balsm.backup.wrapped_key`) is only used while no
+/// manifest exists; once one does, its header is the source of truth (and
+/// [setPassword] keeps both in step). Never logs keys, file names or data.
+class BackupEngine {
+  BackupEngine({
+    required BackupStore store,
+    required BackupKeyVault keyVault,
+    required DbSnapshotter db,
+    required UserFileStore vault,
+    required BackupAccountsReader accounts,
+    required DeviceIdentity device,
+    required SecureStorageWrapper local,
+    required Future<int> Function() freeBytes,
+    required int schemaVersion,
+    void Function(int done, int total)? onProgress,
+    DateTime Function()? now,
+  })  : _store = store,
+        _keyVault = keyVault,
+        _db = db,
+        _vault = vault,
+        _accounts = accounts,
+        _device = device,
+        _local = local,
+        _freeBytes = freeBytes,
+        _schemaVersion = schemaVersion,
+        _onProgress = onProgress,
+        _now = now ?? DateTime.now;
+
+  static const wrappedKeyStorageKey = 'balsm.backup.wrapped_key';
+  static const pendingTakeoverStorageKey = 'balsm.backup.pending_takeover';
+
+  final BackupStore _store;
+  final BackupKeyVault _keyVault;
+  final DbSnapshotter _db;
+  final UserFileStore _vault;
+  final BackupAccountsReader _accounts;
+  final DeviceIdentity _device;
+  final SecureStorageWrapper _local;
+  final Future<int> Function() _freeBytes;
+  final int _schemaVersion;
+  final void Function(int done, int total)? _onProgress;
+  final DateTime Function() _now;
+
+  Future<void> _tail = Future.value();
+  bool _running = false;
+
+  Future<BackupRunResult> run({
+    required bool passwordRequired,
+    Set<String> purgeAccounts = const {},
+    bool takeOver = false,
+  }) {
+    if (_running) return Future.error(StateError('backup already running'));
+    _running = true;
+    return _exclusive(
+      () => _run(passwordRequired: passwordRequired, purgeAccounts: purgeAccounts, takeOver: takeOver),
+    ).whenComplete(() => _running = false);
+  }
+
+  /// Wraps the master key with [password] (null removes the wrapped key),
+  /// stores it locally and, when a manifest exists, re-encodes it with the
+  /// new header. DB and file objects are not touched.
+  Future<void> setPassword(String? password) => _exclusive(() async {
+        final vaulted = await _ensureKey();
+        final wrapped = password == null ? null : await wrapMaster(vaulted.master, password);
+        if (wrapped == null) {
+          await _local.deleteToken(wrappedKeyStorageKey);
+        } else {
+          await _local.writeToken(wrappedKeyStorageKey, jsonEncode(wrapped.toJson()));
+        }
+        final path = BackupPaths.manifest(vaulted.backupId);
+        final bytes = await _store.get(path);
+        if (bytes == null) return;
+        final manifestKey = await BackupKeys(vaulted.master).manifestKey();
+        final current = await ManifestCodec.decode(bytes, manifestKey);
+        final h = current.header;
+        final header = ManifestHeader(
+          createdAt: h.createdAt,
+          deviceInstallId: h.deviceInstallId,
+          deviceModel: h.deviceModel,
+          platform: h.platform,
+          appVersion: h.appVersion,
+          wrappedKey: wrapped,
+        );
+        await _store.put(
+          path,
+          await ManifestCodec.encode(
+            BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
+            manifestKey,
+          ),
+        );
+      });
+
+  /// Deletes this backup's objects, legacy objects and every local copy of
+  /// the key material (vault, wrapped key, pending takeover).
+  Future<void> deleteAll() => _exclusive(() async {
+        final vaulted = await _keyVault.read();
+        if (vaulted != null) await _store.deletePrefix(BackupPaths.root(vaulted.backupId));
+        await _deleteLegacy();
+        await _keyVault.delete();
+        await _local.deleteToken(wrappedKeyStorageKey);
+        await _local.deleteToken(pendingTakeoverStorageKey);
+      });
+
+  /// Starts a fresh backup under a new master key and id; the old backup is
+  /// left to its owner. The local wrapped key wrapped the old master, so it
+  /// is dropped (a password must be set again).
+  Future<void> startSeparateBackup() => _exclusive(() async {
+        await _keyVault.write(_newKey());
+        await _local.deleteToken(wrappedKeyStorageKey);
+        await _local.deleteToken(pendingTakeoverStorageKey);
+      });
+
+  Future<BackupRunResult> _run({
+    required bool passwordRequired,
+    required Set<String> purgeAccounts,
+    required bool takeOver,
+  }) async {
+    final vaulted = await _ensureKey();
+    final id = vaulted.backupId;
+    final keys = BackupKeys(vaulted.master);
+
+    final previousBytes = await _store.get(BackupPaths.manifest(id));
+    final previousHeader = previousBytes == null ? null : ManifestCodec.readHeader(previousBytes);
+
+    if (previousHeader != null &&
+        previousHeader.deviceInstallId != _device.installId &&
+        !takeOver &&
+        await _local.readToken(pendingTakeoverStorageKey) != id) {
+      return BackupOwnedElsewhere(previousHeader.deviceModel, previousHeader.createdAt);
+    }
+
+    final wrappedKey = previousHeader != null ? previousHeader.wrappedKey : await _localWrappedKey();
+    if (passwordRequired && wrappedKey == null) return const BackupNeedsPassword();
+
+    final sourceBytes = await _db.sourceBytes();
+    if (await _freeBytes() < sourceBytes) return BackupInsufficientSpace(sourceBytes);
+
+    final manifestKey = await keys.manifestKey();
+    final previous = previousBytes == null ? null : await ManifestCodec.decode(previousBytes, manifestKey);
+
+    // 1. Files.
+    final filesPrefix = BackupPaths.file(id, '');
+    final stored = (await _store.list(filesPrefix)).map((p) => p.substring(filesPrefix.length)).toSet();
+    final previouslyReferenced =
+        (previous?.generations ?? const <ManifestGeneration>[]).expand((g) => g.files.values).map((f) => f.objectName);
+    final alreadyUploaded = previouslyReferenced.toSet().intersection(stored);
+    final files = await uploadVault(
+      vault: _vault,
+      store: _store,
+      backupId: id,
+      keys: keys,
+      alreadyUploaded: alreadyUploaded,
+      excludeOwners: purgeAccounts,
+      onProgress: _onProgress,
+    );
+
+    // 2. DB snapshot.
+    final generation = (previous?.generations.firstOrNull?.generation ?? 0) + 1;
+    final snapshot = await _db.export(await keys.snapshotKey());
+    final int dbBytes;
+    try {
+      final bytes = await snapshot.readAsBytes();
+      dbBytes = bytes.length;
+      await _store.put(BackupPaths.db(id, generation), bytes);
+    } finally {
+      // Async on purpose: the sync variant would block the UI isolate.
+      // ignore: avoid_slow_async_io
+      if (await snapshot.exists()) await snapshot.delete();
+    }
+
+    // 3. Manifest, last.
+    final at = _now();
+    final current = ManifestGeneration(
+      generation: generation,
+      dbObject: '$generation',
+      dbBytes: dbBytes,
+      schemaVersion: _schemaVersion,
+      files: files,
+    );
+    final keep = purgeAccounts.isEmpty
+        ? (previous?.generations ?? const <ManifestGeneration>[]).take(1)
+        : const <ManifestGeneration>[];
+    final manifest = BackupManifest(
+      header: ManifestHeader(
+        createdAt: at,
+        deviceInstallId: _device.installId,
+        deviceModel: _device.model,
+        platform: _device.platform,
+        appVersion: _device.appVersion,
+        wrappedKey: wrappedKey,
+      ),
+      accounts: (await _accounts.accounts()).where((a) => !purgeAccounts.contains(a.id)).toList(),
+      generations: [current, ...keep],
+    );
+    await _store.put(BackupPaths.manifest(id), await ManifestCodec.encode(manifest, manifestKey));
+    await _local.deleteToken(pendingTakeoverStorageKey);
+
+    // 4. GC; failures leave orphans for the next run.
+    try {
+      await _collectGarbage(id, manifest);
+    } on Object {
+      // The manifest is written and every object it needs exists.
+    }
+
+    final distinct = Map.fromEntries(files.values.map((f) => MapEntry(f.objectName, f.bytes)));
+    return BackupCompleted(
+      at,
+      dbBytes + distinct.values.fold<int>(0, (a, b) => a + b),
+      distinct.keys.where((o) => !alreadyUploaded.contains(o)).length,
+    );
+  }
+
+  Future<void> _collectGarbage(String id, BackupManifest manifest) async {
+    final dbPrefix = '${BackupPaths.root(id)}db/';
+    final filesPrefix = BackupPaths.file(id, '');
+    final keepDb = manifest.generations.map((g) => g.dbObject).toSet();
+    final keepFiles = manifest.generations.expand((g) => g.files.values).map((f) => f.objectName).toSet();
+    final staleDb = (await _store.list(dbPrefix)).where((p) => !keepDb.contains(p.substring(dbPrefix.length)));
+    final staleFiles =
+        (await _store.list(filesPrefix)).where((p) => !keepFiles.contains(p.substring(filesPrefix.length)));
+    await Future.forEach([...staleDb, ...staleFiles], _store.delete);
+    await _deleteLegacy();
+  }
+
+  Future<void> _deleteLegacy() async => Future.forEach(await _store.list(BackupPaths.legacyPrefix), _store.delete);
+
+  Future<WrappedKey?> _localWrappedKey() async {
+    final json = await _local.readToken(wrappedKeyStorageKey);
+    return json == null ? null : WrappedKey.fromJson(jsonDecode(json) as Map<String, dynamic>);
+  }
+
+  Future<VaultedKey> _ensureKey() async {
+    final existing = await _keyVault.read();
+    if (existing != null) return existing;
+    final created = _newKey();
+    await _keyVault.write(created);
+    return created;
+  }
+
+  static VaultedKey _newKey() => VaultedKey(const Uuid().v4(), BackupKeys.generate().master);
+
+  /// Runs [op] after every previously queued operation has settled.
+  Future<T> _exclusive<T>(Future<T> Function() op) {
+    final result = _tail.then((_) => op());
+    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+}

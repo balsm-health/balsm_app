@@ -1,0 +1,353 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:core/core.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes/in_memory_backup_store.dart';
+
+class _MemKeychain extends SecureStorageWrapper {
+  final Map<String, String> data = {};
+  @override
+  Future<String?> readToken(String key) async => data[key];
+  @override
+  Future<void> writeToken(String key, String value) async => data[key] = value;
+  @override
+  Future<void> deleteToken(String key) async => data.remove(key);
+}
+
+/// Core host tests have no SQLCipher: export writes a small temp file.
+class _FakeSnapshotter implements DbSnapshotter {
+  _FakeSnapshotter(this.dir);
+
+  final Directory dir;
+  int bytes = 100;
+  int exports = 0;
+
+  @override
+  Future<File> export(Uint8List snapshotKey) async {
+    exports++;
+    final f = File('${dir.path}/snap.db');
+    await f.writeAsBytes(List<int>.generate(64, (i) => (i + exports) & 0xff));
+    return f;
+  }
+
+  @override
+  Future<int> sourceBytes() async => bytes;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Accounts implements BackupAccountsReader {
+  List<ManifestAccount> list = const [
+    ManifestAccount(id: 'u1', type: 'server', displayName: 'One'),
+    ManifestAccount(id: 'u2', type: 'device_only', displayName: 'Two'),
+  ];
+  @override
+  Future<List<ManifestAccount>> accounts() async => list;
+}
+
+void main() {
+  late Directory root;
+  late Directory temp;
+  late EncryptedFileStore vault;
+  late InMemoryBackupStore store;
+  late _MemKeychain local;
+  late BackupKeyVault keyVault;
+  late _FakeSnapshotter db;
+  late _Accounts accounts;
+  late int free;
+  late List<(int, int)> progress;
+
+  Future<List<int>> keyFor(UserId u) async => List<int>.generate(32, (i) => (i + u.value.length) & 0xff);
+  Uint8List bytesOf(String s) => Uint8List.fromList(s.codeUnits);
+  const u1 = UserId.value('u1');
+  const u2 = UserId.value('u2');
+
+  BackupEngine engine({String installId = 'install-a', DateTime? at}) => BackupEngine(
+        store: store,
+        keyVault: keyVault,
+        db: db,
+        vault: vault,
+        accounts: accounts,
+        device: DeviceIdentity(installId: installId, model: 'Pixel 9', platform: 'android', appVersion: '1.2.3'),
+        local: local,
+        freeBytes: () async => free,
+        schemaVersion: 7,
+        onProgress: (d, t) => progress.add((d, t)),
+        now: at == null ? null : () => at,
+      );
+
+  Future<String> backupId() async => (await keyVault.read())!.backupId;
+  Future<BackupKeys> keys() async => BackupKeys((await keyVault.read())!.master);
+  Future<BackupManifest> manifest() async =>
+      ManifestCodec.decode(store.objects[BackupPaths.manifest(await backupId())]!, await (await keys()).manifestKey());
+  Set<String> under(String prefix) => store.objects.keys.where((k) => k.startsWith(prefix)).toSet();
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('backup_engine_root');
+    temp = await Directory.systemTemp.createTemp('backup_engine_tmp');
+    vault = EncryptedFileStore(root: root, activeUser: () => u1, keyFor: keyFor);
+    store = InMemoryBackupStore();
+    local = _MemKeychain();
+    keyVault = BackupKeyVault(local: local);
+    db = _FakeSnapshotter(temp);
+    accounts = _Accounts();
+    free = 1 << 30;
+    progress = [];
+    await vault.save('a.pdf', bytesOf('alpha'), scope: u1);
+    await vault.save('b.pdf', bytesOf('bravo'), scope: u1);
+    await vault.save('c.pdf', bytesOf('charlie'), scope: u2);
+  });
+
+  tearDown(() async {
+    await root.delete(recursive: true);
+    await temp.delete(recursive: true);
+  });
+
+  test('first run uploads files, one db, then a manifest that decodes with the BMK', () async {
+    final at = DateTime.utc(2026, 12, 6, 10);
+    final result = await engine(at: at).run(passwordRequired: false);
+
+    expect(result, isA<BackupCompleted>());
+    final done = result as BackupCompleted;
+    expect(done.at, at);
+    expect(done.filesUploaded, 3);
+    final id = await backupId();
+    expect(under('backup/$id/files/'), hasLength(3));
+    expect(under('backup/$id/db/'), {BackupPaths.db(id, 1)});
+    final m = await manifest();
+    expect(m.header.deviceInstallId, 'install-a');
+    expect(m.header.deviceModel, 'Pixel 9');
+    expect(m.header.createdAt, at);
+    expect(m.generations, hasLength(1));
+    expect(m.generations.first.generation, 1);
+    expect(m.generations.first.schemaVersion, 7);
+    expect(m.generations.first.files.keys, unorderedEquals(['u1/a.pdf', 'u1/b.pdf', 'u2/c.pdf']));
+    expect(m.accounts.map((a) => a.id), ['u1', 'u2']);
+    expect(done.totalBytes, m.generations.first.dbBytes + 'alpha'.length + 'bravo'.length + 'charlie'.length);
+    expect(id, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    expect(temp.listSync(), isEmpty, reason: 'snapshot temp file removed');
+  });
+
+  test('unchanged second run uploads no files and keeps 2 generations; third drops gen 1', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    final second = await e.run(passwordRequired: false) as BackupCompleted;
+    final id = await backupId();
+
+    expect(second.filesUploaded, 0);
+    expect((await manifest()).generations.map((g) => g.generation), [2, 1]);
+    expect(under('backup/$id/db/'), {BackupPaths.db(id, 1), BackupPaths.db(id, 2)});
+
+    await e.run(passwordRequired: false);
+    expect((await manifest()).generations.map((g) => g.generation), [3, 2]);
+    expect(under('backup/$id/db/'), {BackupPaths.db(id, 2), BackupPaths.db(id, 3)});
+    expect(under('backup/$id/files/'), hasLength(3));
+  });
+
+  test('killed mid-backup: throws, manifest untouched, old manifest refs all exist', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    final id = await backupId();
+    final before = Uint8List.fromList(store.objects[BackupPaths.manifest(id)]!);
+    await vault.save('d.pdf', bytesOf('delta'), scope: u1);
+
+    store.failNextPutAt('backup/$id/db/', StateError('killed'));
+    await expectLater(e.run(passwordRequired: false), throwsStateError);
+
+    expect(store.objects[BackupPaths.manifest(id)], before);
+    final old = await manifest();
+    final existing = store.objects.keys.toSet();
+    expect(old.generations.map((g) => BackupPaths.db(id, g.generation)).every(existing.contains), isTrue);
+    expect(
+      old.generations
+          .expand((g) => g.files.values)
+          .map((f) => BackupPaths.file(id, f.objectName))
+          .every(existing.contains),
+      isTrue,
+    );
+    expect(temp.listSync(), isEmpty);
+  });
+
+  test('quota on put rethrows and leaves the manifest unchanged', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    final id = await backupId();
+    final before = Uint8List.fromList(store.objects[BackupPaths.manifest(id)]!);
+    await vault.save('d.pdf', bytesOf('delta'), scope: u1);
+
+    store.failNextPutAt('backup/$id/files/', const BackupStoreQuotaException());
+    await expectLater(e.run(passwordRequired: false), throwsA(isA<BackupStoreQuotaException>()));
+    expect(store.objects[BackupPaths.manifest(id)], before);
+  });
+
+  test('another install owns the backup unless taking over', () async {
+    final at = DateTime.utc(2026, 12, 2);
+    await engine(installId: 'install-b', at: at).run(passwordRequired: false);
+    final id = await backupId();
+    final before = Uint8List.fromList(store.objects[BackupPaths.manifest(id)]!);
+
+    final owned = await engine().run(passwordRequired: false);
+    expect(owned, isA<BackupOwnedElsewhere>());
+    expect((owned as BackupOwnedElsewhere).deviceModel, 'Pixel 9');
+    expect(owned.lastAt, at);
+    expect(store.objects[BackupPaths.manifest(id)], before);
+
+    expect(await engine().run(passwordRequired: false, takeOver: true), isA<BackupCompleted>());
+    expect(ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).deviceInstallId, 'install-a');
+  });
+
+  test('pending_takeover for this backup lets the run proceed and is then cleared', () async {
+    await engine(installId: 'install-b').run(passwordRequired: false);
+    local.data['balsm.backup.pending_takeover'] = await backupId();
+
+    expect(await engine().run(passwordRequired: false), isA<BackupCompleted>());
+    expect(local.data.containsKey('balsm.backup.pending_takeover'), isFalse);
+    expect((await manifest()).header.deviceInstallId, 'install-a');
+  });
+
+  test('purge keeps one generation, drops the account and its files', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    await e.run(passwordRequired: false);
+    final id = await backupId();
+    final u2Objects =
+        (await manifest()).generations.first.files.values.where((f) => f.owner == 'u2').map((f) => f.objectName);
+
+    await vault.deleteOwnerFiles(owner: 'u2');
+    accounts.list = accounts.list.where((a) => a.id != 'u2').toList();
+    await e.run(passwordRequired: false, purgeAccounts: {'u2'});
+
+    final m = await manifest();
+    expect(m.generations, hasLength(1));
+    expect(m.accounts.map((a) => a.id), ['u1']);
+    expect(m.generations.first.files.keys, unorderedEquals(['u1/a.pdf', 'u1/b.pdf']));
+    expect(u2Objects.map((o) => BackupPaths.file(id, o)).any(store.objects.containsKey), isFalse);
+    expect(under('backup/$id/db/'), {BackupPaths.db(id, 3)});
+  });
+
+  test('purge excludes the account even when the reader still lists it', () async {
+    await engine().run(passwordRequired: false, purgeAccounts: {'u2'});
+    final m = await manifest();
+    expect(m.accounts.map((a) => a.id), ['u1']);
+    expect(m.generations.first.files.keys, isNot(contains('u2/c.pdf')));
+  });
+
+  test('legacy balsm-backup objects are deleted after success', () async {
+    store.objects['balsm-backup-u1.aes'] = bytesOf('old');
+    await engine().run(passwordRequired: false);
+    expect(store.objects.containsKey('balsm-backup-u1.aes'), isFalse);
+  });
+
+  test('setPassword before first run is carried into the header and unwraps to the BMK', () async {
+    final e = engine();
+    await e.setPassword('pw12345678');
+    expect(local.data['balsm.backup.wrapped_key'], isNotNull);
+    expect(store.objects, isEmpty);
+
+    await e.run(passwordRequired: true);
+    final id = await backupId();
+    final wk = ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey!;
+    expect(await unwrapMaster(wk, 'pw12345678'), (await keyVault.read())!.master);
+  });
+
+  test('setPassword after a backup rewrites only the manifest; null removes it', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    final id = await backupId();
+    final others = Map.of(store.objects)..remove(BackupPaths.manifest(id));
+
+    await e.setPassword('pw12345678');
+    final wk = ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey!;
+    expect(await unwrapMaster(wk, 'pw12345678'), (await keyVault.read())!.master);
+    expect((await manifest()).generations, hasLength(1), reason: 're-encoded manifest decodes');
+    expect(Map.of(store.objects)..remove(BackupPaths.manifest(id)), others);
+
+    await e.setPassword(null);
+    expect(ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey, isNull);
+    expect(local.data.containsKey('balsm.backup.wrapped_key'), isFalse);
+    expect((await manifest()).generations, hasLength(1));
+  });
+
+  test('password required with no wrapped key anywhere → BackupNeedsPassword, nothing uploaded', () async {
+    expect(await engine().run(passwordRequired: true), isA<BackupNeedsPassword>());
+    expect(store.objects, isEmpty);
+  });
+
+  test('free space below DB size → BackupInsufficientSpace, nothing uploaded', () async {
+    db.bytes = 5000;
+    free = 4999;
+    final result = await engine().run(passwordRequired: false);
+    expect(result, isA<BackupInsufficientSpace>());
+    expect((result as BackupInsufficientSpace).neededBytes, 5000);
+    expect(store.objects, isEmpty);
+    expect(db.exports, 0);
+  });
+
+  test('onProgress reports each of 3 files', () async {
+    await engine().run(passwordRequired: false);
+    expect(progress, [(1, 3), (2, 3), (3, 3)]);
+  });
+
+  test('a second run while one is in flight throws', () async {
+    final e = engine();
+    final first = e.run(passwordRequired: false);
+    await expectLater(e.run(passwordRequired: false), throwsStateError);
+    expect(await first, isA<BackupCompleted>());
+  });
+
+  test('GC failure after the manifest write does not fail the run', () async {
+    final failing = _FailingDeleteStore();
+    store = failing;
+    final e = engine();
+    await e.run(passwordRequired: false);
+    await e.run(passwordRequired: false);
+    failing.failDeletes = true;
+    expect(await e.run(passwordRequired: false), isA<BackupCompleted>());
+    expect((await manifest()).generations.map((g) => g.generation), [3, 2]);
+  });
+
+  test('deleteAll removes the backup, legacy objects and local key material', () async {
+    final e = engine();
+    await e.setPassword('pw12345678');
+    await e.run(passwordRequired: true);
+    store.objects['balsm-backup-u1.aes'] = bytesOf('old');
+    store.objects['backup/other/manifest'] = bytesOf('someone else');
+
+    await e.deleteAll();
+    expect(store.objects.keys, ['backup/other/manifest']);
+    expect(await keyVault.read(), isNull);
+    expect(local.data.containsKey('balsm.backup.wrapped_key'), isFalse);
+  });
+
+  test('startSeparateBackup switches to a new key and id, leaving the old backup', () async {
+    final e = engine(installId: 'install-b');
+    await e.setPassword('pw12345678');
+    await e.run(passwordRequired: true);
+    final oldId = await backupId();
+    final oldMaster = (await keyVault.read())!.master;
+
+    final mine = engine();
+    expect(await mine.run(passwordRequired: false), isA<BackupOwnedElsewhere>());
+    await mine.startSeparateBackup();
+    final newId = await backupId();
+    expect(newId, isNot(oldId));
+    expect((await keyVault.read())!.master, isNot(oldMaster));
+    expect(local.data.containsKey('balsm.backup.wrapped_key'), isFalse, reason: 'wrapped the old key');
+
+    expect(await mine.run(passwordRequired: false), isA<BackupCompleted>());
+    expect(store.objects.containsKey(BackupPaths.manifest(oldId)), isTrue);
+    expect(store.objects.containsKey(BackupPaths.manifest(newId)), isTrue);
+  });
+}
+
+class _FailingDeleteStore extends InMemoryBackupStore {
+  bool failDeletes = false;
+  @override
+  Future<void> delete(String path) async {
+    if (failDeletes) throw const BackupUnavailableException('offline');
+    return super.delete(path);
+  }
+}
