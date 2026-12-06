@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -491,6 +492,32 @@ void main() {
     expectOldDbIntact();
     expect(closes, 0);
     expect(workDir.existsSync(), isFalse);
+  });
+
+  test('the first vault file error stops the restore, even for a listener that keeps listening', () async {
+    await backupEngine().run(passwordRequired: false);
+    final id = (await sourceKey()).backupId;
+    final c = await candidate();
+    final k = await keys();
+    store
+      ..gets.clear()
+      ..failPrefix = BackupPaths.file(id, '')
+      ..failOnNth = 1;
+
+    final events = <RestoreProgress>[];
+    final errors = <Object>[];
+    final done = Completer<void>();
+    restoreEngine().restore(c, k).listen(events.add, onError: errors.add, onDone: done.complete, cancelOnError: false);
+    await done.future;
+
+    expect(errors, hasLength(1));
+    expect(errors.single, isA<BackupUnavailableException>());
+    expect(events.whereType<RestoreDone>(), isEmpty);
+    expect(events.whereType<RestoreStep>().where((s) => s.stage == 'files' && s.fraction > 0), isEmpty);
+    expect(store.gets.where((p) => p.startsWith(BackupPaths.file(id, ''))), hasLength(1), reason: 'no file after it');
+    expect(local.data.containsKey(BackupEngine.pendingTakeoverStorageKey), isFalse);
+    expect(await keyVault.read(), isNull);
+    expectOldDbIntact();
   });
 
   test('an interrupted restore rolls back, then resumes without re-downloading', () async {
