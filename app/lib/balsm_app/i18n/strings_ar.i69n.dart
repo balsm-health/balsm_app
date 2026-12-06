@@ -3882,7 +3882,7 @@ class StorageStrings_ar extends StorageStrings {
   String get store_all_applies => "يُطبَق على كل الفئات";
   String get store_all_data_back => "كل البيانات";
   String get store_intro =>
-      "كل شيء محفوط على هذا الجهاز. يمكن مزامنة فريق رعايتك مع سحابة بلسم أيضاً؛ أما مزامنة بقية البيانات فغير متاحة بعد.";
+      "تبقى يومياتك على هذا الهاتف. ويمكنك أيضًا نسخها احتياطيًا، مشفّرةً، إلى سحابتك الخاصة. ويمكن مزامنة فريق رعايتك مع سحابة بلسم كذلك.";
   String get store_accounts => "حسابات السحابة";
   String get store_your_data => "بياناتك";
   String get store_stored_in => "أين تُحفز";
@@ -3900,7 +3900,7 @@ class StorageStrings_ar extends StorageStrings {
   String get store_encrypted_note =>
       "أي شيء يغادر هذا الهاتف يُشفَر هنا أولاً، وأنت من يختار مكانه.";
   String get store_whole_journal =>
-      "عند وصول مزامنة السحابة، سينسخ بلسم سجلك كملف مشفر واحد — فتكون السحابة مُفعلة أو لا لكل شيء، لا لكل فئة.";
+      "ينسخ النسخ الاحتياطي سجلك كله كملف مشفّر واحد، فتكون السحابة مُفعّلة أو متوقفة لكل شيء، لا لكل فئة.";
   String get store_not_synced => "لم تتم المزامنة بعد";
   String get store_local => "على هذا الجهاز";
   String get store_icloud => "آي كلاود";
@@ -3941,6 +3941,37 @@ class StorageStrings_ar extends StorageStrings {
   String store_sync_m(String n) => "قبل $n د";
   String store_sync_h(String n) => "قبل $n س";
   String store_sync_d(String n) => "قبل $n ي";
+  String get store_backup_intro =>
+      "تُنسخ يومياتك احتياطيًا كنسخة واحدة مشفّرة من طرف إلى طرف في سحابتك الخاصة. لا يمكن لبلسم قراءتها أبدًا.";
+  String get store_backup_never => "لم تُنسخ احتياطيًا بعد";
+  String get store_backup_never_sub => "على هذا الهاتف فقط";
+  String get store_active_local => "على هذا الهاتف فقط";
+  String store_backed_when(String when) => "نُسخت احتياطيًا $when";
+  String get store_stale =>
+      "آخر نسخة احتياطية مرّ عليها أكثر من أسبوع. انسخ احتياطيًا الآن.";
+  String get store_backing_up => "جارٍ النسخ الاحتياطي…";
+  String store_progress(String done, String total) =>
+      "جارٍ نسخ $done من $total ملف";
+  String get store_offline => "لا يوجد اتصال. سيتم النسخ عند الاتصال.";
+  String get store_error => "لم تكتمل آخر نسخة احتياطية. ستُعاد المحاولة.";
+  String store_quota_full(String target) =>
+      "مساحة $target ممتلئة. أفرغ بعض المساحة ثم أعد النسخ الاحتياطي.";
+  String get store_owned_elsewhere =>
+      "هذه النسخة الاحتياطية مستخدمة من هاتف آخر.";
+  String get store_back_up_separately => "نسخ هذا الهاتف احتياطيًا بشكل منفصل";
+  String get store_needs_password => "أضف كلمة مرور لبدء النسخ الاحتياطي.";
+  String store_low_space(String size) =>
+      "أفرغ $size على هذا الهاتف لإجراء النسخ الاحتياطي.";
+  String get store_paused => "النسخ الاحتياطي متوقف مؤقتًا.";
+  String get store_connecting_sub => "سيبدأ النسخ الاحتياطي تلقائيًا.";
+  String get store_restore => "استعادة";
+  String store_kept(String target) => "نسختك الاحتياطية في $target محفوظة";
+  String get store_settings_row => "إعدادات النسخ الاحتياطي";
+  String store_cat_backed(String target) =>
+      "نُسخت احتياطيًا إلى $target مع بقية بياناتك";
+  String get store_cat_local => "على هذا الهاتف فقط";
+  String get store_open_storage => "فتح التخزين";
+  String get store_care_cloud_title => "فريق الرعاية في سحابة بلسم";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4088,6 +4119,54 @@ class StorageStrings_ar extends StorageStrings {
         return store_sync_h;
       case 'store_sync_d':
         return store_sync_d;
+      case 'store_backup_intro':
+        return store_backup_intro;
+      case 'store_backup_never':
+        return store_backup_never;
+      case 'store_backup_never_sub':
+        return store_backup_never_sub;
+      case 'store_active_local':
+        return store_active_local;
+      case 'store_backed_when':
+        return store_backed_when;
+      case 'store_stale':
+        return store_stale;
+      case 'store_backing_up':
+        return store_backing_up;
+      case 'store_progress':
+        return store_progress;
+      case 'store_offline':
+        return store_offline;
+      case 'store_error':
+        return store_error;
+      case 'store_quota_full':
+        return store_quota_full;
+      case 'store_owned_elsewhere':
+        return store_owned_elsewhere;
+      case 'store_back_up_separately':
+        return store_back_up_separately;
+      case 'store_needs_password':
+        return store_needs_password;
+      case 'store_low_space':
+        return store_low_space;
+      case 'store_paused':
+        return store_paused;
+      case 'store_connecting_sub':
+        return store_connecting_sub;
+      case 'store_restore':
+        return store_restore;
+      case 'store_kept':
+        return store_kept;
+      case 'store_settings_row':
+        return store_settings_row;
+      case 'store_cat_backed':
+        return store_cat_backed;
+      case 'store_cat_local':
+        return store_cat_local;
+      case 'store_open_storage':
+        return store_open_storage;
+      case 'store_care_cloud_title':
+        return store_care_cloud_title;
       default:
         return super[key];
     }

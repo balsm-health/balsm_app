@@ -3,6 +3,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Notifier;
 import 'package:flutter_riverpod/legacy.dart';
+import 'backup/app_backup_prefs.dart';
 import 'care/care_entity.dart';
 import 'prefs.dart';
 import 'routes.dart';
@@ -56,10 +57,19 @@ class PatientAppState extends ChangeNotifier {
   /// Binds the loaded flags, and rebuilds the app when one changes — a flag
   /// flipped remotely takes effect on screen without a restart.
   void attachFlags(FeatureFlags f) {
-    flags.removeListener(notifyListeners);
-    flags = f..addListener(notifyListeners);
+    flags.removeListener(_onFlagsChanged);
+    flags = f..addListener(_onFlagsChanged);
+    _onFlagsChanged();
+  }
+
+  void _onFlagsChanged() {
+    backup.flagsChanged();
     notifyListeners();
   }
+
+  /// The patient's cloud-backup choices (on/off, target, password). Shared
+  /// with the backup screens through `backupPrefsProvider`.
+  late final AppBackupPrefs backup = AppBackupPrefs(flags: () => flags)..addListener(notifyListeners);
 
   /// The patient's choice to mirror the care team to Balsm Cloud (on by
   /// default). Persisted in prefs, which is what the sync service reads.
@@ -154,6 +164,7 @@ class PatientAppState extends ChangeNotifier {
   }) async {
     final s = PatientAppState().._prefs = prefs;
     try {
+      await s.backup.load(prefs);
       // `prefs.lang()` already resolves saved choice, then device language, then
       // Arabic; the fallback here only covers a value that cannot be parsed.
       s

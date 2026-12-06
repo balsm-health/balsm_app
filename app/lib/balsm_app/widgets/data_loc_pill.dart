@@ -11,9 +11,9 @@ import '../tokens.dart';
 /// it (`DataLocPill` in `storage.jsx`).
 ///
 /// It reports what is true rather than what is configured: [syncTargetsFor]
-/// returns only destinations that can actually hold a copy. Today that is the
-/// device alone, except for the care team while its Balsm Cloud mirror is on.
-/// See `storage_sheet.dart` for the gate.
+/// returns the active backup target only while backup is on (the same for
+/// every category, since the whole journal goes together), plus Balsm Cloud
+/// for the care team while its mirror is on. Otherwise the device alone.
 class DataLocPill extends StatelessWidget {
   const DataLocPill({required this.category, super.key});
   final DataCategory category;

@@ -1,0 +1,286 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'i18n/i18n.dart';
+import 'widgets/backup_password_sheet.dart';
+
+/// Route name of the restore flow (Task 13 replaces the placeholder screen
+/// behind it).
+const kBackupRestoreRoute = 'account.backup.restore';
+
+/// Opens the restore flow. Until it exists this lands on a placeholder.
+void openBackupRestore(BuildContext context) => GoRouter.maybeOf(context)?.pushNamed(kBackupRestoreRoute);
+
+/// What the user does with a backup that is paused because the phone's data
+/// was removed.
+enum _Replace { restore, replace }
+
+/// The backup flows shared by the storage sheet and the backup settings
+/// screen: turning backup on and off, moving it between clouds, the password
+/// and deleting it. Each asks what it must, calls [BackupService] and keeps
+/// [BackupPrefs] in step; none of them throws.
+///
+/// [m] is the copy for the dialogs, so the caller picks the language.
+class BackupActions {
+  BackupActions(this.context, this.ref, this.m, {void Function(BuildContext)? onRestore})
+      : _openRestore = onRestore ?? openBackupRestore;
+
+  final BuildContext context;
+  final WidgetRef ref;
+  final Messages m;
+  final void Function(BuildContext) _openRestore;
+
+  BackupService get _service => ref.read(backupServiceProvider);
+  BackupPrefs get _prefs => ref.read(backupPrefsProvider);
+
+  String targetName(BackupTarget t) => switch (t) {
+        BackupTarget.icloud => m.targetIcloud,
+        BackupTarget.drive => m.targetDrive,
+      };
+
+  void _say(String text) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Turns backup on with [target]. A paused backup is only replaced after
+  /// the user was offered the restore. The password comes first and Cancel
+  /// leaves backup as it was. Returns whether backup is now on; the first run
+  /// continues in the background.
+  Future<bool> turnOn(BackupTarget target) async {
+    final service = _service;
+    final wasPaused = await service.isPaused();
+    if (!context.mounted) return false;
+    if (wasPaused) {
+      final choice = await _askReplace();
+      if (choice == null || !context.mounted) return false;
+      if (choice == _Replace.restore) {
+        _openRestore(context);
+        return false;
+      }
+    }
+    final required = service.passwordRequiredFor(target);
+    final password = await showBackupPasswordSheet(context, required: required);
+    if (required && password == null) return false;
+    if (!context.mounted) return false;
+    final prefs = _prefs;
+    await prefs.setTarget(target);
+    await prefs.setEnabled(true);
+    ref.read(analyticsLoggerProvider).logEvent('backup_enabled', props: {'target': target.name}, key: true);
+    // The first run can take minutes: it goes on in the background and the
+    // status and progress providers report it.
+    unawaited(_firstRun(service, password: password, resume: wasPaused));
+    return true;
+  }
+
+  Future<void> _firstRun(BackupService service, {required String? password, required bool resume}) async {
+    try {
+      if (password != null) {
+        await service.setPassword(password);
+        await _prefs.setPasswordSet(true);
+      }
+      if (resume) {
+        await service.resume();
+      } else if (password == null) {
+        await service.flush(manual: true);
+      }
+    } on Object {
+      _say(m.backupFailed);
+    }
+  }
+
+  /// Moves backup from the current target to [to]. Asks whether to delete the
+  /// old copy; the target changes only once the new copy is complete.
+  Future<void> switchTarget(BackupTarget to) async {
+    final prefs = _prefs;
+    final from = prefs.target;
+    if (from == to) return;
+    final deleteOld = await _askDeleteOld(from);
+    if (deleteOld == null || !context.mounted) return;
+    final service = _service;
+    if (service.passwordRequiredFor(to) && !prefs.passwordSet) {
+      final password = await showBackupPasswordSheet(context, required: true);
+      if (password == null || !context.mounted) return;
+      await service.setPassword(password);
+      await prefs.setPasswordSet(true);
+    }
+    try {
+      final result = await service.switchTarget(to, deleteOld: deleteOld);
+      if (!result.switched) return _say(m.switchFailed);
+      await prefs.setTarget(to);
+      if (result.oldDeletedForErasure) _say(m.erasedOld(targetName(from)));
+    } on Object {
+      _say(m.switchFailed);
+    }
+  }
+
+  /// Confirms, then stops backing up, offering to delete the cloud copy too.
+  Future<void> turnOff() async {
+    final prefs = _prefs;
+    final target = prefs.target;
+    final stop = await _confirm(
+      title: m.stopTitle,
+      body: m.stopBody(targetName(target)),
+      confirm: m.stopConfirm,
+      cancel: m.cancel,
+      destructive: true,
+    );
+    if (stop != true || !context.mounted) return;
+    final deleteToo = await _askDeleteOld(target);
+    await prefs.setEnabled(false);
+    if (deleteToo == true) await _deleteBackup(target);
+  }
+
+  /// Confirms, then deletes the backup in the current target. The data on the
+  /// phone is untouched.
+  Future<void> deleteBackup() async {
+    final target = _prefs.target;
+    final ok = await _confirm(
+      title: m.deleteBackupTitle(targetName(target)),
+      body: m.deleteBackupBody,
+      confirm: m.deleteBackupConfirm,
+      cancel: m.cancel,
+      destructive: true,
+    );
+    if (ok == true) await _deleteBackup(target);
+  }
+
+  Future<void> _deleteBackup(BackupTarget target) async {
+    try {
+      await _service.deleteBackup();
+      await _prefs.setPasswordSet(false);
+      _say(m.deleteBackupDone);
+    } on Object {
+      _say(m.backupFailed);
+    }
+  }
+
+  /// Sets, changes or (with null) removes the backup password.
+  Future<void> setPassword({required bool remove}) async {
+    final prefs = _prefs;
+    if (remove) {
+      try {
+        await _service.setPassword(null);
+        await prefs.setPasswordSet(false);
+        _say(m.passwordRemoved);
+      } on Object {
+        _say(m.backupFailed);
+      }
+      return;
+    }
+    final password = await showBackupPasswordSheet(context, required: _service.passwordRequiredFor(prefs.target));
+    if (password == null || !context.mounted) return;
+    try {
+      await _service.setPassword(password);
+      await prefs.setPasswordSet(true);
+      _say(m.passwordSaved);
+    } on Object {
+      _say(m.backupFailed);
+    }
+  }
+
+  /// Backs up now and reports what really happened: complete only when a run
+  /// finished, otherwise the state it ended in.
+  Future<void> backUpNow() async {
+    final started = DateTime.now().subtract(const Duration(seconds: 1));
+    _say(m.backingUp);
+    try {
+      await _service.flush(manual: true);
+    } on Object {
+      return _say(m.backupFailed);
+    }
+    final status = ref.read(syncStatusProvider);
+    final done = status.state == SyncState.synced && (status.lastSyncedAt?.isAfter(started) ?? false);
+    _say(
+      done ? m.backupComplete : backupStatusLine(m, status, targetName: targetName(_prefs.target)) ?? m.backupNotRun,
+    );
+  }
+
+  Future<_Replace?> _askReplace() async {
+    final at = ref.read(syncStatusProvider).lastSyncedAt;
+    final date = at == null ? '' : MaterialLocalizations.of(context).formatMediumDate(at.toLocal());
+    return showDialog<_Replace>(
+      context: context,
+      routeSettings: const RouteSettings(name: 'backup/replace_confirm'),
+      builder: (ctx) => AlertDialog(
+        title: Text(m.replaceTitle),
+        content: Text(m.replaceBody(date)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, _Replace.restore), child: Text(m.backupRestore)),
+          TextButton(onPressed: () => Navigator.pop(ctx, _Replace.replace), child: Text(m.replaceConfirm)),
+        ],
+      ),
+    );
+  }
+
+  /// "Delete the backup in X?" with Keep / Delete; null when dismissed.
+  Future<bool?> _askDeleteOld(BackupTarget target) => _confirm(
+        title: m.deleteBackupTitle(targetName(target)),
+        body: m.switchDeleteBody,
+        confirm: m.deleteBackupConfirm,
+        cancel: m.keep,
+        destructive: true,
+        cancelReturns: false,
+      );
+
+  /// A two-button dialog. [cancel] returns [cancelReturns] (null: abort the
+  /// whole flow), [confirm] returns true.
+  Future<bool?> _confirm({
+    required String title,
+    required String body,
+    required String confirm,
+    required String cancel,
+    bool destructive = false,
+    bool? cancelReturns,
+  }) =>
+      showDialog<bool>(
+        context: context,
+        routeSettings: const RouteSettings(name: 'backup/confirm'),
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, cancelReturns), child: Text(cancel)),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: destructive ? TextButton.styleFrom(foregroundColor: AppColors.danger) : null,
+              child: Text(confirm),
+            ),
+          ],
+        ),
+      );
+}
+
+/// The one-line, localized account of where the backup stands, or null when
+/// there is nothing to say (idle or synced, which the caller words itself).
+/// Never shows [SyncStatus.message]: it is an error class, not copy.
+String? backupStatusLine(Messages m, SyncStatus s, {required String targetName, BackupProgress? progress}) {
+  if (progress != null && progress.filesTotal > 0) {
+    return m.statusProgress('${progress.filesDone}', '${progress.filesTotal}');
+  }
+  return switch (s.state) {
+    SyncState.syncing => m.statusSyncing,
+    SyncState.offline => m.statusOffline,
+    SyncState.error => m.statusError,
+    SyncState.quotaFull => m.statusQuotaFull(targetName),
+    SyncState.ownedElsewhere => m.statusOwnedElsewhere,
+    SyncState.needsPassword => m.statusNeedsPassword,
+    SyncState.lowSpace => m.statusLowSpace(formatBackupBytes(int.tryParse(s.message ?? ''))),
+    SyncState.paused => m.statusPaused,
+    SyncState.idle || SyncState.synced => null,
+  };
+}
+
+/// "1.2 GB" / "340 MB" for the free-up message (empty when unknown).
+String formatBackupBytes(int? bytes) {
+  if (bytes == null || bytes <= 0) return '';
+  const mb = 1 << 20;
+  const gb = 1 << 30;
+  return bytes >= gb ? '${(bytes / gb).toStringAsFixed(1)} GB' : '${(bytes / mb).ceil()} MB';
+}

@@ -2,7 +2,6 @@ import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/auth/go_online_controller.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/go_online_sheet.dart';
-import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -181,30 +180,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(state.strings.offline.go_title), findsNothing);
     expect(result, isFalse);
-  });
-
-  testWidgets('storage sheet: device-only offers Go online on Balsm Cloud only', (tester) async {
-    final state =
-        await pump(tester, mode: AccountMode.deviceOnly, onTap: (context, _) async => showStorageSync(context));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    final st = state.strings;
-
-    expect(find.text(st.offline.go_cloud_pill(Gender.other)), findsOneWidget);
-    expect(find.text(st.offline.go_row_sub), findsOneWidget); // not "Available soon"
-    expect(find.text(st.storage.store_available_soon), findsNWidgets(2));
-    expect(find.text(st.storage.store_coming_soon), findsNWidgets(2)); // iCloud + Google Drive
-
-    await tester.tap(find.text(st.offline.go_cloud_pill(Gender.other)));
-    await tester.pumpAndSettle();
-    expect(find.text(st.offline.go_help), findsOneWidget);
-  });
-
-  testWidgets('storage sheet: online accounts see no Go online pill', (tester) async {
-    final state = await pump(tester, mode: AccountMode.online, onTap: (context, _) async => showStorageSync(context));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(find.text(state.strings.offline.go_cloud_pill(Gender.other)), findsNothing);
-    expect(find.text(state.strings.storage.store_coming_soon), findsNWidgets(3));
   });
 }

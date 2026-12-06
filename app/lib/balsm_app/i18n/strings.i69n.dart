@@ -3668,7 +3668,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_all_applies => "Applies to every category";
   String get store_all_data_back => "All data";
   String get store_intro =>
-      "Everything is kept on this device. Your care team can also sync to Balsm Cloud; cloud sync for the rest is not available yet.";
+      "Your journal stays on this phone. You can also back it up, encrypted, to your own cloud. Your care team can sync to Balsm Cloud too.";
   String get store_accounts => "Cloud accounts";
   String get store_your_data => "Your data";
   String get store_stored_in => "Stored in";
@@ -3686,7 +3686,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_encrypted_note =>
       "Anything that leaves this phone is encrypted here first, and you choose where it goes.";
   String get store_whole_journal =>
-      "When cloud sync arrives, Balsm will back up your journal as one encrypted file — so a cloud will be on or off for everything, not per category.";
+      "Backup copies your whole journal as one encrypted file, so a cloud is on or off for everything, not per category.";
   String get store_not_synced => "Not synced yet";
   String get store_local => "On this device";
   String get store_icloud => "iCloud";
@@ -3728,6 +3728,35 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String store_sync_m(String n) => "${n}m ago";
   String store_sync_h(String n) => "${n}h ago";
   String store_sync_d(String n) => "${n}d ago";
+  String get store_backup_intro =>
+      "Your journal is backed up as one end-to-end encrypted copy in your own cloud. Balsm can never read it.";
+  String get store_backup_never => "Never backed up";
+  String get store_backup_never_sub => "Only on this phone";
+  String get store_active_local => "Only on this phone";
+  String store_backed_when(String when) => "Backed up $when";
+  String get store_stale => "Last backup was over a week ago. Back up now.";
+  String get store_backing_up => "Backing up…";
+  String store_progress(String done, String total) =>
+      "Backing up $done of $total files";
+  String get store_offline => "Offline. Will back up when you're connected.";
+  String get store_error => "The last backup didn't finish. It will try again.";
+  String store_quota_full(String target) =>
+      "Your $target storage is full. Free up space, then back up again.";
+  String get store_owned_elsewhere => "This backup is in use by another phone.";
+  String get store_back_up_separately => "Back up this phone separately";
+  String get store_needs_password => "Add a password to start backing up.";
+  String store_low_space(String size) =>
+      "Free up $size on this phone to back up.";
+  String get store_paused => "Backup paused.";
+  String get store_connecting_sub => "Backup will start automatically.";
+  String get store_restore => "Restore";
+  String store_kept(String target) => "Your backup in $target is kept";
+  String get store_settings_row => "Backup settings";
+  String store_cat_backed(String target) =>
+      "Backed up to $target with the rest of your data";
+  String get store_cat_local => "Only on this phone";
+  String get store_open_storage => "Open storage";
+  String get store_care_cloud_title => "Care team in Balsm Cloud";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -3875,6 +3904,54 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_sync_h;
       case 'store_sync_d':
         return store_sync_d;
+      case 'store_backup_intro':
+        return store_backup_intro;
+      case 'store_backup_never':
+        return store_backup_never;
+      case 'store_backup_never_sub':
+        return store_backup_never_sub;
+      case 'store_active_local':
+        return store_active_local;
+      case 'store_backed_when':
+        return store_backed_when;
+      case 'store_stale':
+        return store_stale;
+      case 'store_backing_up':
+        return store_backing_up;
+      case 'store_progress':
+        return store_progress;
+      case 'store_offline':
+        return store_offline;
+      case 'store_error':
+        return store_error;
+      case 'store_quota_full':
+        return store_quota_full;
+      case 'store_owned_elsewhere':
+        return store_owned_elsewhere;
+      case 'store_back_up_separately':
+        return store_back_up_separately;
+      case 'store_needs_password':
+        return store_needs_password;
+      case 'store_low_space':
+        return store_low_space;
+      case 'store_paused':
+        return store_paused;
+      case 'store_connecting_sub':
+        return store_connecting_sub;
+      case 'store_restore':
+        return store_restore;
+      case 'store_kept':
+        return store_kept;
+      case 'store_settings_row':
+        return store_settings_row;
+      case 'store_cat_backed':
+        return store_cat_backed;
+      case 'store_cat_local':
+        return store_cat_local;
+      case 'store_open_storage':
+        return store_open_storage;
+      case 'store_care_cloud_title':
+        return store_care_cloud_title;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

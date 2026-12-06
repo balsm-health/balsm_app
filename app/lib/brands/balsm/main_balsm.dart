@@ -271,6 +271,7 @@ Future<void> bootstrap({
     pendingMerge: boot.pendingMerge,
     hasOfflinePassword: boot.hasOfflinePassword,
   );
+  state.backup.scheduler = (enabled) => registerBackupScheduler(enabled: enabled);
   state.attachFlags(flags);
   final fileStore = await createUserFileStore(
     activeUser: () => containerUserId,
@@ -287,6 +288,7 @@ Future<void> bootstrap({
       // The app-shell state: one instance, owned by Riverpod (see app_state).
       patientAppStateProvider.overrideWith((ref) => state),
       featureFlagsProvider.overrideWithValue(flags),
+      backupPrefsProvider.overrideWith((ref) => state.backup),
       // Fan out telemetry to a list of providers: Sentry (crash/diagnostics) and
       // PostHog (product analytics, consent-gated) always, plus a console sink
       // (scrubbed) added only in debug builds, and the Dev Config log buffer in
@@ -472,6 +474,10 @@ Future<void> bootstrap({
   // the flag and the patient's settings first.
   container.read(backupDebouncerProvider);
   unawaited(container.read(backupServiceProvider).hydrateStatus());
+  // A backup this phone made earlier stays restorable with the flag off.
+  unawaited(
+    backupKeyVault(keychain).read().then((k) => state.backup.setHasKeptBackup(k != null)).catchError((_) {}),
+  );
   unawaited(
     loadBackupSettings(flags: flags, prefs: paPrefs).then((s) => registerBackupScheduler(enabled: s.enabled)),
   );

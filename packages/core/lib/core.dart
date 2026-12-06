@@ -16,6 +16,7 @@ export 'src/auth_context/current_user.dart';
 export 'src/backup/backup_adapter.dart';
 export 'src/backup/backup_debouncer.dart';
 export 'src/backup/backup_key_derivation.dart';
+export 'src/backup/backup_prefs.dart';
 export 'src/backup/backup_prompts.dart';
 export 'src/backup/backup_service.dart';
 export 'src/backup/blob_codec.dart';

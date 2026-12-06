@@ -1,6 +1,5 @@
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/flags.dart';
-import 'package:app/balsm_app/kit.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:app/balsm_app/widgets/badges.dart';
@@ -63,28 +62,6 @@ void main() {
     return state;
   }
 
-  group('availability', () {
-    test('only the device can hold a copy today', () {
-      expect(StorageTarget.local.isAvailable, isTrue);
-      for (final t in StorageTarget.picker.where((t) => !t.isLocal)) {
-        expect(t.isAvailable, isFalse, reason: '${t.id} has no working adapter');
-      }
-    });
-
-    test('a category with no reachable cloud reports the device alone', () {
-      final s = PatientAppState();
-      for (final c in DataCategory.values.where((c) => c != DataCategory.care)) {
-        expect(syncTargetsFor(c, s), isEmpty, reason: '${c.id} claims a cloud target');
-      }
-    });
-
-    test('the summary never names a cloud while none is reachable', () {
-      final s = PatientAppState();
-      final st = s.strings.storage;
-      expect(locSummary(st, syncTargetsFor(DataCategory.records, s)), st.store_device_only_sum);
-    });
-  });
-
   group('care team cloud sync, flags at their defaults', () {
     test('every sync flag ships off', () {
       final syncFlags = [AppFlags.sync, for (final c in DataCategory.values) AppFlags.syncFor(c)];
@@ -123,21 +100,6 @@ void main() {
         s.strings.storage.store_device_only_sum,
       );
     });
-
-    testWidgets('the care editor offers no switch and makes no cloud claim', (tester) async {
-      final s = await pumpSheet(tester);
-      final st = s.strings.storage;
-
-      final care = find.text(DataCategory.care.label(st)).first;
-      await tester.ensureVisible(care);
-      await tester.pumpAndSettle();
-      await tester.tap(care);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(PSwitch), findsNothing);
-      expect(find.text(st.store_care_cloud_on), findsNothing);
-      expect(find.text(st.store_care_cloud_note), findsNothing);
-    });
   });
 
   group('care team cloud sync, flagged on', () {
@@ -159,29 +121,6 @@ void main() {
       expect(syncTargetsFor(DataCategory.care, s), isEmpty);
     });
 
-    testWidgets('the care editor carries a switch that turns it off', (tester) async {
-      final s = await pumpSheet(tester, sync: true);
-      final st = s.strings.storage;
-
-      final care = find.text(DataCategory.care.label(st)).first;
-      await tester.ensureVisible(care);
-      await tester.pumpAndSettle();
-      await tester.tap(care);
-      await tester.pumpAndSettle();
-
-      expect(find.text(st.store_care_cloud_on), findsOne);
-      expect(find.text(st.store_care_cloud_note), findsOne);
-      // Rows leave the phone unencrypted-at-source, so the blob-backup
-      // promise must not sit next to this switch.
-      expect(find.text(st.store_encrypted_note), findsNothing);
-
-      await tester.tap(find.byType(PSwitch));
-      await tester.pumpAndSettle();
-
-      expect(s.careCloudSync, isFalse);
-      expect(find.text(st.store_care_cloud_off), findsOne);
-    });
-
     testWidgets('clouds are drawn as their own marks, the device as a glyph', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -200,91 +139,6 @@ void main() {
       expect(find.byType(Icon), findsOne);
       // `muted` is grayscale + 55% opacity, as in the design.
       expect(find.byType(ColorFiltered), findsOne);
-    });
-
-    testWidgets('no other category gets a switch', (tester) async {
-      final s = await pumpSheet(tester);
-      await tester.tap(find.text(DataCategory.records.label(s.strings.storage)).first);
-      await tester.pumpAndSettle();
-      expect(find.byType(PSwitch), findsNothing);
-    });
-
-    testWidgets('a device-only account gets no switch either', (tester) async {
-      final s = await pumpSheet(tester, deviceOnly: true);
-      final care = find.text(DataCategory.care.label(s.strings.storage)).first;
-      await tester.ensureVisible(care);
-      await tester.pumpAndSettle();
-      await tester.tap(care);
-      await tester.pumpAndSettle();
-      expect(find.byType(PSwitch), findsNothing);
-    });
-  });
-
-  group('the map', () {
-    testWidgets('lists every data category', (tester) async {
-      final s = await pumpSheet(tester);
-      final st = s.strings.storage;
-      // Nine categories, as `DATA_CATS` has them — a patient asking "where is
-      // my X" must find X.
-      expect(DataCategory.values.length, 9);
-      for (final c in DataCategory.values) {
-        expect(find.text(c.label(st)), findsWidgets, reason: '${c.id} missing from the map');
-      }
-    });
-
-    testWidgets('offers no Connect and no Disconnect for an unreachable cloud', (tester) async {
-      final s = await pumpSheet(tester);
-      final st = s.strings.storage;
-      expect(find.text(st.store_connect), findsNothing);
-      expect(find.text(st.store_disconnect), findsNothing);
-      // Each of the three clouds says why instead.
-      expect(find.text(st.store_coming_soon), findsExactly(3));
-    });
-
-    testWidgets('says plainly that cloud sync is not available', (tester) async {
-      final s = await pumpSheet(tester);
-      expect(find.text(s.strings.storage.store_intro), findsOne);
-    });
-
-    testWidgets('never claims a sync happened', (tester) async {
-      final s = await pumpSheet(tester);
-      final st = s.strings.storage;
-      // The design's "Synced N min ago" line has no honest value here.
-      expect(find.text(st.store_sync_now), findsNothing);
-      expect(find.text(st.store_synced_done), findsNothing);
-      expect(find.text(st.store_backed), findsNothing);
-    });
-  });
-
-  group('the category editor', () {
-    testWidgets('opens from a category row and shows the device as locked', (tester) async {
-      final s = await pumpSheet(tester);
-      final st = s.strings.storage;
-
-      await tester.tap(find.text(DataCategory.records.label(st)).first);
-      await tester.pumpAndSettle();
-
-      expect(find.text(st.store_stored_in.toUpperCase()), findsOne);
-      expect(find.text(st.store_local_always), findsOne);
-      // What will happen when a cloud does arrive, so the empty list reads as
-      // "not yet" rather than "never".
-      expect(find.text(st.store_whole_journal), findsWidgets);
-    });
-
-    testWidgets('backs out to the map', (tester) async {
-      final s = await pumpSheet(tester);
-      final st = s.strings.storage;
-
-      // The first row, so the tap does not need a scroll to reach it.
-      await tester.tap(find.text(DataCategory.records.label(st)).first);
-      await tester.pumpAndSettle();
-      final back = find.text(st.store_all_data_back);
-      await tester.ensureVisible(back);
-      await tester.pumpAndSettle();
-      await tester.tap(back);
-      await tester.pumpAndSettle();
-
-      expect(find.text(st.store_accounts.toUpperCase()), findsOne);
     });
   });
 

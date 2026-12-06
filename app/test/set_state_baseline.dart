@@ -40,7 +40,7 @@ const Map<String, int> setStateBaseline = {
   'app/lib/balsm_app/screens/report_flow.dart': 5,
   'app/lib/balsm_app/screens/sign_in_methods_section.dart': 14,
   'app/lib/balsm_app/screens/social_sign_in_block.dart': 7,
-  'app/lib/balsm_app/screens/storage_sheet.dart': 3,
+  'app/lib/balsm_app/screens/storage_sheet.dart': 2,
   'app/lib/balsm_app/screens/trends_screen.dart': 2,
   'app/lib/balsm_app/screens/walkthrough_screen.dart': 9,
   'app/lib/balsm_app/shell.dart': 5,

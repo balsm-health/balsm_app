@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'backup_actions.dart' show kBackupRestoreRoute;
+import 'screens/backup_restore_screen.dart';
 import 'screens/backup_settings_screen.dart';
 import 'screens/country_settings_screen.dart';
 import 'screens/handle_claim_screen.dart';
@@ -34,6 +36,12 @@ final accountRoutes = <RouteBase>[
     path: '/account/backup',
     name: 'account.backup',
     builder: (_, __) => const BackupSettingsScreen(),
+  ),
+  // Placeholder until the restore flow (Task 13) replaces its screen.
+  GoRoute(
+    path: '/account/backup/restore',
+    name: kBackupRestoreRoute,
+    builder: (_, __) => const BackupRestoreScreen(),
   ),
   // Developer route: registered always but only meaningful in dev builds.
   // `ServerSelectorScreen` lives in core (dev-gated export) and needs a

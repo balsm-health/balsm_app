@@ -10,12 +10,18 @@ export 'src/application/use_cases/account_profile_use_case.dart';
 export 'src/application/use_cases/change_country_use_case.dart';
 export 'src/application/use_cases/change_language_use_case.dart';
 export 'src/application/use_cases/claim_handle_use_case.dart';
+// Copy: the backup flows' dialogs are raised by the app in its own language.
+export 'src/i18n/strings.dart' show accountMessagesOf, accountStrings;
 // Infrastructure — the concrete adapter + its builder, for the app to bind
 // into core's `readAccountRepositoryProvider` port.
 export 'src/infrastructure/api/balsm_account_adapter.dart' show BalsmAccountAdapter, buildAccountAdapter;
+// Presentation
+export 'src/presentation/backup_actions.dart';
 export 'src/presentation/routes.dart';
+export 'src/presentation/screens/backup_restore_screen.dart';
+export 'src/presentation/screens/backup_settings_screen.dart';
 export 'src/presentation/screens/country_settings_screen.dart';
 export 'src/presentation/screens/handle_claim_screen.dart';
 export 'src/presentation/screens/language_settings_screen.dart';
-// Presentation
 export 'src/presentation/screens/settings_screen.dart';
+export 'src/presentation/widgets/backup_password_sheet.dart';

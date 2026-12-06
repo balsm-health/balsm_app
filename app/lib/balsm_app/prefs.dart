@@ -97,6 +97,15 @@ class PatientAppPrefs extends ModulePreferences {
 
   Future<void> setBackupConsentAt(DateTime v) => write('backupConsentAt', v.toUtc().toIso8601String());
 
+  /// A backup password was set from this phone (the key itself is never
+  /// stored here), so settings can offer "change" rather than "add".
+  Future<bool> backupPasswordSet() async => await read<bool>('backupPasswordSet') ?? false;
+  Future<void> setBackupPasswordSet(bool v) => write('backupPasswordSet', v);
+
+  /// The patient dismissed the "add a password" banner (iPhone + iCloud).
+  Future<bool> backupPasswordBannerDismissed() async => await read<bool>('backupPasswordBannerDismissed') ?? false;
+  Future<void> setBackupPasswordBannerDismissed(bool v) => write('backupPasswordBannerDismissed', v);
+
   /// A random id for this installation, written into the backup so a phone
   /// can tell its own backup from another phone's. Kept in prefs, not the
   /// keychain: iOS keeps keychain items across a reinstall (and may sync
