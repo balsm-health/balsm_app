@@ -19,6 +19,7 @@ export 'src/backup/backup_key_derivation.dart';
 export 'src/backup/backup_prompts.dart';
 export 'src/backup/backup_service.dart';
 export 'src/backup/blob_codec.dart';
+export 'src/backup/keys/backup_keys.dart';
 export 'src/backup/concurrent_conflict_resolver.dart';
 export 'src/backup/drive_backup_adapter.dart';
 export 'src/backup/google_sign_in_gate.dart';
