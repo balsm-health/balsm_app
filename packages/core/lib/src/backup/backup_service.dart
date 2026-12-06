@@ -567,9 +567,17 @@ class BackupService {
     return result;
   }
 
-  /// Stops every backup, manual included, until [resume].
+  /// Stops every backup, manual included, until [resume]. Returns only once
+  /// a run already in flight (and any engine operation queued) has finished,
+  /// so a caller about to delete the phone's data never has a run upload
+  /// the emptied phone afterwards.
   Future<void> pauseAutomatic() async {
     await _local.writeToken(_kPaused, '1');
+    _status.set(SyncState.paused);
+    final running = _flushing;
+    // Never throws: a flush reports its own failures.
+    if (running != null) await running;
+    await _serial(() async {});
     _status.set(SyncState.paused);
   }
 

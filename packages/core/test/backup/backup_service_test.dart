@@ -387,6 +387,27 @@ void main() {
     expect(const SyncStatus().stale, isFalse);
   });
 
+  test('pauseAutomatic returns only once a run in flight has finished, and nothing runs after', () async {
+    final svc = build();
+    drive().gate = Completer<void>();
+    unawaited(svc.flush(manual: true));
+    await pumpEventQueue();
+    expect(drive().runs, hasLength(1));
+    // A second trigger during the run is queued as a re-run.
+    unawaited(svc.flush());
+
+    var paused = false;
+    final pausing = svc.pauseAutomatic().then((_) => paused = true);
+    await pumpEventQueue();
+    expect(paused, isFalse, reason: 'the run is still exporting');
+
+    drive().gate!.complete();
+    await pausing;
+    expect(drive().runs, hasLength(1), reason: 'the queued re-run saw the pause');
+    expect(status.state.state, SyncState.paused);
+    svc.dispose();
+  });
+
   test('paused: manual and automatic runs skip with status paused; resume runs one backup', () async {
     final svc = build();
     await svc.pauseAutomatic();
