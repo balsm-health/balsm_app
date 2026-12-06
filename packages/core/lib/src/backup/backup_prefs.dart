@@ -33,6 +33,10 @@ abstract class BackupPrefs extends ChangeNotifier {
   /// restored even while the feature is off.
   bool get hasKeptBackup;
 
+  /// The patient said "Not now" to the one-time backup prompt; settings keep
+  /// a quiet reminder while backup stays off.
+  bool get consentDeclined => false;
+
   /// Backup is on and allowed: the one question every screen asks.
   bool get active => featureOn && enabled;
 

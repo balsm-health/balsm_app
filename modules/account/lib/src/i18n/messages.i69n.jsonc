@@ -113,5 +113,7 @@
   "erasedOld(String target)": "The old backup in $target was deleted, because an account you removed still had to be erased from it.",
   "switchFailed": "The backup wasn't moved. It stays where it was.",
   "restoreTitle": "Restore from backup",
-  "restoreSoon": "Restoring a backup is coming soon."
+  "finishRestore": "Finish restore",
+  "finishRestoreSub": "A restore on this phone didn't finish",
+  "consentDeclinedNote": "Back up your journal to your own cloud, end-to-end encrypted, so a new phone can restore it."
 }

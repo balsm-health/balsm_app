@@ -37,6 +37,7 @@ class Strings implements i69n.I69nMessageBundle {
   RecordsStrings get records => RecordsStrings(this);
   SettingsStrings get settings => SettingsStrings(this);
   StorageStrings get storage => StorageStrings(this);
+  RestoreStrings get restore => RestoreStrings(this);
   MapPacksStrings get map_packs => MapPacksStrings(this);
   OfflineStrings get offline => OfflineStrings(this);
   UpdateStrings get update => UpdateStrings(this);
@@ -90,6 +91,8 @@ class Strings implements i69n.I69nMessageBundle {
         return settings;
       case 'storage':
         return storage;
+      case 'restore':
+        return restore;
       case 'map_packs':
         return map_packs;
       case 'offline':
@@ -3907,6 +3910,211 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_open_storage;
       case 'store_care_cloud_title':
         return store_care_cloud_title;
+      default:
+        throw Exception('Message $key doesn\'t exist in $this');
+    }
+  }
+}
+
+class RestoreStrings implements i69n.I69nMessageBundle {
+  final Strings _parent;
+  const RestoreStrings(this._parent);
+  String get consent_title_icloud => "Back up to iCloud?";
+  String get consent_title_drive => "Back up to Google Drive?";
+  String get consent_body =>
+      "Keep an end-to-end encrypted copy of your journal in your own cloud, so a new phone can pick up where this one left off. Balsm can never read it.";
+  String get consent_accept => "Back up";
+  String get consent_decline => "Not now";
+  String get entry_restore => "Restore from backup";
+  String get entry_finish => "Finish restore";
+  String get title => "Restore from backup";
+  String searching(String target) => "Looking for a backup in $target…";
+  String none(String target) => "No backup found in $target.";
+  String get from_drive => "Restore from Google Drive";
+  String get choose => "Choose a backup";
+  String candidate(String device, String date) => "$device · $date";
+  String get pw_title => "Enter your backup password";
+  String get pw_body =>
+      "This backup is protected with a password. Balsm can't reset it.";
+  String get pw_label => "Backup password";
+  String get pw_wrong => "That password isn't right. Try again.";
+  String get go_on => "Continue";
+  String get unrecoverable_title => "This backup can't be opened";
+  String get unrecoverable_body =>
+      "Its key isn't in this phone's keychain and it has no password, so nobody can open it, not even Balsm.";
+  String get start_fresh => "Start fresh";
+  String get newer_title => "Update Balsm to restore this backup";
+  String get newer_body => "This backup was made by a newer version of Balsm.";
+  String space(String size) => "Free up $size on this phone, then try again";
+  String get busy => "A backup is running — try again in a minute";
+  String get blocked_title => "Restore can't continue — please contact support";
+  String get blocked_body =>
+      "An earlier restore didn't finish, and the data it set aside is kept safe on this phone. Our support team can help you continue.";
+  String get failed =>
+      "The restore didn't finish. Nothing on this phone was lost. Try again.";
+  String get try_again => "Try again";
+  String get replace_title => "Replace the data on this phone?";
+  String get replace_body =>
+      "Everything on this phone will be replaced by the backup.";
+  String get replace_confirm => "Replace";
+  String get stage_manifest => "Opening the backup…";
+  String get stage_database => "Restoring your journal…";
+  String get stage_files => "Restoring your files…";
+  String get done_title => "Your journal is back";
+  String get signin_title => "Sign in to continue";
+  String signin_body(String email) =>
+      "This backup belongs to $email. Sign in to it to keep your account and care team in sync.";
+  String get signin => "Sign in";
+  String get cant_signin => "I can't sign in";
+  String get keep_title => "Keep your restored data?";
+  String get keep_body =>
+      "Keep it on this phone as a device-only account, or discard it.";
+  String get keep_device => "Keep on this phone only";
+  String get discard => "Discard";
+  String get lock_title => "Lock Balsm on this phone";
+  String get lock_body =>
+      "Choose a password to open Balsm on this phone. Your data stays on this phone only.";
+  String get email_label => "Email";
+  String get pw_new => "Password";
+  String get pw_confirm => "Confirm password";
+  String pw_short(String n) => "At least $n characters";
+  String get pw_mismatch => "The passwords don't match";
+  String get lock_failed =>
+      "Couldn't set up the account on this phone. Try again.";
+  String get other_title => "This isn't the account in your backup";
+  String other_body(String email) =>
+      "The data you restored belongs to $email. Keep it in the account you signed in to, or discard it.";
+  String get other_keep => "Keep it in this account";
+  String guard_title(String date) => "You have a backup from $date";
+  String get guard_title_nodate => "You have a backup";
+  String get guard_body =>
+      "Restore it instead, or remove this account anyway. Automatic backups stop until you turn them back on.";
+  String get guard_remove => "Remove anyway";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'consent_title_icloud':
+        return consent_title_icloud;
+      case 'consent_title_drive':
+        return consent_title_drive;
+      case 'consent_body':
+        return consent_body;
+      case 'consent_accept':
+        return consent_accept;
+      case 'consent_decline':
+        return consent_decline;
+      case 'entry_restore':
+        return entry_restore;
+      case 'entry_finish':
+        return entry_finish;
+      case 'title':
+        return title;
+      case 'searching':
+        return searching;
+      case 'none':
+        return none;
+      case 'from_drive':
+        return from_drive;
+      case 'choose':
+        return choose;
+      case 'candidate':
+        return candidate;
+      case 'pw_title':
+        return pw_title;
+      case 'pw_body':
+        return pw_body;
+      case 'pw_label':
+        return pw_label;
+      case 'pw_wrong':
+        return pw_wrong;
+      case 'go_on':
+        return go_on;
+      case 'unrecoverable_title':
+        return unrecoverable_title;
+      case 'unrecoverable_body':
+        return unrecoverable_body;
+      case 'start_fresh':
+        return start_fresh;
+      case 'newer_title':
+        return newer_title;
+      case 'newer_body':
+        return newer_body;
+      case 'space':
+        return space;
+      case 'busy':
+        return busy;
+      case 'blocked_title':
+        return blocked_title;
+      case 'blocked_body':
+        return blocked_body;
+      case 'failed':
+        return failed;
+      case 'try_again':
+        return try_again;
+      case 'replace_title':
+        return replace_title;
+      case 'replace_body':
+        return replace_body;
+      case 'replace_confirm':
+        return replace_confirm;
+      case 'stage_manifest':
+        return stage_manifest;
+      case 'stage_database':
+        return stage_database;
+      case 'stage_files':
+        return stage_files;
+      case 'done_title':
+        return done_title;
+      case 'signin_title':
+        return signin_title;
+      case 'signin_body':
+        return signin_body;
+      case 'signin':
+        return signin;
+      case 'cant_signin':
+        return cant_signin;
+      case 'keep_title':
+        return keep_title;
+      case 'keep_body':
+        return keep_body;
+      case 'keep_device':
+        return keep_device;
+      case 'discard':
+        return discard;
+      case 'lock_title':
+        return lock_title;
+      case 'lock_body':
+        return lock_body;
+      case 'email_label':
+        return email_label;
+      case 'pw_new':
+        return pw_new;
+      case 'pw_confirm':
+        return pw_confirm;
+      case 'pw_short':
+        return pw_short;
+      case 'pw_mismatch':
+        return pw_mismatch;
+      case 'lock_failed':
+        return lock_failed;
+      case 'other_title':
+        return other_title;
+      case 'other_body':
+        return other_body;
+      case 'other_keep':
+        return other_keep;
+      case 'guard_title':
+        return guard_title;
+      case 'guard_title_nodate':
+        return guard_title_nodate;
+      case 'guard_body':
+        return guard_body;
+      case 'guard_remove':
+        return guard_remove;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

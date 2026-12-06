@@ -37,6 +37,7 @@ import 'responsive.dart';
 import 'routes.dart';
 import 'screens/add_prescription_sheet.dart';
 import 'screens/auth_flow.dart';
+import 'screens/backup_consent_sheet.dart';
 import 'screens/care_team_screen.dart';
 import 'screens/ecosystem_sheet.dart';
 import 'screens/feedback_sheet.dart';
@@ -736,18 +737,22 @@ class _MainAppState extends ConsumerState<_MainApp> {
 
     // One mount covers both layouts — the phone Column and the tablet
     // _SideNav Row are both inside `content`. Per-screen mounting would stack
-    // duplicates as the user moves between tabs.
-    return _OfflineAwareBody(
-      child: Stack(
-        children: [
-          content,
-          PositionedDirectional(
-            top: 0,
-            start: 0,
-            end: 0,
-            child: TopLoadingBar(loading: _navLoading, color: s.accent.main),
-          ),
-        ],
+    // duplicates as the user moves between tabs. The one-time cloud backup
+    // prompt is offered once the signed-in app is up (after onboarding, and
+    // on launch for anyone onboarded before it).
+    return BackupConsentOnLaunch(
+      child: _OfflineAwareBody(
+        child: Stack(
+          children: [
+            content,
+            PositionedDirectional(
+              top: 0,
+              start: 0,
+              end: 0,
+              child: TopLoadingBar(loading: _navLoading, color: s.accent.main),
+            ),
+          ],
+        ),
       ),
     );
   }

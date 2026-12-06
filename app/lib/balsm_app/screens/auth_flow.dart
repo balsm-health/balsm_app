@@ -24,6 +24,7 @@ import '../widgets/auth_fields.dart';
 import '../widgets/language_pill.dart';
 import '../widgets/legal_sheet.dart';
 import 'remove_device_account.dart';
+import 'restore_flow.dart';
 import 'social_sign_in_block.dart';
 import 'walkthrough_screen.dart';
 
@@ -124,6 +125,9 @@ class _WelcomeScreen extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(height: 30),
+                              // A cloud backup to bring back comes before every way in:
+                              // restoring sets up the account it holds.
+                              const _RestoreEntry(),
                               // auth.jsx WelcomeScreen: Apple and Google first, then "or
                               // with email". Nothing, and no space, where no provider is
                               // offered.
@@ -206,6 +210,74 @@ class _WelcomeScreen extends ConsumerWidget {
             const PositionedDirectional(top: 12, end: 16, child: LanguagePill()),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "Restore from backup" (or "Finish restore") on the welcome screen. Shown
+/// with the backup flag on, or with it off when the default cloud holds a
+/// backup; nothing, and no space, otherwise.
+class _RestoreEntry extends ConsumerStatefulWidget {
+  const _RestoreEntry();
+  @override
+  ConsumerState<_RestoreEntry> createState() => _RestoreEntryState();
+}
+
+class _RestoreEntryState extends ConsumerState<_RestoreEntry> {
+  /// Asked again when the flow closes (the restore may have finished).
+  late final _offer = ValueNotifier<Future<RestoreOffer>>(_ask());
+
+  Future<RestoreOffer> _ask() => restoreOfferFor(ref, prefs: AppScope.of(context).backup);
+
+  @override
+  void dispose() {
+    _offer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(PatientAppState s) async {
+    final exit = await openRestoreFlow(context);
+    if (!mounted) return;
+    _offer.value = _ask();
+    switch (exit) {
+      case RestoreExitSignIn(:final email):
+        s
+          ..setAuthIntent(AuthIntent.signIn)
+          ..setAuthContact(method: AuthMethod.email, email: email)
+          ..go(AppRoutes.phone);
+      case RestoreExitDeviceOnly():
+        s.setAccountMode(AccountMode.deviceOnly);
+        await enterAfterSignIn(context, ref, s);
+      case RestoreExitDone() || RestoreExitFresh() || null:
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return ValueListenableBuilder<Future<RestoreOffer>>(
+      valueListenable: _offer,
+      builder: (context, offer, _) => FutureBuilder<RestoreOffer>(
+        future: offer,
+        builder: (context, snap) {
+          final o = snap.data ?? RestoreOffer.none;
+          if (o == RestoreOffer.none) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: 10),
+            child: PButton(
+              o == RestoreOffer.finish ? s.strings.restore.entry_finish : s.strings.restore.entry_restore,
+              icon: LucideIcons.cloudDownload,
+              variant: BtnVariant.secondary,
+              large: true,
+              block: true,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: () => unawaited(_open(s)),
+            ),
+          );
+        },
       ),
     );
   }
@@ -858,11 +930,13 @@ class _UnlockScreenState extends ConsumerState<_UnlockScreen> {
 
   /// "Forgot password? Start over": the password can't be recovered (spec
   /// §1, out of scope), so the only way forward is to delete the account and
-  /// its data. Two explicit confirmations first.
+  /// its data. Two explicit confirmations first, then the offer to restore a
+  /// cloud backup instead.
   Future<void> _startOver() async {
     if (ref.read(unlockControllerProvider).busy) return;
     final s = AppScope.of(context);
     if (!await confirmRemoveDeviceAccount(context, s, forgotPassword: true) || !mounted) return;
+    if (!await guardRemovalWithBackup(context, ref) || !mounted) return;
     await ref.read(unlockControllerProvider.notifier).startOver(() => removeDeviceAccount(ref, s));
   }
 
@@ -1210,6 +1284,9 @@ const _disclosureReadTimeout = Duration(seconds: 10);
 /// the real `AcceptDisclosureUseCase` (persist + cloud sync + domain event) and
 /// pops `true`. Only a persisted acceptance unlocks 'app'.
 Future<void> enterAfterSignIn(BuildContext context, WidgetRef ref, PatientAppState s) async {
+  // A restored account waiting to be set up: signed in to it, it is done;
+  // signed in to another, the patient keeps or discards the restored data.
+  if (!await settleRestoredAccount(context, ref, s) || !context.mounted) return;
   final DisclosureAcceptance? accepted;
   try {
     accepted = await ref

@@ -27,6 +27,9 @@ class AppBackupPrefs extends BackupPrefs {
   bool _passwordSet = false;
   bool _bannerDismissed = false;
   bool _hasKept = false;
+  bool _consentDeclined = false;
+  bool _restoredAccountPending = false;
+  DateTime? _consentAt;
   bool? _scheduled;
 
   @override
@@ -43,6 +46,15 @@ class AppBackupPrefs extends BackupPrefs {
   bool get passwordBannerDismissed => _bannerDismissed;
   @override
   bool get hasKeptBackup => _hasKept;
+  @override
+  bool get consentDeclined => _consentDeclined;
+
+  /// When the patient agreed to cloud backup; null until they did.
+  DateTime? get consentAt => _consentAt;
+
+  /// A restore brought back an account that is not set up on this phone yet
+  /// (see `RestoredAccountRecord`).
+  bool get restoredAccountPending => _restoredAccountPending;
 
   /// Reads the saved choices. Before this the defaults stand (off).
   Future<void> load(PatientAppPrefs prefs) async {
@@ -52,6 +64,9 @@ class AppBackupPrefs extends BackupPrefs {
     _cellular = await prefs.backupCellular();
     _passwordSet = await prefs.backupPasswordSet();
     _bannerDismissed = await prefs.backupPasswordBannerDismissed();
+    _consentAt = await prefs.backupConsentAt();
+    _consentDeclined = await prefs.backupConsentDeclined();
+    _restoredAccountPending = await prefs.backupRestoredAccountPending();
     _scheduled = active;
     notifyListeners();
   }
@@ -79,12 +94,14 @@ class AppBackupPrefs extends BackupPrefs {
   Future<void> setEnabled(bool value) async {
     if (_enabled == value) return;
     _enabled = value;
+    // The PDPL consent record: the moment the patient turned backup on.
+    final consentAt = value ? DateTime.now() : null;
+    if (consentAt != null) _consentAt = consentAt;
     notifyListeners();
     final prefs = _prefs;
     if (prefs != null) {
       await prefs.setBackupEnabled(value);
-      // The PDPL consent record: the moment the patient turned backup on.
-      if (value) await prefs.setBackupConsentAt(DateTime.now());
+      if (consentAt != null) await prefs.setBackupConsentAt(consentAt);
     }
     await _reschedule();
   }
@@ -111,6 +128,21 @@ class AppBackupPrefs extends BackupPrefs {
     _passwordSet = value;
     notifyListeners();
     await _prefs?.setBackupPasswordSet(value);
+  }
+
+  Future<void> setRestoredAccountPending(bool value) async {
+    if (_restoredAccountPending == value) return;
+    _restoredAccountPending = value;
+    notifyListeners();
+    await _prefs?.setBackupRestoredAccountPending(value);
+  }
+
+  /// "Not now" on the backup prompt: it is not asked again.
+  Future<void> declineConsent() async {
+    if (_consentDeclined) return;
+    _consentDeclined = true;
+    notifyListeners();
+    await _prefs?.setBackupConsentDeclined(true);
   }
 
   @override

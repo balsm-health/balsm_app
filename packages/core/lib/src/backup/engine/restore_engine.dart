@@ -14,6 +14,7 @@ import '../keys/backup_keys.dart';
 import '../manifest/backup_manifest.dart';
 import '../store/backup_store.dart';
 import 'backup_engine.dart';
+import 'backup_run_lock.dart';
 import 'db_snapshotter.dart';
 import 'vault_backup.dart';
 
@@ -90,6 +91,14 @@ class RestoreInsufficientSpaceException implements Exception {
   String toString() => 'RestoreInsufficientSpaceException($neededBytes)';
 }
 
+/// A restore cut short earlier left the user's previous database moved aside
+/// (`.pre-restore`) or its staged key behind, and boot recovery kept them on
+/// purpose: restoring over them could lose the only copy of the user's data.
+/// Nothing in the app may delete them; the user is sent to support.
+class RestoreInterruptedException extends StateError {
+  RestoreInterruptedException() : super('an interrupted restore must be recovered first');
+}
+
 /// Restores a backup onto this device: discovers backups, resolves the
 /// master key, then replaces the local database and vault with the backup.
 ///
@@ -106,6 +115,11 @@ class RestoreInsufficientSpaceException implements Exception {
 /// written to [stagingDbKeyStorageKey], which marks the restored database as
 /// the one to keep once it is in place. [recoverInterruptedRestore] (run at
 /// boot, before the database opens) finishes or undoes a swap cut short.
+///
+/// [restore] holds the [BackupRunLock] on `lockFile` (the one every
+/// `BackupEngine` of the app shares) from start to finish, so no backup runs
+/// over a restore; when a backup holds it, [restore] throws
+/// [BackupBusyException] before touching anything.
 /// Never logs keys, file names or data.
 class RestoreEngine {
   RestoreEngine({
@@ -119,7 +133,9 @@ class RestoreEngine {
     required Future<void> Function() closeDb,
     required int appSchemaVersion,
     required Future<int> Function() freeBytes,
-  })  : _store = store,
+    required File lockFile,
+  })  : _lock = BackupRunLock(lockFile),
+        _store = store,
         _keyVault = keyVault,
         _local = local,
         _vault = vault,
@@ -150,6 +166,7 @@ class RestoreEngine {
   static final _manifestPath = RegExp(r'^backup/([^/]+)/manifest$');
   static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
 
+  final BackupRunLock _lock;
   final BackupStore _store;
   final BackupKeyVault _keyVault;
   final SecureStorageWrapper _local;
@@ -188,30 +205,57 @@ class RestoreEngine {
     }
   }
 
+  /// Checks, before anything is replaced, that backup [c] can be restored
+  /// here: throws [RestoreNewerVersionException] for a backup from a newer
+  /// app and [RestoreInsufficientSpaceException] when the phone is too full.
+  /// Downloads only the manifest; [restore] checks the same again.
+  Future<void> preflight(BackupCandidate c, BackupKeys keys) async {
+    final id = c.backupId;
+    if (!_validId.hasMatch(id)) throw ArgumentError('invalid backup id');
+    await _checkRestorable(id, await _manifest(id, keys));
+  }
+
   /// Replaces the local database and vault with backup [c]. Emits progress,
   /// then [RestoreDone]; errors end the stream after rolling back.
   Stream<RestoreProgress> restore(BackupCandidate c, BackupKeys keys) async* {
     final id = c.backupId;
     if (!_validId.hasMatch(id)) throw ArgumentError('invalid backup id');
-    // A staged key means a swap was cut short; restoring over it could drop
-    // the only copy of the user's database. Boot recovery clears it.
-    if (await _local.readToken(stagingDbKeyStorageKey) != null) {
-      throw StateError('an interrupted restore must be recovered first');
+    if (!await _lock.tryAcquire()) throw const BackupBusyException();
+    try {
+      yield* _restoreLocked(id, keys);
+    } finally {
+      await _lock.release();
     }
-    yield const RestoreStep('manifest', 0);
+  }
+
+  Future<BackupManifest> _manifest(String id, BackupKeys keys) async {
     final manifestBytes = await _store.get(BackupPaths.manifest(id));
     if (manifestBytes == null) throw StateError('backup manifest missing');
-    final manifest = await ManifestCodec.decode(manifestBytes, await keys.manifestKey());
+    return ManifestCodec.decode(manifestBytes, await keys.manifestKey());
+  }
+
+  /// Throws unless the newest generation of [manifest] fits this app and
+  /// this phone.
+  Future<void> _checkRestorable(String id, BackupManifest manifest) async {
     final latest = manifest.generations.firstOrNull;
     if (latest == null) throw StateError('backup has no database snapshot');
     if (latest.schemaVersion > _appSchemaVersion) throw const RestoreNewerVersionException();
-
     final work = Directory(_join(_workDir.path, id));
     final fileBytes = latest.files.values.fold<int>(0, (a, f) => a + f.bytes);
     final needed = latest.dbBytes * 2 + fileBytes - await _cachedBytes(work);
     if (await _freeBytes() < needed) throw RestoreInsufficientSpaceException(needed);
+  }
+
+  Stream<RestoreProgress> _restoreLocked(String id, BackupKeys keys) async* {
+    // A staged key means a swap was cut short; restoring over it could drop
+    // the only copy of the user's database. Boot recovery clears it.
+    if (await _local.readToken(stagingDbKeyStorageKey) != null) throw RestoreInterruptedException();
+    yield const RestoreStep('manifest', 0);
+    final manifest = await _manifest(id, keys);
+    await _checkRestorable(id, manifest);
+    final work = Directory(_join(_workDir.path, id));
     // Never overwrite what may be the only copy of the user's database.
-    if (await _anyAside()) throw StateError('an interrupted restore must be recovered first');
+    if (await _anyAside()) throw RestoreInterruptedException();
     yield const RestoreStep('manifest', 1);
 
     yield const RestoreStep('database', 0);

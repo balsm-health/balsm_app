@@ -126,6 +126,7 @@ void main() {
       closeDb: newDb.close,
       appSchemaVersion: newDb.schemaVersion,
       freeBytes: () async => 1 << 30,
+      lockFile: File('${newDir.path}/run.lock'),
     );
     final candidate = (await engine.discover()).single;
     final keys = (await engine.resolveKey(candidate) as KeyResolved).keys;

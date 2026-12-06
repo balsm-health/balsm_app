@@ -40,6 +40,7 @@ class Strings_ar extends Strings {
   RecordsStrings_ar get records => RecordsStrings_ar(this);
   SettingsStrings_ar get settings => SettingsStrings_ar(this);
   StorageStrings_ar get storage => StorageStrings_ar(this);
+  RestoreStrings_ar get restore => RestoreStrings_ar(this);
   MapPacksStrings_ar get map_packs => MapPacksStrings_ar(this);
   OfflineStrings_ar get offline => OfflineStrings_ar(this);
   UpdateStrings_ar get update => UpdateStrings_ar(this);
@@ -93,6 +94,8 @@ class Strings_ar extends Strings {
         return settings;
       case 'storage':
         return storage;
+      case 'restore':
+        return restore;
       case 'map_packs':
         return map_packs;
       case 'offline':
@@ -4120,6 +4123,211 @@ class StorageStrings_ar extends StorageStrings {
         return store_open_storage;
       case 'store_care_cloud_title':
         return store_care_cloud_title;
+      default:
+        return super[key];
+    }
+  }
+}
+
+class RestoreStrings_ar extends RestoreStrings {
+  final Strings_ar _parent;
+  const RestoreStrings_ar(this._parent) : super(_parent);
+  String get consent_title_icloud => "النسخ الاحتياطي إلى iCloud؟";
+  String get consent_title_drive => "النسخ الاحتياطي إلى Google Drive؟";
+  String get consent_body =>
+      "احتفظ بنسخة مشفّرة بالكامل من يومياتك في سحابتك الخاصة، ليكمل هاتف جديد من حيث توقّف هذا الهاتف. لا يستطيع بلسم قراءتها أبداً.";
+  String get consent_accept => "نسخ احتياطي";
+  String get consent_decline => "ليس الآن";
+  String get entry_restore => "الاستعادة من نسخة احتياطية";
+  String get entry_finish => "إكمال الاستعادة";
+  String get title => "الاستعادة من نسخة احتياطية";
+  String searching(String target) => "جارٍ البحث عن نسخة احتياطية في $target…";
+  String none(String target) => "لا توجد نسخة احتياطية في $target.";
+  String get from_drive => "الاستعادة من Google Drive";
+  String get choose => "اختر نسخة احتياطية";
+  String candidate(String device, String date) => "$device · $date";
+  String get pw_title => "أدخل كلمة مرور النسخة الاحتياطية";
+  String get pw_body =>
+      "هذه النسخة محمية بكلمة مرور. لا يستطيع بلسم إعادة تعيينها.";
+  String get pw_label => "كلمة مرور النسخة الاحتياطية";
+  String get pw_wrong => "كلمة المرور غير صحيحة. حاول مرة أخرى.";
+  String get go_on => "متابعة";
+  String get unrecoverable_title => "لا يمكن فتح هذه النسخة";
+  String get unrecoverable_body =>
+      "مفتاحها ليس في سلسلة مفاتيح هذا الهاتف وليست لها كلمة مرور، لذا لا يستطيع أحد فتحها، ولا حتى بلسم.";
+  String get start_fresh => "البدء من جديد";
+  String get newer_title => "حدّث بلسم لاستعادة هذه النسخة";
+  String get newer_body => "أُنشئت هذه النسخة بإصدار أحدث من بلسم.";
+  String space(String size) => "أفرغ $size على هذا الهاتف، ثم حاول مرة أخرى";
+  String get busy => "يجري نسخ احتياطي الآن — حاول مرة أخرى بعد دقيقة";
+  String get blocked_title =>
+      "لا يمكن متابعة الاستعادة — يُرجى التواصل مع الدعم";
+  String get blocked_body =>
+      "لم تكتمل استعادة سابقة، والبيانات التي جنّبتها محفوظة بأمان على هذا الهاتف. يستطيع فريق الدعم مساعدتك على المتابعة.";
+  String get failed =>
+      "لم تكتمل الاستعادة. لم يُفقد شيء من هذا الهاتف. حاول مرة أخرى.";
+  String get try_again => "حاول مرة أخرى";
+  String get replace_title => "استبدال البيانات على هذا الهاتف؟";
+  String get replace_body =>
+      "ستُستبدل كل البيانات على هذا الهاتف بالنسخة الاحتياطية.";
+  String get replace_confirm => "استبدال";
+  String get stage_manifest => "جارٍ فتح النسخة الاحتياطية…";
+  String get stage_database => "جارٍ استعادة يومياتك…";
+  String get stage_files => "جارٍ استعادة ملفاتك…";
+  String get done_title => "عادت يومياتك";
+  String get signin_title => "سجّل الدخول للمتابعة";
+  String signin_body(String email) =>
+      "تعود هذه النسخة إلى $email. سجّل الدخول إليه لتبقى بيانات حسابك وفريق رعايتك متزامنة.";
+  String get signin => "تسجيل الدخول";
+  String get cant_signin => "لا أستطيع تسجيل الدخول";
+  String get keep_title => "الاحتفاظ بالبيانات المستعادة؟";
+  String get keep_body =>
+      "احتفظ بها على هذا الهاتف كحساب على الجهاز فقط، أو احذفها.";
+  String get keep_device => "الاحتفاظ بها على هذا الهاتف فقط";
+  String get discard => "حذف";
+  String get lock_title => "قفل بلسم على هذا الهاتف";
+  String get lock_body =>
+      "اختر كلمة مرور لفتح بلسم على هذا الهاتف. تبقى بياناتك على هذا الهاتف فقط.";
+  String get email_label => "البريد الإلكتروني";
+  String get pw_new => "كلمة المرور";
+  String get pw_confirm => "تأكيد كلمة المرور";
+  String pw_short(String n) => "$n أحرف على الأقل";
+  String get pw_mismatch => "كلمتا المرور غير متطابقتين";
+  String get lock_failed => "تعذّر إعداد الحساب على هذا الهاتف. حاول مرة أخرى.";
+  String get other_title => "هذا ليس الحساب الموجود في نسختك الاحتياطية";
+  String other_body(String email) =>
+      "البيانات التي استعدتها تعود إلى $email. احتفظ بها في الحساب الذي سجّلت الدخول إليه، أو احذفها.";
+  String get other_keep => "الاحتفاظ بها في هذا الحساب";
+  String guard_title(String date) => "لديك نسخة احتياطية من $date";
+  String get guard_title_nodate => "لديك نسخة احتياطية";
+  String get guard_body =>
+      "استعدها بدلاً من ذلك، أو احذف هذا الحساب على أي حال. يتوقف النسخ الاحتياطي التلقائي حتى تعيد تشغيله.";
+  String get guard_remove => "الحذف على أي حال";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'consent_title_icloud':
+        return consent_title_icloud;
+      case 'consent_title_drive':
+        return consent_title_drive;
+      case 'consent_body':
+        return consent_body;
+      case 'consent_accept':
+        return consent_accept;
+      case 'consent_decline':
+        return consent_decline;
+      case 'entry_restore':
+        return entry_restore;
+      case 'entry_finish':
+        return entry_finish;
+      case 'title':
+        return title;
+      case 'searching':
+        return searching;
+      case 'none':
+        return none;
+      case 'from_drive':
+        return from_drive;
+      case 'choose':
+        return choose;
+      case 'candidate':
+        return candidate;
+      case 'pw_title':
+        return pw_title;
+      case 'pw_body':
+        return pw_body;
+      case 'pw_label':
+        return pw_label;
+      case 'pw_wrong':
+        return pw_wrong;
+      case 'go_on':
+        return go_on;
+      case 'unrecoverable_title':
+        return unrecoverable_title;
+      case 'unrecoverable_body':
+        return unrecoverable_body;
+      case 'start_fresh':
+        return start_fresh;
+      case 'newer_title':
+        return newer_title;
+      case 'newer_body':
+        return newer_body;
+      case 'space':
+        return space;
+      case 'busy':
+        return busy;
+      case 'blocked_title':
+        return blocked_title;
+      case 'blocked_body':
+        return blocked_body;
+      case 'failed':
+        return failed;
+      case 'try_again':
+        return try_again;
+      case 'replace_title':
+        return replace_title;
+      case 'replace_body':
+        return replace_body;
+      case 'replace_confirm':
+        return replace_confirm;
+      case 'stage_manifest':
+        return stage_manifest;
+      case 'stage_database':
+        return stage_database;
+      case 'stage_files':
+        return stage_files;
+      case 'done_title':
+        return done_title;
+      case 'signin_title':
+        return signin_title;
+      case 'signin_body':
+        return signin_body;
+      case 'signin':
+        return signin;
+      case 'cant_signin':
+        return cant_signin;
+      case 'keep_title':
+        return keep_title;
+      case 'keep_body':
+        return keep_body;
+      case 'keep_device':
+        return keep_device;
+      case 'discard':
+        return discard;
+      case 'lock_title':
+        return lock_title;
+      case 'lock_body':
+        return lock_body;
+      case 'email_label':
+        return email_label;
+      case 'pw_new':
+        return pw_new;
+      case 'pw_confirm':
+        return pw_confirm;
+      case 'pw_short':
+        return pw_short;
+      case 'pw_mismatch':
+        return pw_mismatch;
+      case 'lock_failed':
+        return lock_failed;
+      case 'other_title':
+        return other_title;
+      case 'other_body':
+        return other_body;
+      case 'other_keep':
+        return other_keep;
+      case 'guard_title':
+        return guard_title;
+      case 'guard_title_nodate':
+        return guard_title_nodate;
+      case 'guard_body':
+        return guard_body;
+      case 'guard_remove':
+        return guard_remove;
       default:
         return super[key];
     }

@@ -155,4 +155,39 @@ void main() {
     expect(backup.hasKeptBackup, isTrue);
     expect(n, 1);
   });
+
+  test('"Not now" on the backup prompt is saved and loads back', () async {
+    await backup.load(prefs);
+    expect(backup.consentDeclined, isFalse);
+
+    await backup.declineConsent();
+
+    expect(backup.consentDeclined, isTrue);
+    expect(await prefs.backupConsentDeclined(), isTrue);
+    final reloaded = AppBackupPrefs(flags: () => flags);
+    await reloaded.load(prefs);
+    expect(reloaded.consentDeclined, isTrue);
+    expect(reloaded.consentAt, isNull);
+  });
+
+  test('turning backup on records the consent time in memory too', () async {
+    await backup.load(prefs);
+    expect(backup.consentAt, isNull);
+
+    await backup.setEnabled(true);
+
+    expect(backup.consentAt, isNotNull);
+  });
+
+  test('a restored account waiting to be set up is saved and loads back', () async {
+    await backup.load(prefs);
+    await backup.setRestoredAccountPending(true);
+
+    final reloaded = AppBackupPrefs(flags: () => flags);
+    await reloaded.load(prefs);
+    expect(reloaded.restoredAccountPending, isTrue);
+
+    await reloaded.setRestoredAccountPending(false);
+    expect(await prefs.backupRestoredAccountPending(), isFalse);
+  });
 }

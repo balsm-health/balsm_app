@@ -8,11 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import 'i18n/i18n.dart';
 import 'widgets/backup_password_sheet.dart';
 
-/// Route name of the restore flow (Task 13 replaces the placeholder screen
-/// behind it).
+/// Route name of the restore flow. The flow lives in the app, which registers
+/// a route under this name wherever these screens are hosted.
 const kBackupRestoreRoute = 'account.backup.restore';
 
-/// Opens the restore flow. Until it exists this lands on a placeholder.
+/// Opens the restore flow (which also finishes a restore cut short).
 void openBackupRestore(BuildContext context) => GoRouter.maybeOf(context)?.pushNamed(kBackupRestoreRoute);
 
 /// What the user does with a backup that is paused because the phone's data

@@ -232,8 +232,10 @@ Future<void> bootstrap({
   if (await checkDbKey() == DbKeyStatus.lost) {
     await recoverLostData(lang: await PatientAppPrefs(globalKV).lang());
   }
-  // On-device encrypted PHI database (opened once, injected as a value).
-  final db = await AppDatabase.open();
+  // On-device encrypted PHI database. Opened once; a cloud-backup restore
+  // swaps the file underneath, so providers read it through this handle and
+  // the restore flow invalidates `appDatabaseProvider` to reopen it.
+  final dbHandle = AppDatabaseHandle(await AppDatabase.open());
   // Map-pack downloads live here — see map_pack_download_controller.dart.
   //
   // Not on web: path_provider has no web implementation, so the call throws
@@ -320,12 +322,12 @@ Future<void> bootstrap({
       ),
       globalKVDataSourceProvider.overrideWithValue(globalKV),
       // ── Real P001 module provider seams (recovered from bootstrap.dart) ─────
-      appDatabaseProvider.overrideWithValue(db),
+      appDatabaseProvider.overrideWith((ref) => dbHandle.current),
       // Cached server read models (account summary, deny list, care directory).
       // Shares the encrypted database but its own table — see `_cacheSchema`.
-      cacheStoreProvider.overrideWithValue(DriftCacheStore(db)),
+      cacheStoreProvider.overrideWith((ref) => DriftCacheStore(ref.watch(appDatabaseProvider))),
       // Map-pack download state — its own two tables, see `_mapPacksSchema`.
-      mapPackDownloadStoreProvider.overrideWithValue(DriftMapPackDownloadStore(db)),
+      mapPackDownloadStoreProvider.overrideWith((ref) => DriftMapPackDownloadStore(ref.watch(appDatabaseProvider))),
       if (mapPacksDir != null) mapPackSupportDirProvider.overrideWithValue(mapPacksDir),
       // Reactive: reads the in-session holder (seeded from storage below), so
       // sign-in/out updates every PHI reader without an app restart.
@@ -388,7 +390,8 @@ Future<void> bootstrap({
             if (backupLocations == null || backupDevice == null) throw UnsupportedError('no cloud backup here');
             return buildBackupEngine(
               target,
-              db: db,
+              // Read per run: a restore may have swapped the database since.
+              db: ref.read(appDatabaseProvider),
               vault: fileStore,
               keychain: keychain,
               accounts: accounts,
@@ -409,17 +412,37 @@ Future<void> bootstrap({
         return service;
       }),
       // Restore reads the platform's default target (iCloud on iPhone, Drive
-      // on Android); the restore flow (Task 13) picks others explicitly.
-      if (backupLocations != null)
+      // on Android) without a sign-in prompt; the restore flow picks a target
+      // explicitly through restoreEngineFor (Drive may then show the account
+      // picker). Closing the database goes through the handle, so the flow
+      // can reopen the restored file.
+      if (backupLocations != null) ...[
+        restoreEngineForProvider.overrideWith(
+          (ref) {
+            final db = ref.watch(appDatabaseProvider);
+            final keychain = ref.watch(secureStorageProvider);
+            return (target) => buildRestoreEngine(
+                  target,
+                  db: db,
+                  vault: fileStore,
+                  keychain: keychain,
+                  locations: backupLocations,
+                  closeDb: dbHandle.closeForRestore,
+                  interactive: true,
+                );
+          },
+        ),
         restoreEngineProvider.overrideWith(
           (ref) => buildRestoreEngine(
             PatientAppPrefs.defaultBackupTarget(),
-            db: db,
+            db: ref.watch(appDatabaseProvider),
             vault: fileStore,
             keychain: ref.watch(secureStorageProvider),
             locations: backupLocations,
+            closeDb: dbHandle.closeForRestore,
           ),
         ),
+      ],
       // ── Care-team cloud sync (structured PHI rows → Balsm's own database) ──
       // Distinct from the Drive blob backup above, and running alongside it: this
       // mirrors care_provider rows to Balsm so the roster survives device loss for

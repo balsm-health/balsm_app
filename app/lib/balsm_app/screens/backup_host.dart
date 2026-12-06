@@ -7,12 +7,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../shell.dart' show AdaptiveFrame;
+import 'restore_flow.dart';
 
 /// Opens the account module's backup settings (`account.backup`).
 void openBackupSettings(BuildContext context) => unawaited(_open(context, '/backup'));
 
-/// Opens the restore flow (`account.backup.restore`), a placeholder until the
-/// restore flow lands.
+/// Opens the restore flow (`account.backup.restore`) over a phone that
+/// already has data, so it asks before replacing it.
 void openBackupRestoreFlow(BuildContext context) => unawaited(_open(context, '/restore'));
 
 const _exitBase = 'backup.exit_base';
@@ -42,7 +43,11 @@ Future<void> _open(BuildContext context, String initialLocation) async {
         builder: (_, __) => const SizedBox.shrink(),
         routes: [
           GoRoute(path: 'backup', name: 'account.backup', builder: (_, __) => const BackupSettingsScreen()),
-          GoRoute(path: 'restore', name: kBackupRestoreRoute, builder: (_, __) => const BackupRestoreScreen()),
+          GoRoute(
+            path: 'restore',
+            name: kBackupRestoreRoute,
+            builder: (_, __) => const RestoreFlow(replaceExisting: true),
+          ),
         ],
       ),
     ],

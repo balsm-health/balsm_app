@@ -319,7 +319,8 @@ class ProfileScreen extends ConsumerWidget {
                 ar: s.rtl,
                 color: AppColors.danger,
                 onTap: () async {
-                  if (!await confirmRemoveDeviceAccount(context, s)) return;
+                  if (!await confirmRemoveDeviceAccount(context, s) || !context.mounted) return;
+                  if (!await guardRemovalWithBackup(context, ref)) return;
                   if (!await removeDeviceAccount(ref, s) && context.mounted) {
                     ScaffoldMessenger.maybeOf(context)
                         ?.showSnackBar(SnackBar(content: Text(s.strings.offline.merge_failed(s.gender))));

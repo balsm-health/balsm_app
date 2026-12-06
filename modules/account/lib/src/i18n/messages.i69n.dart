@@ -128,7 +128,10 @@ class Messages implements i69n.I69nMessageBundle {
       "The old backup in $target was deleted, because an account you removed still had to be erased from it.";
   String get switchFailed => "The backup wasn't moved. It stays where it was.";
   String get restoreTitle => "Restore from backup";
-  String get restoreSoon => "Restoring a backup is coming soon.";
+  String get finishRestore => "Finish restore";
+  String get finishRestoreSub => "A restore on this phone didn't finish";
+  String get consentDeclinedNote =>
+      "Back up your journal to your own cloud, end-to-end encrypted, so a new phone can restore it.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -340,8 +343,12 @@ class Messages implements i69n.I69nMessageBundle {
         return switchFailed;
       case 'restoreTitle':
         return restoreTitle;
-      case 'restoreSoon':
-        return restoreSoon;
+      case 'finishRestore':
+        return finishRestore;
+      case 'finishRestoreSub':
+        return finishRestoreSub;
+      case 'consentDeclinedNote':
+        return consentDeclinedNote;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

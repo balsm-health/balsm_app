@@ -3,6 +3,7 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -13,7 +14,11 @@ class _Prefs extends BackupPrefs {
     this.target = BackupTarget.drive,
     this.passwordSet = false,
     this.hasKeptBackup = false,
+    this.consentDeclined = false,
   });
+
+  @override
+  bool consentDeclined;
 
   @override
   bool featureOn;
@@ -63,6 +68,8 @@ class _Prefs extends BackupPrefs {
 
 class _Service extends Mock implements BackupService {}
 
+class _Engine extends Mock implements RestoreEngine {}
+
 void main() {
   late _Service service;
 
@@ -78,7 +85,14 @@ void main() {
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
   });
 
-  Future<ProviderContainer> pump(WidgetTester tester, _Prefs prefs, {TargetPlatform? platform}) async {
+  Future<ProviderContainer> pump(
+    WidgetTester tester,
+    _Prefs prefs, {
+    TargetPlatform? platform,
+    String? incompleteRestore,
+  }) async {
+    final engine = _Engine();
+    when(engine.incompleteRestore).thenAnswer((_) async => incompleteRestore);
     debugDefaultTargetPlatformOverride = platform ?? TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.view.physicalSize = const Size(390, 1200);
@@ -92,6 +106,7 @@ void main() {
       overrides: [
         backupPrefsProvider.overrideWith((_) => prefs),
         backupServiceProvider.overrideWithValue(service),
+        restoreEngineProvider.overrideWithValue(engine),
       ],
     );
     addTearDown(container.dispose);
@@ -312,5 +327,65 @@ void main() {
     expect(find.byType(Switch), findsNothing);
     expect(find.text('Your backup in Google Drive is kept'), findsOneWidget);
     expect(find.text('Restore'), findsOneWidget);
+  });
+
+  group('restore', () {
+    Messages m() => accountStrings.current;
+
+    testWidgets('Restore from backup is offered with the flag on', (tester) async {
+      await pump(tester, _Prefs());
+      expect(find.text(m().restoreTitle), findsOneWidget);
+      expect(find.text(m().finishRestore), findsNothing);
+    });
+
+    testWidgets('a restore cut short: Finish restore, even with the flag off', (tester) async {
+      await pump(tester, _Prefs(featureOn: false), incompleteRestore: 'b1');
+      expect(find.text(m().finishRestore), findsOneWidget);
+      expect(find.text(m().finishRestoreSub), findsOneWidget);
+    });
+
+    testWidgets('opens the restore route', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      tester.view.physicalSize = const Size(390, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final engine = _Engine();
+      when(engine.incompleteRestore).thenAnswer((_) async => null);
+      final router = GoRouter(
+        initialLocation: '/backup',
+        routes: [
+          GoRoute(path: '/backup', builder: (_, __) => const BackupSettingsScreen()),
+          GoRoute(path: '/restore', name: kBackupRestoreRoute, builder: (_, __) => const Text('restore flow')),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          overrides: [
+            backupPrefsProvider.overrideWith((_) => _Prefs()),
+            backupServiceProvider.overrideWithValue(service),
+            restoreEngineProvider.overrideWithValue(engine),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(m().restoreTitle));
+      await tester.pumpAndSettle();
+
+      expect(find.text('restore flow'), findsOneWidget);
+    });
+  });
+
+  testWidgets('"Not now" on the backup prompt leaves a quiet reminder while backup is off', (tester) async {
+    await pump(tester, _Prefs(enabled: false, consentDeclined: true));
+    expect(find.text(accountStrings.current.consentDeclinedNote), findsOneWidget);
+  });
+
+  testWidgets('no reminder once backup is on', (tester) async {
+    await pump(tester, _Prefs(consentDeclined: true));
+    expect(find.text(accountStrings.current.consentDeclinedNote), findsNothing);
   });
 }

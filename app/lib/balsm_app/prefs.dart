@@ -97,6 +97,16 @@ class PatientAppPrefs extends ModulePreferences {
 
   Future<void> setBackupConsentAt(DateTime v) => write('backupConsentAt', v.toUtc().toIso8601String());
 
+  /// The patient said "Not now" to the one-time backup prompt; it is not
+  /// asked again.
+  Future<bool> backupConsentDeclined() async => await read<bool>('backupConsentDeclined') ?? false;
+  Future<void> setBackupConsentDeclined(bool v) => write('backupConsentDeclined', v);
+
+  /// A restore brought back an account that is not set up yet (the account
+  /// itself is kept in the keychain; this only says whether to look).
+  Future<bool> backupRestoredAccountPending() async => await read<bool>('backupRestoredAccountPending') ?? false;
+  Future<void> setBackupRestoredAccountPending(bool v) => write('backupRestoredAccountPending', v);
+
   /// A backup password was set from this phone (the key itself is never
   /// stored here), so settings can offer "change" rather than "add".
   Future<bool> backupPasswordSet() async => await read<bool>('backupPasswordSet') ?? false;

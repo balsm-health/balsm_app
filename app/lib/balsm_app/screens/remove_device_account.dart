@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../auth/device_account_remover.dart';
+import '../backup/backup_wiring.dart' show keptBackupIdProvider;
 import '../kit.dart';
 import '../routes.dart';
+import 'backup_host.dart';
 
 /// Asks before removing a device-only account from this phone.
 ///
@@ -39,6 +41,76 @@ Future<bool> confirmRemoveDeviceAccount(BuildContext context, PatientAppState s,
     ),
   );
   return ok == true;
+}
+
+/// How long the guard waits for the keychain and the cloud.
+const _discoverTimeout = Duration(seconds: 8);
+
+enum _GuardChoice { restore, remove }
+
+/// Asked right before a device-only account is removed (Profile's "Remove
+/// from this phone" and Unlock's "Start over"): when this phone has a cloud
+/// backup (the key vault holds one, or the default cloud lists one), offers
+/// to restore it instead.
+///
+/// - Restore from backup: opens the restore flow; nothing is removed (false).
+/// - Remove anyway: pauses automatic backups first, so the emptied phone
+///   never overwrites the backup, then lets the removal go ahead (true).
+/// - Cancel: false.
+///
+/// No backup: true, nothing asked.
+Future<bool> guardRemovalWithBackup(BuildContext context, WidgetRef ref) async {
+  final s = AppScope.of(context);
+  final backup = await _backupOnRecord(ref);
+  if (backup == null) return true;
+  if (!context.mounted) return false;
+  final date = backup.date;
+  final choice = await showAppSheet<_GuardChoice>(
+    context,
+    name: 'auth/remove_device_backup',
+    builder: (_) => _GuardSheet(
+      s: s,
+      title: date == null
+          ? s.strings.restore.guard_title_nodate
+          : s.strings.restore.guard_title(MaterialLocalizations.of(context).formatMediumDate(date.toLocal())),
+    ),
+  );
+  switch (choice) {
+    case _GuardChoice.restore:
+      if (context.mounted) openBackupRestoreFlow(context);
+      return false;
+    case _GuardChoice.remove:
+      try {
+        await ref.read(backupServiceProvider).pauseAutomatic();
+      } on Object {
+        // Without the pause the next backup could replace the patient's
+        // backup with an empty phone: do not remove.
+        return false;
+      }
+      return true;
+    case null:
+      return false;
+  }
+}
+
+/// This phone's backup, if any: `date` is when the backup the key vault
+/// names (else the newest listed) was written, null when unknown.
+Future<({DateTime? date})?> _backupOnRecord(WidgetRef ref) async {
+  String? kept;
+  try {
+    kept = await ref.read(keptBackupIdProvider)().timeout(_discoverTimeout);
+  } on Object {
+    kept = null;
+  }
+  var found = const <BackupCandidate>[];
+  try {
+    found = await ref.read(restoreEngineProvider).discover().timeout(_discoverTimeout);
+  } on Object {
+    found = const [];
+  }
+  if (kept == null && found.isEmpty) return null;
+  final match = kept == null ? found.firstOrNull : found.where((c) => c.backupId == kept).firstOrNull;
+  return (date: match?.header.createdAt);
 }
 
 /// Removes the device-only account (see [DeviceAccountRemover]) and returns
@@ -123,6 +195,66 @@ class _ConfirmSheet extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "You have a backup from (date)": Restore / Remove anyway / Cancel.
+class _GuardSheet extends StatelessWidget {
+  const _GuardSheet({required this.s, required this.title});
+  final PatientAppState s;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsetsDirectional.fromSTEB(20, 10, 20, sheetBottomInset(context, base: 24)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SheetGrab(),
+            const SizedBox(height: 16),
+            Semantics(
+              header: true,
+              child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 8),
+            Text(r.guard_body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5)),
+            const SizedBox(height: 20),
+            PButton(
+              r.entry_restore,
+              block: true,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: () => Navigator.pop(context, _GuardChoice.restore),
+            ),
+            const SizedBox(height: 8),
+            PButton(
+              r.guard_remove,
+              variant: BtnVariant.danger,
+              block: true,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: () => Navigator.pop(context, _GuardChoice.remove),
+            ),
+            const SizedBox(height: 8),
+            PButton(
+              s.strings.common.cancel,
+              variant: BtnVariant.secondary,
+              block: true,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: () => Navigator.pop(context),
+            ),
+          ],
+        ),
       ),
     );
   }

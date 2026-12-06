@@ -11,6 +11,7 @@ import 'package:core/core.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../flags.dart';
@@ -195,10 +196,48 @@ class BackupLocations {
   }
 }
 
-BackupStore backupStoreFor(BackupTarget target) => switch (target) {
+/// [interactive]: Google Drive may show the account picker (the restore
+/// flow, where the user chose Drive); otherwise it only uses an existing
+/// Google session.
+BackupStore backupStoreFor(BackupTarget target, {bool interactive = false}) => switch (target) {
       BackupTarget.icloud => CloudKitBackupStore(),
-      BackupTarget.drive => DriveBackupStore(clientFactory: driveAppDataClient),
+      BackupTarget.drive => DriveBackupStore(
+          clientFactory: interactive ? () => driveAppDataClient(interactive: true) : driveAppDataClient,
+        ),
     };
+
+/// The app's open [AppDatabase], swappable by a restore.
+///
+/// A restore closes the database and moves another file into its place
+/// ([closeForRestore]); `appDatabaseProvider` reads [current], so
+/// invalidating it afterwards hands every provider a connection to the
+/// restored file (a [AppDatabase] opens its file lazily, on first use).
+class AppDatabaseHandle {
+  AppDatabaseHandle(this._db);
+
+  AppDatabase _db;
+
+  AppDatabase get current => _db;
+
+  /// Closes the open connection; [current] is a fresh, not yet opened one.
+  Future<void> closeForRestore() async {
+    final old = _db;
+    _db = await AppDatabase.open();
+    await old.close();
+  }
+}
+
+/// The backup id the key vault holds: a backup this phone made or restored.
+/// Null when there is none (or the keychain cannot be read).
+final keptBackupIdProvider = Provider<Future<String?> Function()>(
+  (ref) => () async {
+    try {
+      return (await backupKeyVault(ref.read(secureStorageProvider)).read())?.backupId;
+    } on Object {
+      return null;
+    }
+  },
+);
 
 /// The master key lives on the phone and, where possible, in the platform's
 /// synced keychain (iCloud Keychain / Block Store).
@@ -237,18 +276,21 @@ RestoreEngine buildRestoreEngine(
   required UserFileStore vault,
   required SecureStorageWrapper keychain,
   required BackupLocations locations,
+  Future<void> Function()? closeDb,
+  bool interactive = false,
 }) =>
     RestoreEngine(
-      store: backupStoreFor(target),
+      store: backupStoreFor(target, interactive: interactive),
       keyVault: backupKeyVault(keychain),
       local: keychain,
       vault: vault,
       db: DbSnapshotter(db, dbFile: locations.dbFile, tempDir: locations.tempDir),
       workDir: locations.restoreWorkDir,
       dbFile: locations.dbFile,
-      closeDb: db.close,
+      closeDb: closeDb ?? db.close,
       appSchemaVersion: db.schemaVersion,
       freeBytes: diskFreeBytes,
+      lockFile: locations.lockFile,
     );
 
 /// Finishes or undoes a restore the app was killed in the middle of. Must

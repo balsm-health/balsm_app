@@ -18,7 +18,6 @@ export 'src/infrastructure/api/balsm_account_adapter.dart' show BalsmAccountAdap
 // Presentation
 export 'src/presentation/backup_actions.dart';
 export 'src/presentation/routes.dart';
-export 'src/presentation/screens/backup_restore_screen.dart';
 export 'src/presentation/screens/backup_settings_screen.dart';
 export 'src/presentation/screens/country_settings_screen.dart';
 export 'src/presentation/screens/handle_claim_screen.dart';

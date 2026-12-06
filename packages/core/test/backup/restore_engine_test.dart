@@ -153,6 +153,7 @@ void main() {
   late Directory workDir;
   late int free;
   late int closes;
+  late File lockFile;
   String? stagedKeyAtClose;
 
   Future<List<int>> keyFor(UserId u) async => List<int>.generate(32, (i) => (i * 7 + u.value.length) & 0xff);
@@ -192,6 +193,7 @@ void main() {
         },
         appSchemaVersion: appSchemaVersion,
         freeBytes: () async => free,
+        lockFile: lockFile,
       );
 
   Future<VaultedKey> sourceKey() async => (await sourceKeyVault.read())!;
@@ -252,6 +254,7 @@ void main() {
     db = _FakeSnapshotter(phone);
     dbFile = File('${phone.path}/balsm.db')..writeAsBytesSync(oldDbBytes);
     workDir = Directory('${phone.path}/restore_work');
+    lockFile = File('${phone.path}/backup/run.lock');
     free = 1 << 30;
     closes = 0;
   });
@@ -439,11 +442,90 @@ void main() {
     expect(local.data['balsm.backup.pending_takeover'], id);
   });
 
+  group('run lock', () {
+    test('a backup holding the lock makes restore busy before anything is touched', () async {
+      await backupEngine().run(passwordRequired: false);
+      final backup = BackupRunLock(lockFile);
+      expect(await backup.tryAcquire(), isTrue);
+      final c = await candidate();
+      store.gets.clear();
+
+      await expectLater(restoreEngine().restore(c, await keys()).toList(), throwsA(isA<BackupBusyException>()));
+
+      expect(store.gets, isEmpty);
+      expectOldDbIntact();
+      expect(closes, 0);
+      await backup.release();
+    });
+
+    test('is held for the whole restore and released after it', () async {
+      await backupEngine().run(passwordRequired: false);
+      final heldDuring = <bool>[];
+      await for (final _ in restoreEngine().restore(await candidate(), await keys())) {
+        final other = BackupRunLock(lockFile);
+        heldDuring.add(!await other.tryAcquire());
+        await other.release();
+      }
+
+      expect(heldDuring, everyElement(isTrue));
+      final after = BackupRunLock(lockFile);
+      expect(await after.tryAcquire(), isTrue);
+      await after.release();
+    });
+
+    test('is released when the restore fails', () async {
+      await backupEngine(schemaVersion: 8).run(passwordRequired: false);
+
+      await expectLater(
+        restoreEngine().restore(await candidate(), await keys()).toList(),
+        throwsA(isA<RestoreNewerVersionException>()),
+      );
+
+      final after = BackupRunLock(lockFile);
+      expect(await after.tryAcquire(), isTrue);
+      await after.release();
+    });
+  });
+
+  group('preflight', () {
+    test('passes for a backup that fits, writing nothing', () async {
+      await backupEngine().run(passwordRequired: false);
+
+      await restoreEngine().preflight(await candidate(), await keys());
+
+      expectOldDbIntact();
+      expect(closes, 0);
+      expect(workDir.existsSync(), isFalse);
+    });
+
+    test('refuses a backup from a newer app', () async {
+      await backupEngine(schemaVersion: 8).run(passwordRequired: false);
+
+      await expectLater(
+        restoreEngine().preflight(await candidate(), await keys()),
+        throwsA(isA<RestoreNewerVersionException>()),
+      );
+    });
+
+    test('refuses when the phone is too full', () async {
+      await backupEngine().run(passwordRequired: false);
+      free = 0;
+
+      await expectLater(
+        restoreEngine().preflight(await candidate(), await keys()),
+        throwsA(isA<RestoreInsufficientSpaceException>()),
+      );
+    });
+  });
+
   test('a leftover pre-restore copy blocks restore and is left alone', () async {
     await backupEngine().run(passwordRequired: false);
     final aside = File('${dbFile.path}.pre-restore')..writeAsStringSync('maybe the only copy');
 
-    await expectLater(restoreEngine().restore(await candidate(), await keys()).toList(), throwsStateError);
+    await expectLater(
+      restoreEngine().restore(await candidate(), await keys()).toList(),
+      throwsA(isA<RestoreInterruptedException>()),
+    );
 
     expect(aside.readAsStringSync(), 'maybe the only copy');
     expect(dbFile.readAsBytesSync(), oldDbBytes);
@@ -454,7 +536,10 @@ void main() {
     await backupEngine().run(passwordRequired: false);
     local.data[RestoreEngine.stagingDbKeyStorageKey] = 'staged-db-key';
 
-    await expectLater(restoreEngine().restore(await candidate(), await keys()).toList(), throwsStateError);
+    await expectLater(
+      restoreEngine().restore(await candidate(), await keys()).toList(),
+      throwsA(isA<RestoreInterruptedException>()),
+    );
 
     expect(local.data[RestoreEngine.stagingDbKeyStorageKey], 'staged-db-key');
     expect(local.data[kDbKeyStorageKey], oldDbKey);

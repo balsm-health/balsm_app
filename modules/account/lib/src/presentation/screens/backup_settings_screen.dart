@@ -9,12 +9,23 @@ import '../i18n/i18n.dart';
 /// Backup settings: turn cloud backup on or off, see where it stands, back up
 /// now, use mobile data, the password and delete the backup. Choosing where
 /// the backup goes is the Storage sheet's job; this screen shows the choice.
+/// "Restore from backup" (or "Finish restore", for a restore cut short) opens
+/// the app's restore flow, which asks before replacing this phone's data.
 ///
 /// Status text is localized per state; the status message (an error class) is
 /// never shown. With the feature flag off, backup cannot be turned on and the
 /// screen only offers to restore a backup kept in the cloud.
 class BackupSettingsScreen extends ConsumerWidget {
   const BackupSettingsScreen({super.key});
+
+  /// A restore cut short on this phone; false when unknown.
+  static final FutureProvider<bool> _incompleteRestore = FutureProvider.autoDispose<bool>((ref) async {
+    try {
+      return await ref.watch(restoreEngineProvider).incompleteRestore() != null;
+    } on Object {
+      return false;
+    }
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,6 +48,7 @@ class BackupSettingsScreen extends ConsumerWidget {
                     ..._unavailable(context, m, prefs)
                   else
                     ..._body(context, ref, m, prefs, actions),
+                  ..._restore(context, ref, m, prefs),
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(4, 16, 4, 0),
                     child: Text(
@@ -70,6 +82,27 @@ class BackupSettingsScreen extends ConsumerWidget {
           ),
       ];
 
+  /// "Finish restore" for a restore cut short; otherwise, with the flag on,
+  /// "Restore from backup". The flow itself asks before replacing data.
+  List<Widget> _restore(BuildContext context, WidgetRef ref, Messages m, BackupPrefs prefs) {
+    final finish = ref.watch(_incompleteRestore).value ?? false;
+    // Off with a kept backup, its own "Restore" row already offers this.
+    if (!finish && (!prefs.featureOn || (!prefs.enabled && prefs.hasKeptBackup))) return const [];
+    return [
+      const SizedBox(height: 16),
+      BalsmListCard(
+        children: [
+          BalsmListRow(
+            leading: const Icon(Icons.restore),
+            label: finish ? m.finishRestore : m.restoreTitle,
+            sublabel: finish ? m.finishRestoreSub : null,
+            onTap: () => openBackupRestore(context),
+          ),
+        ],
+      ),
+    ];
+  }
+
   List<Widget> _body(BuildContext context, WidgetRef ref, Messages m, BackupPrefs prefs, BackupActions actions) {
     final on = prefs.enabled;
     final ios = defaultTargetPlatform == TargetPlatform.iOS;
@@ -80,6 +113,8 @@ class BackupSettingsScreen extends ConsumerWidget {
     final showBanner = on && iosIcloud && !prefs.passwordSet && !prefs.passwordBannerDismissed;
 
     return [
+      // "Not now" on the one-time prompt: a quiet reminder while backup is off.
+      if (!on && prefs.consentDeclined) _Note(m.consentDeclinedNote),
       if (showBanner) ...[
         _PasswordBanner(
           text: m.bannerPassword,

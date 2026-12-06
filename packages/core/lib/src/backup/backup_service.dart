@@ -511,7 +511,15 @@ final backupServiceProvider = Provider<BackupService>(
   (ref) => throw UnimplementedError('BackupService must be initialized in bootstrap()'),
 );
 
-/// Set in bootstrap (needs the database file, vault and store).
+/// Set in bootstrap (needs the database file, vault and store). Reads the
+/// platform's default target (iCloud on iPhone, Google Drive on Android)
+/// without asking the user to sign in to anything.
 final restoreEngineProvider = Provider<RestoreEngine>(
   (ref) => throw UnimplementedError('RestoreEngine must be initialized in bootstrap()'),
+);
+
+/// Set in bootstrap: a [RestoreEngine] reading [BackupTarget] the user chose
+/// in the restore flow. Google Drive may ask the user to pick an account.
+final restoreEngineForProvider = Provider<RestoreEngine Function(BackupTarget target)>(
+  (ref) => throw UnimplementedError('restoreEngineFor must be initialized in bootstrap()'),
 );

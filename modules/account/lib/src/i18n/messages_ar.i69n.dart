@@ -131,7 +131,10 @@ class Messages_ar extends Messages {
       "حُذفت النسخة القديمة في $target لأن حسابًا أزلته كان لا يزال يجب محوه منها.";
   String get switchFailed => "لم تُنقل النسخة الاحتياطية. تبقى حيث كانت.";
   String get restoreTitle => "الاستعادة من نسخة احتياطية";
-  String get restoreSoon => "استعادة النسخة الاحتياطية قادمة قريبًا.";
+  String get finishRestore => "إكمال الاستعادة";
+  String get finishRestoreSub => "لم تكتمل استعادة على هذا الهاتف";
+  String get consentDeclinedNote =>
+      "انسخ يومياتك احتياطيًا إلى سحابتك الخاصة، مشفّرة بالكامل، ليتمكن هاتف جديد من استعادتها.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -343,8 +346,12 @@ class Messages_ar extends Messages {
         return switchFailed;
       case 'restoreTitle':
         return restoreTitle;
-      case 'restoreSoon':
-        return restoreSoon;
+      case 'finishRestore':
+        return finishRestore;
+      case 'finishRestoreSub':
+        return finishRestoreSub;
+      case 'consentDeclinedNote':
+        return consentDeclinedNote;
       default:
         return super[key];
     }
