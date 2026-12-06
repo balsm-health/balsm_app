@@ -813,12 +813,12 @@ class _RelationField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = s.strings.common;
     final relation = ref.watch(addFamilyMemberDraftProvider(sheet).select((d) => d.relation));
-    // Read as a button named for the field, with the choice (or the prompt)
-    // as its value — the label above it is a separate text node.
+    // Read as a button named for the field, then the choice (or the prompt),
+    // in one label: Android reads a `value:` before the label. The label
+    // above it is a separate text node.
     return Semantics(
       button: true,
-      label: c.relation,
-      value: relation.isEmpty ? c.select_relation(s.gender) : relation,
+      label: c.a11y_named(c.relation, relation.isEmpty ? c.select_relation(s.gender) : relation),
       onTap: () => _pick(context, ref),
       excludeSemantics: true,
       child: GestureDetector(
@@ -870,11 +870,13 @@ class _DobField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dob = ref.watch(addFamilyMemberDraftProvider(sheet).select((d) => d.dob));
-    // See _RelationField: one button, the field's name, the date as its value.
+    // See _RelationField: one button, the field's name, then the date.
     return Semantics(
       button: true,
-      label: s.strings.common.member_dob,
-      value: switch (dob) { final dob? => _format(dob), _ => s.strings.common.member_dob_ph },
+      label: s.strings.common.a11y_named(
+        s.strings.common.member_dob,
+        switch (dob) { final dob? => _format(dob), _ => s.strings.common.member_dob_ph },
+      ),
       onTap: () => _pick(context, ref, dob),
       excludeSemantics: true,
       child: GestureDetector(

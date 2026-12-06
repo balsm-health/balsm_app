@@ -11,6 +11,7 @@ import 'package:app/balsm_app/screens/ecosystem_sheet.dart';
 import 'package:app/balsm_app/screens/emergency_card_speech.dart';
 import 'package:app/balsm_app/screens/family/add_member_screen.dart';
 import 'package:app/balsm_app/screens/family/family_account_sheet.dart';
+import 'package:app/balsm_app/screens/family/family_kit.dart';
 import 'package:app/balsm_app/screens/family/family_screen.dart';
 import 'package:app/balsm_app/screens/family/growth_screen.dart';
 import 'package:app/balsm_app/screens/family/member_card_screen.dart';
@@ -250,11 +251,9 @@ void main() {
       final state = PatientAppState()..country = CountryCode.egypt;
       await pump(tester, EmergencyScreen(s: state), state: state);
       await expectAccessible(tester);
-      // The country beside the title says what it is.
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(state.strings.profile.p_country)),
-        isSemantics(label: state.strings.profile.p_country, value: 'Egypt'),
-      );
+      // The country beside the title says what it is, name first (Android
+      // reads a `value:` before the label).
+      expect(find.bySemanticsLabel('Country, Egypt'), findsOneWidget);
       handle.dispose();
     });
 
@@ -863,6 +862,33 @@ void main() {
       });
     }
 
+    testWidgets('a confirm sheet in Arabic reads its title before a shorter body', (tester) async {
+      final handle = tester.ensureSemantics();
+      final state = PatientAppState()..setLang(LanguageCode.ar);
+      final c = state.strings.common;
+      // Far shorter than the title: its centre sits nearer the right (start)
+      // edge, and geometry alone sorted it first.
+      const body = 'نعم';
+      await pump(
+        tester,
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: FamilyConfirmSheet(title: c.exit_t, body: body, confirmLabel: c.exit_cta),
+          ),
+        ),
+        state: state,
+      );
+      await expectAccessible(tester);
+      expect(tester.getSemantics(find.bySemanticsLabel(c.exit_t)), isSemantics(isHeader: true));
+      final order = tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).toList();
+      expect(order.indexOf(c.exit_t), isNonNegative);
+      expect(order.indexOf(c.exit_t), lessThan(order.indexOf(body)));
+      expect(order.indexOf(body), lessThan(order.indexOf(c.exit_cta)));
+      handle.dispose();
+    });
+
     testWidgets('adding a member', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, const AddMemberScreen(), state: familyState(), overrides: family());
@@ -876,9 +902,11 @@ void main() {
     testWidgets('adding a member: the date of birth reads its name and that it is not set', (tester) async {
       final handle = tester.ensureSemantics();
       final s = await pump(tester, const AddMemberScreen(), state: familyState(), overrides: family());
+      // Name first, in the label: Android reads a `value:` before the label
+      // ("Not set, Date of birth"), so none is set.
       expect(
-        tester.getSemantics(find.bySemanticsLabel(s.strings.family.f_dob)),
-        isSemantics(isButton: true, hasTapAction: true, value: s.strings.common.a11y_not_set),
+        tester.getSemantics(find.bySemanticsLabel('Date of birth, Not set')),
+        isSemantics(isButton: true, hasTapAction: true, value: ''),
       );
       // Not the placeholder "DD / MM / YYYY".
       expect(find.bySemanticsLabel(s.strings.family.f_dob_ph), findsNothing);

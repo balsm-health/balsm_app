@@ -332,11 +332,9 @@ void main() {
     // The +/− discs are named; the amount reads with its unit.
     await tester.tap(find.bySemanticsLabel(c.a11y_qty_more));
     await tester.pumpAndSettle();
-    // The amount itself (the heading above it reads "Quantity" too).
-    final amount = find.byWidgetPredicate(
-      (w) => w is Semantics && w.properties.label == c.sd_quantity && (w.properties.liveRegion ?? false),
-    );
-    expect(tester.getSemantics(amount).value, '50 ${c.sd_ml}');
+    // The amount itself, name first in one label: Android reads a `value:`
+    // before the label.
+    expect(find.bySemanticsLabel(s.strings.common.a11y_named(c.sd_quantity, '50 ${c.sd_ml}')), findsOne);
     expect(
       tester.getSemantics(find.bySemanticsLabel(c.sd_blood)),
       isSemantics(hasCheckedState: true, isChecked: false),
@@ -360,12 +358,17 @@ void main() {
   testWidgets('blood pressure: each box names itself and reads what was typed', (tester) async {
     final (s, handle) = await pump(tester, form(CheckInMetric.bloodPressure));
     final c = s.strings.checkin;
-    final systolic = find.bySemanticsLabel(c.sys);
-    expect(tester.getSemantics(systolic), isSemantics(isSelected: true, value: c.a11y_empty_field));
+    // Name first, then what it holds, in one label ("Systolic, Empty"):
+    // Android reads a `value:` before the label ("Empty, Systolic").
+    final named = s.strings.common.a11y_named;
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(named(c.sys, c.a11y_empty_field))),
+      isSemantics(isSelected: true, value: ''),
+    );
     await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text('1')));
     await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text('2')));
     await tester.pump();
-    expect(tester.getSemantics(systolic).value, '12 ${c.unit_bp}');
+    expect(find.bySemanticsLabel(named(c.sys, '12 ${c.unit_bp}')), findsOne);
     handle.dispose();
   });
 
@@ -557,6 +560,13 @@ void main() {
     final spoken = '${s.strings.profile.m_bp}${c.list_sep}${c.a11y_bp_value('150', '85')} ${c.unit_bp}';
     final bp = find.bySemanticsLabel(RegExp('^${RegExp.escape(spoken)}'));
     expect(tester.getSemantics(bp), isSemantics(isButton: true, hasTapAction: true));
+
+    // The title shows "6 DEC"; a screen reader hears the month's full name
+    // instead of spelling the capitals.
+    final when = day.first.recordedAt.toLocal();
+    final title = '${when.day} ${s.strings.settings.cal_months.split('|')[when.month - 1]}';
+    expect(tester.getSemantics(find.bySemanticsLabel(title)), isSemantics(isHeader: true, label: title));
+    expect(find.bySemanticsLabel(RegExp(r'^\d+ [A-Z]{3}$')), findsNothing);
     handle.dispose();
   });
 

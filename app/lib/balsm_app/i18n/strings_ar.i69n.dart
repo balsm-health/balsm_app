@@ -1410,6 +1410,7 @@ class CommonStrings_ar extends CommonStrings {
   String del_title(String what) => "حذف $what؟";
   String del_done(String what) => "تم حذف $what";
   String get a11y_add => "إضافة";
+  String a11y_named(String name, String value) => "$name، $value";
   String get a11y_not_set => "غير محدد";
   String get a11y_locate => "تحديد موقعي";
   String get a11y_download => "تنزيل";
@@ -1576,6 +1577,8 @@ class CommonStrings_ar extends CommonStrings {
         return del_done;
       case 'a11y_add':
         return a11y_add;
+      case 'a11y_named':
+        return a11y_named;
       case 'a11y_not_set':
         return a11y_not_set;
       case 'a11y_locate':

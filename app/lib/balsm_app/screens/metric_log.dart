@@ -439,8 +439,10 @@ class _BigReading extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         button: onTap != null,
         selected: onTap != null && active,
-        label: label,
-        value: value.isEmpty ? s.strings.checkin.a11y_empty_field : '$value $unit',
+        // "Pulse, 72 bpm": name first, in one label. Android reads a
+        // `value:` before the label ("72 bpm, Pulse").
+        label: s.strings.common
+            .a11y_named(label, value.isEmpty ? s.strings.checkin.a11y_empty_field : '$value $unit'.trim()),
         // Typing on the keypad changes the value; say the new one.
         liveRegion: true,
         excludeSemantics: true,
@@ -1251,8 +1253,8 @@ class _PulseLogState extends ConsumerState<_PulseLog> with _MetricLogState {
             const SizedBox(height: 14),
             Semantics(
               button: true,
-              label: c.pulse_beat,
-              value: '$beats',
+              // Name first ("Tap, 12"): Android reads a `value:` before the label.
+              label: s.strings.common.a11y_named(c.pulse_beat, '$beats'),
               hint: running ? c.pulse_left('$left') : c.pulse_start(s.gender),
               excludeSemantics: true,
               onTap: _beat,
@@ -1870,8 +1872,7 @@ class _SymptomDetailCard extends StatelessWidget {
                 // `min-width: 90` — a fixed width clips at three digits. Read as
                 // "Quantity, 150 ml", and again whenever a step changes it.
                 Semantics(
-                  label: c.sd_quantity,
-                  value: '${detail.urineMl ?? 0} ${c.sd_ml}',
+                  label: s.strings.common.a11y_named(c.sd_quantity, '${detail.urineMl ?? 0} ${c.sd_ml}'),
                   liveRegion: true,
                   excludeSemantics: true,
                   child: ConstrainedBox(

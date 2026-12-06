@@ -1363,6 +1363,7 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String del_title(String what) => "Delete $what?";
   String del_done(String what) => "$what deleted";
   String get a11y_add => "Add";
+  String a11y_named(String name, String value) => "$name, $value";
   String get a11y_not_set => "Not set";
   String get a11y_locate => "Find my location";
   String get a11y_download => "Download";
@@ -1527,6 +1528,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return del_done;
       case 'a11y_add':
         return a11y_add;
+      case 'a11y_named':
+        return a11y_named;
       case 'a11y_not_set':
         return a11y_not_set;
       case 'a11y_locate':

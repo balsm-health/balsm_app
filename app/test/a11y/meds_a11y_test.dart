@@ -11,9 +11,11 @@ import 'package:app/balsm_app/screens/pregnancy/baby_screen.dart';
 import 'package:app/balsm_app/screens/pregnancy/birth_screen.dart';
 import 'package:app/balsm_app/screens/pregnancy/pregnancy_add_screen.dart';
 import 'package:app/balsm_app/screens/pregnancy/pregnancy_card_screen.dart';
+import 'package:app/balsm_app/screens/pregnancy/pregnancy_home_card.dart';
 import 'package:app/balsm_app/screens/pregnancy/pregnancy_screen.dart';
 import 'package:app/balsm_app/screens/pregnancy/pregnancy_start_screen.dart';
 import 'package:app/balsm_app/screens/prescriptions_screen.dart';
+import 'package:app/balsm_app/widgets/data_loc_pill.dart';
 import 'package:app/balsm_app/widgets/med_plan_form.dart';
 import 'package:core/core.dart';
 import 'package:drift/native.dart';
@@ -210,6 +212,22 @@ void main() {
         isSemantics(isButton: true, hasTapAction: true, label: m.med_add_title),
       );
       expect(find.bySemanticsLabel(s.strings.common.a11y_add), findsNothing);
+      await expectAccessible(tester);
+    });
+
+    testWidgets('the header: "Stored on" is its own pill-sized button, read after the title', (tester) async {
+      final (s, _) = await pump(tester, meds: [alpha]);
+      final m = s.strings.meds;
+      final pill = find.bySemanticsLabel(RegExp('^${s.strings.storage.store_loc_label}: '));
+      expect(pill, findsOne);
+      final node = tester.getSemantics(pill);
+      expect(node, isSemantics(isButton: true, hasTapAction: true));
+      // The pill's own box, not the header row: on the device it spanned the
+      // screen's width and covered the title.
+      expect(node.rect.size, tester.getSize(find.byType(DataLocPill)));
+      final order = tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).toList();
+      final pillAt = order.indexWhere((l) => l.startsWith(s.strings.storage.store_loc_label));
+      expect(order.indexOf(m.medications), lessThan(pillAt));
       await expectAccessible(tester);
     });
 
@@ -503,6 +521,31 @@ void main() {
       testWidgets('the start screen meets the tap-target guidelines', (tester) async {
         await pump(tester, const PregnancyStartScreen(), familyState());
         await expectAccessible(tester);
+      });
+
+      testWidgets('Home: the "start tracking" card is one button, apart from its ✕', (tester) async {
+        final s = familyState();
+        final p = s.strings.pregnancy;
+        await pump(tester, const SingleChildScrollView(child: PregnancyHomeCards()), s);
+        await expectAccessible(tester);
+        expect(
+          tester.getSemantics(find.text(p.prompt_b)),
+          isSemantics(isButton: true, hasTapAction: true, label: '${p.title}\n${p.prompt_b}'),
+        );
+        expect(tester.getSemantics(find.bySemanticsLabel(p.hide_a11y)), isSemantics(isButton: true));
+      });
+
+      testWidgets('Home: a tracked pregnancy card is a button', (tester) async {
+        final s = familyState();
+        final p = s.strings.pregnancy;
+        await startPregnancy(await seedContainer());
+        await pump(tester, const SingleChildScrollView(child: PregnancyHomeCards()), s);
+        await expectAccessible(tester);
+        final card = tester.getSemantics(find.text(p.week_n(24)));
+        expect(card, isSemantics(isButton: true, hasTapAction: true));
+        // A node of its own, the card's size, not merged into what holds it.
+        final pressable = find.descendant(of: find.byType(PregnancyHomeCards), matching: find.byType(Pressable)).first;
+        expect(card.rect.size, tester.getSize(pressable));
       });
 
       testWidgets('the tracker with twins meets the guidelines', (tester) async {

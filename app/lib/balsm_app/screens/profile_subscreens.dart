@@ -1301,8 +1301,8 @@ class EmergencyScreen extends StatelessWidget {
       // what it was.
       trailing: Semantics(
         container: true,
-        label: s.strings.profile.p_country,
-        value: country,
+        // Name first, in one label: Android reads a `value:` before the label.
+        label: s.strings.common.a11y_named(s.strings.profile.p_country, country),
         excludeSemantics: true,
         child: Row(
           mainAxisSize: MainAxisSize.min,

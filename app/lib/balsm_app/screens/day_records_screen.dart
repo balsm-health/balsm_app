@@ -368,7 +368,14 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: RouteTitle(child: Text(day, style: Typo.heading(ar: s.rtl))),
+                          child: RouteTitle(
+                            // Shown "6 DEC"; read "6 December", not spelled out.
+                            child: Text(
+                              day,
+                              semanticsLabel: '${_day.day} ${s.strings.settings.cal_months.split('|')[_day.month - 1]}',
+                              style: Typo.heading(ar: s.rtl),
+                            ),
+                          ),
                         ),
                         if (all.isNotEmpty)
                           PButton(

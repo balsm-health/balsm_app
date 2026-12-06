@@ -29,7 +29,11 @@ class DataLocPill extends StatelessWidget {
       _ => st.store_places('${targets.length + 1}'),
     };
 
+    // `container:` keeps it a node of its own, the pill's size: without it the
+    // button merged into the header row and covered the title and Back,
+    // read before both.
     return Semantics(
+      container: true,
       button: true,
       label: '${st.store_loc_label}: ${locSummary(st, targets)}',
       // The excluded Pressable's tap goes with it; the node carries its own.

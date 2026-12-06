@@ -416,12 +416,12 @@ class _DobField extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // "Date of birth, not set" or with the date: the placeholder
-        // "DD / MM / YYYY" alone said neither what nor whether.
+        // "DD / MM / YYYY" alone said neither what nor whether. One label,
+        // name first: Android reads a `value:` before the label.
         Semantics(
           container: true,
           button: true,
-          label: f.f_dob,
-          value: dob == null ? s.strings.common.a11y_not_set : formatDay(dob),
+          label: s.strings.common.a11y_named(f.f_dob, dob == null ? s.strings.common.a11y_not_set : formatDay(dob)),
           excludeSemantics: true,
           onTap: () => _pick(context, ref, dob),
           child: GestureDetector(

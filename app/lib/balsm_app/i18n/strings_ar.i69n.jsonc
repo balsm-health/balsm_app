@@ -446,6 +446,7 @@
     "del_title(String what)": "حذف $what؟",
     "del_done(String what)": "تم حذف $what",
     "a11y_add": "إضافة",
+    "a11y_named(String name, String value)": "$name، $value",
     // Screen reader: a field or setting with no value yet.
     "a11y_not_set": "غير محدد",
     "a11y_locate": "تحديد موقعي",

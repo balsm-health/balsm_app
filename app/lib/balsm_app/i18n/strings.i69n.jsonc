@@ -458,6 +458,9 @@
     "del_title(String what)": "Delete $what?",
     "del_done(String what)": "$what deleted",
     "a11y_add": "Add",
+    // Screen reader: a control named first, then its value ("Date of birth, Not set").
+    // Android reads a node's value before its label, so the two are joined in the label.
+    "a11y_named(String name, String value)": "$name, $value",
     // Screen reader: a field or setting with no value yet.
     "a11y_not_set": "Not set",
     "a11y_locate": "Find my location",
