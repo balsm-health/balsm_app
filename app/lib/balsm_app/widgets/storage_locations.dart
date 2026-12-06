@@ -36,6 +36,13 @@ List<BackupSyncedCategory> syncedTo(BackupTarget target, PatientAppState s) {
 bool careSyncsToCloud(PatientAppState s) =>
     cloudSyncOn(DataCategory.care, s.flags) && s.accountMode == AccountMode.online && s.careCloudSync;
 
+/// Whether anything can sync to Balsm Cloud on this account (the care team's
+/// mirror: its sync flags are on and the account has a server side), for the
+/// Balsm Cloud row's "sync available". Whether the patient left it on is
+/// [careSyncsToCloud].
+bool balsmCloudSyncAvailable(PatientAppState s) =>
+    cloudSyncOn(DataCategory.care, s.flags) && s.accountMode == AccountMode.online;
+
 /// "This device only" / "Device + iCloud" / "Device + 2 clouds".
 String locSummary(StorageStrings s, List<StorageTarget> targets) => switch (targets.length) {
       0 => s.store_device_only_sum,

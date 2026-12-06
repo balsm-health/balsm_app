@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../backup_format.dart';
@@ -110,13 +111,23 @@ class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
             Semantics(
               identifier: 'backup.password',
               container: true,
-              child: BalsmTextField(label: m.passwordField, controller: _password, obscureText: true),
+              child: BackupPasswordField(
+                label: m.passwordField,
+                controller: _password,
+                showLabel: m.pwShow,
+                hideLabel: m.pwHide,
+              ),
             ),
             const SizedBox(height: 14),
             Semantics(
               identifier: 'backup.passwordConfirm',
               container: true,
-              child: BalsmTextField(label: m.passwordConfirmField, controller: _confirm, obscureText: true),
+              child: BackupPasswordField(
+                label: m.passwordConfirmField,
+                controller: _confirm,
+                showLabel: m.pwShow,
+                hideLabel: m.pwHide,
+              ),
             ),
             const SizedBox(height: 10),
             ListenableBuilder(
@@ -129,7 +140,7 @@ class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
                   _Rule(ok: _match, text: m.pwRuleMatch),
                   const SizedBox(height: 14),
                   BackupNote(
-                    icon: Icons.warning_amber_rounded,
+                    icon: LucideIcons.triangleAlert,
                     tone: BackupTone.warn,
                     title: m.pwWarnTitle,
                     body: m.pwWarnBody,
@@ -174,19 +185,22 @@ class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
   }
 }
 
-/// `BkHero` (key-round, violet).
+/// `BkHero`: key-round on the app accent's wash.
 class _Hero extends StatelessWidget {
   const _Hero();
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(color: AppColors.hueViolet50, borderRadius: BorderRadius.circular(AppRadii.xl)),
-          child: const Icon(Icons.key_outlined, size: 30, color: AppColors.hueViolet600),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final accent = AccentScope.of(context);
+    return ExcludeSemantics(
+      child: Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(color: accent.bg, borderRadius: BorderRadius.circular(AppRadii.xl)),
+        child: Icon(LucideIcons.keyRound, size: 30, color: accent.d),
+      ),
+    );
+  }
 }
 
 /// `BkPwRules`: one rule, ticked once it holds. The tick is paired with a
@@ -199,12 +213,12 @@ class _Rule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = ok ? AppColors.onSuccessBackground : AppColors.textTertiary;
+    final color = ok ? AppColors.hueMint600 : AppColors.textTertiary;
     return Semantics(
       checked: ok,
       child: Row(
         children: [
-          Icon(ok ? Icons.check_circle : Icons.circle_outlined, size: 14, color: color),
+          Icon(ok ? LucideIcons.circleCheck : LucideIcons.circle, size: 14, color: color),
           const SizedBox(width: 6),
           Expanded(child: Text(text, style: TextStyle(fontSize: FontSizes.meta, color: color))),
         ],

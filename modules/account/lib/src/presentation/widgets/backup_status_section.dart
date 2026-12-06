@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../backup_actions.dart';
@@ -93,7 +94,7 @@ class BackupStatusSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackupSectionHeader(icon: Icons.cloud_upload_outlined, title: title),
+        BackupSectionHeader(icon: LucideIcons.cloudUpload, title: title),
         // "Not now" on the one-time prompt: a quiet reminder while backup is off.
         if (hub && !on && prefs.consentDeclined) ...[
           BackupNote(body: m.consentDeclinedNote),
@@ -117,7 +118,7 @@ class BackupStatusSection extends ConsumerWidget {
               running ? m.backingUp : m.backupNow,
               block: true,
               variant: BtnVariant.secondary,
-              icon: Icons.sync,
+              icon: LucideIcons.refreshCw,
               loading: running,
               onTap: actions.backUpNow,
             ),
@@ -126,7 +127,7 @@ class BackupStatusSection extends ConsumerWidget {
         if (on) ...[
           const SizedBox(height: 10),
           BackupNote(
-            icon: Icons.lock_outline,
+            icon: LucideIcons.lock,
             tone: BackupTone.ok,
             title: m.privacyTitle,
             body: iosIcloud && !prefs.passwordSet ? m.privacyKeychain : m.privacyPassword,
@@ -138,7 +139,7 @@ class BackupStatusSection extends ConsumerWidget {
             rows: [
               BackupRowData(
                 id: 'backup.keptRestore',
-                icon: Icons.cloud_download_outlined,
+                icon: LucideIcons.cloudDownload,
                 label: m.backupKept(backupTargetName(m, prefs.target)),
                 trailing: Text(m.backupRestore),
                 onTap: () => openBackupRestore(context),

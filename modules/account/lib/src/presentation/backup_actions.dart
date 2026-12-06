@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'backup_format.dart';
@@ -172,7 +173,7 @@ class BackupActions {
         closeLabel: m.close,
         children: [
           _Body(m.stopBody(targetName(target))),
-          BackupNote(icon: Icons.warning_amber_rounded, tone: BackupTone.warn, body: m.stopNote),
+          BackupNote(icon: LucideIcons.triangleAlert, tone: BackupTone.warn, body: m.stopNote),
           const SizedBox(height: 16),
           _Button(id: 'backup.stopConfirm', label: m.stopConfirm, onTap: () => Navigator.pop(ctx, true)),
           const SizedBox(height: 8),
@@ -226,9 +227,9 @@ class BackupActions {
         closeLabel: m.close,
         icon: BackupCloudIcon(target: target, size: 32),
         children: [
-          BackupIconLine(icon: Icons.cloud_off_outlined, text: m.disconnectLineBackup(where)),
-          BackupIconLine(icon: Icons.sync, text: m.disconnectLineSync),
-          BackupIconLine(icon: Icons.smartphone, text: m.deleteLinePhone),
+          BackupIconLine(icon: LucideIcons.cloudOff, text: m.disconnectLineBackup(where)),
+          BackupIconLine(icon: LucideIcons.refreshCw, text: m.disconnectLineSync),
+          BackupIconLine(icon: LucideIcons.smartphone, text: m.deleteLinePhone),
           const SizedBox(height: 6),
           _Button(
             id: 'backup.disconnectConfirm',
@@ -387,9 +388,9 @@ class BackupActions {
           closeLabel: m.close,
           icon: BackupCloudIcon(target: to, size: 32),
           children: [
-            BackupIconLine(icon: Icons.cloud_upload_outlined, text: m.moveLineFresh(targetName(to))),
-            BackupIconLine(icon: Icons.delete_outline, text: m.moveLineDeleteOld(targetName(from))),
-            if (askPassword) BackupIconLine(icon: Icons.key_outlined, text: m.moveLinePassword(targetName(to))),
+            BackupIconLine(icon: LucideIcons.cloudUpload, text: m.moveLineFresh(targetName(to))),
+            BackupIconLine(icon: LucideIcons.trash2, text: m.moveLineDeleteOld(targetName(from))),
+            if (askPassword) BackupIconLine(icon: LucideIcons.keyRound, text: m.moveLinePassword(targetName(to))),
             const SizedBox(height: 6),
             _Button(id: 'backup.moveConfirm', label: m.moveConfirm, onTap: () => Navigator.pop(ctx, true)),
             const SizedBox(height: 8),
@@ -445,9 +446,9 @@ class _DeleteSheetState extends State<_DeleteSheet> {
       closeLabel: m.close,
       danger: true,
       children: [
-        BackupIconLine(icon: Icons.cloud_off_outlined, text: m.deleteLineCloud(widget.where)),
-        BackupIconLine(icon: Icons.smartphone, text: m.deleteLinePhone),
-        BackupIconLine(icon: Icons.warning_amber_rounded, text: m.deleteLineStaysOn),
+        BackupIconLine(icon: LucideIcons.cloudOff, text: m.deleteLineCloud(widget.where)),
+        BackupIconLine(icon: LucideIcons.smartphone, text: m.deleteLinePhone),
+        BackupIconLine(icon: LucideIcons.triangleAlert, text: m.deleteLineStaysOn),
         ValueListenableBuilder<bool>(
           valueListenable: _understood,
           builder: (_, understood, __) => Column(

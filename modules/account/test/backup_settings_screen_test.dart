@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -152,7 +153,7 @@ void main() {
 
   /// Types [a] and [b] into the password sheet's two fields.
   Future<void> type(WidgetTester tester, String a, [String? b]) async {
-    final fields = find.byType(TextFormField);
+    final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), a);
     await tester.enterText(fields.at(1), b ?? a);
     await tester.pump();
@@ -212,11 +213,11 @@ void main() {
       await pump(tester, _Prefs(), cloud: BackupCloud.drive);
       await tester.tap(find.text(m().passwordAdd));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.check_circle), findsNothing);
+      expect(find.byIcon(LucideIcons.circleCheck), findsNothing);
 
       await type(tester, _pw);
 
-      expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+      expect(find.byIcon(LucideIcons.circleCheck), findsNWidgets(2));
     });
 
     testWidgets('required: no way to continue without a password, only Cancel', (tester) async {
@@ -654,7 +655,7 @@ void main() {
     testWidgets('nothing can be turned on, a kept backup can be restored', (tester) async {
       await pump(tester, _Prefs(featureOn: false, enabled: false, hasKeptBackup: true));
       expect(find.text(m().turnOn), findsNothing);
-      expect(find.byType(Switch), findsNothing);
+      expect(find.byType(BackupSwitch), findsNothing);
       expect(find.text(m().backupKept(m().targetDrive)), findsOneWidget);
       expect(find.text(m().backupRestore), findsOneWidget);
     });
@@ -739,7 +740,7 @@ void main() {
       expect(find.text(m().cellularTitle), findsNothing);
       expect(find.text(m().secPassword), findsNothing);
       expect(find.text(m().secStop), findsNothing);
-      expect(find.byType(Switch), findsNothing);
+      expect(find.byType(BackupSwitch), findsNothing);
       for (final id in ['backup.move', 'backup.cellular', 'backup.changePassword', 'backup.stop', 'backup.delete']) {
         expect(find.bySemanticsIdentifier(id), findsNothing, reason: id);
       }
@@ -786,7 +787,7 @@ void main() {
 
       expect(find.text(m().cloudBadge), findsOneWidget);
       expect(
-        find.text('${m().cloudRowBackup} · 340 MB · ${formatBackupDate(m(), at)} · ${m().cloudSyncsMany('2')}'),
+        find.text('${m().cloudRowBackup} · 340 MB · ${formatBackupDate(m(), at)}'),
         findsOneWidget,
       );
       expect(find.text(m().cloudBalsmSoon), findsOneWidget);
@@ -843,7 +844,7 @@ void main() {
     testWidgets('mobile data switches from the cloud screen', (tester) async {
       final prefs = _Prefs();
       await pump(tester, prefs, cloud: BackupCloud.drive);
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(BackupSwitch));
       await tester.pumpAndSettle();
       expect(prefs.cellular, isTrue);
     });

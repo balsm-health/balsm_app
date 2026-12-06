@@ -19,12 +19,35 @@ String formatBytes(StorageStrings st, int bytes, {required bool ar}) {
   const kb = 1024;
   const mb = 1024 * kb;
   const gb = 1024 * mb;
+  const tb = 1024 * gb;
   // Rounds first, so 1023.99 KB reads "1.0 MB", never "1024.0 KB".
   String one(num v) => localizeDigits(v.toStringAsFixed(1), ar: ar);
   bool under(int unit, int next) => double.parse((bytes / unit).toStringAsFixed(1)) < next / unit;
   if (under(kb, mb)) return st.usage_kb(one(bytes / kb));
   if (under(mb, gb)) return st.usage_mb(one(bytes / mb));
-  return st.usage_gb(one(bytes / gb));
+  if (under(gb, tb)) return st.usage_gb(one(bytes / gb));
+  return st.usage_tb(one(bytes / tb));
+}
+
+/// "6.2 of 15 GB": [used] in [limit]'s unit, so the quota reads with one unit
+/// (`BkStorageOverview`'s quota title). The limit drops a trailing ".0".
+({String used, String limit}) formatQuota(StorageStrings st, int used, int limit, {required bool ar}) {
+  const units = [1024, 1024 * 1024, 1024 * 1024 * 1024, 1024 * 1024 * 1024 * 1024];
+  final unit = units.lastWhere((u) => limit >= u * 0.95, orElse: () => units.first);
+  String n(num v, {bool trim = false}) {
+    final t = v.toStringAsFixed(1);
+    return localizeDigits(trim && t.endsWith('.0') ? t.substring(0, t.length - 2) : t, ar: ar);
+  }
+
+  final total = n(limit / unit, trim: true);
+  final label = switch (units.indexOf(unit)) {
+    0 => st.usage_kb(total),
+    1 => st.usage_mb(total),
+    2 => st.usage_gb(total),
+    _ => st.usage_tb(total),
+  };
+  // A sliver of a large quota reads in its own unit ("120 MB of 15 GB"), never "0.0".
+  return (used: used / unit < 0.05 ? formatBytes(st, used, ar: ar) : n(used / unit), limit: label);
 }
 
 /// Western digits and '.' to Arabic-Indic digits and '٫' when [ar].
@@ -266,7 +289,12 @@ class _UsageCard extends StatelessWidget {
                 ),
                 Text(
                   formatBytes(st, e.$2.bytes, ar: ar),
-                  style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600),
+                  // Sizes are set in the mono face (`--font-mono`).
+                  style: Typo.mono().copyWith(
+                    fontSize: FontSizes.bodySm,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ],
             ),
@@ -337,12 +365,11 @@ class _DriveQuotaCard extends StatelessWidget {
     final mine = (backupBytes ?? 0).clamp(0, quota.usedBytes);
     final other = quota.usedBytes - mine;
     final free = limit == null ? null : (limit - quota.usedBytes).clamp(0, limit);
+    final of = limit == null ? null : formatQuota(st, quota.usedBytes, limit, ar: ar);
     return _Card(
       children: [
         Text(
-          limit == null
-              ? st.ov_quota_used(cloud, size(quota.usedBytes))
-              : st.ov_quota_of(cloud, size(quota.usedBytes), size(limit)),
+          of == null ? st.ov_quota_used(cloud, size(quota.usedBytes)) : st.ov_quota_of(cloud, of.used, of.limit),
           style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
         ),
         if (free != null) ...[

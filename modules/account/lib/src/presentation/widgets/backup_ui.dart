@@ -1,5 +1,9 @@
 import 'package:core/core.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'backup_brand_marks.dart';
 
 /// The design's tones for backup notes and the status card
 /// (`backup.jsx` BK_TONE / BkNote): a wash behind, an ink for the icon.
@@ -19,7 +23,7 @@ enum BackupTone {
 /// `BkNote`: an icon and a short text (optionally a bold first line) on a
 /// tinted panel.
 class BackupNote extends StatelessWidget {
-  const BackupNote({required this.body, super.key, this.title, this.icon = Icons.info_outline, this.tone});
+  const BackupNote({required this.body, super.key, this.title, this.icon = LucideIcons.info, this.tone});
 
   final IconData icon;
   final BackupTone? tone;
@@ -64,23 +68,27 @@ class BackupNote extends StatelessWidget {
   }
 }
 
-/// `SettingsSection`: a small icon and the section's name above its card.
+/// `SettingsSection`: a small icon in the app accent and the section's name
+/// above its card.
 class BackupSectionHeader extends StatelessWidget {
-  const BackupSectionHeader({required this.icon, required this.title, super.key});
+  const BackupSectionHeader({required this.icon, required this.title, super.key, this.action});
 
   final IconData icon;
   final String title;
 
+  /// Drawn at the end of the header row.
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(4, 22, 4, 10),
-        child: Semantics(
-          header: true,
-          child: Row(
-            children: [
-              ExcludeSemantics(child: Icon(icon, size: 16, color: AppColors.textTertiary)),
-              const SizedBox(width: 8),
-              Expanded(
+        padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
+        child: Row(
+          children: [
+            ExcludeSemantics(child: Icon(icon, size: 16, color: AccentScope.of(context).main)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Semantics(
+                header: true,
                 child: Text(
                   title,
                   style: const TextStyle(
@@ -90,8 +98,9 @@ class BackupSectionHeader extends StatelessWidget {
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+            if (action case final action?) action,
+          ],
         ),
       );
 }
@@ -106,19 +115,26 @@ class BackupRowData {
     this.trailing,
     this.onTap,
     this.danger = false,
+    this.chevron = true,
   });
 
   /// Semantics identifier (`backup.*`).
   final String id;
-  final IconData icon;
+
+  /// The glyph on the row's neutral tile; null for a row with no tile (the
+  /// design's `SettingsToggleRow`).
+  final IconData? icon;
   final String label;
   final String? sublabel;
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool danger;
+
+  /// Whether a tappable row without [trailing] ends in a chevron.
+  final bool chevron;
 }
 
-/// A card of [BalsmListRow]s, each under its own Semantics identifier.
+/// A card of [BackupActionRow]s, each under its own Semantics identifier.
 class BackupRowCard extends StatelessWidget {
   const BackupRowCard({required this.rows, super.key, this.header});
 
@@ -146,15 +162,7 @@ class BackupRowCard extends StatelessWidget {
               (e) => Semantics(
                 identifier: e.$2.id,
                 container: true,
-                child: BalsmListRow(
-                  leading: Icon(e.$2.icon, color: e.$2.danger ? AppColors.danger : null),
-                  label: e.$2.label,
-                  sublabel: e.$2.sublabel,
-                  trailing: e.$2.trailing,
-                  onTap: e.$2.onTap,
-                  showChevron: e.$2.onTap != null && e.$2.trailing == null,
-                  showDivider: e.$1 < rows.length - 1,
-                ),
+                child: BackupActionRow(row: e.$2, last: e.$1 == rows.length - 1),
               ),
             ),
           ],
@@ -162,9 +170,175 @@ class BackupRowCard extends StatelessWidget {
       );
 }
 
-/// `BkCloudIcon`: the cloud's glyph on its tint. Google Drive's own green is
-/// a vendor mark the app draws (`badges.dart`); this module uses the nearest
-/// palette hue, since it cannot import the app.
+/// `SettingsActionRow` / `SettingsToggleRow`: a neutral icon tile (danger:
+/// the red wash), the title and its line, then [BackupRowData.trailing] or a
+/// chevron, over a hairline unless [last].
+class BackupActionRow extends StatelessWidget {
+  const BackupActionRow({required this.row, super.key, this.last = true});
+
+  final BackupRowData row;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = row.icon;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: row.onTap,
+        highlightColor: AppColors.ink50,
+        splashColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100)),
+          ),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                BackupIconTile(icon: icon, danger: row.danger),
+                const SizedBox(width: 14),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      row.label,
+                      style: TextStyle(
+                        fontSize: FontSizes.body,
+                        fontWeight: FontWeight.w600,
+                        color: row.danger ? AppColors.danger : AppColors.textPrimary,
+                      ),
+                    ),
+                    if (row.sublabel case final sub?) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        sub,
+                        style: const TextStyle(fontSize: FontSizes.meta, height: 1.4, color: AppColors.textTertiary),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (row.trailing case final trailing?) ...[
+                const SizedBox(width: 14),
+                trailing,
+              ] else if (row.onTap != null && row.chevron) ...[
+                const SizedBox(width: 8),
+                const BackupChevron(),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The 38×38 tile of a settings row: ink-50 with a grey glyph, or the red
+/// wash with a red glyph for [danger].
+class BackupIconTile extends StatelessWidget {
+  const BackupIconTile({required this.icon, super.key, this.danger = false});
+
+  final IconData icon;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: danger ? AppColors.dangerBackground : AppColors.ink50,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+          child: Icon(icon, size: 18, color: danger ? AppColors.danger : AppColors.textSecondary),
+        ),
+      );
+}
+
+/// A row's trailing chevron, pointing forward in the reading direction.
+class BackupChevron extends StatelessWidget {
+  const BackupChevron({super.key});
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Icon(
+          Directionality.of(context) == TextDirection.rtl ? LucideIcons.chevronLeft : LucideIcons.chevronRight,
+          size: 18,
+          color: AppColors.textTertiary,
+        ),
+      );
+}
+
+/// `Switch` (`.b-switch`): a 40×23 pill, the app accent when on and the
+/// control border (ink-500) when off, with a white thumb.
+class BackupSwitch extends StatelessWidget {
+  const BackupSwitch({required this.value, required this.onChanged, super.key});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        toggled: value,
+        onTap: () => onChanged(!value),
+        child: GestureDetector(
+          onTap: () => onChanged(!value),
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: AnimatedContainer(
+              duration: Motion.fast,
+              curve: Motion.easeOut,
+              width: 40,
+              height: 23,
+              padding: const EdgeInsets.all(2.5),
+              alignment: value ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+              decoration: BoxDecoration(
+                color: value ? AccentScope.of(context).main : AppColors.ink500,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+              ),
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: const BoxDecoration(
+                  color: AppColors.white,
+                  shape: BoxShape.circle,
+                  // rgba(20,32,43,.28)
+                  boxShadow: [BoxShadow(color: Color(0x4714202B), blurRadius: 3, offset: Offset(0, 1))],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// A cloud's own mark on its light tile (`BkCloudIcon`), never a stand-in
+/// glyph.
+class BackupBrandTile extends StatelessWidget {
+  const BackupBrandTile({required this.svg, required this.background, super.key, this.size = 42});
+
+  final String svg;
+  final Color background;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AppRadii.control)),
+          child: SvgPicture.string(svg, width: size * 0.54, height: size * 0.54),
+        ),
+      );
+}
+
+/// `BkCloudIcon`: iCloud's or Google Drive's own mark on a light tile.
 class BackupCloudIcon extends StatelessWidget {
   const BackupCloudIcon({required this.target, super.key, this.size = 42});
 
@@ -172,20 +346,21 @@ class BackupCloudIcon extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final (icon, fg, bg) = switch (target) {
-      BackupTarget.icloud => (Icons.cloud_outlined, AppColors.hueBlue, AppColors.hueBlue50),
-      BackupTarget.drive => (Icons.folder_open_outlined, AppColors.hueEmerald600, AppColors.hueEmerald50),
-    };
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.control)),
-        child: Icon(icon, size: size * 0.52, color: fg),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => switch (target) {
+        BackupTarget.icloud => BackupBrandTile(svg: kBackupICloudSvg, background: AppColors.hueBlue50, size: size),
+        BackupTarget.drive => BackupBrandTile(svg: kBackupDriveSvg, background: AppColors.hueEmerald50, size: size),
+      };
+}
+
+/// Balsm Cloud: the Balsm mark on its aqua tile.
+class BackupBalsmCloudIcon extends StatelessWidget {
+  const BackupBalsmCloudIcon({super.key, this.size = 42});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      BackupBrandTile(svg: kBackupBalsmMarkSvg, background: AppColors.hueAqua50, size: size);
 }
 
 /// `AppModal`: the app sheet with a title row (an optional icon, a close
@@ -208,6 +383,7 @@ class BackupSheetFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return Material(
       color: AppColors.white,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
@@ -226,19 +402,20 @@ class BackupSheetFrame extends StatelessWidget {
             const SheetGrab(),
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsetsDirectional.only(bottom: 8),
+              padding: const EdgeInsetsDirectional.only(bottom: 10),
               decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink100))),
               child: Row(
                 children: [
-                  if (icon case final icon?) ...[icon, const SizedBox(width: 10)],
+                  if (icon case final icon?) ...[icon, const SizedBox(width: 12)],
                   Expanded(
                     child: Semantics(
                       header: true,
                       child: Text(
                         title,
-                        style: TextStyle(
-                          fontSize: FontSizes.subhead,
+                        style: Typo.displayFace(rtl).copyWith(
+                          fontSize: FontSizes.headline,
                           fontWeight: FontWeight.w700,
+                          height: 1.25,
                           color: danger ? AppColors.danger : AppColors.textPrimary,
                         ),
                       ),
@@ -247,7 +424,7 @@ class BackupSheetFrame extends StatelessWidget {
                   IconButton(
                     tooltip: closeLabel,
                     onPressed: () => Navigator.maybePop(context),
-                    icon: const Icon(Icons.close, size: 18, color: AppColors.textTertiary),
+                    icon: const Icon(LucideIcons.x, size: 20, color: AppColors.textSecondary),
                   ),
                 ],
               ),
@@ -291,7 +468,7 @@ class BackupIconLine extends StatelessWidget {
 }
 
 /// A checkbox with its label, both tappable ("I understand…", "I've saved
-/// my password…").
+/// my password…"); the box is the design system's `.b-check`.
 class BackupCheckRow extends StatelessWidget {
   const BackupCheckRow({
     required this.id,
@@ -320,19 +497,16 @@ class BackupCheckRow extends StatelessWidget {
           onTap: () => onChanged(!value),
           borderRadius: BorderRadius.circular(AppRadii.sm),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Checkbox(
-                  value: value,
-                  onChanged: (v) => onChanged(v ?? false),
-                  activeColor: danger ? AppColors.danger : AccentScope.of(context).main,
-                ),
-                const SizedBox(width: 4),
+                BackupCheckBox(value: value, color: danger ? AppColors.danger : AccentScope.of(context).main),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     label,
-                    style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textPrimary, height: 1.4),
+                    style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textPrimary, height: 1.45),
                   ),
                 ),
               ],
@@ -340,4 +514,125 @@ class BackupCheckRow extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// `.b-check` box: 18×18, radius 5, a 1.5px control border; filled with
+/// [color] and a white tick when checked.
+class BackupCheckBox extends StatelessWidget {
+  const BackupCheckBox({required this.value, required this.color, super.key});
+
+  final bool value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: Motion.fast,
+        curve: Motion.easeOut,
+        width: 18,
+        height: 18,
+        margin: const EdgeInsetsDirectional.only(top: 1),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: value ? color : AppColors.white,
+          borderRadius: BorderRadius.circular(AppRadii.checkbox),
+          border: Border.all(color: value ? color : AppColors.ink500, width: 1.5),
+        ),
+        child: value ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
+      );
+}
+
+/// `.field` + `.b-input` for a password: the label above (13/600), a boxed
+/// field 48 high with the control border (the accent when focused) and an
+/// eye button that shows or hides what was typed.
+class BackupPasswordField extends StatefulWidget {
+  const BackupPasswordField({
+    required this.label,
+    required this.controller,
+    required this.showLabel,
+    required this.hideLabel,
+    super.key,
+    this.hint,
+    this.autofocus = false,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final TextEditingController controller;
+
+  /// The eye button's names for screen readers.
+  final String showLabel;
+  final String hideLabel;
+  final String? hint;
+  final bool autofocus;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<BackupPasswordField> createState() => _BackupPasswordFieldState();
+}
+
+class _BackupPasswordFieldState extends State<BackupPasswordField> {
+  // View-local: whether the typed text is shown.
+  final _shown = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AccentScope.of(context);
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          borderSide: BorderSide(color: c, width: w),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            widget.label,
+            style: const TextStyle(
+              fontSize: FontSizes.bodySm,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        ValueListenableBuilder<bool>(
+          valueListenable: _shown,
+          builder: (context, shown, _) => Semantics(
+            label: widget.label,
+            child: TextField(
+              controller: widget.controller,
+              obscureText: !shown,
+              autofocus: widget.autofocus,
+              autocorrect: false,
+              enableSuggestions: false,
+              onSubmitted: widget.onSubmitted,
+              style: const TextStyle(fontSize: FontSizes.body, color: AppColors.textPrimary),
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                hintStyle: const TextStyle(color: AppColors.textHint),
+                isDense: true,
+                filled: true,
+                fillColor: AppColors.surface,
+                contentPadding: const EdgeInsetsDirectional.fromSTEB(14, 14, 4, 14),
+                enabledBorder: border(AppColors.ink500),
+                border: border(AppColors.ink500),
+                focusedBorder: border(accent.main, 1.5),
+                suffixIcon: IconButton(
+                  tooltip: shown ? widget.hideLabel : widget.showLabel,
+                  onPressed: () => _shown.value = !shown,
+                  icon: Icon(shown ? LucideIcons.eyeOff : LucideIcons.eye, size: 20, color: AppColors.textSecondary),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

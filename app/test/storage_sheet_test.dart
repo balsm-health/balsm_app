@@ -668,12 +668,12 @@ void main() {
       expect(find.text(t.ov_in(t.store_gdrive).toUpperCase()), findsOneWidget);
       expect(find.text(t.ov_backup_caption), findsOneWidget);
       expect(find.text('2.5 MB'), findsOneWidget, reason: "the backup's own size");
-      expect(find.text(t.ov_quota_of(t.store_gdrive, '3.0 GB', '15.0 GB')), findsOneWidget);
+      expect(find.text(t.ov_quota_of(t.store_gdrive, '3.0', '15 GB')), findsOneWidget);
       expect(find.text(t.ov_legend_backup('2.5 MB')), findsOneWidget);
       expect(find.text(t.ov_legend_other), findsOneWidget);
       expect(find.text(t.ov_legend_free('12.0 GB')), findsOneWidget);
       expect(find.text(t.ov_from_google), findsOneWidget);
-      expect(find.textContaining('5 GB'), findsNothing, reason: 'never a fixed allowance');
+      expect(find.textContaining(RegExp('(^|[^0-9.])5 GB')), findsNothing, reason: 'never a fixed allowance');
     });
 
     testWidgets('an unlimited Drive account says only what is used, with no free share', (tester) async {
@@ -784,7 +784,7 @@ void main() {
       final t = st(s);
       expect(find.text(t.ov_in(t.store_gdrive)), findsOneWidget);
       expect(find.text(t.ov_backup_caption), findsOneWidget);
-      expect(find.text(t.ov_quota_of(t.store_gdrive, '3.0 GB', '15.0 GB')), findsOneWidget);
+      expect(find.text(t.ov_quota_of(t.store_gdrive, '3.0', '15 GB')), findsOneWidget);
       expect(find.text(t.ov_phone), findsNothing);
       expect(find.text(t.ov_used_by_balsm), findsNothing);
     });

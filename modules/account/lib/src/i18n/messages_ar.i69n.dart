@@ -14,7 +14,8 @@ class Messages_ar extends Messages {
   String get backupTitle => "التخزين والمزامنة";
   String get backupNow => "نسخ احتياطي الآن";
   String get confirmIdentityTitle => "تأكيد هويتك";
-  String get confirmIdentityBody => "يتطلب تغيير بلدك تأكيد هويتك. سيُطلب منك تسجيل الدخول مجددًا.";
+  String get confirmIdentityBody =>
+      "يتطلب تغيير بلدك تأكيد هويتك. سيُطلب منك تسجيل الدخول مجددًا.";
   String get privacyDisclosureTitle => "إفصاح الخصوصية";
   String privacyDisclosureBody(String authority) =>
       "تخضع بياناتك الآن لإشراف $authority. يرجى مراجعة شروط الخصوصية المحدّثة.";
@@ -26,7 +27,8 @@ class Messages_ar extends Messages {
   String get handleFormatHint => "من 3 إلى 30 حرفًا: a-z و0-9 و_ أو .";
   String get handleCheckFailed => "تعذّر التحقق من التوفر";
   String get claimTitle => "احجز اسم المستخدم";
-  String get claimIntro => "اختر @اسم مستخدم فريدًا. يمكن للآخرين العثور عليك به.";
+  String get claimIntro =>
+      "اختر @اسم مستخدم فريدًا. يمكن للآخرين العثور عليك به.";
   String get suggestions => "اقتراحات";
   String get claimAction => "حجز الاسم";
   String get sectionAccount => "الحساب";
@@ -46,15 +48,20 @@ class Messages_ar extends Messages {
   String get targetDrive => "جوجل درايف";
   String get statusNever => "لا توجد نسخة احتياطية بعد";
   String get statusSyncing => "جارٍ النسخ الاحتياطي…";
-  String statusProgress(String done, String total) => "جارٍ نسخ $done من $total ملف";
+  String statusProgress(String done, String total) =>
+      "جارٍ نسخ $done من $total ملف";
   String statusSynced(String when) => "آخر نسخة احتياطية $when";
-  String statusStale(String when) => "آخر نسخة احتياطية $when. مرّ أكثر من أسبوع، فانسخ احتياطيًا الآن.";
+  String statusStale(String when) =>
+      "آخر نسخة احتياطية $when. مرّ أكثر من أسبوع، فانسخ احتياطيًا الآن.";
   String get statusOffline => "لا يوجد اتصال. سيتم النسخ عند الاتصال.";
   String get statusError => "لم تكتمل آخر نسخة احتياطية. ستُعاد المحاولة.";
-  String statusQuotaFull(String target) => "مساحة $target ممتلئة. أفرغ بعض المساحة ثم أعد النسخ الاحتياطي.";
-  String get statusOwnedElsewhere => "هذه النسخة الاحتياطية مستخدمة من هاتف آخر.";
+  String statusQuotaFull(String target) =>
+      "مساحة $target ممتلئة. أفرغ بعض المساحة ثم أعد النسخ الاحتياطي.";
+  String get statusOwnedElsewhere =>
+      "هذه النسخة الاحتياطية مستخدمة من هاتف آخر.";
   String get statusNeedsPassword => "أضف كلمة مرور لبدء النسخ الاحتياطي.";
-  String statusLowSpace(String size) => "أفرغ $size على هذا الهاتف لإجراء النسخ الاحتياطي.";
+  String statusLowSpace(String size) =>
+      "أفرغ $size على هذا الهاتف لإجراء النسخ الاحتياطي.";
   String get statusPaused => "النسخ الاحتياطي متوقف مؤقتًا.";
   String get agoNow => "الآن";
   String agoMinutes(String n) => "قبل $n د";
@@ -69,7 +76,8 @@ class Messages_ar extends Messages {
   String get passwordSaved => "تم حفظ كلمة المرور";
   String get passwordRemoved => "تمت إزالة كلمة المرور";
   String get passwordSheetTitle => "اختر كلمة مرور للنسخة";
-  String get passwordRequiredBody => "تُقفل نسختك بهذه الكلمة، وستحتاجها لاسترجاعها على هاتف جديد.";
+  String get passwordRequiredBody =>
+      "تُقفل نسختك بهذه الكلمة، وستحتاجها لاسترجاعها على هاتف جديد.";
   String get passwordOptionalBody =>
       "اختياري مع آي كلاود: نسختك محمية أصلاً بأجهزة Apple الخاصة بك. كلمة المرور تضيف قفلاً ثانياً.";
   String get passwordField => "كلمة المرور";
@@ -77,16 +85,20 @@ class Messages_ar extends Messages {
   String get passwordSave => "حفظ والمتابعة";
   String get passwordSkip => "المتابعة بدون كلمة مرور";
   String get passwordCancel => "إلغاء";
-  String get bannerPassword => "أضف كلمة مرور لتتمكن من الاستعادة حتى لو فقدت الوصول إلى سلسلة مفاتيح iCloud.";
+  String get bannerPassword =>
+      "أضف كلمة مرور لتتمكن من الاستعادة حتى لو فقدت الوصول إلى سلسلة مفاتيح iCloud.";
   String get bannerAdd => "إضافة كلمة مرور";
   String get bannerDismiss => "إخفاء";
   String get deleteBackup => "حذف النسخة الاحتياطية";
-  String deleteBackupTitle(String target) => "حذف النسخة الاحتياطية في $target؟";
+  String deleteBackupTitle(String target) =>
+      "حذف النسخة الاحتياطية في $target؟";
   String get deleteBackupConfirm => "حذف";
   String get deleteBackupDone => "تم حذف النسخة الاحتياطية";
   String get stopTitle => "إيقاف النسخ الاحتياطي؟";
-  String stopBody(String target) => "لن ننسخ التغييرات الجديدة. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها.";
-  String stopDeleteBody(String target) => "هل تريد حذف النسخة في $target أيضًا؟ تبقى بياناتك على هذا الهاتف.";
+  String stopBody(String target) =>
+      "لن ننسخ التغييرات الجديدة. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها.";
+  String stopDeleteBody(String target) =>
+      "هل تريد حذف النسخة في $target أيضًا؟ تبقى بياناتك على هذا الهاتف.";
   String get stopConfirm => "إيقاف النسخ";
   String get keep => "إبقاء";
   String get cancel => "إلغاء";
@@ -94,9 +106,11 @@ class Messages_ar extends Messages {
   String get backupComplete => "اكتمل النسخ الاحتياطي";
   String get backupFailed => "لم يكتمل النسخ الاحتياطي.";
   String get replaceTitle => "استبدال نسختك الاحتياطية؟";
-  String replaceBody(String date) => "ستُستبدل نسختك الاحتياطية من $date. هل تريد استعادتها بدلًا من ذلك؟";
+  String replaceBody(String date) =>
+      "ستُستبدل نسختك الاحتياطية من $date. هل تريد استعادتها بدلًا من ذلك؟";
   String get replaceConfirm => "استبدال";
-  String erasedOld(String target) => "حُذفت النسخة القديمة في $target لأن حسابًا أزلته كان لا يزال يجب محوه منها.";
+  String erasedOld(String target) =>
+      "حُذفت النسخة القديمة في $target لأن حسابًا أزلته كان لا يزال يجب محوه منها.";
   String get switchFailed => "لم تُنقل النسخة الاحتياطية. تبقى حيث كانت.";
   String get connectDrive => "ربط Google Drive";
   String get driveNotConnected => "لم يُربط Google Drive. لم يتغيّر شيء.";
@@ -119,17 +133,21 @@ class Messages_ar extends Messages {
   String get stOffBody => "بياناتك على هذا الهاتف فقط.";
   String get turnOn => "تشغيل النسخ الاحتياطي";
   String stRunningPct(String pct) => "جارٍ النسخ… $pct%";
-  String stRunningFiles(String done, String total) => "الملفات: $done من $total. يمكنك استخدام بلسم أثناء ذلك.";
+  String stRunningFiles(String done, String total) =>
+      "الملفات: $done من $total. يمكنك استخدام بلسم أثناء ذلك.";
   String get stRunningBody => "يمكنك استخدام بلسم أثناء ذلك.";
   String get stOkTitle => "نسختك محدَّثة";
   String stOkBody(String when, String target) => "آخر نسخة: $when في $target";
-  String stOkBodySize(String when, String target, String size) => "آخر نسخة: $when في $target · $size";
+  String stOkBodySize(String when, String target, String size) =>
+      "آخر نسخة: $when في $target · $size";
   String stNeverBody(String target) => "انسخ الآن لإنشاء أول نسخة في $target.";
   String stStaleTitleFew(String n) => "آخر نسخة كانت قبل $n أيام";
   String stStaleTitleMany(String n) => "آخر نسخة كانت قبل $n يوماً";
-  String stStaleBody(String wifi) => "لم يتمكن بلسم من النسخ تلقائياً. افتح التطبيق وأنت على $wifi، أو انسخ الآن.";
+  String stStaleBody(String wifi) =>
+      "لم يتمكن بلسم من النسخ تلقائياً. افتح التطبيق وأنت على $wifi، أو انسخ الآن.";
   String get stOfflineTitle => "في انتظار الإنترنت";
-  String get stOfflineBody => "ستبدأ النسخة التالية عند الاتصال. لم يضع شيء من هاتفك.";
+  String get stOfflineBody =>
+      "ستبدأ النسخة التالية عند الاتصال. لم يضع شيء من هاتفك.";
   String get stErrorTitle => "لم تكتمل آخر نسخة";
   String get stErrorBody => "سيحاول بلسم مجدداً تلقائياً. لم يضع شيء من هاتفك.";
   String stDriveTitle(String target) => "لا يستطيع بلسم الوصول إلى $target";
@@ -137,15 +155,20 @@ class Messages_ar extends Messages {
   String stFullTitle(String target) => "مساحة $target ممتلئة";
   String stFullIcloudBody(String target) =>
       "لا مكان للنسخة في $target. أفرغ بعض المساحة من إعدادات الآيفون، ثم حاول مجدداً.";
-  String stFullDriveBody(String need, String free) => "تحتاج النسخة $need، والمتاح $free فقط.";
-  String stFullBody(String target) => "لا مكان للنسخة في $target. أفرغ بعض المساحة، ثم حاول مجدداً.";
+  String stFullDriveBody(String need, String free) =>
+      "تحتاج النسخة $need، والمتاح $free فقط.";
+  String stFullBody(String target) =>
+      "لا مكان للنسخة في $target. أفرغ بعض المساحة، ثم حاول مجدداً.";
   String get tryAgain => "حاول مجدداً";
   String get stLowTitle => "هاتفك شبه ممتلئ";
-  String stLowBody(String size) => "يحتاج بلسم نحو $size فارغة لتجهيز النسخة. أفرغ بعض المساحة ثم حاول مجدداً.";
-  String get stLowBodyUnknown => "يحتاج بلسم مساحة فارغة أكبر لتجهيز النسخة. أفرغ بعض المساحة ثم حاول مجدداً.";
+  String stLowBody(String size) =>
+      "يحتاج بلسم نحو $size فارغة لتجهيز النسخة. أفرغ بعض المساحة ثم حاول مجدداً.";
+  String get stLowBodyUnknown =>
+      "يحتاج بلسم مساحة فارغة أكبر لتجهيز النسخة. أفرغ بعض المساحة ثم حاول مجدداً.";
   String get seeSpace => "ما الذي يشغل المساحة؟";
   String get stNeedPwTitle => "أضف كلمة مرور للنسخة";
-  String stNeedPwBody(String target) => "النسخ إلى $target يحتاج كلمة مرور. لن يُرفع شيء قبل إضافتها.";
+  String stNeedPwBody(String target) =>
+      "النسخ إلى $target يحتاج كلمة مرور. لن يُرفع شيء قبل إضافتها.";
   String get stPausedTitle => "النسخ متوقف مؤقتاً";
   String stPausedBody(String target) =>
       "النسخ متوقف مؤقتاً حتى لا تُستبدل نسختك في $target. يمكنك استرجاعها إلى هذا الهاتف.";
@@ -159,7 +182,8 @@ class Messages_ar extends Messages {
       "تُقفل النسخة بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك. لا تستطيع Apple ولا Google ولا بلسم قراءتها.";
   String get privacyPassword =>
       "تُقفل النسخة بكلمة المرور التي تختارها قبل أن تغادر هاتفك. لا تستطيع Apple ولا Google ولا بلسم قراءتها.";
-  String cellularSub(String wifi) => "عند الإيقاف، ننسخ على $wifi فقط. قد تُحتسب رسوم بيانات.";
+  String cellularSub(String wifi) =>
+      "عند الإيقاف، ننسخ على $wifi فقط. قد تُحتسب رسوم بيانات.";
   String get passwordAddSub => "قفل ثانٍ فوق حماية آي كلاود";
   String passwordAddRequiredSub(String target) => "مطلوبة للنسخ إلى $target";
   String get passwordChangeSub => "تُقفل النسخة بالكلمة الجديدة فوراً";
@@ -181,7 +205,8 @@ class Messages_ar extends Messages {
   String moveLineFresh(String target) => "ننشئ نسخة جديدة كاملة في $target.";
   String moveLineDeleteOld(String old) =>
       "بعد اكتمالها، نحذف النسخة القديمة من $old. لن تكون لديك نسختان في الوقت نفسه.";
-  String moveLinePassword(String target) => "$target يحتاج كلمة مرور للنسخة، سنطلبها في الخطوة التالية.";
+  String moveLinePassword(String target) =>
+      "$target يحتاج كلمة مرور للنسخة، سنطلبها في الخطوة التالية.";
   String get moveConfirm => "النقل";
   String get moveKeepOld => "النقل مع إبقاء النسخة القديمة";
   String get rmPwTitle => "إزالة كلمة مرور النسخة؟";
@@ -189,7 +214,8 @@ class Messages_ar extends Messages {
       "ستبقى نسختك مقفلة بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك، ولن تحتاج كلمة مرور للاسترجاع على آيفون مسجّل بحسابك.";
   String get rmPwKeep => "إبقاؤها";
   String get pwChangeTitle => "كلمة مرور جديدة للنسخة";
-  String get pwChangeBody => "ستُقفل نسختك بالكلمة الجديدة من الآن. كلمة المرور القديمة لن تفتحها بعد ذلك.";
+  String get pwChangeBody =>
+      "ستُقفل نسختك بالكلمة الجديدة من الآن. كلمة المرور القديمة لن تفتحها بعد ذلك.";
   String pwRuleLength(String min) => "$min أحرف على الأقل";
   String get pwRuleMatch => "الكلمتان متطابقتان";
   String get pwWarnTitle => "لا نستطيع استعادتها لك";
@@ -199,7 +225,8 @@ class Messages_ar extends Messages {
   String get pwSaveNew => "حفظ كلمة المرور الجديدة";
   String get targetBalsmCloud => "بلسم كلاود";
   String get secClouds => "السحابات";
-  String get cloudsHint => "اضغط على سحابة لترى النسخة والمساحة وما يُزامَن، أو لفصلها.";
+  String get cloudsHint =>
+      "اضغط على سحابة لترى النسخة والمساحة وما يُزامَن، أو لفصلها.";
   String get cloudBadge => "النسخ الاحتياطي";
   String get cloudRowBackup => "النسخة";
   String get cloudSyncsOne => "مزامنة فئة واحدة";
@@ -207,19 +234,25 @@ class Messages_ar extends Messages {
   String get cloudConnected => "مربوط";
   String get cloudNotConnected => "غير مربوط";
   String get cloudBalsmSoon => "النسخ قريباً";
+  String get cloudBalsmSoonSync => "النسخ قريباً · المزامنة متاحة";
+  String get pwShow => "إظهار كلمة المرور";
+  String get pwHide => "إخفاء كلمة المرور";
   String get comingSoon => "قريباً";
   String get cloudConnect => "ربط";
   String get cloudDisconnect => "فصل";
   String get secBackupHere => "النسخة الاحتياطية هنا";
   String get secBackup => "النسخ الاحتياطي";
   String get moveHere => "نقل النسخة الاحتياطية إلى هنا";
-  String moveHereSub(String target) => "النسخة الآن في $target. مكان واحد فقط في كل مرة.";
+  String moveHereSub(String target) =>
+      "النسخة الآن في $target. مكان واحد فقط في كل مرة.";
   String backUpTo(String target) => "النسخ الاحتياطي إلى $target";
   String get backUpToSub => "نسخة مقفلة من كل شيء على هذا الهاتف";
-  String get balsmSoonNote => "النسخ إلى بلسم كلاود قريباً، مقفل بالطريقة نفسها.";
+  String get balsmSoonNote =>
+      "النسخ إلى بلسم كلاود قريباً، مقفل بالطريقة نفسها.";
   String get secSyncingHere => "ما يُزامَن هنا";
   String get syncingRow => "يُزامَن";
-  String get syncingNone => "لا يُزامَن شيء هنا بعد. راجع «ما يُزامَن وإلى أين» في التخزين والمزامنة.";
+  String get syncingNone =>
+      "لا يُزامَن شيء هنا بعد. راجع «ما يُزامَن وإلى أين» في التخزين والمزامنة.";
   String disconnectTitle(String target) => "فصل $target؟";
   String disconnectLineBackup(String target) =>
       "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقاً.";
@@ -228,7 +261,8 @@ class Messages_ar extends Messages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'account':
@@ -601,6 +635,12 @@ class Messages_ar extends Messages {
         return cloudNotConnected;
       case 'cloudBalsmSoon':
         return cloudBalsmSoon;
+      case 'cloudBalsmSoonSync':
+        return cloudBalsmSoonSync;
+      case 'pwShow':
+        return pwShow;
+      case 'pwHide':
+        return pwHide;
       case 'comingSoon':
         return comingSoon;
       case 'cloudConnect':
@@ -651,7 +691,8 @@ class AccountMessages_ar extends AccountMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'settings':
@@ -678,7 +719,8 @@ class HandleMessages_ar extends HandleMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':

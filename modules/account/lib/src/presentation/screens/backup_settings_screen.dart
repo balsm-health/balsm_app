@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../backup_actions.dart';
@@ -68,7 +69,8 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BalsmAppBar(title: m.backupTitle),
+            // `.round-btn` back (frame 2.1); the hub is always pushed over Profile.
+            BalsmAppBar.withBack(title: m.backupTitle, onBack: () => Navigator.maybePop(context)),
             Expanded(
               child: ListView(
                 padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 32),
@@ -115,7 +117,7 @@ class _Unavailable extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BackupSectionHeader(icon: Icons.cloud_upload_outlined, title: m.secCloudBackup),
+          BackupSectionHeader(icon: LucideIcons.cloudUpload, title: m.secCloudBackup),
           BackupNote(body: m.backupUnavailable),
           if (prefs.hasKeptBackup) ...[
             const SizedBox(height: 10),
@@ -123,7 +125,7 @@ class _Unavailable extends StatelessWidget {
               rows: [
                 BackupRowData(
                   id: 'backup.keptRestore',
-                  icon: Icons.cloud_download_outlined,
+                  icon: LucideIcons.cloudDownload,
                   label: m.backupKept(backupTargetName(m, prefs.target)),
                   trailing: Text(m.backupRestore),
                   onTap: () => openBackupRestore(context),
@@ -136,7 +138,7 @@ class _Unavailable extends StatelessWidget {
               rows: [
                 BackupRowData(
                   id: 'restore.fromDrive',
-                  icon: Icons.cloud_download_outlined,
+                  icon: LucideIcons.cloudDownload,
                   label: m.restoreFromDrive,
                   onTap: () => openBackupRestore(context),
                 ),
@@ -159,14 +161,16 @@ class _RestoreSection extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BackupSectionHeader(icon: Icons.settings_backup_restore, title: m.secRestore),
+          BackupSectionHeader(icon: LucideIcons.rotateCcw, title: m.secRestore),
           BackupRowCard(
             rows: [
               BackupRowData(
                 id: finish ? 'restore.finish' : 'restore.open',
-                icon: Icons.cloud_download_outlined,
+                icon: LucideIcons.cloudDownload,
                 label: finish ? m.finishRestore : m.restoreTitle,
                 sublabel: finish ? m.finishRestoreSub : m.restoreSub,
+                // The whole card is the button; the design draws no chevron.
+                chevron: false,
                 onTap: () => openBackupRestore(context),
               ),
             ],
@@ -190,7 +194,7 @@ class _CloudList extends ConsumerWidget {
     final status = ref.watch(syncStatusProvider);
     final progress = ref.watch(backupProgressProvider);
     final space = ref.watch(backupSpaceProvider).value;
-    final syncing = ref.watch(backupCloudSlotsProvider).syncing;
+    final balsmSync = ref.watch(backupCloudSlotsProvider).balsmCloudSync;
     final view = backupStatusView(
       m,
       enabled: prefs.enabled,
@@ -205,7 +209,6 @@ class _CloudList extends ConsumerWidget {
     ({String text, bool alert}) line(BackupCloud c) {
       final target = c.target;
       final holds = target != null && prefs.enabled && prefs.target == target;
-      final synced = target == null ? 0 : (syncing?.call(context, target).length ?? 0);
       final at = status.lastSyncedAt;
       final parts = [
         if (holds && view.kind == 'ok')
@@ -216,11 +219,10 @@ class _CloudList extends ConsumerWidget {
           ].where((p) => p.isNotEmpty).join(' · ')
         else if (holds)
           view.title,
-        if (synced == 1) m.cloudSyncsOne else if (synced > 1) m.cloudSyncsMany(formatBackupCount(m, synced)),
       ];
       final fallback = switch (c) {
         _ when holds => m.cloudConnected,
-        BackupCloud.balsmCloud => m.cloudBalsmSoon,
+        BackupCloud.balsmCloud => (balsmSync?.call(context) ?? false) ? m.cloudBalsmSoonSync : m.cloudBalsmSoon,
         _ => m.cloudNotConnected,
       };
       return (
@@ -232,7 +234,7 @@ class _CloudList extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackupSectionHeader(icon: Icons.cloud_outlined, title: m.secClouds),
+        BackupSectionHeader(icon: LucideIcons.cloud, title: m.secClouds),
         Container(
           decoration: BoxDecoration(
             color: AppColors.surface,
@@ -345,7 +347,7 @@ class _CloudRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.chevron_right, size: 18, color: AppColors.textTertiary),
+                const BackupChevron(),
               ],
             ),
           ),

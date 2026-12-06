@@ -26,7 +26,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get handleFormatHint => "3-30 characters: a-z, 0-9, _ or .";
   String get handleCheckFailed => "Could not check availability";
   String get claimTitle => "Claim your handle";
-  String get claimIntro => "Pick a unique @handle. People can find you with it.";
+  String get claimIntro =>
+      "Pick a unique @handle. People can find you with it.";
   String get suggestions => "Suggestions";
   String get claimAction => "Claim handle";
   String get sectionAccount => "Account";
@@ -46,15 +47,19 @@ class Messages implements i69n.I69nMessageBundle {
   String get targetDrive => "Google Drive";
   String get statusNever => "No backup yet";
   String get statusSyncing => "Backing up…";
-  String statusProgress(String done, String total) => "Backing up $done of $total files";
+  String statusProgress(String done, String total) =>
+      "Backing up $done of $total files";
   String statusSynced(String when) => "Last backup $when";
-  String statusStale(String when) => "Last backup $when. It's been over a week, so back up now.";
+  String statusStale(String when) =>
+      "Last backup $when. It's been over a week, so back up now.";
   String get statusOffline => "Offline. Will back up when you're connected.";
   String get statusError => "The last backup didn't finish. It will try again.";
-  String statusQuotaFull(String target) => "Your $target storage is full. Free up space, then back up again.";
+  String statusQuotaFull(String target) =>
+      "Your $target storage is full. Free up space, then back up again.";
   String get statusOwnedElsewhere => "This backup is in use by another phone.";
   String get statusNeedsPassword => "Add a password to start backing up.";
-  String statusLowSpace(String size) => "Free up $size on this phone to back up.";
+  String statusLowSpace(String size) =>
+      "Free up $size on this phone to back up.";
   String get statusPaused => "Backup paused.";
   String get agoNow => "just now";
   String agoMinutes(String n) => "${n}m ago";
@@ -69,7 +74,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get passwordSaved => "Password saved";
   String get passwordRemoved => "Password removed";
   String get passwordSheetTitle => "Choose a backup password";
-  String get passwordRequiredBody => "Your backup is locked with it, and you'll need it to restore on a new phone.";
+  String get passwordRequiredBody =>
+      "Your backup is locked with it, and you'll need it to restore on a new phone.";
   String get passwordOptionalBody =>
       "Optional with iCloud: your backup is already protected by your own Apple devices. A password adds a second lock.";
   String get passwordField => "Password";
@@ -77,7 +83,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get passwordSave => "Save and continue";
   String get passwordSkip => "Continue without a password";
   String get passwordCancel => "Cancel";
-  String get bannerPassword => "Add a password so you can restore even if you lose access to your iCloud Keychain.";
+  String get bannerPassword =>
+      "Add a password so you can restore even if you lose access to your iCloud Keychain.";
   String get bannerAdd => "Add password";
   String get bannerDismiss => "Dismiss";
   String get deleteBackup => "Delete backup";
@@ -87,7 +94,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get stopTitle => "Stop backing up?";
   String stopBody(String target) =>
       "We won't back up anything new. Your last backup stays in $target, and you can still restore from it.";
-  String stopDeleteBody(String target) => "Delete the copy in $target too? Your data stays on this phone.";
+  String stopDeleteBody(String target) =>
+      "Delete the copy in $target too? Your data stays on this phone.";
   String get stopConfirm => "Stop backing up";
   String get keep => "Keep";
   String get cancel => "Cancel";
@@ -95,13 +103,15 @@ class Messages implements i69n.I69nMessageBundle {
   String get backupComplete => "Backup complete";
   String get backupFailed => "The backup didn't finish.";
   String get replaceTitle => "Replace your backup?";
-  String replaceBody(String date) => "Your backup from $date will be replaced. Restore it instead?";
+  String replaceBody(String date) =>
+      "Your backup from $date will be replaced. Restore it instead?";
   String get replaceConfirm => "Replace";
   String erasedOld(String target) =>
       "The old backup in $target was deleted, because an account you removed still had to be erased from it.";
   String get switchFailed => "The backup wasn't moved. It stays where it was.";
   String get connectDrive => "Connect Google Drive";
-  String get driveNotConnected => "Google Drive wasn't connected. Nothing was changed.";
+  String get driveNotConnected =>
+      "Google Drive wasn't connected. Nothing was changed.";
   String get restoreFromDrive => "Restore from Google Drive";
   String get restoreTitle => "Restore from a backup";
   String get finishRestore => "Finish restore";
@@ -121,26 +131,36 @@ class Messages implements i69n.I69nMessageBundle {
   String get stOffBody => "Your data is only on this phone.";
   String get turnOn => "Turn on backup";
   String stRunningPct(String pct) => "Backing up… $pct%";
-  String stRunningFiles(String done, String total) => "$done of $total files. You can keep using Balsm meanwhile.";
+  String stRunningFiles(String done, String total) =>
+      "$done of $total files. You can keep using Balsm meanwhile.";
   String get stRunningBody => "You can keep using Balsm meanwhile.";
   String get stOkTitle => "Your backup is up to date";
-  String stOkBody(String when, String target) => "Last backup: $when to $target";
-  String stOkBodySize(String when, String target, String size) => "Last backup: $when to $target · $size";
-  String stNeverBody(String target) => "Back up now to make your first copy in $target.";
+  String stOkBody(String when, String target) =>
+      "Last backup: $when to $target";
+  String stOkBodySize(String when, String target, String size) =>
+      "Last backup: $when to $target · $size";
+  String stNeverBody(String target) =>
+      "Back up now to make your first copy in $target.";
   String stStaleTitleFew(String n) => "Your last backup was $n days ago";
   String stStaleTitleMany(String n) => "Your last backup was $n days ago";
-  String stStaleBody(String wifi) => "Balsm couldn't back up on its own. Open the app on $wifi, or back up now.";
+  String stStaleBody(String wifi) =>
+      "Balsm couldn't back up on its own. Open the app on $wifi, or back up now.";
   String get stOfflineTitle => "Waiting for the internet";
-  String get stOfflineBody => "Your next backup starts when you're back online. Nothing on this phone is lost.";
+  String get stOfflineBody =>
+      "Your next backup starts when you're back online. Nothing on this phone is lost.";
   String get stErrorTitle => "The last backup didn't finish";
-  String get stErrorBody => "It will try again on its own. Nothing on this phone is lost.";
+  String get stErrorBody =>
+      "It will try again on its own. Nothing on this phone is lost.";
   String stDriveTitle(String target) => "Balsm can't reach your $target";
-  String get stDriveBody => "Connect it again to keep backing up. Nothing on this phone is lost.";
+  String get stDriveBody =>
+      "Connect it again to keep backing up. Nothing on this phone is lost.";
   String stFullTitle(String target) => "Your $target is full";
   String stFullIcloudBody(String target) =>
       "There's no room for the backup in $target. Free up some space in iPhone Settings, then try again.";
-  String stFullDriveBody(String need, String free) => "The backup needs $need and only $free is free.";
-  String stFullBody(String target) => "There's no room for the backup in $target. Free up some space, then try again.";
+  String stFullDriveBody(String need, String free) =>
+      "The backup needs $need and only $free is free.";
+  String stFullBody(String target) =>
+      "There's no room for the backup in $target. Free up some space, then try again.";
   String get tryAgain => "Try again";
   String get stLowTitle => "Your phone is almost full";
   String stLowBody(String size) =>
@@ -164,29 +184,38 @@ class Messages implements i69n.I69nMessageBundle {
       "It's locked with a key that only your own Apple devices hold. Not Apple, not Google, not Balsm can read it.";
   String get privacyPassword =>
       "It's locked with your password before it leaves your phone. Not Apple, not Google, not Balsm can read it.";
-  String cellularSub(String wifi) => "When off, we only back up on $wifi. Mobile data may cost money.";
+  String cellularSub(String wifi) =>
+      "When off, we only back up on $wifi. Mobile data may cost money.";
   String get passwordAddSub => "A second lock on top of iCloud's protection";
-  String passwordAddRequiredSub(String target) => "Needed to back up to $target";
-  String get passwordChangeSub => "The backup is locked with the new one right away";
+  String passwordAddRequiredSub(String target) =>
+      "Needed to back up to $target";
+  String get passwordChangeSub =>
+      "The backup is locked with the new one right away";
   String get passwordRemoveSub => "Stays protected by your own Apple devices";
   String get pwRequiredAndroid => "A password is always needed on Android.";
-  String get pwRequiredDrive => "A password is needed when backing up to Google Drive.";
+  String get pwRequiredDrive =>
+      "A password is needed when backing up to Google Drive.";
   String get restoreSub => "Asks before changing anything on this phone";
   String get stopRowSub => "Your last backup stays in your account";
-  String deleteRowSub(String target) => "From $target. What's on this phone stays.";
-  String get stopNote => "Anything you add from now on will only be on this phone.";
+  String deleteRowSub(String target) =>
+      "From $target. What's on this phone stays.";
+  String get stopNote =>
+      "Anything you add from now on will only be on this phone.";
   String get stopKeep => "Keep backing up";
   String get deleteTitle => "Delete your backup?";
-  String deleteLineCloud(String target) => "We delete it from $target for good.";
+  String deleteLineCloud(String target) =>
+      "We delete it from $target for good.";
   String get deleteLinePhone => "Everything on this phone stays as it is.";
   String get deleteLineStaysOn =>
       "Backup stays on, so the next backup makes a fresh copy. To stop that too, choose Stop backing up.";
   String get deleteAck => "I understand this can't be undone";
   String moveTitle(String target) => "Move to $target?";
-  String moveLineFresh(String target) => "We make a fresh, full backup in $target.";
+  String moveLineFresh(String target) =>
+      "We make a fresh, full backup in $target.";
   String moveLineDeleteOld(String old) =>
       "Once it's done, we delete the old one from $old. You won't have two backups at once.";
-  String moveLinePassword(String target) => "$target needs a backup password. We'll ask for one next.";
+  String moveLinePassword(String target) =>
+      "$target needs a backup password. We'll ask for one next.";
   String get moveConfirm => "Move backup";
   String get moveKeepOld => "Move and keep the old copy";
   String get rmPwTitle => "Remove the backup password?";
@@ -205,7 +234,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get pwSaveNew => "Save new password";
   String get targetBalsmCloud => "Balsm Cloud";
   String get secClouds => "Your clouds";
-  String get cloudsHint => "Tap a cloud to see its backup, space and what syncs there, or to disconnect it.";
+  String get cloudsHint =>
+      "Tap a cloud to see its backup, space and what syncs there, or to disconnect it.";
   String get cloudBadge => "Backup";
   String get cloudRowBackup => "Backup";
   String get cloudSyncsOne => "Syncs 1 category";
@@ -213,28 +243,36 @@ class Messages implements i69n.I69nMessageBundle {
   String get cloudConnected => "Connected";
   String get cloudNotConnected => "Not connected";
   String get cloudBalsmSoon => "Backup coming soon";
+  String get cloudBalsmSoonSync => "Backup coming soon · sync available";
+  String get pwShow => "Show password";
+  String get pwHide => "Hide password";
   String get comingSoon => "Coming soon";
   String get cloudConnect => "Connect";
   String get cloudDisconnect => "Disconnect";
   String get secBackupHere => "Backup here";
   String get secBackup => "Backup";
   String get moveHere => "Move your backup here";
-  String moveHereSub(String target) => "It's in $target now. One place at a time.";
+  String moveHereSub(String target) =>
+      "It's in $target now. One place at a time.";
   String backUpTo(String target) => "Back up to $target";
   String get backUpToSub => "A locked copy of everything on this phone";
-  String get balsmSoonNote => "Backing up to Balsm Cloud is coming soon, locked the same way.";
+  String get balsmSoonNote =>
+      "Backing up to Balsm Cloud is coming soon, locked the same way.";
   String get secSyncingHere => "Syncing here";
   String get syncingRow => "Syncing";
-  String get syncingNone => "Nothing syncs here yet. See “What syncs, and where” in Storage & sync.";
+  String get syncingNone =>
+      "Nothing syncs here yet. See “What syncs, and where” in Storage & sync.";
   String disconnectTitle(String target) => "Disconnect $target?";
   String disconnectLineBackup(String target) =>
       "Backup stops. Your last backup stays in $target, and you can still restore it or delete it later.";
-  String get disconnectLineSync => "Anything syncing to this cloud stops syncing.";
+  String get disconnectLineSync =>
+      "Anything syncing to this cloud stops syncing.";
   String get close => "Close";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'account':
@@ -607,6 +645,12 @@ class Messages implements i69n.I69nMessageBundle {
         return cloudNotConnected;
       case 'cloudBalsmSoon':
         return cloudBalsmSoon;
+      case 'cloudBalsmSoonSync':
+        return cloudBalsmSoonSync;
+      case 'pwShow':
+        return pwShow;
+      case 'pwHide':
+        return pwHide;
       case 'comingSoon':
         return comingSoon;
       case 'cloudConnect':
@@ -657,7 +701,8 @@ class AccountMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'settings':
@@ -684,7 +729,8 @@ class HandleMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':

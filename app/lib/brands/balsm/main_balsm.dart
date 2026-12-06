@@ -44,7 +44,7 @@ import '../../balsm_app/shell.dart';
 import '../../balsm_app/storage_target.dart';
 import '../../balsm_app/vault/bind_file_store.dart';
 import '../../balsm_app/widgets/lost_data_screen.dart';
-import '../../balsm_app/widgets/storage_locations.dart' show syncedTo;
+import '../../balsm_app/widgets/storage_locations.dart' show balsmCloudSyncAvailable, syncedTo;
 import '../../balsm_app/widgets/storage_overview.dart' show StorageCloudSpace, StorageSyncSection;
 import 'install_source.dart';
 
@@ -306,6 +306,7 @@ Future<void> bootstrap({
           space: (_, __) => const StorageCloudSpace(),
           syncing: (context, target) => syncedTo(target, AppScope.of(context)),
           startBackup: startBackupConsent,
+          balsmCloudSync: (context) => balsmCloudSyncAvailable(AppScope.of(context)),
         ),
       ),
       // Fan out telemetry to a list of providers: Sentry (crash/diagnostics) and

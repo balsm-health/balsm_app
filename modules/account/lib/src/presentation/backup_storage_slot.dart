@@ -30,7 +30,7 @@ typedef BackupSyncedCategory = ({String id, IconData icon, String label});
 /// that only the app can draw, and the app's way to start a backup. Each is
 /// optional: what is missing is left out.
 class BackupCloudSlots {
-  const BackupCloudSlots({this.space, this.syncing, this.startBackup});
+  const BackupCloudSlots({this.space, this.syncing, this.startBackup, this.balsmCloudSync});
 
   /// "In `<cloud>`" for the cloud that holds the backup (`BkStorageOverview
   /// part="cloud"`): the backup's size and, for Google Drive, its real quota.
@@ -45,6 +45,11 @@ class BackupCloudSlots {
   /// `target` already picked (`BkFlow` pick0). Without it the module's own
   /// `BackupActions.turnOn` runs.
   final Future<void> Function(BuildContext context, WidgetRef ref, BackupTarget target)? startBackup;
+
+  /// Whether anything can sync to Balsm Cloud on this account now (the care
+  /// team's mirror), for its row's "Backup coming soon · sync available".
+  /// Without it the row says only that backup is coming soon.
+  final bool Function(BuildContext context)? balsmCloudSync;
 }
 
 /// The app fills this in its root `ProviderScope`; the default draws none of

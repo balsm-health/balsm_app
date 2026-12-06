@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../backup_actions.dart';
@@ -108,7 +109,7 @@ class BackupCloudScreen extends ConsumerWidget {
 }
 
 /// `BkCloudIcon` for any cloud in "Your clouds", Balsm Cloud included (the
-/// app draws its own mark; this module uses the nearest palette glyph).
+/// Balsm mark on its aqua tile).
 class BackupCloudMark extends StatelessWidget {
   const BackupCloudMark({required this.cloud, super.key, this.size = 42});
 
@@ -118,43 +119,40 @@ class BackupCloudMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (cloud.target) {
         final t? => BackupCloudIcon(target: t, size: size),
-        null => ExcludeSemantics(
-            child: Container(
-              width: size,
-              height: size,
-              decoration:
-                  BoxDecoration(color: AppColors.hueAqua50, borderRadius: BorderRadius.circular(AppRadii.control)),
-              child: Icon(Icons.local_florist_outlined, size: size * 0.52, color: AppColors.hueAqua600),
-            ),
-          ),
+        null => BackupBalsmCloudIcon(size: size),
       };
 }
 
-/// A small tinted label next to a name (`b-badge`): "Backup", "Coming soon".
+/// A small label next to a name (`.b-badge`, 12/600, padding 3×10): "Backup"
+/// on the app accent's wash, or [muted] ("Coming soon") with no fill.
 class BackupBadge extends StatelessWidget {
   const BackupBadge({required this.text, super.key, this.muted = false});
 
   final String text;
 
-  /// Grey instead of the accent tint.
+  /// The plain `.b-badge`: no fill, secondary text.
   final bool muted;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 8, 2),
-        decoration: BoxDecoration(
-          color: muted ? AppColors.ink50 : AppColors.hueBlue50,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
+  Widget build(BuildContext context) {
+    final accent = AccentScope.of(context);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 3, 10, 3),
+      decoration: BoxDecoration(
+        color: muted ? null : accent.bg,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: FontSizes.meta,
+          fontWeight: FontWeight.w600,
+          height: 1.4,
+          color: muted ? AppColors.textSecondary : accent.d,
         ),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: FontSizes.meta,
-            fontWeight: FontWeight.w600,
-            color: muted ? AppColors.textSecondary : AppColors.hueBlue600,
-          ),
-        ),
-      );
+      ),
+    );
+  }
 }
 
 /// `BkCloudHead`: the cloud's mark, whether it is connected, and Disconnect
@@ -244,16 +242,16 @@ class _NotBackup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackupSectionHeader(icon: Icons.cloud_upload_outlined, title: m.secBackup),
+        BackupSectionHeader(icon: LucideIcons.cloudUpload, title: m.secBackup),
         if (cloud.target == null)
-          BackupNote(icon: Icons.schedule, body: m.balsmSoonNote)
+          BackupNote(icon: LucideIcons.clock, body: m.balsmSoonNote)
         else
           BackupRowCard(
             rows: [
               if (prefs.enabled)
                 BackupRowData(
                   id: 'backup.move',
-                  icon: Icons.swap_horiz,
+                  icon: LucideIcons.arrowLeftRight,
                   label: m.moveHere,
                   sublabel: m.moveHereSub(backupTargetName(m, prefs.target)),
                   onTap: onBringHere,
@@ -261,7 +259,7 @@ class _NotBackup extends StatelessWidget {
               else
                 BackupRowData(
                   id: 'backup.backUpHere',
-                  icon: Icons.cloud_upload_outlined,
+                  icon: LucideIcons.cloudUpload,
                   label: m.backUpTo(name),
                   sublabel: m.backUpToSub,
                   onTap: onBringHere,
@@ -292,25 +290,26 @@ class _BackupOptions extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackupSectionHeader(icon: Icons.event_repeat_outlined, title: m.secWhen),
+        BackupSectionHeader(icon: LucideIcons.calendarClock, title: m.secWhen),
         BackupRowCard(
           rows: [
             BackupRowData(
               id: 'backup.cellular',
-              icon: Icons.network_cell,
+              // `SettingsToggleRow`: no tile, the switch at the end.
+              icon: null,
               label: m.cellularTitle,
               sublabel: m.cellularSub(kWifiToken),
-              trailing: Switch(value: prefs.cellular, onChanged: prefs.setCellular),
+              trailing: BackupSwitch(value: prefs.cellular, onChanged: prefs.setCellular),
             ),
           ],
         ),
-        BackupSectionHeader(icon: Icons.key_outlined, title: m.secPassword),
+        BackupSectionHeader(icon: LucideIcons.keyRound, title: m.secPassword),
         BackupRowCard(
           rows: [
             if (prefs.passwordSet) ...[
               BackupRowData(
                 id: 'backup.changePassword',
-                icon: Icons.key_outlined,
+                icon: LucideIcons.keyRound,
                 label: m.passwordChange,
                 sublabel: m.passwordChangeSub,
                 onTap: () => unawaited(actions.setPassword(remove: false)),
@@ -320,7 +319,7 @@ class _BackupOptions extends ConsumerWidget {
               if (!required)
                 BackupRowData(
                   id: 'backup.removePassword',
-                  icon: Icons.lock_open_outlined,
+                  icon: LucideIcons.lockOpen,
                   label: m.passwordRemove,
                   sublabel: m.passwordRemoveSub,
                   onTap: () => unawaited(actions.setPassword(remove: true)),
@@ -328,7 +327,7 @@ class _BackupOptions extends ConsumerWidget {
             ] else
               BackupRowData(
                 id: 'backup.addPassword',
-                icon: Icons.lock_outline,
+                icon: LucideIcons.lock,
                 label: m.passwordAdd,
                 sublabel: required ? m.passwordAddRequiredSub(where) : m.passwordAddSub,
                 onTap: () => unawaited(actions.setPassword(remove: false)),
@@ -361,19 +360,19 @@ class _StopSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackupSectionHeader(icon: Icons.warning_amber_rounded, title: m.secStop),
+        BackupSectionHeader(icon: LucideIcons.triangleAlert, title: m.secStop),
         BackupRowCard(
           rows: [
             BackupRowData(
               id: 'backup.stop',
-              icon: Icons.pause_circle_outline,
+              icon: LucideIcons.circlePause,
               label: m.stopConfirm,
               sublabel: m.stopRowSub,
               onTap: () => unawaited(actions.turnOff()),
             ),
             BackupRowData(
               id: 'backup.delete',
-              icon: Icons.delete_outline,
+              icon: LucideIcons.trash2,
               label: m.deleteBackup,
               sublabel: m.deleteRowSub(backupTargetName(m, prefs.target)),
               danger: true,
@@ -398,7 +397,7 @@ class _SyncingHere extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BackupSectionHeader(icon: Icons.sync, title: m.secSyncingHere),
+          BackupSectionHeader(icon: LucideIcons.refreshCw, title: m.secSyncingHere),
           if (items.isEmpty)
             BackupNote(body: m.syncingNone)
           else

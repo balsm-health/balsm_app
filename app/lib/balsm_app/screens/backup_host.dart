@@ -67,7 +67,14 @@ Future<void> _open(BuildContext context, String initialLocation) async {
         routerConfig: router,
         builder: (_, child) => Directionality(
           textDirection: s.dir,
-          child: AdaptiveFrame(child: child ?? const SizedBox.shrink()),
+          // The nested app sits above the shell's AccentScope, so it
+          // publishes the app accent itself: section icons, badges, buttons,
+          // switches and checkboxes follow it (`--app-accent`), not the
+          // kit's blue fallback.
+          child: AccentScope(
+            accent: s.accent,
+            child: AdaptiveFrame(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     ),
