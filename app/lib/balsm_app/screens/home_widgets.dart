@@ -344,7 +344,6 @@ class _DashedRulePainter extends CustomPainter {
     final paint = Paint()
       ..color = AppColors.hairline
       ..strokeWidth = 1;
-    // Kept as a for loop: a paint hot path stepping a double offset; a collection would allocate per frame.
     for (var x = 0.0; x < size.width; x += 7) {
       canvas.drawLine(Offset(x, 0.5), Offset(math.min(x + 4, size.width), 0.5), paint);
     }

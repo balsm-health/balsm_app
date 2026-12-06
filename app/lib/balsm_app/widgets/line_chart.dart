@@ -62,7 +62,6 @@ class _LinePainter extends CustomPainter {
       ..strokeWidth = 1;
     canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), grid);
 
-    // Kept as a for loop: hot paint loop drawing each series straight onto the canvas.
     for (final s in series) {
       final line = Paint()
         ..color = s.color
@@ -71,7 +70,6 @@ class _LinePainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round;
       final path = Path();
-      // Kept as a for loop: hot paint loop, the first point moves the pen and the rest draw.
       for (var i = 0; i < s.data.length; i++) {
         final p = Offset(x(i), y(s.data[i]));
         if (i == 0) {
@@ -90,7 +88,6 @@ class _LinePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2;
       final lastIdx = rtl ? 0 : n - 1;
-      // Kept as a for loop: hot paint loop drawing a dot per point.
       for (var i = 0; i < s.data.length; i++) {
         final p = Offset(x(i), y(s.data[i]));
         final r = i == lastIdx ? 4.0 : 2.5;

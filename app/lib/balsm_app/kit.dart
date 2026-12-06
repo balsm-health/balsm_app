@@ -86,7 +86,6 @@ class _DashedBorderPainter extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
-    // Kept as a for loop: hot paint loop over path metrics, each walked with a mutable dash offset.
     for (final metric in path.computeMetrics()) {
       var d = 0.0;
       while (d < metric.length) {
