@@ -43,6 +43,22 @@ class ProfileBar extends ConsumerWidget {
     // A link request waiting for this account's answer (pulled — no push).
     final waiting = familyLinkOn(s.flags) && (ref.watch(familyLinksProvider).value?.awaitingMe.isNotEmpty ?? false);
     final avatar = m == null ? const SelfAvatar() : MemberAvatar(m);
+    // Large text: the "Change" action goes under the label and the decorative
+    // avatar stack is left out, so who is on screen reads in whole words.
+    final large = BalsmWindow.isLargeText(context);
+    final change = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            family ? f.bar_family : f.bar_change,
+            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: tone?.ink ?? s.accent.d),
+          ),
+        ),
+        const SizedBox(width: 2),
+        Icon(LucideIcons.chevronDown, size: 16, color: tone?.ink ?? s.accent.d),
+      ],
+    );
     return Semantics(
       button: true,
       label: waiting ? '${f.bar_a11y}. ${f.link_dot_a11y}' : f.bar_a11y,
@@ -85,24 +101,29 @@ class ProfileBar extends ConsumerWidget {
                   ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: '${f.bar_viewing(s.gender)} '),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
                         TextSpan(
-                          text: m == null
-                              ? f.bar_your_profile
-                              : '${m.shortName} · ${relationLabel(s, m.relationship, m.sex)}',
-                          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                          children: [
+                            TextSpan(text: '${f.bar_viewing(s.gender)} '),
+                            TextSpan(
+                              text: m == null
+                                  ? f.bar_your_profile
+                                  : '${m.shortName} · ${relationLabel(s, m.relationship, m.sex)}',
+                              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                        // Whose record is on screen is never cut short; it wraps.
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                      ),
+                      if (large) ...[const SizedBox(height: 2), change],
+                    ],
                   ),
                 ),
-                if (others.isNotEmpty) ...[
+                if (others.isNotEmpty && !large) ...[
                   const SizedBox(width: 10),
                   ExcludeSemantics(
                     child: SizedBox(
@@ -130,13 +151,7 @@ class ProfileBar extends ConsumerWidget {
                     ),
                   ),
                 ],
-                const SizedBox(width: 10),
-                Text(
-                  family ? f.bar_family : f.bar_change,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: tone?.ink ?? s.accent.d),
-                ),
-                const SizedBox(width: 2),
-                Icon(LucideIcons.chevronDown, size: 16, color: tone?.ink ?? s.accent.d),
+                if (!large) ...[const SizedBox(width: 10), change],
               ],
             ),
           ),

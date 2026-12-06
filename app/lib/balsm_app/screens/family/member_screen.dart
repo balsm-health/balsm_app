@@ -242,7 +242,8 @@ class MemberBody extends ConsumerWidget {
         LayoutBuilder(
           builder: (context, c) {
             const gap = 10.0;
-            final w = (c.maxWidth - gap) / 2;
+            // One tile per row at large text, so a title is not split mid-word.
+            final w = BalsmWindow.isLargeText(context) ? c.maxWidth : (c.maxWidth - gap) / 2;
             return Wrap(
               spacing: gap,
               runSpacing: gap,
@@ -311,9 +312,10 @@ class _Badge extends StatelessWidget {
     // Canvas chip: 26 high, 10 either side; the blood type bold in the
     // display face, a condition in regular body text.
     return Container(
-      height: 26,
+      // 26 tall as designed; taller when large system text needs it.
+      constraints: const BoxConstraints(minHeight: 26),
       alignment: Alignment.center,
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(color: AppColors.neutralBackground, borderRadius: BorderRadius.circular(AppRadii.pill)),
       child: Text(
         label,

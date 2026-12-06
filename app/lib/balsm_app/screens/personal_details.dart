@@ -1718,12 +1718,15 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
                           color: _isExpired ? AppColors.danger : s.accent.d,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          _isExpired ? _countdownLabel : s.strings.emergency.eqr_expires_in(_countdownLabel),
-                          style: Typo.num(
-                            size: FontSizes.meta,
-                            weight: FontWeight.w700,
-                            color: _isExpired ? AppColors.danger : s.accent.d,
+                        // When the code stops working is read in full; it wraps.
+                        Flexible(
+                          child: Text(
+                            _isExpired ? _countdownLabel : s.strings.emergency.eqr_expires_in(_countdownLabel),
+                            style: Typo.num(
+                              size: FontSizes.meta,
+                              weight: FontWeight.w700,
+                              color: _isExpired ? AppColors.danger : s.accent.d,
+                            ),
                           ),
                         ),
                       ],
@@ -1758,8 +1761,9 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
               child: Text(
                 m.qrUrl.split('#').first,
                 textDirection: TextDirection.ltr,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                // One line as designed; the whole link, wrapped, at large text.
+                maxLines: BalsmWindow.isLargeText(context) ? null : 1,
+                overflow: BalsmWindow.isLargeText(context) ? null : TextOverflow.ellipsis,
                 style: Typo.num(size: FontSizes.bodySm, color: AppColors.textSecondary),
               ),
             ),
@@ -1794,30 +1798,28 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
           },
         )
       else ...[
-        Row(
+        // Side by side; stacked at large text.
+        AdaptiveRow(
+          breakpoint: 0,
+          gap: 10,
           children: [
-            Expanded(
-              child: PButton(
-                s.strings.emergency.eqr_save,
-                icon: LucideIcons.download,
-                variant: BtnVariant.secondary,
-                large: true,
-                block: true,
-                ar: ar,
-                onTap: _exporting ? null : _saveToGallery,
-              ),
+            PButton(
+              s.strings.emergency.eqr_save,
+              icon: LucideIcons.download,
+              variant: BtnVariant.secondary,
+              large: true,
+              block: true,
+              ar: ar,
+              onTap: _exporting ? null : _saveToGallery,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: PButton(
-                s.strings.emergency.eqr_share,
-                icon: LucideIcons.share2,
-                large: true,
-                block: true,
-                accent: s.accent,
-                ar: ar,
-                onTap: _exporting ? null : _shareQr,
-              ),
+            PButton(
+              s.strings.emergency.eqr_share,
+              icon: LucideIcons.share2,
+              large: true,
+              block: true,
+              accent: s.accent,
+              ar: ar,
+              onTap: _exporting ? null : _shareQr,
             ),
           ],
         ),

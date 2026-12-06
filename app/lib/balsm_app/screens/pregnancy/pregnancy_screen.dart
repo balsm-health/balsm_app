@@ -273,7 +273,12 @@ class _Hero extends StatelessWidget {
       ((w - 27) / 13).clamp(0.0, 1.0),
     ];
     final shorts = [p.tri_short_1, p.tri_short_2, p.tri_short_3];
-    Widget tile(String big, String small, {bool large = true}) => Expanded(
+    // Large system text: the pieces set side by side stack, so the day line
+    // and the due date are read whole rather than split mid-word.
+    final stack = BalsmWindow.isLargeText(context);
+    Widget tile(String big, String small, {bool large = true}) => Flexible(
+          flex: stack ? 0 : 1,
+          fit: FlexFit.tight,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(AppRadii.control)),
@@ -309,8 +314,10 @@ class _Hero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Flex(
+              direction: stack ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: stack ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+              spacing: stack ? 0 : 12,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -319,8 +326,8 @@ class _Hero extends StatelessWidget {
                     Text('$w', style: Typo.num(size: 56, weight: FontWeight.w800).copyWith(height: 1)),
                   ],
                 ),
-                const SizedBox(width: 12),
                 Flexible(
+                  flex: stack ? 0 : 1,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
@@ -378,11 +385,13 @@ class _Hero extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            Row(
+            Flex(
+              direction: stack ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: stack ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+              spacing: 8,
               children: [
                 // Past the due date the count goes up again, labelled as such.
                 tile('${info.daysLeft.abs()}', info.daysLeft < 0 ? p.days_past_due_label : p.days_to_due),
-                const SizedBox(width: 8),
                 tile(formatDay(pregnancy.dueDate), p.due_date, large: false),
               ],
             ),

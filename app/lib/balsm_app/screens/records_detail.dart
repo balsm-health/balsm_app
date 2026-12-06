@@ -360,17 +360,18 @@ class _StorageRow extends StatelessWidget {
                           ),
                         ],
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      // Where the record is kept is read in full; it wraps.
                     ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
                         const Icon(LucideIcons.settings2, size: 11, color: AppColors.textTertiary),
                         const SizedBox(width: 5),
-                        Text(
-                          s.strings.storage.store_manage,
-                          style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
+                        Flexible(
+                          child: Text(
+                            s.strings.storage.store_manage,
+                            style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
+                          ),
                         ),
                       ],
                     ),
@@ -395,16 +396,19 @@ class _TagChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Container(
-      height: 28,
+      // 28 tall as designed; taller when large system text needs it.
+      constraints: const BoxConstraints(minHeight: 28),
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(LucideIcons.tag, size: 12, color: s.accent.d),
           const SizedBox(width: 5),
-          Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
+          Flexible(
+            child: Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
+          ),
         ],
       ),
     );

@@ -461,13 +461,17 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                child: Icon(careTypeIcon(provider.type), size: 22, color: AppColors.textTertiary),
-              ),
-              const SizedBox(width: 14),
+              // The type glyph repeats the chip by the name; at large text the
+              // name gets its room instead.
+              if (!BalsmWindow.isLargeText(context)) ...[
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
+                  child: Icon(careTypeIcon(provider.type), size: 22, color: AppColors.textTertiary),
+                ),
+                const SizedBox(width: 14),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,15 +712,17 @@ class _TypeChip extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       child: Pressable(
         onTap: onTap,
-        child: SizedBox(
-          height: BalsmWindow.touchTarget,
+        // Floors, not fixed heights: at large system text the pill and its
+        // target grow with the label instead of clipping it.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
           child: Center(
             widthFactor: 1,
             child: AnimatedContainer(
               duration: Motion.fast,
               curve: Motion.easeOut,
-              height: tall ? 38 : 32,
-              padding: EdgeInsets.symmetric(horizontal: tall ? 13 : 11),
+              constraints: BoxConstraints(minHeight: tall ? 38 : 32),
+              padding: EdgeInsets.symmetric(horizontal: tall ? 13 : 11, vertical: 3),
               decoration: BoxDecoration(
                 color: active ? s.accent.bg : AppColors.white,
                 borderRadius: BorderRadius.circular(AppRadii.pill),

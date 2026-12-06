@@ -637,8 +637,9 @@ class _ChoiceChip extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: SizedBox(
-          height: BalsmWindow.touchTarget,
+        // A floor, not a fixed height: the chip grows with large system text.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
           child: Center(
             widthFactor: 1,
             child: BChip(label, active: active, accent: s.accent.main, ar: s.rtl, onTap: onTap),

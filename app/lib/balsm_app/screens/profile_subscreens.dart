@@ -70,58 +70,68 @@ class SubScreen extends StatelessWidget {
   final Future<void> Function()? onRefresh;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.white,
-        body: Stack(
-          children: [
-            Column(
-              children: [
-                const PadTop(),
-                AppBarRow(
-                  leading: RoundBtn(
-                    icon: backArrow(context),
-                    semanticLabel: s.strings.common.a11y_back,
-                    onTap: () => Navigator.pop(context),
-                  ),
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        container: true,
-                        header: true,
-                        child: Text(title, style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading)),
-                      ),
-                    ),
-                    if (trailing case final trailing?) trailing,
-                  ],
+  Widget build(BuildContext context) {
+    final large = BalsmWindow.isLargeText(context);
+    return Scaffold(
+      backgroundColor: AppColors.white,
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              const PadTop(),
+              AppBarRow(
+                leading: RoundBtn(
+                  icon: backArrow(context),
+                  semanticLabel: s.strings.common.a11y_back,
+                  onTap: () => Navigator.pop(context),
                 ),
-                Expanded(
-                  child: ContentColumn(
-                    maxWidth: maxWidth,
-                    child: _MaybeRefreshable(
-                      onRefresh: onRefresh,
-                      ListView(
-                        // A refreshable list must always be draggable, even when it
-                        // is short enough not to scroll, or the gesture never starts.
-                        physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 28),
-                        children: children,
-                      ),
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          container: true,
+                          header: true,
+                          child: Text(title, style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading)),
+                        ),
+                        // Large text: the trailing control goes under the
+                        // title, which keeps the row's width.
+                        if (trailing case final trailing? when large) ...[const SizedBox(height: 6), trailing],
+                      ],
                     ),
                   ),
-                ),
-              ],
-            ),
-            if (floating case final floating?)
-              PositionedDirectional(
-                end: 20,
-                bottom:
-                    (windowClassOf(context) == BalsmWindowClass.compact ? MediaQuery.paddingOf(context).bottom : 0) +
-                        24,
-                child: floating,
+                  if (trailing case final trailing? when !large) trailing,
+                ],
               ),
-          ],
-        ),
-      );
+              Expanded(
+                child: ContentColumn(
+                  maxWidth: maxWidth,
+                  child: _MaybeRefreshable(
+                    onRefresh: onRefresh,
+                    ListView(
+                      // A refreshable list must always be draggable, even when it
+                      // is short enough not to scroll, or the gesture never starts.
+                      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 28),
+                      children: children,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (floating case final floating?)
+            PositionedDirectional(
+              end: 20,
+              bottom:
+                  (windowClassOf(context) == BalsmWindowClass.compact ? MediaQuery.paddingOf(context).bottom : 0) + 24,
+              child: floating,
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SectionHead extends StatelessWidget {
@@ -1095,7 +1105,7 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
             children: [
               const Icon(LucideIcons.shieldCheck, size: 14, color: AppColors.textTertiary),
               const SizedBox(width: 6),
-              Text(s.strings.privacy.pv_encrypted, style: Typo.meta(ar: s.rtl)),
+              Flexible(child: Text(s.strings.privacy.pv_encrypted, style: Typo.meta(ar: s.rtl))),
             ],
           ),
         ),
@@ -1167,11 +1177,19 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(desc, style: Typo.meta(ar: s.rtl)),
+                    // Large text: the switch under the words, which keep the
+                    // row's width.
+                    if (BalsmWindow.isLargeText(context)) ...[
+                      const SizedBox(height: 6),
+                      PSwitch(on: on, accent: s.accent.main, onTap: () => set(!on)),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              PSwitch(on: on, accent: s.accent.main, onTap: () => set(!on)),
+              if (!BalsmWindow.isLargeText(context)) ...[
+                const SizedBox(width: 12),
+                PSwitch(on: on, accent: s.accent.main, onTap: () => set(!on)),
+              ],
             ],
             last,
           ),
@@ -1283,7 +1301,10 @@ class EmergencyScreen extends StatelessWidget {
           LayoutBuilder(
             builder: (context, c) {
               const gap = 12.0;
-              final columns = windowClassOf(context) == BalsmWindowClass.compact ? 2 : 4;
+              // Large text on a phone: one tile per row, so a number is never
+              // squeezed beside its phone glyph.
+              final compact = windowClassOf(context) == BalsmWindowClass.compact;
+              final columns = compact ? (BalsmWindow.isLargeText(context) ? 1 : 2) : 4;
               final tileW = (c.maxWidth - gap * (columns - 1)) / columns;
               return Wrap(
                 spacing: gap,
@@ -1299,7 +1320,7 @@ class EmergencyScreen extends StatelessWidget {
               children: [
                 const Icon(LucideIcons.phoneCall, size: 15, color: AppColors.textTertiary),
                 const SizedBox(width: 6),
-                Text(e.em_tap_call(s.gender), style: Typo.meta(ar: s.rtl)),
+                Flexible(child: Text(e.em_tap_call(s.gender), style: Typo.meta(ar: s.rtl))),
               ],
             ),
           ),

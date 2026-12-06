@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../responsive.dart';
 import 'med_plan_draft.dart';
 import 'select_field.dart';
 
@@ -226,24 +227,22 @@ class _Timing extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _FieldLabel(m.med_when, strong: true),
-            Row(
+            // Side by side; stacked at large text.
+            AdaptiveRow(
+              breakpoint: 0,
+              gap: 8,
               children: [
                 ...[
                   (false, LucideIcons.sunrise, m.morning),
                   (true, LucideIcons.moon, m.evening),
-                ].expand((e) {
+                ].map((e) {
                   final (evening, icon, label) = e;
-                  return [
-                    if (evening) const SizedBox(width: 8),
-                    Expanded(
-                      child: _Choice(
-                        selected: draft.evening == evening,
-                        icon: icon,
-                        label: label,
-                        onTap: () => onChanged(draft.copyWith(evening: evening)),
-                      ),
-                    ),
-                  ];
+                  return _Choice(
+                    selected: draft.evening == evening,
+                    icon: icon,
+                    label: label,
+                    onTap: () => onChanged(draft.copyWith(evening: evening)),
+                  );
                 }),
               ],
             ),
@@ -301,8 +300,9 @@ class _Choice extends StatelessWidget {
       child: AnimatedContainer(
         duration: Motion.base,
         curve: Motion.easeOut,
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        // 44 tall as designed; taller when a label wraps at large text.
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? s.accent.bg : AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.md),
@@ -314,11 +314,13 @@ class _Choice extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: fg),
             const SizedBox(width: 7),
-            Text(
-              label,
-              style: numeric
-                  ? Typo.num(size: FontSizes.bodySm, color: fg)
-                  : Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: fg),
+            Flexible(
+              child: Text(
+                label,
+                style: numeric
+                    ? Typo.num(size: FontSizes.bodySm, color: fg)
+                    : Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: fg),
+              ),
             ),
           ],
         ),

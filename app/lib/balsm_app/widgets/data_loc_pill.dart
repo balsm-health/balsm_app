@@ -49,8 +49,9 @@ class DataLocPill extends StatelessWidget {
             builder: (_) => _WhereSheet(s: s, category: category),
           ),
           child: Container(
-            height: 34,
-            padding: const EdgeInsetsDirectional.only(start: 5, end: 10),
+            // 34 tall as designed; taller when large system text needs it.
+            constraints: const BoxConstraints(minHeight: 34),
+            padding: const EdgeInsetsDirectional.fromSTEB(5, 3, 10, 3),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.pill),
               border: Border.all(color: AppColors.border),

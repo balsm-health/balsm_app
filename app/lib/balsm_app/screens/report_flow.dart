@@ -390,8 +390,6 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
                         header: true,
                         child: Text(
                           s.strings.checkin.full_checkin,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.subhead),
                         ),
                       ),
@@ -588,6 +586,30 @@ class _MedCheck extends ConsumerWidget {
       if (subtitle != null && subtitle.isNotEmpty) subtitle,
       if (skipped) s.strings.meds.skipped,
     ].join(s.strings.checkin.list_sep);
+    // Large text: the skip control goes under the name, which keeps the
+    // card's width — a medicine's name is never squeezed to a few letters.
+    final large = BalsmWindow.isLargeText(context);
+    final Widget skip = skipped
+        ? ExcludeSemantics(child: Pill(s.strings.meds.skipped, ar: s.rtl))
+        : Semantics(
+            button: true,
+            label: s.strings.meds.mark_skip,
+            excludeSemantics: true,
+            onTap: () => drafts.markSkipped(m.id.value),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => drafts.markSkipped(m.id.value),
+              child: MinTapTarget(
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    s.strings.meds.mark_skip,
+                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ),
+          );
     return Semantics(
       container: true,
       checked: taken,
@@ -627,43 +649,28 @@ class _MedCheck extends ConsumerWidget {
                 ),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: ExcludeSemantics(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          m.name,
-                          style:
-                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                        ),
-                        if (subtitle != null && subtitle.isNotEmpty)
-                          Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                      ],
-                    ),
-                  ),
-                ),
-                if (skipped)
-                  ExcludeSemantics(child: Pill(s.strings.meds.skipped, ar: s.rtl))
-                else
-                  Semantics(
-                    button: true,
-                    label: s.strings.meds.mark_skip,
-                    excludeSemantics: true,
-                    onTap: () => drafts.markSkipped(m.id.value),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => drafts.markSkipped(m.id.value),
-                      child: MinTapTarget(
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Text(
-                            s.strings.meds.mark_skip,
-                            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
-                          ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              m.name,
+                              style: Typo.body(ar: s.rtl)
+                                  .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                            ),
+                            if (subtitle != null && subtitle.isNotEmpty)
+                              Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                          ],
                         ),
                       ),
-                    ),
+                      if (large) skip,
+                    ],
                   ),
+                ),
+                if (!large) skip,
               ],
             ),
           ),
@@ -759,28 +766,26 @@ class _Summary extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(24, 14, 24, 38),
-              child: Row(
+              // Side by side; stacked at large text.
+              child: AdaptiveRow(
+                breakpoint: 0,
+                gap: 12,
                 children: [
-                  Expanded(
-                    child: PButton(
-                      s.strings.checkin.view_trends,
-                      variant: BtnVariant.secondary,
-                      large: true,
-                      block: true,
-                      ar: s.rtl,
-                      onTap: () => state._close(AppTab.trends),
-                    ),
+                  PButton(
+                    s.strings.checkin.view_trends,
+                    variant: BtnVariant.secondary,
+                    large: true,
+                    block: true,
+                    ar: s.rtl,
+                    onTap: () => state._close(AppTab.trends),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: PButton(
-                      s.strings.care.to_home,
-                      large: true,
-                      block: true,
-                      accent: s.accent,
-                      ar: s.rtl,
-                      onTap: () => state._close(AppTab.home),
-                    ),
+                  PButton(
+                    s.strings.care.to_home,
+                    large: true,
+                    block: true,
+                    accent: s.accent,
+                    ar: s.rtl,
+                    onTap: () => state._close(AppTab.home),
                   ),
                 ],
               ),

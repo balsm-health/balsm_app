@@ -67,12 +67,15 @@ class SelectField<V> extends StatelessWidget {
         child: DropdownButton<V>(
           value: value,
           isExpanded: true,
+          // Rows as tall as their text (48 at the least), so a choice at large
+          // system text wraps instead of being clipped to one 48px line.
+          itemHeight: null,
           icon: Icon(LucideIcons.chevronDown, size: 15, color: enabled ? AppColors.textTertiary : AppColors.textHint),
           style: Typo.body(ar: s.rtl).copyWith(color: enabled ? AppColors.textPrimary : AppColors.textHint),
           items: [
             ...items.map((e) {
               final (v, label) = e;
-              return DropdownMenuItem(value: v, child: Text(label, overflow: TextOverflow.ellipsis));
+              return DropdownMenuItem(value: v, child: Text(label));
             }),
           ],
           onChanged: enabled

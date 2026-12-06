@@ -645,6 +645,14 @@ class _ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final large = BalsmWindow.isLargeText(context);
+    final value = switch (trailing) {
+      final trailing? => Text(
+          trailing,
+          style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+        ),
+      null => null,
+    };
     // `.list-row:active { background: ink50 }`. One button that reads its
     // label and current value together ("Language, English").
     return MergeSemantics(
@@ -671,19 +679,17 @@ class _ListRow extends StatelessWidget {
                       ),
                       if (sub case final sub?)
                         Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, style: Typo.meta(ar: s.rtl))),
+                      // Large text: the value goes under the label instead of
+                      // squeezing it from the end.
+                      if (large && value != null) Padding(padding: const EdgeInsets.only(top: 2), child: value),
+                      if (trailingWidget case final trailingWidget? when large)
+                        Padding(padding: const EdgeInsets.only(top: 4), child: trailingWidget),
                     ],
                   ),
                 ),
-                if (trailingWidget case final trailingWidget?) trailingWidget,
-                if (trailing case final trailing?)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8, start: 8),
-                    child: Text(
-                      trailing,
-                      style:
-                          Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
-                    ),
-                  ),
+                if (trailingWidget case final trailingWidget? when !large) trailingWidget,
+                if (!large && value != null)
+                  Padding(padding: const EdgeInsetsDirectional.only(end: 8, start: 8), child: value),
                 Chevron(rtl: s.rtl),
               ],
             ),
@@ -1046,13 +1052,15 @@ class _HandleQrPill extends StatelessWidget {
       child: Pressable(
         onTap: () => openQrShare(context, s: s, name: name),
         // The 34dp pill, centred in a 48dp touch target.
-        child: SizedBox(
-          height: BalsmWindow.touchTarget,
+        // Floors, not fixed heights, so the handle is not clipped at large
+        // system text.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
           child: Center(
             widthFactor: 1,
             child: Container(
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              constraints: const BoxConstraints(minHeight: 34),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
               decoration: BoxDecoration(
                 color: s.accent.bg,
                 borderRadius: BorderRadius.circular(AppRadii.pill),

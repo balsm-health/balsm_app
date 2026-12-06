@@ -186,6 +186,22 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
     final total = week?.scheduled ?? 0;
     final adherence = week?.ratio ?? 0.0;
     final adherencePct = week?.percent ?? 0;
+    // Large text: side-by-side pieces (the header's storage pill, the ring
+    // beside its words, a count pill) go onto their own lines, so the words
+    // keep the width to wrap in rather than splitting mid-word.
+    final large = BalsmWindow.isLargeText(context);
+    final actions = [
+      if (userId != null && scheduled.isNotEmpty) kitSelectButton(),
+      // Add medication — disabled (hidden) when signed out.
+      if (userId != null)
+        RoundBtn(
+          icon: LucideIcons.plus,
+          semanticLabel: s.strings.common.a11y_add,
+          iconSize: 20,
+          onTap: () => _openAddMedication(userId),
+        ),
+    ];
+    final rxCount = Pill('$activeRxCount ${s.strings.meds.rx_active.toLowerCase()}', kind: PillKind.success, ar: s.rtl);
 
     return PopScope(
       canPop: !selecting,
@@ -222,20 +238,25 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                               member == null ? s.strings.meds.regimen : s.strings.meds.regimen_of(member.shortName),
                               style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
                             ),
+                            // Large text: the storage pill and the actions go
+                            // under the title, which keeps the row's width.
+                            if (large) ...[
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [const DataLocPill(category: DataCategory.meds), ...actions],
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                      const DataLocPill(category: DataCategory.meds),
-                      const SizedBox(width: 8),
-                      if (userId != null && scheduled.isNotEmpty) ...[kitSelectButton(), const SizedBox(width: 8)],
-                      // Add medication — disabled (hidden) when signed out.
-                      if (userId != null)
-                        RoundBtn(
-                          icon: LucideIcons.plus,
-                          semanticLabel: s.strings.common.a11y_add,
-                          iconSize: 20,
-                          onTap: () => _openAddMedication(userId),
-                        ),
+                      if (!large) ...[
+                        const DataLocPill(category: DataCategory.meds),
+                        const SizedBox(width: 8),
+                        ...actions.indexed.expand((e) => [if (e.$1 > 0) const SizedBox(width: 8), e.$2]),
+                      ],
                     ],
                   ),
                 // Mother & Child: whose medicines these are (records-mc.jsx).
@@ -263,7 +284,10 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                         ),
                         boxShadow: AppShadows.sm,
                       ),
-                      child: Row(
+                      child: Flex(
+                        direction: large ? Axis.vertical : Axis.horizontal,
+                        crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                        spacing: large ? 12 : 18,
                         children: [
                           RingProgress(
                             progress: adherence,
@@ -272,8 +296,10 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                             label: '$adherencePct%',
                             labelStyle: Typo.num(size: FontSizes.bodyLg, weight: FontWeight.w700),
                           ),
-                          const SizedBox(width: 18),
-                          Expanded(
+                          // Fills the row beside the ring; under it at large text.
+                          Flexible(
+                            flex: large ? 0 : 1,
+                            fit: FlexFit.tight,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -306,14 +332,18 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                       onTap: () => s.setTab(AppTab.prescriptions),
                       child: Row(
                         children: [
-                          const IconSquare(
-                            LucideIcons.fileText,
-                            bg: AppColors.hueViolet50,
-                            fg: AppColors.hueViolet,
-                            size: 34,
-                            radius: AppRadii.sm,
-                          ),
-                          const SizedBox(width: 14),
+                          // A glyph beside the words; at large text the words
+                          // get its room.
+                          if (!large) ...[
+                            const IconSquare(
+                              LucideIcons.fileText,
+                              bg: AppColors.hueViolet50,
+                              fg: AppColors.hueViolet,
+                              size: 34,
+                              radius: AppRadii.sm,
+                            ),
+                            const SizedBox(width: 14),
+                          ],
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,14 +355,11 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                                 ),
                                 const SizedBox(height: 1),
                                 Text(s.strings.meds.rx_manage, style: Typo.meta(ar: s.rtl)),
+                                if (large) ...[const SizedBox(height: 6), rxCount],
                               ],
                             ),
                           ),
-                          Pill(
-                            '$activeRxCount ${s.strings.meds.rx_active.toLowerCase()}',
-                            kind: PillKind.success,
-                            ar: s.rtl,
-                          ),
+                          if (!large) rxCount,
                           const SizedBox(width: 8),
                           Chevron(rtl: s.rtl),
                         ],
@@ -549,6 +576,10 @@ class _MedDoseRow extends StatelessWidget {
       label,
       if (med.isControlled) s.strings.meds.controlled,
     ].join(', ');
+    // Large text: the status pill goes under the dose, so the name, dose and
+    // time keep the row's width to wrap in.
+    final large = BalsmWindow.isLargeText(context);
+    final status = ExcludeSemantics(child: Pill(label, kind: kind, ar: s.rtl));
 
     return Semantics(
       button: onTap != null,
@@ -593,10 +624,11 @@ class _MedDoseRow extends StatelessWidget {
                         padding: const EdgeInsetsDirectional.only(top: 4),
                         child: EntryAttributionChip(history: med.history),
                       ),
+                    if (large) Padding(padding: const EdgeInsetsDirectional.only(top: 6), child: status),
                   ],
                 ),
               ),
-              ExcludeSemantics(child: Pill(label, kind: kind, ar: s.rtl)),
+              if (!large) status,
               trail,
             ],
           ),
@@ -775,6 +807,9 @@ class _SheetButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = tone ?? s.accent.main;
+    // Measured against the fill, as PButton does: white on the mint or sun
+    // accent is under 4.5:1.
+    final fg = primary ? ColorContrast.onFill(accent) : AppColors.textPrimary;
     return Pressable(
       onTap: onTap,
       scale: 0.97,
@@ -791,13 +826,15 @@ class _SheetButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 18, color: primary ? AppColors.white : AppColors.textPrimary),
+              Icon(icon, size: 18, color: fg),
               const SizedBox(width: 8),
             ],
-            Text(
-              label,
-              style: Typo.body(ar: s.rtl)
-                  .copyWith(fontWeight: FontWeight.w700, color: primary ? AppColors.white : AppColors.textPrimary),
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: fg),
+              ),
             ),
           ],
         ),

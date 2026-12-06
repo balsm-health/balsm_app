@@ -366,10 +366,9 @@ class FamilyScaffold extends StatelessWidget {
                 child: Semantics(
                   container: true,
                   header: true,
+                  // A title wraps rather than being cut at large text.
                   child: Text(
                     title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
                   ),
                 ),
@@ -538,7 +537,9 @@ class BloodTypeGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         const gap = 8.0;
-        final w = (c.maxWidth - gap * 3) / 4;
+        // Two per row at large text: four across leaves "AB+" no room.
+        final columns = BalsmWindow.isLargeText(context) ? 2 : 4;
+        final w = (c.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
           runSpacing: gap,
