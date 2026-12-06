@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show FileSystemException, SocketException;
 
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, immutable;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -117,6 +117,10 @@ class BackupService {
   /// the phone has been deleted for good and drops out; a new account backs
   /// up normally. An account stays excluded until [onDeletionCancelled].
   static const _kPendingPurge = 'balsm.backup.pending_purge';
+
+  /// The copies this phone wrote or kept (see [_copies]), so deleting the
+  /// backup or an account reaches every one, not only the current target's.
+  static const _kCopies = 'balsm.backup.copies';
 
   /// JSON `{"state": name, "message": ...}`: the last outcome that needs the
   /// user (see [_terminalStates]), so a relaunch shows it again.
@@ -252,7 +256,8 @@ class BackupService {
   /// through, by deleting that whole copy once (never a backup run, which
   /// would upload new data without consent). Status changes only on failure.
   Future<void> _eraseWhileDisabled(BackupTarget target, _Pending purge) async {
-    if (purge.unreadable || purge.unknown || purge.excluded.isEmpty || !await _hasCloudCopy()) return;
+    if (purge.unreadable || purge.unknown || purge.excluded.isEmpty) return;
+    if (!await _hasCloudCopy() && (await _copies()).isEmpty) return;
     if (purge.done || purge.excluded.difference(purge.erased).isEmpty) return;
     await _eraseWholeBackup(target, purge, report: false);
   }
@@ -289,9 +294,15 @@ class BackupService {
     try {
       final result = await _engineFor(target).run(passwordRequired: passwordRequiredFor(target), purgeAccounts: purge);
       switch (result) {
-        case BackupCompleted(:final at, :final totalBytes, :final filesUploaded):
+        case BackupCompleted(:final at, :final totalBytes, :final filesUploaded, :final backupId):
+          final written = backupId == null ? null : _Copy(target, backupId);
+          if (written != null) await _track(written);
           await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
           await _local.deleteToken(_kDirty);
+          // Erasure owed: every other copy this phone wrote or kept still
+          // holds the deleted accounts, so they go whole (a failure throws:
+          // owed, and the next run tries again).
+          if (purge.isNotEmpty && written != null) await _deleteOtherCopies(keep: written);
           if (purge.isNotEmpty) await _markErased(purge);
           await _setStatus(SyncState.synced, lastSyncedAt: at);
           _analytics.logEvent(
@@ -455,12 +466,13 @@ class BackupService {
     _inBackground(flush(manual: true));
   }
 
-  /// Deletes the cloud copy once every account on the phone is pending
-  /// deletion; later runs only report [SyncState.paused].
+  /// Deletes the cloud copy (and every other copy this phone wrote or kept)
+  /// once every account on the phone is pending deletion; later runs only
+  /// report [SyncState.paused].
   Future<void> _eraseWholeBackup(BackupTarget target, _Pending purge, {bool report = true}) async {
     if (!purge.done) {
       try {
-        await _engineFor(target).deleteAll();
+        await _eraseAllCopies(target);
         await _saveRecord(accounts: purge.excluded, erased: purge.excluded, done: true);
         await _forgetLastSuccess();
       } on Object catch (e) {
@@ -499,12 +511,13 @@ class BackupService {
     }
   }
 
-  /// Deletes the whole backup from the current target. Accounts whose
-  /// deletion is pending stay out of later backups; an unreadable record is
-  /// dropped, as nothing remains to protect.
+  /// Deletes the whole backup from the current target, and every other copy
+  /// this phone wrote or kept (an old target's, a backup restored over).
+  /// Accounts whose deletion is pending stay out of later backups; an
+  /// unreadable record is dropped, as nothing remains to protect.
   Future<void> deleteBackup() async {
     final target = (await _settings()).target;
-    await _serial(() => _engineFor(target).deleteAll());
+    await _serial(() => _eraseAllCopies(target));
     final owed = await _readRecord();
     await (owed.unreadable
         ? _local.deleteToken(_kPendingPurge)
@@ -517,9 +530,20 @@ class BackupService {
   /// and starts this phone's own, then backs it up.
   Future<void> backUpSeparately() async {
     final target = (await _settings()).target;
-    await _serial(() => _engineFor(target).startSeparateBackup());
+    await _serial(() async {
+      final engine = _engineFor(target);
+      final old = await engine.backupId();
+      await engine.startSeparateBackup();
+      // The other phone writes that backup now: it is no longer this
+      // phone's to erase.
+      if (old != null) await _untrack(_Copy(target, old));
+    });
     await flush(manual: true);
   }
+
+  /// Records the backup a restore brought onto this phone (in [target]) as
+  /// one of its copies, so deleting the backup or an account reaches it.
+  Future<void> onRestored(BackupTarget target, String backupId) => _track(_Copy(target, backupId));
 
   /// Backs up fully to [to]; only once that completed, and when [deleteOld],
   /// deletes the copy in the previous target (the key is kept: the same
@@ -555,9 +579,14 @@ class BackupService {
       final erasureOwed = purge.excluded.isNotEmpty;
       final removeOld = from != to && (deleteOld || erasureOwed);
       if (!await _run(to, purge: purge.excluded)) return;
+      // A kept old copy stays tracked (as does one whose delete failed), so
+      // deleting the backup or an account later still reaches it.
       if (removeOld) {
         try {
-          await _engineFor(from).deleteStoredBackup();
+          final old = _engineFor(from);
+          final id = await old.backupId();
+          await old.deleteStoredBackup();
+          if (id != null) await _untrack(_Copy(from, id));
         } on Object catch (e) {
           return _failed(from, e);
         }
@@ -633,6 +662,55 @@ class BackupService {
         _kPendingPurge,
         jsonEncode({'accounts': accounts.toList(), 'erased': erased.toList(), 'done': done}),
       );
+
+  /// This phone's backup in [target] and every other copy it wrote or kept
+  /// go, with their keys.
+  Future<void> _eraseAllCopies(BackupTarget target) async {
+    final engine = _engineFor(target);
+    final id = await engine.backupId();
+    await engine.deleteAll();
+    final current = id == null ? null : _Copy(target, id);
+    if (current != null) await _untrack(current);
+    await _deleteOtherCopies(keep: current);
+  }
+
+  /// Deletes every tracked copy except [keep], untracking each once it is
+  /// gone (so a failure part-way keeps only what is left). A copy's synced
+  /// key goes with it unless [keep] is the same backup in another store.
+  Future<void> _deleteOtherCopies({required _Copy? keep}) async {
+    final others = (await _copies()).where((c) => c != keep).toList();
+    await Future.forEach(others, (c) async {
+      await _engineFor(c.target).deleteCopy(c.id, forgetKey: c.id != keep?.id);
+      await _untrack(c);
+    });
+  }
+
+  /// The copies this phone wrote or kept: `[{"target": name, "id": id}]`
+  /// under [_kCopies]. An unreadable record counts as none (the current
+  /// copy is still reached through the key vault).
+  Future<Set<_Copy>> _copies() async {
+    final raw = await _local.readToken(_kCopies);
+    if (raw == null) return {};
+    try {
+      return (jsonDecode(raw) as List<dynamic>).whereType<Map<String, dynamic>>().map(_Copy.fromJson).nonNulls.toSet();
+    } on Object {
+      return {};
+    }
+  }
+
+  Future<void> _saveCopies(Set<_Copy> copies) => copies.isEmpty
+      ? _local.deleteToken(_kCopies)
+      : _local.writeToken(_kCopies, jsonEncode(copies.map((c) => c.toJson()).toList()));
+
+  Future<void> _track(_Copy copy) async {
+    final copies = await _copies();
+    if (copies.add(copy)) await _saveCopies(copies);
+  }
+
+  Future<void> _untrack(_Copy copy) async {
+    final copies = await _copies();
+    if (copies.remove(copy)) await _saveCopies(copies);
+  }
 
   Future<void> _markErased(Set<String> ids) async {
     final owed = await _readRecord();
@@ -754,4 +832,29 @@ class _Pending {
 
   /// The accounts to leave out of the copy.
   Set<String> get excluded => accounts;
+}
+
+/// One copy of a backup: backup [id] in [target].
+@immutable
+class _Copy {
+  const _Copy(this.target, this.id);
+
+  static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
+
+  static _Copy? fromJson(Map<String, dynamic> json) {
+    final target = BackupTarget.values.asNameMap()[json['target']];
+    final id = json['id'];
+    return target == null || id is! String || !_validId.hasMatch(id) ? null : _Copy(target, id);
+  }
+
+  final BackupTarget target;
+  final String id;
+
+  Map<String, String> toJson() => {'target': target.name, 'id': id};
+
+  @override
+  bool operator ==(Object other) => other is _Copy && other.target == target && other.id == id;
+
+  @override
+  int get hashCode => Object.hash(target, id);
 }

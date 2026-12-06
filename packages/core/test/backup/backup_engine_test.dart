@@ -284,6 +284,59 @@ void main() {
     expect(m.generations.first.files.keys, isNot(contains('u2/c.pdf')));
   });
 
+  group('deleteCopy', () {
+    test('a completed run names its backup', () async {
+      final r = await engine().run(passwordRequired: false) as BackupCompleted;
+      expect(r.backupId, await backupId());
+      expect(await engine().backupId(), r.backupId);
+    });
+
+    test("deletes only that backup's objects, and its synced key when asked", () async {
+      final synced = SyncedKeyStore();
+      final kv = BackupKeyVault(local: local, cloud: synced);
+      final e = engine(kv: kv);
+      await e.run(passwordRequired: false);
+      final old = (await kv.read())!;
+      await e.startSeparateBackup();
+      await e.run(passwordRequired: false);
+      final current = (await kv.read())!;
+
+      await e.deleteCopy(old.backupId, forgetKey: true);
+
+      expect(store.objects.keys.where((k) => k.startsWith(BackupPaths.root(old.backupId))), isEmpty);
+      expect(store.objects.containsKey(BackupPaths.manifest(current.backupId)), isTrue);
+      expect(synced.entries.keys, [current.backupId]);
+      expect((await kv.read())!.backupId, current.backupId);
+    });
+
+    test('keeps the key when asked to (the same backup carries on elsewhere)', () async {
+      final synced = SyncedKeyStore();
+      final kv = BackupKeyVault(local: local, cloud: synced);
+      final e = engine(kv: kv);
+      await e.run(passwordRequired: false);
+      final id = (await kv.read())!.backupId;
+
+      await e.deleteCopy(id, forgetKey: false);
+
+      expect(store.objects.keys.where((k) => k.startsWith(BackupPaths.root(id))), isEmpty);
+      expect((await kv.read())!.backupId, id);
+      expect(synced.entries.keys, [id]);
+    });
+
+    test('a copy another phone has since taken over is left alone', () async {
+      await engine().run(passwordRequired: false);
+      final id = await backupId();
+      final other = _MemKeychain()..data[BackupEngine.pendingTakeoverStorageKey] = id;
+      final otherVault = BackupKeyVault(local: other);
+      await otherVault.write((await keyVault.read())!);
+      await engine(installId: 'install-b', localStore: other, kv: otherVault).run(passwordRequired: false);
+
+      await engine().deleteCopy(id, forgetKey: true);
+
+      expect(store.objects.containsKey(BackupPaths.manifest(id)), isTrue);
+    });
+  });
+
   test('no account readable (e.g. mid-restore) keeps the previous manifest accounts, minus purged ones', () async {
     final e = engine();
     await e.run(passwordRequired: false);

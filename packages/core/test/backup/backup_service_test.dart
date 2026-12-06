@@ -58,7 +58,27 @@ class _FakeEngine implements BackupEngine {
   Future<void> deleteStoredBackup() async => storedDeletes++;
 
   @override
-  Future<void> startSeparateBackup() async => separates++;
+  Future<void> startSeparateBackup() async {
+    separates++;
+    if (id != null) id = '$id-new';
+  }
+
+  /// This phone's backup id (null: none yet).
+  String? id;
+  final copyDeletes = <({String id, bool forgetKey})>[];
+  Object? copyDeleteError;
+
+  @override
+  Future<String?> backupId() async => id;
+
+  @override
+  Future<void> deleteCopy(String backupId, {required bool forgetKey}) async {
+    final error = copyDeleteError;
+    // Injected failures may be any object, by design of the test hook.
+    // ignore: only_throw_errors
+    if (error != null) throw error;
+    copyDeletes.add((id: backupId, forgetKey: forgetKey));
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -1013,6 +1033,112 @@ void main() {
     expect(fresh.state.state, SyncState.paused);
     svc.dispose();
     again.dispose();
+  });
+
+  group('every copy this phone wrote or kept', () {
+    _FakeEngine icloud() => engines[BackupTarget.icloud]!;
+    BackupCompleted done(String id) => BackupCompleted(DateTime(2026, 12, 6), 1, 0, backupId: id);
+    Future<String?> copies() => local.readToken('balsm.backup.copies');
+
+    setUp(() {
+      drive().id = 'X';
+      icloud().id = 'X';
+      drive().results.add(done('X'));
+    });
+
+    /// Backed up to Drive, then moved to iCloud keeping the Drive copy.
+    Future<BackupService> movedKeepingOld() async {
+      final svc = build();
+      await svc.flush(manual: true);
+      icloud().results.add(done('X'));
+      expect((await svc.switchTarget(BackupTarget.icloud, deleteOld: false)).switched, isTrue);
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      return svc;
+    }
+
+    test('a kept old copy is deleted with the backup (its key stays: same backup)', () async {
+      final svc = await movedKeepingOld();
+      expect(await copies(), allOf(contains('drive'), contains('icloud')));
+
+      await svc.deleteBackup();
+
+      expect(icloud().deleteAlls, 1);
+      expect(drive().copyDeletes, [(id: 'X', forgetKey: false)]);
+      expect(await copies(), isNull);
+      svc.dispose();
+    });
+
+    test('an account deletion deletes the kept old copy whole', () async {
+      final svc = await movedKeepingOld();
+      icloud().results.add(done('X'));
+
+      await svc.onAccountDeleted('u2');
+      await pumpEventQueue();
+
+      expect(icloud().runs.last.purge, {'u2'});
+      expect(drive().copyDeletes, [(id: 'X', forgetKey: false)]);
+      expect(await copies(), isNot(contains('drive')));
+      svc.dispose();
+    });
+
+    test('a failed delete of the kept copy leaves the erasure owed and the copy tracked', () async {
+      final svc = await movedKeepingOld();
+      drive().copyDeleteError = const SocketException('down');
+      icloud().results.add(done('X'));
+
+      await svc.onAccountDeleted('u2');
+      await pumpEventQueue();
+
+      expect(status.current.state, SyncState.offline);
+      expect(await copies(), contains('drive'));
+      expect(await local.readToken('balsm.backup.dirty'), '1');
+
+      drive().copyDeleteError = null;
+      icloud().results.add(done('X'));
+      await svc.flush(manual: true);
+      expect(drive().copyDeletes, [(id: 'X', forgetKey: false)]);
+      expect(await copies(), isNot(contains('drive')));
+      svc.dispose();
+    });
+
+    test('a backup restored from another cloud is erased with the backup, key included', () async {
+      final svc = build();
+      await svc.flush(manual: true);
+      await svc.onRestored(BackupTarget.icloud, 'R');
+
+      await svc.deleteBackup();
+
+      expect(drive().deleteAlls, 1);
+      expect(icloud().copyDeletes, [(id: 'R', forgetKey: true)]);
+      expect(await copies(), isNull);
+      svc.dispose();
+    });
+
+    test('the whole-copy erasure (last account deleted) reaches every copy', () async {
+      final svc = await movedKeepingOld();
+      owners = {'u1'};
+
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
+
+      expect(icloud().deleteAlls, 1);
+      expect(drive().copyDeletes, [(id: 'X', forgetKey: false)]);
+      expect(await copies(), isNull);
+      svc.dispose();
+    });
+
+    test("backing up separately drops the other phone's backup from this phone's copies", () async {
+      final svc = build();
+      await svc.flush(manual: true);
+      drive().results.add(done('X-new'));
+
+      await svc.backUpSeparately();
+
+      final record = await copies();
+      expect(record, contains('X-new'));
+      expect(record, isNot(contains('"X"')));
+      svc.dispose();
+    });
   });
 
   group('a restore not settled yet', () {

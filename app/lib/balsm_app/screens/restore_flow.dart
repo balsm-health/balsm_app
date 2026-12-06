@@ -498,6 +498,16 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       container.invalidate(appDatabaseProvider);
     }
     _log('restore_completed', {'target': _target.name, 'key_source': _keySource});
+    // The restored backup is this phone's now: later backups go on in the
+    // cloud it came from (not a fresh copy in the default one), and deleting
+    // the backup or an account reaches it.
+    try {
+      await prefs.setTarget(_target);
+      await container.read(backupServiceProvider).onRestored(_target, c.backupId);
+    } on Object {
+      // Backups would then start a copy in the saved target; the restored
+      // one stays reachable from the restore flow.
+    }
     if (replaceLockedAccount) {
       try {
         // Recorded first: a kill between the two still leaves the restored

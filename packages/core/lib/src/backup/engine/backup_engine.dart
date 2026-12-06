@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File;
+import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
 
@@ -44,9 +45,12 @@ sealed class BackupRunResult {
 }
 
 class BackupCompleted extends BackupRunResult {
-  const BackupCompleted(this.at, this.totalBytes, this.filesUploaded);
+  const BackupCompleted(this.at, this.totalBytes, this.filesUploaded, {this.backupId});
 
   final DateTime at;
+
+  /// The backup written (null only from test doubles).
+  final String? backupId;
 
   /// DB snapshot bytes plus the plaintext bytes of every distinct file object.
   final int totalBytes;
@@ -258,6 +262,31 @@ class BackupEngine {
         await _local.deleteToken(pendingTakeoverStorageKey);
       });
 
+  /// The id of this phone's backup; null when it has none yet.
+  Future<String?> backupId() async => (await _keyVault.read())?.backupId;
+
+  /// Deletes backup [backupId] from this store: a copy this phone wrote or
+  /// kept, other than the one it backs up to now. A copy another install has
+  /// since taken over (its manifest names that install) is left to it. When
+  /// [forgetKey], that backup's synced key entry goes too (never pass it for
+  /// a backup still in use, e.g. this phone's own id kept in another store).
+  Future<void> deleteCopy(String backupId, {required bool forgetKey}) => _exclusiveLocked(() async {
+        final bytes = await _store.get(BackupPaths.manifest(backupId));
+        if (bytes != null && _ownedElsewhere(bytes)) return;
+        await _ensureHeld();
+        await _store.deletePrefix(BackupPaths.root(backupId));
+        if (forgetKey) await _keyVault.deleteFor(backupId);
+      });
+
+  bool _ownedElsewhere(Uint8List manifest) {
+    try {
+      return ManifestCodec.readHeader(manifest).deviceInstallId != _device.installId;
+    } on Object {
+      // Unreadable: it is still the copy this phone recorded as its own.
+      return false;
+    }
+  }
+
   /// Deletes this backup's objects and legacy objects from this store only.
   /// The key material is kept, so the same backup can carry on in another
   /// store (e.g. after switching target, the old target's copy goes).
@@ -386,6 +415,7 @@ class BackupEngine {
       at,
       dbBytes + distinct.values.fold<int>(0, (a, b) => a + b),
       distinct.keys.where((o) => !alreadyUploaded.contains(o)).length,
+      backupId: id,
     );
   }
 

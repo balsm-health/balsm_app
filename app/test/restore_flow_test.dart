@@ -186,7 +186,10 @@ void main() {
   late PatientAppState state;
   late List<BackupTarget> targets;
   late int dbBuilds;
+  late _Service backupService;
   RestoreExit? exit;
+
+  setUpAll(() => registerFallbackValue(BackupTarget.drive));
 
   setUp(() {
     engine = _Engine();
@@ -196,11 +199,14 @@ void main() {
     data = _Data();
     targets = [];
     dbBuilds = 0;
+    backupService = _Service();
+    when(() => backupService.onRestored(any(), any())).thenAnswer((_) async {});
     exit = null;
     state = PatientAppState()..attachFlags(flagsWith({AppFlags.cloudBackup: true}));
   });
 
-  List<Override> overrides({UserId? current, OfflineAccountService? offlineService}) => [
+  List<Override> overrides({UserId? current, OfflineAccountService? offlineService, BackupService? backup}) => [
+        backupServiceProvider.overrideWithValue(backup ?? backupService),
         restoreEngineProvider.overrideWithValue(engine),
         restoreEngineForProvider.overrideWithValue((t) {
           targets.add(t);
@@ -310,6 +316,9 @@ void main() {
 
       expect(targets, [BackupTarget.icloud, BackupTarget.drive]);
       expect(engine.restored, ['d1']);
+      // Backups carry on in Google Drive, and the restored copy is tracked.
+      expect(state.backup.target, BackupTarget.drive);
+      verify(() => backupService.onRestored(BackupTarget.drive, 'd1')).called(1);
     });
   });
 
@@ -573,7 +582,6 @@ void main() {
           retry: noProviderRetry,
           overrides: [
             ...overrides(current: const UserId.value('srv-1')),
-            backupServiceProvider.overrideWithValue(_Service()),
           ],
           child: AppScope(state: state, child: MaterialApp.router(routerConfig: router)),
         ),
@@ -999,8 +1007,7 @@ void main() {
         ProviderScope(
           retry: noProviderRetry,
           overrides: [
-            ...overrides(current: const UserId.value('dev-1')),
-            backupServiceProvider.overrideWithValue(service),
+            ...overrides(current: const UserId.value('dev-1'), backup: service),
             deviceAccountRemoverProvider.overrideWithValue(remover),
             keptBackupIdProvider.overrideWithValue(() async => kept),
           ],
@@ -1128,7 +1135,6 @@ void main() {
             disclosureDaoProvider.overrideWithValue(dao),
             deviceAccountRemoverProvider.overrideWithValue(remover),
             keptBackupIdProvider.overrideWithValue(() async => 'b1'),
-            backupServiceProvider.overrideWithValue(_Service()),
           ],
           child: AppScope(
             state: state,
