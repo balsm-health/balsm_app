@@ -350,7 +350,15 @@ void main() {
       expect(find.textContaining('Galaxy A17'), findsOneWidget);
       expect(engine.restored, isEmpty);
 
+      // The newest is picked first; picking a card only marks it, Restore
+      // brings it back.
+      expect(tester.getSemantics(find.bySemanticsIdentifier('restore.candidate.0')), isSemantics(isChecked: true));
       await tester.tap(find.textContaining('Galaxy A17'));
+      await frames(tester);
+      expect(engine.restored, isEmpty);
+      expect(tester.getSemantics(find.bySemanticsIdentifier('restore.candidate.1')), isSemantics(isChecked: true));
+
+      await tester.tap(find.bySemanticsIdentifier('restore.restoreChosen'));
       await frames(tester);
 
       expect(engine.restored, ['old']);
@@ -389,10 +397,20 @@ void main() {
     testWidgets('the list lays out in Arabic: every line wraps, none is cut off', (tester) async {
       state.setLang(LanguageCode.ar);
       engine.candidates = [
-        _candidate('new',
-            model: 'samsung SM-A175F', at: DateTime(2026, 12, 2, 21, 5), sizeBytes: 3 << 20, locked: true),
-        _candidate('old',
-            model: 'samsung SM-A175F', at: DateTime(2026, 12, 2, 9, 14), sizeBytes: 1 << 20, locked: true),
+        _candidate(
+          'new',
+          model: 'samsung SM-A175F',
+          at: DateTime(2026, 12, 2, 21, 5),
+          sizeBytes: 3 << 20,
+          locked: true,
+        ),
+        _candidate(
+          'old',
+          model: 'samsung SM-A175F',
+          at: DateTime(2026, 12, 2, 9, 14),
+          sizeBytes: 1 << 20,
+          locked: true,
+        ),
       ];
 
       await openFlow(tester);

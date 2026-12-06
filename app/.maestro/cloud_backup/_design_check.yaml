@@ -195,6 +195,9 @@ env:
       - takeScreenshot: ${L}-restore-choose-backup
       - tapOn:
           id: "restore.candidate.0"
+      # The newest is already picked; Restore brings it back.
+      - tapOn:
+          id: "restore.restoreChosen"
 - extendedWaitUntil:
     visible:
       id: "restore.password"

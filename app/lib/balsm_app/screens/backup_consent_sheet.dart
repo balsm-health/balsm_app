@@ -9,7 +9,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../kit.dart';
 import '../prefs.dart';
 import '../storage_target.dart';
 import '../widgets/backup_step.dart';
@@ -413,7 +412,20 @@ class _CloudOption extends StatelessWidget {
                               style: Typo.body(ar: s.rtl)
                                   .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                             ),
-                            if (soon) Pill(st.store_coming_soon, dot: false, small: true, ar: s.rtl),
+                            // A plain `.b-badge`: no fill, 12 px / 600.
+                            if (soon)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                child: Text(
+                                  st.store_coming_soon,
+                                  style: Typo.bodyFace(s.rtl).copyWith(
+                                    fontSize: FontSizes.meta,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.4,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                         const SizedBox(height: 2),

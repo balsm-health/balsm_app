@@ -45,6 +45,9 @@ env:
     commands:
       - tapOn:
           id: "restore.candidate.0"
+      # The newest is already picked; Restore brings it back.
+      - tapOn:
+          id: "restore.restoreChosen"
 - extendedWaitUntil:
     visible: "Enter your backup password|Lock Balsm on this phone|Replace the data on this phone\\?"
     timeout: 60000

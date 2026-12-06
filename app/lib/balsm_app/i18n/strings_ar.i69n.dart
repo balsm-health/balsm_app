@@ -3671,6 +3671,7 @@ class StorageStrings_ar extends StorageStrings {
   String usage_kb(String n) => "$n ك.ب";
   String usage_mb(String n) => "$n م.ب";
   String usage_gb(String n) => "$n ج.ب";
+  String usage_tb(String n) => "$n ت.ب";
   String get store_whole_journal =>
       "ينسخ النسخ الاحتياطي سجلك كله كملف مشفّر واحد، فتكون السحابة مُفعّلة أو متوقفة لكل شيء، لا لكل فئة.";
   String get store_not_synced => "لم تتم المزامنة بعد";
@@ -3827,6 +3828,8 @@ class StorageStrings_ar extends StorageStrings {
         return usage_mb;
       case 'usage_gb':
         return usage_gb;
+      case 'usage_tb':
+        return usage_tb;
       case 'store_whole_journal':
         return store_whole_journal;
       case 'store_not_synced':
@@ -4030,6 +4033,7 @@ class RestoreStrings_ar extends RestoreStrings {
       "على أندرويد تُحفظ النسخة في Google Drive. احتفظ بكلمة مرور النسخة: ستحتاجها للاستعادة إذا أعدت تثبيت بلسم على هذا الهاتف. لا يتخطاها إلا هاتف جديد أُعدّ من نسخة Google الاحتياطية.";
   String get offer_title => "أهلاً بعودتك";
   String get offer_fresh => "البدء من جديد بدونها";
+  String get offer_restore => "استرجاع";
   String get offer_note =>
       "إن بدأت من جديد، تبقى النسخة في حسابك ويمكنك استرجاعها لاحقاً من الملف الشخصي › التخزين والمزامنة.";
   String get card_title => "نسختك الاحتياطية";
@@ -4233,6 +4237,8 @@ class RestoreStrings_ar extends RestoreStrings {
         return offer_title;
       case 'offer_fresh':
         return offer_fresh;
+      case 'offer_restore':
+        return offer_restore;
       case 'offer_note':
         return offer_note;
       case 'card_title':

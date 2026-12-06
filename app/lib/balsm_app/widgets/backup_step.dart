@@ -151,6 +151,7 @@ class BackupFoundCard extends StatelessWidget {
     this.onTap,
     this.id,
     this.thisDevice = false,
+    this.selected = false,
   });
 
   final PatientAppState s;
@@ -159,8 +160,12 @@ class BackupFoundCard extends StatelessWidget {
   /// The backup's header; null when only its existence is known.
   final ManifestHeader? header;
 
-  /// Makes the card a button (choosing among several backups).
+  /// Makes the card a radio (choosing among several backups).
   final VoidCallback? onTap;
+
+  /// The picked one of several: accent border and wash, the radio filled
+  /// (Where's cloud cards).
+  final bool selected;
 
   /// Semantics identifier when tappable.
   final String? id;
@@ -183,12 +188,13 @@ class BackupFoundCard extends StatelessWidget {
       if (thisDevice) r.card_this_phone,
       if (h?.wrappedKey != null) r.card_locked,
     ].join(' · ');
+    final accent = s.accent;
     final card = Container(
       padding: const EdgeInsetsDirectional.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: selected ? accent.bg : AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: selected ? Border.all(color: accent.main, width: 1.5) : Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -209,7 +215,22 @@ class BackupFoundCard extends StatelessWidget {
               ],
             ),
           ),
-          if (onTap != null) ...[const SizedBox(width: 8), Chevron(rtl: s.rtl)],
+          if (onTap != null) ...[
+            const SizedBox(width: 8),
+            ExcludeSemantics(
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.surface,
+                  border: selected
+                      ? Border.all(color: accent.main, width: 7)
+                      : Border.all(color: AppColors.textTertiary, width: 1.5),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -219,6 +240,8 @@ class BackupFoundCard extends StatelessWidget {
       identifier: id,
       container: true,
       button: true,
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
       child: Material(
         color: Colors.transparent,
         child: InkWell(onTap: tap, borderRadius: BorderRadius.circular(AppRadii.lg), child: card),

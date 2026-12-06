@@ -92,7 +92,7 @@ exposes them to Maestro as `id:`), not by position:
 - Password sheet: `backup.password`, `backup.passwordConfirm`,
   `backup.passwordSaved` (the "I've saved my password" tick that Save waits
   for), `backup.passwordSave`.
-- Restore: `restore.candidate.<n>` (newest first), `restore.password`,
+- Restore: `restore.candidate.<n>` (newest first, picked like a radio), `restore.restoreChosen`, `restore.password`,
   `restore.unlock`, `restore.keep`, `restore.lockPassword`,
   `restore.lockConfirm`, `restore.lock`, `restore.done`.
 - Removal guard: `backup.guardBackUpFirst`, `backup.guardRemove` (Profile);
@@ -100,7 +100,7 @@ exposes them to Maestro as `id:`), not by position:
 
 Restore list cards read "<cloud> · <date, time> · <size>" and "From <model> ·
 This phone · Password-locked", newest first; the flows take
-`restore.candidate.0` (the newest).
+`restore.candidate.0` (the newest, already picked) and tap `restore.restoreChosen`. Replace asks in a sheet: `restore.replaceConfirm` / `restore.replaceCancel`.
 
 Position fallback: the Meds header ("Medications / Your daily regimen / Add")
 is one merged Semantics node, so `_add_fake_med.yaml` taps the + button by

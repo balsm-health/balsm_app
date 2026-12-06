@@ -3,7 +3,15 @@ import 'dart:convert';
 import 'dart:io' show SocketException;
 
 import 'package:account/account.dart'
-    show BackupNote, BackupSheetFrame, accountMessagesOf, accountStrings, backupDigits, formatBackupBytes;
+    show
+        BackupCloudIcon,
+        BackupIconLine,
+        BackupNote,
+        BackupSheetFrame,
+        accountMessagesOf,
+        accountStrings,
+        backupDigits,
+        formatBackupBytes;
 import 'package:auth/auth.dart' show OfflineAccountService, UserSignedOut, offlineAccountServiceProvider;
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -870,24 +878,38 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
     if (mounted) Navigator.of(context).pop(result);
   }
 
+  /// "Replace the data on this phone?", in the backup sheets' language (the
+  /// Disconnect sheet's frame: the cloud's mark by the title, a line, a red
+  /// button and Cancel). Only Replace answers yes; closing it any other way
+  /// restores nothing.
   Future<bool> _confirmReplace() async {
     if (!mounted) return false;
-    final r = AppScope.of(context).strings.restore;
-    final ok = await showDialog<bool>(
-      context: context,
-      routeSettings: const RouteSettings(name: 'backup/restore_replace'),
-      builder: (ctx) => AlertDialog(
-        title: Text(r.replace_title),
-        content: Text(r.replace_body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(AppScope.of(ctx).strings.common.cancel),
+    final s = AppScope.of(context);
+    final r = s.strings.restore;
+    final ok = await showAppSheet<bool>(
+      context,
+      name: 'backup/restore_replace',
+      textDirection: s.dir,
+      builder: (ctx) => BackupSheetFrame(
+        title: r.replace_title,
+        closeLabel: s.strings.common.a11y_close,
+        icon: BackupCloudIcon(target: _c._target, size: 32),
+        children: [
+          BackupIconLine(icon: LucideIcons.smartphone, text: r.replace_body),
+          const SizedBox(height: 6),
+          BackupStepButton(
+            s: s,
+            id: 'restore.replaceConfirm',
+            label: r.replace_confirm,
+            variant: BtnVariant.danger,
+            onTap: () => Navigator.pop(ctx, true),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: Text(r.replace_confirm),
+          BackupStepButton(
+            s: s,
+            id: 'restore.replaceCancel',
+            label: s.strings.common.cancel,
+            variant: BtnVariant.ghost,
+            onTap: () => Navigator.pop(ctx, false),
           ),
         ],
       ),
@@ -1020,29 +1042,13 @@ class _ViewPage extends StatelessWidget {
             button('restore.startFresh', r.start_fresh, onFresh, variant: BtnVariant.ghost),
           ],
         ),
-      _Choose(:final candidates) => BackupStep(
+      _Choose(:final candidates) => _ChoosePage(
           s: s,
+          target: target,
+          candidates: candidates,
           onBack: back,
-          foot: [button('restore.startFresh', r.offer_fresh, onFresh, variant: BtnVariant.ghost)],
-          children: [
-            const BackupHero(icon: LucideIcons.sparkles, tone: BackupHeroTone.mint),
-            BackupStepHeading(s: s, title: r.offer_title, body: r.choose),
-            ...candidates.indexed.map(
-              (e) => Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 10),
-                child: BackupFoundCard(
-                  s: s,
-                  target: target,
-                  header: e.$2.header,
-                  thisDevice: e.$2.thisDevice,
-                  id: 'restore.candidate.${e.$1}',
-                  onTap: () => unawaited(c.choose(e.$2)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            BackupNote(body: r.offer_note),
-          ],
+          onRestore: (picked) => unawaited(c.choose(picked)),
+          onFresh: onFresh,
         ),
       _Password(:final wrong, :final tries) => _UnlockPage(
           s: s,
@@ -1157,7 +1163,7 @@ class _ViewPage extends StatelessWidget {
           s: s,
           foot: [button('restore.done', s.strings.common.continue_, c.done)],
           children: [
-            const BackupHero(icon: LucideIcons.circleCheck, tone: BackupHeroTone.mint),
+            const _SuccessMark(),
             BackupStepHeading(s: s, title: r.done_title, body: at == null ? null : r.done_body(backupWhen(s, at))),
           ],
         ),
@@ -1214,13 +1220,14 @@ class _ViewPage extends StatelessWidget {
             const BackupHero(icon: LucideIcons.smartphone),
             BackupStepHeading(s: s, title: r.lock_title, body: r.lock_body),
             _Field(
+              s: s,
               id: 'restore.lockEmail',
               label: r.email_label,
               controller: email,
               keyboard: TextInputType.emailAddress,
             ),
-            _Field(id: 'restore.lockPassword', label: r.pw_new, controller: lockPassword, obscure: true),
-            _Field(id: 'restore.lockConfirm', label: r.pw_confirm, controller: lockConfirm, obscure: true),
+            _Field(s: s, id: 'restore.lockPassword', label: r.pw_new, controller: lockPassword, obscure: true),
+            _Field(s: s, id: 'restore.lockConfirm', label: r.pw_confirm, controller: lockConfirm, obscure: true),
             if (error != null)
               _ErrorLine(
                 s: s,
@@ -1351,23 +1358,269 @@ class _UnlockPage extends StatelessWidget {
         BackupStepHeading(s: s, title: r.pw_title, body: r.pw_body),
         BackupFoundCard(s: s, target: target, header: header),
         const SizedBox(height: 16),
-        _Field(id: 'restore.password', label: r.pw_label, controller: password, obscure: true),
+        _Field(
+          s: s,
+          id: 'restore.password',
+          label: r.pw_label,
+          hint: s.strings.auth.pw_ph,
+          controller: password,
+          obscure: true,
+        ),
         if (wrong) _ErrorLine(s: s, text: r.pw_wrong),
         if (hint) ...[
           const SizedBox(height: 6),
           BackupNote(icon: LucideIcons.lightbulb, body: r.pw_hint),
         ],
+        // `b-btn-ghost` with no inline padding, in the accent's 600: plain
+        // text, not an underlined link.
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: Semantics(
             identifier: 'restore.forgot',
             container: true,
-            child: PButton(r.forgot, variant: BtnVariant.link, accent: s.accent, ar: s.rtl, onTap: onForgot),
+            button: true,
+            child: InkWell(
+              onTap: onForgot,
+              borderRadius: BorderRadius.circular(AppRadii.sm),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: 1,
+                  child: Text(
+                    r.forgot,
+                    style: Typo.bodyFace(s.rtl)
+                        .copyWith(fontSize: FontSizes.body, fontWeight: FontWeight.w600, color: s.accent.d),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ],
     );
   }
+}
+
+/// `BkRestoreOffer` for more than one backup. The design offers a single
+/// backup card and Restore; with several, each card is picked like a radio
+/// (the newest first, already picked), and Restore brings back the one picked.
+class _ChoosePage extends StatefulWidget {
+  const _ChoosePage({
+    required this.s,
+    required this.target,
+    required this.candidates,
+    required this.onBack,
+    required this.onRestore,
+    required this.onFresh,
+  });
+
+  final PatientAppState s;
+  final BackupTarget target;
+  final List<BackupCandidate> candidates;
+  final VoidCallback onBack;
+  final ValueChanged<BackupCandidate> onRestore;
+  final VoidCallback onFresh;
+
+  @override
+  State<_ChoosePage> createState() => _ChoosePageState();
+}
+
+class _ChoosePageState extends State<_ChoosePage> {
+  // Not setState: view state lives in listenables (CODING_STANDARDS §7).
+  final _picked = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _picked.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final r = s.strings.restore;
+    return ValueListenableBuilder<int>(
+      valueListenable: _picked,
+      builder: (context, picked, _) => BackupStep(
+        s: s,
+        onBack: widget.onBack,
+        foot: [
+          BackupStepButton(
+            s: s,
+            id: 'restore.restoreChosen',
+            label: r.offer_restore,
+            icon: LucideIcons.cloudDownload,
+            onTap: () => widget.onRestore(widget.candidates[picked]),
+          ),
+          BackupStepButton(
+            s: s,
+            id: 'restore.startFresh',
+            label: r.offer_fresh,
+            variant: BtnVariant.ghost,
+            onTap: widget.onFresh,
+          ),
+        ],
+        children: [
+          const BackupHero(icon: LucideIcons.sparkles, tone: BackupHeroTone.mint),
+          BackupStepHeading(s: s, title: r.offer_title, body: r.choose),
+          Semantics(
+            label: r.choose,
+            container: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: widget.candidates.indexed
+                  .map(
+                    (e) => BackupFoundCard(
+                      s: s,
+                      target: widget.target,
+                      header: e.$2.header,
+                      thisDevice: e.$2.thisDevice,
+                      id: 'restore.candidate.${e.$1}',
+                      selected: e.$1 == picked,
+                      onTap: () => _picked.value = e.$1,
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          const SizedBox(height: 14),
+          BackupNote(body: r.offer_note),
+        ],
+      ),
+    );
+  }
+}
+
+/// The success mark's whole run, in ms: the design's own keyframes (`smIn
+/// .42s`, `smDraw .38s` after .2s, `smRing .9s` after .25s) end at 1.15 s.
+/// Used by this one mark only, so it is not a `Motion` token.
+const _kSuccessMarkMs = 1150;
+
+/// `.success-mark`: a 64 px mint circle whose check draws itself in, with a
+/// ring that pulses out once. Still (the check drawn) when the system asks
+/// for less motion.
+class _SuccessMark extends StatefulWidget {
+  const _SuccessMark();
+
+  @override
+  State<_SuccessMark> createState() => _SuccessMarkState();
+}
+
+class _SuccessMarkState extends State<_SuccessMark> with SingleTickerProviderStateMixin {
+  late final _t = AnimationController(vsync: this, duration: const Duration(milliseconds: _kSuccessMarkMs));
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _t.value = 1;
+    } else {
+      _t.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  /// [start]..[end] in ms of the whole run, eased out.
+  Animation<double> _phase(int start, int end) => CurvedAnimation(
+        parent: _t,
+        curve: Interval(start / _kSuccessMarkMs, end / _kSuccessMarkMs, curve: Motion.easeOut),
+      );
+
+  late final Animation<double> _in = _phase(0, 420);
+  late final Animation<double> _draw = _phase(200, 580);
+  late final Animation<double> _ring = _phase(250, _kSuccessMarkMs);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 0, 18),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ExcludeSemantics(
+            child: AnimatedBuilder(
+              animation: _t,
+              builder: (context, _) => SizedBox.square(
+                dimension: 64,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    // The ring grows out from the circle and fades.
+                    if (_ring.value > 0 && _ring.value < 1)
+                      Positioned.fill(
+                        child: Transform.scale(
+                          scale: 1 + 0.5 * _ring.value,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.hueMint.withValues(alpha: 0.6 * (1 - _ring.value)),
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned.fill(
+                      child: Transform.scale(
+                        scale: 0.6 + 0.4 * _in.value,
+                        child: Opacity(
+                          opacity: _in.value.clamp(0.0, 1.0),
+                          child: DecoratedBox(
+                            decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.hueMint50),
+                            child: Center(
+                              child: CustomPaint(
+                                size: const Size.square(30),
+                                painter: _CheckPainter(progress: _draw.value, color: AppColors.hueMint600),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// The check `M5 12.5l4.5 4.5L19 7.5` on a 24-unit box, stroke 2.6, drawn up
+/// to [progress] of its length.
+class _CheckPainter extends CustomPainter {
+  const _CheckPainter({required this.progress, required this.color});
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 24;
+    final path = Path()
+      ..moveTo(5 * k, 12.5 * k)
+      ..lineTo(9.5 * k, 17 * k)
+      ..lineTo(19 * k, 7.5 * k);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6 * k
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final metric = path.computeMetrics().first;
+    canvas.drawPath(metric.extractPath(0, metric.length * progress.clamp(0.0, 1.0)), paint);
+  }
+
+  @override
+  bool shouldRepaint(_CheckPainter old) => old.progress != progress || old.color != color;
 }
 
 /// `BkRestoreProgress`: what is coming back, as the restore reports it (the
@@ -1498,30 +1751,90 @@ class _ErrorLine extends StatelessWidget {
       );
 }
 
-class _Field extends StatelessWidget {
-  const _Field({required this.id, required this.label, required this.controller, this.obscure = false, this.keyboard});
+/// `.field`: the label above a boxed input (`.b-input`); a password field
+/// has the show/hide eye at its end (`PwInput`).
+class _Field extends StatefulWidget {
+  const _Field({
+    required this.s,
+    required this.id,
+    required this.label,
+    required this.controller,
+    this.hint = '',
+    this.obscure = false,
+    this.keyboard,
+  });
+  final PatientAppState s;
   final String id;
   final String label;
+  final String hint;
   final TextEditingController controller;
   final bool obscure;
   final TextInputType? keyboard;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.only(bottom: 12),
-        child: Semantics(
-          identifier: id,
-          container: true,
-          child: TextField(
-            controller: controller,
-            obscureText: obscure,
-            keyboardType: keyboard,
-            autocorrect: false,
-            enableSuggestions: !obscure,
-            decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+  State<_Field> createState() => _FieldState();
+}
+
+class _FieldState extends State<_Field> {
+  // Not setState: view state lives in listenables (CODING_STANDARDS §7).
+  final _shown = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          ExcludeSemantics(
+            child: Text(
+              widget.label,
+              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            ),
           ),
-        ),
-      );
+          ValueListenableBuilder<bool>(
+            valueListenable: _shown,
+            builder: (context, shown, _) => Semantics(
+              identifier: widget.id,
+              container: true,
+              label: widget.label,
+              child: AuthInput(
+                controller: widget.controller,
+                hint: widget.hint,
+                accent: s.accent,
+                keyboard: widget.keyboard,
+                obscure: widget.obscure && !shown,
+                forceLtr: widget.obscure || widget.keyboard == TextInputType.emailAddress,
+                suffixIcon: widget.obscure
+                    ? Semantics(
+                        button: true,
+                        label: shown ? s.strings.common.a11y_hide_pw : s.strings.common.a11y_show_pw,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _shown.value = !shown,
+                          child: Icon(
+                            shown ? LucideIcons.eyeOff : LucideIcons.eye,
+                            size: 17,
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// `BkResumeCard`: a restore cut short (its data is partly in place, or its

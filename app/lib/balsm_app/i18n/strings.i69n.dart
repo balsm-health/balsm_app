@@ -3588,6 +3588,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String usage_kb(String n) => "$n KB";
   String usage_mb(String n) => "$n MB";
   String usage_gb(String n) => "$n GB";
+  String usage_tb(String n) => "$n TB";
   String get store_whole_journal =>
       "Backup copies your whole journal as one encrypted file, so a cloud is on or off for everything, not per category.";
   String get store_not_synced => "Not synced yet";
@@ -3744,6 +3745,8 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return usage_mb;
       case 'usage_gb':
         return usage_gb;
+      case 'usage_tb':
+        return usage_tb;
       case 'store_whole_journal':
         return store_whole_journal;
       case 'store_not_synced':
@@ -3949,6 +3952,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "On Android, backups go to Google Drive. Keep your backup password: you need it to restore after you reinstall Balsm on this phone. Only a new phone set up from your Google backup can skip it.";
   String get offer_title => "Welcome back";
   String get offer_fresh => "Start fresh without it";
+  String get offer_restore => "Restore";
   String get offer_note =>
       "If you start fresh, the backup stays in your account and you can restore it later from Profile › Storage & sync.";
   String get card_title => "Your backup";
@@ -4153,6 +4157,8 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return offer_title;
       case 'offer_fresh':
         return offer_fresh;
+      case 'offer_restore':
+        return offer_restore;
       case 'offer_note':
         return offer_note;
       case 'card_title':
