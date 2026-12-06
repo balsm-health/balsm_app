@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -65,14 +66,20 @@ void main() {
   const u1 = UserId.value('u1');
   const u2 = UserId.value('u2');
 
-  BackupEngine engine({String installId = 'install-a', DateTime? at}) => BackupEngine(
+  BackupEngine engine({
+    String installId = 'install-a',
+    DateTime? at,
+    _MemKeychain? localStore,
+    BackupKeyVault? kv,
+  }) =>
+      BackupEngine(
         store: store,
-        keyVault: keyVault,
+        keyVault: kv ?? keyVault,
         db: db,
         vault: vault,
         accounts: accounts,
         device: DeviceIdentity(installId: installId, model: 'Pixel 9', platform: 'android', appVersion: '1.2.3'),
-        local: local,
+        local: localStore ?? local,
         freeBytes: () async => free,
         schemaVersion: 7,
         onProgress: (d, t) => progress.add((d, t)),
@@ -84,6 +91,22 @@ void main() {
   Future<BackupManifest> manifest() async =>
       ManifestCodec.decode(store.objects[BackupPaths.manifest(await backupId())]!, await (await keys()).manifestKey());
   Set<String> under(String prefix) => store.objects.keys.where((k) => k.startsWith(prefix)).toSet();
+
+  /// Every object the current manifest references exists in the store.
+  Future<void> expectReferencedObjectsExist() async {
+    final id = await backupId();
+    final m = await manifest();
+    final needed = {
+      ...m.generations.map((g) => BackupPaths.db(id, g.generation)),
+      ...m.generations.expand((g) => g.files.values).map((f) => BackupPaths.file(id, f.objectName)),
+    };
+    expect(needed.where((p) => !store.objects.containsKey(p)), isEmpty);
+  }
+
+  WrappedKey localWrapped(_MemKeychain k) {
+    final json = jsonDecode(k.data['balsm.backup.wrapped_key']!) as Map<String, dynamic>;
+    return WrappedKey.fromJson(json['wrappedKey'] as Map<String, dynamic>);
+  }
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('backup_engine_root');
@@ -140,11 +163,13 @@ void main() {
     expect(second.filesUploaded, 0);
     expect((await manifest()).generations.map((g) => g.generation), [2, 1]);
     expect(under('backup/$id/db/'), {BackupPaths.db(id, 1), BackupPaths.db(id, 2)});
+    await expectReferencedObjectsExist();
 
     await e.run(passwordRequired: false);
     expect((await manifest()).generations.map((g) => g.generation), [3, 2]);
     expect(under('backup/$id/db/'), {BackupPaths.db(id, 2), BackupPaths.db(id, 3)});
     expect(under('backup/$id/files/'), hasLength(3));
+    await expectReferencedObjectsExist();
   });
 
   test('killed mid-backup: throws, manifest untouched, old manifest refs all exist', () async {
@@ -226,6 +251,7 @@ void main() {
     expect(m.generations.first.files.keys, unorderedEquals(['u1/a.pdf', 'u1/b.pdf']));
     expect(u2Objects.map((o) => BackupPaths.file(id, o)).any(store.objects.containsKey), isFalse);
     expect(under('backup/$id/db/'), {BackupPaths.db(id, 3)});
+    await expectReferencedObjectsExist();
   });
 
   test('purge excludes the account even when the reader still lists it', () async {
@@ -293,6 +319,47 @@ void main() {
     await e.run(passwordRequired: false);
     final id = await backupId();
     expect(ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey, isNull);
+  });
+
+  test("takeover adopts the owner's current key instead of a stale local one", () async {
+    // B owned the backup with P1, then A took over and changed it to P2.
+    final localB = _MemKeychain();
+    final kvB = BackupKeyVault(local: localB);
+    final b = engine(installId: 'install-b', localStore: localB, kv: kvB);
+    await b.setPassword('password-p1');
+    await b.run(passwordRequired: true);
+    await keyVault.write((await kvB.read())!);
+    final a = engine();
+    await a.run(passwordRequired: true, takeOver: true);
+    await a.setPassword('password-p2');
+
+    expect(await b.run(passwordRequired: true, takeOver: true), isA<BackupCompleted>());
+    final id = await backupId();
+    final master = (await keyVault.read())!.master;
+    final wk = ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey!;
+    expect(await unwrapMaster(wk, 'password-p2'), master);
+    expect(await unwrapMaster(localWrapped(localB), 'password-p2'), master, reason: 'adopted locally');
+  });
+
+  test('a local key bound to another backup is ignored and deleted', () async {
+    final e = engine();
+    await e.setPassword('pw12345678');
+    await keyVault.write(VaultedKey('other-backup', BackupKeys.generate().master));
+
+    expect(await e.run(passwordRequired: true), isA<BackupNeedsPassword>());
+    expect(local.data.containsKey('balsm.backup.wrapped_key'), isFalse);
+    await e.run(passwordRequired: false);
+    expect(ManifestCodec.readHeader(store.objects[BackupPaths.manifest('other-backup')]!).wrappedKey, isNull);
+  });
+
+  test('setPassword on a backup owned by another install throws and changes nothing', () async {
+    await engine(installId: 'install-b').run(passwordRequired: false);
+    final id = await backupId();
+    final before = Uint8List.fromList(store.objects[BackupPaths.manifest(id)]!);
+
+    await expectLater(engine().setPassword('pw12345678'), throwsStateError);
+    expect(store.objects[BackupPaths.manifest(id)], before);
+    expect(local.data.containsKey('balsm.backup.wrapped_key'), isFalse);
   });
 
   test('password required with no wrapped key anywhere → BackupNeedsPassword, nothing uploaded', () async {

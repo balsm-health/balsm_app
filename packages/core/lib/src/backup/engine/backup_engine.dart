@@ -87,11 +87,14 @@ class BackupInsufficientSpace extends BackupRunResult {
 /// `schemaVersion` is the app's DB schema version (drift `schemaVersion`),
 /// recorded per generation so restore can refuse newer backups.
 ///
-/// The local wrapped key (`balsm.backup.wrapped_key`) is the source of truth:
+/// The local wrapped key (`balsm.backup.wrapped_key`, JSON
+/// `{backupId, wrappedKey}`) is the source of truth for the owning device:
 /// every run writes it into the header, so a [setPassword] whose manifest
-/// rewrite failed is repaired by the next run. The header's key is carried
-/// only when no local key exists (e.g. a backup written before it was kept
-/// locally). Never logs keys, file names or data.
+/// rewrite failed is repaired by the next run. A local key bound to another
+/// backupId is ignored and deleted. A takeover run (the manifest names another
+/// install) adopts the header's key instead, so the previous owner's latest
+/// password survives. The header's key is also carried when no local key
+/// exists. Never logs keys, file names or data.
 class BackupEngine {
   BackupEngine({
     required BackupStore store,
@@ -149,17 +152,18 @@ class BackupEngine {
 
   /// Wraps the master key with [password] (null removes the wrapped key),
   /// stores it locally and, when a manifest exists, re-encodes it with the
-  /// new header. DB and file objects are not touched.
+  /// new header. DB and file objects are not touched. Throws [StateError]
+  /// when the manifest belongs to another install: only the owner may change
+  /// the password.
   Future<void> setPassword(String? password) => _exclusive(() async {
         final vaulted = await _ensureKey();
-        final wrapped = password == null ? null : await wrapMaster(vaulted.master, password);
-        if (wrapped == null) {
-          await _local.deleteToken(wrappedKeyStorageKey);
-        } else {
-          await _local.writeToken(wrappedKeyStorageKey, jsonEncode(wrapped.toJson()));
-        }
         final path = BackupPaths.manifest(vaulted.backupId);
         final bytes = await _store.get(path);
+        if (bytes != null && ManifestCodec.readHeader(bytes).deviceInstallId != _device.installId) {
+          throw StateError('backup is owned by another device');
+        }
+        final wrapped = password == null ? null : await wrapMaster(vaulted.master, password);
+        await _writeLocalWrappedKey(vaulted.backupId, wrapped);
         if (bytes == null) return;
         final manifestKey = await BackupKeys(vaulted.master).manifestKey();
         final current = await ManifestCodec.decode(bytes, manifestKey);
@@ -220,7 +224,9 @@ class BackupEngine {
       return BackupOwnedElsewhere(previousHeader.deviceModel, previousHeader.createdAt);
     }
 
-    final wrappedKey = await _localWrappedKey() ?? previousHeader?.wrappedKey;
+    final takingOver = previousHeader != null && previousHeader.deviceInstallId != _device.installId;
+    final wrappedKey =
+        takingOver ? previousHeader.wrappedKey : await _localWrappedKey(id) ?? previousHeader?.wrappedKey;
     if (passwordRequired && wrappedKey == null) return const BackupNeedsPassword();
 
     final sourceBytes = await _db.sourceBytes();
@@ -228,6 +234,8 @@ class BackupEngine {
 
     final manifestKey = await keys.manifestKey();
     final previous = previousBytes == null ? null : await ManifestCodec.decode(previousBytes, manifestKey);
+    // The header is authenticated now; adopt the previous owner's key.
+    if (takingOver) await _writeLocalWrappedKey(id, wrappedKey);
 
     // 1. Files.
     final filesPrefix = BackupPaths.file(id, '');
@@ -315,10 +323,24 @@ class BackupEngine {
 
   Future<void> _deleteLegacy() async => Future.forEach(await _store.list(BackupPaths.legacyPrefix), _store.delete);
 
-  Future<WrappedKey?> _localWrappedKey() async {
-    final json = await _local.readToken(wrappedKeyStorageKey);
-    return json == null ? null : WrappedKey.fromJson(jsonDecode(json) as Map<String, dynamic>);
+  /// The local wrapped key if it is bound to [backupId]; a key for another
+  /// backup (or in an unreadable form) is deleted.
+  Future<WrappedKey?> _localWrappedKey(String backupId) async {
+    final raw = await _local.readToken(wrappedKeyStorageKey);
+    if (raw == null) return null;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      if (json['backupId'] == backupId) return WrappedKey.fromJson(json['wrappedKey'] as Map<String, dynamic>);
+    } on Object {
+      // Unreadable: treated like a key for another backup.
+    }
+    await _local.deleteToken(wrappedKeyStorageKey);
+    return null;
   }
+
+  Future<void> _writeLocalWrappedKey(String backupId, WrappedKey? key) => key == null
+      ? _local.deleteToken(wrappedKeyStorageKey)
+      : _local.writeToken(wrappedKeyStorageKey, jsonEncode({'backupId': backupId, 'wrappedKey': key.toJson()}));
 
   Future<VaultedKey> _ensureKey() async {
     final existing = await _keyVault.read();
