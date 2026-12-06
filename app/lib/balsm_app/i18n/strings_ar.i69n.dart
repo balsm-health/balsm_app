@@ -594,6 +594,12 @@ class CareStrings_ar extends CareStrings {
   String get type_lab => "مختبرات";
   String get type_scan => "مراكز أشعة";
   String get type_store => "أدوات طبية";
+  String map_a11y_cluster(int n) =>
+      "${_plural(n, one: 'مكان واحد هنا', two: 'مكانان هنا', few: '$n أماكن هنا', many: '$n مكانًا هنا', other: '$n مكان هنا')}";
+  String get map_a11y_zoom => "التكبير";
+  String map_a11y_pin(String type) => "علامة على الخريطة: $type";
+  String get map_a11y_canvas =>
+      "خريطة الرعاية القريبة. تعرض القائمة الأماكن نفسها بأسمائها.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -847,6 +853,14 @@ class CareStrings_ar extends CareStrings {
         return type_scan;
       case 'type_store':
         return type_store;
+      case 'map_a11y_cluster':
+        return map_a11y_cluster;
+      case 'map_a11y_zoom':
+        return map_a11y_zoom;
+      case 'map_a11y_pin':
+        return map_a11y_pin;
+      case 'map_a11y_canvas':
+        return map_a11y_canvas;
       default:
         return super[key];
     }
@@ -1506,6 +1520,7 @@ class CommonStrings_ar extends CommonStrings {
   String get offline_write => "لا يوجد اتصال. هذا يحتاج إلى إنترنت.";
   String get undo => "تراجع";
   String get offline_badge => "دون اتصال";
+  String a11y_remove(String what) => "إزالة $what";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1727,6 +1742,8 @@ class CommonStrings_ar extends CommonStrings {
         return undo;
       case 'offline_badge':
         return offline_badge;
+      case 'a11y_remove':
+        return a11y_remove;
       default:
         return super[key];
     }
@@ -1836,6 +1853,31 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String get eqr_valid_for => "مدة الصلاحية";
   String get eqr_signin_required => "يلزم تسجيل الدخول";
   String get eqr_no_data => "لا توجد بيانات صحية بعد";
+  String get a11y_qr => "رمز QR للطوارئ.";
+  String a11y_qr_expires(String t) =>
+      "رمز QR للطوارئ. تنتهي صلاحية الرمز بعد $t.";
+  String get a11y_qr_expired => "رمز QR للطوارئ. انتهت صلاحية الرمز.";
+  String get a11y_qr_hint => "انقر نقرًا مزدوجًا لقراءة التفاصيل بصوت عالٍ.";
+  String a11y_days(int n) =>
+      "${_plural(n, one: 'يوم واحد', two: 'يومين', few: '$n أيام', many: '$n يومًا', other: '$n يوم')}";
+  String a11y_hours(int n) =>
+      "${_plural(n, one: 'ساعة واحدة', two: 'ساعتين', few: '$n ساعات', many: '$n ساعة', other: '$n ساعة')}";
+  String a11y_minutes(int n) =>
+      "${_plural(n, one: 'دقيقة واحدة', two: 'دقيقتين', few: '$n دقائق', many: '$n دقيقة', other: '$n دقيقة')}";
+  String a11y_seconds(int n) =>
+      "${_plural(n, one: 'ثانية واحدة', two: 'ثانيتين', few: '$n ثوانٍ', many: '$n ثانية', other: '$n ثانية')}";
+  String a11y_blood(String type) => "فصيلة الدم $type.";
+  String get a11y_blood_unknown => "فصيلة الدم غير مسجّلة.";
+  String a11y_blood_pos(String group) => "$group موجب";
+  String a11y_blood_neg(String group) => "$group سالب";
+  String a11y_allergies(String list) => "الحساسية: $list.";
+  String get a11y_no_allergies => "لا توجد حساسية معروفة.";
+  String a11y_conditions(String list) => "الأمراض المزمنة: $list.";
+  String get a11y_no_conditions => "لا توجد أمراض مزمنة.";
+  String a11y_contact(String name, String phone) =>
+      "جهة اتصال الطوارئ: $name، $phone.";
+  String get a11y_no_contact => "لا توجد جهة اتصال للطوارئ.";
+  String a11y_number(String service, String number) => "$service، $number";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1971,6 +2013,44 @@ class EmergencyStrings_ar extends EmergencyStrings {
         return eqr_signin_required;
       case 'eqr_no_data':
         return eqr_no_data;
+      case 'a11y_qr':
+        return a11y_qr;
+      case 'a11y_qr_expires':
+        return a11y_qr_expires;
+      case 'a11y_qr_expired':
+        return a11y_qr_expired;
+      case 'a11y_qr_hint':
+        return a11y_qr_hint;
+      case 'a11y_days':
+        return a11y_days;
+      case 'a11y_hours':
+        return a11y_hours;
+      case 'a11y_minutes':
+        return a11y_minutes;
+      case 'a11y_seconds':
+        return a11y_seconds;
+      case 'a11y_blood':
+        return a11y_blood;
+      case 'a11y_blood_unknown':
+        return a11y_blood_unknown;
+      case 'a11y_blood_pos':
+        return a11y_blood_pos;
+      case 'a11y_blood_neg':
+        return a11y_blood_neg;
+      case 'a11y_allergies':
+        return a11y_allergies;
+      case 'a11y_no_allergies':
+        return a11y_no_allergies;
+      case 'a11y_conditions':
+        return a11y_conditions;
+      case 'a11y_no_conditions':
+        return a11y_no_conditions;
+      case 'a11y_contact':
+        return a11y_contact;
+      case 'a11y_no_contact':
+        return a11y_no_contact;
+      case 'a11y_number':
+        return a11y_number;
       default:
         return super[key];
     }
@@ -2729,6 +2809,7 @@ class WalkthroughStrings_ar extends WalkthroughStrings {
   String get wt_demo_pin3 => "معمل المدينة";
   String get wt_analytics_note =>
       "نجمع أيضًا بيانات استخدام مجهولة لتحسين بلسم — لا تشمل سجلاتك الصحية أبدًا. يمكنك إيقافها في أي وقت من الملف الشخصي ← الخصوصية والبيانات.";
+  String a11y_step(int n, int total) => "الخطوة $n من $total";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2790,6 +2871,8 @@ class WalkthroughStrings_ar extends WalkthroughStrings {
         return wt_demo_pin3;
       case 'wt_analytics_note':
         return wt_analytics_note;
+      case 'a11y_step':
+        return a11y_step;
       default:
         return super[key];
     }

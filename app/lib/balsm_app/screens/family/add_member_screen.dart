@@ -292,14 +292,11 @@ class _RelationChips extends ConsumerWidget {
     final selected = ref.watch(memberFormProvider(formKey).select((m) => _Rel.of(m.draft.relationship, m.draft.sex)));
     return Wrap(
       spacing: 8,
-      runSpacing: 8,
       children: _Rel.values
           .map(
-            (r) => BChip(
+            (r) => _ChoiceChip(
               r.label(s),
               active: selected == r,
-              accent: s.accent.main,
-              ar: s.rtl,
               onTap: () =>
                   ref.read(memberFormProvider(formKey).notifier).pickRelation(r.relationship, impliedSex: r.sex),
             ),
@@ -329,22 +326,18 @@ class _GroupPicker extends ConsumerWidget {
       children: [
         Wrap(
           spacing: 8,
-          runSpacing: 8,
           children: [
             ...groups.map(
-              (g) => BChip(
+              (g) => _ChoiceChip(
                 groupLabel(s, g),
                 active: !newGroup && current == g.id,
-                accent: s.accent.main,
-                ar: s.rtl,
                 onTap: () => notifier().selectGroup(g.id),
               ),
             ),
-            BChip(
+            _ChoiceChip(
               '+ ${f.new_group}',
+              spoken: f.new_group,
               active: newGroup,
-              accent: s.accent.main,
-              ar: s.rtl,
               onTap: () => notifier().startNewGroup(newGroupName.text),
             ),
           ],
@@ -402,25 +395,29 @@ class _DobField extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
-          onTap: () => _pick(context, ref, dob),
-          child: InputDecorator(
-            decoration: _memberInputDecoration(s, null),
-            child: Row(
-              children: [
-                const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    dob == null ? f.f_dob_ph : formatDay(dob),
-                    textDirection: TextDirection.ltr,
-                    textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                    style: Typo.body(ar: s.rtl)
-                        .copyWith(color: dob == null ? AppColors.textTertiary : AppColors.textPrimary),
+        Semantics(
+          container: true,
+          button: true,
+          child: GestureDetector(
+            onTap: () => _pick(context, ref, dob),
+            child: InputDecorator(
+              decoration: _memberInputDecoration(s, null),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      dob == null ? f.f_dob_ph : formatDay(dob),
+                      textDirection: TextDirection.ltr,
+                      textAlign: s.rtl ? TextAlign.right : TextAlign.left,
+                      style: Typo.body(ar: s.rtl)
+                          .copyWith(color: dob == null ? AppColors.textTertiary : AppColors.textPrimary),
+                    ),
                   ),
-                ),
-                const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
-              ],
+                  const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+                ],
+              ),
             ),
           ),
         ),
@@ -609,6 +606,44 @@ class _Steps extends StatelessWidget {
           const SizedBox(height: 8),
           Text(step == 2 ? f.step_2_of_2 : (two ? f.step_1_of_2 : f.step_basic), style: Typo.meta(ar: s.rtl)),
         ],
+      ),
+    );
+  }
+}
+
+/// A [BChip] choice, read as a button that says whether it is chosen, with a
+/// 48dp-tall target around the 36dp pill (the rows above drop their run
+/// spacing to keep the same rhythm).
+class _ChoiceChip extends StatelessWidget {
+  const _ChoiceChip(this.label, {required this.active, required this.onTap, this.spoken});
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  /// Read instead of [label] ("New group" for "+ New group").
+  final String? spoken;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      inMutuallyExclusiveGroup: true,
+      label: spoken ?? label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: BalsmWindow.touchTarget,
+          child: Center(
+            widthFactor: 1,
+            child: BChip(label, active: active, accent: s.accent.main, ar: s.rtl, onTap: onTap),
+          ),
+        ),
       ),
     );
   }

@@ -213,7 +213,11 @@
     "type_pharmacy": "صيدليات",
     "type_lab": "مختبرات",
     "type_scan": "مراكز أشعة",
-    "type_store": "أدوات طبية"
+    "type_store": "أدوات طبية",
+    "map_a11y_cluster(int n)": "${_plural(n, one:'مكان واحد هنا', two:'مكانان هنا', few:'$n أماكن هنا', many:'$n مكانًا هنا', other:'$n مكان هنا')}",
+    "map_a11y_zoom": "التكبير",
+    "map_a11y_pin(String type)": "علامة على الخريطة: $type",
+    "map_a11y_canvas": "خريطة الرعاية القريبة. تعرض القائمة الأماكن نفسها بأسمائها."
   },
   "checkin": {
     "latest": "آخر القياسات",
@@ -477,7 +481,8 @@
     "offline_sessions": "يحتاج سجل الدخول إلى اتصال",
     "offline_write": "لا يوجد اتصال. هذا يحتاج إلى إنترنت.",
     "undo": "تراجع",
-    "offline_badge": "دون اتصال"
+    "offline_badge": "دون اتصال",
+    "a11y_remove(String what)": "إزالة $what"
   },
   "emergency": {
     "em_label": "البريد الإلكتروني",
@@ -543,7 +548,26 @@
     "eqr_generate_new": "إنشاء رمز جديد",
     "eqr_valid_for": "مدة الصلاحية",
     "eqr_signin_required": "يلزم تسجيل الدخول",
-    "eqr_no_data": "لا توجد بيانات صحية بعد"
+    "eqr_no_data": "لا توجد بيانات صحية بعد",
+    "a11y_qr": "رمز QR للطوارئ.",
+    "a11y_qr_expires(String t)": "رمز QR للطوارئ. تنتهي صلاحية الرمز بعد $t.",
+    "a11y_qr_expired": "رمز QR للطوارئ. انتهت صلاحية الرمز.",
+    "a11y_qr_hint": "انقر نقرًا مزدوجًا لقراءة التفاصيل بصوت عالٍ.",
+    "a11y_days(int n)": "${_plural(n, one:'يوم واحد', two:'يومين', few:'$n أيام', many:'$n يومًا', other:'$n يوم')}",
+    "a11y_hours(int n)": "${_plural(n, one:'ساعة واحدة', two:'ساعتين', few:'$n ساعات', many:'$n ساعة', other:'$n ساعة')}",
+    "a11y_minutes(int n)": "${_plural(n, one:'دقيقة واحدة', two:'دقيقتين', few:'$n دقائق', many:'$n دقيقة', other:'$n دقيقة')}",
+    "a11y_seconds(int n)": "${_plural(n, one:'ثانية واحدة', two:'ثانيتين', few:'$n ثوانٍ', many:'$n ثانية', other:'$n ثانية')}",
+    "a11y_blood(String type)": "فصيلة الدم $type.",
+    "a11y_blood_unknown": "فصيلة الدم غير مسجّلة.",
+    "a11y_blood_pos(String group)": "$group موجب",
+    "a11y_blood_neg(String group)": "$group سالب",
+    "a11y_allergies(String list)": "الحساسية: $list.",
+    "a11y_no_allergies": "لا توجد حساسية معروفة.",
+    "a11y_conditions(String list)": "الأمراض المزمنة: $list.",
+    "a11y_no_conditions": "لا توجد أمراض مزمنة.",
+    "a11y_contact(String name, String phone)": "جهة اتصال الطوارئ: $name، $phone.",
+    "a11y_no_contact": "لا توجد جهة اتصال للطوارئ.",
+    "a11y_number(String service, String number)": "$service، $number"
   },
   "home": {
     "nudge_handle": "احجز معرّفك",
@@ -786,7 +810,8 @@
     "wt_demo_pin1": "صيدلية زهران",
     "wt_demo_pin2": "عيادة نور",
     "wt_demo_pin3": "معمل المدينة",
-    "wt_analytics_note": "نجمع أيضًا بيانات استخدام مجهولة لتحسين بلسم — لا تشمل سجلاتك الصحية أبدًا. يمكنك إيقافها في أي وقت من الملف الشخصي ← الخصوصية والبيانات."
+    "wt_analytics_note": "نجمع أيضًا بيانات استخدام مجهولة لتحسين بلسم — لا تشمل سجلاتك الصحية أبدًا. يمكنك إيقافها في أي وقت من الملف الشخصي ← الخصوصية والبيانات.",
+    "a11y_step(int n, int total)": "الخطوة $n من $total"
   },
   "privacy": {
     "pv_sharing": "مشاركة البيانات",

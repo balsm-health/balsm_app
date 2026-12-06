@@ -396,15 +396,17 @@ class _CloudAccountRow extends StatelessWidget {
     final st = s.strings.storage;
     final available = target.isAvailable;
     final goOnline = target == StorageTarget.balsmCloud && s.accountMode == AccountMode.deviceOnly;
-    final row = Opacity(
-      opacity: available || goOnline ? 1 : 0.65,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              Container(
+    // Only the mark is dimmed for a cloud that cannot connect yet: faded text
+    // ("Available soon") fell to 2.9:1 against the sheet, below the 4.5:1 floor.
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Opacity(
+              opacity: available || goOnline ? 1 : 0.65,
+              child: Container(
                 width: 36,
                 height: 36,
                 alignment: Alignment.center,
@@ -412,43 +414,43 @@ class _CloudAccountRow extends StatelessWidget {
                 // Not connected, so the mark is muted — `muted={!on}` in the design.
                 child: StorageIcon(target, size: 20, muted: true),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      target.label(st),
-                      style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    target.label(st),
+                    style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Text(
+                      goOnline
+                          ? s.strings.offline.go_row_sub
+                          : available
+                              ? st.store_not_connected
+                              : st.store_available_soon,
+                      style: Typo.meta(ar: s.rtl),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Text(
-                        goOnline
-                            ? s.strings.offline.go_row_sub
-                            : available
-                                ? st.store_not_connected
-                                : st.store_available_soon,
-                        style: Typo.meta(ar: s.rtl),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              // The design's Connect button. Present but inert: an enabled
-              // control here would start a flow that cannot finish.
-              Pill(
-                goOnline
-                    ? s.strings.offline.go_cloud_pill(s.gender)
-                    : available
-                        ? st.store_connect
-                        : st.store_coming_soon,
-                kind: goOnline ? PillKind.brand : PillKind.neutral,
-                ar: s.rtl,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            // The design's Connect button. Present but inert: an enabled
+            // control here would start a flow that cannot finish.
+            Pill(
+              goOnline
+                  ? s.strings.offline.go_cloud_pill(s.gender)
+                  : available
+                      ? st.store_connect
+                      : st.store_coming_soon,
+              kind: goOnline ? PillKind.brand : PillKind.neutral,
+              ar: s.rtl,
+            ),
+          ],
         ),
       ),
     );
@@ -539,17 +541,18 @@ class _StoredInRow extends StatelessWidget {
     final switchable = onChanged != null;
     final brand = StorageIcon.isBrand(target);
     final available = target.isAvailable || switchable;
-    final row = Opacity(
-      opacity: available ? 1 : 0.65,
-      child: ColoredBox(
-        color: on && !target.isLocal ? cfg.bg : AppColors.white,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                Container(
+    // As on the cloud rows, only the mark dims; the text keeps its contrast.
+    final row = ColoredBox(
+      color: on && !target.isLocal ? cfg.bg : AppColors.white,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Opacity(
+                opacity: available ? 1 : 0.65,
+                child: Container(
                   width: 36,
                   height: 36,
                   alignment: Alignment.center,
@@ -571,41 +574,40 @@ class _StoredInRow extends StatelessWidget {
                     muted: !on,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        target.label(st),
-                        style:
-                            Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      target.label(st),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Text(
+                        target.isLocal
+                            ? st.store_local_always
+                            : switchable
+                                ? (on ? st.store_care_cloud_on : st.store_care_cloud_off)
+                                : available
+                                    ? st.store_not_connected
+                                    : st.store_available_soon,
+                        style: Typo.meta(ar: s.rtl),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: Text(
-                          target.isLocal
-                              ? st.store_local_always
-                              : switchable
-                                  ? (on ? st.store_care_cloud_on : st.store_care_cloud_off)
-                                  : available
-                                      ? st.store_not_connected
-                                      : st.store_available_soon,
-                          style: Typo.meta(ar: s.rtl),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                if (switchable)
-                  PSwitch(on: on, accent: s.accent.main, onTap: () => onChanged!(!on))
-                else
-                  // The device row is locked in the design too — it is the one
-                  // copy that always exists.
-                  Icon(target.isLocal ? LucideIcons.lock : LucideIcons.minus, size: 16, color: AppColors.textTertiary),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              if (switchable)
+                PSwitch(on: on, accent: s.accent.main, onTap: () => onChanged!(!on))
+              else
+                // The device row is locked in the design too — it is the one
+                // copy that always exists.
+                Icon(target.isLocal ? LucideIcons.lock : LucideIcons.minus, size: 16, color: AppColors.textTertiary),
+            ],
           ),
         ),
       ),
