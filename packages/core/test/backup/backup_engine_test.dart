@@ -271,6 +271,30 @@ void main() {
     expect((await manifest()).generations, hasLength(1));
   });
 
+  test('setPassword whose manifest rewrite fails: next run writes the NEW key', () async {
+    final e = engine();
+    await e.setPassword('old-password1');
+    await e.run(passwordRequired: true);
+    final id = await backupId();
+
+    store.failNextPutAt(BackupPaths.manifest(id), const BackupUnavailableException('offline'));
+    await expectLater(e.setPassword('new-password1'), throwsA(isA<BackupUnavailableException>()));
+
+    await e.run(passwordRequired: true);
+    final wk = ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey!;
+    expect(await unwrapMaster(wk, 'new-password1'), (await keyVault.read())!.master);
+  });
+
+  test('setPassword(null) then run writes no wrapped key', () async {
+    final e = engine();
+    await e.setPassword('pw12345678');
+    await e.run(passwordRequired: true);
+    await e.setPassword(null);
+    await e.run(passwordRequired: false);
+    final id = await backupId();
+    expect(ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey, isNull);
+  });
+
   test('password required with no wrapped key anywhere → BackupNeedsPassword, nothing uploaded', () async {
     expect(await engine().run(passwordRequired: true), isA<BackupNeedsPassword>());
     expect(store.objects, isEmpty);

@@ -87,9 +87,11 @@ class BackupInsufficientSpace extends BackupRunResult {
 /// `schemaVersion` is the app's DB schema version (drift `schemaVersion`),
 /// recorded per generation so restore can refuse newer backups.
 ///
-/// The local wrapped key (`balsm.backup.wrapped_key`) is only used while no
-/// manifest exists; once one does, its header is the source of truth (and
-/// [setPassword] keeps both in step). Never logs keys, file names or data.
+/// The local wrapped key (`balsm.backup.wrapped_key`) is the source of truth:
+/// every run writes it into the header, so a [setPassword] whose manifest
+/// rewrite failed is repaired by the next run. The header's key is carried
+/// only when no local key exists (e.g. a backup written before it was kept
+/// locally). Never logs keys, file names or data.
 class BackupEngine {
   BackupEngine({
     required BackupStore store,
@@ -218,7 +220,7 @@ class BackupEngine {
       return BackupOwnedElsewhere(previousHeader.deviceModel, previousHeader.createdAt);
     }
 
-    final wrappedKey = previousHeader != null ? previousHeader.wrappedKey : await _localWrappedKey();
+    final wrappedKey = await _localWrappedKey() ?? previousHeader?.wrappedKey;
     if (passwordRequired && wrappedKey == null) return const BackupNeedsPassword();
 
     final sourceBytes = await _db.sourceBytes();
