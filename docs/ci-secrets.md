@@ -101,6 +101,10 @@ Firebase apps and the tester groups; `firebase-uploaders@balsm.health` may
 impersonate `firebase-distributor@` (for `tool/firebase_local.sh`). The steps
 below are kept for reference and for setting it up again.
 
+For `tool/release_local.sh` (Play uploads from a Mac), the Google group
+`store-uploaders@balsm.health` may impersonate `google-play-upload@` (granted
+`roles/iam.serviceAccountTokenCreator`, 3 December 2026).
+
 App ids are not secrets, so they are variables. The job skips a platform with
 a notice when its app id is missing, its build failed, or its file is not
 signed (no `ANDROID_KEYSTORE_BASE64`; no `APPLE_CERT_P12` /
