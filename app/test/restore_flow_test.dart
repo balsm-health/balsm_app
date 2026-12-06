@@ -146,14 +146,27 @@ class _Engine implements RestoreEngine {
   Future<void> recoverInterruptedRestore() async {}
 }
 
-BackupCandidate _candidate(String id, {String model = 'Pixel 7', DateTime? at}) => BackupCandidate(
+BackupCandidate _candidate(
+  String id, {
+  String model = 'Pixel 7',
+  DateTime? at,
+  int? sizeBytes,
+  bool thisDevice = false,
+  bool locked = false,
+}) =>
+    BackupCandidate(
       backupId: id,
+      thisDevice: thisDevice,
       header: ManifestHeader(
         createdAt: at ?? DateTime.utc(2026, 11, 20),
         deviceInstallId: 'install-$id',
         deviceModel: model,
         platform: 'android',
         appVersion: '1.0',
+        sizeBytes: sizeBytes,
+        wrappedKey: locked
+            ? WrappedKey(salt: Uint8List(16), nonce: Uint8List(12), mac: Uint8List(16), cipherText: Uint8List(32))
+            : null,
       ),
     );
 
@@ -343,6 +356,56 @@ void main() {
       expect(engine.restored, ['old']);
     });
 
+    testWidgets('backups from the same phone and day are told apart: time, size, this phone, newest first',
+        (tester) async {
+      engine.candidates = [
+        _candidate('new', model: 'Galaxy A17', at: DateTime(2026, 12, 2, 21, 5), sizeBytes: 3 << 20, thisDevice: true),
+        _candidate('old', model: 'Galaxy A17', at: DateTime(2026, 12, 2, 9, 14), sizeBytes: 1 << 20),
+      ];
+
+      await openFlow(tester);
+
+      String cardText(int i) => tester
+          .widgetList<Text>(
+            find.descendant(of: find.bySemanticsIdentifier('restore.candidate.$i'), matching: find.byType(Text)),
+          )
+          .map((t) => t.data)
+          .join('\n');
+      final newest = cardText(0);
+      final older = cardText(1);
+      expect(newest, contains('9:05'), reason: 'the time, not only the day');
+      expect(newest, contains('3 MB'));
+      expect(newest, contains(r().card_this_phone));
+      expect(older, contains('9:14'));
+      expect(older, contains('1 MB'));
+      expect(older, isNot(contains(r().card_this_phone)));
+      expect(
+        tester.getTopLeft(find.bySemanticsIdentifier('restore.candidate.0')).dy,
+        lessThan(tester.getTopLeft(find.bySemanticsIdentifier('restore.candidate.1')).dy),
+        reason: 'listed in the order found: newest first',
+      );
+    });
+
+    testWidgets('the list lays out in Arabic: every line wraps, none is cut off', (tester) async {
+      state.setLang(LanguageCode.ar);
+      engine.candidates = [
+        _candidate('new',
+            model: 'samsung SM-A175F', at: DateTime(2026, 12, 2, 21, 5), sizeBytes: 3 << 20, locked: true),
+        _candidate('old',
+            model: 'samsung SM-A175F', at: DateTime(2026, 12, 2, 9, 14), sizeBytes: 1 << 20, locked: true),
+      ];
+
+      await openFlow(tester);
+
+      final texts = tester.widgetList<Text>(
+        find.descendant(of: find.bySemanticsIdentifier('restore.candidate.0'), matching: find.byType(Text)),
+      );
+      expect(texts, isNotEmpty);
+      expect(texts.where((t) => t.overflow == TextOverflow.ellipsis || t.maxLines != null), isEmpty);
+      expect(texts.map((t) => t.data).join(), contains(r().card_locked));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('iPhone checks iCloud first and offers Google Drive', (tester) async {
       await openFlow(tester, platform: TargetPlatform.iOS);
 
@@ -463,7 +526,8 @@ void main() {
 
       expect(engine.resolved, [null]);
       expect(state.backup.passwordSet, isFalse);
-      expect(analytics.names, ['restore_started', 'restore_completed']);
+      // Backup carries on in the restored cloud (see "backing up after the restore").
+      expect(analytics.names, ['restore_started', 'backup_enabled', 'restore_completed']);
       expect(analytics.events.first.$2, {'target': 'drive'});
       expect(analytics.events.last.$2, {'target': 'drive', 'key_source': 'keychain'});
     });
@@ -780,6 +844,56 @@ void main() {
 
       expect(find.text(r().replace_title), findsOneWidget);
       expect(engine.restored, isEmpty);
+    });
+  });
+
+  group('backing up after the restore', () {
+    testWidgets('backup carries on in the restored cloud: consent recorded, the ask is not repeated', (tester) async {
+      engine.candidates = [_candidate('b1', locked: true)];
+      expect(state.backup.enabled, isFalse);
+
+      await openFlow(tester);
+      await finishDone(tester);
+
+      expect(state.backup.enabled, isTrue);
+      expect(state.backup.target, BackupTarget.drive);
+      expect(state.backup.consentAt, isNotNull, reason: 'what makes the one-time ask stay away');
+      expect(state.backup.passwordSet, isTrue, reason: 'the restored backup is locked with its password');
+      verify(() => backupService.onRestored(BackupTarget.drive, 'b1')).called(1);
+      expect(analytics.names, contains('backup_enabled'));
+    });
+
+    testWidgets('a backup without a password (iCloud) is not marked as having one', (tester) async {
+      engine.candidates = [_candidate('b1')];
+
+      await openFlow(tester, platform: TargetPlatform.iOS);
+      await finishDone(tester);
+
+      expect(state.backup.enabled, isTrue);
+      expect(state.backup.target, BackupTarget.icloud);
+      expect(state.backup.passwordSet, isFalse);
+    });
+
+    testWidgets('a patient who said "Not now" on this phone keeps backup off', (tester) async {
+      await state.backup.declineConsent();
+      engine.candidates = [_candidate('b1')];
+
+      await openFlow(tester);
+      await finishDone(tester);
+
+      expect(state.backup.enabled, isFalse);
+      expect(state.backup.consentAt, isNull);
+    });
+
+    testWidgets('a failed restore turns nothing on', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..restoreError = const SocketException('offline');
+
+      await openFlow(tester);
+
+      expect(state.backup.enabled, isFalse);
+      expect(state.backup.consentAt, isNull);
     });
   });
 

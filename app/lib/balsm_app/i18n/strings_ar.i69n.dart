@@ -4035,6 +4035,7 @@ class RestoreStrings_ar extends RestoreStrings {
   String get card_title => "نسختك الاحتياطية";
   String card_from(String device) => "من $device";
   String get card_locked => "مقفلة بكلمة مرور";
+  String get card_this_phone => "هذا الهاتف";
   String get search_title => "نبحث عن نسختك…";
   String search_in(String target) => "في $target";
   String get pw_hint =>
@@ -4240,6 +4241,8 @@ class RestoreStrings_ar extends RestoreStrings {
         return card_from;
       case 'card_locked':
         return card_locked;
+      case 'card_this_phone':
+        return card_this_phone;
       case 'search_title':
         return search_title;
       case 'search_in':

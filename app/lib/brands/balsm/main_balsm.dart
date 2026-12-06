@@ -481,6 +481,8 @@ Future<void> bootstrap({
                   locations: backupLocations,
                   closeDb: dbHandle.closeForRestore,
                   interactive: true,
+                  // Marks the backup this installation wrote ("This phone").
+                  installId: backupDevice?.installId,
                 );
           },
         ),
@@ -492,6 +494,7 @@ Future<void> bootstrap({
             keychain: ref.watch(secureStorageProvider),
             locations: backupLocations,
             closeDb: dbHandle.closeForRestore,
+            installId: backupDevice?.installId,
           ),
         ),
       ],

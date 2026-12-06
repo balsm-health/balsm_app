@@ -3954,6 +3954,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get card_title => "Your backup";
   String card_from(String device) => "From $device";
   String get card_locked => "Password-locked";
+  String get card_this_phone => "This phone";
   String get search_title => "Looking for your backup…";
   String search_in(String target) => "In $target";
   String get pw_hint =>
@@ -4160,6 +4161,8 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return card_from;
       case 'card_locked':
         return card_locked;
+      case 'card_this_phone':
+        return card_this_phone;
       case 'search_title':
         return search_title;
       case 'search_in':

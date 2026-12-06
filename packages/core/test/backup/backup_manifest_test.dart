@@ -68,6 +68,24 @@ void main() {
     expect(h.wrappedKey!.toJson(), w.toJson());
   });
 
+  test('readHeader exposes the backup size; a header without one reads back as null', () async {
+    final m = sample();
+    final sized = BackupManifest(
+      header: ManifestHeader(
+        createdAt: m.header.createdAt,
+        deviceInstallId: m.header.deviceInstallId,
+        deviceModel: m.header.deviceModel,
+        platform: m.header.platform,
+        appVersion: m.header.appVersion,
+        sizeBytes: 4096,
+      ),
+      accounts: m.accounts,
+      generations: m.generations,
+    );
+    expect(ManifestCodec.readHeader(await ManifestCodec.encode(sized, key)).sizeBytes, 4096);
+    expect(ManifestCodec.readHeader(await ManifestCodec.encode(m, key)).sizeBytes, isNull);
+  });
+
   test('absent wrappedKey reads back as null', () async {
     final bytes = await ManifestCodec.encode(sample(), key);
     expect(ManifestCodec.readHeader(bytes).wrappedKey, isNull);

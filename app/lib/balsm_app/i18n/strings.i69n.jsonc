@@ -1294,6 +1294,8 @@
     "card_title": "Your backup",
     "card_from(String device)": "From $device",
     "card_locked": "Password-locked",
+    // On the backup this installation last wrote, among several found.
+    "card_this_phone": "This phone",
     "search_title": "Looking for your backup…",
     "search_in(String target)": "In $target",
     "pw_hint": "Try the passwords you usually use, and check capital letters. You can keep trying; nothing is lost.",

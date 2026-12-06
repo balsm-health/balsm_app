@@ -181,7 +181,7 @@ void main() {
         now: at == null ? null : () => at,
       );
 
-  RestoreEngine restoreEngine({int appSchemaVersion = 7, BackupKeyVault? kv}) => RestoreEngine(
+  RestoreEngine restoreEngine({int appSchemaVersion = 7, BackupKeyVault? kv, String? installId}) => RestoreEngine(
         store: store,
         keyVault: kv ?? keyVault,
         local: local,
@@ -196,6 +196,7 @@ void main() {
         appSchemaVersion: appSchemaVersion,
         freeBytes: () async => free,
         lockFile: lockFile,
+        installId: installId,
       );
 
   Future<VaultedKey> sourceKey() async => (await sourceKeyVault.read())!;
@@ -277,6 +278,14 @@ void main() {
 
     expect(found.map((c) => c.backupId), [(await otherVault.read())!.backupId, (await sourceKey()).backupId]);
     expect(found.map((c) => c.header.createdAt), [DateTime.utc(2026, 12), DateTime.utc(2026, 11)]);
+  });
+
+  test('discover marks the backup this installation wrote as this phone', () async {
+    await backupEngine().run(passwordRequired: false);
+
+    expect((await restoreEngine(installId: 'old-phone').discover()).single.thisDevice, isTrue);
+    expect((await restoreEngine(installId: 'new-phone').discover()).single.thisDevice, isFalse);
+    expect((await restoreEngine().discover()).single.thisDevice, isFalse, reason: 'unknown install: never claimed');
   });
 
   test("discover, preflight and restore each release the store's connection", () async {

@@ -21,10 +21,15 @@ import 'vault_backup.dart';
 /// A backup found in the store. [header] is untrusted until the manifest
 /// decodes with the backup's key.
 class BackupCandidate {
-  const BackupCandidate({required this.backupId, required this.header});
+  const BackupCandidate({required this.backupId, required this.header, this.thisDevice = false});
 
   final String backupId;
   final ManifestHeader header;
+
+  /// Last written by this installation (its header names this phone's
+  /// install id). A reinstall gets a new install id, so a backup from before
+  /// it is never claimed.
+  final bool thisDevice;
 }
 
 /// How the master key of a [BackupCandidate] can be obtained.
@@ -134,6 +139,7 @@ class RestoreEngine {
     required int appSchemaVersion,
     required Future<int> Function() freeBytes,
     required File lockFile,
+    String? installId,
   })  : _lock = BackupRunLock(lockFile),
         _store = store,
         _keyVault = keyVault,
@@ -144,7 +150,8 @@ class RestoreEngine {
         _dbFile = dbFile,
         _closeDb = closeDb,
         _appSchemaVersion = appSchemaVersion,
-        _freeBytes = freeBytes;
+        _freeBytes = freeBytes,
+        _installId = installId;
 
   /// Sync state belongs to the old installation; the restored device starts
   /// with an empty outbox and cursor.
@@ -177,6 +184,10 @@ class RestoreEngine {
   final Future<void> Function() _closeDb;
   final int _appSchemaVersion;
   final Future<int> Function() _freeBytes;
+
+  /// This installation's id (`DeviceIdentity.installId`), to mark the backup
+  /// it wrote ([BackupCandidate.thisDevice]); null marks none.
+  final String? _installId;
 
   /// Every backup with a readable manifest header, newest first.
   Future<List<BackupCandidate>> discover() async {
@@ -357,7 +368,12 @@ class RestoreEngine {
     final bytes = await _store.get(BackupPaths.manifest(id));
     if (bytes == null) return null;
     try {
-      return BackupCandidate(backupId: id, header: ManifestCodec.readHeader(bytes));
+      final header = ManifestCodec.readHeader(bytes);
+      return BackupCandidate(
+        backupId: id,
+        header: header,
+        thisDevice: _installId != null && header.deviceInstallId == _installId,
+      );
     } on BackupDecryptException {
       return null;
     }

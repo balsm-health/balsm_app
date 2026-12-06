@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../shell.dart' show AdaptiveFrame;
+import '../shell.dart' show AdaptiveFrame, kAppSupportedLocales;
 import 'restore_flow.dart';
 
 /// Opens the account module's backup settings (`account.backup`).
@@ -25,7 +25,8 @@ const _exitBase = 'backup.exit_base';
 /// dismisses the outer route (see `_pushSessionsRouted` for the same trick).
 ///
 /// The module's copy follows the process locale, which nothing else sets, so
-/// it is set to the app's language first.
+/// it is set to the app's language first; the scoped app's framework
+/// localizations follow it too.
 Future<void> _open(BuildContext context, String initialLocation) async {
   final s = AppScope.of(context);
   final theme = Theme.of(context);
@@ -58,6 +59,11 @@ Future<void> _open(BuildContext context, String initialLocation) async {
       builder: (_) => MaterialApp.router(
         debugShowCheckedModeBanner: false,
         theme: theme,
+        // A nested app starts its own Localizations: without these the
+        // framework's strings (and any date it formats) fall back to English.
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: kAppSupportedLocales,
+        locale: locale,
         routerConfig: router,
         builder: (_, child) => Directionality(
           textDirection: s.dir,

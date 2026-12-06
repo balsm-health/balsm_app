@@ -14,6 +14,7 @@ class ManifestHeader {
     required this.platform,
     required this.appVersion,
     this.wrappedKey,
+    this.sizeBytes,
   });
 
   factory ManifestHeader.fromJson(Map<String, dynamic> json) {
@@ -25,6 +26,7 @@ class ManifestHeader {
       platform: json['platform'] as String,
       appVersion: json['appVersion'] as String,
       wrappedKey: wk == null ? null : WrappedKey.fromJson(wk as Map<String, dynamic>),
+      sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
     );
   }
 
@@ -39,6 +41,12 @@ class ManifestHeader {
   final String appVersion;
   final WrappedKey? wrappedKey;
 
+  /// The latest generation's size (its DB snapshot plus every distinct file
+  /// it references), so the restore list can tell backups apart before the
+  /// key is known. The store's own object sizes already reveal as much. Null
+  /// for a backup written before it was recorded.
+  final int? sizeBytes;
+
   Map<String, dynamic> toJson() => {
         'formatVersion': formatVersion,
         'createdAt': createdAt.toUtc().toIso8601String(),
@@ -47,6 +55,7 @@ class ManifestHeader {
         'platform': platform,
         'appVersion': appVersion,
         if (wrappedKey != null) 'wrappedKey': wrappedKey!.toJson(),
+        if (sizeBytes != null) 'sizeBytes': sizeBytes,
       };
 }
 

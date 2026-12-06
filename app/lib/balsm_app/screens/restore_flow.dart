@@ -583,17 +583,18 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       // reopens whichever is there now.
       container.invalidate(appDatabaseProvider);
     }
-    _log('restore_completed', {'target': _target.name, 'key_source': _keySource});
     // The restored backup is this phone's now: later backups go on in the
     // cloud it came from (not a fresh copy in the default one), and deleting
     // the backup or an account reaches it.
     try {
       await prefs.setTarget(_target);
       await container.read(backupServiceProvider).onRestored(_target, c.backupId);
+      await _carryOnBackingUp();
     } on Object {
       // Backups would then start a copy in the saved target; the restored
       // one stays reachable from the restore flow.
     }
+    _log('restore_completed', {'target': _target.name, 'key_source': _keySource});
     if (replaceLockedAccount) {
       try {
         // Recorded first: a kill between the two still leaves the restored
@@ -606,7 +607,9 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
         // is retried when the restored account is set up.
       }
     }
-    if (_keySource == 'password') {
+    // The backup carried on is the restored one, with its password if it has
+    // one, however its key was found.
+    if (_keySource == 'password' || c.header.wrappedKey != null) {
       try {
         await prefs.setPasswordSet(true);
       } on Object {
@@ -614,6 +617,24 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       }
     }
     await _accounts(accounts ?? const []);
+  }
+
+  /// Choosing a backup to restore answers the one-time "Back up to
+  /// iCloud / Google Drive?" ask (`maybeShowBackupConsent`): the patient
+  /// picked the cloud and agreed to it on the phone that made the backup. So
+  /// backup is turned on, in the cloud restored from, which records consent
+  /// and keeps the ask away. The restore already made the restored backupId
+  /// this phone's and marked its takeover pending (`RestoreEngine.restore`),
+  /// so backups carry on in that backup set, not a new one; nothing runs
+  /// until the restored account is set up (`restoreUnsettled`), and the
+  /// first run takes the backup over from the phone that wrote it (the
+  /// spec's one-active-phone rule: that phone then stops). A patient who
+  /// already answered the ask on this phone (backup on, turned off, or "Not
+  /// now") keeps that answer.
+  Future<void> _carryOnBackingUp() async {
+    if (prefs.enabled || prefs.consentAt != null || prefs.consentDeclined) return;
+    await prefs.setEnabled(true);
+    _log('backup_enabled', {'target': _target.name});
   }
 
   /// Sets up the restored account. A manifest holds the one account the
@@ -1013,6 +1034,7 @@ class _ViewPage extends StatelessWidget {
                   s: s,
                   target: target,
                   header: e.$2.header,
+                  thisDevice: e.$2.thisDevice,
                   id: 'restore.candidate.${e.$1}',
                   onTap: () => unawaited(c.choose(e.$2)),
                 ),

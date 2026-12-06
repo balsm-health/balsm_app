@@ -67,6 +67,19 @@ import 'widgets/other_tab_screen.dart';
 // Scrolling the page to its end after a tab change.
 const _scrollToEnd = Duration(milliseconds: 280);
 
+/// The locales the framework's own strings (Material, Cupertino, widgets)
+/// support, for every `MaterialApp` the app builds, including the scoped ones
+/// over the shell. Four first-class locales (FR-207): English + the three
+/// Arabic regions. `PatientAppState.lang` only tracks the base language (no
+/// region), so an 'ar' locale resolves to the first supported Arabic entry
+/// (ar-EG); all render Arabic. RTL stays driven by a manual `Directionality`.
+const kAppSupportedLocales = [
+  Locale('en'),
+  Locale('ar', 'EG'),
+  Locale('ar', 'SA'),
+  Locale('ar', 'AE'),
+];
+
 /// Root of the patient app prototype. Watches the Riverpod-owned
 /// [PatientAppState] and renders the auth flow or the main tabbed app
 /// depending on `route`.
@@ -499,17 +512,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
           // Flutter 3.47 moved these out of flutter_localizations into the
           // design packages, so importing both made the name ambiguous.
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          // Four first-class locales (FR-207): English + the three Arabic
-          // regions. `state.lang` only tracks the base language (no region),
-          // so an 'ar' locale resolves to the first supported Arabic entry
-          // (ar-EG) for framework localization; all render Arabic. RTL stays
-          // driven by the manual Directionality below.
-          supportedLocales: const [
-            Locale('en'),
-            Locale('ar', 'EG'),
-            Locale('ar', 'SA'),
-            Locale('ar', 'AE'),
-          ],
+          supportedLocales: kAppSupportedLocales,
           locale: Locale(state.lang.value),
           theme: balsmTheme(),
           // Clamp Dynamic Type so large system text never breaks layouts.

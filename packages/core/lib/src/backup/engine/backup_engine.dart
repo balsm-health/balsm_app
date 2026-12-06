@@ -215,6 +215,7 @@ class BackupEngine {
           platform: takingOver ? _device.platform : h.platform,
           appVersion: takingOver ? _device.appVersion : h.appVersion,
           wrappedKey: wrapped,
+          sizeBytes: h.sizeBytes,
         );
         final encoded = await ManifestCodec.encode(
           BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
@@ -388,6 +389,8 @@ class BackupEngine {
     final keep = purgeAccounts.isEmpty
         ? (previous?.generations ?? const <ManifestGeneration>[]).take(1)
         : const <ManifestGeneration>[];
+    final distinct = Map.fromEntries(files.values.map((f) => MapEntry(f.objectName, f.bytes)));
+    final totalBytes = dbBytes + distinct.values.fold<int>(0, (a, b) => a + b);
     final manifest = BackupManifest(
       header: ManifestHeader(
         createdAt: at,
@@ -396,6 +399,7 @@ class BackupEngine {
         platform: _device.platform,
         appVersion: _device.appVersion,
         wrappedKey: wrappedKey,
+        sizeBytes: totalBytes,
       ),
       accounts: await _manifestAccounts(previous, purgeAccounts),
       generations: [current, ...keep],
@@ -418,10 +422,9 @@ class BackupEngine {
       // The manifest is written and every object it needs exists.
     }
 
-    final distinct = Map.fromEntries(files.values.map((f) => MapEntry(f.objectName, f.bytes)));
     return BackupCompleted(
       at,
-      dbBytes + distinct.values.fold<int>(0, (a, b) => a + b),
+      totalBytes,
       distinct.keys.where((o) => !alreadyUploaded.contains(o)).length,
       backupId: id,
       collected: collected,

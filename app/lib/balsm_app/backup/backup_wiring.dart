@@ -313,6 +313,7 @@ RestoreEngine buildRestoreEngine(
   required BackupLocations locations,
   Future<void> Function()? closeDb,
   bool interactive = false,
+  String? installId,
 }) =>
     RestoreEngine(
       store: backupStoreFor(target, interactive: interactive),
@@ -326,6 +327,7 @@ RestoreEngine buildRestoreEngine(
       appSchemaVersion: db.schemaVersion,
       freeBytes: diskFreeBytes,
       lockFile: locations.lockFile,
+      installId: installId,
     );
 
 /// Finishes or undoes a restore the app was killed in the middle of. Must

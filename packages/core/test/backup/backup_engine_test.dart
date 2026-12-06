@@ -173,6 +173,7 @@ void main() {
     expect(m.generations.first.files.keys, unorderedEquals(['u1/a.pdf', 'u1/b.pdf', 'u2/c.pdf']));
     expect(m.accounts.map((a) => a.id), ['u1', 'u2']);
     expect(done.totalBytes, m.generations.first.dbBytes + 'alpha'.length + 'bravo'.length + 'charlie'.length);
+    expect(m.header.sizeBytes, done.totalBytes, reason: 'the restore list shows it before the key is known');
     expect(id, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
     expect(temp.listSync(), isEmpty, reason: 'snapshot temp file removed');
   });
@@ -396,6 +397,7 @@ void main() {
     final wk = ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey!;
     expect(await unwrapMaster(wk, 'pw12345678'), (await keyVault.read())!.master);
     expect((await manifest()).generations, hasLength(1), reason: 're-encoded manifest decodes');
+    expect((await manifest()).header.sizeBytes, isNotNull, reason: 'the size is kept');
     expect(Map.of(store.objects)..remove(BackupPaths.manifest(id)), others);
 
     await e.setPassword(null);

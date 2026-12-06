@@ -1281,6 +1281,7 @@
     "card_title": "نسختك الاحتياطية",
     "card_from(String device)": "من $device",
     "card_locked": "مقفلة بكلمة مرور",
+    "card_this_phone": "هذا الهاتف",
     "search_title": "نبحث عن نسختك…",
     "search_in(String target)": "في $target",
     "pw_hint": "جرّب كلمات المرور التي تستخدمها عادة، وانتبه للأحرف الكبيرة. يمكنك المحاولة بلا حد، ولا يضيع شيء.",

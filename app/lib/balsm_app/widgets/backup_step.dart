@@ -1,4 +1,5 @@
-import 'package:account/account.dart' show BackupCloudIcon, accountMessagesOf, formatBackupDate, isolateBackupToken;
+import 'package:account/account.dart'
+    show BackupCloudIcon, accountMessagesOf, formatBackupBytes, formatBackupDate, isolateBackupToken;
 import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -142,7 +143,15 @@ String backupCloudName(PatientAppState s, BackupTarget t) => switch (t) {
 /// about it: where, when, the phone it came from and whether a password
 /// locks it. Nothing here is a sample: a part that is unknown is left out.
 class BackupFoundCard extends StatelessWidget {
-  const BackupFoundCard({required this.s, required this.target, super.key, this.header, this.onTap, this.id});
+  const BackupFoundCard({
+    required this.s,
+    required this.target,
+    super.key,
+    this.header,
+    this.onTap,
+    this.id,
+    this.thisDevice = false,
+  });
 
   final PatientAppState s;
   final BackupTarget target;
@@ -156,13 +165,22 @@ class BackupFoundCard extends StatelessWidget {
   /// Semantics identifier when tappable.
   final String? id;
 
+  /// The backup this installation last wrote ("This phone").
+  final bool thisDevice;
+
   @override
   Widget build(BuildContext context) {
     final r = s.strings.restore;
     final h = header;
-    final where = [backupCloudName(s, target), if (h != null) backupWhen(s, h.createdAt)].join(' · ');
+    final size = formatBackupBytes(h?.sizeBytes, m: accountMessagesOf(s.lang.value));
+    final where = [
+      backupCloudName(s, target),
+      if (h != null) backupWhen(s, h.createdAt),
+      if (size.isNotEmpty) size,
+    ].join(' · ');
     final from = [
       if (h != null && h.deviceModel.isNotEmpty) r.card_from(isolateBackupToken(h.deviceModel)),
+      if (thisDevice) r.card_this_phone,
       if (h?.wrappedKey != null) r.card_locked,
     ].join(' · ');
     final card = Container(
