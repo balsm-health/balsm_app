@@ -215,7 +215,11 @@
     "type_pharmacy": "Pharmacies",
     "type_lab": "Labs",
     "type_scan": "Scan centers",
-    "type_store": "Med. stores"
+    "type_store": "Med. stores",
+    "map_a11y_cluster(int n)": "${_plural(n, one:'1 place here', other:'$n places here')}",
+    "map_a11y_zoom": "zoom in",
+    "map_a11y_pin(String type)": "Map pin: $type",
+    "map_a11y_canvas": "Map of nearby care. The list shows the same places by name."
   },
   "checkin": {
     "latest": "Latest readings",
@@ -508,7 +512,8 @@
     "offline_sessions": "Sign-in activity needs a connection",
     "offline_write": "You're offline. This needs a connection.",
     "undo": "Undo",
-    "offline_badge": "Offline"
+    "offline_badge": "Offline",
+    "a11y_remove(String what)": "Remove $what"
   },
   "emergency": {
     "em_label": "Email address",
@@ -574,7 +579,26 @@
     "eqr_generate_new": "Generate new code",
     "eqr_valid_for": "Valid for",
     "eqr_signin_required": "Sign in required",
-    "eqr_no_data": "No health data yet"
+    "eqr_no_data": "No health data yet",
+    "a11y_qr": "Emergency QR code.",
+    "a11y_qr_expires(String t)": "Emergency QR code. Token expires in $t.",
+    "a11y_qr_expired": "Emergency QR code. Token expired.",
+    "a11y_qr_hint": "Double tap to read details aloud.",
+    "a11y_days(int n)": "${_plural(n, one:'1 day', other:'$n days')}",
+    "a11y_hours(int n)": "${_plural(n, one:'1 hour', other:'$n hours')}",
+    "a11y_minutes(int n)": "${_plural(n, one:'1 minute', other:'$n minutes')}",
+    "a11y_seconds(int n)": "${_plural(n, one:'1 second', other:'$n seconds')}",
+    "a11y_blood(String type)": "Blood type $type.",
+    "a11y_blood_unknown": "Blood type not recorded.",
+    "a11y_blood_pos(String group)": "$group positive",
+    "a11y_blood_neg(String group)": "$group negative",
+    "a11y_allergies(String list)": "Allergies: $list.",
+    "a11y_no_allergies": "No known allergies.",
+    "a11y_conditions(String list)": "Chronic conditions: $list.",
+    "a11y_no_conditions": "No chronic conditions.",
+    "a11y_contact(String name, String phone)": "Emergency contact: $name, $phone.",
+    "a11y_no_contact": "No emergency contact.",
+    "a11y_number(String service, String number)": "$service, $number"
   },
   "home": {
     "nudge_handle": "Claim your handle",
@@ -828,7 +852,8 @@
     "wt_demo_pin3": "City Lab",
     // Analytics is opt-OUT, so the first run is the only honest place to say
     // it is already on. Points at the switch rather than just mentioning it.
-    "wt_analytics_note": "We also collect anonymous usage data to improve Balsm — never your health records. You can turn it off any time in Profile → Privacy & data."
+    "wt_analytics_note": "We also collect anonymous usage data to improve Balsm — never your health records. You can turn it off any time in Profile → Privacy & data.",
+    "a11y_step(int n, int total)": "Step $n of $total"
   },
   "privacy": {
     "pv_sharing": "Data sharing",

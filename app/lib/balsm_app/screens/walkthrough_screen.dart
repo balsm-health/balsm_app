@@ -220,7 +220,13 @@ class _WalkthroughScreenState extends State<WalkthroughScreen> {
                   padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 30),
                   child: Column(
                     children: [
-                      _Dots(total: total, index: _index, accent: slide.accent, onGo: _goTo),
+                      _Dots(
+                        total: total,
+                        index: _index,
+                        accent: slide.accent,
+                        onGo: _goTo,
+                        label: wt.a11y_step(_index + 1, total),
+                      ),
                       const SizedBox(height: 18),
                       _WtActions(
                         showBack: _index > 0,
@@ -253,7 +259,11 @@ class _MarkSlide extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (slide.demo) _WtDayDemo(accent: slide.accent, ar: ar, strings: strings) else _MarkStage(slide: slide),
+        // The mark and its aura are illustration; the copy below says it all.
+        if (slide.demo)
+          _WtDayDemo(accent: slide.accent, ar: ar, strings: strings)
+        else
+          ExcludeSemantics(child: _MarkStage(slide: slide)),
         const SizedBox(height: 34),
         // `.wt-mark-copy { max-width: 332px }` constrains the whole copy
         // block, not just the body line — eyebrow and title share the cap too.
@@ -268,10 +278,14 @@ class _MarkSlide extends StatelessWidget {
                 style: Typo.eyebrow(slide.accent.main, ar: ar),
               ),
               const SizedBox(height: 13),
-              Text(
-                slide.title,
-                textAlign: TextAlign.center,
-                style: Typo.display(ar: ar).copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: -0.52),
+              Semantics(
+                container: true,
+                header: true,
+                child: Text(
+                  slide.title,
+                  textAlign: TextAlign.center,
+                  style: Typo.display(ar: ar).copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: -0.52),
+                ),
               ),
               const SizedBox(height: 13),
               Text(slide.body, textAlign: TextAlign.center, style: Typo.body(ar: ar)),
@@ -839,52 +853,74 @@ class _SkipButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Pressable(
-        onTap: onTap,
-        // `.wt-skip { padding: 8px 8px; min-height: 40px; border-radius: pill }`
-        // — the 40pt floor is what makes it a comfortable target.
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(8),
-          child: Text(label, style: Typo.bodySm().copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary)),
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        child: Pressable(
+          onTap: onTap,
+          // `.wt-skip { padding: 8px 8px; min-height: 40px; border-radius: pill }`,
+          // raised to the 48dp touch-target floor.
+          child: Container(
+            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget, minWidth: BalsmWindow.touchTarget),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(8),
+            child:
+                Text(label, style: Typo.bodySm().copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary)),
+          ),
         ),
       );
 }
 
 class _Dots extends StatelessWidget {
-  const _Dots({required this.total, required this.index, required this.accent, required this.onGo});
+  const _Dots({
+    required this.total,
+    required this.index,
+    required this.accent,
+    required this.onGo,
+    required this.label,
+  });
   final int total;
   final int index;
   final Accent accent;
   final ValueChanged<int> onGo;
+
+  /// "Step 2 of 3". The dots are a picture of the position; a screen reader
+  /// hears it in words, and again whenever the slide changes (live region).
+  /// Next and Back move between slides, so the 7px dots are not offered as
+  /// separate targets.
+  final String label;
   @override
-  Widget build(BuildContext context) => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          ...List.generate(
-            total,
-            (i) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: GestureDetector(
-                onTap: () => onGo(i),
-                behavior: HitTestBehavior.opaque,
-                child: AnimatedContainer(
-                  // `.wt-dot { transition: width 0.3s var(--ease-out), ... }`
-                  // — an explicit 300ms, not the --dur-base (200ms) token.
-                  duration: Motion.transition,
-                  curve: Motion.easeOut,
-                  width: i == index ? 22 : 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: i == index ? accent.main : AppColors.ink200,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
+  Widget build(BuildContext context) => Semantics(
+        label: label,
+        liveRegion: true,
+        excludeSemantics: true,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ...List.generate(
+              total,
+              (i) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: GestureDetector(
+                  onTap: () => onGo(i),
+                  behavior: HitTestBehavior.opaque,
+                  child: AnimatedContainer(
+                    // `.wt-dot { transition: width 0.3s var(--ease-out), ... }`
+                    // — an explicit 300ms, not the --dur-base (200ms) token.
+                    duration: Motion.transition,
+                    curve: Motion.easeOut,
+                    width: i == index ? 22 : 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: i == index ? accent.main : AppColors.ink200,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
 }
 

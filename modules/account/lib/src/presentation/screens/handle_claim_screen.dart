@@ -159,14 +159,25 @@ class _Suggestions extends ConsumerWidget {
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
           children: [
             ...suggestions.map(
-              (s) => GestureDetector(
-                onTap: () => onPick(s),
-                child: BalsmPill(
-                  label: '@$s',
-                  variant: BalsmPillVariant.info,
+              // A suggestion is a button; the pill is centred in a 48dp target.
+              (s) => Semantics(
+                container: true,
+                button: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onPick(s),
+                  child: SizedBox(
+                    height: BalsmWindow.touchTarget,
+                    child: Center(
+                      widthFactor: 1,
+                      child: BalsmPill(
+                        label: '@$s',
+                        variant: BalsmPillVariant.info,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

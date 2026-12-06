@@ -141,16 +141,22 @@ class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
   final String text;
 
+  // A section heading, read in its own case rather than spelled as capitals.
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(4, 16, 4, 8),
-        child: Text(
-          text.toUpperCase(),
-          style: const TextStyle(
-            fontSize: FontSizes.meta,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
-            color: AppColors.textTertiary,
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        header: true,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 16, 4, 8),
+          child: Text(
+            text.toUpperCase(),
+            semanticsLabel: text,
+            style: const TextStyle(
+              fontSize: FontSizes.meta,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: AppColors.textTertiary,
+            ),
           ),
         ),
       );

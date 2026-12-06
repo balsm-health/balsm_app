@@ -554,6 +554,12 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get type_lab => "Labs";
   String get type_scan => "Scan centers";
   String get type_store => "Med. stores";
+  String map_a11y_cluster(int n) =>
+      "${_plural(n, one: '1 place here', other: '$n places here')}";
+  String get map_a11y_zoom => "zoom in";
+  String map_a11y_pin(String type) => "Map pin: $type";
+  String get map_a11y_canvas =>
+      "Map of nearby care. The list shows the same places by name.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -807,6 +813,14 @@ class CareStrings implements i69n.I69nMessageBundle {
         return type_scan;
       case 'type_store':
         return type_store;
+      case 'map_a11y_cluster':
+        return map_a11y_cluster;
+      case 'map_a11y_zoom':
+        return map_a11y_zoom;
+      case 'map_a11y_pin':
+        return map_a11y_pin;
+      case 'map_a11y_canvas':
+        return map_a11y_canvas;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -1440,6 +1454,7 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get offline_write => "You're offline. This needs a connection.";
   String get undo => "Undo";
   String get offline_badge => "Offline";
+  String a11y_remove(String what) => "Remove $what";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1667,6 +1682,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return undo;
       case 'offline_badge':
         return offline_badge;
+      case 'a11y_remove':
+        return a11y_remove;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -1754,6 +1771,28 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
   String get eqr_valid_for => "Valid for";
   String get eqr_signin_required => "Sign in required";
   String get eqr_no_data => "No health data yet";
+  String get a11y_qr => "Emergency QR code.";
+  String a11y_qr_expires(String t) => "Emergency QR code. Token expires in $t.";
+  String get a11y_qr_expired => "Emergency QR code. Token expired.";
+  String get a11y_qr_hint => "Double tap to read details aloud.";
+  String a11y_days(int n) => "${_plural(n, one: '1 day', other: '$n days')}";
+  String a11y_hours(int n) => "${_plural(n, one: '1 hour', other: '$n hours')}";
+  String a11y_minutes(int n) =>
+      "${_plural(n, one: '1 minute', other: '$n minutes')}";
+  String a11y_seconds(int n) =>
+      "${_plural(n, one: '1 second', other: '$n seconds')}";
+  String a11y_blood(String type) => "Blood type $type.";
+  String get a11y_blood_unknown => "Blood type not recorded.";
+  String a11y_blood_pos(String group) => "$group positive";
+  String a11y_blood_neg(String group) => "$group negative";
+  String a11y_allergies(String list) => "Allergies: $list.";
+  String get a11y_no_allergies => "No known allergies.";
+  String a11y_conditions(String list) => "Chronic conditions: $list.";
+  String get a11y_no_conditions => "No chronic conditions.";
+  String a11y_contact(String name, String phone) =>
+      "Emergency contact: $name, $phone.";
+  String get a11y_no_contact => "No emergency contact.";
+  String a11y_number(String service, String number) => "$service, $number";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1889,6 +1928,44 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
         return eqr_signin_required;
       case 'eqr_no_data':
         return eqr_no_data;
+      case 'a11y_qr':
+        return a11y_qr;
+      case 'a11y_qr_expires':
+        return a11y_qr_expires;
+      case 'a11y_qr_expired':
+        return a11y_qr_expired;
+      case 'a11y_qr_hint':
+        return a11y_qr_hint;
+      case 'a11y_days':
+        return a11y_days;
+      case 'a11y_hours':
+        return a11y_hours;
+      case 'a11y_minutes':
+        return a11y_minutes;
+      case 'a11y_seconds':
+        return a11y_seconds;
+      case 'a11y_blood':
+        return a11y_blood;
+      case 'a11y_blood_unknown':
+        return a11y_blood_unknown;
+      case 'a11y_blood_pos':
+        return a11y_blood_pos;
+      case 'a11y_blood_neg':
+        return a11y_blood_neg;
+      case 'a11y_allergies':
+        return a11y_allergies;
+      case 'a11y_no_allergies':
+        return a11y_no_allergies;
+      case 'a11y_conditions':
+        return a11y_conditions;
+      case 'a11y_no_conditions':
+        return a11y_no_conditions;
+      case 'a11y_contact':
+        return a11y_contact;
+      case 'a11y_no_contact':
+        return a11y_no_contact;
+      case 'a11y_number':
+        return a11y_number;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -2626,6 +2703,7 @@ class WalkthroughStrings implements i69n.I69nMessageBundle {
   String get wt_demo_pin3 => "City Lab";
   String get wt_analytics_note =>
       "We also collect anonymous usage data to improve Balsm — never your health records. You can turn it off any time in Profile → Privacy & data.";
+  String a11y_step(int n, int total) => "Step $n of $total";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2687,6 +2765,8 @@ class WalkthroughStrings implements i69n.I69nMessageBundle {
         return wt_demo_pin3;
       case 'wt_analytics_note':
         return wt_analytics_note;
+      case 'a11y_step':
+        return a11y_step;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

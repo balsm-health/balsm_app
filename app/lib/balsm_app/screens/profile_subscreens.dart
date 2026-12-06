@@ -84,7 +84,13 @@ class SubScreen extends StatelessWidget {
                     onTap: () => Navigator.pop(context),
                   ),
                   children: [
-                    Expanded(child: Text(title, style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading))),
+                    Expanded(
+                      child: Semantics(
+                        container: true,
+                        header: true,
+                        child: Text(title, style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading)),
+                      ),
+                    ),
                     if (trailing case final trailing?) trailing,
                   ],
                 ),
@@ -124,17 +130,21 @@ class _SectionHead extends StatelessWidget {
   final String title;
   final PatientAppState s;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
-        child: Row(
-          children: [
-            Icon(icon, size: 16, color: s.accent.main),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
-            ),
-          ],
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        header: true,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: s.accent.main),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
         ),
       );
 }
@@ -596,42 +606,47 @@ class _NumField extends StatelessWidget {
   final VoidCallback onChanged;
   final PatientAppState s;
 
+  // The label is read with the field it names, in its own case (not spelled
+  // out as capitals).
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: Typo.meta(ar: s.rtl).copyWith(
-              fontSize: FontSizes.eyebrow,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-              color: AppColors.textTertiary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: controller,
-            textDirection: TextDirection.ltr,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => onChanged(),
-            style: Typo.num(size: FontSizes.subhead),
-            decoration: InputDecoration(
-              isDense: true,
-              filled: true,
-              fillColor: AppColors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(color: s.accent.main, width: 1.5),
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label.toUpperCase(),
+              semanticsLabel: label,
+              style: Typo.meta(ar: s.rtl).copyWith(
+                fontSize: FontSizes.eyebrow,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: AppColors.textTertiary,
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            TextField(
+              controller: controller,
+              textDirection: TextDirection.ltr,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => onChanged(),
+              style: Typo.num(size: FontSizes.subhead),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: AppColors.white,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                ),
+              ),
+            ),
+          ],
+        ),
       );
 }
 
@@ -675,32 +690,34 @@ class _ChipEditor extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Wrap(
                   spacing: 8,
-                  runSpacing: 8,
+                  runSpacing: onRemoveAt == null ? 8 : 0,
                   children: labels.indexed
                       .map(
-                        (e) => Container(
-                          padding: onRemoveAt == null
-                              ? const EdgeInsetsDirectional.only(start: 11, end: 11, top: 6, bottom: 6)
-                              : const EdgeInsetsDirectional.only(start: 11, end: 6, top: 4, bottom: 4),
-                          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
+                        (e) => switch (onRemoveAt) {
+                          final onRemoveAt? => _RemovableChip(
+                              s: s,
+                              bg: bg,
+                              fg: fg,
+                              removeLabel: s.strings.common.a11y_remove(e.$2),
+                              onRemove: () => onRemoveAt(e.$1),
+                              children: [
+                                Text(
+                                  e.$2,
+                                  style: Typo.body(ar: s.rtl)
+                                      .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
+                                ),
+                              ],
+                            ),
+                          _ => Container(
+                              padding: const EdgeInsetsDirectional.only(start: 11, end: 11, top: 6, bottom: 6),
+                              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
+                              child: Text(
                                 e.$2,
                                 style: Typo.body(ar: s.rtl)
                                     .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
                               ),
-                              if (onRemoveAt case final onRemoveAt?) ...[
-                                const SizedBox(width: 4),
-                                GestureDetector(
-                                  onTap: () => onRemoveAt(e.$1),
-                                  child: Icon(LucideIcons.x, size: 13, color: fg),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
+                            ),
+                        },
                       )
                       .toList(),
                 ),
@@ -732,21 +749,7 @@ class _ChipEditor extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Pressable(
-                  onTap: _add,
-                  scale: 0.94,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      border: Border.all(color: AppColors.borderStrong),
-                    ),
-                    child: const Icon(LucideIcons.plus, size: 18, color: AppColors.textPrimary),
-                  ),
-                ),
+                _AddButton(s: s, onTap: _add),
               ],
             ),
           ],
@@ -811,7 +814,7 @@ class _ConditionEditorState extends State<_ConditionEditor> {
             if (widget.conditions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Wrap(spacing: 8, runSpacing: 8, children: widget.conditions.map(_chip).toList()),
+                child: Wrap(spacing: 8, children: widget.conditions.map(_chip).toList()),
               ),
             _field(_name, s.strings.profile.pd_add_cond(s.gender), s.dir),
             const SizedBox(height: 8),
@@ -825,21 +828,7 @@ class _ConditionEditorState extends State<_ConditionEditor> {
                   child: _field(_year, s.strings.checkin.cond_onset_hint, TextDirection.ltr, number: true),
                 ),
                 const SizedBox(width: 8),
-                Pressable(
-                  onTap: _add,
-                  scale: 0.94,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      border: Border.all(color: AppColors.borderStrong),
-                    ),
-                    child: const Icon(LucideIcons.plus, size: 18, color: AppColors.textPrimary),
-                  ),
-                ),
+                _AddButton(s: s, onTap: _add),
               ],
             ),
           ],
@@ -851,32 +840,26 @@ class _ConditionEditorState extends State<_ConditionEditor> {
       if (c.icd10Code case final icd10Code? when c.icd10Code!.isNotEmpty) icd10Code,
       if (c.onsetYear case final onsetYear?) onsetYear.toString(),
     ].join(' · ');
-    return Container(
-      padding: const EdgeInsetsDirectional.only(start: 11, end: 6, top: 4, bottom: 4),
-      decoration: BoxDecoration(color: widget.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    return _RemovableChip(
+      s: s,
+      bg: widget.bg,
+      fg: widget.fg,
+      removeLabel: s.strings.common.a11y_remove(c.name),
+      onRemove: () => widget.onRemove(c.id),
+      children: [
+        Text(
+          c.name,
+          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: widget.fg),
+        ),
+        if (meta.isNotEmpty) ...[
+          const SizedBox(width: 6),
           Text(
-            c.name,
-            style:
-                Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: widget.fg),
-          ),
-          if (meta.isNotEmpty) ...[
-            const SizedBox(width: 6),
-            Text(
-              meta,
-              textDirection: TextDirection.ltr,
-              style: Typo.num(size: FontSizes.eyebrow, weight: FontWeight.w700, color: widget.fg),
-            ),
-          ],
-          const SizedBox(width: 4),
-          GestureDetector(
-            onTap: () => widget.onRemove(c.id),
-            child: Icon(LucideIcons.x, size: 13, color: widget.fg),
+            meta,
+            textDirection: TextDirection.ltr,
+            style: Typo.num(size: FontSizes.eyebrow, weight: FontWeight.w700, color: widget.fg),
           ),
         ],
-      ),
+      ],
     );
   }
 
@@ -900,6 +883,90 @@ class _ConditionEditorState extends State<_ConditionEditor> {
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
             borderSide: BorderSide(color: s.accent.main, width: 1.5),
+          ),
+        ),
+      );
+}
+
+/// A pill with a remove ×, drawn at the design's size inside a 48-tall row so
+/// the × has a full-size target: the last 48dp of the pill, the × at its end.
+/// The pill's text reads on its own; the target reads "Remove" and the item.
+class _RemovableChip extends StatelessWidget {
+  const _RemovableChip({
+    required this.s,
+    required this.bg,
+    required this.fg,
+    required this.removeLabel,
+    required this.onRemove,
+    required this.children,
+  });
+  final PatientAppState s;
+  final Color bg;
+  final Color fg;
+  final String removeLabel;
+  final VoidCallback onRemove;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: BalsmWindow.touchTarget,
+        child: Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            Container(
+              constraints: const BoxConstraints(minWidth: BalsmWindow.touchTarget),
+              padding: const EdgeInsetsDirectional.only(start: 11, end: 6, top: 4, bottom: 4),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ...children,
+                  const SizedBox(width: 4),
+                  Icon(LucideIcons.x, size: 13, color: fg),
+                ],
+              ),
+            ),
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              bottom: 0,
+              width: BalsmWindow.touchTarget,
+              child: Semantics(
+                container: true,
+                button: true,
+                label: removeLabel,
+                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onRemove),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// The square "+" beside an add field, at the 48dp floor.
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.s, required this.onTap});
+  final PatientAppState s;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        label: s.strings.common.a11y_add,
+        child: Pressable(
+          onTap: onTap,
+          scale: 0.94,
+          child: Container(
+            width: BalsmWindow.touchTarget,
+            height: BalsmWindow.touchTarget,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              border: Border.all(color: AppColors.borderStrong),
+            ),
+            child: const Icon(LucideIcons.plus, size: 18, color: AppColors.textPrimary),
           ),
         ),
       );
@@ -1083,25 +1150,32 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
         false,
       );
 
-  Widget _toggle(String title, String desc, bool on, ValueChanged<bool> set, {bool last = false}) => _Row(
-        [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+  /// One switch row, read as one node: its title, what it does, and whether
+  /// it is on.
+  Widget _toggle(String title, String desc, bool on, ValueChanged<bool> set, {bool last = false}) => MergeSemantics(
+        child: Semantics(
+          toggled: on,
+          child: _Row(
+            [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(desc, style: Typo.meta(ar: s.rtl)),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(desc, style: Typo.meta(ar: s.rtl)),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              PSwitch(on: on, accent: s.accent.main, onTap: () => set(!on)),
+            ],
+            last,
           ),
-          const SizedBox(width: 12),
-          PSwitch(on: on, accent: s.accent.main, onTap: () => set(!on)),
-        ],
-        last,
+        ),
       );
 
   Widget _action(
@@ -1144,8 +1218,8 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
       ],
       last,
     );
-    if (onTap == null) return row;
-    return Pressable(onTap: onTap, scale: 0.99, child: row);
+    if (onTap == null) return MergeSemantics(child: row);
+    return MergeSemantics(child: Semantics(button: true, child: Pressable(onTap: onTap, scale: 0.99, child: row)));
   }
 }
 
@@ -1235,41 +1309,49 @@ class EmergencyScreen extends StatelessWidget {
   }
 
   // `.emergency-tile:active { transform: scale(0.98) }` — tap-to-call tile.
-  Widget _tile(_EmergencyLine ct) => Pressable(
+  // Read as "Ambulance, 123": the service and the number it calls.
+  Widget _tile(_EmergencyLine ct) => Semantics(
+        container: true,
+        button: true,
+        label: s.strings.emergency.a11y_number(ct.$1, ct.$3),
         onTap: () => launchUrl(Uri(scheme: 'tel', path: ct.$3)),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
-            boxShadow: AppShadows.sm,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: ct.$5, borderRadius: BorderRadius.circular(AppRadii.md)),
-                child: Icon(ct.$2, size: 23, color: ct.$4),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                ct.$1,
-                style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-              ),
-              const SizedBox(height: 2),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(ct.$3, style: Typo.num(size: FontSizes.title)),
-                  Icon(LucideIcons.phone, size: 13, color: ct.$4),
-                ],
-              ),
-            ],
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: () => launchUrl(Uri(scheme: 'tel', path: ct.$3)),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppShadows.sm,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: ct.$5, borderRadius: BorderRadius.circular(AppRadii.md)),
+                  child: Icon(ct.$2, size: 23, color: ct.$4),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  ct.$1,
+                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(ct.$3, style: Typo.num(size: FontSizes.title)),
+                    Icon(LucideIcons.phone, size: 13, color: ct.$4),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       );
