@@ -104,9 +104,7 @@ class OfflineAccountService {
         await _s.readToken(kPlain) != null ||
         await _s.readToken(kLockout) != null;
     if (!orphaned) return;
-    for (final k in [kEmail, kHash, kPlain, kLockout, kPendingMerge]) {
-      await _s.deleteToken(k);
-    }
+    await Future.forEach([kEmail, kHash, kPlain, kLockout, kPendingMerge], _s.deleteToken);
     if (await _s.readToken(kRefreshToken) == null) {
       await _s.deleteToken(kUserId);
     }
@@ -160,9 +158,7 @@ class OfflineAccountService {
   /// Deletes every offline-account key, the account mode and `balsm.user_id`.
   /// Rows and vault files are the caller's to delete first (they need the id).
   Future<void> wipe() async {
-    for (final k in [kEmail, kHash, kPlain, kLockout, kPendingMerge, kAccountModeKey, kUserId]) {
-      await _s.deleteToken(k);
-    }
+    await Future.forEach([kEmail, kHash, kPlain, kLockout, kPendingMerge, kAccountModeKey, kUserId], _s.deleteToken);
   }
 
   Future<({int failures, DateTime? until})> _readLockout() async {

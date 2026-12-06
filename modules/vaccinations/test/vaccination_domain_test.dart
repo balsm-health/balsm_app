@@ -108,8 +108,8 @@ void main() {
         ],
         today: today,
       );
-      expect([for (final r in st.upcoming) r.vaccine], ['Test C', 'Test B']);
-      expect([for (final r in st.pastDue) r.vaccine], ['Test E', 'Test D']);
+      expect(st.upcoming.map((r) => r.vaccine).toList(), ['Test C', 'Test B']);
+      expect(st.pastDue.map((r) => r.vaccine).toList(), ['Test E', 'Test D']);
     });
 
     test('on the same day the higher dose, then the later entry, is the latest', () {

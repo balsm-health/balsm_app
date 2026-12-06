@@ -60,13 +60,15 @@ void main() {
     expect(find.text('Delete now (dev)'), findsNothing);
   });
 
-  for (final flavor in [Flavor.staging, Flavor.prod]) {
+  void neverShownCase(Flavor flavor) {
     testWidgets('${flavor.name} flavor never shows it, even with the flag on', (tester) async {
       await pump(tester, flavor: flavor, api: FakeDeletion());
 
       expect(find.text('Delete now (dev)'), findsNothing);
     });
   }
+
+  [Flavor.staging, Flavor.prod].forEach(neverShownCase);
 
   testWidgets('cancelling the confirm dialog calls nothing', (tester) async {
     final api = FakeDeletion();

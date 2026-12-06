@@ -102,9 +102,10 @@ void main() {
   });
 
   test('the team is ordered oldest first', () async {
-    for (final name in ['first', 'second', 'third']) {
-      await add.execute(userId: user, type: CareProviderType.doctor, name: name);
-    }
+    await Future.forEach(
+      ['first', 'second', 'third'],
+      (name) => add.execute(userId: user, type: CareProviderType.doctor, name: name),
+    );
     final team = await providers.findAll(scope: await profileId());
     expect(team.map((p) => p.name), ['first', 'second', 'third']);
   });
@@ -176,7 +177,7 @@ void main() {
       final id = await withProvider();
       await providers.putFile(id, 'vault/card.jpg');
       await providers.putFile(id, 'vault/referral.pdf');
-      expect([for (final a in await providers.findFiles(id)) a.locator], ['vault/card.jpg', 'vault/referral.pdf']);
+      expect((await providers.findFiles(id)).map((a) => a.locator).toList(), ['vault/card.jpg', 'vault/referral.pdf']);
     });
 
     test('detaching removes only the named path', () async {
@@ -184,7 +185,7 @@ void main() {
       await providers.putFile(id, 'vault/a.jpg');
       await providers.putFile(id, 'vault/b.jpg');
       await providers.deleteFile(id, 'vault/a.jpg');
-      expect([for (final a in await providers.findFiles(id)) a.locator], ['vault/b.jpg']);
+      expect((await providers.findFiles(id)).map((a) => a.locator).toList(), ['vault/b.jpg']);
     });
 
     test('removing the provider cascades its files away', () async {
@@ -205,7 +206,7 @@ void main() {
     test('watchProviderFiles emits the current set', () async {
       final id = await withProvider();
       await providers.putFile(id, 'vault/card.jpg');
-      expect([for (final a in await providers.watchFiles(id).first) a.locator], ['vault/card.jpg']);
+      expect((await providers.watchFiles(id).first).map((a) => a.locator).toList(), ['vault/card.jpg']);
     });
 
     test('a link attaches beside a file and keeps its kind', () async {
@@ -233,7 +234,7 @@ void main() {
       await providers.putFile(id, 'vault/card.jpg');
       await providers.putLink(id, 'https://example.org/x');
       await providers.deleteFile(id, 'https://example.org/x');
-      expect([for (final a in await providers.findFiles(id)) a.locator], ['vault/card.jpg']);
+      expect((await providers.findFiles(id)).map((a) => a.locator).toList(), ['vault/card.jpg']);
     });
   });
 
@@ -246,9 +247,8 @@ void main() {
     test('schemes that should never be opened later are refused', () {
       // A pasted attachment is opened externally on tap; these are not
       // addresses, they are ways to run or read something local.
-      for (final v in ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,x', 'tel:+20100']) {
-        expect(isStorableLink(v), isFalse, reason: v);
-      }
+      void refused(String v) => expect(isStorableLink(v), isFalse, reason: v);
+      ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,x', 'tel:+20100'].forEach(refused);
     });
 
     test('a bare string is refused rather than guessed at', () {

@@ -70,9 +70,8 @@ class PublicEmergencyResolveScreen extends ConsumerWidget {
     // Web: parse `k=` out of the URL fragment.
     if (kIsWeb) {
       final fragment = Uri.base.fragment; // e.g. "k=ABC123"
-      for (final part in fragment.split('&')) {
-        if (part.startsWith('k=')) return part.substring(2);
-      }
+      final part = fragment.split('&').where((p) => p.startsWith('k=')).firstOrNull;
+      if (part != null) return part.substring(2);
     }
     return '';
   }

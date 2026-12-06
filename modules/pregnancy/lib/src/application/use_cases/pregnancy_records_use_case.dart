@@ -55,10 +55,7 @@ class PregnancyRecordsUseCase {
     if (built.isFailure) return built;
     final p = await activePregnancy(_pregnancies, pregnancyId, motherId);
     if (p.isFailure) return AppResult.failure(p.error);
-    final active = {
-      for (final b in await _babies.listBabies(pregnancyId))
-        if (b.isActive) b.id,
-    };
+    final active = (await _babies.listBabies(pregnancyId)).where((b) => b.isActive).map((b) => b.id).toSet();
     if (!built.value.babyIds.every(active.contains)) return AppResult.failure(const NotFoundFailure());
     try {
       await _pregnancies.addItem(built.value, scope: motherId);

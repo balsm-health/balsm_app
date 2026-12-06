@@ -84,10 +84,10 @@ void main() {
       await ds.put(const GrowthEntryId.value('s1'), entry('s1', DateTime(2026, 9)), scope: self);
 
       final log = await ds.findAll();
-      expect([for (final g in log) g.id.value], ['g2', 'g1']);
+      expect(log.map((g) => g.id.value).toList(), ['g2', 'g1']);
       expect((log.first.weightKg, log.first.heightCm), (null, 77.5));
       expect(log.last.measuredOn, DateTime.utc(2026, 4, 3));
-      expect([for (final g in await ds.findAll(scope: self)) g.id.value], ['s1']);
+      expect((await ds.findAll(scope: self)).map((g) => g.id.value).toList(), ['s1']);
     });
 
     test("refuses another account's person and a closed profile", () async {
@@ -108,7 +108,7 @@ void main() {
 
     test('delete is soft and watchAll follows every change', () async {
       final seen = <List<String>>[];
-      final sub = ds.watchAll().listen((l) => seen.add([for (final g in l) g.id.value]));
+      final sub = ds.watchAll().listen((l) => seen.add(l.map((g) => g.id.value).toList()));
       await pumpEventQueue();
       await ds.put(const GrowthEntryId.value('w1'), entry('w1', DateTime(2026, 10)));
       await pumpEventQueue();

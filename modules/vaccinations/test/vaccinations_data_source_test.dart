@@ -67,10 +67,10 @@ void main() {
     await ds.put(const VaccinationRecordId.value('c1'), dose('c1', on: DateTime.utc(2026, 2)), scope: child);
     await ds.put(const VaccinationRecordId.value('c2'), dose('c2', n: 2, on: DateTime.utc(2026, 6)), scope: child);
 
-    expect([for (final r in await ds.findAll()) r.id.value], ['a1']);
-    expect([for (final r in await ds.findAll(scope: child)) r.id.value], ['c2', 'c1']);
+    expect((await ds.findAll()).map((r) => r.id.value).toList(), ['a1']);
+    expect((await ds.findAll(scope: child)).map((r) => r.id.value).toList(), ['c2', 'c1']);
     active = child;
-    expect([for (final r in await ds.findAll()) r.id.value], ['c2', 'c1'], reason: 'null scope follows the active');
+    expect((await ds.findAll()).map((r) => r.id.value).toList(), ['c2', 'c1'], reason: 'null scope follows the active');
     expect(await ds.find(const VaccinationRecordId.value('a1')), isNull);
   });
 
@@ -106,7 +106,7 @@ void main() {
 
   test('watchAll re-emits after each write and delete', () async {
     final seen = <List<String>>[];
-    final sub = ds.watchAll(scope: child).listen((l) => seen.add([for (final r in l) r.id.value]));
+    final sub = ds.watchAll(scope: child).listen((l) => seen.add(l.map((r) => r.id.value).toList()));
     await pumpEventQueue();
     await ds.put(const VaccinationRecordId.value('w1'), dose('w1'), scope: child);
     await pumpEventQueue();

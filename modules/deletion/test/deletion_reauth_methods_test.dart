@@ -188,10 +188,13 @@ void main() {
       (en.reauthUnavailable, ar.reauthUnavailable),
       (en.scheduledDateUnknown, ar.scheduledDateUnknown),
     ];
-    for (final (e, a) in pairs) {
+    void hasArabic((String, String) pair) {
+      final (e, a) = pair;
       expect(a, isNot(e));
       expect(a, matches(RegExp('[؀-ۿ]')));
     }
+
+    pairs.forEach(hasArabic);
   });
 
   group('design system', () {

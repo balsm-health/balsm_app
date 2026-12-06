@@ -161,8 +161,7 @@ class CheckIn {
     if (symptomsEdited && symptom != null) {
       symptoms = {...this.symptoms.where((x) => x != symptom), ...edit.symptoms};
       symptomDetails = {
-        for (final e in this.symptomDetails.entries)
-          if (e.key != symptom) e.key: e.value,
+        ...Map.fromEntries(this.symptomDetails.entries.where((e) => e.key != symptom)),
         ...edit.symptomDetails,
       };
       if (symptom.hasLocation || edit.symptoms.any((x) => x.hasLocation)) painSites = edit.painSites;

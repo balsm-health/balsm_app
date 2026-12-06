@@ -56,7 +56,7 @@ void main() {
 
       expect(r.isSuccess, isTrue);
       expect(r.value.id, p.id, reason: 'a new id would orphan the files');
-      expect([for (final a in await providers.findFiles(p.id)) a.locator], ['vault/card.png']);
+      expect((await providers.findFiles(p.id)).map((a) => a.locator).toList(), ['vault/card.png']);
     });
 
     test('cleared fields persist as null, not empty strings', () async {
@@ -131,7 +131,7 @@ void main() {
     });
 
     test('a non-web scheme is never offered as a link', () async {
-      for (final bad in ['javascript:alert(1)', 'file:///etc/passwd', 'tel:+20225550100']) {
+      Future<void> neverALink(String bad) async {
         final p = await seed(mapUrl: bad);
         expect(
           (await providers.findAll(scope: p.healthProfileId)).last.hasDirections,
@@ -139,6 +139,8 @@ void main() {
           reason: '$bad must not become a tappable link',
         );
       }
+
+      await Future.forEach(['javascript:alert(1)', 'file:///etc/passwd', 'tel:+20225550100'], neverALink);
     });
 
     test('a link can be added by editing a provider saved without one', () async {

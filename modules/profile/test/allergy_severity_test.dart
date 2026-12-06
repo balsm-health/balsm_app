@@ -11,9 +11,8 @@ void main() {
   });
 
   test('round-trips through the persisted form', () {
-    for (final level in AllergySeverity.values) {
-      expect(AllergySeverity.fromWire(level.wire), level);
-    }
+    void roundTrips(AllergySeverity level) => expect(AllergySeverity.fromWire(level.wire), level);
+    AllergySeverity.values.forEach(roundTrips);
   });
 
   test('an unknown value is null, not a crash', () {

@@ -9,10 +9,5 @@ enum DefaultGroup {
   /// Stable stored key (`member_group.system_key`).
   final String key;
 
-  static DefaultGroup? tryFromKey(String? key) {
-    for (final g in values) {
-      if (g.key == key) return g;
-    }
-    return null;
-  }
+  static DefaultGroup? tryFromKey(String? key) => values.where((g) => g.key == key).firstOrNull;
 }

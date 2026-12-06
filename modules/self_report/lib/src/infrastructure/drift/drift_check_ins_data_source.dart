@@ -74,17 +74,17 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
       variables: [Variable<String>(p.value)],
     ).get();
     final histories = await _history.historiesOf(p);
-    return [for (final r in rows) await _hydrate(r.data, histories[r.data['id']])];
+    // One row at a time, in row order.
+    final checkIns = <CheckIn>[];
+    await Future.forEach(rows, (r) async => checkIns.add(await _hydrate(r.data, histories[r.data['id']])));
+    return checkIns;
   }
 
   @override
   Future<List<CheckIn>> findMany(Iterable<CheckInId> keys, {HealthProfileId? scope}) async {
-    final result = <CheckIn>[];
-    for (final k in keys) {
-      final c = await find(k, scope: scope);
-      if (c != null) result.add(c);
-    }
-    return result;
+    final found = <CheckIn?>[];
+    await Future.forEach(keys, (k) async => found.add(await find(k, scope: scope)));
+    return found.nonNulls.toList();
   }
 
   @override
@@ -155,7 +155,7 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
         variables: [Variable<String>(key.value)],
         updateKind: UpdateKind.delete,
       );
-      for (final s in value.symptoms) {
+      await Future.forEach(value.symptoms, (s) async {
         final detail = value.symptomDetails[s];
         await _db.customInsert(
           'INSERT INTO check_in_symptom (check_in_id, symptom_id, urine_color, urine_ml, blood) VALUES (?, ?, ?, ?, ?)',
@@ -169,17 +169,18 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
             Variable<int>(detail?.blood ?? false ? 1 : 0),
           ],
         );
-      }
-      for (final site in value.painSites) {
-        await _db.customInsert(
+      });
+      await Future.forEach(
+        value.painSites,
+        (site) => _db.customInsert(
           'INSERT INTO check_in_pain_region (check_in_id, region_id, tissue_id) VALUES (?, ?, ?)',
           variables: [
             Variable<String>(key.value),
             Variable<String>(site.region.id),
             Variable<String>(site.tissue.id),
           ],
-        );
-      }
+        ),
+      );
       await _history.append(key.value, p, value.history);
     });
     _notifyChanged();
@@ -188,9 +189,7 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
   @override
   Future<void> putBulk(Map<CheckInId, CheckIn> values, {HealthProfileId? scope}) async {
     final p = _require(scope);
-    for (final e in values.entries) {
-      await put(e.key, e.value, scope: p);
-    }
+    await Future.forEach(values.entries, (e) => put(e.key, e.value, scope: p));
   }
 
   @override
@@ -206,9 +205,7 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
 
   @override
   Future<void> deleteMany(Iterable<CheckInId> keys, {HealthProfileId? scope}) async {
-    for (final k in keys) {
-      await delete(k, scope: scope);
-    }
+    await Future.forEach(keys, (k) => delete(k, scope: scope));
   }
 
   @override
@@ -250,27 +247,31 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
         final score => Mood(score),
       },
       painLevel: PainLevel(row['pain_level'] as int),
-      painSites: {
-        for (final r in regionRows)
+      painSites: regionRows
           // Legacy rows predate tissue_id and default to muscle. A pair that no
           // longer resolves (retired location, or one dropped from that layer)
           // is skipped rather than coerced onto a layer it is not on.
-          if (BodyRegion.fromId(
-            r.read<String>('region_id'),
-            BodyTissue.fromId(r.read<String>('tissue_id')) ?? BodyTissue.muscle,
+          .map(
+            (r) => BodyRegion.fromId(
+              r.read<String>('region_id'),
+              BodyTissue.fromId(r.read<String>('tissue_id')) ?? BodyTissue.muscle,
+            ),
           )
-              case final reg?)
-            PainSite(reg),
-      },
-      symptoms: {
-        for (final s in symptomRows)
-          if (SymptomId.fromId(s.read<String>('symptom_id')) case final sym?) sym,
-      },
-      symptomDetails: {
-        for (final s in symptomRows)
-          if (SymptomId.fromId(s.read<String>('symptom_id')) case final sym?)
-            if (_detailOf(s) case final d? when !d.isEmpty) sym: d,
-      },
+          .nonNulls
+          .map(PainSite.new)
+          .toSet(),
+      symptoms: symptomRows.map((s) => SymptomId.fromId(s.read<String>('symptom_id'))).nonNulls.toSet(),
+      symptomDetails: Map.fromEntries(
+        symptomRows.expand(
+          (s) => switch (SymptomId.fromId(s.read<String>('symptom_id'))) {
+            final sym? => switch (_detailOf(s)) {
+                final d? when !d.isEmpty => [MapEntry(sym, d)],
+                _ => const <MapEntry<SymptomId, SymptomDetail>>[],
+              },
+            null => const <MapEntry<SymptomId, SymptomDetail>>[],
+          },
+        ),
+      ),
       vitals: Vitals.fromRow(row),
       note: row['note'] as String?,
       photoRecordId: row['photo_record_id'] as String?,

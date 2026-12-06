@@ -31,13 +31,11 @@ Iterable<DateTime> dosesOn(Medication med, DateTime dayStart) sync* {
       slots = _everyHours(startDay, cfg, day, next);
   }
 
-  for (final at in slots) {
+  yield* slots.where(
     // Schedules made before today's rules began at the moment of adding, not
     // at midnight; their earlier slots that day never existed.
-    if (at.isBefore(med.startDate)) continue;
-    if (med.endDate != null && !at.isBefore(med.endDate!)) continue;
-    yield at;
-  }
+    (at) => !at.isBefore(med.startDate) && !(med.endDate != null && !at.isBefore(med.endDate!)),
+  );
 }
 
 /// Default dose times for [perDay] doses a day: spread from 08:00 to 20:00
@@ -48,7 +46,7 @@ List<String> suggestedTimes(int perDay) {
   const first = 8 * 60;
   final last = (n <= 3 ? 20 : 22) * 60;
   final step = ((last - first) / (n - 1)) ~/ 15 * 15;
-  return [for (var i = 0; i < n; i++) _hhmm(first + i * step)];
+  return List.generate(n, (i) => _hhmm(first + i * step));
 }
 
 /// End of a set period that starts on [start]: [count] days, weeks or months
@@ -84,12 +82,12 @@ Iterable<DateTime> _everyHours(DateTime startDay, ScheduleConfig cfg, DateTime d
 
 Iterable<DateTime> _at(DateTime day, Iterable<String> times) sync* {
   final sorted = [...times]..sort();
-  for (final hhmm in sorted) {
+  yield* sorted.map((hhmm) {
     final parts = hhmm.split(':');
     final hour = int.tryParse(parts.first) ?? 0;
     final minute = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
-    yield DateTime(day.year, day.month, day.day, hour, minute);
-  }
+    return DateTime(day.year, day.month, day.day, hour, minute);
+  });
 }
 
 int _daysBetween(DateTime a, DateTime b) =>

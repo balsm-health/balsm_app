@@ -83,9 +83,8 @@ sealed class BodyRegion extends BaseEnum<String, BodyRegion> {
     ...Organ.values,
   ];
 
-  static final Map<(String, BodyTissue), BodyRegion> _byKey = {
-    for (final r in all) (r.value, r.tissue): r,
-  };
+  static final Map<(String, BodyTissue), BodyRegion> _byKey =
+      Map.fromEntries(all.map((r) => MapEntry((r.value, r.tissue), r)));
 
   /// Resolve a stored `(region_id, tissue_id)` pair, or null if the location
   /// is not a hotspot on that layer (unknown / retired / wrong layer).

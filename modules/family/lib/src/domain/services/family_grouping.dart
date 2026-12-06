@@ -24,26 +24,28 @@ List<FamilySection> groupFamily(List<MemberGroup> groups, List<FamilyMember> mem
   final kept = <MemberGroup>[];
   final alias = <MemberGroupId, MemberGroupId>{};
   final byKey = <DefaultGroup, MemberGroup>{};
-  for (final g in ordered) {
+  void file(MemberGroup g) {
     final key = g.defaultGroup;
     final first = key == null ? null : byKey[key];
     if (first != null) {
       alias[g.id] = first.id;
-      continue;
+      return;
     }
     if (key != null) byKey[key] = g;
     kept.add(g);
   }
+
+  ordered.forEach(file);
   final fallback = byKey[DefaultGroup.family]?.id ?? (kept.isEmpty ? null : kept.first.id);
-  final known = {for (final g in kept) g.id};
+  final known = kept.map((g) => g.id).toSet();
 
   MemberGroupId? home(FamilyMember m) {
     final id = switch (m.groupId) { final groupId? => (alias[groupId] ?? groupId), _ => null };
     return id != null && known.contains(id) ? id : fallback;
   }
 
-  return [
-    for (final g in kept)
-      if (members.where((m) => home(m) == g.id).toList() case final list when list.isNotEmpty) FamilySection(g, list),
-  ];
+  return kept
+      .map((g) => FamilySection(g, members.where((m) => home(m) == g.id).toList()))
+      .where((s) => s.members.isNotEmpty)
+      .toList();
 }

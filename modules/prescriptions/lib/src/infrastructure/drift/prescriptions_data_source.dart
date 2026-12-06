@@ -64,10 +64,9 @@ class DriftPrescriptionsDataSource extends PrescriptionsDataSource {
         source: row['source'] as String?,
         attachmentPath: row['attachment_path'] as String?,
         attachmentKind: row['attachment_kind'] as String?,
-        items: [
-          for (final e in jsonDecode(row['items'] as String) as List)
-            PrescribedItem.fromJson((e as Map).cast<String, dynamic>()),
-        ],
+        items: (jsonDecode(row['items'] as String) as List)
+            .map((e) => PrescribedItem.fromJson((e as Map).cast<String, dynamic>()))
+            .toList(),
         issuedAt: DateTime.parse(row['issued_at'] as String),
         validUntil: switch (row['valid_until'] as String?) {
           final v? => DateTime.parse(v),
@@ -97,17 +96,14 @@ class DriftPrescriptionsDataSource extends PrescriptionsDataSource {
       'SELECT * FROM $_table WHERE health_profile_id = ? ORDER BY issued_at DESC',
       variables: [Variable<String>(profile.value)],
     ).get();
-    return [for (final r in rows) _hydrate(r.data)];
+    return rows.map((r) => _hydrate(r.data)).toList();
   }
 
   @override
   Future<List<Prescription>> findMany(Iterable<PrescriptionId> keys, {HealthProfileId? scope}) async {
-    final out = <Prescription>[];
-    for (final k in keys) {
-      final a = await find(k, scope: scope);
-      if (a != null) out.add(a);
-    }
-    return out;
+    final found = <Prescription?>[];
+    await Future.forEach(keys, (k) async => found.add(await find(k, scope: scope)));
+    return found.nonNulls.toList();
   }
 
   @override
@@ -157,7 +153,7 @@ class DriftPrescriptionsDataSource extends PrescriptionsDataSource {
         Variable<String>(value.source),
         Variable<String>(value.attachmentPath),
         Variable<String>(value.attachmentKind),
-        Variable<String>(jsonEncode([for (final i in value.items) i.toJson()])),
+        Variable<String>(jsonEncode(value.items.map((i) => i.toJson()).toList())),
         Variable<String>(value.issuedAt.toUtc().toIso8601String()),
         Variable<String>(value.validUntil?.toUtc().toIso8601String()),
         Variable<String>(value.createdAt.toUtc().toIso8601String()),
@@ -169,9 +165,7 @@ class DriftPrescriptionsDataSource extends PrescriptionsDataSource {
   @override
   Future<void> putBulk(Map<PrescriptionId, Prescription> values, {HealthProfileId? scope}) async {
     final profile = _require(scope);
-    for (final e in values.entries) {
-      await put(e.key, e.value, scope: profile);
-    }
+    await Future.forEach(values.entries, (e) => put(e.key, e.value, scope: profile));
   }
 
   @override
@@ -187,9 +181,7 @@ class DriftPrescriptionsDataSource extends PrescriptionsDataSource {
 
   @override
   Future<void> deleteMany(Iterable<PrescriptionId> keys, {HealthProfileId? scope}) async {
-    for (final k in keys) {
-      await delete(k, scope: scope);
-    }
+    await Future.forEach(keys, (k) => delete(k, scope: scope));
   }
 
   @override

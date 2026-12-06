@@ -76,12 +76,13 @@ class ImportCareContactsUseCase {
       final created = <CareProvider>[];
       final now = DateTime.now().toUtc();
 
-      for (final contact in contacts) {
-        if (room == 0) break;
-        if (contact.name.trim().isEmpty) continue;
-        if (contact.isAlreadyOnTeam(seen)) continue;
+      // Not promoted inside the closure below: `profile` is reassigned above.
+      final profileId = profile.id;
+      void take(ImportedContact contact) {
+        if (contact.name.trim().isEmpty) return;
+        if (contact.isAlreadyOnTeam(seen)) return;
 
-        final row = contact.toCareProvider(profile.id, createdAt: now);
+        final row = contact.toCareProvider(profileId, createdAt: now);
         final name = row.name.length > maxFieldLength ? row.name.substring(0, maxFieldLength) : row.name;
 
         final id = CareProviderId.uuid();
@@ -101,6 +102,9 @@ class ImportCareContactsUseCase {
         seen.add(draft);
         room--;
       }
+
+      // Lazy: `room` is re-checked before each contact, so the import stops once it is full.
+      contacts.takeWhile((_) => room != 0).forEach(take);
 
       if (drafts.isEmpty) return AppResult.success(const []);
 

@@ -111,12 +111,14 @@ void main() {
       Bone.bk_r_hand,
     ];
     final back = BodyTissue.bone.regions(BodyView.back);
-    for (final r in backArms) {
+    void onBackView(Bone r) {
       expect(back, contains(r));
       expect(r.view, BodyView.back);
       expect(r.label(const Messages()), isNotEmpty);
       expect(r.label(const Messages_ar()), isNotEmpty);
     }
+
+    backArms.forEach(onBackView);
     expect(Bone.bk_l_upper_arm.label(const Messages()), Bone.l_upper_arm.label(const Messages()));
     expect(Bone.bk_r_hand.label(const Messages_ar()), Bone.r_hand.label(const Messages_ar()));
   });

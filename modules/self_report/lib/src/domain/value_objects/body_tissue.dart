@@ -15,9 +15,7 @@ enum BodyTissue {
   /// Stable persistence id — [name] (skin, muscle, …).
   String get id => name;
 
-  static final Map<String, BodyTissue> _byId = {
-    for (final t in values) t.id: t,
-  };
+  static final Map<String, BodyTissue> _byId = Map.fromEntries(values.map((t) => MapEntry(t.id, t)));
 
   /// Resolve a stored tissue id, or null if unknown / retired.
   static BodyTissue? fromId(String id) => _byId[id];
@@ -33,14 +31,13 @@ enum BodyTissue {
         organ => Organ.values,
       };
 
-  static final Map<(BodyTissue, BodyView), List<BodyRegion>> _byView = {
-    for (final t in values)
-      for (final v in BodyView.values)
-        (t, v): List.unmodifiable([
-          for (final r in t.catalog)
-            if (r.view == v) r,
-        ]),
-  };
+  static final Map<(BodyTissue, BodyView), List<BodyRegion>> _byView = Map.fromEntries(
+    values.expand(
+      (t) => BodyView.values.map(
+        (v) => MapEntry((t, v), List<BodyRegion>.unmodifiable(t.catalog.where((r) => r.view == v))),
+      ),
+    ),
+  );
 
   /// Regions selectable on this layer for [view]. Built once, safe to call
   /// from `build` — no per-frame allocation.

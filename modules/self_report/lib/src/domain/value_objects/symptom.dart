@@ -51,9 +51,7 @@ class SymptomId {
     stool,
   ];
 
-  static final Map<String, SymptomId> _byId = {
-    for (final s in catalog) s.id: s,
-  };
+  static final Map<String, SymptomId> _byId = Map.fromEntries(catalog.map((s) => MapEntry(s.id, s)));
 
   /// Resolve a stored symptom id, or null if unknown (retired catalog entry).
   static SymptomId? fromId(String id) => _byId[id];

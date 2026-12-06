@@ -42,7 +42,7 @@ class MedicationDraft {
   /// The reminder times, earliest first, as `HH:mm`.
   List<String> get sortedTimes {
     final sorted = [...times]..sort((a, b) => (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute));
-    return [for (final t in sorted) '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}'];
+    return sorted.map((t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}').toList();
   }
 
   MedicationDraft _copy({
@@ -66,8 +66,7 @@ class MedicationDraft {
 
   MedicationDraft withSchedule(ScheduleType type) => _copy(scheduleType: type);
 
-  MedicationDraft toggleDay(int day) =>
-      _copy(days: days.contains(day) ? ({...days}..remove(day)) : {...days, day});
+  MedicationDraft toggleDay(int day) => _copy(days: days.contains(day) ? ({...days}..remove(day)) : {...days, day});
 
   MedicationDraft addTime(TimeOfDay t) => _copy(times: [...times, t]);
 

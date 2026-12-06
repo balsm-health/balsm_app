@@ -49,26 +49,25 @@ final todayDosesProvider = FutureProvider<List<TodayDose>>((ref) async {
   final dayEnd = dayStart.add(const Duration(days: 1));
 
   final doses = <TodayDose>[];
-  for (final med in meds) {
-    if (med.isExpired()) continue;
+  // Sequential, in list order: one read per medication.
+  await Future.forEach(meds.where((med) => !med.isExpired()), (med) async {
     final events = await dao.getDoseEvents(med.id, from: dayStart, to: dayEnd);
     // Latest event per scheduledAt wins (corrections supersede originals).
-    // Ordering by recordedAt and letting the map literal overwrite expresses
+    // Ordering by recordedAt and letting the later entry overwrite expresses
     // that directly; on an exact recordedAt tie the later-listed row wins.
     final inOrder = [...events]..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
-    final latestBySlot = {
-      for (final e in inOrder) e.scheduledAt.toIso8601String(): e,
-    };
+    final latestBySlot = Map.fromEntries(inOrder.map((e) => MapEntry(e.scheduledAt.toIso8601String(), e)));
 
-    doses.addAll([
-      for (final at in dosesOn(med, dayStart))
-        TodayDose(
+    doses.addAll(
+      dosesOn(med, dayStart).map(
+        (at) => TodayDose(
           medication: med,
           scheduledAt: at,
           event: latestBySlot[at.toIso8601String()],
         ),
-    ]);
-  }
+      ),
+    );
+  });
 
   doses.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
   return doses;
@@ -96,26 +95,23 @@ final weekAdherenceProvider = FutureProvider<WeekAdherence>((ref) async {
 
   var scheduled = 0;
   var taken = 0;
-  for (final med in meds) {
+  await Future.forEach(meds, (med) async {
     final events = await dao.getDoseEvents(med.id, from: rangeStart, to: rangeEnd);
-    final latestBySlot = <String, DoseEvent>{};
-    for (final e in events) {
+    final latestBySlot = events.fold(<String, DoseEvent>{}, (latest, e) {
       final key = e.scheduledAt.toIso8601String();
-      final existing = latestBySlot[key];
+      final existing = latest[key];
       if (existing == null || e.recordedAt.isAfter(existing.recordedAt)) {
-        latestBySlot[key] = e;
+        latest[key] = e;
       }
-    }
-    for (var i = 0; i < 7; i++) {
-      final dayStart = DateTime(rangeStart.year, rangeStart.month, rangeStart.day + i);
-      for (final at in dosesOn(med, dayStart)) {
-        scheduled += 1;
-        if (latestBySlot[at.toIso8601String()]?.outcome == DoseOutcome.taken) {
-          taken += 1;
-        }
-      }
-    }
-  }
+      return latest;
+    });
+    final slots = Iterable<int>.generate(7)
+        .map((i) => DateTime(rangeStart.year, rangeStart.month, rangeStart.day + i))
+        .expand((dayStart) => dosesOn(med, dayStart))
+        .toList();
+    scheduled += slots.length;
+    taken += slots.where((at) => latestBySlot[at.toIso8601String()]?.outcome == DoseOutcome.taken).length;
+  });
   return WeekAdherence(scheduled: scheduled, taken: taken);
 });
 

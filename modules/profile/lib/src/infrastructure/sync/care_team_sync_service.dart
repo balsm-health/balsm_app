@@ -132,8 +132,9 @@ class CareTeamSyncService {
       variables: [Variable.withString(profileId.value), Variable.withString(_entity)],
     ).get();
 
-    for (final r in rows) {
-      await _outbox.enqueue(
+    await Future.forEach(
+      rows,
+      (r) => _outbox.enqueue(
         entity: _entity,
         entityId: r.read<String>('id'),
         op: OutboxOp.upsert,
@@ -153,8 +154,8 @@ class CareTeamSyncService {
           'created_at': DateTime.fromMillisecondsSinceEpoch(r.read<int>('created_at'), isUtc: true).toIso8601String(),
         }),
         userId: user.value,
-      );
-    }
+      ),
+    );
 
     await _db.customStatement(
       '''
@@ -168,8 +169,9 @@ class CareTeamSyncService {
   Future<void> _drainInner() async {
     final user = _activeUser();
     if (user == null) return;
-    for (final entry in await _outbox.pending(userId: user.value)) {
-      if (entry.entity != _entity) continue;
+    // In queue order; a retryable failure rethrows and stops the drain.
+    Future<void> drainOne(OutboxEntry entry) async {
+      if (entry.entity != _entity) return;
       try {
         switch (entry.op) {
           case OutboxOp.upsert:
@@ -203,7 +205,7 @@ class CareTeamSyncService {
           // a 409 in particular is resolved by the pull that follows, which
           // brings the tombstone down and deletes the row locally.
           await _outbox.complete(entry.id);
-          continue;
+          return;
         }
         await _outbox.fail(entry.id, e.toString());
         // Retryable (5xx, offline): STOP here. Skipping ahead would let a delete
@@ -215,6 +217,8 @@ class CareTeamSyncService {
         rethrow;
       }
     }
+
+    await Future.forEach(await _outbox.pending(userId: user.value), drainOne);
   }
 
   Future<void> _pullInner(HealthProfileId profileId) async {
@@ -223,12 +227,12 @@ class CareTeamSyncService {
     if (rows.isEmpty) return;
 
     var changed = false;
-    for (final row in rows) {
+    await Future.forEach(rows, (row) async {
       // Rows are keyed to the account, not to a profile: the id this device
       // minted is not the one the row was written under. Map them onto the
       // local profile as they land.
       if (await _merge(row, profileId)) changed = true;
-    }
+    });
 
     // Advance to the newest updated_at actually applied.
     final newest = rows.map((r) => r.updatedAt).reduce((a, b) => a.isAfter(b) ? a : b);

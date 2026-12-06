@@ -24,13 +24,7 @@ class LatestReadings {
 
   /// [history] is newest first, as the check-in history streams it.
   factory LatestReadings.from(List<CheckIn> history) {
-    V? newest<V>(V? Function(CheckIn c) pick) {
-      for (final c in history) {
-        final v = pick(c);
-        if (v != null) return v;
-      }
-      return null;
-    }
+    V? newest<V>(V? Function(CheckIn c) pick) => history.map(pick).where((v) => v != null).firstOrNull;
 
     final bp = newest((c) => c.vitals.systolic != null && c.vitals.diastolic != null ? c.vitals : null);
     // One check-in supplies both the value and how it was taken.
