@@ -380,6 +380,8 @@ class _FlowSubmit extends StatelessWidget {
               accent: s.accent,
               ar: ar,
               onTap: valid ? onSave : null,
+              // The hint below, said with the button to a screen reader.
+              blockedReason: valid ? null : s.strings.checkin.ql_save_hint(s.gender),
             ),
           ),
           if (!valid)

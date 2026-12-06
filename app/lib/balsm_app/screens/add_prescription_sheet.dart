@@ -228,6 +228,8 @@ class _PrescriptionForm extends ConsumerWidget {
             accent: s.accent,
             ar: s.rtl,
             onTap: canSave ? onSave : null,
+            // A screen reader hears what Add waits for.
+            blockedReason: draft.ready ? null : m.rx_a11y_need_content,
           ),
         ),
       ],

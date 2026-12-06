@@ -11,9 +11,12 @@ export 'package:core/core.dart'
         AccentScope,
         BtnSize,
         BtnVariant,
+        LiveMessage,
         MinTapTarget,
         PButton,
         Pressable,
+        RouteTitle,
+        ScreenReader,
         SheetGrab,
         SheetPresentation,
         SheetSize,
@@ -154,9 +157,9 @@ class PadTop extends StatelessWidget {
 // ── App bar row (.appbar) ────────────────────────────────────
 ///
 /// Pass the screen's title as [title] — it fills the free width (as an
-/// `Expanded` child would) and is marked a heading, so a screen reader can
-/// jump to it. Callers that still put the title in [children] should wrap it
-/// in `Semantics(header: true)` themselves.
+/// `Expanded` child would) and is a [RouteTitle]: a heading that names the
+/// route, where screen-reader focus lands when the screen opens. Callers that
+/// still put the title in [children] wrap it in [RouteTitle] themselves.
 class AppBarRow extends StatelessWidget {
   const AppBarRow({this.children = const [], super.key, this.leading, this.title});
   final Widget? leading;
@@ -172,7 +175,7 @@ class AppBarRow extends StatelessWidget {
         child: Row(
           children: [
             if (leading case final leading?) ...[leading, const SizedBox(width: 12)],
-            if (title case final title?) Expanded(child: Semantics(header: true, child: title)),
+            if (title case final title?) Expanded(child: RouteTitle(child: title)),
             ...children,
           ],
         ),

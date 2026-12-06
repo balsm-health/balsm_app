@@ -24,14 +24,20 @@ class VaultAttachmentThumb extends ConsumerWidget {
     this.compact = false,
     this.onOpen,
     this.semanticLabel,
+    this.date,
   });
 
   final String path;
   final String? title;
   final double height;
 
-  /// What a screen reader says for the thumb. Defaults to its kind and title
-  /// ("Photo attachment, Lab report"); a gallery passes the position too.
+  /// The owning record's date, said with the thumb and carried into the
+  /// viewer. Null when the file has no record date.
+  final DateTime? date;
+
+  /// What a screen reader says for the thumb. Defaults to its kind and the
+  /// record it belongs to ("Photo attachment, from Lab report, 3 December
+  /// 2026"); a strip passes the position too.
   final String? semanticLabel;
 
   /// Design `AttachmentThumb`'s `compact` prop: a square grid tile rather than
@@ -47,12 +53,10 @@ class VaultAttachmentThumb extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     final isPdf = path.toLowerCase().endsWith('.pdf');
-    final r = s.strings.records;
-    final open = onOpen ?? () => VaultFileViewer.open(context, path: path, title: title);
+    final open = onOpen ?? () => VaultFileViewer.open(context, path: path, title: title, date: date);
     // One labelled button per thumb: the picture itself says nothing to a
     // screen reader, and "PDF" alone does not say it opens.
-    final kind = isPdf ? r.att_a11y_pdf : r.att_a11y_photo;
-    final label = semanticLabel ?? switch (title) { final t? when t.isNotEmpty => '$kind, $t', _ => kind };
+    final label = semanticLabel ?? attachmentSpokenLabel(s, path, title: title, date: date);
     Widget announce(Widget child) =>
         Semantics(button: true, image: !isPdf, label: label, onTap: open, excludeSemantics: true, child: child);
     if (compact) {
@@ -220,7 +224,7 @@ class RecordAttachmentThumb extends ConsumerWidget {
     final record = records?.where((r) => r.id.value == recordId).firstOrNull;
     final path = record?.filePath;
     if (record == null || path == null) return const SizedBox.shrink();
-    return VaultAttachmentThumb(path: path, title: record.title, height: height);
+    return VaultAttachmentThumb(path: path, title: record.title, date: record.takenAt, height: height);
   }
 }
 
@@ -245,6 +249,7 @@ class VaultAttachmentGallery extends StatelessWidget {
     super.key,
     this.height = 200,
     this.title,
+    this.date,
     this.onRemove,
     this.onAdd,
     this.addLabel,
@@ -257,6 +262,9 @@ class VaultAttachmentGallery extends StatelessWidget {
 
   /// Shown on the lead thumb and carried into the viewer.
   final String? title;
+
+  /// The owning record's date, said with each file. Null when there is none.
+  final DateTime? date;
 
   /// Index-based, matching the design's `onRemove(i)`. Null hides the affordance.
   final ValueChanged<int>? onRemove;
@@ -277,16 +285,15 @@ class VaultAttachmentGallery extends StatelessWidget {
     final rest = paths.length <= 1 ? const <String>[] : paths.sublist(1);
     final r = s.strings.records;
 
-    /// "Photo attachment, 2 of 5" — the kind, and where it sits in the set.
-    String tileLabel(int i) {
-      final kind = paths[i].toLowerCase().endsWith('.pdf') ? r.att_a11y_pdf : r.att_a11y_photo;
-      return paths.length == 1 ? kind : '$kind, ${r.att_a11y_of('${i + 1}', '${paths.length}')}';
-    }
+    /// "Photo attachment, 2 of 5, from Blood test, 3 December 2026" — the
+    /// kind, where it sits in the set, and whose it is.
+    String tileLabel(int i) =>
+        attachmentSpokenLabel(s, paths[i], index: i, total: paths.length, title: title, date: date);
 
     /// The tile opens the viewer on the whole set at [i]; the thumb's own
     /// single-file action is replaced, for touch and for a screen reader.
     Widget tile(int i, Widget thumb) {
-      void open() => VaultFileViewer.openAll(context, paths: paths, index: i, title: title);
+      void open() => VaultFileViewer.openAll(context, paths: paths, index: i, title: title, date: date);
       return Semantics(
         button: true,
         label: tileLabel(i),

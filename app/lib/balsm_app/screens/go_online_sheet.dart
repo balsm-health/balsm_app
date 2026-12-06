@@ -166,8 +166,9 @@ class _GoOnlineSheetState extends ConsumerState<_GoOnlineSheet> {
               if (_errorText(s, error) case final text?)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Semantics(
-                    liveRegion: true,
+                  child: LiveMessage(
+                    message: text,
+                    assertive: true,
                     child: Text(
                       text,
                       style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),

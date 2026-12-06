@@ -101,6 +101,10 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
   late final PatientAppState state = ref.read(patientAppStateProvider);
   final _navKey = GlobalKey<NavigatorState>();
 
+  /// Screen-reader focus lands on the title of every screen, sheet and dialog
+  /// as it opens. One instance: an observer serves one navigator.
+  final _headingFocus = RouteHeadingFocus();
+
   /// Rasterisation root for the desktop menu's Save-screenshot action.
   // Shared with Dev Config, which screenshots the app for bug reports.
   final GlobalKey<State<StatefulWidget>> _captureKey = appCaptureKey;
@@ -487,7 +491,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
         builder: (context) => MaterialApp(
           debugShowCheckedModeBanner: false,
           navigatorKey: _navKey,
-          navigatorObservers: widget.navObservers,
+          navigatorObservers: [...widget.navObservers, _headingFocus],
           // G2: wire Flutter's Material/Cupertino/widget localizations so date
           // pickers, semantics and default tooltips localize. The app's own
           // string system (i69n `tr()`) is unchanged; these delegates only
@@ -637,6 +641,11 @@ class _MainApp extends ConsumerStatefulWidget {
 
 class _MainAppState extends ConsumerState<_MainApp> {
   AppTab? _lastTab;
+
+  /// Set at the first tab switch: from then on, a tab's title takes
+  /// screen-reader focus as it appears. The first screen at launch does not
+  /// move it.
+  bool _switchedTab = false;
   bool _navLoading = false;
   Timer? _navTimer;
 
@@ -667,10 +676,14 @@ class _MainAppState extends ConsumerState<_MainApp> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    // The frame a tab changes in is replaced by the loading skeleton; focus
+    // waits for the screen that follows it.
+    final changing = _lastTab != null && _lastTab != s.tab;
     if (_lastTab == null) {
       _lastTab = s.tab;
     } else if (_lastTab != s.tab) {
       _lastTab = s.tab;
+      _switchedTab = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _flashNav();
       });
@@ -679,7 +692,7 @@ class _MainAppState extends ConsumerState<_MainApp> {
     // Patient app tabs: home / map (nearby care) / medications / profile, plus
     // the quick-log FAB (self-report). Any tab id without a case still
     // resolves to the "coming next" placeholder rather than crashing.
-    final screen = switch (s.tab) {
+    final tabScreen = switch (s.tab) {
       AppTab.home => const HomeScreen(),
       AppTab.map => MapScreen(filterRequest: s.mapFilterRequest),
       AppTab.meds => const MedsScreen(),
@@ -688,6 +701,9 @@ class _MainAppState extends ConsumerState<_MainApp> {
       AppTab.prescriptions => const PrescriptionsScreen(),
       AppTab.profile => const ProfileScreen(),
     };
+    // Swapped in place, not pushed, so no route change tells the reader; the
+    // new tab's title takes focus once the skeleton gives way to it.
+    final screen = FocusHeadingOnShow(key: ValueKey(s.tab), enabled: _switchedTab && !changing, child: tabScreen);
 
     final content = LayoutBuilder(
       builder: (context, c) {

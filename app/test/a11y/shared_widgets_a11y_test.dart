@@ -233,9 +233,12 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('app bar title is a heading and back is a labelled button', (tester) async {
+  testWidgets('app bar title is a heading that names the route, and back is a labelled button', (tester) async {
     final handle = await pump(tester, BalsmAppBar.withBack(title: 'Settings', onBack: noop));
-    expect(tester.getSemantics(find.bySemanticsLabel('Settings')), matchesSemantics(isHeader: true, label: 'Settings'));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Settings')),
+      matchesSemantics(isHeader: true, namesRoute: true, label: 'Settings'),
+    );
     expect(
       tester.getSemantics(find.bySemanticsLabel('Back')),
       matchesSemantics(isButton: true, hasTapAction: true, label: 'Back'),
@@ -392,7 +395,7 @@ void main() {
 
   // ── app kit ──────────────────────────────────────────────────────────────
 
-  testWidgets('app bar row title is a heading', (tester) async {
+  testWidgets('app bar row title is a heading that names the route', (tester) async {
     final handle = await pump(
       tester,
       AppBarRow(
@@ -402,7 +405,7 @@ void main() {
     );
     expect(
       tester.getSemantics(find.bySemanticsLabel('Medications')),
-      matchesSemantics(isHeader: true, label: 'Medications'),
+      matchesSemantics(isHeader: true, namesRoute: true, label: 'Medications'),
     );
     await expectAccessible(tester);
     handle.dispose();

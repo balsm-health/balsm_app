@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../localization/core_messages.dart';
+import '../a11y/screen_reader.dart';
 import '../tokens.dart';
 import 'min_tap_target.dart';
 
@@ -52,9 +53,9 @@ class BalsmAppBar extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: switch (title) {
-                // The screen's title is a heading, so a screen reader can jump to it.
-                final title? => Semantics(
-                    header: true,
+                // The screen's title is a heading that names the route, so a
+                // screen reader says it on arrival and can jump to it.
+                final title? => RouteTitle(
                     child: Text(
                       title,
                       style: const TextStyle(

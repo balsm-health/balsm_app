@@ -23,6 +23,7 @@ import '../routes.dart';
 import '../widgets/auth_fields.dart';
 import '../widgets/language_pill.dart';
 import '../widgets/legal_sheet.dart';
+import 'a11y_announce.dart';
 import 'remove_device_account.dart';
 import 'social_sign_in_block.dart';
 import 'walkthrough_screen.dart';
@@ -495,6 +496,16 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
     return emailOk && pwCtrl.text.length >= OfflineAccountService.minPasswordLength;
   }
 
+  /// Why Continue is disabled, first unmet rule first; null when nothing is
+  /// missing.
+  String? _blockedReason(PatientAppState s) {
+    if (!isPlausibleEmail(ctrl.text)) return s.strings.auth.a11y_need_email;
+    if (pwCtrl.text.length < OfflineAccountService.minPasswordLength) {
+      return s.strings.auth.a11y_need_password('${OfflineAccountService.minPasswordLength}');
+    }
+    return null;
+  }
+
   bool get _busy => ref.read(credentialsControllerProvider).submitting;
 
   void _showForgotPassword(String email) {
@@ -726,8 +737,9 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                       if (error != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: Semantics(
-                            liveRegion: true,
+                          child: LiveMessage(
+                            message: error,
+                            assertive: true,
                             child: Text(
                               error,
                               textAlign: TextAlign.center,
@@ -745,6 +757,8 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                           accent: s.accent,
                           ar: s.rtl,
                           onTap: ok && !busy ? () => _submit(s) : null,
+                          // A screen reader hears what the button waits for.
+                          blockedReason: busy ? null : _blockedReason(s),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -949,8 +963,9 @@ class _UnlockScreenState extends ConsumerState<_UnlockScreen> {
                     else if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
+                        child: LiveMessage(
+                          message: error,
+                          assertive: true,
                           child: Text(
                             error,
                             textAlign: TextAlign.center,
@@ -1078,8 +1093,9 @@ class _MergeOrDiscardScreenState extends ConsumerState<_MergeOrDiscardScreen> {
                     if (state.error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
+                        child: LiveMessage(
+                          message: st.merge_failed(s.gender),
+                          assertive: true,
                           child: Text(
                             st.merge_failed(s.gender),
                             textAlign: TextAlign.center,
@@ -1533,8 +1549,9 @@ class _OtpScreenState extends ConsumerState<_OtpScreen> with WidgetsBindingObser
                       if (error != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 16),
-                          child: Semantics(
-                            liveRegion: true,
+                          child: LiveMessage(
+                            message: error,
+                            assertive: true,
                             child: Text(
                               error,
                               textAlign: TextAlign.center,
@@ -1769,8 +1786,9 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
+                        child: LiveMessage(
+                          message: error,
+                          assertive: true,
                           child: Text(
                             error,
                             textAlign: TextAlign.center,
@@ -1899,6 +1917,21 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     unawaited(enterAfterSignIn(context, ref, s));
   }
 
+  /// Why Create is disabled, first missing field first; null when nothing is.
+  String? _blockedReason(PatientAppState s, Object? dob) {
+    final f = s.strings.family;
+    final handle = ref.watch(handleCheckProvider(_handleKey).select((h) => h.status));
+    if ('${first.text} ${last.text}'.trim().length <= 1) return f.f_a11y_need_name;
+    if (dob == null) return f.f_a11y_need_dob;
+    return switch (handle) {
+      UsernameStatus.taken => s.strings.auth.un_taken,
+      UsernameStatus.invalid => s.strings.auth.un_invalid,
+      UsernameStatus.required => s.strings.auth.un_required,
+      UsernameStatus.checking => s.strings.auth.un_checking,
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -2005,6 +2038,8 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                         accent: s.accent,
                         ar: s.rtl,
                         onTap: ok && !_creating ? _createAccount : null,
+                        // A screen reader hears what the button waits for.
+                        blockedReason: _creating ? null : _blockedReason(s, draft.dob),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -2080,9 +2115,12 @@ class _UsernameField extends ConsumerWidget {
           if (msg.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(
+              // The result of a check is said once as it arrives ("That handle
+              // is taken"); "Checking…" between keystrokes is not.
+              child: handleStatusText(
+                status,
+                Text(msg, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: col)),
                 msg,
-                style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: col),
               ),
             ),
           if (controller.text.isNotEmpty)
@@ -2398,8 +2436,9 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
               if (_error case final error?)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Semantics(
-                    liveRegion: true,
+                  child: LiveMessage(
+                    message: error,
+                    assertive: true,
                     child: Text(
                       error,
                       style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),

@@ -203,7 +203,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Semantics(header: true, child: Text(s.strings.checkin.trends, style: Typo.heading(ar: s.rtl))),
+              child: RouteTitle(child: Text(s.strings.checkin.trends, style: Typo.heading(ar: s.rtl))),
             ),
             const DataLocPill(category: DataCategory.vitals),
           ],

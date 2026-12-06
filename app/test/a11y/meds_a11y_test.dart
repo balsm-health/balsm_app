@@ -197,6 +197,22 @@ void main() {
       expect(recorder.outcomes, [DoseOutcome.taken]);
       expect(tester.takeAnnouncements(), contains(isAccessibilityAnnouncement('Placebex, Taken')));
     });
+
+    testWidgets('adding a medication: Add says it waits for a name, until one is typed', (tester) async {
+      final (s, _) = await pump(tester, meds: [alpha]);
+      await tester.tap(find.bySemanticsLabel(s.strings.common.a11y_add).first);
+      await tester.pumpAndSettle();
+      final m = s.strings.meds;
+      final waiting = find.semantics.byPredicate((n) => n.getSemanticsData().hint == m.med_a11y_need_name);
+      expect(waiting, findsOne);
+      expect(waiting.evaluate().single, isSemantics(isButton: true, isEnabled: false));
+      await tester.enterText(
+        find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)).first,
+        'Samplex',
+      );
+      await tester.pump();
+      expect(find.semantics.byPredicate((n) => n.getSemanticsData().hint == m.med_a11y_need_name), findsNothing);
+    });
   });
 
   // ── Prescriptions ───────────────────────────────────────────────────────

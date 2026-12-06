@@ -172,8 +172,9 @@ class _AddEmailPasswordSheetState extends ConsumerState<AddEmailPasswordSheet> {
               if (state.error case final error?)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(top: 12),
-                  child: Semantics(
-                    liveRegion: true,
+                  child: LiveMessage(
+                    message: _message(error),
+                    assertive: true,
                     child: Text(
                       _message(error),
                       style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),

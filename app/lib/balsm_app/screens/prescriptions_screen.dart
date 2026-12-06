@@ -119,8 +119,7 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Semantics(
-                          header: true,
+                        child: RouteTitle(
                           child: Text(s.strings.records.prescriptions, style: Typo.heading(ar: s.rtl)),
                         ),
                       ),
@@ -464,8 +463,18 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 20),
                       child: rx.attachmentKind == 'image'
-                          ? VaultAttachmentThumb(path: rx.attachmentPath!, title: rx.title, height: 240)
-                          : _LinkAttach(path: rx.attachmentPath!, kind: rx.attachmentKind ?? 'url', title: rx.title),
+                          ? VaultAttachmentThumb(
+                              path: rx.attachmentPath!,
+                              title: rx.title,
+                              date: rx.issuedAt,
+                              height: 240,
+                            )
+                          : _LinkAttach(
+                              path: rx.attachmentPath!,
+                              kind: rx.attachmentKind ?? 'url',
+                              title: rx.title,
+                              date: rx.issuedAt,
+                            ),
                     ),
                   if (active && !rx.isSelf && (rx.reference ?? '').isNotEmpty) _QrBlock(reference: rx.reference!),
                   if (rx.items.isNotEmpty) ...[
@@ -605,10 +614,13 @@ class _QrBlock extends StatelessWidget {
 }
 
 class _LinkAttach extends StatelessWidget {
-  const _LinkAttach({required this.path, required this.kind, this.title});
+  const _LinkAttach({required this.path, required this.kind, this.title, this.date});
   final String path;
   final String kind;
   final String? title;
+
+  /// The prescription's date, said with the file in the viewer.
+  final DateTime? date;
 
   @override
   Widget build(BuildContext context) {
@@ -621,7 +633,7 @@ class _LinkAttach extends StatelessWidget {
       child: Pressable(
         onTap: () {
           if (isPdf) {
-            unawaited(VaultFileViewer.open(context, path: path, title: title));
+            unawaited(VaultFileViewer.open(context, path: path, title: title, date: date));
           } else {
             unawaited(launchUrl(Uri.parse(path), mode: LaunchMode.externalApplication));
           }

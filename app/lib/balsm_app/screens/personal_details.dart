@@ -244,7 +244,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
     final newHandle = handle.text.trim();
     // A device-only account has just stored it on the device; nothing to claim.
     if (s.accountMode == AccountMode.deviceOnly) _draft.handleClaimed(newHandle);
-    final available = ref.read(handleCheckProvider(_handleKey)).status == UsernameStatus.available;
+    final available = ref.watch(handleCheckProvider(_handleKey).select((h) => h.status)) == UsernameStatus.available;
     if (newHandle != ref.read(profileEditDraftProvider(_form)).origHandle && available) {
       final claim = await ref.read(claimHandleUseCaseProvider).execute(newHandle);
       if (!mounted) return;
@@ -356,6 +356,16 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
     });
   }
 
+  /// The handle's status line while it holds Save back; null when it does not.
+  String? _handleBlock(PatientAppState s) =>
+      switch (ref.watch(handleCheckProvider(_handleKey).select((h) => h.status))) {
+        UsernameStatus.taken => s.strings.auth.un_taken,
+        UsernameStatus.invalid => s.strings.auth.un_invalid,
+        UsernameStatus.required => s.strings.auth.un_required,
+        UsernameStatus.checking => s.strings.auth.un_checking,
+        _ => null,
+      };
+
   @override
   Widget build(BuildContext context) {
     // Real on-device emergency contacts (PHI). Empty while loading / signed out.
@@ -381,9 +391,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
             ),
             children: [
               Expanded(
-                child: Semantics(
-                  container: true,
-                  header: true,
+                child: RouteTitle(
                   child: Text(
                     s.strings.profile.p_personal,
                     style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
@@ -521,6 +529,8 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                       accent: s.accent,
                       ar: s.rtl,
                       onTap: canSave ? _requestSave : null,
+                      // While the handle holds Save back, a screen reader hears why.
+                      blockedReason: loaded && !_saving ? _handleBlock(s) : null,
                     ),
                   ),
                 ],
@@ -693,9 +703,14 @@ class _HandleField extends ConsumerWidget {
             child: switch (message) {
               final message? => Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(
+                  // The result of a check is said once as it arrives.
+                  child: handleStatusText(
+                    status,
+                    Text(
+                      message,
+                      style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: statusColor),
+                    ),
                     message,
-                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: statusColor),
                   ),
                 ),
               _ => const SizedBox(width: double.infinity),
@@ -2092,20 +2107,25 @@ class _ErrorBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ar = Directionality.of(context) == TextDirection.rtl;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: AppColors.dangerBackground, borderRadius: BorderRadius.circular(AppRadii.md)),
-      child: Row(
-        children: [
-          const Icon(LucideIcons.alertCircle, size: 18, color: AppColors.danger),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              msg,
-              style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.danger),
+    // A failed action, so it interrupts: said at once on both platforms.
+    return LiveMessage(
+      message: msg,
+      assertive: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: AppColors.dangerBackground, borderRadius: BorderRadius.circular(AppRadii.md)),
+        child: Row(
+          children: [
+            const Icon(LucideIcons.alertCircle, size: 18, color: AppColors.danger),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                msg,
+                style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.danger),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

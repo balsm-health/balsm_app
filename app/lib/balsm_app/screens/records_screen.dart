@@ -246,8 +246,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                       const SizedBox(width: 12),
                     ],
                     Expanded(
-                      child: Semantics(
-                        header: true,
+                      child: RouteTitle(
                         child: Text(s.strings.records.records, style: Typo.heading(ar: s.rtl)),
                       ),
                     ),

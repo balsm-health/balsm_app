@@ -140,6 +140,8 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get otp_verifying => "Verifying…";
   String get pw_invalid_creds => "Invalid email or password.";
   String get pw_min_hint => "At least 8 characters";
+  String get a11y_need_email => "Enter a valid email address to continue.";
+  String a11y_need_password(String n) => "The password needs at least $n characters.";
   String get mode_online => "Online";
   String get mode_device => "Device only";
   String get device_title => "Account on this device";
@@ -253,6 +255,10 @@ class AuthStrings implements i69n.I69nMessageBundle {
         return pw_invalid_creds;
       case 'pw_min_hint':
         return pw_min_hint;
+      case 'a11y_need_email':
+        return a11y_need_email;
+      case 'a11y_need_password':
+        return a11y_need_password;
       case 'mode_online':
         return mode_online;
       case 'mode_device':
@@ -410,6 +416,8 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get map_search_ph => "Search clinics, pharmacies…";
   String get map_all => "All";
   String get map_distance => "away";
+  String map_a11y_place(String name, String type) => "$name, $type";
+  String map_a11y_place_far(String name, String type, String distance) => "$name, $type, $distance away";
   String get map_call => "Call";
   String get map_directions => "Directions";
   String get map_list => "List";
@@ -562,6 +570,10 @@ class CareStrings implements i69n.I69nMessageBundle {
         return map_all;
       case 'map_distance':
         return map_distance;
+      case 'map_a11y_place':
+        return map_a11y_place;
+      case 'map_a11y_place_far':
+        return map_a11y_place_far;
       case 'map_call':
         return map_call;
       case 'map_directions':
@@ -1380,6 +1392,10 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get fam_self_add => "You can't add yourself — this is your own code";
   String get fam_self_add_manual => "That's your own name — family members are other people";
   String get fam_scan_invalid => "That isn't a Balsm profile code";
+  String fam_scan_a11y_start(Gender gender) =>
+      "Point the camera at the QR code. The phone vibrates when the code is read.";
+  String fam_scan_a11y_hint(Gender gender) =>
+      "No code read yet. Move the phone slowly away from the code and hold it steady.";
   String fam_scan_failed(Gender gender) => "Couldn't read this code — try again";
   String get perm_camera_denied => "Balsm doesn’t have permission to use the camera.";
   String get perm_photos_denied => "Balsm doesn’t have permission to use your photos.";
@@ -1581,6 +1597,10 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return fam_self_add_manual;
       case 'fam_scan_invalid':
         return fam_scan_invalid;
+      case 'fam_scan_a11y_start':
+        return fam_scan_a11y_start;
+      case 'fam_scan_a11y_hint':
+        return fam_scan_a11y_hint;
       case 'fam_scan_failed':
         return fam_scan_failed;
       case 'perm_camera_denied':
@@ -2090,6 +2110,7 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get rx_manual => "Type it in";
   String rx_or_paste_url(Gender gender) => "or paste a link";
   String get rx_url_ph => "https://…";
+  String get rx_a11y_need_content => "Add a photo, a link or a medication name to save.";
   String get rx_med_name_ph => "Medication name";
   String get rx_med_dose_ph => "Dose (e.g. 500 mg)";
   String get rx_med_desc_ph => "Notes (optional)";
@@ -2145,6 +2166,7 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get med_ph_dose => "e.g. 500 mg";
   String get med_reminder_time => "Daily reminder time";
   String get med_add_btn => "Add medication";
+  String get med_a11y_need_name => "Enter the medication name to save.";
   String get med_time_morning => "Morning";
   String get med_time_midday => "Midday";
   String get med_time_evening => "Evening";
@@ -2254,6 +2276,8 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return rx_or_paste_url;
       case 'rx_url_ph':
         return rx_url_ph;
+      case 'rx_a11y_need_content':
+        return rx_a11y_need_content;
       case 'rx_med_name_ph':
         return rx_med_name_ph;
       case 'rx_med_dose_ph':
@@ -2360,6 +2384,8 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return med_reminder_time;
       case 'med_add_btn':
         return med_add_btn;
+      case 'med_a11y_need_name':
+        return med_a11y_need_name;
       case 'med_time_morning':
         return med_time_morning;
       case 'med_time_midday':
@@ -3436,6 +3462,9 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String get att_a11y_remove => "Remove attachment";
   String get att_a11y_prev => "Previous file";
   String get att_a11y_next => "Next file";
+  String att_a11y_from(String title) => "from $title";
+  String att_a11y_from_on(String title, String date) => "from $title, $date";
+  String att_a11y_on(String date) => "dated $date";
   String rec_n_selected(String n) => "$n selected";
   String rec_delete_n_title(String n) => "Delete $n records?";
   String get rec_delete_n_body => "The records and their files are removed from this device. This cannot be undone.";
@@ -3593,6 +3622,12 @@ class RecordsStrings implements i69n.I69nMessageBundle {
         return att_a11y_prev;
       case 'att_a11y_next':
         return att_a11y_next;
+      case 'att_a11y_from':
+        return att_a11y_from;
+      case 'att_a11y_from_on':
+        return att_a11y_from_on;
+      case 'att_a11y_on':
+        return att_a11y_on;
       case 'rec_n_selected':
         return rec_n_selected;
       case 'rec_delete_n_title':
@@ -4864,6 +4899,12 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String get f_relation => "Relation";
   String get f_name => "Name";
   String f_name_ph(Gender gender) => "Name as you want it shown";
+  String get f_a11y_need_name => "Enter a name.";
+  String get f_a11y_name_long => "The name is too long.";
+  String get f_a11y_need_relation => "Choose how you are related.";
+  String get f_a11y_need_dob => "Enter the date of birth.";
+  String get f_a11y_dob_future => "The date of birth can't be in the future.";
+  String get f_a11y_need_sex => "Choose the sex.";
   String get f_group => "Group";
   String get f_dob => "Date of birth";
   String get f_dob_ph => "DD / MM / YYYY";
@@ -5152,6 +5193,18 @@ class FamilyStrings implements i69n.I69nMessageBundle {
         return f_name;
       case 'f_name_ph':
         return f_name_ph;
+      case 'f_a11y_need_name':
+        return f_a11y_need_name;
+      case 'f_a11y_name_long':
+        return f_a11y_name_long;
+      case 'f_a11y_need_relation':
+        return f_a11y_need_relation;
+      case 'f_a11y_need_dob':
+        return f_a11y_need_dob;
+      case 'f_a11y_dob_future':
+        return f_a11y_dob_future;
+      case 'f_a11y_need_sex':
+        return f_a11y_need_sex;
       case 'f_group':
         return f_group;
       case 'f_dob':

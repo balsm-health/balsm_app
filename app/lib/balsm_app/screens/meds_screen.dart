@@ -209,9 +209,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Semantics(
-                              header: true,
-                              container: true,
+                            RouteTitle(
                               child: Text(
                                 s.strings.meds.medications,
                                 style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
@@ -956,6 +954,8 @@ class _AddMedSheetState extends ConsumerState<_AddMedSheet> {
               accent: s.accent,
               ar: s.rtl,
               onTap: ready ? _submit : null,
+              // A screen reader hears what Add waits for.
+              blockedReason: draft.isNamed ? null : m.med_a11y_need_name,
             ),
           ),
         ],

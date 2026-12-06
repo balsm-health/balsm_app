@@ -175,6 +175,30 @@ void main() {
         return s;
       });
 
+  /// Everything sent to the platform's accessibility channel: announcements
+  /// and screen-reader focus moves.
+  List<Map<Object?, Object?>> captureA11y(WidgetTester tester) {
+    final sent = <Map<Object?, Object?>>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility,
+        (m) async {
+      if (m is Map<Object?, Object?>) sent.add(m);
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, null),
+    );
+    return sent;
+  }
+
+  List<String> spoken(List<Map<Object?, Object?>> sent) => sent
+      .where((m) => m['type'] == 'announce')
+      .map((m) => (m['data']! as Map<Object?, Object?>)['message']! as String)
+      .toList();
+
+  /// The button whose semantics hint is [hint] (a blocked Save's reason).
+  SemanticsFinder hinted(String hint) => find.semantics.byPredicate((n) => n.getSemanticsData().hint == hint);
+
   group('Profile', () {
     testWidgets('the profile tab', (tester) async {
       final handle = tester.ensureSemantics();
@@ -273,6 +297,22 @@ void main() {
     testWidgets('set a password', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpSheet(tester, showSetPasswordSheet);
+      await expectAccessible(tester);
+      handle.dispose();
+    });
+
+    testWidgets('set a password: Save says what it waits for, and a mismatch is spoken as it appears', (tester) async {
+      ScreenReader.reset();
+      final handle = tester.ensureSemantics();
+      final s = await pumpSheet(tester, showSetPasswordSheet);
+      final p = s.strings.privacy;
+      expect(hinted(s.strings.auth.a11y_need_password('8')), findsOne);
+
+      await tester.enterText(find.byKey(const Key('setPasswordField')), 'sample-pass-1');
+      await tester.enterText(find.byKey(const Key('setPasswordConfirmField')), 'sample');
+      await tester.pump();
+      expect(tester.getSemantics(find.text(p.pv_set_pw_mismatch)), isSemantics(isLiveRegion: true));
+      expect(hinted(p.pv_set_pw_mismatch), findsOne);
       await expectAccessible(tester);
       handle.dispose();
     });
@@ -487,6 +527,37 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets("opening a pin's card says the place and moves focus to its name", (tester) async {
+      final handle = tester.ensureSemantics();
+      final sent = captureA11y(tester);
+      quietTiles();
+      final s = await pump(
+        tester,
+        const MapScreen(),
+        settle: false,
+        size: const Size(402, 844),
+        overrides: [
+          ...directory([CarePin.of(pharmacy)]),
+          careEntityProvider.overrideWith((ref, id) async => pharmacy),
+        ],
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final c = s.strings.care;
+      tester.semantics.tap(find.semantics.byLabel(c.map_a11y_pin(CareEntityType.pharmacy.label(c))));
+      await tester.pump();
+      // Frame by frame, as a phone draws the card rising in.
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(spoken(sent), contains(mapPlaceSpoken(s, pharmacy)));
+      expect(mapPlaceSpoken(s, pharmacy), 'Test Pharmacy, ${CareEntityType.pharmacy.label(c)}, 0.4 km away');
+      final title = tester.getSemantics(find.bySemanticsLabel('Test Pharmacy'));
+      expect(title, isSemantics(isHeader: true));
+      expect(sent.where((m) => m['type'] == 'focus').map((m) => m['nodeId']), [title.id]);
+      handle.dispose();
+    });
+
     testWidgets('the list view', (tester) async {
       quietTiles();
       final handle = tester.ensureSemantics();
@@ -626,6 +697,23 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      handle.dispose();
+    });
+
+    testWidgets('adding a member: Save says the first missing field, and moves on as it is filled', (tester) async {
+      final handle = tester.ensureSemantics();
+      final s = await pump(tester, const AddMemberScreen(), state: familyState(), overrides: family());
+      final f = s.strings.family;
+      expect(hinted(f.f_a11y_need_name), findsOne);
+      await tester.enterText(find.byType(TextField).first, 'Test Child');
+      await tester.pump();
+      expect(hinted(f.f_a11y_need_name), findsNothing);
+      expect(
+        find.semantics.byPredicate(
+          (n) => [f.f_a11y_need_relation, f.f_a11y_need_dob, f.f_a11y_need_sex].contains(n.getSemanticsData().hint),
+        ),
+        findsOne,
+      );
       handle.dispose();
     });
   });

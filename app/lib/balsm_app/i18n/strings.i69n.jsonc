@@ -31,6 +31,9 @@
     "otp_verifying": "Verifying…",
     "pw_invalid_creds": "Invalid email or password.",
     "pw_min_hint": "At least 8 characters",
+    // Screen reader: why the disabled Continue button is waiting.
+    "a11y_need_email": "Enter a valid email address to continue.",
+    "a11y_need_password(String n)": "The password needs at least $n characters.",
     "mode_online": "Online",
     "mode_device": "Device only",
     "device_title": "Account on this device",
@@ -107,6 +110,9 @@
     "map_search_ph": "Search clinics, pharmacies…",
     "map_all": "All",
     "map_distance": "away",
+    // Screen reader: what is said when a map pin opens its place card.
+    "map_a11y_place(String name, String type)": "$name, $type",
+    "map_a11y_place_far(String name, String type, String distance)": "$name, $type, $distance away",
     "map_call": "Call",
     "map_directions": "Directions",
     "map_list": "List",
@@ -487,6 +493,9 @@
     "fam_self_add": "You can't add yourself \u2014 this is your own code",
     "fam_self_add_manual": "That's your own name \u2014 family members are other people",
     "fam_scan_invalid": "That isn't a Balsm profile code",
+    // Screen reader: spoken guidance while scanning a family QR code.
+    "fam_scan_a11y_start(Gender gender)": "Point the camera at the QR code. The phone vibrates when the code is read.",
+    "fam_scan_a11y_hint(Gender gender)": "No code read yet. Move the phone slowly away from the code and hold it steady.",
     "fam_scan_failed(Gender gender)": "Couldn't read this code \u2014 try again",
     // The OS refused camera or photo access: say so, and offer the setting that fixes it.
     "perm_camera_denied": "Balsm doesn\u2019t have permission to use the camera.",
@@ -689,6 +698,8 @@
     "rx_manual": "Type it in",
     "rx_or_paste_url(Gender gender)": "or paste a link",
     "rx_url_ph": "https://…",
+    // Screen reader: why the disabled Add prescription button is waiting.
+    "rx_a11y_need_content": "Add a photo, a link or a medication name to save.",
     "rx_med_name_ph": "Medication name",
     "rx_med_dose_ph": "Dose (e.g. 500 mg)",
     "rx_med_desc_ph": "Notes (optional)",
@@ -742,6 +753,8 @@
     "med_ph_dose": "e.g. 500 mg",
     "med_reminder_time": "Daily reminder time",
     "med_add_btn": "Add medication",
+    // Screen reader: why the disabled Add button is waiting.
+    "med_a11y_need_name": "Enter the medication name to save.",
     "med_time_morning": "Morning",
     "med_time_midday": "Midday",
     "med_time_evening": "Evening",
@@ -1140,6 +1153,10 @@
     "att_a11y_remove": "Remove attachment",
     "att_a11y_prev": "Previous file",
     "att_a11y_next": "Next file",
+    // Screen reader: the record an attachment belongs to ("Photo attachment, 2 of 5, from Blood test, 3 December 2026").
+    "att_a11y_from(String title)": "from $title",
+    "att_a11y_from_on(String title, String date)": "from $title, $date",
+    "att_a11y_on(String date)": "dated $date",
     "rec_n_selected(String n)": "$n selected",
     "rec_delete_n_title(String n)": "Delete $n records?",
     "rec_delete_n_body": "The records and their files are removed from this device. This cannot be undone.",
@@ -1616,6 +1633,13 @@
     "f_relation": "Relation",
     "f_name": "Name",
     "f_name_ph(Gender gender)": "Name as you want it shown",
+    // Screen reader: why the disabled Save is waiting (first missing field).
+    "f_a11y_need_name": "Enter a name.",
+    "f_a11y_name_long": "The name is too long.",
+    "f_a11y_need_relation": "Choose how you are related.",
+    "f_a11y_need_dob": "Enter the date of birth.",
+    "f_a11y_dob_future": "The date of birth can't be in the future.",
+    "f_a11y_need_sex": "Choose the sex.",
     "f_group": "Group",
     "f_dob": "Date of birth",
     "f_dob_ph": "DD / MM / YYYY",

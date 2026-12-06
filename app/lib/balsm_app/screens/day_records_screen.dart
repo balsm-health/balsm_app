@@ -368,7 +368,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Semantics(header: true, child: Text(day, style: Typo.heading(ar: s.rtl))),
+                          child: RouteTitle(child: Text(day, style: Typo.heading(ar: s.rtl))),
                         ),
                         if (all.isNotEmpty)
                           PButton(

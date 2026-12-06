@@ -414,6 +414,11 @@ Arabic is a first-class language: layouts are written direction-neutral, never m
 - **Visual-only input needs a non-visual path.** Charts get a spoken summary (the chart itself excluded); drawings you
   tap (the body map) list their choices as selectable buttons when `MediaQuery.accessibleNavigationOf(context)` is
   on; silent state changes (saved, deleted, step changed) are announced.
+- **Focus and speech go through the shared pieces** (`core` `kit/a11y/screen_reader.dart`): a screen's title is a
+  `RouteTitle` (heading that names the route; `RouteHeadingFocus` on the app's navigator moves focus to the first
+  heading of every pushed screen, sheet and dialog); a form error is a `LiveMessage` (polite inline, `assertive:` for a
+  failed action); a Save disabled by validation passes `PButton(blockedReason:)` with the first missing field; one-off
+  messages use `ScreenReader.announce`. Layers stacked out of visual order get `OrdinalSortKey`s.
 - **Every screen has a guideline test** under `app/test/a11y/` (or the module's `test/`): the four Flutter
   guidelines (`textContrastGuideline`, `androidTapTargetGuideline`, `iOSTapTargetGuideline`,
   `labeledTapTargetGuideline`) with data and empty, plus checks for the roles and labels the screen promises.

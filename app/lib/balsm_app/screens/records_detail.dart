@@ -128,11 +128,21 @@ class RecordDetailScreen extends ConsumerWidget {
                       label: _canViewRecord(record) ? r.rec_view : r.rec_preview,
                       excludeSemantics: true,
                       onTap: _canViewRecord(record)
-                          ? () => VaultFileViewer.open(context, path: record.filePath!, title: record.title)
+                          ? () => VaultFileViewer.open(
+                                context,
+                                path: record.filePath!,
+                                title: record.title,
+                                date: record.takenAt,
+                              )
                           : null,
                       child: GestureDetector(
                         onTap: _canViewRecord(record)
-                            ? () => VaultFileViewer.open(context, path: record.filePath!, title: record.title)
+                            ? () => VaultFileViewer.open(
+                                  context,
+                                  path: record.filePath!,
+                                  title: record.title,
+                                  date: record.takenAt,
+                                )
                             : null,
                         child: _DocPreview(type: record.type, filePath: record.filePath, isPdf: _isPdfRecord(record)),
                       ),
@@ -193,7 +203,12 @@ class RecordDetailScreen extends ConsumerWidget {
                           accent: s.accent,
                           ar: s.rtl,
                           onTap: _canViewRecord(record)
-                              ? () => VaultFileViewer.open(context, path: record.filePath!, title: record.title)
+                              ? () => VaultFileViewer.open(
+                                    context,
+                                    path: record.filePath!,
+                                    title: record.title,
+                                    date: record.takenAt,
+                                  )
                               : null,
                         ),
                         const SizedBox(height: 10),
@@ -1008,7 +1023,7 @@ class _RecordAttachment extends StatelessWidget {
         children: [
           label,
           const SizedBox(height: 8),
-          VaultAttachmentThumb(path: path, title: record.title, height: 120),
+          VaultAttachmentThumb(path: path, title: record.title, date: record.takenAt, height: 120),
         ],
       );
     }

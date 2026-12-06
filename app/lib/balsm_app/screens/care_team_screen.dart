@@ -586,6 +586,9 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
                     path: thumbs[i],
                     compact: true,
                     height: 64,
+                    // "Photo attachment, 2 of 3, from Dr Sample": whose file it is.
+                    semanticLabel:
+                        attachmentSpokenLabel(s, thumbs[i], index: i, total: thumbs.length, title: provider.name),
                     onOpen: () => VaultFileViewer.openAll(context, paths: thumbs, index: i, title: provider.name),
                   ),
                 ),

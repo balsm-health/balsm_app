@@ -141,6 +141,8 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
     final (ok, adult) = ref.watch(
       memberFormProvider(_key).select((m) => (m.canSave(now), m.needsConsent(now, editing: _editing))),
     );
+    // The first rule Save waits on, for a screen reader.
+    final firstGap = ref.watch(memberFormProvider(_key).select((m) => m.draft.violations(now).firstOrNull));
     if (_step == 2) {
       return _ConsentStep(
         formKey: _key,
@@ -169,6 +171,10 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
         accent: s.accent,
         ar: s.rtl,
         onTap: ok && !_saving ? (adult ? () => setState(() => _step = 2) : _save) : null,
+        blockedReason: switch (firstGap) {
+          final gap? when !_saving => memberGapText(s, gap),
+          _ => null,
+        },
       ),
       children: [
         if (editing == null) ...[_Steps(step: 1, two: adult), relation, name] else ...[name, relation],
@@ -647,4 +653,17 @@ class _ChoiceChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What a screen reader hears for the first rule a member's Save waits on.
+String memberGapText(PatientAppState s, MemberDraftViolation gap) {
+  final f = s.strings.family;
+  return switch (gap) {
+    MemberDraftViolation.nameRequired => f.f_a11y_need_name,
+    MemberDraftViolation.nameTooLong => f.f_a11y_name_long,
+    MemberDraftViolation.relationshipRequired => f.f_a11y_need_relation,
+    MemberDraftViolation.birthDateRequired => f.f_a11y_need_dob,
+    MemberDraftViolation.birthDateInFuture => f.f_a11y_dob_future,
+    MemberDraftViolation.sexRequired => f.f_a11y_need_sex,
+  };
 }

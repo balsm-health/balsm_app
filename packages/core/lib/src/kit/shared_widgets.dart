@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/western_digits.dart';
 import '../localization/core_messages.dart';
+import 'a11y/screen_reader.dart';
 import 'tokens.dart';
 
 class BalsmButton extends StatelessWidget {
@@ -276,11 +277,11 @@ class BalsmErrorBanner extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  // Announced as it appears (live region), read as one node; the red and the
-  // icon are not the only signal — the message is the content.
-  Widget build(BuildContext context) => Semantics(
-        container: true,
-        liveRegion: true,
+  // Announced as it appears (a live region on Android, an announcement on
+  // iOS), read as one node; the red and the icon are not the only signal —
+  // the message is the content.
+  Widget build(BuildContext context) => LiveMessage(
+        message: message,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(

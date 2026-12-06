@@ -76,9 +76,7 @@ class ProfileScreen extends ConsumerWidget {
           AppBarRow(
             children: [
               Expanded(
-                child: Semantics(
-                  container: true,
-                  header: true,
+                child: RouteTitle(
                   child: Text(
                     s.strings.common.profile,
                     style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),

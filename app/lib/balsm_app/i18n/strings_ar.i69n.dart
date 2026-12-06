@@ -142,6 +142,8 @@ class AuthStrings_ar extends AuthStrings {
   String get otp_verifying => "جارٍ التحقق…";
   String get pw_invalid_creds => "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
   String get pw_min_hint => "8 أحرف على الأقل";
+  String get a11y_need_email => "يلزم عنوان بريد إلكتروني صحيح للمتابعة.";
+  String a11y_need_password(String n) => "تحتاج كلمة المرور إلى $n أحرف على الأقل.";
   String get mode_online => "متصل";
   String get mode_device => "على الجهاز فقط";
   String get device_title => "حساب على هذا الجهاز";
@@ -254,6 +256,10 @@ class AuthStrings_ar extends AuthStrings {
         return pw_invalid_creds;
       case 'pw_min_hint':
         return pw_min_hint;
+      case 'a11y_need_email':
+        return a11y_need_email;
+      case 'a11y_need_password':
+        return a11y_need_password;
       case 'mode_online':
         return mode_online;
       case 'mode_device':
@@ -412,6 +418,8 @@ class CareStrings_ar extends CareStrings {
   String get map_search_ph => "ابحث عن عيادة أو صيدلية…";
   String get map_all => "الكل";
   String get map_distance => "بُعد";
+  String map_a11y_place(String name, String type) => "$name، $type";
+  String map_a11y_place_far(String name, String type, String distance) => "$name، $type، على بُعد $distance";
   String get map_call => "اتصال";
   String get map_directions => "اتجاهات";
   String get map_list => "قائمة";
@@ -581,6 +589,10 @@ class CareStrings_ar extends CareStrings {
         return map_all;
       case 'map_distance':
         return map_distance;
+      case 'map_a11y_place':
+        return map_a11y_place;
+      case 'map_a11y_place_far':
+        return map_a11y_place_far;
       case 'map_call':
         return map_call;
       case 'map_directions':
@@ -1426,6 +1438,12 @@ class CommonStrings_ar extends CommonStrings {
   String get fam_self_add => "لا يمكنك إضافة نفسك — هذا رمزك أنت";
   String get fam_self_add_manual => "هذا اسمك أنت — أفراد الأسرة أشخاص آخرون";
   String get fam_scan_invalid => "هذا ليس رمز ملف بلسم";
+  String fam_scan_a11y_start(Gender gender) =>
+      "وجّه${_select(gender, {'female': 'ي', 'other': ''})} الكاميرا نحو رمز QR. يهتز الهاتف عند قراءة الرمز.";
+  String fam_scan_a11y_hint(Gender gender) => "لم تتم قراءة أي رمز بعد. أبعد${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} الهاتف عن الرمز ببطء و${_select(gender, {'female': 'أبقيه', 'other': 'أبقِه'})} ثابتًا.";
   String fam_scan_failed(Gender gender) =>
       "تعذّرت قراءة الرمز — حاول${_select(gender, {'female': 'ي', 'other': ''})} مجددًا";
   String get perm_camera_denied => "لا يملك بلسم إذن استخدام الكاميرا.";
@@ -1628,6 +1646,10 @@ class CommonStrings_ar extends CommonStrings {
         return fam_self_add_manual;
       case 'fam_scan_invalid':
         return fam_scan_invalid;
+      case 'fam_scan_a11y_start':
+        return fam_scan_a11y_start;
+      case 'fam_scan_a11y_hint':
+        return fam_scan_a11y_hint;
       case 'fam_scan_failed':
         return fam_scan_failed;
       case 'perm_camera_denied':
@@ -2168,6 +2190,7 @@ class MedsStrings_ar extends MedsStrings {
   String get rx_manual => "كتابتها يدوياً";
   String rx_or_paste_url(Gender gender) => "أو ${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} رابطاً";
   String get rx_url_ph => "https://…";
+  String get rx_a11y_need_content => "يلزم إرفاق صورة أو رابط أو إدخال اسم دواء للحفظ.";
   String get rx_med_name_ph => "اسم الدواء";
   String get rx_med_dose_ph => "الجرعة (مثال: 500 ملجم)";
   String get rx_med_desc_ph => "ملاحظات (اختياري)";
@@ -2223,6 +2246,7 @@ class MedsStrings_ar extends MedsStrings {
   String get med_ph_dose => "مثال: 500 ملجم";
   String get med_reminder_time => "وقت التذكير اليومي";
   String get med_add_btn => "إضافة الدواء";
+  String get med_a11y_need_name => "يلزم إدخال اسم الدواء للحفظ.";
   String get med_time_morning => "صباحاً";
   String get med_time_midday => "ظهراً";
   String get med_time_evening => "مساءً";
@@ -2335,6 +2359,8 @@ class MedsStrings_ar extends MedsStrings {
         return rx_or_paste_url;
       case 'rx_url_ph':
         return rx_url_ph;
+      case 'rx_a11y_need_content':
+        return rx_a11y_need_content;
       case 'rx_med_name_ph':
         return rx_med_name_ph;
       case 'rx_med_dose_ph':
@@ -2441,6 +2467,8 @@ class MedsStrings_ar extends MedsStrings {
         return med_reminder_time;
       case 'med_add_btn':
         return med_add_btn;
+      case 'med_a11y_need_name':
+        return med_a11y_need_name;
       case 'med_time_morning':
         return med_time_morning;
       case 'med_time_midday':
@@ -3526,6 +3554,9 @@ class RecordsStrings_ar extends RecordsStrings {
   String get att_a11y_remove => "إزالة المرفق";
   String get att_a11y_prev => "الملف السابق";
   String get att_a11y_next => "الملف التالي";
+  String att_a11y_from(String title) => "من $title";
+  String att_a11y_from_on(String title, String date) => "من $title، $date";
+  String att_a11y_on(String date) => "بتاريخ $date";
   String rec_n_selected(String n) => "$n محدد";
   String rec_delete_n_title(String n) => "حذف $n من السجلات؟";
   String get rec_delete_n_body => "تُحذف السجلات وملفاتها من هذا الجهاز. لا يمكن التراجع.";
@@ -3684,6 +3715,12 @@ class RecordsStrings_ar extends RecordsStrings {
         return att_a11y_prev;
       case 'att_a11y_next':
         return att_a11y_next;
+      case 'att_a11y_from':
+        return att_a11y_from;
+      case 'att_a11y_from_on':
+        return att_a11y_from_on;
+      case 'att_a11y_on':
+        return att_a11y_on;
       case 'rec_n_selected':
         return rec_n_selected;
       case 'rec_delete_n_title':
@@ -4987,6 +5024,12 @@ class FamilyStrings_ar extends FamilyStrings {
   String get f_relation => "صلة القرابة";
   String get f_name => "الاسم";
   String f_name_ph(Gender gender) => "الاسم كما ${_select(gender, {'female': 'تريدين', 'other': 'تريد'})} أن يظهر";
+  String get f_a11y_need_name => "يلزم إدخال الاسم.";
+  String get f_a11y_name_long => "الاسم طويل جدًا.";
+  String get f_a11y_need_relation => "يلزم اختيار صلة القرابة.";
+  String get f_a11y_need_dob => "يلزم إدخال تاريخ الميلاد.";
+  String get f_a11y_dob_future => "لا يمكن أن يكون تاريخ الميلاد في المستقبل.";
+  String get f_a11y_need_sex => "يلزم اختيار الجنس.";
   String get f_group => "المجموعة";
   String get f_dob => "تاريخ الميلاد";
   String get f_dob_ph => "يوم / شهر / سنة";
@@ -5305,6 +5348,18 @@ class FamilyStrings_ar extends FamilyStrings {
         return f_name;
       case 'f_name_ph':
         return f_name_ph;
+      case 'f_a11y_need_name':
+        return f_a11y_need_name;
+      case 'f_a11y_name_long':
+        return f_a11y_name_long;
+      case 'f_a11y_need_relation':
+        return f_a11y_need_relation;
+      case 'f_a11y_need_dob':
+        return f_a11y_need_dob;
+      case 'f_a11y_dob_future':
+        return f_a11y_dob_future;
+      case 'f_a11y_need_sex':
+        return f_a11y_need_sex;
       case 'f_group':
         return f_group;
       case 'f_dob':

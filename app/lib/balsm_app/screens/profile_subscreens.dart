@@ -85,9 +85,7 @@ class SubScreen extends StatelessWidget {
                   ),
                   children: [
                     Expanded(
-                      child: Semantics(
-                        container: true,
-                        header: true,
+                      child: RouteTitle(
                         child: Text(title, style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading)),
                       ),
                     ),

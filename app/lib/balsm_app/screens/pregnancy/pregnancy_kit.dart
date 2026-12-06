@@ -282,7 +282,12 @@ class PregnancyItemRow extends StatelessWidget {
                             icon: LucideIcons.paperclip,
                             label: p.file_attached,
                             outlined: true,
-                            onTap: () => VaultFileViewer.open(context, path: ref, title: it.title),
+                            onTap: () => VaultFileViewer.open(
+                              context,
+                              path: ref,
+                              title: it.title ?? itemKindLabel(s, it.kind),
+                              date: it.recordedOn,
+                            ),
                           ),
                       ],
                     ),

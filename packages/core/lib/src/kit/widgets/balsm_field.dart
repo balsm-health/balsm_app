@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../a11y/screen_reader.dart';
 import '../tokens.dart';
 
 enum BalsmFieldVariant { text, email, numeric, date, dropdown }
@@ -154,9 +155,13 @@ class _BalsmFieldState extends State<BalsmField> {
         ),
         if (hasError) ...[
           const SizedBox(height: 6),
-          Text(
-            widget.errorText!,
-            style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.danger),
+          // Spoken as it appears, once, not only drawn in red.
+          LiveMessage(
+            message: widget.errorText!,
+            child: Text(
+              widget.errorText!,
+              style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.danger),
+            ),
           ),
         ] else if (widget.helperText case final helperText?) ...[
           const SizedBox(height: 6),

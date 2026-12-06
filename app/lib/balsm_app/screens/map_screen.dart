@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:fluster/fluster.dart';
 import 'package:flutter/foundation.dart';
@@ -674,15 +676,68 @@ class _CareListRow extends StatelessWidget {
 }
 
 // ── Entity detail card (bottom sheet look) ────────────────
-class _EntityCard extends StatelessWidget {
+/// What a screen reader hears when a pin's card opens: the place, its kind
+/// and, when known, how far it is ("Sample Clinic, Pharmacy, 1.2 km away").
+String mapPlaceSpoken(PatientAppState s, CareEntity e) {
+  final c = s.strings.care;
+  final name = pick(e.name, ar: s.rtl);
+  final type = e.type.label(c);
+  return e.distance.isEmpty ? c.map_a11y_place(name, type) : c.map_a11y_place_far(name, type, e.distance);
+}
+
+class _EntityCard extends StatefulWidget {
   const _EntityCard({required this.entity, required this.onDismiss});
   final CareEntity entity;
   final VoidCallback onDismiss;
 
   @override
+  State<_EntityCard> createState() => _EntityCardState();
+}
+
+class _EntityCardState extends State<_EntityCard> {
+  /// The card's title node, where screen-reader focus moves when it opens.
+  final GlobalKey _title = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _speak();
+  }
+
+  @override
+  void didUpdateWidget(_EntityCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entity.id != widget.entity.id) _speak();
+  }
+
+  Timer? _focusTimer;
+
+  @override
+  void dispose() {
+    _focusTimer?.cancel();
+    super.dispose();
+  }
+
+  /// A pin knows only its kind; the card is where the place gets a name. Say
+  /// it, then put the reader on the card's title once the card has risen in —
+  /// while it fades in from nothing, the title is not yet on the reader's map.
+  void _speak() {
+    if (!ScreenReader.listening) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScreenReader.announce(context, mapPlaceSpoken(AppScope.of(context), widget.entity));
+      _focusTimer?.cancel();
+      _focusTimer = Timer(Motion.slow + const Duration(milliseconds: 50), () {
+        if (_title.currentContext case final title?) ScreenReader.focus(title);
+      });
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final e = entity;
+    final e = widget.entity;
+    final onDismiss = widget.onDismiss;
     return Positioned.fill(
       child: Stack(
         children: [
@@ -713,9 +768,14 @@ class _EntityCard extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                pick(e.name, ar: s.rtl),
-                                style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                              Semantics(
+                                key: _title,
+                                container: true,
+                                header: true,
+                                child: Text(
+                                  pick(e.name, ar: s.rtl),
+                                  style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                                ),
                               ),
                               const SizedBox(height: 5),
                               Container(

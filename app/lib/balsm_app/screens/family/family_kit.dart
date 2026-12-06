@@ -363,9 +363,7 @@ class FamilyScaffold extends StatelessWidget {
             ),
             children: [
               Expanded(
-                child: Semantics(
-                  container: true,
-                  header: true,
+                child: RouteTitle(
                   child: Text(
                     title,
                     maxLines: 1,
