@@ -18,11 +18,34 @@ class _FakeDrive {
   Map<String, Object?>? storageQuota;
   int _next = 0;
 
-  http.Client client() => MockClient(_handle);
+  /// Responses the next DELETE calls get instead of succeeding, in order.
+  final List<http.Response> deleteFailures = [];
+  Duration deleteDelay = Duration.zero;
+  int deletesInFlight = 0;
+  int maxDeletesInFlight = 0;
+  int deleteCalls = 0;
+  final List<_CountingClient> clients = [];
+
+  http.Client client() {
+    final c = _CountingClient(MockClient(_handle));
+    clients.add(c);
+    return c;
+  }
 
   Future<http.Response> _handle(http.Request r) async {
     final json = {'content-type': 'application/json'};
     final path = r.url.path;
+    if (r.method == 'DELETE') {
+      deleteCalls++;
+      deletesInFlight++;
+      maxDeletesInFlight = deletesInFlight > maxDeletesInFlight ? deletesInFlight : maxDeletesInFlight;
+      try {
+        await Future<void>.delayed(deleteDelay);
+        if (deleteFailures.isNotEmpty) return deleteFailures.removeAt(0);
+      } finally {
+        deletesInFlight--;
+      }
+    }
     if (path.contains('/upload/')) {
       if (failUpload != null) return failUpload!;
       final body = r.body;
@@ -73,15 +96,134 @@ class _FakeDrive {
   }
 }
 
+class _CountingClient extends http.BaseClient {
+  _CountingClient(this._inner);
+  final http.Client _inner;
+  int closes = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) => _inner.send(request);
+
+  @override
+  void close() => closes++;
+}
+
+http.Response _apiError(int status, String reason) => http.Response(
+      jsonEncode({
+        'error': {
+          'code': status,
+          'message': reason,
+          'errors': [
+            {'reason': reason, 'message': reason},
+          ],
+        },
+      }),
+      status,
+      headers: {'content-type': 'application/json'},
+    );
+
 Uint8List _b(String s) => Uint8List.fromList(utf8.encode(s));
 
 void main() {
   late _FakeDrive fake;
   late DriveBackupStore store;
 
+  final waits = <Duration>[];
+
   setUp(() {
     fake = _FakeDrive();
-    store = DriveBackupStore(clientFactory: () async => fake.client());
+    waits.clear();
+    store = DriveBackupStore(
+      clientFactory: () async => fake.client(),
+      delay: (d) async => waits.add(d),
+    );
+  });
+
+  group('one client per store', () {
+    test('every call shares one client until close, which closes it once', () async {
+      await store.put('backup/a/manifest', _b('x'));
+      await store.get('backup/a/manifest');
+      await store.list('backup/');
+      expect(fake.clients, hasLength(1));
+
+      await store.close();
+      await store.close();
+      expect(fake.clients.single.closes, 1);
+    });
+
+    test('a call after close opens a new client', () async {
+      await store.list('backup/');
+      await store.close();
+      await store.list('backup/');
+      expect(fake.clients, hasLength(2));
+      expect(fake.clients.last.closes, 0);
+    });
+
+    test('close waits for calls in flight before closing their client', () async {
+      await Future.wait(['backup/a/1', 'backup/a/2'].map((p) => store.put(p, _b('x'))));
+      fake.deleteDelay = const Duration(milliseconds: 20);
+      final deleting = store.deletePrefix('backup/a/');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await store.close();
+      expect(fake.clients.single.closes, 0);
+      await deleting;
+      expect(fake.clients.single.closes, 1);
+      expect(await store.list('backup/'), isEmpty);
+    });
+  });
+
+  group('deletes on the erasure path', () {
+    test('deletePrefix runs at most 8 deletes at once and deletes everything', () async {
+      await Future.wait(List.generate(30, (i) => store.put('backup/a/files/$i', _b('x'))));
+      fake.deleteDelay = const Duration(milliseconds: 2);
+      await store.deletePrefix('backup/a/');
+      expect(fake.maxDeletesInFlight, inInclusiveRange(2, 8));
+      expect(fake.files, isEmpty);
+    });
+
+    test('a 429 or a 403 rate limit is retried with growing backoff', () async {
+      await store.put('backup/a/1', _b('x'));
+      fake.deleteFailures.addAll([
+        http.Response('{}', 429),
+        _apiError(403, 'userRateLimitExceeded'),
+        _apiError(403, 'rateLimitExceeded'),
+      ]);
+      await store.deletePrefix('backup/a/');
+      expect(fake.files, isEmpty);
+      expect(waits, hasLength(3));
+      expect(waits[1], greaterThan(waits[0]));
+      expect(waits[2], greaterThan(waits[1]));
+    });
+
+    test('single deletes retry rate limits too', () async {
+      await store.put('backup/a/1', _b('x'));
+      fake.deleteFailures.add(http.Response('{}', 429));
+      await store.delete('backup/a/1');
+      expect(fake.files, isEmpty);
+      expect(waits, hasLength(1));
+    });
+
+    test('rate limiting that never clears gives up', () async {
+      await store.put('backup/a/1', _b('x'));
+      fake.deleteFailures.addAll(List.generate(20, (_) => http.Response('{}', 429)));
+      await expectLater(store.deletePrefix('backup/a/'), throwsA(anything));
+      expect(fake.files, hasLength(1));
+    });
+
+    test('other errors are not retried', () async {
+      await store.put('backup/a/1', _b('x'));
+      fake.deleteFailures.add(_apiError(403, 'insufficientPermissions'));
+      await expectLater(store.deletePrefix('backup/a/'), throwsA(anything));
+      expect(waits, isEmpty);
+      expect(fake.deleteCalls, 1);
+    });
+
+    test('an object already gone (404) counts as deleted', () async {
+      await store.put('backup/a/1', _b('x'));
+      fake.deleteFailures.add(http.Response('{}', 404));
+      await store.deletePrefix('backup/a/');
+      expect(waits, isEmpty);
+    });
   });
 
   test('put creates, then updates the same name', () async {

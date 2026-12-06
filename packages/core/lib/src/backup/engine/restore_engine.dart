@@ -180,14 +180,27 @@ class RestoreEngine {
 
   /// Every backup with a readable manifest header, newest first.
   Future<List<BackupCandidate>> discover() async {
-    final ids = (await _store.list('backup/'))
-        .map((p) => _manifestPath.firstMatch(p)?.group(1))
-        .nonNulls
-        .where(_validId.hasMatch)
-        .toSet();
-    final found = (await Future.wait(ids.map(_candidate))).nonNulls.toList()
-      ..sort((a, b) => b.header.createdAt.compareTo(a.header.createdAt));
-    return found;
+    try {
+      final ids = (await _store.list('backup/'))
+          .map((p) => _manifestPath.firstMatch(p)?.group(1))
+          .nonNulls
+          .where(_validId.hasMatch)
+          .toSet();
+      final found = (await Future.wait(ids.map(_candidate))).nonNulls.toList()
+        ..sort((a, b) => b.header.createdAt.compareTo(a.header.createdAt));
+      return found;
+    } finally {
+      await _closeStore();
+    }
+  }
+
+  /// Releases the store's connection after an operation; never throws.
+  Future<void> _closeStore() async {
+    try {
+      await _store.close();
+    } on Object {
+      // Nothing to release, or it is already gone.
+    }
   }
 
   /// A synced keychain copy for [c] wins; otherwise [password] unwraps the
@@ -212,7 +225,11 @@ class RestoreEngine {
   Future<void> preflight(BackupCandidate c, BackupKeys keys) async {
     final id = c.backupId;
     if (!_validId.hasMatch(id)) throw ArgumentError('invalid backup id');
-    await _checkRestorable(id, await _manifest(id, keys));
+    try {
+      await _checkRestorable(id, await _manifest(id, keys));
+    } finally {
+      await _closeStore();
+    }
   }
 
   /// Replaces the local database and vault with backup [c]. Emits progress,
@@ -225,6 +242,7 @@ class RestoreEngine {
       yield* _restoreLocked(id, keys);
     } finally {
       await _lock.release();
+      await _closeStore();
     }
   }
 

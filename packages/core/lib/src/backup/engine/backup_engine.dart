@@ -175,6 +175,7 @@ class BackupEngine {
         return const BackupBusy();
       } finally {
         await _lock.release();
+        await _closeStore();
       }
     }).whenComplete(() => _running = false);
   }
@@ -228,6 +229,18 @@ class BackupEngine {
       return latest == null ? null : latest.dbBytes + latest.files.values.fold<int>(0, (a, f) => a + f.bytes);
     } on Object {
       return null;
+    } finally {
+      await _closeStore();
+    }
+  }
+
+  /// Releases the store's connection after an operation; never throws (the
+  /// operation's own outcome stands).
+  Future<void> _closeStore() async {
+    try {
+      await _store.close();
+    } on Object {
+      // Nothing to release, or it is already gone.
     }
   }
 
@@ -443,6 +456,7 @@ class BackupEngine {
           throw const BackupBusyException();
         } finally {
           await _lock.release();
+          await _closeStore();
         }
       });
 

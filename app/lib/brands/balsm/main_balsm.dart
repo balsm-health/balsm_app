@@ -412,7 +412,14 @@ Future<void> bootstrap({
           local: keychain,
           localOwners: () => localBackupOwners(ref.read(appDatabaseProvider), fileStore),
           hasCloudCopy: () => hasKeptBackup(keychain),
-          driveQuota: () => DriveBackupStore(clientFactory: driveAppDataClient).quota(),
+          driveQuota: () async {
+            final drive = DriveBackupStore(clientFactory: driveAppDataClient);
+            try {
+              return await drive.quota();
+            } finally {
+              await drive.close();
+            }
+          },
           onlineStream: connectivityOnlineStream(),
           onProgress: progress,
         );

@@ -284,6 +284,18 @@ void main() {
     expect(m.generations.first.files.keys, isNot(contains('u2/c.pdf')));
   });
 
+  test("each operation releases the store's connection when it ends", () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    expect(store.closes, 1);
+    await e.setPassword('pw12345678');
+    expect(store.closes, 2);
+    await e.storedBytes();
+    expect(store.closes, 3);
+    await e.deleteAll();
+    expect(store.closes, 4);
+  });
+
   test("purge leaves the account's rows out of the database snapshot", () async {
     await engine().run(passwordRequired: false);
     expect(db.excluded, isEmpty);

@@ -10,22 +10,70 @@ import 'backup_store.dart';
 
 /// [BackupStore] in the user's private Google Drive `appDataFolder`. The path
 /// is the Drive file name, verbatim.
+///
+/// One HTTP client per store, opened on first use and released by [close]
+/// once the calls in flight are done. Deletes (the erasure path) run at most
+/// [_deleteConcurrency] at a time and retry Drive's rate limiting (429, or
+/// 403 `rateLimitExceeded` / `userRateLimitExceeded`) with exponential
+/// backoff.
 class DriveBackupStore implements BackupStore {
-  DriveBackupStore({required Future<http.Client?> Function() clientFactory}) : _clientFactory = clientFactory;
+  DriveBackupStore({
+    required Future<http.Client?> Function() clientFactory,
+    Future<void> Function(Duration)? delay,
+  })  : _clientFactory = clientFactory,
+        _delay = delay ?? Future<void>.delayed;
 
   final Future<http.Client?> Function() _clientFactory;
+  final Future<void> Function(Duration) _delay;
 
   static const _folder = 'appDataFolder';
+  static const _deleteConcurrency = 8;
+  static const _deleteAttempts = 6;
+  static const _firstBackoff = Duration(seconds: 1);
 
-  Future<drive.DriveApi> _api() async {
-    final client = await _clientFactory();
-    if (client == null) throw const BackupUnavailableException('No Google Drive session');
-    return drive.DriveApi(client);
+  Future<_Lease>? _lease;
+
+  /// Runs [op] against this store's client, opening it if needed. Throws
+  /// [BackupUnavailableException] when there is no Google Drive session.
+  Future<T> _withApi<T>(Future<T> Function(drive.DriveApi api) op) async {
+    final lease = await (_lease ??= _open());
+    // Released by close() while this call waited for it: use a fresh one.
+    if (lease.closing) return _withApi(op);
+    lease.active++;
+    try {
+      return await op(lease.api);
+    } finally {
+      lease.release();
+    }
+  }
+
+  Future<_Lease> _open() async {
+    try {
+      final client = await _clientFactory();
+      if (client == null) throw const BackupUnavailableException('No Google Drive session');
+      return _Lease(client);
+    } on Object {
+      _lease = null;
+      rethrow;
+    }
   }
 
   @override
-  Future<void> put(String path, Uint8List bytes) async {
-    final api = await _api();
+  Future<void> close() async {
+    final pending = _lease;
+    _lease = null;
+    if (pending == null) return;
+    try {
+      (await pending).close();
+    } on Object {
+      // It never opened: nothing to release.
+    }
+  }
+
+  @override
+  Future<void> put(String path, Uint8List bytes) => _withApi((api) => _put(api, path, bytes));
+
+  Future<void> _put(drive.DriveApi api, String path, Uint8List bytes) async {
     try {
       final media = drive.Media(Stream.value(bytes), bytes.length);
       final existing = await _findId(api, path);
@@ -46,41 +94,65 @@ class DriveBackupStore implements BackupStore {
   }
 
   @override
-  Future<Uint8List?> get(String path) async {
-    final api = await _api();
-    final id = await _findId(api, path);
-    if (id == null) return null;
-    final media = await api.files.get(id, downloadOptions: drive.DownloadOptions.fullMedia) as drive.Media;
-    final chunks = await media.stream.toList();
-    return Uint8List.fromList(chunks.expand((c) => c).toList());
-  }
+  Future<Uint8List?> get(String path) => _withApi((api) async {
+        final id = await _findId(api, path);
+        if (id == null) return null;
+        final media = await api.files.get(id, downloadOptions: drive.DownloadOptions.fullMedia) as drive.Media;
+        final chunks = await media.stream.toList();
+        return Uint8List.fromList(chunks.expand((c) => c).toList());
+      });
 
   @override
-  Future<Set<String>> list(String prefix) async => (await _listFiles(await _api(), prefix)).keys.toSet();
+  Future<Set<String>> list(String prefix) => _withApi((api) async => (await _listFiles(api, prefix)).keys.toSet());
 
   @override
-  Future<void> delete(String path) async {
-    final api = await _api();
-    final id = await _findId(api, path);
-    if (id != null) await api.files.delete(id);
-  }
+  Future<void> delete(String path) => _withApi((api) async {
+        final id = await _findId(api, path);
+        if (id != null) await _deleteId(api, id);
+      });
 
   @override
-  Future<void> deletePrefix(String prefix) async {
-    final api = await _api();
-    final files = await _listFiles(api, prefix);
-    await Future.wait(files.values.map(api.files.delete));
+  Future<void> deletePrefix(String prefix) => _withApi((api) async {
+        final ids = (await _listFiles(api, prefix)).values.iterator;
+        var failed = false;
+        // Workers share one iterator, so at most _deleteConcurrency deletes
+        // are in flight; after a failure no worker picks another file.
+        Future<void> worker() async {
+          if (failed || !ids.moveNext()) return;
+          try {
+            await _deleteId(api, ids.current);
+          } on Object {
+            failed = true;
+            rethrow;
+          }
+          return worker();
+        }
+
+        await Future.wait(List.generate(_deleteConcurrency, (_) => worker()));
+      });
+
+  /// Deletes file [id], retrying rate limiting with exponential backoff. A
+  /// file that is already gone counts as deleted.
+  Future<void> _deleteId(drive.DriveApi api, String id, [int attempt = 1]) async {
+    try {
+      await api.files.delete(id);
+    } on drive.DetailedApiRequestError catch (e) {
+      if (e.status == 404) return;
+      if (!_isRateLimited(e) || attempt >= _deleteAttempts) rethrow;
+      await _delay(_firstBackoff * (1 << (attempt - 1)));
+      return _deleteId(api, id, attempt + 1);
+    }
   }
 
   /// The Google account's storage (shared by Drive, Photos and Gmail); null
   /// when Drive does not report it. A missing `limit` means unlimited.
-  Future<CloudQuota?> quota() async {
-    final about = await (await _api()).about.get($fields: 'storageQuota');
-    final q = about.storageQuota;
-    final used = int.tryParse(q?.usage ?? '');
-    if (used == null) return null;
-    return CloudQuota(usedBytes: used, limitBytes: int.tryParse(q?.limit ?? ''));
-  }
+  Future<CloudQuota?> quota() => _withApi((api) async {
+        final about = await api.about.get($fields: 'storageQuota');
+        final q = about.storageQuota;
+        final used = int.tryParse(q?.usage ?? '');
+        if (used == null) return null;
+        return CloudQuota(usedBytes: used, limitBytes: int.tryParse(q?.limit ?? ''));
+      });
 
   Future<String?> _findId(drive.DriveApi api, String path) async {
     final list = await api.files.list(
@@ -119,6 +191,40 @@ class DriveBackupStore implements BackupStore {
 
   static bool _isQuota(drive.DetailedApiRequestError e) =>
       e.status == 403 && e.errors.any((x) => x.reason == 'storageQuotaExceeded');
+
+  static bool _isRateLimited(drive.DetailedApiRequestError e) =>
+      e.status == 429 ||
+      (e.status == 403 && e.errors.any((x) => x.reason == 'rateLimitExceeded' || x.reason == 'userRateLimitExceeded'));
+}
+
+/// The store's client and how many calls are using it; closed once released
+/// by [close] and no call is left.
+class _Lease {
+  _Lease(this._client) : api = drive.DriveApi(_client);
+
+  final http.Client _client;
+  final drive.DriveApi api;
+  int active = 0;
+  bool _closing = false;
+  bool _closed = false;
+
+  bool get closing => _closing;
+
+  void release() {
+    active--;
+    _closeIfIdle();
+  }
+
+  void close() {
+    _closing = true;
+    _closeIfIdle();
+  }
+
+  void _closeIfIdle() {
+    if (!_closing || active > 0 || _closed) return;
+    _closed = true;
+    _client.close();
+  }
 }
 
 /// Authorizes only the `drive.appdata` scope, independent of how the user
@@ -167,4 +273,7 @@ class _BearerClient extends http.BaseClient {
     request.headers['Authorization'] = 'Bearer $_token';
     return _inner.send(request);
   }
+
+  @override
+  void close() => _inner.close();
 }

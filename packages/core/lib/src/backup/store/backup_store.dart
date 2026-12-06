@@ -17,6 +17,11 @@ abstract interface class BackupStore {
 
   /// Deletes every object whose path starts with [prefix].
   Future<void> deletePrefix(String prefix);
+
+  /// Releases any connection the store holds (e.g. an HTTP client). The
+  /// store stays usable: a later call opens a new one. Calls in flight
+  /// finish first.
+  Future<void> close();
 }
 
 /// The store has no room left for the object being written.

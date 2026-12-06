@@ -30,4 +30,9 @@ class InMemoryBackupStore implements BackupStore {
 
   @override
   Future<void> deletePrefix(String prefix) async => objects.removeWhere((k, _) => k.startsWith(prefix));
+
+  int closes = 0;
+
+  @override
+  Future<void> close() async => closes++;
 }

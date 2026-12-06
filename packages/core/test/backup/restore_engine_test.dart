@@ -278,6 +278,17 @@ void main() {
     expect(found.map((c) => c.header.createdAt), [DateTime.utc(2026, 12), DateTime.utc(2026, 11)]);
   });
 
+  test("discover, preflight and restore each release the store's connection", () async {
+    await backupEngine().run(passwordRequired: false);
+    final before = store.closes;
+    final c = await candidate();
+    expect(store.closes, before + 1);
+    await restoreEngine().preflight(c, await keys());
+    expect(store.closes, before + 2);
+    await restoreEngine().restore(c, await keys()).drain<void>();
+    expect(store.closes, before + 3);
+  });
+
   group('resolveKey', () {
     test('a keychain copy for this backup resolves without a password', () async {
       await backupEngine().run(passwordRequired: false);

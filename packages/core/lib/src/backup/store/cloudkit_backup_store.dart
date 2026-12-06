@@ -30,6 +30,10 @@ class CloudKitBackupStore implements BackupStore {
   Future<void> deletePrefix(String prefix) =>
       _guard(() => _channel.invokeMethod<void>('deletePrefix', {'prefix': prefix}));
 
+  /// The platform channel holds no connection.
+  @override
+  Future<void> close() async {}
+
   /// 'available', 'noAccount', 'restricted' or 'temporarilyUnavailable'.
   Future<String> accountStatus() => _guard(() async => (await _channel.invokeMethod<String>('accountStatus'))!);
 

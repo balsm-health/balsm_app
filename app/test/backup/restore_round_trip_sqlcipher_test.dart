@@ -31,6 +31,8 @@ class _MemStore implements BackupStore {
   Future<void> delete(String path) async => objects.remove(path);
   @override
   Future<void> deletePrefix(String prefix) async => objects.removeWhere((k, _) => k.startsWith(prefix));
+  @override
+  Future<void> close() async {}
 }
 
 class _Accounts implements BackupAccountsReader {
