@@ -225,6 +225,9 @@ class _RoundBtnState extends State<RoundBtn> {
   Widget build(BuildContext context) {
     final rest = widget.ghost ? Colors.transparent : (widget.bg ?? AppColors.ink50);
     return Semantics(
+      // A node of its own: without it the label and role merge into whatever
+      // row holds the button, and the title next to it is read as part of it.
+      container: true,
       button: true,
       enabled: widget.onTap != null,
       label: widget.semanticLabel,

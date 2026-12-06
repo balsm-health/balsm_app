@@ -14,6 +14,7 @@ import 'package:app/balsm_app/screens/pregnancy/pregnancy_card_screen.dart';
 import 'package:app/balsm_app/screens/pregnancy/pregnancy_screen.dart';
 import 'package:app/balsm_app/screens/pregnancy/pregnancy_start_screen.dart';
 import 'package:app/balsm_app/screens/prescriptions_screen.dart';
+import 'package:app/balsm_app/widgets/med_plan_form.dart';
 import 'package:core/core.dart';
 import 'package:drift/native.dart';
 import 'package:family/family.dart';
@@ -198,9 +199,51 @@ void main() {
       expect(tester.takeAnnouncements(), contains(isAccessibilityAnnouncement('Placebex, Taken')));
     });
 
+    testWidgets('the header: title, then what it lists, then "Add medication"', (tester) async {
+      final (s, _) = await pump(tester, meds: [alpha]);
+      final m = s.strings.meds;
+      final order = tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).toList();
+      expect(order.indexOf(m.medications), isNonNegative);
+      expect(order.indexOf(m.medications), lessThan(order.indexOf(m.regimen)));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(m.med_add_title).first),
+        isSemantics(isButton: true, hasTapAction: true, label: m.med_add_title),
+      );
+      expect(find.bySemanticsLabel(s.strings.common.a11y_add), findsNothing);
+      await expectAccessible(tester);
+    });
+
+    testWidgets('a medication plan: frequency and duration read their name with their value', (tester) async {
+      sizeView(tester);
+      final s = PatientAppState();
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          child: host(
+            s,
+            SingleChildScrollView(
+              padding: const EdgeInsetsDirectional.all(20),
+              child: MedPlanCard(draft: MedPlanDraft(), onChanged: (_) {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final m = s.strings.meds;
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('${m.rx_frequency}\n${m.freq_once}')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^${RegExp.escape(m.rx_duration)}\n'))),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      await expectAccessible(tester);
+    });
+
     testWidgets('adding a medication: Add says it waits for a name, until one is typed', (tester) async {
       final (s, _) = await pump(tester, meds: [alpha]);
-      await tester.tap(find.bySemanticsLabel(s.strings.common.a11y_add).first);
+      await tester.tap(find.bySemanticsLabel(s.strings.meds.med_add_title).first);
       await tester.pumpAndSettle();
       final m = s.strings.meds;
       final waiting = find.semantics.byPredicate((n) => n.getSemanticsData().hint == m.med_a11y_need_name);

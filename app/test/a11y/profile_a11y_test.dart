@@ -1,4 +1,5 @@
 import 'package:app/balsm_app/app_state.dart';
+import 'package:app/balsm_app/auth/account_email.dart';
 import 'package:app/balsm_app/care/care_entity.dart';
 import 'package:app/balsm_app/care/ports/care_directory_repository.dart';
 import 'package:app/balsm_app/family/profile_family_members.dart';
@@ -9,6 +10,7 @@ import 'package:app/balsm_app/screens/care_team_screen.dart';
 import 'package:app/balsm_app/screens/ecosystem_sheet.dart';
 import 'package:app/balsm_app/screens/emergency_card_speech.dart';
 import 'package:app/balsm_app/screens/family/add_member_screen.dart';
+import 'package:app/balsm_app/screens/family/family_account_sheet.dart';
 import 'package:app/balsm_app/screens/family/family_screen.dart';
 import 'package:app/balsm_app/screens/family/growth_screen.dart';
 import 'package:app/balsm_app/screens/family/member_card_screen.dart';
@@ -17,6 +19,7 @@ import 'package:app/balsm_app/screens/family/profile_bar.dart';
 import 'package:app/balsm_app/screens/family/vaccinations_screen.dart';
 import 'package:app/balsm_app/screens/feedback_sheet.dart';
 import 'package:app/balsm_app/screens/go_online_sheet.dart';
+import 'package:app/balsm_app/screens/home_screen.dart';
 import 'package:app/balsm_app/screens/map_screen.dart';
 import 'package:app/balsm_app/screens/own_card_screen.dart';
 import 'package:app/balsm_app/screens/personal_details.dart';
@@ -25,6 +28,7 @@ import 'package:app/balsm_app/screens/profile_subscreens.dart';
 import 'package:app/balsm_app/screens/set_password_sheet.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/screens/walkthrough_screen.dart';
+import 'package:app/balsm_app/widgets/exit_confirm_scope.dart' show OpenMenus;
 import 'package:core/core.dart';
 import 'package:drift/native.dart';
 import 'package:emergency_card/emergency_card.dart';
@@ -205,10 +209,14 @@ void main() {
       final handle = tester.ensureSemantics();
       final s = await pump(tester, const ProfileScreen());
       await expectAccessible(tester);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(s.strings.profile.pd_share_qr).first),
-        isSemantics(isButton: true, hasTapAction: true, label: s.strings.profile.pd_share_qr),
-      );
+      final qr = tester.getSemantics(find.bySemanticsLabel(s.strings.profile.pd_share_qr).first);
+      expect(qr, isSemantics(isButton: true, hasTapAction: true, label: s.strings.profile.pd_share_qr));
+      // Its own node: it had taken the whole header row, title inside.
+      expect(qr.rect.size, const Size(48, 48));
+      final order = tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).toList();
+      expect(order.indexOf(s.strings.common.profile), lessThan(order.indexOf(s.strings.profile.pd_share_qr)));
+      // The big avatar is decorative: the title and the name say whose profile.
+      expect(find.bySemanticsLabel(s.strings.home.a11y_self_avatar), findsNothing);
       handle.dispose();
     });
 
@@ -221,11 +229,32 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('the language sheet: one name per language, and the current one is selected', (tester) async {
+      final handle = tester.ensureSemantics();
+      final s = await pump(tester, const ProfileScreen());
+      await tester.tap(find.bySemanticsLabel('${s.strings.profile.p_lang}\n${s.lang.nativeName}'));
+      await tester.pumpAndSettle();
+      // English is not followed by "English" again; Arabic gets its name in
+      // the app's language.
+      final en = find.semantics.byLabel(RegExp('^English\n${s.strings.settings.lang_full}'));
+      expect(en, findsOne);
+      expect(en.evaluate().single, isSemantics(isButton: true, isSelected: true, hasSelectedState: true));
+      final ar = find.semantics.byLabel(RegExp('^العربية\nArabic\n'));
+      expect(ar.evaluate().single, isSemantics(isButton: true, isSelected: false, hasSelectedState: true));
+      await expectAccessible(tester);
+      handle.dispose();
+    });
+
     testWidgets('emergency numbers', (tester) async {
       final handle = tester.ensureSemantics();
       final state = PatientAppState()..country = CountryCode.egypt;
       await pump(tester, EmergencyScreen(s: state), state: state);
       await expectAccessible(tester);
+      // The country beside the title says what it is.
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(state.strings.profile.p_country)),
+        isSemantics(label: state.strings.profile.p_country, value: 'Egypt'),
+      );
       handle.dispose();
     });
 
@@ -248,6 +277,41 @@ void main() {
       await expectAccessible(tester);
       final node = tester.getSemantics(find.bySemanticsLabel(RegExp(state.strings.privacy.pv_analytics)));
       expect(node, isSemantics(hasToggledState: true, isToggled: true));
+      // No address: "Not set" in words, never "em dash".
+      final p = state.strings.privacy;
+      expect(
+        find.semantics.byLabel('${state.strings.emergency.em_label}\n${state.strings.common.a11y_not_set}'),
+        findsOne,
+      );
+      // Rows for what is not built yet say so.
+      for (final row in [p.pv_export, p.pv_download, p.pv_connected]) {
+        expect(
+          find.semantics.byLabel(RegExp('^${RegExp.escape(row)}\n')).evaluate().single,
+          isSemantics(hasEnabledState: true, isEnabled: false, value: state.strings.storage.store_coming_soon),
+        );
+      }
+      handle.dispose();
+    });
+
+    testWidgets("privacy & data shows a device-only account's own email", (tester) async {
+      final handle = tester.ensureSemantics();
+      SharedPreferences.setMockInitialValues(const {});
+      final kv = SharedPrefsKVDataSource(await SharedPreferences.getInstance());
+      final consent = await AnalyticsConsent.load(kv);
+      final replay = await ReplayConsent.load(kv);
+      final state = PatientAppState();
+      await pump(
+        tester,
+        PrivacyDataScreen(s: state),
+        state: state,
+        overrides: [
+          analyticsConsentProvider.overrideWith((ref) => consent),
+          replayConsentProvider.overrideWith((ref) => replay),
+          accountEmailProvider.overrideWith((ref) async => 'jane.doe@example.test'),
+        ],
+      );
+      expect(find.semantics.byLabel('${state.strings.emergency.em_label}\njane.doe@example.test'), findsOne);
+      await expectAccessible(tester);
       handle.dispose();
     });
 
@@ -320,8 +384,20 @@ void main() {
 
     testWidgets('go online', (tester) async {
       final handle = tester.ensureSemantics();
-      await pumpSheet(tester, showGoOnlineSheet);
+      final s = await pumpSheet(tester, showGoOnlineSheet);
       await expectAccessible(tester);
+      // A way out besides the system Back: a Close button, and a named scrim.
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(s.strings.common.a11y_close)),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      expect(tester.getSemantics(find.text(s.strings.offline.go_title)), isSemantics(isHeader: true));
+      expect(find.bySemanticsLabel('Scrim'), findsNothing);
+      // The email field is named by its label, not only its value.
+      expectNamedField(tester, find.byType(TextField).first, s.strings.emergency.em_label);
+      await tester.tap(find.bySemanticsLabel(s.strings.common.a11y_close));
+      await tester.pumpAndSettle();
+      expect(find.text(s.strings.offline.go_title), findsNothing);
       handle.dispose();
     });
   });
@@ -515,6 +591,26 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('the map: no flutter_map logo, named buttons, and Back closes the type menu', (tester) async {
+      final handle = tester.ensureSemantics();
+      final c = await pumpMap(tester, [CarePin.of(pharmacy)]);
+      expect(find.bySemanticsLabel(RegExp('flutter_map')), findsNothing);
+      expect(find.bySemanticsLabel(c.map_download_a11y), findsOne);
+      expect(find.byTooltip(c.map_credits_a11y), findsOne);
+      final trigger = find.bySemanticsLabel('${c.map_type_a11y}\n${c.map_all}');
+      expect(tester.getSemantics(trigger), isSemantics(isButton: true, hasExpandedState: true, isExpanded: false));
+      await tester.tap(trigger);
+      await tester.pump(const Duration(milliseconds: 300));
+      // The abbreviation is spoken in full.
+      expect(find.bySemanticsLabel(c.type_store_a11y), findsOne);
+      // Back (the root's PopScope asks OpenMenus first) closes the menu.
+      expect(OpenMenus.closeLast(), isTrue);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.bySemanticsLabel(c.type_store_a11y), findsNothing);
+      expect(OpenMenus.closeLast(), isFalse);
+      handle.dispose();
+    });
+
     testWidgets('a cluster says how many places it holds', (tester) async {
       final handle = tester.ensureSemantics();
       final c = await pumpMap(tester, [
@@ -595,18 +691,94 @@ void main() {
 
     PatientAppState familyState() => PatientAppState()..attachFlags(flagsWith({AppFlags.motherChild: true}));
 
+    /// No node anywhere reads as an image.
+    void expectNoImages(WidgetTester tester) => expect(
+          find.semantics.byPredicate((n) => n.getSemanticsData().flagsCollection.isImage),
+          findsNothing,
+        );
+
     testWidgets('an empty family', (tester) async {
       final handle = tester.ensureSemantics();
-      await pump(tester, const FamilyScreen(), state: familyState(), overrides: family());
+      final s = await pump(tester, const FamilyScreen(), state: familyState(), overrides: family());
       await expectAccessible(tester);
+      // The illustration is decorative; its image role took over the text.
+      expect(find.semantics.byLabel(RegExp('^${RegExp.escape(s.strings.family.empty_t)}')), findsOne);
+      expectNoImages(tester);
       handle.dispose();
     });
 
     testWidgets('the profile bar names who is shown', (tester) async {
       final handle = tester.ensureSemantics();
-      final s = await pump(tester, const ProfileBar(), state: familyState(), overrides: family());
+      final s = await pump(tester, const ProfileBar(family: true), state: familyState(), overrides: family());
       await expectAccessible(tester);
-      expect(find.bySemanticsLabel(RegExp(RegExp.escape(s.strings.family.bar_a11y))), findsOne);
+      final f = s.strings.family;
+      final bar = find.semantics.byLabel(RegExp('^${RegExp.escape(f.bar_a11y)}'));
+      expect(bar.evaluate().single, isSemantics(isButton: true, hasTapAction: true));
+      // Not an image (the avatar's), no "Your account", no trailing "Family".
+      final label = bar.evaluate().single.label;
+      expect(label, isNot(contains(s.strings.home.a11y_self_avatar)));
+      expect(label, isNot(endsWith(f.bar_family)));
+      expectNoImages(tester);
+      handle.dispose();
+    });
+
+    testWidgets('the people picker: yourself is one selected button, read without "dot"', (tester) async {
+      final handle = tester.ensureSemantics();
+      final s = await pump(
+        tester,
+        Builder(builder: (c) => TextButton(onPressed: () => showProfilePicker(c), child: const Text('open'))),
+        state: familyState(),
+        overrides: family(),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final f = s.strings.family;
+      final you = find.semantics.byLabel(RegExp('${RegExp.escape(f.picker_you_a11y(s.gender))}\$'));
+      expect(you.evaluate().single, isSemantics(isButton: true, isSelected: true, hasTapAction: true));
+      expectNoImages(tester);
+      // The sheet's title is read before its line of explanation.
+      final order = tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).toList();
+      expect(order.indexOf(f.picker_title(s.gender)), lessThan(order.indexOf(f.picker_sub(s.gender))));
+      await expectAccessible(tester);
+      handle.dispose();
+    });
+
+    testWidgets('your accounts: title first, and the signed-in account is one selected node', (tester) async {
+      final handle = tester.ensureSemantics();
+      final s = await pump(
+        tester,
+        Builder(builder: (c) => TextButton(onPressed: () => showFamilyAccountSheet(c), child: const Text('open'))),
+        state: familyState(),
+        overrides: family(),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final f = s.strings.family;
+      final order = tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).toList();
+      expect(order.indexOf(s.strings.common.your_accounts), lessThan(order.indexOf(f.acc_sub)));
+      expect(
+        find.semantics.byLabel('Jane Doe\n${f.acc_signed_in}').evaluate().single,
+        isSemantics(isSelected: true, hasSelectedState: true),
+      );
+      expectNoImages(tester);
+      await expectAccessible(tester);
+      handle.dispose();
+    });
+
+    testWidgets('home: the accounts button is its own node, and the shortcuts are buttons', (tester) async {
+      final handle = tester.ensureSemantics();
+      final s = await pump(tester, const HomeScreen(), state: familyState(), overrides: family(), settle: false);
+      final accounts = tester.getSemantics(find.bySemanticsLabel(s.strings.home.a11y_accounts));
+      // Only its own name: the greeting beside it had merged in.
+      expect(accounts, isSemantics(isButton: true, hasTapAction: true, label: s.strings.home.a11y_accounts));
+      final nudge = s.strings.home.nudge_med(s.gender);
+      expect(
+        find.semantics.byLabel(RegExp('^${RegExp.escape(nudge)}')).evaluate().single,
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      // Drift's streams keep timers alive until the tree is gone.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 1));
       handle.dispose();
     });
 
@@ -698,6 +870,18 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      handle.dispose();
+    });
+
+    testWidgets('adding a member: the date of birth reads its name and that it is not set', (tester) async {
+      final handle = tester.ensureSemantics();
+      final s = await pump(tester, const AddMemberScreen(), state: familyState(), overrides: family());
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(s.strings.family.f_dob)),
+        isSemantics(isButton: true, hasTapAction: true, value: s.strings.common.a11y_not_set),
+      );
+      // Not the placeholder "DD / MM / YYYY".
+      expect(find.bySemanticsLabel(s.strings.family.f_dob_ph), findsNothing);
       handle.dispose();
     });
 

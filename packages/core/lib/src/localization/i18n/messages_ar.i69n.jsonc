@@ -141,9 +141,14 @@
   "restore_action": "استعادة",
   "calendar_months": "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر",
   "calendar_weekdays": "أحد|إثن|ثلا|أرب|خمي|جمع|سبت",
+  // calendar_weekdays in full, as a screen reader says them.
+  "calendar_weekdays_full": "الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت",
   // Screen-reader labels for the date picker's icon-only controls.
   "calendar_prev_month": "الشهر السابق",
   "calendar_next_month": "الشهر التالي",
   "calendar_choose_year": "اختيار السنة",
+  // Screen reader: the dimmed area around a sheet, which closes it (Flutter
+  // reads "Scrim" otherwise).
+  "sheet_scrim": "إغلاق النافذة",
   "step_of(int current, int total)": "الخطوة $current من $total"
 }

@@ -101,13 +101,16 @@ class ProfileScreen extends ConsumerWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 20),
             child: Column(
               children: [
-                Avatar(
-                  initials: accountInitials(displayName),
-                  color: AppColors.hueAqua,
-                  size: 84,
-                  fontSize: FontSizes.display,
-                  ar: s.rtl,
-                  semanticLabel: s.strings.home.a11y_self_avatar,
+                // Decorative: the screen's title and the name under it say
+                // whose profile this is; "Your account, image" added nothing.
+                ExcludeSemantics(
+                  child: Avatar(
+                    initials: accountInitials(displayName),
+                    color: AppColors.hueAqua,
+                    size: 84,
+                    fontSize: FontSizes.display,
+                    ar: s.rtl,
+                  ),
                 ),
                 if (displayName.isNotEmpty) ...[
                   const SizedBox(height: 14),
@@ -812,7 +815,12 @@ void _showLanguageSheet(BuildContext context) {
           ...LanguageCode.supported.indexed.map(
             (e) => _SelectRow(
               label: e.$2.nativeName,
-              sub: e.$2.name(kCatalog),
+              // The language's name in the app's language, under its own
+              // name; left out where they are the same word ("English").
+              sub: switch (e.$2.name(kCatalog, locale: s.lang.value)) {
+                final n when n == e.$2.nativeName => null,
+                final n => n,
+              },
               code: e.$2.value.toUpperCase(),
               selected: e.$2 == s.lang,
               last: e.$1 == LanguageCode.supported.length - 1,

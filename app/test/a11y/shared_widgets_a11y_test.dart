@@ -1,18 +1,25 @@
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/kit.dart';
+import 'package:app/balsm_app/maintenance/maintenance_controller.dart';
+import 'package:app/balsm_app/screens/home_widgets.dart';
+import 'package:app/balsm_app/shell.dart' show ShellTabBar;
 import 'package:app/balsm_app/storage_target.dart' show DataCategory;
+import 'package:app/balsm_app/strings.dart' show stringsFor;
 import 'package:app/balsm_app/vault/memory_file_store.dart';
 import 'package:app/balsm_app/widgets/attachment_thumb.dart';
 import 'package:app/balsm_app/widgets/data_loc_pill.dart';
 import 'package:app/balsm_app/widgets/delete_kit.dart';
+import 'package:app/balsm_app/widgets/legal_sheet.dart';
 import 'package:app/balsm_app/widgets/num_pad.dart';
 import 'package:app/balsm_app/widgets/phone_field.dart';
 import 'package:app/balsm_app/widgets/photo_attach.dart';
+import 'package:app/balsm_app/widgets/select_field.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,7 +42,12 @@ void main() {
   }
 
   /// A 402-wide phone with the app's scopes around [child].
-  Future<SemanticsHandle> pump(WidgetTester tester, Widget child, {bool ar = false}) async {
+  Future<SemanticsHandle> pump(
+    WidgetTester tester,
+    Widget child, {
+    bool ar = false,
+    List<Override> overrides = const [],
+  }) async {
     final handle = tester.ensureSemantics();
     tester.view.physicalSize = const Size(402, 1400);
     tester.view.devicePixelRatio = 1.0;
@@ -48,7 +60,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: noProviderRetry,
-        overrides: [userFileStoreProvider.overrideWithValue(MemoryUserFileStore())],
+        overrides: [userFileStoreProvider.overrideWithValue(MemoryUserFileStore()), ...overrides],
         child: MaterialApp(
           locale: ar ? const Locale('ar', 'EG') : const Locale('en'),
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -376,6 +388,17 @@ void main() {
       final handle = await open(tester);
       final node = tester.getSemantics(find.bySemanticsLabel('20 June 2020'));
       expect(node, isSemantics(hasEnabledState: true, isEnabled: false, hasTapAction: false));
+      handle.dispose();
+    });
+
+    testWidgets('weekday headers are read in full, and the scrim is named in words', (tester) async {
+      final handle = await open(tester);
+      // The header shows "Sun"; a screen reader says the whole name.
+      expect(find.bySemanticsLabel('Sunday'), findsOne);
+      expect(find.bySemanticsLabel('Sun'), findsNothing);
+      // Flutter's default barrier label is the untranslated "Scrim".
+      expect(find.bySemanticsLabel('Scrim'), findsNothing);
+      expect(find.bySemanticsLabel('Close sheet'), findsOne);
       handle.dispose();
     });
 
@@ -749,4 +772,133 @@ void main() {
     await expectAccessible(tester);
     handle.dispose();
   });
+
+  // ── device audit (TalkBack on a phone) ───────────────────────────────────
+
+  group('nodes of their own', () {
+    testWidgets('a round button beside a title is its own 48 node, read after the title', (tester) async {
+      final handle = await pump(
+        tester,
+        AppBarRow(
+          title: const Text('Profile'),
+          children: [RoundBtn(icon: LucideIcons.qrCode, semanticLabel: 'Emergency QR', onTap: noop)],
+        ),
+      );
+      final button = tester.getSemantics(find.bySemanticsLabel('Emergency QR'));
+      expect(
+        button,
+        matchesSemantics(
+          isButton: true,
+          hasTapAction: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          label: 'Emergency QR',
+        ),
+      );
+      // Its own bounds, not the whole row with the title inside.
+      expect(button.rect.size, const Size(48, 48));
+      final order = tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).toList();
+      expect(order.indexOf('Profile'), lessThan(order.indexOf('Emergency QR')));
+      await expectAccessible(tester);
+      handle.dispose();
+    });
+
+    testWidgets("the check-in card has the card's bounds, not the list's", (tester) async {
+      final handle = await pump(
+        tester,
+        HomeCheckInCard(
+          done: false,
+          streak: 0,
+          week: const [false, false, false, false, false, false, false],
+          onStart: noop,
+          onReview: noop,
+        ),
+      );
+      expect(tester.getSemantics(find.byType(HomeCheckInCard)).rect.size, tester.getSize(find.byType(HomeCheckInCard)));
+      await expectAccessible(tester);
+      handle.dispose();
+    });
+  });
+
+  testWidgets('bottom tabs are buttons that say which one is current', (tester) async {
+    final handle = await pump(
+      tester,
+      const ShellTabBar(),
+      overrides: [maintenanceProvider.overrideWith(_NoMaintenance.new)],
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Home')),
+      matchesSemantics(isButton: true, hasTapAction: true, hasSelectedState: true, isSelected: true, label: 'Home'),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Meds')),
+      matchesSemantics(isButton: true, hasTapAction: true, hasSelectedState: true, label: 'Meds'),
+    );
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  testWidgets('a select reads its name with its value as one button; the open menu marks the current option',
+      (tester) async {
+    var value = 'once';
+    final handle = await pump(
+      tester,
+      StatefulBuilder(
+        builder: (context, set) => SelectField<String>(
+          value: value,
+          semanticsLabel: 'Frequency',
+          items: const [('once', 'One time'), ('per_day', 'Times per day')],
+          onChanged: (v) => set(() => value = v),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Frequency\nOne time')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    await expectAccessible(tester);
+    await tester.tap(find.byType(SelectField<String>));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.bySemanticsLabel('One time').last), isSemantics(isSelected: true));
+    expect(tester.getSemantics(find.bySemanticsLabel('Times per day').last), isSemantics(isSelected: false));
+    handle.dispose();
+  });
+
+  testWidgets('the terms line reads as one sentence, then its two links', (tester) async {
+    final state = PatientAppState();
+    final a = state.strings.auth;
+    final handle = await pump(tester, TermsLine(s: state));
+    final sentence = '${a.ph_terms_pre} ${a.ph_terms_link} ${a.ph_terms_and} ${a.ph_priv_link}.';
+    // No stray "and" or "." read on its own.
+    expect(
+      tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).where((l) => l.isNotEmpty),
+      [sentence, a.ph_terms_link, a.ph_priv_link],
+    );
+    for (final link in [a.ph_terms_link, a.ph_priv_link]) {
+      expect(find.semantics.byLabel(link).evaluate().single, isSemantics(isLink: true, hasTapAction: true));
+    }
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  test('home tile units agree with their count, in Arabic and English', () {
+    final ar = stringsFor('ar').home;
+    // "0 مكان قريب" read as one place.
+    expect(ar.sc_places_n(0), 'أماكن قريبة');
+    expect(ar.sc_places_n(1), 'مكان قريب');
+    expect(ar.sc_documents_n(0), 'مستندات');
+    expect(ar.sc_documents_n(5), 'مستندات');
+    final en = stringsFor('en').home;
+    expect(en.sc_places_n(1), 'place nearby');
+    expect(en.sc_providers_n(2), 'providers');
+  });
+}
+
+/// No maintenance window, and no server to ask.
+class _NoMaintenance extends MaintenanceController {
+  @override
+  MaintenanceStatus build() => const MaintenanceStatus(mode: MaintenanceMode.off);
+
+  @override
+  Future<void> check() async {}
 }

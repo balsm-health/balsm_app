@@ -514,6 +514,9 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                 children: [
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
+                    // Dragging the sheet down is a touch gesture only; a screen
+                    // reader closes it with the Close button or Back.
+                    excludeFromSemantics: true,
                     onVerticalDragStart: (_) => setState(() => _dragging = true),
                     onVerticalDragUpdate: (d) => setState(() => _dragDy = math.max(0, _dragDy + d.delta.dy)),
                     onVerticalDragEnd: _dragEnd,
@@ -544,6 +547,7 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                                 ],
                                 Expanded(
                                   child: Semantics(
+                                    container: true,
                                     header: true,
                                     child: Text(
                                       _headerTitle(),
@@ -858,6 +862,8 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                             const SizedBox(height: 1),
                             Text(
                               s.strings.checkin.ql_full_sub,
+                              // The "·" separators are read aloud as "dot".
+                              semanticsLabel: s.strings.checkin.a11y_ql_full_sub,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Typo.bodySm(ar: ar).copyWith(color: AppColors.white85),

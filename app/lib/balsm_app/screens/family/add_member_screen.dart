@@ -183,7 +183,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
       children: [
         if (editing == null) ...[_Steps(step: 1, two: adult), relation, name] else ...[name, relation],
         _Labeled(label: f.f_group, child: _GroupPicker(formKey: _key, newGroupName: _newGroupName)),
-        _Labeled(label: f.f_dob, child: _DobField(formKey: _key)),
+        _Labeled(label: f.f_dob, labelsChild: true, child: _DobField(formKey: _key)),
         _Labeled(label: f.f_sex, child: _SexField(formKey: _key)),
         if (editing == null)
           _Labeled(label: '${f.f_blood} · ${f.optional}', child: _BloodField(formKey: _key))
@@ -415,9 +415,15 @@ class _DobField extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // "Date of birth, not set" or with the date: the placeholder
+        // "DD / MM / YYYY" alone said neither what nor whether.
         Semantics(
           container: true,
           button: true,
+          label: f.f_dob,
+          value: dob == null ? s.strings.common.a11y_not_set : formatDay(dob),
+          excludeSemantics: true,
+          onTap: () => _pick(context, ref, dob),
           child: GestureDetector(
             onTap: () => _pick(context, ref, dob),
             child: InputDecorator(

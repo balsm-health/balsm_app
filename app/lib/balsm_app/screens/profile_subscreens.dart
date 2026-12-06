@@ -1062,6 +1062,8 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
             LucideIcons.mail,
             s.strings.emergency.em_label,
             _email.isEmpty ? '—' : _email,
+            // "—" was read as "em dash".
+            descLabel: _email.isEmpty ? s.strings.common.a11y_not_set : null,
             ltrDesc: true,
           ),
           _toggle(
@@ -1080,9 +1082,21 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
         ]),
         _SectionHead(LucideIcons.database, s.strings.privacy.pv_yourdata, s: s),
         _ListCard([
-          _action(LucideIcons.download, s.strings.privacy.pv_export, s.strings.privacy.pv_export_h),
-          _action(LucideIcons.folderHeart, s.strings.privacy.pv_download, s.strings.privacy.pv_download_h),
-          _action(LucideIcons.appWindow, s.strings.privacy.pv_connected, s.strings.privacy.pv_connected_h, last: true),
+          // Not built yet: rows that look tappable say so in words.
+          _action(LucideIcons.download, s.strings.privacy.pv_export, s.strings.privacy.pv_export_h, soon: true),
+          _action(
+            LucideIcons.folderHeart,
+            s.strings.privacy.pv_download,
+            s.strings.privacy.pv_download_h,
+            soon: true,
+          ),
+          _action(
+            LucideIcons.appWindow,
+            s.strings.privacy.pv_connected,
+            s.strings.privacy.pv_connected_h,
+            soon: true,
+            last: true,
+          ),
         ]),
         _SectionHead(LucideIcons.alertTriangle, s.strings.privacy.pv_danger, s: s),
         _ListCard([
@@ -1192,6 +1206,8 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
     bool danger = false,
     bool last = false,
     bool ltrDesc = false,
+    String? descLabel,
+    bool soon = false,
     VoidCallback? onTap,
   }) {
     final row = _Row(
@@ -1217,7 +1233,12 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
                     .copyWith(fontWeight: FontWeight.w600, color: danger ? AppColors.danger : AppColors.textPrimary),
               ),
               const SizedBox(height: 2),
-              Text(desc, textDirection: ltrDesc ? TextDirection.ltr : null, style: Typo.meta(ar: s.rtl)),
+              Text(
+                desc,
+                semanticsLabel: descLabel,
+                textDirection: ltrDesc ? TextDirection.ltr : null,
+                style: Typo.meta(ar: s.rtl),
+              ),
             ],
           ),
         ),
@@ -1225,7 +1246,16 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
       ],
       last,
     );
-    if (onTap == null) return MergeSemantics(child: row);
+    if (onTap == null) {
+      // [soon]: a feature still to come reads as unavailable, in words.
+      return MergeSemantics(
+        child: Semantics(
+          enabled: soon ? false : null,
+          value: soon ? s.strings.storage.store_coming_soon : null,
+          child: row,
+        ),
+      );
+    }
     return MergeSemantics(child: Semantics(button: true, child: Pressable(onTap: onTap, scale: 0.99, child: row)));
   }
 }
@@ -1267,13 +1297,21 @@ class EmergencyScreen extends StatelessWidget {
     return SubScreen(
       s: s,
       title: s.strings.profile.p_emergency,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(LucideIcons.mapPin, size: 12, color: AppColors.textTertiary),
-          const SizedBox(width: 4),
-          Text(country, style: Typo.meta(ar: s.rtl)),
-        ],
+      // "Country, Egypt": the name alone, beside the title, said nothing of
+      // what it was.
+      trailing: Semantics(
+        container: true,
+        label: s.strings.profile.p_country,
+        value: country,
+        excludeSemantics: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(LucideIcons.mapPin, size: 12, color: AppColors.textTertiary),
+            const SizedBox(width: 4),
+            Text(country, style: Typo.meta(ar: s.rtl)),
+          ],
+        ),
       ),
       children: [
         Padding(

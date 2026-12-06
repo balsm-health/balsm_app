@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../localization/core_messages.dart';
 import '../tokens.dart';
 
 /// Sheet width at medium and up: `.app-sheet` (Modal md, 460) or
@@ -69,6 +70,9 @@ Future<R?> showAppSheet<R>(
   TextDirection? textDirection,
 }) {
   final dir = textDirection ?? Directionality.maybeOf(context) ?? TextDirection.ltr;
+  // What a screen reader says on the scrim, which closes the sheet: Flutter's
+  // default is the untranslated word "Scrim".
+  final barrierLabel = coreMessagesOf(context).sheet_scrim;
   final dialog = MediaQuery.sizeOf(context).width >= BalsmWindow.mediumMin;
   Widget present(Widget child) => Directionality(
         textDirection: dir,
@@ -86,6 +90,7 @@ Future<R?> showAppSheet<R>(
       enableDrag: enableDrag,
       backgroundColor: Colors.transparent,
       barrierColor: barrierColor,
+      barrierLabel: barrierLabel,
       builder: (ctx) {
         // The app draws edge to edge under a transparent navigation bar
         // (main_balsm.dart). A sheet's own body stops above the bar — its
@@ -120,6 +125,7 @@ Future<R?> showAppSheet<R>(
     useRootNavigator: useRootNavigator,
     barrierDismissible: isDismissible,
     barrierColor: barrierColor,
+    barrierLabel: barrierLabel,
     builder: (ctx) {
       final window = MediaQuery.sizeOf(ctx);
       return present(

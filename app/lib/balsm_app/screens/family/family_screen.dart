@@ -130,7 +130,10 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       child: Column(
         children: [
-          Opacity(opacity: 0.9, child: SvgPicture.asset(Assets.brand_icon, width: 44, height: 44)),
+          // Decorative: its "image" role took over the empty state's text.
+          ExcludeSemantics(
+            child: Opacity(opacity: 0.9, child: SvgPicture.asset(Assets.brand_icon, width: 44, height: 44)),
+          ),
           const SizedBox(height: 10),
           Text(
             f.empty_t,

@@ -417,6 +417,9 @@ class CareStrings_ar extends CareStrings {
   String get map_nearby => "رعاية قريبة";
   String get map_search_ph => "ابحث عن عيادة أو صيدلية…";
   String get map_all => "الكل";
+  String get map_type_a11y => "نوع المكان";
+  String get map_download_a11y => "تنزيل الخريطة للاستخدام دون اتصال";
+  String get map_credits_a11y => "مصادر الخريطة";
   String get map_distance => "بُعد";
   String map_a11y_place(String name, String type) => "$name، $type";
   String map_a11y_place_far(String name, String type, String distance) => "$name، $type، على بُعد $distance";
@@ -550,6 +553,7 @@ class CareStrings_ar extends CareStrings {
   String get type_lab => "مختبرات";
   String get type_scan => "مراكز أشعة";
   String get type_store => "أدوات طبية";
+  String get type_store_a11y => "متاجر الأدوات الطبية";
   String map_a11y_cluster(int n) =>
       "${_plural(n, one: 'مكان واحد هنا', two: 'مكانان هنا', few: '$n أماكن هنا', many: '$n مكانًا هنا', other: '$n مكان هنا')}";
   String get map_a11y_zoom => "التكبير";
@@ -587,6 +591,12 @@ class CareStrings_ar extends CareStrings {
         return map_search_ph;
       case 'map_all':
         return map_all;
+      case 'map_type_a11y':
+        return map_type_a11y;
+      case 'map_download_a11y':
+        return map_download_a11y;
+      case 'map_credits_a11y':
+        return map_credits_a11y;
       case 'map_distance':
         return map_distance;
       case 'map_a11y_place':
@@ -811,6 +821,8 @@ class CareStrings_ar extends CareStrings {
         return type_scan;
       case 'type_store':
         return type_store;
+      case 'type_store_a11y':
+        return type_store_a11y;
       case 'map_a11y_cluster':
         return map_a11y_cluster;
       case 'map_a11y_zoom':
@@ -891,6 +903,7 @@ class CheckinStrings_ar extends CheckinStrings {
   String ql_add_document(Gender gender) => "${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} مستندًا";
   String get full_checkin => "المتابعة الكاملة";
   String get ql_full_sub => "المزاج · ضغط الدم · السكر · الأدوية";
+  String get a11y_ql_full_sub => "المزاج وضغط الدم والسكر والأدوية";
   String quick_log_or(Gender gender) => "أو سجّل${_select(gender, {'female': 'ي', 'other': ''})} قراءة واحدة";
   String get ql_save => "حفظ";
   String get ql_saved => "تم الحفظ";
@@ -1132,6 +1145,8 @@ class CheckinStrings_ar extends CheckinStrings {
         return full_checkin;
       case 'ql_full_sub':
         return ql_full_sub;
+      case 'a11y_ql_full_sub':
+        return a11y_ql_full_sub;
       case 'quick_log_or':
         return quick_log_or;
       case 'ql_save':
@@ -1395,6 +1410,7 @@ class CommonStrings_ar extends CommonStrings {
   String del_title(String what) => "حذف $what؟";
   String del_done(String what) => "تم حذف $what";
   String get a11y_add => "إضافة";
+  String get a11y_not_set => "غير محدد";
   String get a11y_locate => "تحديد موقعي";
   String get a11y_download => "تنزيل";
   String get a11y_qr => "رمز QR";
@@ -1560,6 +1576,8 @@ class CommonStrings_ar extends CommonStrings {
         return del_done;
       case 'a11y_add':
         return a11y_add;
+      case 'a11y_not_set':
+        return a11y_not_set;
       case 'a11y_locate':
         return a11y_locate;
       case 'a11y_download':
@@ -2027,6 +2045,12 @@ class HomeStrings_ar extends HomeStrings {
   String get sc_providers => "مقدّمو رعاية";
   String get sc_places => "مكان قريب";
   String get sc_records => "السجلات";
+  String sc_providers_n(int n) =>
+      "${_plural(n, zero: 'مقدّمي رعاية', one: 'مقدّم رعاية', two: 'مقدّما رعاية', few: 'مقدّمي رعاية', many: 'مقدّم رعاية', other: 'مقدّم رعاية')}";
+  String sc_places_n(int n) =>
+      "${_plural(n, zero: 'أماكن قريبة', one: 'مكان قريب', two: 'مكانان قريبان', few: 'أماكن قريبة', many: 'مكانًا قريبًا', other: 'مكان قريب')}";
+  String sc_documents_n(int n) =>
+      "${_plural(n, zero: 'مستندات', one: 'مستند', two: 'مستندان', few: 'مستندات', many: 'مستندًا', other: 'مستند')}";
   String viewing_member(String name) => "$name محدد";
   String member_ci_q(String name) => "كيف حال $name اليوم؟";
   String member_ci_note(Gender gender, String name) =>
@@ -2102,6 +2126,12 @@ class HomeStrings_ar extends HomeStrings {
         return sc_places;
       case 'sc_records':
         return sc_records;
+      case 'sc_providers_n':
+        return sc_providers_n;
+      case 'sc_places_n':
+        return sc_places_n;
+      case 'sc_documents_n':
+        return sc_documents_n;
       case 'viewing_member':
         return viewing_member;
       case 'member_ci_q':
@@ -4905,6 +4935,10 @@ class FamilyStrings_ar extends FamilyStrings {
             'female': 'صاحبة الحساب',
             'other': 'صاحب الحساب'
           })}";
+  String picker_you_a11y(Gender gender) => "${_select(gender, {'female': 'أنتِ', 'other': 'أنت'})}، ${_select(gender, {
+            'female': 'صاحبة الحساب',
+            'other': 'صاحب الحساب'
+          })}";
   String get manage_family => "إدارة العائلة";
   String picker_note(Gender gender) => "هذه ملفات عائلتك على هذا الجهاز. لتبديل حساب بلسم نفسه، اضغط${_select(gender, {
             'female': 'ي',
@@ -5154,6 +5188,8 @@ class FamilyStrings_ar extends FamilyStrings {
         return picker_sub;
       case 'picker_you':
         return picker_you;
+      case 'picker_you_a11y':
+        return picker_you_a11y;
       case 'manage_family':
         return manage_family;
       case 'picker_note':

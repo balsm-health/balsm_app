@@ -214,7 +214,12 @@ class FamilySheet extends StatelessWidget {
                       ),
                       if (sub case final sub?) ...[
                         const SizedBox(height: 4),
-                        Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                        // Its own node, read after the title: on its own it
+                        // merged into the sheet and was read before it.
+                        Semantics(
+                          container: true,
+                          child: Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                        ),
                       ],
                     ],
                   ),

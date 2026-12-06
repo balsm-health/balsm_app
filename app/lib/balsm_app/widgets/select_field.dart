@@ -31,8 +31,9 @@ class SelectField<V> extends StatelessWidget {
   final List<(V, String)> items;
   final ValueChanged<V> onChanged;
 
-  /// Accessible name for the field (e.g. "Layer"). Pass null where a visible
-  /// field label already names it (forms with a `_FieldLabel` above).
+  /// Accessible name for the field (e.g. "Layer"), read with the value as one
+  /// button. Pass it even where a visible label sits above (and exclude that
+  /// label from semantics): on its own the button reads only its value.
   final String? semanticsLabel;
 
   /// DS `Select size sm` (32pt, 1px border) vs. the default form size.
@@ -69,10 +70,18 @@ class SelectField<V> extends StatelessWidget {
           isExpanded: true,
           icon: Icon(LucideIcons.chevronDown, size: 15, color: enabled ? AppColors.textTertiary : AppColors.textHint),
           style: Typo.body(ar: s.rtl).copyWith(color: enabled ? AppColors.textPrimary : AppColors.textHint),
+          // The open menu says which option is the current one; the closed
+          // field shows the plain label (no "selected" on the field itself).
+          selectedItemBuilder: (_) => [
+            ...items.map((e) => Text(e.$2, overflow: TextOverflow.ellipsis)),
+          ],
           items: [
             ...items.map((e) {
               final (v, label) = e;
-              return DropdownMenuItem(value: v, child: Text(label, overflow: TextOverflow.ellipsis));
+              return DropdownMenuItem(
+                value: v,
+                child: Semantics(selected: v == value, child: Text(label, overflow: TextOverflow.ellipsis)),
+              );
             }),
           ],
           onChanged: enabled
@@ -83,16 +92,14 @@ class SelectField<V> extends StatelessWidget {
         ),
       ),
     );
-    final label = semanticsLabel;
-    // `explicitChildNodes` keeps the dropdown's own button/value semantics as
-    // a separate descendant node instead of merging its text into [label] —
-    // without it, a screen reader hears "Layer\nSkin" as one run-on label.
-    // Disabled is always wrapped (even with no [label]) so the semantics
-    // tree carries the disabled flag the dropdown's own node would otherwise
-    // report on its own.
-    if (!enabled) {
-      return Semantics(label: label, enabled: false, container: true, explicitChildNodes: true, child: field);
-    }
-    return label == null ? field : Semantics(label: label, container: true, explicitChildNodes: true, child: field);
+    // One node: the field's name, its value and (when greyed) its disabled
+    // state, read as one button ("Frequency, One time"). Read apart, the
+    // button said only its value.
+    return Semantics(
+      container: true,
+      child: MergeSemantics(
+        child: Semantics(label: semanticsLabel, enabled: enabled ? null : false, child: field),
+      ),
+    );
   }
 }

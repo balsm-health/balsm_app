@@ -82,12 +82,14 @@ class _MedPlanCardState extends State<MedPlanCard> {
                 lines: 2,
               ),
               const SizedBox(height: 12),
-              _FieldLabel(m.rx_frequency),
+              // The select below reads its name with its value.
+              ExcludeSemantics(child: _FieldLabel(m.rx_frequency)),
               Row(
                 children: [
                   Expanded(
                     child: SelectField<String>(
                       value: d.freqType,
+                      semanticsLabel: m.rx_frequency,
                       items: [
                         ('once', m.freq_once),
                         ('per_day', m.freq_per_day),
@@ -131,9 +133,10 @@ class _MedPlanCardState extends State<MedPlanCard> {
                 ),
               ],
               const SizedBox(height: 12),
-              _FieldLabel(m.rx_duration),
+              ExcludeSemantics(child: _FieldLabel(m.rx_duration)),
               SelectField<String>(
                 value: d.durType,
+                semanticsLabel: m.rx_duration,
                 items: [
                   ('period', m.dur_period),
                   ('until_empty', m.dur_until_empty),
@@ -289,7 +292,7 @@ class _Timing extends StatelessWidget {
   }
 }
 
-/// A 44px option button, accent-washed when selected (AddMedSheet `seg`).
+/// A 44px option button (in a 48 target), accent-washed when selected (AddMedSheet `seg`).
 class _Choice extends StatelessWidget {
   const _Choice({
     required this.selected,
@@ -313,29 +316,34 @@ class _Choice extends StatelessWidget {
       scale: 0.97,
       button: true,
       selected: selected,
-      child: AnimatedContainer(
-        duration: Motion.base,
-        curve: Motion.easeOut,
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: selected ? s.accent.bg : AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16, color: fg),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: numeric
-                  ? Typo.num(size: FontSizes.bodySm, color: fg)
-                  : Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: fg),
-            ),
-          ],
+      // Drawn 44 high, tapped in 48 (the smallest target Android accepts);
+      // padding, not a centring box, so the width stays the parent's.
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(vertical: 2),
+        child: AnimatedContainer(
+          duration: Motion.base,
+          curve: Motion.easeOut,
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: selected ? s.accent.bg : AppColors.white,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: fg),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: numeric
+                    ? Typo.num(size: FontSizes.bodySm, color: fg)
+                    : Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: fg),
+              ),
+            ],
+          ),
         ),
       ),
     );

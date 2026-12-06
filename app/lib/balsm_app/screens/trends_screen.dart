@@ -11,6 +11,7 @@ import '../routes.dart';
 import '../storage_target.dart';
 import '../tokens.dart';
 import '../widgets/data_loc_pill.dart';
+import '../widgets/exit_confirm_scope.dart' show OpenMenus;
 import '../widgets/line_chart.dart';
 import 'checkin_shared.dart';
 import 'day_records_screen.dart';
@@ -538,9 +539,19 @@ class _MetricsDropdown extends StatelessWidget {
         expanded: controller.isOpen,
         label: s.strings.checkin.a11y_metrics_shown(label),
         excludeSemantics: true,
-        onTap: () => controller.isOpen ? controller.close() : controller.open(),
+        onTap: () {
+          if (controller.isOpen) return controller.close();
+          controller.open();
+          // Back closes the menu instead of asking to exit the app.
+          OpenMenus.track(controller);
+        },
         child: Pressable(
-          onTap: () => controller.isOpen ? controller.close() : controller.open(),
+          onTap: () {
+            if (controller.isOpen) return controller.close();
+            controller.open();
+            // Back closes the menu instead of asking to exit the app.
+            OpenMenus.track(controller);
+          },
           scale: 0.99,
           // The 40 field in a 48 target.
           child: ConstrainedBox(

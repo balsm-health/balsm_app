@@ -207,7 +207,19 @@ void main() {
     await tester.pumpAndSettle();
     await expectAccessible(tester);
 
-    expect(tester.getSemantics(find.text(s.strings.checkin.ql_title)), isSemantics(isHeader: true));
+    final title = tester.getSemantics(find.text(s.strings.checkin.ql_title));
+    expect(title, isSemantics(isHeader: true, label: s.strings.checkin.ql_title));
+    // The title and Close are two nodes, and dragging the sheet is not offered
+    // as scrolling.
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(s.strings.common.a11y_close)),
+      isSemantics(isButton: true, hasTapAction: true, label: s.strings.common.a11y_close),
+    );
+    expect(title.getSemanticsData().hasAction(SemanticsAction.scrollUp), isFalse);
+    expect(title.getSemanticsData().hasAction(SemanticsAction.scrollDown), isFalse);
+    // "Mood · BP · …" is read without "dot".
+    expect(find.bySemanticsLabel(RegExp(RegExp.escape(s.strings.checkin.a11y_ql_full_sub))), findsOne);
+    expect(find.bySemanticsLabel(RegExp('·')), findsNothing);
     // The group captions are drawn in capitals but read in sentence case.
     expect(find.bySemanticsLabel(s.strings.checkin.ql_vitals), findsOne);
     expect(

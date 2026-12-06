@@ -415,6 +415,9 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get map_nearby => "Nearby care";
   String get map_search_ph => "Search clinics, pharmacies…";
   String get map_all => "All";
+  String get map_type_a11y => "Place type";
+  String get map_download_a11y => "Download offline map";
+  String get map_credits_a11y => "Map credits";
   String get map_distance => "away";
   String map_a11y_place(String name, String type) => "$name, $type";
   String map_a11y_place_far(String name, String type, String distance) => "$name, $type, $distance away";
@@ -532,6 +535,7 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get type_lab => "Labs";
   String get type_scan => "Scan centers";
   String get type_store => "Med. stores";
+  String get type_store_a11y => "Medical supply stores";
   String map_a11y_cluster(int n) => "${_plural(n, one: '1 place here', other: '$n places here')}";
   String get map_a11y_zoom => "zoom in";
   String map_a11y_pin(String type) => "Map pin: $type";
@@ -568,6 +572,12 @@ class CareStrings implements i69n.I69nMessageBundle {
         return map_search_ph;
       case 'map_all':
         return map_all;
+      case 'map_type_a11y':
+        return map_type_a11y;
+      case 'map_download_a11y':
+        return map_download_a11y;
+      case 'map_credits_a11y':
+        return map_credits_a11y;
       case 'map_distance':
         return map_distance;
       case 'map_a11y_place':
@@ -792,6 +802,8 @@ class CareStrings implements i69n.I69nMessageBundle {
         return type_scan;
       case 'type_store':
         return type_store;
+      case 'type_store_a11y':
+        return type_store_a11y;
       case 'map_a11y_cluster':
         return map_a11y_cluster;
       case 'map_a11y_zoom':
@@ -863,6 +875,7 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String ql_add_document(Gender gender) => "Add a document";
   String get full_checkin => "Full check-in";
   String get ql_full_sub => "Mood · BP · glucose · meds";
+  String get a11y_ql_full_sub => "Mood, blood pressure, glucose and medicines";
   String quick_log_or(Gender gender) => "or log just one";
   String get ql_save => "Save";
   String get ql_saved => "Saved";
@@ -1085,6 +1098,8 @@ class CheckinStrings implements i69n.I69nMessageBundle {
         return full_checkin;
       case 'ql_full_sub':
         return ql_full_sub;
+      case 'a11y_ql_full_sub':
+        return a11y_ql_full_sub;
       case 'quick_log_or':
         return quick_log_or;
       case 'ql_save':
@@ -1348,6 +1363,7 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String del_title(String what) => "Delete $what?";
   String del_done(String what) => "$what deleted";
   String get a11y_add => "Add";
+  String get a11y_not_set => "Not set";
   String get a11y_locate => "Find my location";
   String get a11y_download => "Download";
   String get a11y_qr => "QR code";
@@ -1511,6 +1527,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return del_done;
       case 'a11y_add':
         return a11y_add;
+      case 'a11y_not_set':
+        return a11y_not_set;
       case 'a11y_locate':
         return a11y_locate;
       case 'a11y_download':
@@ -1953,6 +1971,9 @@ class HomeStrings implements i69n.I69nMessageBundle {
   String get sc_providers => "providers";
   String get sc_places => "places nearby";
   String get sc_records => "Records";
+  String sc_providers_n(int n) => "${_plural(n, one: 'provider', other: 'providers')}";
+  String sc_places_n(int n) => "${_plural(n, one: 'place nearby', other: 'places nearby')}";
+  String sc_documents_n(int n) => "${_plural(n, one: 'document', other: 'documents')}";
   String viewing_member(String name) => "$name is selected";
   String member_ci_q(String name) => "How is $name today?";
   String member_ci_note(Gender gender, String name) => "Log a reading or symptom on their behalf";
@@ -2023,6 +2044,12 @@ class HomeStrings implements i69n.I69nMessageBundle {
         return sc_places;
       case 'sc_records':
         return sc_records;
+      case 'sc_providers_n':
+        return sc_providers_n;
+      case 'sc_places_n':
+        return sc_places_n;
+      case 'sc_documents_n':
+        return sc_documents_n;
       case 'viewing_member':
         return viewing_member;
       case 'member_ci_q':
@@ -2771,7 +2798,7 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String get pv_set_pw_signed_out => "Your session has ended. Sign in again, then set your password.";
   String get pv_security => "Security";
   String get pv_bio => "Biometric app lock";
-  String pv_bio_h(Gender gender) => "Unlock with Face ID / fingerprint";
+  String pv_bio_h(Gender gender) => "Unlock with your face or fingerprint";
   String get pv_pin => "Require PIN on open";
   String get pv_pin_h => "An extra layer of protection";
   String get pv_yourdata => "Your data";
@@ -4797,6 +4824,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String picker_title(Gender gender) => "Whose profile?";
   String picker_sub(Gender gender) => "Choose whose health information the app shows.";
   String picker_you(Gender gender) => "You · account holder";
+  String picker_you_a11y(Gender gender) => "You, the account holder";
   String get manage_family => "Manage family";
   String picker_note(Gender gender) =>
       "These are your family's profiles on this phone. To switch Balsm accounts, tap your photo at the top of Home.";
@@ -4999,6 +5027,8 @@ class FamilyStrings implements i69n.I69nMessageBundle {
         return picker_sub;
       case 'picker_you':
         return picker_you;
+      case 'picker_you_a11y':
+        return picker_you_a11y;
       case 'manage_family':
         return manage_family;
       case 'picker_note':

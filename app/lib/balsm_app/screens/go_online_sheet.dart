@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../auth/auth_flow_controllers.dart';
+import '../kit.dart';
 import '../maintenance/maintenance_guard.dart';
 import '../routes.dart';
 import '../widgets/auth_fields.dart';
@@ -147,7 +148,30 @@ class _GoOnlineSheetState extends ConsumerState<_GoOnlineSheet> {
               if (step == GoOnlineStep.done)
                 _DoneStep(s: s)
               else ...[
-                Text(s.strings.offline.go_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                // A Close button as on the app's other sheets: a screen reader
+                // had no way out but the system Back.
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        container: true,
+                        header: true,
+                        child: Text(
+                          s.strings.offline.go_title,
+                          style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    RoundBtn(
+                      icon: LucideIcons.x,
+                      semanticLabel: s.strings.common.a11y_close,
+                      ghost: true,
+                      iconSize: 17,
+                      onTap: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 if (step == GoOnlineStep.email)
                   _EmailStep(s: s, email: _email)

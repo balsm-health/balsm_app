@@ -744,7 +744,7 @@ class _MainAppState extends ConsumerState<_MainApp> {
             Expanded(child: _navLoading ? const _ScreenSkeleton() : screen),
             // Read-only maintenance: the strip sits right above the tab bar.
             const MaintenanceStrip(),
-            if (!hideTabBar) const _TabBar(),
+            if (!hideTabBar) const ShellTabBar(),
           ],
         );
       },
@@ -884,8 +884,11 @@ class _ScreenSkeleton extends StatelessWidget {
 @visibleForTesting
 double tabBarBottomPadding(double inset) => math.max(22 + inset.clamp(0, 12), inset);
 
-class _TabBar extends StatelessWidget {
-  const _TabBar();
+/// The phone's bottom tab bar. Public only so its screen-reader contract can
+/// be tested on its own.
+@visibleForTesting
+class ShellTabBar extends StatelessWidget {
+  const ShellTabBar({super.key});
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -926,22 +929,29 @@ class _Tab extends StatelessWidget {
     final active = s.tab == id;
     final color = active ? s.accent.main : AppColors.textHint;
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => s.setTab(id),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 24, color: color),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: Typo.body(ar: s.rtl)
-                    .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600, color: color),
-              ),
-            ],
+      // A tab reads as a button that says whether it is the current one; the
+      // accent colour alone said nothing.
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: active,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => s.setTab(id),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 24, color: color),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600, color: color),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1193,18 +1203,25 @@ class _RailItem extends StatelessWidget {
               ),
             ],
           );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => s.setTab(id),
-      child: Container(
-        constraints: BoxConstraints(minHeight: wide ? 44 : 60),
-        padding: wide ? const EdgeInsets.symmetric(horizontal: 12) : const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 8),
-        alignment: wide ? AlignmentDirectional.centerStart : Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? s.accent.bg : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadii.md),
+    // As the bottom tabs: a button that says whether it is the current one.
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => s.setTab(id),
+        child: Container(
+          constraints: BoxConstraints(minHeight: wide ? 44 : 60),
+          padding:
+              wide ? const EdgeInsets.symmetric(horizontal: 12) : const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 8),
+          alignment: wide ? AlignmentDirectional.centerStart : Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? s.accent.bg : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+          child: child,
         ),
-        child: child,
       ),
     );
   }
