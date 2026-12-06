@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:family/family.dart';
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -157,6 +158,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     if (step < _steps.length - 1) {
       setState(() => step++);
       _trackStep();
+      _announceStep();
     } else {
       unawaited(_finish());
     }
@@ -166,6 +168,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     if (step > 0) {
       setState(() => step--);
       _trackStep();
+      _announceStep();
     } else if (_draft.hasInput) {
       unawaited(_confirmLeave());
     } else {
@@ -221,6 +224,26 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     );
     if (leave == true && mounted) Navigator.pop(context);
   }
+
+  /// The page swaps in place, so a screen reader hears nothing move: say where
+  /// the patient now is and what the step asks.
+  void _announceStep() {
+    final id = cur;
+    final metric = CheckInMetric.fromId(id);
+    final question = id == kMedsCheckInStepId
+        ? switch (_member) {
+            final m? => s.strings.checkin.m_q_med_t(m.shortName),
+            null => s.strings.checkin.q_med_t(s.gender),
+          }
+        : metric == null
+            ? ''
+            : _question(metric).$1;
+    final where = s.strings.checkin.a11y_step('${step + 1}', '${_steps.length}', checkInStepLabel(s, id));
+    _announce('$where. $question');
+  }
+
+  void _announce(String message) =>
+      unawaited(SemanticsService.sendAnnouncement(View.of(context), message, Directionality.of(context)));
 
   void _onCapture(String id, MetricLogCapture capture, {required bool valid}) =>
       _drafts.capture(id, capture, valid: valid);
@@ -281,6 +304,12 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
       saving = false;
       submitted = true;
     });
+    _announce(
+      switch (_member) {
+        final m? => s.strings.checkin.m_saved_t(m.shortName),
+        null => s.strings.common.saved_t,
+      },
+    );
     _analytics.logEvent(
       ProductEvent.checkInCompleted,
       props: {
@@ -357,24 +386,31 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        s.strings.checkin.full_checkin,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.subhead),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          s.strings.checkin.full_checkin,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.subhead),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     // `.meta.num { min-width: 38px }` — a floor, not a cap. A fixed
-                    // width wrapped "1 of 3" onto two lines.
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 38),
-                      child: Text(
-                        '${step + 1} ${s.strings.common.step_of} ${_steps.length}',
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: Typo.num(size: FontSizes.meta, color: AppColors.textTertiary),
+                    // width wrapped "1 of 3" onto two lines. The steps row under it
+                    // reads the same position, with the step's name, when it shows.
+                    ExcludeSemantics(
+                      excluding: _steps.length > 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 38),
+                        child: Text(
+                          '${step + 1} ${s.strings.common.step_of} ${_steps.length}',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: Typo.num(size: FontSizes.meta, color: AppColors.textTertiary),
+                        ),
                       ),
                     ),
                   ],
@@ -464,7 +500,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
   Widget _title(String t, String h) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t, style: Typo.title(ar: s.rtl).copyWith(fontSize: FontSizes.title)),
+          Semantics(header: true, child: Text(t, style: Typo.title(ar: s.rtl).copyWith(fontSize: FontSizes.title))),
           const SizedBox(height: 6),
           Text(h, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
           const SizedBox(height: 24),
@@ -508,16 +544,20 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
   }
 
   /// `SkipRow` — "I didn't measure this today" under a vital's field card.
+  /// A checkbox to a screen reader: the circle icon alone does not say it is on.
   Widget _skipRow(String id, {required bool skipped}) => Padding(
         padding: const EdgeInsets.only(top: 14),
         child: Center(
-          child: PButton(
-            s.strings.meds.skip_q,
-            icon: skipped ? LucideIcons.checkCircle2 : LucideIcons.circle,
-            variant: BtnVariant.ghost,
-            accent: s.accent,
-            ar: s.rtl,
-            onTap: () => _toggleSkip(id),
+          child: Semantics(
+            checked: skipped,
+            child: PButton(
+              s.strings.meds.skip_q,
+              icon: skipped ? LucideIcons.checkCircle2 : LucideIcons.circle,
+              variant: BtnVariant.ghost,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: () => _toggleSkip(id),
+            ),
           ),
         ),
       );
@@ -541,65 +581,91 @@ class _MedCheck extends ConsumerWidget {
     final skipped = mark == DoseOutcome.skipped;
     final subtitle = m.doseAmount;
     final drafts = ref.read(checkInDraftProvider(form).notifier);
-    return GestureDetector(
-      onTap: () => drafts.toggleTaken(m.id.value),
-      child: AnimatedOpacity(
-        duration: Motion.base,
-        curve: Motion.easeOut,
-        opacity: skipped ? 0.6 : 1,
-        child: AnimatedContainer(
+    // One checkbox per medication — its name, dose and whether it was skipped
+    // in words — with "Skip" as its own button beside it.
+    final spoken = [
+      m.name,
+      if (subtitle != null && subtitle.isNotEmpty) subtitle,
+      if (skipped) s.strings.meds.skipped,
+    ].join(s.strings.checkin.list_sep);
+    return Semantics(
+      container: true,
+      checked: taken,
+      label: spoken,
+      child: GestureDetector(
+        onTap: () => drafts.toggleTaken(m.id.value),
+        child: AnimatedOpacity(
           duration: Motion.base,
           curve: Motion.easeOut,
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            color: taken ? AppColors.hueMint50 : AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: taken ? AppColors.hueMint : AppColors.border, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              AnimatedContainer(
-                duration: Motion.base,
-                curve: Motion.easeOut,
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: taken ? AppColors.hueMint : Colors.transparent,
-                  borderRadius: BorderRadius.circular(_doseCheckRadius),
-                  border: Border.all(color: taken ? AppColors.hueMint : AppColors.borderStrong, width: 2),
-                ),
-                child: taken ? const Icon(LucideIcons.check, size: 18, color: AppColors.white) : null,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      m.name,
-                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+          opacity: skipped ? 0.6 : 1,
+          child: AnimatedContainer(
+            duration: Motion.base,
+            curve: Motion.easeOut,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: BoxDecoration(
+              color: taken ? AppColors.hueMint50 : AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: Border.all(color: taken ? AppColors.hueMint : AppColors.border, width: 1.5),
+            ),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: AnimatedContainer(
+                    duration: Motion.base,
+                    curve: Motion.easeOut,
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: taken ? AppColors.hueMint : Colors.transparent,
+                      borderRadius: BorderRadius.circular(_doseCheckRadius),
+                      border: Border.all(color: taken ? AppColors.hueMint : AppColors.borderStrong, width: 2),
                     ),
-                    if (subtitle != null && subtitle.isNotEmpty)
-                      Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                  ],
+                    child: taken ? const Icon(LucideIcons.check, size: 18, color: AppColors.white) : null,
+                  ),
                 ),
-              ),
-              if (skipped)
-                Pill(s.strings.meds.skipped, ar: s.rtl)
-              else
-                GestureDetector(
-                  onTap: () => drafts.markSkipped(m.id.value),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      s.strings.meds.mark_skip,
-                      style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          m.name,
+                          style:
+                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                        if (subtitle != null && subtitle.isNotEmpty)
+                          Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                      ],
                     ),
                   ),
                 ),
-            ],
+                if (skipped)
+                  ExcludeSemantics(child: Pill(s.strings.meds.skipped, ar: s.rtl))
+                else
+                  Semantics(
+                    button: true,
+                    label: s.strings.meds.mark_skip,
+                    excludeSemantics: true,
+                    onTap: () => drafts.markSkipped(m.id.value),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => drafts.markSkipped(m.id.value),
+                      child: MinTapTarget(
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            s.strings.meds.mark_skip,
+                            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -662,13 +728,16 @@ class _Summary extends StatelessWidget {
                               child: const Icon(LucideIcons.check, size: 44, color: AppColors.hueMint600),
                             ),
                             const SizedBox(height: 18),
-                            Text(
-                              switch (state._member) {
-                                final m? => s.strings.checkin.m_saved_t(m.shortName),
-                                null => s.strings.common.saved_t,
-                              },
-                              textAlign: TextAlign.center,
-                              style: Typo.title(ar: s.rtl),
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                switch (state._member) {
+                                  final m? => s.strings.checkin.m_saved_t(m.shortName),
+                                  null => s.strings.common.saved_t,
+                                },
+                                textAlign: TextAlign.center,
+                                style: Typo.title(ar: s.rtl),
+                              ),
                             ),
                             const SizedBox(height: 14),
                             SavedLocallyNote(s: s),
@@ -801,23 +870,26 @@ class _SummaryItem extends StatelessWidget {
       PillKind.warn => (bg: AppColors.warningBackground, fg: AppColors.sun600),
       _ => (bg: AppColors.ink100, fg: AppColors.ink600),
     };
-    return Container(
-      decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100))),
-      padding: const EdgeInsets.symmetric(vertical: 15),
-      child: Row(
-        children: [
-          IconSquare(it.$1, bg: c.bg, fg: c.fg, size: 40, iconSize: 20),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(it.$3, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                Text(it.$4, style: Typo.subhead(ar: s.rtl).copyWith(fontSize: FontSizes.body)),
-              ],
+    // "Blood pressure, 118/76 mmHg" as one line, not two stray fragments.
+    return MergeSemantics(
+      child: Container(
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100))),
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        child: Row(
+          children: [
+            IconSquare(it.$1, bg: c.bg, fg: c.fg, size: 40, iconSize: 20),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(it.$3, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                  Text(it.$4, style: Typo.subhead(ar: s.rtl).copyWith(fontSize: FontSizes.body)),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

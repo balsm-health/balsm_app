@@ -367,7 +367,22 @@
     "st_spo2": "الأكسجين",
     "st_pain": "الألم",
     "st_symptoms": "الأعراض",
-    "st_meds": "الأدوية"
+    "st_meds": "الأدوية",
+    // لقارئ الشاشة فقط (TalkBack / VoiceOver)، لا تظهر على الشاشة.
+    "a11y_step(String n, String total, String name)": "الخطوة $n من $total: $name",
+    "a11y_empty_field": "فارغ",
+    "a11y_no_reading": "لا توجد قراءة بعد",
+    "a11y_pain_level": "مستوى الألم",
+    "a11y_pain_value(String n, String band)": "$n من 10، $band",
+    "a11y_bp_value(String sys, String dia)": "$sys على $dia",
+    "a11y_range_w": "آخر 7 أيام",
+    "a11y_range_m": "آخر 30 يومًا",
+    "a11y_range_3m": "آخر 3 أشهر",
+    "a11y_trend(String metric, String range, String from, String to)": "$metric، $range: من $from إلى $to",
+    "a11y_trend_one(String metric, String range, String value)": "$metric، $range: قراءة واحدة، $value",
+    "a11y_metrics_shown(String which)": "المقاييس المعروضة: $which",
+    "a11y_qty_less": "تقليل الكمية",
+    "a11y_qty_more": "زيادة الكمية"
   },
   "common": {
     "continue_": "متابعة",
