@@ -1,37 +1,43 @@
 import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../backup_format.dart';
 import '../i18n/i18n.dart';
+import 'backup_ui.dart';
 
-/// Asks for the backup password.
+/// Asks for the backup password (`backup.jsx` BkPassword, set and change).
 ///
 /// Returns the password, or null when the user skipped or cancelled. With
-/// [required] there is no Skip (the backup cannot be written without a
-/// password), only Cancel; without it, Skip carries on with the key kept in
-/// the platform keychain alone.
+/// [required] there is no "Continue without a password" (the backup cannot
+/// be written without one), only Cancel; without it, skipping carries on
+/// with the key kept in the platform keychain alone. [change] words the sheet
+/// for replacing a password already set, and never offers the skip.
 ///
 /// [m] is the caller's copy, so the sheet speaks the language of the screen
 /// that opened it (the process locale is not reliable here).
 ///
-/// The password is at least [kMinBackupPasswordLength] characters and typed
-/// twice. It is never logged or stored; the caller hands it to
-/// `BackupService.setPassword`.
+/// Save stays off until the password is at least [kMinBackupPasswordLength]
+/// characters, typed twice the same, and the user ticked that it is saved
+/// somewhere safe (Balsm cannot reset it). It is never logged or stored; the
+/// caller hands it to `BackupService.setPassword`.
 Future<String?> showBackupPasswordSheet(
   BuildContext context, {
   required bool required,
   required Messages m,
+  bool change = false,
 }) =>
     showAppSheet<String>(
       context,
       name: 'backup/password',
       isDismissible: !required,
       enableDrag: !required,
-      builder: (_) => _BackupPasswordSheet(required: required, m: m),
+      builder: (_) => _BackupPasswordSheet(required: required, change: change, m: m),
     );
 
 class _BackupPasswordSheet extends StatefulWidget {
-  const _BackupPasswordSheet({required this.required, required this.m});
+  const _BackupPasswordSheet({required this.required, required this.change, required this.m});
   final bool required;
+  final bool change;
   final Messages m;
 
   @override
@@ -41,33 +47,30 @@ class _BackupPasswordSheet extends StatefulWidget {
 class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  // Not setState: validation state lives in a notifier (CODING_STANDARDS §7).
-  final _errors = ValueNotifier<({String? tooShort, String? mismatch})>((tooShort: null, mismatch: null));
+  // Not setState: view state lives in listenables (CODING_STANDARDS §7).
+  final _saved = ValueNotifier<bool>(false);
+  late final Listenable _form = Listenable.merge([_password, _confirm, _saved]);
 
   @override
   void dispose() {
     _password.dispose();
     _confirm.dispose();
-    _errors.dispose();
+    _saved.dispose();
     super.dispose();
   }
 
-  void _save(Messages m) {
-    final tooShort = _password.text.length < kMinBackupPasswordLength;
-    final mismatch = !tooShort && _password.text != _confirm.text;
-    if (tooShort || mismatch) {
-      _errors.value = (
-        tooShort: tooShort ? m.passwordTooShort('$kMinBackupPasswordLength') : null,
-        mismatch: mismatch ? m.passwordMismatch : null,
-      );
-      return;
-    }
-    Navigator.pop(context, _password.text);
-  }
+  bool get _longEnough => _password.text.length >= kMinBackupPasswordLength;
+  bool get _match => _confirm.text.isNotEmpty && _password.text == _confirm.text;
 
   @override
   Widget build(BuildContext context) {
     final m = widget.m;
+    final skippable = !widget.required && !widget.change;
+    final body = widget.change
+        ? m.pwChangeBody
+        : widget.required
+            ? m.passwordRequiredBody
+            : m.passwordOptionalBody;
     return Material(
       color: AppColors.white,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
@@ -85,50 +88,126 @@ class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
           children: [
             const SheetGrab(),
             const SizedBox(height: 16),
-            Text(
-              m.passwordSheetTitle,
-              style: const TextStyle(fontSize: FontSizes.subhead, fontWeight: FontWeight.w700),
+            const Align(alignment: AlignmentDirectional.centerStart, child: _Hero()),
+            const SizedBox(height: 18),
+            Semantics(
+              header: true,
+              child: Text(
+                widget.change ? m.pwChangeTitle : m.passwordSheetTitle,
+                style: const TextStyle(
+                  fontSize: FontSizes.headline,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             Text(
-              widget.required ? m.passwordRequiredBody : m.passwordOptionalBody,
-              style: const TextStyle(fontSize: FontSizes.bodySm, height: 1.5, color: AppColors.textSecondary),
+              body,
+              style: const TextStyle(fontSize: FontSizes.description, height: 1.5, color: AppColors.textSecondary),
             ),
-            const SizedBox(height: 16),
-            ValueListenableBuilder(
-              valueListenable: _errors,
-              builder: (_, errors, __) => Column(
+            const SizedBox(height: 18),
+            Semantics(
+              identifier: 'backup.password',
+              container: true,
+              child: BalsmTextField(label: m.passwordField, controller: _password, obscureText: true),
+            ),
+            const SizedBox(height: 14),
+            Semantics(
+              identifier: 'backup.passwordConfirm',
+              container: true,
+              child: BalsmTextField(label: m.passwordConfirmField, controller: _confirm, obscureText: true),
+            ),
+            const SizedBox(height: 10),
+            ListenableBuilder(
+              listenable: _form,
+              builder: (_, __) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  BalsmTextField(
-                    label: m.passwordField,
-                    controller: _password,
-                    obscureText: true,
-                    errorText: errors.tooShort,
-                    onChanged: (_) => _errors.value = (tooShort: null, mismatch: errors.mismatch),
+                  _Rule(ok: _longEnough, text: m.pwRuleLength(formatBackupCount(m, kMinBackupPasswordLength))),
+                  const SizedBox(height: 6),
+                  _Rule(ok: _match, text: m.pwRuleMatch),
+                  const SizedBox(height: 14),
+                  BackupNote(
+                    icon: Icons.warning_amber_rounded,
+                    tone: BackupTone.warn,
+                    title: m.pwWarnTitle,
+                    body: m.pwWarnBody,
                   ),
-                  const SizedBox(height: 12),
-                  BalsmTextField(
-                    label: m.passwordConfirmField,
-                    controller: _confirm,
-                    obscureText: true,
-                    errorText: errors.mismatch,
-                    onChanged: (_) => _errors.value = (tooShort: errors.tooShort, mismatch: null),
+                  const SizedBox(height: 10),
+                  BackupCheckRow(
+                    id: 'backup.passwordSaved',
+                    label: m.pwSavedAck,
+                    value: _saved.value,
+                    onChanged: (v) => _saved.value = v,
+                  ),
+                  const SizedBox(height: 16),
+                  Semantics(
+                    identifier: 'backup.passwordSave',
+                    container: true,
+                    child: PButton(
+                      widget.change ? m.pwSaveNew : m.passwordSave,
+                      block: true,
+                      size: BtnSize.lg,
+                      onTap:
+                          _longEnough && _match && _saved.value ? () => Navigator.pop(context, _password.text) : null,
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            PButton(m.passwordSave, block: true, onTap: () => _save(m)),
             const SizedBox(height: 8),
-            PButton(
-              widget.required ? m.passwordCancel : m.passwordSkip,
-              block: true,
-              variant: BtnVariant.ghost,
-              onTap: () => Navigator.pop(context),
+            Semantics(
+              identifier: skippable ? 'backup.passwordSkip' : 'backup.passwordCancel',
+              container: true,
+              child: PButton(
+                skippable ? m.passwordSkip : m.passwordCancel,
+                block: true,
+                variant: BtnVariant.ghost,
+                onTap: () => Navigator.pop(context),
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// `BkHero` (key-round, violet).
+class _Hero extends StatelessWidget {
+  const _Hero();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(color: AppColors.hueViolet50, borderRadius: BorderRadius.circular(AppRadii.xl)),
+          child: const Icon(Icons.key_outlined, size: 30, color: AppColors.hueViolet600),
+        ),
+      );
+}
+
+/// `BkPwRules`: one rule, ticked once it holds. The tick is paired with a
+/// change of icon, never colour alone.
+class _Rule extends StatelessWidget {
+  const _Rule({required this.ok, required this.text});
+
+  final bool ok;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ok ? AppColors.onSuccessBackground : AppColors.textTertiary;
+    return Semantics(
+      checked: ok,
+      child: Row(
+        children: [
+          Icon(ok ? Icons.check_circle : Icons.circle_outlined, size: 14, color: color),
+          const SizedBox(width: 6),
+          Expanded(child: Text(text, style: TextStyle(fontSize: FontSizes.meta, color: color))),
+        ],
       ),
     );
   }
