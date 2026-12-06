@@ -44,6 +44,10 @@ written anything down.
   can save to a visible folder and open in other apps or AI tools. Planned
   follow-up (also serves GDPR portability); not in this build.
 - Phone-to-phone direct transfer.
+- Backing up to iCloud and Google Drive at the same time (decided
+  2026-12-06: one target at a time; iPhone users switch to Drive before
+  moving to Android). Engine is per-target, so an "Also back up to Drive"
+  option can be added later without redesign.
 
 ## Anti-goals (fails even if it "works")
 
