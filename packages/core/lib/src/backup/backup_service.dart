@@ -240,6 +240,9 @@ class BackupService {
     if (purge.unknown) return _ownersUnknown();
     // Every account on the phone is pending deletion: never write a copy.
     if (purge.wholeErase) return _eraseWholeBackup(s.target, purge);
+    // Every deletion went through and the phone holds no account's data:
+    // nothing is owed and nothing is written (not even an empty copy).
+    if (purge.nothingLeft) return _setStatus(SyncState.idle);
     if (await isPaused()) {
       _status.set(SyncState.paused);
       return;
@@ -428,9 +431,11 @@ class BackupService {
       if (await _local.readToken(_kPendingPurge) != null) _inBackground(flush(manual: true));
       return;
     }
+    // Resolved first: a settled record also settles the owed run.
+    final wholeErase = (await _resolve()).wholeErase;
     final dirty = await _local.readToken(_kDirty) == '1';
     final terminal = await _terminal();
-    final state = await isPaused() || (await _resolve()).wholeErase
+    final state = await isPaused() || wholeErase
         ? SyncState.paused
         : terminal?.state ??
             (dirty
@@ -736,8 +741,16 @@ class BackupService {
     } on Object {
       return owed.asUnknown();
     }
-    // No account visible (e.g. the database is closed for a restore) is not
-    // evidence that any was deleted: decide nothing, write nothing.
+    // The whole copy is already erased and no account has data left: every
+    // deletion went through, nothing is owed any more.
+    if (owners.isEmpty && owed.done) {
+      await _local.deleteToken(_kPendingPurge);
+      await _local.deleteToken(_kDirty);
+      return _Pending.settledEmpty;
+    }
+    // Otherwise no account visible (e.g. the database is closed for a
+    // restore) is not evidence that any was deleted: decide nothing, write
+    // nothing.
     if (owners.isEmpty) return owed.asUnknown();
     final confirmed = owed.done ? owed.accounts : owed.erased;
     final gone = owed.accounts.difference(owners).intersection(confirmed);
@@ -814,10 +827,17 @@ class _Pending {
     this.wholeErase = false,
     this.unknown = false,
     this.unreadable = false,
+    this.nothingLeft = false,
   });
+
+  final bool nothingLeft;
 
   static const none = _Pending();
   static const unreadableRecord = _Pending(unreadable: true);
+
+  /// The record was just dropped: the whole copy is erased and no account
+  /// has data left on the phone, so there is nothing to back up now.
+  static const settledEmpty = _Pending(nothingLeft: true);
 
   final Set<String> accounts;
   final Set<String> erased;

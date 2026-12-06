@@ -884,17 +884,43 @@ void main() {
       });
     });
 
-    test('no account visible and the record confirmed erased or done: nothing dropped, no run', () async {
+    test('no account visible and the record only confirmed erased: nothing dropped, no run', () async {
       owners = {};
-      for (final json in ['{"accounts":["u1"],"erased":["u1"]}', '{"accounts":["u1"],"erased":["u1"],"done":true}']) {
-        await local.writeToken('balsm.backup.pending_purge', json);
-        final svc = build();
-        await svc.flush(manual: true);
-        expect(drive().runs, isEmpty);
-        expect(drive().deleteAlls, 0);
-        expect(await local.readToken('balsm.backup.pending_purge'), json);
-        svc.dispose();
-      }
+      const json = '{"accounts":["u1"],"erased":["u1"]}';
+      await local.writeToken('balsm.backup.pending_purge', json);
+      final svc = build();
+      await svc.flush(manual: true);
+      expect(drive().runs, isEmpty);
+      expect(drive().deleteAlls, 0);
+      expect(await local.readToken('balsm.backup.pending_purge'), json);
+      svc.dispose();
+    });
+
+    test('whole copy erased and no account data left: the record goes, idle, nothing written', () async {
+      owners = {};
+      await local.writeToken('balsm.backup.dirty', '1');
+      await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"],"erased":["u1"],"done":true}');
+      final svc = build();
+      await svc.flush(manual: true);
+      expect(drive().runs, isEmpty);
+      expect(drive().deleteAlls, 0);
+      expect(await local.readToken('balsm.backup.pending_purge'), isNull);
+      expect(await local.readToken('balsm.backup.dirty'), isNull);
+      expect(status.state.state, SyncState.idle);
+
+      // A relaunch shows idle and owes nothing.
+      await local.writeToken('balsm.backup.dirty', '1');
+      await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"],"erased":["u1"],"done":true}');
+      await svc.hydrateStatus();
+      await pumpEventQueue();
+      expect(drive().runs, isEmpty);
+      expect(status.state.state, SyncState.idle);
+
+      // A new account's data later backs up normally.
+      owners = {'u9'};
+      await svc.flush(manual: true);
+      expect(drive().runs.single.purge, isEmpty);
+      svc.dispose();
     });
 
     test('unknown accounts: the run stays owed and the status says unavailable, not synced', () async {
