@@ -102,6 +102,39 @@ encrypted cloud backup is the only copy that leaves the phone.
 - Delete the account (or use the dev "Delete now"): the account's data leaves
   the backup; deleting the last account on the phone deletes the whole backup.
 
+## Release checklist
+
+Tick every box before the `cloud_backup` flag is turned on for real users. The
+console steps are described in sections 1-5 above.
+
+- [ ] CloudKit container `iCloud.app.balsm.health` exists and the App ID has the
+      iCloud (CloudKit) capability ([section 2](#2-cloudkit-iphone)).
+- [ ] CloudKit Console: `BackupObject.path` has **Queryable** and **Sortable**
+      indexes, then the schema is deployed to **Production**.
+- [ ] iCloud entitlement is only in `Runner.entitlements` (personal-team builds
+      have no iCloud) and present in the dev, staging and prod provisioning
+      profiles.
+- [ ] Google OAuth consent screen lists `drive.appdata` (submit verification if
+      Google requires it) ([section 1](#1-google-drive-android-and-drive-on-iphone)).
+- [ ] `Info.plist` has `BGTaskSchedulerPermittedIdentifiers`
+      (`health.balsm.backup.daily`) and the `processing` background mode
+      ([section 4](#4-ios-infoplist-and-background-modes-appiosrunner)).
+- [ ] `cloud_backup` flag created in PostHog with fallback **off**
+      ([feature-flags.md](feature-flags.md)).
+- [ ] Privacy policy updated, English and Arabic, in the `website` repo (separate
+      PR): backup to the user's own iCloud / Google Drive, end-to-end encrypted,
+      Balsm cannot read it, how to delete it.
+- [ ] App Store privacy labels updated.
+- [ ] Google Play Data safety form updated.
+- [ ] CHANGELOG line added at PR time, ending with the issue / PR as a full
+      Markdown link.
+- [ ] Device test matrix passed:
+      [qa/cloud-backup-test-matrix.md](qa/cloud-backup-test-matrix.md).
+
+Known unrelated failures on this branch (not caused by cloud backup): 20
+pre-existing kit golden test failures and 3 failures in
+`deletion_email_confirmation_test`.
+
 ## Notes
 
 - With **no password** the key is protected by the platform keychain only
