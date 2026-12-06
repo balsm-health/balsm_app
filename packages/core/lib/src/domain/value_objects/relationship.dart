@@ -39,10 +39,7 @@ enum Relationship {
   static Relationship? tryFromCode(String? code) {
     final c = code?.trim().toLowerCase();
     if (c == null || c.isEmpty) return null;
-    for (final r in values) {
-      if (r.name == c) return r;
-    }
-    return null;
+    return values.where((r) => r.name == c).firstOrNull;
   }
 
   /// Like [tryFromCode] but falls back to [other] for any unrecognized value.

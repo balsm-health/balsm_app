@@ -122,7 +122,7 @@ void main() {
 
   // A 404 means the row is stale (already gone): the section re-reads the list
   // on NotFoundFailure, whatever name the server gave the refusal.
-  for (final code in ['IdentityNotLinked', 'SomethingNew']) {
+  void notFoundCase(String code) {
     test('404 $code is a NotFoundFailure', () async {
       when(() => api.unlinkIdentity(any(), cancelToken: any(named: 'cancelToken')))
           .thenThrow(ApiException(code: code, statusCode: 404));
@@ -130,6 +130,8 @@ void main() {
       expect(failureOf(await useCase.disconnect(SignInMethodProvider.apple)), isA<NotFoundFailure>());
     });
   }
+
+  ['IdentityNotLinked', 'SomethingNew'].forEach(notFoundCase);
 
   test('422 InvalidProviderToken is an UnauthorizedFailure', () async {
     when(() => api.linkApple(any(), cancelToken: any(named: 'cancelToken')))
@@ -195,7 +197,8 @@ void main() {
       expect(f.message, contains('code'));
     });
 
-    for (final (status, code) in [(400, 'WeakPassword'), (400, 'InvalidEmail'), (429, 'RateLimitExceeded')]) {
+    void validationCase((int, String) refusal) {
+      final (status, code) = refusal;
       test('$status $code is a ValidationFailure with its own message', () async {
         when(() => api.completeEmailIdentity(any(), cancelToken: any(named: 'cancelToken')))
             .thenThrow(ApiException(code: code, statusCode: status));
@@ -209,6 +212,8 @@ void main() {
         expect((f as ValidationFailure).code, code);
       });
     }
+
+    [(400, 'WeakPassword'), (400, 'InvalidEmail'), (429, 'RateLimitExceeded')].forEach(validationCase);
 
     test('423 locked is a ValidationFailure naming the wait', () async {
       when(() => api.completeEmailIdentity(any(), cancelToken: any(named: 'cancelToken')))

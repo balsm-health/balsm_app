@@ -111,11 +111,7 @@ void main() {
         ),
       );
       final firstTop = tester.getTopLeft(find.byKey(const Key('t0'))).dy;
-      var cols = 0;
-      for (var i = 0; i < 6; i++) {
-        if (tester.getTopLeft(find.byKey(Key('t$i'))).dy == firstTop) cols++;
-      }
-      return cols;
+      return List.generate(6, (i) => tester.getTopLeft(find.byKey(Key('t$i'))).dy).where((dy) => dy == firstTop).length;
     }
 
     testWidgets('one column on a narrow phone', (tester) async {

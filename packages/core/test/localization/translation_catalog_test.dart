@@ -15,9 +15,8 @@ void main() {
 
   test('all ar-* regions resolve to the single Arabic bundle', () {
     final base = c.translate('common.done', locale: 'ar');
-    for (final l in ['ar-SA', 'ar-AE', 'ar-EG']) {
-      expect(c.translate('common.done', locale: l), base);
-    }
+    void isBase(String l) => expect(c.translate('common.done', locale: l), base);
+    ['ar-SA', 'ar-AE', 'ar-EG'].forEach(isBase);
   });
 
   test('missing key falls back to the key itself', () {

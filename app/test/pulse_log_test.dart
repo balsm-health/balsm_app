@@ -44,10 +44,10 @@ void main() {
   }
 
   Future<void> type(WidgetTester tester, String n) async {
-    for (final d in n.split('')) {
+    await Future.forEach(n.split(''), (d) async {
       await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text(d)));
       await tester.pump();
-    }
+    });
   }
 
   testWidgets('a typed rate in range saves as heart rate', (tester) async {
@@ -59,7 +59,7 @@ void main() {
     expect(capture.summary, s.strings.checkin.reading_unit('72', s.strings.checkin.unit_bpm));
   });
 
-  for (final n in ['25', '230']) {
+  void register(String n) {
     testWidgets('$n bpm is out of range and does not save', (tester) async {
       await pump(tester);
       await type(tester, n);
@@ -68,6 +68,8 @@ void main() {
     });
   }
 
+  ['25', '230'].forEach(register);
+
   testWidgets('counting 18 beats in 15 s gives 72 bpm', (tester) async {
     await pump(tester);
     await tester.tap(find.text(s.strings.checkin.pulse_count));
@@ -75,10 +77,10 @@ void main() {
     expect(find.text(s.strings.checkin.pulse_start(Gender.other)), findsOneWidget);
 
     final circle = find.byIcon(LucideIcons.heart);
-    for (var i = 0; i < 18; i++) {
+    await Future.forEach(Iterable<int>.generate(18), (_) async {
       await tester.tap(circle);
       await tester.pump(const Duration(milliseconds: 100));
-    }
+    });
     // Still counting: nothing to save yet.
     expect(seen.last.$2, isFalse);
     await tester.pump(const Duration(seconds: 15));

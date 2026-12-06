@@ -42,21 +42,13 @@ enum DeletionReauthMethod {
 
   final String wire;
 
-  static DeletionReauthMethod? fromWire(String raw) {
-    for (final m in values) {
-      if (m.wire == raw) return m;
-    }
-    return null;
-  }
+  static DeletionReauthMethod? fromWire(String raw) => values.where((m) => m.wire == raw).firstOrNull;
 }
 
 /// The methods a 403 `ReauthRequired` said this account can use. Null when the
 /// server did not list them (older servers), or [failure] is not a re-auth
 /// request. Methods this build does not know are left out.
 Set<DeletionReauthMethod>? reauthMethodsOf(AppFailure failure) => switch (failure) {
-      ReauthRequiredFailure(methods: final methods?) => {
-          for (final raw in methods)
-            if (DeletionReauthMethod.fromWire(raw) case final m?) m,
-        },
+      ReauthRequiredFailure(methods: final methods?) => methods.map(DeletionReauthMethod.fromWire).nonNulls.toSet(),
       _ => null,
     };

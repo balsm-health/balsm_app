@@ -129,9 +129,7 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
   @override
   Future<void> putBulk(Map<MedicationId, Medication> values, {HealthProfileId? scope}) async {
     final profile = _require(scope);
-    for (final entry in values.entries) {
-      await put(entry.key, entry.value, scope: profile);
-    }
+    await Future.forEach(values.entries, (entry) => put(entry.key, entry.value, scope: profile));
   }
 
   /// Soft delete: sets `end_date` to yesterday so the medication is treated
@@ -155,9 +153,7 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
   @override
   Future<void> deleteMany(Iterable<MedicationId> keys, {HealthProfileId? scope}) async {
     final profile = _require(scope);
-    for (final key in keys) {
-      await delete(key, scope: profile);
-    }
+    await Future.forEach(keys, (key) => delete(key, scope: profile));
   }
 
   /// Soft-retires the partition (see class doc — physical wipe is

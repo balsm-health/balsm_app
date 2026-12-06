@@ -58,10 +58,12 @@ void main() {
     });
 
     test('round trips whatever splitPhone produced', () {
-      for (final v in ['+20 10 1234 5678', '+966 50 123 4567', '+1 555 0100']) {
+      void check(String v) {
         final r = splitPhone(v);
         expect(joinPhone(r.country, r.national), v);
       }
+
+      ['+20 10 1234 5678', '+966 50 123 4567', '+1 555 0100'].forEach(check);
     });
   });
 
@@ -81,9 +83,8 @@ void main() {
     // prefix and store a number with no country.
     final offered = CountryCode.all.where((c) => c.dialCode.isNotEmpty);
     expect(offered, isNotEmpty);
-    for (final c in offered) {
-      expect(c.dialCode, startsWith('+'), reason: '${c.value} has a malformed dial code');
-    }
+    void check(CountryCode c) => expect(c.dialCode, startsWith('+'), reason: '${c.value} has a malformed dial code');
+    offered.forEach(check);
   });
 
   group('the widget', () {

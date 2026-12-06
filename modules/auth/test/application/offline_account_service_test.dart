@@ -66,31 +66,30 @@ void main() {
 
   test('five failures lock for 30s, then 1m, 5m, 15m, 1h cap', () async {
     await svc.create(email: 'a@b.co', password: 'correct-horse');
-    for (var i = 1; i <= 4; i++) {
-      expect(await svc.unlock('nope'), isA<WrongPassword>());
-    }
+    await Future.forEach(
+      Iterable<int>.generate(4),
+      (_) async => expect(await svc.unlock('nope'), isA<WrongPassword>()),
+    );
     const waits = [30, 60, 300, 900, 3600, 3600];
-    for (final secs in waits) {
+    Future<void> waitOut(int secs) async {
       final r = await svc.unlock('nope');
       expect(r, isA<LockedUntil>());
       expect((r as LockedUntil).until, clock.add(Duration(seconds: secs)));
       clock = r.until; // wait it out
     }
+
+    await Future.forEach(waits, waitOut);
   });
 
   test('while locked out, even the right password is refused', () async {
     await svc.create(email: 'a@b.co', password: 'correct-horse');
-    for (var i = 0; i < 5; i++) {
-      await svc.unlock('nope');
-    }
+    await Future.forEach(Iterable<int>.generate(5), (_) => svc.unlock('nope'));
     expect(await svc.unlock('correct-horse'), isA<LockedUntil>());
   });
 
   test('lockout survives a new service instance (app restart)', () async {
     await svc.create(email: 'a@b.co', password: 'correct-horse');
-    for (var i = 0; i < 5; i++) {
-      await svc.unlock('nope');
-    }
+    await Future.forEach(Iterable<int>.generate(5), (_) => svc.unlock('nope'));
     final restarted = OfflineAccountService(storage: storage, hasher: _PlainHasher(), eventBus: bus, now: () => clock);
     expect(await restarted.lockout(), isNotNull);
   });

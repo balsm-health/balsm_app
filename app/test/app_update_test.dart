@@ -241,17 +241,18 @@ void main() {
         installed: '1.0.0',
         latest: '1.9.0',
         notes: [
-          for (var i = 9; i > 0; i--)
-            ReleaseNote(
+          ...List.generate(9, (n) => 9 - n).map(
+            (i) => ReleaseNote(
               version: '1.$i.0',
-              items: [
-                for (var k = 0; k < 5; k++)
-                  ReleaseNoteItem(
-                    title: 'Change $k of release $i',
-                    body: 'A fairly long description of what changed here.',
-                  ),
-              ],
+              items: List.generate(
+                5,
+                (k) => ReleaseNoteItem(
+                  title: 'Change $k of release $i',
+                  body: 'A fairly long description of what changed here.',
+                ),
+              ),
             ),
+          ),
         ],
       );
       await pump(tester, long, size: const Size(320, 568));
@@ -277,12 +278,14 @@ void main() {
   test('every brand with a bundled manifest ships a valid one that locks nobody out', () {
     final files = Directory('web/version').listSync().whereType<File>().toList();
     expect(files.map((f) => f.uri.pathSegments.last), contains('balsm.json'));
-    for (final f in files) {
+    void check(File f) {
       final brand = f.uri.pathSegments.last.replaceAll('.json', '');
       // The file name is the brand id the app asks for.
       expect(AppBrand.values.map((b) => b.name), contains(brand), reason: 'unknown brand file: $brand');
       _checkBundled(f.readAsStringSync(), brand);
     }
+
+    files.forEach(check);
   });
 }
 
@@ -295,7 +298,7 @@ void _checkBundled(String m, String brand) {
   final building =
       RegExp(r'^version:\s*([0-9.]+)', multiLine: true).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1)!;
 
-  for (final p in ['ios', 'android', 'macos']) {
+  void check(String p) {
     // The newest listed release owes nothing.
     expect(eval(listed.last, p).status, UpdateStatus.none, reason: '$brand/$p');
     // The build in this checkout may be offered an update, never locked out:
@@ -306,4 +309,6 @@ void _checkBundled(String m, String brand) {
     expect(old.status, isNot(UpdateStatus.none), reason: '$brand/$p');
     expect(old.url, startsWith('https://'));
   }
+
+  ['ios', 'android', 'macos'].forEach(check);
 }

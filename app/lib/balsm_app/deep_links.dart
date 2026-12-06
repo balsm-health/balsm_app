@@ -243,12 +243,10 @@ DeepLinkTarget? parseDeepLink(Uri uri) {
   }
 
   if (path == AppTab.map.id) return MapTarget(types: _mapTypes(uri));
-  for (final tab in AppTab.values) {
-    if (path == tab.id) return TabTarget(tab);
-  }
-  for (final screen in AppScreen.values) {
-    if (path == screen.path) return ScreenTarget(screen);
-  }
+  final tab = AppTab.values.where((t) => path == t.id).firstOrNull;
+  if (tab != null) return TabTarget(tab);
+  final screen = AppScreen.values.where((s) => path == s.path).firstOrNull;
+  if (screen != null) return ScreenTarget(screen);
   return const UnknownTarget();
 }
 
@@ -280,12 +278,9 @@ String? _fragmentKey(Uri uri) {
 /// for an unknown value, which would turn a typo in a campaign link into a
 /// clinics-only map. Unknown values are dropped instead.
 Set<CareEntityType> _mapTypes(Uri uri) {
-  final wanted = {
-    for (final raw in uri.queryParametersAll['type'] ?? const <String>[])
-      for (final part in raw.split(',')) part.trim().toLowerCase(),
-  };
-  return {
-    for (final type in CareEntityType.values)
-      if (wanted.contains(type.wire)) type,
-  };
+  final wanted = (uri.queryParametersAll['type'] ?? const <String>[])
+      .expand((raw) => raw.split(','))
+      .map((part) => part.trim().toLowerCase())
+      .toSet();
+  return CareEntityType.values.where((type) => wanted.contains(type.wire)).toSet();
 }

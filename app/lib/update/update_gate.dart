@@ -460,31 +460,37 @@ class _Notes extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var n = 0; n < notes.length; n++) ...[
-          if (n > 0) const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: n == 0
-                      ? Text(look.copy.whatsNew.toUpperCase(), style: eyebrow)
-                      : Text(
-                          'v${notes[n].version}',
-                          textDirection: TextDirection.ltr,
-                          textAlign: ar ? TextAlign.right : TextAlign.left,
-                          style: Typo.num(size: FontSizes.meta, weight: FontWeight.w700, color: AppColors.textTertiary),
-                        ),
-                ),
-                if (notes[n].date != null)
-                  Text(formatReleaseDate(notes[n]), textDirection: TextDirection.ltr, style: Typo.meta(ar: ar)),
-              ],
+        ...Iterable<int>.generate(notes.length).expand(
+          (n) => [
+            if (n > 0) const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: n == 0
+                        ? Text(look.copy.whatsNew.toUpperCase(), style: eyebrow)
+                        : Text(
+                            'v${notes[n].version}',
+                            textDirection: TextDirection.ltr,
+                            textAlign: ar ? TextAlign.right : TextAlign.left,
+                            style: Typo.num(
+                              size: FontSizes.meta,
+                              weight: FontWeight.w700,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                  ),
+                  if (notes[n].date != null)
+                    Text(formatReleaseDate(notes[n]), textDirection: TextDirection.ltr, style: Typo.meta(ar: ar)),
+                ],
+              ),
             ),
-          ),
-          for (var i = 0; i < notes[n].items.length; i++) _Item(notes[n].items[i], first: i == 0, ar: ar),
-        ],
+            ...notes[n].items.indexed.map((e) => _Item(e.$2, first: e.$1 == 0, ar: ar)),
+          ],
+        ),
         const SizedBox(height: 12),
       ],
     );

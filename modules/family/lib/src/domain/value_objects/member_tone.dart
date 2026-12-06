@@ -12,12 +12,7 @@ enum MemberTone {
   String get wire => name;
 
   /// Parses a stored code; null for null/unknown.
-  static MemberTone? tryFromWire(String? code) {
-    for (final t in values) {
-      if (t.name == code) return t;
-    }
-    return null;
-  }
+  static MemberTone? tryFromWire(String? code) => values.where((t) => t.name == code).firstOrNull;
 
   /// The tone for the [index]-th member, cycling through the palette — the
   /// design's `tones[s.members.length % tones.length]`.

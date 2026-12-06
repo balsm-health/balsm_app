@@ -10,7 +10,7 @@ Future<List<String>> tablesWithColumn(GeneratedDatabase db, String column) async
     'AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) c WHERE c.name = ?)',
     variables: [Variable.withString(column)],
   ).get();
-  return [for (final r in rows) r.read<String>('t')];
+  return rows.map((r) => r.read<String>('t')).toList();
 }
 
 /// Every table whose rows are owned by an account (has a `user_id` column).
@@ -68,12 +68,11 @@ Future<int> mergeOwner(GeneratedDatabase db, {required String from, required Str
         ).get();
         final children = await tablesWithColumn(db, 'health_profile_id');
         final hasPrimaryFlag = (await _columnsOf(db, 'emergency_contact')).contains('is_primary');
-        for (final p in offline) {
+        Future<void> foldIntoTarget(QueryRow p) async {
           final pid = p.read<String>('id');
           // The offline profile row is about to go: keep any head field the
           // target has never filled in, so the merge doesn't drop it.
-          for (final c in _profileHeadFields) {
-            if (!headCols.contains(c)) continue;
+          Future<void> keepHeadField(String c) async {
             changed += await db.customUpdate(
               'UPDATE health_profile SET "$c" = COALESCE("$c", (SELECT "$c" FROM health_profile WHERE id = ?)) '
               'WHERE id = ?',
@@ -81,6 +80,8 @@ Future<int> mergeOwner(GeneratedDatabase db, {required String from, required Str
               updateKind: UpdateKind.update,
             );
           }
+
+          await Future.forEach(_profileHeadFields.where(headCols.contains), keepHeadField);
           // One primary emergency contact per profile: if the target already
           // has one, the offline contacts join as non-primary.
           if (hasPrimaryFlag) {
@@ -91,19 +92,23 @@ Future<int> mergeOwner(GeneratedDatabase db, {required String from, required Str
               updateKind: UpdateKind.update,
             );
           }
-          for (final t in children) {
+          Future<void> repointChild(String t) async {
             changed += await db.customUpdate(
               'UPDATE "$t" SET health_profile_id = ? WHERE health_profile_id = ?',
               variables: [Variable.withString(targetId), Variable.withString(pid)],
               updateKind: UpdateKind.update,
             );
           }
+
+          await Future.forEach(children, repointChild);
           changed += await db.customUpdate(
             'DELETE FROM health_profile WHERE id = ?',
             variables: [Variable.withString(pid)],
             updateKind: UpdateKind.delete,
           );
         }
+
+        await Future.forEach(offline, foldIntoTarget);
       }
     }
     return changed + await _rekeyRows(db, from: from, to: to, dropOutbox: true);
@@ -117,7 +122,7 @@ const _profileHeadFields = ['blood_type', 'weight_kg', 'height_cm'];
 Future<Set<String>> _columnsOf(GeneratedDatabase db, String table) async {
   final rows =
       await db.customSelect('SELECT name FROM pragma_table_info(?)', variables: [Variable.withString(table)]).get();
-  return {for (final r in rows) r.read<String>('name')};
+  return rows.map((r) => r.read<String>('name')).toSet();
 }
 
 /// Deletes everything account [owner] has on this device: every `user_id`
@@ -130,20 +135,24 @@ Future<int> discardOwner(GeneratedDatabase db, {required String owner}) async {
     var changed = 0;
     final owned = await ownedTables(db);
     final vars = [Variable.withString(owner)];
-    if (owned.contains('health_profile')) {
-      for (final t in await tablesWithColumn(db, 'health_profile_id')) {
-        changed += await _deleteWhere(
-          db,
-          t,
-          'health_profile_id IN (SELECT id FROM health_profile WHERE user_id = ?)',
-          vars,
-          const [],
-        );
-      }
+    Future<void> deleteProfileRows(String t) async {
+      changed += await _deleteWhere(
+        db,
+        t,
+        'health_profile_id IN (SELECT id FROM health_profile WHERE user_id = ?)',
+        vars,
+        const [],
+      );
     }
-    for (final t in owned) {
+
+    Future<void> deleteOwnedRows(String t) async {
       changed += await _deleteWhere(db, t, 'user_id = ?', vars, const []);
     }
+
+    if (owned.contains('health_profile')) {
+      await Future.forEach(await tablesWithColumn(db, 'health_profile_id'), deleteProfileRows);
+    }
+    await Future.forEach(owned, deleteOwnedRows);
     return changed;
   });
 }
@@ -155,7 +164,7 @@ Future<int> _rekeyRows(
   required bool dropOutbox,
 }) async {
   var changed = 0;
-  for (final t in await ownedTables(db)) {
+  Future<void> rekeyTable(String t) async {
     if (dropOutbox && t == 'sync_outbox') {
       changed += await db.customUpdate(
         'DELETE FROM "$t" WHERE user_id = ?',
@@ -170,6 +179,8 @@ Future<int> _rekeyRows(
       );
     }
   }
+
+  await Future.forEach(await ownedTables(db), rekeyTable);
   return changed;
 }
 
@@ -190,9 +201,8 @@ Future<int> _deleteWhere(
     "WHERE m.type = 'table' AND lower(f.\"table\") = lower(?)",
     variables: [Variable.withString(table)],
   ).get();
-  for (final r in refs) {
+  Future<void> deleteDependents(QueryRow r) async {
     final child = r.read<String>('child');
-    if (child == table || path.contains(child)) continue;
     final parentCol = r.readNullable<String>('parent_col') ?? await _primaryKey(db, table);
     final col = r.read<String>('col');
     changed += await _deleteWhere(
@@ -203,6 +213,13 @@ Future<int> _deleteWhere(
       [...path, table],
     );
   }
+
+  bool isDescendant(QueryRow r) {
+    final child = r.read<String>('child');
+    return child != table && !path.contains(child);
+  }
+
+  await Future.forEach(refs.where(isDescendant), deleteDependents);
   // The append-only dose-history guard (FR-019) protects history from edits.
   // Approved by the product owner: discarding a device-only account deletes
   // its dose history, so that one guard — and only that one, by name — is
@@ -213,23 +230,19 @@ Future<int> _deleteWhere(
     "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND lower(tbl_name) = lower(?)",
     variables: [Variable.withString(table)],
   ).get();
-  final lifted = <({String name, String sql})>[];
-  for (final g in guards) {
-    final sql = g.read<String>('sql');
-    if (!_isDeleteGuard(sql)) continue;
-    final name = g.read<String>('name');
-    if (!kDiscardLiftableTriggers.contains(name)) {
-      throw StateError('a delete guard blocks discarding this table');
-    }
-    lifted.add((name: name, sql: sql));
-  }
-  for (final g in lifted) {
-    await db.customStatement('DROP TRIGGER "${g.name}"');
-  }
+  final lifted = guards
+      .where((g) => _isDeleteGuard(g.read<String>('sql')))
+      .map((g) => (name: g.read<String>('name'), sql: g.read<String>('sql')))
+      .map(
+        (g) => kDiscardLiftableTriggers.contains(g.name)
+            ? g
+            : throw StateError('a delete guard blocks discarding this table'),
+      )
+      .toList();
+  Future<void> dropTrigger(({String name, String sql}) g) => db.customStatement('DROP TRIGGER "${g.name}"');
+  await Future.forEach(lifted, dropTrigger);
   changed += await db.customUpdate('DELETE FROM "$table" WHERE $where', variables: vars, updateKind: UpdateKind.delete);
-  for (final g in lifted) {
-    await db.customStatement(g.sql);
-  }
+  await Future.forEach(lifted.map((g) => g.sql), db.customStatement);
   return changed;
 }
 

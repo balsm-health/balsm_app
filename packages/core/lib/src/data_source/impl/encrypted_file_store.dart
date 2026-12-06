@@ -222,10 +222,8 @@ class EncryptedFileStore implements UserFileStore {
     // Async on purpose: the sync variant would block the UI isolate while files are read.
     // ignore: avoid_slow_async_io
     if (await fromDir.exists()) {
-      await for (final entry in fromDir.list()) {
-        if (entry is! File) continue;
+      Future<void> carryOver(File entry) async {
         final name = entry.uri.pathSegments.last;
-        if (!name.endsWith('.enc')) continue;
         Uint8List? bytes;
         try {
           bytes = await read(name, scope: src);
@@ -238,6 +236,16 @@ class EncryptedFileStore implements UserFileStore {
         if (bytes != null) await save(name.substring(0, name.length - 4), bytes, scope: dst);
         await entry.delete();
       }
+
+      // asyncMap pauses the listing while each file is carried over, so the
+      // files move one at a time, as an `await for` would.
+      await fromDir
+          .list()
+          .where((entry) => entry is File)
+          .cast<File>()
+          .where((entry) => entry.uri.pathSegments.last.endsWith('.enc'))
+          .asyncMap(carryOver)
+          .drain<void>();
       await fromDir.delete(recursive: true);
     }
     if (kc != null) await kc.deleteToken(_keyId(from));
@@ -258,10 +266,8 @@ class EncryptedFileStore implements UserFileStore {
   }
 
   static void _checkIds(List<String> ids) {
-    for (final id in ids) {
-      if (id.isEmpty || id == '.' || id == '..' || id.contains('/') || id.contains(r'\')) {
-        throw ArgumentError.value('<redacted>', 'id', 'must be a single path segment');
-      }
+    if (ids.any((id) => id.isEmpty || id == '.' || id == '..' || id.contains('/') || id.contains(r'\'))) {
+      throw ArgumentError.value('<redacted>', 'id', 'must be a single path segment');
     }
   }
 }

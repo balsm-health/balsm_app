@@ -12,7 +12,7 @@ void main() {
 
   test('is not a repeated byte (regression: microsecond-filled key)', () {
     final key = generateDbKeyHex();
-    final bytes = {for (var i = 0; i < 64; i += 2) key.substring(i, i + 2)};
+    final bytes = Iterable<String>.generate(32, (i) => key.substring(i * 2, i * 2 + 2)).toSet();
     expect(bytes.length, greaterThan(8));
   });
 

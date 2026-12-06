@@ -27,9 +27,8 @@ class CoreMustNotDependOnModule extends DartLintRule {
     if (!resolver.path.contains('/packages/core/')) return;
     context.registry.addImportDirective((node) {
       final uri = node.uri.stringValue ?? '';
-      for (final mod in _modules) {
-        if (uri.contains('package:$mod/')) reporter.atNode(node, _code);
-      }
+      void report(String _) => reporter.atNode(node, _code);
+      _modules.where((mod) => uri.contains('package:$mod/')).forEach(report);
     });
   }
 }

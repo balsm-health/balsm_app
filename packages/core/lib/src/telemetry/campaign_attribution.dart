@@ -46,9 +46,8 @@ Map<String, String> campaignPropertiesFrom(Uri uri) {
 /// while an organic open silently inherits the install's — the same column
 /// meaning two different things. `initial_*` mirrors PostHog's own
 /// `$initial_utm_*` convention on the web SDK, so both surfaces read alike.
-Map<String, String> initialCampaignSuperProperties(Map<String, String> firstTouch) => {
-      for (final e in firstTouch.entries) 'initial_${e.key}': e.value,
-    };
+Map<String, String> initialCampaignSuperProperties(Map<String, String> firstTouch) =>
+    firstTouch.map((key, value) => MapEntry('initial_$key', value));
 
 /// First-touch campaign attribution.
 ///
@@ -91,9 +90,10 @@ class CampaignAttribution {
   /// cannot widen what reaches telemetry today.
   static Map<String, String> _filter(Map<String, dynamic>? raw) {
     if (raw == null) return const {};
-    return {
-      for (final e in raw.entries)
-        if (kCampaignParameters.contains(e.key) && e.value is String) e.key: e.value as String,
-    };
+    return Map.fromEntries(
+      raw.entries
+          .where((e) => kCampaignParameters.contains(e.key) && e.value is String)
+          .map((e) => MapEntry(e.key, e.value as String)),
+    );
   }
 }

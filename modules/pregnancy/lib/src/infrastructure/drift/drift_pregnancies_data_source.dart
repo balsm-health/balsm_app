@@ -75,7 +75,7 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
 
   @override
   Future<List<Pregnancy>> findMany(Iterable<PregnancyId> keys, {HealthProfileId? scope}) async {
-    final wanted = {for (final k in keys) k};
+    final wanted = keys.toSet();
     return (await findAll(scope: scope)).where((p) => wanted.contains(p.id)).toList();
   }
 
@@ -130,9 +130,7 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
 
   @override
   Future<void> putBulk(Map<PregnancyId, Pregnancy> values, {HealthProfileId? scope}) async {
-    for (final e in values.entries) {
-      await put(e.key, e.value, scope: scope);
-    }
+    await Future.forEach(values.entries, (e) => put(e.key, e.value, scope: scope));
   }
 
   /// Soft: stamps `deleted_at`; the pregnancy and its items are kept.
@@ -153,9 +151,7 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
 
   @override
   Future<void> deleteMany(Iterable<PregnancyId> keys, {HealthProfileId? scope}) async {
-    for (final k in keys) {
-      await delete(k, scope: scope);
-    }
+    await Future.forEach(keys, (k) => delete(k, scope: scope));
   }
 
   /// Account wipe for one profile: rows go outright (items and links cascade).
@@ -215,11 +211,11 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
       WHERE i.pregnancy_id = ? AND l.deleted_at IS NULL ORDER BY l.rowid''',
       variables: [Variable.withString(pregnancy.value)],
     ).get();
-    final babies = <String, List<HealthProfileId>>{};
-    for (final l in links) {
-      (babies[l.read<String>('item_id')] ??= []).add(HealthProfileId.value(l.read<String>('health_profile_id')));
-    }
-    return [for (final r in rows) _item(r, babies[r.read<String>('id')] ?? const [])];
+    final babies = links.fold(<String, List<HealthProfileId>>{}, (byItem, l) {
+      (byItem[l.read<String>('item_id')] ??= []).add(HealthProfileId.value(l.read<String>('health_profile_id')));
+      return byItem;
+    });
+    return rows.map((r) => _item(r, babies[r.read<String>('id')] ?? const [])).toList();
   }
 
   @override
@@ -256,12 +252,13 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
           Variable.withInt(item.createdAt.millisecondsSinceEpoch),
         ],
       );
-      for (final baby in item.babyIds) {
-        await _db.customInsert(
+      await Future.forEach(
+        item.babyIds,
+        (baby) => _db.customInsert(
           'INSERT INTO pregnancy_item_baby (item_id, health_profile_id) VALUES (?, ?)',
           variables: [Variable.withString(item.id.value), Variable.withString(baby.value)],
-        );
-      }
+        ),
+      );
     });
     _notifyChanged();
   }

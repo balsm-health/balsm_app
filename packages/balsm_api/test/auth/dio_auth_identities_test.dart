@@ -50,7 +50,7 @@ void main() {
     expect(adapter.requests.single.path, '/account/identities/apple');
   });
 
-  for (final code in ['IdentityInUse', 'ProviderAlreadyLinked']) {
+  void linkConflict(String code) {
     test('409 $code surfaces the server code', () {
       final adapter = FakeHttpAdapter((_) => jsonResponse('{"error": {"code": "$code"}}', status: 409));
       expect(
@@ -59,6 +59,8 @@ void main() {
       );
     });
   }
+
+  ['IdentityInUse', 'ProviderAlreadyLinked'].forEach(linkConflict);
 
   test('409 LastSignInMethod on unlink surfaces the server code', () {
     final adapter = FakeHttpAdapter((_) => jsonResponse('{"error": {"code": "LastSignInMethod"}}', status: 409));
@@ -90,7 +92,8 @@ void main() {
     expect(res.identities.map((i) => i.provider), ['email', 'google']);
   });
 
-  for (final (status, code) in [(409, 'EmailInUse'), (422, 'InvalidCode'), (400, 'WeakPassword')]) {
+  void completeFailure((int, String) c) {
+    final (status, code) = c;
     test('$status $code on email complete surfaces the server code', () {
       final adapter = FakeHttpAdapter((_) => jsonResponse('{"error": {"code": "$code"}}', status: status));
       expect(
@@ -101,4 +104,6 @@ void main() {
       );
     });
   }
+
+  [(409, 'EmailInUse'), (422, 'InvalidCode'), (400, 'WeakPassword')].forEach(completeFailure);
 }

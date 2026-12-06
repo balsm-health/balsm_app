@@ -89,7 +89,7 @@ class DriftVaccinationsDataSource extends ProfileDataSource<VaccinationRecordId,
 
   @override
   Future<List<VaccinationRecord>> findMany(Iterable<VaccinationRecordId> keys, {HealthProfileId? scope}) async {
-    final wanted = {for (final k in keys) k.value};
+    final wanted = keys.map((k) => k.value).toSet();
     return (await findAll(scope: scope)).where((r) => wanted.contains(r.id.value)).toList();
   }
 
@@ -132,9 +132,7 @@ class DriftVaccinationsDataSource extends ProfileDataSource<VaccinationRecordId,
     final profile = _require(scope);
     await _requireWritable(profile);
     await _db.transaction(() async {
-      for (final e in values.entries) {
-        await _write(e.key, e.value, profile);
-      }
+      await Future.forEach(values.entries, (e) => _write(e.key, e.value, profile));
     });
     _notifyChanged();
   }

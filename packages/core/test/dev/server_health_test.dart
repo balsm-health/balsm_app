@@ -129,12 +129,14 @@ void main() {
         DioExceptionType.badCertificate: 'Bad TLS certificate',
       };
 
-      for (final entry in cases.entries) {
+      Future<void> check(MapEntry<DioExceptionType, String> entry) async {
         final result = await ServerHealthProbe(adapter: _StubAdapter.failure(entry.key)).check('http://x');
 
         expect(result, isA<ServerUnreachable>(), reason: '${entry.key}');
         expect((result as ServerUnreachable).reason, entry.value);
       }
+
+      await Future.forEach(cases.entries, check);
     });
 
     test('names the three ways a connection error actually happens', () async {
@@ -173,10 +175,12 @@ void main() {
     test('never throws, whatever the transport does', () async {
       // The Dev Config row has no error state beyond "fail" — an exception
       // escaping here would take the whole overlay down.
-      for (final type in DioExceptionType.values) {
+      Future<void> check(DioExceptionType type) async {
         final result = await ServerHealthProbe(adapter: _StubAdapter.failure(type)).check('http://x');
         expect(result, isA<ServerUnreachable>());
       }
+
+      await Future.forEach(DioExceptionType.values, check);
     });
   });
 }

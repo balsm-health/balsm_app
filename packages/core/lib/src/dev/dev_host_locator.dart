@@ -93,13 +93,18 @@ class DevHostLocator {
   /// then the sweep.
   Future<String?> find(int port, {String? preferred}) async {
     final started = DateTime.now();
-    for (final candidate in [lastKnown, preferred, '127.0.0.1', ...aliases]) {
-      if (candidate == null || candidate.isEmpty) continue;
-      if (await _probe(candidate, port, probeTimeout)) {
-        lastKnown = candidate;
-        _log('serving on $candidate:$port');
-        return candidate;
-      }
+    // One probe at a time, in order; once one answers, the rest are skipped.
+    final serving = await [lastKnown, preferred, '127.0.0.1', ...aliases]
+        .nonNulls
+        .where((candidate) => candidate.isNotEmpty)
+        .fold<Future<String?>>(
+          Future.value(),
+          (found, candidate) async => await found ?? (await _probe(candidate, port, probeTimeout) ? candidate : null),
+        );
+    if (serving != null) {
+      lastKnown = serving;
+      _log('serving on $serving:$port');
+      return serving;
     }
 
     final prefixes = await _subnets();
@@ -111,19 +116,27 @@ class DevHostLocator {
     }
     _log('sweeping ${prefixes.map((p) => '$p.0/24').join(', ')} for :$port');
 
-    for (final prefix in prefixes) {
+    Iterable<List<String>> batchesOf(String prefix) {
       // .255 is broadcast and .0 is the network itself; neither is a host.
-      final hosts = [for (var i = 1; i < 255; i++) '$prefix.$i'];
-      for (var i = 0; i < hosts.length; i += sweepBatch) {
-        final batch = hosts.sublist(i, (i + sweepBatch).clamp(0, hosts.length));
-        final answers = await Future.wait(batch.map((h) async => await _probe(h, port, probeTimeout) ? h : null));
-        final hit = answers.firstWhere((h) => h != null, orElse: () => null);
-        if (hit != null) {
-          lastKnown = hit;
-          _log('found $hit:$port in ${DateTime.now().difference(started).inMilliseconds}ms');
-          return hit;
-        }
-      }
+      final hosts = List.generate(254, (i) => '$prefix.${i + 1}');
+      return Iterable.generate(
+        (hosts.length + sweepBatch - 1) ~/ sweepBatch,
+        (b) => hosts.sublist(b * sweepBatch, (b * sweepBatch + sweepBatch).clamp(0, hosts.length)),
+      );
+    }
+
+    // One batch at a time (its hosts probed together); once a batch has a
+    // hit, the rest are skipped.
+    final hit = await prefixes.expand(batchesOf).fold<Future<String?>>(Future.value(), (found, batch) async {
+      final earlier = await found;
+      if (earlier != null) return earlier;
+      final answers = await Future.wait(batch.map((h) async => await _probe(h, port, probeTimeout) ? h : null));
+      return answers.firstWhere((h) => h != null, orElse: () => null);
+    });
+    if (hit != null) {
+      lastKnown = hit;
+      _log('found $hit:$port in ${DateTime.now().difference(started).inMilliseconds}ms');
+      return hit;
     }
     _log('nothing answered $port on ${prefixes.join(', ')} — is the server '
         'bound to 0.0.0.0, and is the firewall open? (iOS: the local-network '
@@ -177,16 +190,19 @@ class DevHostLocator {
       _log('cannot list network interfaces: ${e.message}');
       return const [];
     }
-    for (final iface in interfaces) {
+    bool isLan(NetworkInterface iface) {
       final name = iface.name.toLowerCase();
-      if (name.startsWith('pdp_ip') || name.startsWith('utun') || name.startsWith('ipsec')) continue;
-      for (final addr in iface.addresses) {
-        final ip = addr.address;
-        if (ip.startsWith('169.254.')) continue;
-        final dot = ip.lastIndexOf('.');
-        if (dot > 0) prefixes.add(ip.substring(0, dot));
-      }
+      return !(name.startsWith('pdp_ip') || name.startsWith('utun') || name.startsWith('ipsec'));
     }
+
+    prefixes.addAll(
+      interfaces
+          .where(isLan)
+          .expand((iface) => iface.addresses)
+          .map((addr) => addr.address)
+          .where((ip) => !ip.startsWith('169.254.') && ip.lastIndexOf('.') > 0)
+          .map((ip) => ip.substring(0, ip.lastIndexOf('.'))),
+    );
     return prefixes.toList();
   }
 }

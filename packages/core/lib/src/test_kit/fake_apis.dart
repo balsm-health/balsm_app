@@ -453,10 +453,7 @@ class FakeCareDirectoryApi implements CareDirectoryApi {
 
   @override
   Future<CareEntityResponse?> byId(String id, {double? lat, double? lng, CancelToken? cancelToken}) async {
-    for (final p in places) {
-      if (p.id == id) return p;
-    }
-    return null;
+    return places.where((p) => p.id == id).firstOrNull;
   }
 
   @override
@@ -532,19 +529,16 @@ class FakeFamilyLinksApi implements FamilyLinksApi {
   @override
   Future<List<FamilyLinkResponse>> incoming({String? status, CancelToken? cancelToken}) async {
     _guard('incoming');
-    return [
-      for (final l in links.values)
-        if (l.direction == 'incoming' && (status == null || l.status == status)) _with(l),
-    ];
+    return links.values
+        .where((l) => l.direction == 'incoming' && (status == null || l.status == status))
+        .map(_with)
+        .toList();
   }
 
   @override
   Future<List<FamilyLinkResponse>> outgoing({CancelToken? cancelToken}) async {
     _guard('outgoing');
-    return [
-      for (final l in links.values)
-        if (l.direction == 'outgoing') _with(l),
-    ];
+    return links.values.where((l) => l.direction == 'outgoing').map(_with).toList();
   }
 
   @override

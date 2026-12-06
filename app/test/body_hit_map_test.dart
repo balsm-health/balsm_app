@@ -42,25 +42,24 @@ void main() {
 
   group('parsing', () {
     test('every layer asset yields shapes', () async {
-      for (final (asset, _, _) in _layers) {
+      await Future.forEach(_layers, (layer) async {
+        final (asset, _, _) = layer;
         final map = await BodyHitMap.forAsset(asset);
         expect(map.isEmpty, isFalse, reason: '$asset parsed to nothing');
-      }
+      });
     });
 
     test('every tagged shape names a real catalog location', () async {
       final known = BodyRegion.all.map((r) => r.id).toSet();
-      for (final (asset, _, _) in _layers) {
+      await Future.forEach(_layers, (layer) async {
+        final (asset, _, _) = layer;
         final map = await BodyHitMap.forAsset(asset);
         // Sweep the viewBox to collect the ids the map can actually report.
-        final seen = <String>{};
-        for (var x = 0.0; x < 200; x += 2) {
-          for (var y = 0.0; y < 384; y += 2) {
-            seen.addAll(map.regionsAt(Offset(x, y)));
-          }
-        }
+        final seen = Iterable<int>.generate(100)
+            .expand((x) => Iterable<int>.generate(192).expand((y) => map.regionsAt(Offset(x * 2.0, y * 2.0))))
+            .toSet();
         expect(seen.difference(known), isEmpty, reason: '$asset tags unknown region ids');
-      }
+      });
     });
 
     test('assets are cached, not reparsed', () async {
@@ -183,18 +182,19 @@ void main() {
 
     test('each back-of-arm region is hit at its catalog point', () async {
       final map = await BodyHitMap.forAsset('assets/body/bones_back.svg');
-      for (final r in backArms) {
+      void check(BodyRegion r) {
         final hits = map.regionsAt(Offset(r.cx, r.cy)).map((id) => BodyRegion.fromId(id, BodyTissue.bone)).nonNulls;
         expect(hits.first, r, reason: '${r.id} not hit at its catalog point');
       }
+
+      backArms.forEach(check);
     });
 
     test('sides follow the back-view shoulder convention', () {
       // bk-l-* sits on the image's left half on the back view (as bk-l-shoulder does).
       expect(Bone.bk_l_shoulder.cx < 100, isTrue);
-      for (final r in backArms) {
-        expect(r.cx < 100, r.id.startsWith('bk-l-'), reason: r.id);
-      }
+      void check(BodyRegion r) => expect(r.cx < 100, r.id.startsWith('bk-l-'), reason: r.id);
+      backArms.forEach(check);
     });
   });
 }

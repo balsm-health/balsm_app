@@ -91,11 +91,11 @@ void main() {
     // 120pt is below the layer row's own fixed-chip floor (see the scaled-down
     // test above) — out of scope for the design's "no overflow at 320px"
     // guarantee, which the layer-dropdown group below exercises directly.
-    for (final w in [200.0, 362.0, 520.0]) {
+    await Future.forEach([200.0, 362.0, 520.0], (w) async {
       await pumpScoped(tester, host(surface: const Size(402, 874), width: w));
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'width $w overflowed');
-    }
+    });
   });
 
   group('layer dropdown and region chips', () {

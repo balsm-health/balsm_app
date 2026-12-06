@@ -61,7 +61,8 @@ void main() {
     ('NumPad decimal', w.numPadDecimal, balsmPreviewPadded),
   ];
 
-  for (final (label, build, wrapper) in previews) {
+  void register((String, Widget Function(), Widget Function(Widget)) preview) {
+    final (label, build, wrapper) = preview;
     testWidgets('$label builds', (tester) async {
       // Tall surface: several previews stack a whole family of primitives and
       // would overflow a default 800x600 test window, which would fail as a
@@ -74,4 +75,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  previews.forEach(register);
 }

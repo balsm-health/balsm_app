@@ -228,9 +228,7 @@ void main() {
   }
 
   Future<void> settle(WidgetTester tester, [int frames = 10]) async {
-    for (var i = 0; i < frames; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await Future.forEach(Iterable<int>.generate(frames), (_) => tester.pump(const Duration(milliseconds: 100)));
   }
 
   /// Waits until [finder] is hit-testable, then taps it.
@@ -318,10 +316,10 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     final docs = await getApplicationDocumentsDirectory();
-    for (final suffix in ['', '-wal', '-shm', '-journal']) {
-      final f = File('${docs.path}/balsm.db$suffix');
-      if (f.existsSync()) f.deleteSync();
-    }
+    ['', '-wal', '-shm', '-journal']
+        .map((suffix) => File('${docs.path}/balsm.db$suffix'))
+        .where((f) => f.existsSync())
+        .forEach(_deleteFile);
     final vault = Directory('${docs.path}/vault');
     if (vault.existsSync()) vault.deleteSync(recursive: true);
   }
@@ -329,10 +327,10 @@ void main() {
   PatientAppState appState() => container!.read(patientAppStateProvider);
 
   Future<void> acceptDisclosure(WidgetTester tester) async {
-    for (var i = 0; i < 8; i++) {
+    await Future.forEach(Iterable<int>.generate(8), (_) async {
       await tester.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -2000));
       await settle(tester, 2);
-    }
+    });
     await tapWhenReady(tester, find.text(_en.privacy.pv_agree));
   }
 
@@ -420,16 +418,14 @@ void main() {
   Future<void> backspace(WidgetTester tester, int times) async {
     final del = find.descendant(of: find.byType(NumPad), matching: find.byIcon(LucideIcons.delete));
     await tester.ensureVisible(del);
-    for (var i = 0; i < times; i++) {
+    await Future.forEach(Iterable<int>.generate(times), (_) async {
       await tester.tap(del);
       await tester.pump(const Duration(milliseconds: 60));
-    }
+    });
   }
 
   Future<void> typeDigits(WidgetTester tester, String digits) async {
-    for (final d in digits.split('')) {
-      await key(tester, d);
-    }
+    await Future.forEach(digits.split(''), (d) => key(tester, d));
   }
 
   /// Text that may be a plain Text or part of a RichText.
@@ -1051,10 +1047,10 @@ void main() {
     // ── an erroring endpoint: after a block, then failing — nothing paused ──
     await setMode('block');
     await pumpUntil(tester, page);
-    for (final failure in [
+    await Future.forEach([
       const ApiException(code: 'network_error', isOffline: true),
       const ApiException(code: 'server_error', statusCode: 503),
-    ]) {
+    ], (failure) async {
       api.failWith = failure;
       await container!.read(maintenanceProvider.notifier).check();
       await settle(tester, 5);
@@ -1066,7 +1062,7 @@ void main() {
       expect(paused, findsNothing, reason: failure.code);
       await tapWhenReady(tester, _roundBtn(_en.common.a11y_close));
       await pumpUntilGone(tester, find.text(_en.checkin.ql_title));
-    }
+    });
     await snap(tester, '34-maintenance-endpoint-error-nothing-paused');
 
     await shutDown(tester);
@@ -1133,9 +1129,9 @@ void main() {
     expect(find.text('${_en.checkin.ql_logging_for(Gender.other)}$short', findRichText: true), findsOneWidget);
     expect(find.text(p.m_bp, skipOffstage: false), findsNothing, reason: 'no blood pressure for a child');
     expect(find.text(p.m_glucose, skipOffstage: false), findsNothing, reason: 'no glucose for a child');
-    for (final l in [p.m_o2, p.m_pulse, p.m_weight, p.m_mood, p.m_pain]) {
-      expect(find.text(l, skipOffstage: false), findsWidgets, reason: l); // Home behind has them too
-    }
+    void expectRow(String l) =>
+        expect(find.text(l, skipOffstage: false), findsWidgets, reason: l); // Home behind has them too
+    [p.m_o2, p.m_pulse, p.m_weight, p.m_mood, p.m_pain].forEach(expectRow);
     expect(find.text(_en.checkin.full_checkin), findsNothing, reason: 'the full check-in is the adult set');
     await snap(tester, '44-quicklog-child-en');
     final pain = find.text(p.m_pain);
@@ -1168,10 +1164,12 @@ void main() {
     // speaking to the account holder, with Quick log's "Logging for" banner.
     await goHome(tester);
     // Home was left scrolled to its bottom; the profile bar is at the top.
-    for (final e in find.byType(Scrollable).evaluate()) {
+    void toTop(Element e) {
       final pos = (e as StatefulElement).state as ScrollableState;
       if (pos.position.axis == Axis.vertical) pos.position.jumpTo(0);
     }
+
+    find.byType(Scrollable).evaluate().forEach(toTop);
     await settle(tester, 3);
     final famBar = find.text(f.bar_family);
     await tapWhenReady(tester, famBar.evaluate().isEmpty ? find.text(f.bar_change) : famBar);
@@ -1307,7 +1305,7 @@ void main() {
         )
         .hitTestable();
 
-    for (var i = 0; i < steps; i++) {
+    await Future.forEach(Iterable<int>.generate(steps), (i) async {
       if (i == steps ~/ 2) {
         appState().setLang(LanguageCode.ar);
         await settle(tester, 3);
@@ -1348,14 +1346,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       if (trail.length > 40) trail.removeRange(0, trail.length - 40);
       FocusManager.instance.primaryFocus?.unfocus();
-    }
+    });
 
     FlutterError.onError = previous;
     await settle(tester, 5);
     debugPrint('MONKEY seed=$seed steps=$steps unique errors=${errors.length}');
-    for (final e in errors) {
-      debugPrint('MONKEY ERROR: $e');
-    }
+    errors.map((e) => 'MONKEY ERROR: $e').forEach(debugPrint);
     expect(
       errors,
       isEmpty,
@@ -1364,3 +1360,5 @@ void main() {
     await shutDown(tester);
   });
 }
+
+void _deleteFile(File f) => f.deleteSync();

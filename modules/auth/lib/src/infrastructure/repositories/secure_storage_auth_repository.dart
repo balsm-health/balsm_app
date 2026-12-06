@@ -31,6 +31,7 @@ class SecureStorageAuthRepository implements ReadAuthRepository {
     yield await _readCurrentSession();
 
     // Re-read and re-emit whenever any auth event fires.
+    // Kept as a for loop: an async* generator body re-yielding per stream event.
     await for (final _ in _bus.events) {
       yield await _readCurrentSession();
     }

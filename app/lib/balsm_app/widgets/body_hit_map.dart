@@ -44,12 +44,11 @@ class BodyHitMap {
   bool get isEmpty => _shapes.isEmpty;
 
   static Map<String, Rect> _unionBounds(List<_Shape> shapes) {
-    final bounds = <String, Rect>{};
-    for (final shape in shapes) {
+    return shapes.fold(<String, Rect>{}, (bounds, shape) {
       final seen = bounds[shape.regionId];
       bounds[shape.regionId] = seen == null ? shape.bounds : seen.expandToInclude(shape.bounds);
-    }
-    return bounds;
+      return bounds;
+    });
   }
 
   /// Region ids whose artwork contains [point], topmost first.
@@ -57,14 +56,9 @@ class BodyHitMap {
   /// A point can sit inside several regions — organ plates draw viscera over
   /// the body silhouette — so this yields all of them and lets the caller pick
   /// the first that is selectable on the current layer.
-  Iterable<String> regionsAt(Offset point) sync* {
-    for (var i = _shapes.length - 1; i >= 0; i--) {
-      final shape = _shapes[i];
-      if (!shape.bounds.contains(point)) continue;
-      if (!shape.path.contains(point)) continue;
-      yield shape.regionId;
-    }
-  }
+  Iterable<String> regionsAt(Offset point) => _shapes.reversed
+      .where((shape) => shape.bounds.contains(point) && shape.path.contains(point))
+      .map((shape) => shape.regionId);
 
   /// Region ids ordered by how close their artwork sits to [point], nearest
   /// first, limited to those within [within] viewBox units.
@@ -74,16 +68,17 @@ class BodyHitMap {
   /// Ties (a point inside several boxes) prefer the smaller region, so a hand
   /// wins over the arm enclosing it.
   Iterable<String> regionsNear(Offset point, {double within = 10}) {
-    final scored = <({String id, double distance, double area})>[];
-    for (final entry in _regionBounds.entries) {
-      final distance = _distanceTo(entry.value, point);
-      if (distance > within) continue;
-      scored.add((id: entry.key, distance: distance, area: entry.value.width * entry.value.height));
-    }
-    scored.sort((a, b) {
-      final byDistance = a.distance.compareTo(b.distance);
-      return byDistance != 0 ? byDistance : a.area.compareTo(b.area);
-    });
+    final scored = _regionBounds.entries
+        .map(
+          (entry) =>
+              (id: entry.key, distance: _distanceTo(entry.value, point), area: entry.value.width * entry.value.height),
+        )
+        .where((s) => s.distance <= within)
+        .toList()
+      ..sort((a, b) {
+        final byDistance = a.distance.compareTo(b.distance);
+        return byDistance != 0 ? byDistance : a.area.compareTo(b.area);
+      });
     return scored.map((s) => s.id);
   }
 
@@ -101,26 +96,25 @@ class BodyHitMap {
 
   static Future<BodyHitMap> _parse(String asset) async {
     final doc = XmlDocument.parse(await rootBundle.loadString(asset));
-    final shapes = <_Shape>[];
-    for (final el in doc.descendants.whereType<XmlElement>()) {
-      final regionId = svgRegionId(el.getAttribute('id'));
-      if (regionId == null) continue;
-      // Body assets place tagged shapes at the top level, untransformed. If
-      // that ever stops holding, skip the shape rather than hit-test it in the
-      // wrong coordinate space — the caller's box fallback still covers it.
-      if (_isTransformed(el)) continue;
-      final path = _toPath(el);
-      if (path != null) shapes.add(_Shape(regionId, path));
-    }
+    final shapes = doc.descendants
+        .whereType<XmlElement>()
+        .map((el) {
+          final regionId = svgRegionId(el.getAttribute('id'));
+          if (regionId == null) return null;
+          // Body assets place tagged shapes at the top level, untransformed. If
+          // that ever stops holding, skip the shape rather than hit-test it in the
+          // wrong coordinate space — the caller's box fallback still covers it.
+          if (_isTransformed(el)) return null;
+          final path = _toPath(el);
+          return path == null ? null : _Shape(regionId, path);
+        })
+        .nonNulls
+        .toList();
     return BodyHitMap._(shapes);
   }
 
-  static bool _isTransformed(XmlElement el) {
-    for (XmlNode? n = el; n != null; n = n.parent) {
-      if (n is XmlElement && n.getAttribute('transform') != null) return true;
-    }
-    return false;
-  }
+  static bool _isTransformed(XmlElement el) =>
+      [el, ...el.ancestorElements].any((n) => n.getAttribute('transform') != null);
 
   static Path? _toPath(XmlElement el) => switch (el.name.local) {
         'path' => _fromPathData(el.getAttribute('d')),

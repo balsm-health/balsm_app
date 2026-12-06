@@ -161,14 +161,15 @@ class _Suggestions extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final s in suggestions)
-              GestureDetector(
+            ...suggestions.map(
+              (s) => GestureDetector(
                 onTap: () => onPick(s),
                 child: BalsmPill(
                   label: '@$s',
                   variant: BalsmPillVariant.info,
                 ),
               ),
+            ),
           ],
         ),
       ],

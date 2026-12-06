@@ -72,23 +72,27 @@ class ApiPregnancyGuidance implements PregnancyGuidanceSource {
         source: r.source,
         disclaimer: r.disclaimer,
         multiplesNote: r.multiplesNote,
-        weeks: [for (final w in r.weeks) _week(w)]..sort((a, b) => a.week.compareTo(b.week)),
+        weeks: r.weeks.map(_week).toList()..sort((a, b) => a.week.compareTo(b.week)),
         labels: r.labels,
-        sources: [
-          for (final x in r.sources) GuidanceSource(id: x.id, title: x.title, publisher: x.publisher, url: x.url),
-        ],
-        symptomGuide: {
-          for (final e in r.symptomGuide.entries)
-            e.key:
-                GuidanceSymptom(label: e.value.label, selfCare: e.value.selfCare, callDoctorIf: e.value.callDoctorIf),
-        },
+        sources:
+            r.sources.map((x) => GuidanceSource(id: x.id, title: x.title, publisher: x.publisher, url: x.url)).toList(),
+        symptomGuide: Map.fromEntries(
+          r.symptomGuide.entries.map(
+            (e) => MapEntry(
+              e.key,
+              GuidanceSymptom(label: e.value.label, selfCare: e.value.selfCare, callDoctorIf: e.value.callDoctorIf),
+            ),
+          ),
+        ),
         dangerSignLabels: r.dangerSignLabels,
         testLabels: r.testLabels,
         topicLabels: r.topicLabels,
-        illustrationCredits: {
-          for (final e in r.illustrationCredits.entries)
-            e.key: GuidanceCredit(author: e.value.author, license: e.value.license, text: e.value.text),
-        },
+        illustrationCredits: Map.fromEntries(
+          r.illustrationCredits.entries.map(
+            (e) =>
+                MapEntry(e.key, GuidanceCredit(author: e.value.author, license: e.value.license, text: e.value.text)),
+          ),
+        ),
       );
 
   static GuidanceWeek _week(PregnancyWeekDto w) {

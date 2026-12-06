@@ -205,22 +205,19 @@ const Set<String> kPostHogPassThroughKeys = {r'$screen_name'};
 /// [scrubTelemetry] does: an unknown key's value becomes `'[redacted]'`.
 Map<String, Object> scrubPostHogProperties(Map<dynamic, dynamic>? props) {
   if (props == null || props.isEmpty) return const {};
-  final out = <String, Object>{};
-  for (final entry in props.entries) {
+  // Null drops the entry.
+  MapEntry<String, Object>? scrub(MapEntry<dynamic, dynamic> entry) {
     final key = entry.key.toString();
     if (key.startsWith(r'$')) {
       final value = entry.value;
-      if (kPostHogPassThroughKeys.contains(key) && value is String) out[key] = redactUrl(value);
-      continue;
+      return kPostHogPassThroughKeys.contains(key) && value is String ? MapEntry(key, redactUrl(value)) : null;
     }
-    if (!kTelemetryAllowlist.contains(key)) {
-      out[key] = kTelemetryRedacted;
-      continue;
-    }
+    if (!kTelemetryAllowlist.contains(key)) return MapEntry(key, kTelemetryRedacted);
     // Allowlisted by name is not enough for a URL — the emergency-QR AES key is
     // a fragment and the magic sign-in token is a query param.
     final value = redactIfUrlValued(key, entry.value);
-    if (value != null) out[key] = value;
+    return value == null ? null : MapEntry(key, value);
   }
-  return out;
+
+  return Map.fromEntries(props.entries.map(scrub).nonNulls);
 }

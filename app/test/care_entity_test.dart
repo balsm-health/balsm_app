@@ -59,29 +59,27 @@ void main() {
   group('kCareCoverage', () {
     test('contains Egyptian cities from Rafah to Halayib', () {
       // Border and coastal cities are the ones a tight box clips.
-      for (final p in const [
+      void check(LatLng p) => expect(kCareCoverage.contains(p), isTrue, reason: '$p should be covered');
+      const [
         LatLng(31.2001, 29.9187), // Alexandria
         LatLng(31.2653, 32.3019), // Port Said
         LatLng(31.2810, 34.2600), // Rafah, north-east corner
         LatLng(22.3500, 36.5000), // Halayib, south-east
         LatLng(22, 25), // south-west desert corner
         LatLng(29.2032, 25.5195), // Siwa, western oasis
-      ]) {
-        expect(kCareCoverage.contains(p), isTrue, reason: '$p should be covered');
-      }
+      ].forEach(check);
     });
 
     test('excludes places the directory has no data for', () {
-      for (final p in const [
+      void check(LatLng p) => expect(kCareCoverage.contains(p), isFalse, reason: '$p should not be covered');
+      const [
         LatLng(31.7683, 35.2137), // Jerusalem — just above Egypt's north coast
         LatLng(31.9454, 35.9284), // Amman
         LatLng(24.7136, 46.6753), // Riyadh
         LatLng(25.2048, 55.2708), // Dubai
         LatLng(33.8938, 35.5018), // Beirut
         LatLng(51.5074, -0.1278), // London
-      ]) {
-        expect(kCareCoverage.contains(p), isFalse, reason: '$p should not be covered');
-      }
+      ].forEach(check);
     });
 
     test('is a rectangle, so it cannot trace the border exactly', () {

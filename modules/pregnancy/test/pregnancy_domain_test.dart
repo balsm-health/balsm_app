@@ -169,7 +169,7 @@ void main() {
           id: const PregnancyItemId.value('i1'),
           pregnancyId: preg,
           about: about,
-          babyIds: [for (final b in babies) HealthProfileId.value(b)],
+          babyIds: babies.map(HealthProfileId.value).toList(),
           kind: kind,
           recordedOn: on ?? today,
           now: today,

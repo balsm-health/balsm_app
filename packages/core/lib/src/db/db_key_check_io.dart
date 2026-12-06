@@ -33,10 +33,12 @@ Future<DbKeyStatus> checkDbKey({FlutterSecureStorage? storage, Directory? docume
 Future<void> setAsideUnreadableData({Directory? documents, DateTime? now}) async {
   final docs = documents ?? await getApplicationDocumentsDirectory();
   final suffix = '.lost-${_stamp((now ?? DateTime.now()).toUtc())}';
-  for (final name in [kDbFileName, '$kDbFileName-wal', '$kDbFileName-shm', '$kDbFileName-journal']) {
+  void setAside(String name) {
     final file = File('${docs.path}/$name');
     if (file.existsSync()) file.renameSync('${file.path}$suffix');
   }
+
+  [kDbFileName, '$kDbFileName-wal', '$kDbFileName-shm', '$kDbFileName-journal'].forEach(setAside);
   final vault = Directory('${docs.path}/$kVaultDirName');
   if (vault.existsSync()) vault.renameSync('${vault.path}$suffix');
 }

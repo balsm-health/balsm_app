@@ -26,10 +26,11 @@ void main() {
         endDate: end,
       );
 
-  List<String> on(Medication m, DateTime day) => [
-        for (final at in dosesOn(m, day))
-          '${at.day}/${at.month} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
-      ];
+  List<String> on(Medication m, DateTime day) => dosesOn(m, day)
+      .map(
+        (at) => '${at.day}/${at.month} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
+      )
+      .toList();
 
   DateTime plus(int days) => DateTime(monday.year, monday.month, monday.day + days);
 

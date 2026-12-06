@@ -830,8 +830,9 @@ class _ScreenSkeleton extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Column(
             children: [
-              for (var i = 0; i < 3; i++)
-                Padding(
+              ...List.generate(
+                3,
+                (_) => Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   child: Row(
                     children: [
@@ -846,6 +847,7 @@ class _ScreenSkeleton extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
             ],
           ),
         ),

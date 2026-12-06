@@ -19,10 +19,7 @@ enum FamilyLinkStatus {
   /// Parses a wire code, case-insensitively; null for an unknown one.
   static FamilyLinkStatus? tryFromWire(String? code) {
     final c = code?.trim().toLowerCase();
-    for (final s in values) {
-      if (s.name == c) return s;
-    }
-    return null;
+    return values.where((s) => s.name == c).firstOrNull;
   }
 
   /// Whether the link is still open: awaiting approval, or linked.

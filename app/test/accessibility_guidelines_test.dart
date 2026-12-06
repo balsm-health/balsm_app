@@ -106,28 +106,30 @@ void main() {
   }
 
   test('every text ink clears 4.5:1 on the cream ground', () {
-    for (final (name, ink) in [
+    void check((String, Color) e) {
+      final (name, ink) = e;
+      expect(contrast(ink, AppColors.cream50), greaterThanOrEqualTo(4.5), reason: '$name is body text somewhere');
+    }
+
+    [
       ('fg1', AppColors.textPrimary),
       ('fg2', AppColors.textSecondary),
       ('fg3', AppColors.textTertiary),
       ('fg4', AppColors.textHint),
-    ]) {
-      expect(contrast(ink, AppColors.cream50), greaterThanOrEqualTo(4.5), reason: '$name is body text somewhere');
-    }
+    ].forEach(check);
   });
 
   test('a filled button picks text that can be read on it', () {
     // White was assumed everywhere; on mint it measures 2.28:1.
-    for (final fill in [
+    void check(Color fill) => expect(contrast(ColorContrast.onFill(fill), fill), greaterThanOrEqualTo(4.5));
+    [
       AppColors.hueMint600,
       AppColors.hueAqua600,
       AppColors.hueEmerald600,
       AppColors.sun500,
       AppColors.danger,
       AppColors.hueViolet600,
-    ]) {
-      expect(contrast(ColorContrast.onFill(fill), fill), greaterThanOrEqualTo(4.5));
-    }
+    ].forEach(check);
   });
 
   testWidgets('the code boxes are one field, not six blank containers', (tester) async {
@@ -159,7 +161,7 @@ void main() {
     handle.dispose();
   });
 
-  for (final button in ['Sign in', 'Create an account', 'Use on this device only']) {
+  void register(String button) {
     testWidgets('the credential screen after "$button"', (tester) async {
       final handle = await pump(tester, const AuthRouter());
       await tester.tap(find.text(button));
@@ -169,6 +171,8 @@ void main() {
       handle.dispose();
     });
   }
+
+  ['Sign in', 'Create an account', 'Use on this device only'].forEach(register);
 
   testWidgets('the unlock screen', (tester) async {
     final handle = await pump(tester, const AuthRouter(), route: AppRoutes.unlock);

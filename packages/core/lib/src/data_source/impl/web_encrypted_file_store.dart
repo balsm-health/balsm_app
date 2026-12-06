@@ -70,7 +70,7 @@ class WebEncryptedFileStore implements UserFileStore {
 
   Future<List<String>> _recordKeys(String userId) async {
     final keys = await _idb.run<JSArray<JSAny?>>(_files, (s) => s.getAllKeys(Idb.prefixed('$userId/')));
-    return [for (final key in keys.toDart) (key! as JSString).toDart];
+    return keys.toDart.map((key) => (key! as JSString).toDart).toList();
   }
 
   Future<void> _dropPartition(String userId) =>
@@ -154,7 +154,7 @@ class WebEncryptedFileStore implements UserFileStore {
       throw StateError('target owner already has files');
     }
     if (fromKey != null && toKey == null) await _keychain.writeToken(_keyId(to), fromKey);
-    for (final key in records) {
+    Future<void> move(String key) async {
       final raw = await _raw(key);
       if (raw != null) {
         final moved = '$to/${key.split('/').last}';
@@ -162,6 +162,8 @@ class WebEncryptedFileStore implements UserFileStore {
       }
       await _idb.run<JSAny?>(_files, (s) => s.delete(key.toJS), write: true);
     }
+
+    await Future.forEach(records, move);
     if (fromKey != null) await _keychain.deleteToken(_keyId(from));
   }
 
@@ -177,7 +179,7 @@ class WebEncryptedFileStore implements UserFileStore {
     }
     final src = UserId.value(from);
     final dst = UserId.value(to);
-    for (final key in await _recordKeys(from)) {
+    Future<void> carryOver(String key) async {
       final name = key.split('/').last;
       Uint8List? bytes;
       try {
@@ -188,6 +190,8 @@ class WebEncryptedFileStore implements UserFileStore {
       if (bytes != null && name.endsWith('.enc')) await save(name.substring(0, name.length - 4), bytes, scope: dst);
       await _idb.run<JSAny?>(_files, (s) => s.delete(key.toJS), write: true);
     }
+
+    await Future.forEach(await _recordKeys(from), carryOver);
     await _keychain.deleteToken(_keyId(from));
   }
 
@@ -203,10 +207,8 @@ class WebEncryptedFileStore implements UserFileStore {
   }
 
   static void _checkIds(List<String> ids) {
-    for (final id in ids) {
-      if (id.isEmpty || id == '.' || id == '..' || id.contains('/') || id.contains(r'\')) {
-        throw ArgumentError.value('<redacted>', 'id', 'must be a single path segment');
-      }
+    if (ids.any((id) => id.isEmpty || id == '.' || id == '..' || id.contains('/') || id.contains(r'\'))) {
+      throw ArgumentError.value('<redacted>', 'id', 'must be a single path segment');
     }
   }
 }

@@ -41,11 +41,7 @@ class CurrencyCode extends ValueObject {
   /// Minor units per one major unit — `10^minorUnitDigits`
   /// (100 for EGP, 1000 for KWD, 1 for JPY).
   int get minorUnitsPerMajor {
-    var n = 1;
-    for (var i = 0; i < minorUnitDigits; i++) {
-      n *= 10;
-    }
-    return n;
+    return Iterable.generate(minorUnitDigits, (_) => 10).fold<int>(1, (n, ten) => n * ten);
   }
 
   static const egp = CurrencyCode._('EGP', 2, 'E£', 'Egyptian Pound');
@@ -73,9 +69,7 @@ class CurrencyCode extends ValueObject {
     eur,
     gbp,
   ];
-  static final Map<String, CurrencyCode> _byCode = {
-    for (final c in _all) c.value: c,
-  };
+  static final Map<String, CurrencyCode> _byCode = Map.fromEntries(_all.map((c) => MapEntry(c.value, c)));
 
   static bool _isAlpha(String s) => s.codeUnits.every((u) => u >= 0x41 && u <= 0x5A);
 

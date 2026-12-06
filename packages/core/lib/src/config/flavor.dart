@@ -74,9 +74,8 @@ class FlavorConfig {
       Flavor.staging => 'staging',
       Flavor.dev => 'local',
     };
-    for (final s in servers) {
-      if (s.label.toLowerCase() == want) return s;
-    }
+    final wanted = servers.where((s) => s.label.toLowerCase() == want).firstOrNull;
+    if (wanted != null) return wanted;
     if (flavor != Flavor.dev) {
       return ServerPreset(
         label: flavor == Flavor.prod ? 'Production' : 'Staging',
@@ -151,18 +150,19 @@ class FlavorConfig {
   /// urls, which use `://` / `:port` without spaces). Falls back to a single
   /// `Local` preset when the define is empty or unparseable.
   static List<ServerPreset> _parseServers(String raw) {
-    final servers = <ServerPreset>[];
-    for (final obj in RegExp(r'\{([^}]*)\}').allMatches(raw)) {
-      final fields = <String, String>{};
-      for (final pair in obj.group(1)!.split(', ')) {
+    ServerPreset? presetOf(RegExpMatch obj) {
+      MapEntry<String, String> fieldOf(String pair) {
         final sep = pair.indexOf(': ');
-        if (sep < 0) continue;
-        fields[pair.substring(0, sep).trim()] = pair.substring(sep + 2).trim();
+        return MapEntry(pair.substring(0, sep).trim(), pair.substring(sep + 2).trim());
       }
+
+      final fields = Map.fromEntries(obj.group(1)!.split(', ').where((pair) => pair.contains(': ')).map(fieldOf));
       final url = fields['url'];
-      if (url == null || url.isEmpty) continue;
-      servers.add(ServerPreset(label: fields['name'] ?? url, apiBaseUrl: url));
+      if (url == null || url.isEmpty) return null;
+      return ServerPreset(label: fields['name'] ?? url, apiBaseUrl: url);
     }
+
+    final servers = RegExp(r'\{([^}]*)\}').allMatches(raw).map(presetOf).nonNulls.toList();
     if (servers.isEmpty) {
       servers.add(const ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5000'));
     }

@@ -390,9 +390,7 @@ void main() {
     Future<void> waitOutCountdown(WidgetTester tester) async {
       state.setAuthContact(method: AuthMethod.email, email: 'patient@example.test');
       await pumpAtRoute(tester, AppRoutes.otp);
-      for (var i = 0; i < 29; i++) {
-        await tester.pump(const Duration(seconds: 1));
-      }
+      await Future.forEach(Iterable<int>.generate(29), (_) => tester.pump(const Duration(seconds: 1)));
     }
 
     testWidgets('asks the server for a new code and restarts the countdown', (tester) async {

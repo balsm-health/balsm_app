@@ -17,14 +17,8 @@ class RecoveryCode {
 
   /// A fresh grouped recovery code, e.g. `J8H2K-4MNP9-...`.
   static String generate() {
-    final buf = StringBuffer();
-    for (var g = 0; g < _groups; g++) {
-      if (g > 0) buf.write('-');
-      for (var c = 0; c < _groupLen; c++) {
-        buf.write(_alphabet[_rng.nextInt(_alphabet.length)]);
-      }
-    }
-    return buf.toString();
+    String group(int _) => List.generate(_groupLen, (_) => _alphabet[_rng.nextInt(_alphabet.length)]).join();
+    return List.generate(_groups, group).join('-');
   }
 
   /// Strips separators/whitespace and upper-cases for use as key material.

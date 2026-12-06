@@ -47,22 +47,26 @@ void main() {
     ];
 
     test('the returned kind contains no part of the URI', () {
-      for (final raw in withSecrets) {
+      void check(String raw) {
         final kind = deepLinkKind(Uri.parse(raw));
         expect(kind, isNot(contains('live-credential-token')));
         expect(kind, isNot(contains('Zm9vYmFyc2VjcmV0')));
         expect(kind, isNot(contains('recovery-secret')));
         expect(kind, isNot(contains('01J8XYZ')));
       }
+
+      withSecrets.forEach(check);
     });
 
     test('every kind survives the telemetry scrub intact', () {
       // Both prop keys must be allowlisted, or the dashboard shows [redacted].
-      for (final raw in withSecrets) {
+      void check(String raw) {
         final scrubbed = scrubTelemetry({'source': deepLinkKind(Uri.parse(raw)), 'result': 'ok'});
         expect(scrubbed['source'], isNot(kTelemetryRedacted));
         expect(scrubbed['result'], 'ok');
       }
+
+      withSecrets.forEach(check);
     });
   });
 

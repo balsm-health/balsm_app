@@ -59,7 +59,7 @@ class EmergencyCardPayload {
         'blood': bloodType,
         'allergies': allergies,
         'conditions': conditions,
-        'contacts': [for (final c in contacts) c.toJson()],
+        'contacts': contacts.map((c) => c.toJson()).toList(),
       };
 
   /// Null when [json] is not a card of a schema this build understands.
@@ -69,11 +69,10 @@ class EmergencyCardPayload {
       name: json['name'] as String?,
       dateOfBirth: json['dob'] as String?,
       bloodType: json['blood'] as String?,
-      allergies: [for (final a in json['allergies'] as List? ?? const []) a as String],
-      conditions: [for (final c in json['conditions'] as List? ?? const []) c as String],
-      contacts: [
-        for (final c in json['contacts'] as List? ?? const []) CardContact.fromJson(c as Map<String, dynamic>),
-      ],
+      allergies: (json['allergies'] as List? ?? const []).map((a) => a as String).toList(),
+      conditions: (json['conditions'] as List? ?? const []).map((c) => c as String).toList(),
+      contacts:
+          (json['contacts'] as List? ?? const []).map((c) => CardContact.fromJson(c as Map<String, dynamic>)).toList(),
     );
   }
 

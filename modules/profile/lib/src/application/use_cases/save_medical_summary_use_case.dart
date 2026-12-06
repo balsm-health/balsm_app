@@ -75,44 +75,52 @@ class SaveMedicalSummaryUseCase {
     }
 
     final wantAllergies = _distinct(allergies);
-    for (final a in current?.allergies ?? const <Allergy>[]) {
-      if (wantAllergies.containsKey(_key(a.name))) continue;
-      final r = await _removeAllergy.execute(userId: userId, profileId: profileId, allergyId: a.id);
-      if (r.isFailure) return AppResult.failure(r.error);
-    }
-    final haveAllergies = {for (final a in current?.allergies ?? const <Allergy>[]) _key(a.name)};
-    for (final e in wantAllergies.entries) {
-      if (haveAllergies.contains(e.key)) continue;
-      final r = await _addAllergy.execute(userId: userId, profileId: profileId, name: e.value, severity: 'mild');
-      if (r.isFailure) return AppResult.failure(r.error);
-    }
+    final removeAllergyFailure = await _untilFailure(
+      (current?.allergies ?? const <Allergy>[]).where((a) => !wantAllergies.containsKey(_key(a.name))),
+      (a) => _removeAllergy.execute(userId: userId, profileId: profileId, allergyId: a.id),
+    );
+    if (removeAllergyFailure != null) return AppResult.failure(removeAllergyFailure);
+    final haveAllergies = (current?.allergies ?? const <Allergy>[]).map((a) => _key(a.name)).toSet();
+    final addAllergyFailure = await _untilFailure(
+      wantAllergies.entries.where((e) => !haveAllergies.contains(e.key)),
+      (e) => _addAllergy.execute(userId: userId, profileId: profileId, name: e.value, severity: 'mild'),
+    );
+    if (addAllergyFailure != null) return AppResult.failure(addAllergyFailure);
 
     final wantConditions = _distinct(conditions);
-    for (final c in current?.conditions ?? const <ChronicCondition>[]) {
-      if (wantConditions.containsKey(_key(c.name))) continue;
-      final r = await _removeCondition.execute(userId: userId, profileId: profileId, conditionId: c.id);
-      if (r.isFailure) return AppResult.failure(r.error);
-    }
-    final haveConditions = {for (final c in current?.conditions ?? const <ChronicCondition>[]) _key(c.name)};
-    for (final e in wantConditions.entries) {
-      if (haveConditions.contains(e.key)) continue;
-      final r = await _addCondition.execute(userId: userId, profileId: profileId, name: e.value);
-      if (r.isFailure) return AppResult.failure(r.error);
-    }
+    final removeConditionFailure = await _untilFailure(
+      (current?.conditions ?? const <ChronicCondition>[]).where((c) => !wantConditions.containsKey(_key(c.name))),
+      (c) => _removeCondition.execute(userId: userId, profileId: profileId, conditionId: c.id),
+    );
+    if (removeConditionFailure != null) return AppResult.failure(removeConditionFailure);
+    final haveConditions = (current?.conditions ?? const <ChronicCondition>[]).map((c) => _key(c.name)).toSet();
+    final addConditionFailure = await _untilFailure(
+      wantConditions.entries.where((e) => !haveConditions.contains(e.key)),
+      (e) => _addCondition.execute(userId: userId, profileId: profileId, name: e.value),
+    );
+    if (addConditionFailure != null) return AppResult.failure(addConditionFailure);
     return AppResult.success(null);
   }
+
+  /// Runs [step] on each of [items] in order, one at a time, and stops at the
+  /// first failure, which it returns; null when every step succeeded.
+  static Future<AppFailure?> _untilFailure<T>(
+    Iterable<T> items,
+    Future<AppResult<HealthProfile>> Function(T) step,
+  ) =>
+      items.fold(Future<AppFailure?>.value(), (previous, item) async {
+        if (await previous case final earlier?) return earlier;
+        final r = await step(item);
+        return r.isFailure ? r.error : null;
+      });
 
   static String _key(String name) => name.trim().toLowerCase();
 
   /// The listed names by comparison key, first spelling kept, blanks dropped.
-  static Map<String, String> _distinct(List<String> names) {
-    final out = <String, String>{};
-    for (final n in names) {
-      final t = n.trim();
-      if (t.isNotEmpty) out.putIfAbsent(_key(t), () => t);
-    }
-    return out;
-  }
+  static Map<String, String> _distinct(List<String> names) => names
+      .map((n) => n.trim())
+      .where((t) => t.isNotEmpty)
+      .fold(<String, String>{}, (out, t) => out..putIfAbsent(_key(t), () => t));
 }
 
 final saveMedicalSummaryUseCaseProvider = Provider<SaveMedicalSummaryUseCase>((ref) {

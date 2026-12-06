@@ -43,16 +43,15 @@ class EntryProvenanceStore {
       variables: [Variable<String>(entryKind), Variable<String>(profile.value)],
     ).get();
     final byEntry = <String, List<ProvenanceEvent>>{};
-    for (final r in rows) {
-      (byEntry[r.data['entry_id'] as String] ??= []).add(_fromRow(r.data));
-    }
+    void file(QueryRow r) => (byEntry[r.data['entry_id'] as String] ??= []).add(_fromRow(r.data));
+    rows.forEach(file);
     return byEntry.map((id, events) => MapEntry(id, EntryHistory(List.unmodifiable(events))));
   }
 
   /// Stores the events of [history] not stored yet, in order. Events already
   /// in the ledger are left exactly as they are.
   Future<void> append(String entryId, HealthProfileId profile, EntryHistory history) async {
-    for (final e in history.events) {
+    Future<void> insert(ProvenanceEvent e) async {
       await _db.customInsert(
         'INSERT OR IGNORE INTO $_table '
         '(id, health_profile_id, entry_kind, entry_id, actor_kind, actor_name, care_provider_id, action, occurred_at) '
@@ -70,6 +69,8 @@ class EntryProvenanceStore {
         ],
       );
     }
+
+    await Future.forEach(history.events, insert);
   }
 
   ProvenanceEvent _fromRow(Map<String, dynamic> row) {

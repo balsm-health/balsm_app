@@ -230,9 +230,7 @@ void main() {
   }
 
   Future<void> settle(WidgetTester tester, [int frames = 10]) async {
-    for (var i = 0; i < frames; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await Future.forEach(Iterable<int>.generate(frames), (_) => tester.pump(const Duration(milliseconds: 100)));
   }
 
   /// Waits until [finder] is hit-testable (route and tab transitions put
@@ -289,10 +287,10 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     final docs = await getApplicationDocumentsDirectory();
-    for (final suffix in ['', '-wal', '-shm', '-journal']) {
-      final f = File('${docs.path}/balsm.db$suffix');
-      if (f.existsSync()) f.deleteSync();
-    }
+    ['', '-wal', '-shm', '-journal']
+        .map((suffix) => File('${docs.path}/balsm.db$suffix'))
+        .where((f) => f.existsSync())
+        .forEach(_deleteFile);
     final vault = await vaultDir();
     if (vault.existsSync()) vault.deleteSync(recursive: true);
   }
@@ -330,10 +328,10 @@ void main() {
   /// Same disclosure gate as every sign-in: scroll the notice to the end,
   /// then accept.
   Future<void> acceptDisclosure(WidgetTester tester, {en.Strings t = _en}) async {
-    for (var i = 0; i < 8; i++) {
+    await Future.forEach(Iterable<int>.generate(8), (_) async {
       await tester.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -2000));
       await settle(tester, 2);
-    }
+    });
     await tapWhenReady(tester, find.text(t.privacy.pv_agree));
   }
 
@@ -390,6 +388,7 @@ void main() {
         find.descendant(of: find.byKey(const ValueKey('unlockPasswordField')), matching: find.byType(EditableText));
     // A second entry into the same field after a refusal has been seen to
     // land nowhere; check the text actually arrived, and retype if not.
+    // Kept as a for loop: an awaited retry that stops at the first attempt that lands; Future.forEach cannot break.
     for (var attempt = 0; attempt < 3; attempt++) {
       // Focus the field directly: after a refusal, showKeyboard's tap no
       // longer focuses it on the simulator and the typed text goes nowhere.
@@ -531,7 +530,7 @@ void main() {
           'wrongShown=${find.text('Wrong password.').evaluate().isNotEmpty}]';
     }
 
-    for (var i = 1; i <= 4; i++) {
+    await Future.forEach(List.generate(4, (n) => n + 1), (i) async {
       await submitUnlock(tester, 'wrong-password-$i');
       await pumpUntilTrue(tester, () async => await lockoutFailures() >= i, 'failure $i recorded', diag: diag);
       expect(await lockoutFailures(), i);
@@ -545,7 +544,7 @@ void main() {
       );
       await settle(tester, 3);
       expect(find.textContaining('Too many attempts'), findsNothing);
-    }
+    });
     await submitUnlock(tester, 'wrong-password-5');
     await pumpUntil(tester, find.textContaining('Too many attempts. Try again in'));
 
@@ -1080,10 +1079,10 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     final docs = await getApplicationDocumentsDirectory();
-    for (final suffix in ['', '-wal', '-shm', '-journal']) {
-      final f = File('${docs.path}/balsm.db$suffix');
-      if (f.existsSync()) f.deleteSync();
-    }
+    ['', '-wal', '-shm', '-journal']
+        .map((suffix) => File('${docs.path}/balsm.db$suffix'))
+        .where((f) => f.existsSync())
+        .forEach(_deleteFile);
     final vault = await vaultDir();
     if (vault.existsSync()) vault.deleteSync(recursive: true);
     expect(await key('balsm.offline.pw_hash'), isNotNull);
@@ -1141,9 +1140,9 @@ void main() {
     await pumpUntil(tester, find.text('Balsm Cloud'));
     await settle(tester, 5);
     Finder rowOf(String label) => find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
-    for (final label in ['iCloud', 'Google Drive']) {
-      expect(find.descendant(of: rowOf(label), matching: find.text('Coming soon')), findsOneWidget, reason: label);
-    }
+    void expectComingSoon(String label) =>
+        expect(find.descendant(of: rowOf(label), matching: find.text('Coming soon')), findsOneWidget, reason: label);
+    ['iCloud', 'Google Drive'].forEach(expectComingSoon);
     expect(find.descendant(of: rowOf('Balsm Cloud'), matching: find.text('Go online')), findsOneWidget);
     await tester.ensureVisible(find.text('Balsm Cloud'));
     await settle(tester, 2);
@@ -1163,7 +1162,12 @@ void main() {
     final a = _ar.auth;
     final e = _en.auth;
     // No key falls back to English (Strings_ar extends Strings).
-    for (final (arText, enText) in [
+    void expectTranslated((String, String) pair) {
+      final (arText, enText) = pair;
+      expect(arText, isNot(enText));
+    }
+
+    [
       (a.mode_device, e.mode_device),
       (a.mode_online, e.mode_online),
       (a.device_title, e.device_title),
@@ -1176,14 +1180,11 @@ void main() {
       (a.unlock_btn, e.unlock_btn),
       (a.unlock_forgot, e.unlock_forgot),
       (a.pw_label, e.pw_label),
-    ]) {
-      expect(arText, isNot(enText));
-    }
+    ].forEach(expectTranslated);
 
     await openDeviceOnlyForm(tester, t: _ar);
-    for (final s in [a.device_title, a.device_help, a.device_pw_label, a.device_warning, a.device_create]) {
-      expect(find.text(s), findsWidgets, reason: s);
-    }
+    void expectShown(String s) => expect(find.text(s), findsWidgets, reason: s);
+    [a.device_title, a.device_help, a.device_pw_label, a.device_warning, a.device_create].forEach(expectShown);
     expect(Directionality.of(tester.element(find.text(a.device_title))), TextDirection.rtl);
     expect(find.text(e.device_title), findsNothing);
 
@@ -1197,9 +1198,7 @@ void main() {
     await shutDown(tester);
     await launch(tester, auth);
     await pumpUntil(tester, find.text(a.unlock_title));
-    for (final s in [a.unlock_title, a.unlock_help, a.unlock_btn, a.unlock_forgot, a.device_warning, a.pw_label]) {
-      expect(find.text(s), findsWidgets, reason: s);
-    }
+    [a.unlock_title, a.unlock_help, a.unlock_btn, a.unlock_forgot, a.device_warning, a.pw_label].forEach(expectShown);
     expect(Directionality.of(tester.element(find.text(a.unlock_title))), TextDirection.rtl);
     expect(find.text(e.unlock_title), findsNothing);
 
@@ -1209,3 +1208,5 @@ void main() {
     await shutDown(tester);
   });
 }
+
+void _deleteFile(File f) => f.deleteSync();

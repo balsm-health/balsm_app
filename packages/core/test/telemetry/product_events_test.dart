@@ -13,8 +13,7 @@ void main() {
   });
 
   test('none of them is a metric, symptom or free-text key', () {
-    for (final banned in ['metric', 'symptom', 'value', 'note', 'query', 'reading']) {
-      expect(kProductEventPropKeys, isNot(contains(banned)));
-    }
+    void isNotAKey(String banned) => expect(kProductEventPropKeys, isNot(contains(banned)));
+    ['metric', 'symptom', 'value', 'note', 'query', 'reading'].forEach(isNotAKey);
   });
 }

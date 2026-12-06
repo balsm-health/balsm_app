@@ -154,10 +154,10 @@ void main() {
     testWidgets('a four-digit volume does not overflow the stepper', (tester) async {
       await pumpSymptom(tester, SymptomId.urine, window: narrow);
       // 1500ml is a plausible day's output; the box must grow, not clip.
-      for (var i = 0; i < 30; i++) {
+      await Future.forEach(Iterable<int>.generate(30), (_) async {
         await tester.tap(find.byIcon(LucideIcons.plus));
         await tester.pumpAndSettle();
-      }
+      });
       expect(find.text('1500'), findsOne);
       expect(tester.takeException(), isNull);
     });

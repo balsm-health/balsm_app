@@ -21,7 +21,7 @@ class SecureLinkLocalStore implements LinkLocalStore {
     if (raw == null) return {};
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
-      return {for (final e in json.entries) e.key: _decode(e.value as Map<String, dynamic>)};
+      return Map.fromEntries(json.entries.map((e) => MapEntry(e.key, _decode(e.value as Map<String, dynamic>))));
     } on FormatException {
       return {};
       // A stored value of the wrong shape (a cast in the decode above fails with TypeError) is corrupt data on disk; treat
@@ -49,7 +49,7 @@ class SecureLinkLocalStore implements LinkLocalStore {
   }
 
   Future<void> _save(Map<String, LinkLocalState> all) =>
-      _storage.writeToken(_key, jsonEncode({for (final e in all.entries) e.key: _encode(e.value)}));
+      _storage.writeToken(_key, jsonEncode(all.map((k, v) => MapEntry(k, _encode(v)))));
 
   static Map<String, dynamic> _encode(LinkLocalState s) => {
         'share': s.cardSharing,

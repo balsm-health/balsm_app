@@ -55,9 +55,7 @@ Future<void> pumpUntil(WidgetTester tester, Finder finder, {Duration timeout = c
 }
 
 Future<void> settle(WidgetTester tester, [int frames = 10]) async {
-  for (var i = 0; i < frames; i++) {
-    await tester.pump(const Duration(milliseconds: 100));
-  }
+  await Future.forEach(Iterable<int>.generate(frames), (_) => tester.pump(const Duration(milliseconds: 100)));
 }
 
 /// Waits until [finder] is hit-testable (route and sheet transitions cover it
@@ -75,12 +73,13 @@ Finder either(Finder a, Finder b) =>
 
 /// A gendered label in any of its forms.
 Finder textAnyGender(String Function(Gender) label) {
-  final forms = {for (final g in Gender.values) label(g)};
+  final forms = Gender.values.map(label).toSet();
   return find.byWidgetPredicate((w) => w is Text && forms.contains(w.data));
 }
 
 /// Scrolls the screen's main scrollable until [finder] is built and visible.
 Future<void> scrollTo(WidgetTester tester, Finder finder, {double delta = 250}) async {
+  // Kept as a for loop: each awaited drag decides whether to stop (return / break); Future.forEach cannot exit early.
   for (var i = 0; i < 40; i++) {
     if (finder.hitTestable().evaluate().isNotEmpty) return;
     final scrollables = find.byType(Scrollable).hitTestable();
@@ -116,10 +115,10 @@ Future<void> goBack(WidgetTester tester) async {
 Future<void> typeOnNumPad(WidgetTester tester, String value) async {
   final pad = find.byType(NumPad).hitTestable();
   await pumpUntil(tester, pad);
-  for (final ch in value.split('')) {
+  await Future.forEach(value.split(''), (ch) async {
     await tester.tap(find.descendant(of: pad.first, matching: find.text(ch)).first);
     await settle(tester, 2);
-  }
+  });
 }
 
 /// Picks a day in the app's date picker sheet: switches to [year] through the
@@ -130,14 +129,16 @@ Future<void> pickDate(WidgetTester tester, {int? year, int monthsAhead = 0, int?
   final confirmLabel = confirm ?? t.onboarding.dob_confirm;
   await pumpUntil(tester, find.text(confirmLabel).hitTestable());
   // The app runs in Arabic (RTL): "next month" is the left-pointing chevron.
-  for (var i = 0; i < monthsAhead; i++) {
-    await tapWhenReady(tester, find.byIcon(Icons.chevron_left));
-  }
+  await Future.forEach(
+    Iterable<int>.generate(monthsAhead),
+    (_) => tapWhenReady(tester, find.byIcon(Icons.chevron_left)),
+  );
   if (year != null) {
     // The header reads "<month> <year>"; tapping it opens the year grid.
     final header = find.byWidgetPredicate((w) => w is Text && RegExp(r' \d{4}$').hasMatch(w.data ?? ''));
     await tapWhenReady(tester, header);
     final y = find.text('$year');
+    // Kept as a for loop: the stop condition is re-read after each awaited drag; Future.forEach cannot exit early.
     for (var i = 0; i < 30 && y.hitTestable().evaluate().isEmpty; i++) {
       final grid = find.byType(GridView).hitTestable();
       // Older years sit above the current one in the grid.
@@ -223,10 +224,10 @@ Future<String> signUp(PatrolIntegrationTester $, {required String tag}) async {
 /// Scrolls the privacy notice to its end, then accepts it.
 Future<void> acceptDisclosure(WidgetTester tester) async {
   await pumpUntil(tester, find.text(t.privacy.pv_agree), timeout: const Duration(seconds: 60));
-  for (var i = 0; i < 8; i++) {
+  await Future.forEach(Iterable<int>.generate(8), (_) async {
     await tester.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -2000));
     await settle(tester, 2);
-  }
+  });
   await tapWhenReady(tester, find.text(t.privacy.pv_agree));
 }
 

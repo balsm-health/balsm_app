@@ -30,7 +30,7 @@ class NumPad extends StatelessWidget {
         // the ratio from the measured column width instead of guessing one.
         childAspectRatio: _keyRatio(context),
         children: [
-          for (var d = 1; d <= 9; d++) _Key(label: '$d', onTap: () => onKey('$d')),
+          ...Iterable.generate(9, (i) => i + 1).map((d) => _Key(label: '$d', onTap: () => onKey('$d'))),
           if (decimal) _Key(label: '.', onTap: onDot ?? () {}) else const SizedBox.shrink(),
           _Key(label: '0', onTap: () => onKey('0')),
           _Key(icon: LucideIcons.delete, del: true, onTap: onBack),

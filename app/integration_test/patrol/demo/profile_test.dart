@@ -18,8 +18,7 @@ void main() {
     await scrollToAndTap(tester, find.text('O+'));
 
     final allergy = find.byWidgetPredicate(
-      (w) =>
-          w is TextField && {for (final g in Gender.values) t.profile.pd_add_alg(g)}.contains(w.decoration?.hintText),
+      (w) => w is TextField && Gender.values.map(t.profile.pd_add_alg).toSet().contains(w.decoration?.hintText),
     );
     await scrollTo(tester, allergy);
     await tester.enterText(allergy.hitTestable().first, 'بنسلين');
@@ -51,19 +50,19 @@ void main() {
     await startSignedIn($, tag: 'rows');
     await openTab(tester, t.nav.tab_profile);
 
-    for (final row in [
+    await Future.forEach([
       t.profile.p_personal,
       t.profile.p_cond,
       t.profile.p_care,
       t.profile.p_emergency,
       t.profile.p_privacy,
-    ]) {
+    ], (row) async {
       await scrollToAndTap(tester, find.text(row));
       await settle(tester);
       expectNoOverflowErrors(tester);
       await goBack(tester);
       await pumpUntil(tester, find.text(t.nav.tab_profile).hitTestable());
-    }
+    });
 
     // Language opens a sheet; Arabic stays chosen.
     await scrollToAndTap(tester, find.text(t.profile.p_lang));

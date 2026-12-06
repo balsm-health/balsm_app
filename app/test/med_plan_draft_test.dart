@@ -16,7 +16,7 @@ void main() {
   MedPlanDraft draft(String freq, {String n = '2', String unit = 'hours'}) =>
       MedPlanDraft(name: 'Med').copyWith(freqType: freq, freqN: n, freqUnit: unit).synced();
 
-  List<String> today(Medication m) => [for (final at in dosesOn(m, now)) '${at.hour}:${at.minute}'];
+  List<String> today(Medication m) => dosesOn(m, now).map((at) => '${at.hour}:${at.minute}').toList();
 
   test("starts at midnight, so this morning's dose is still listed", () {
     final m = draft('once').toMedication(user, now: now);

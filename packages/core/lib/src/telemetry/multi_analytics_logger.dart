@@ -10,16 +10,14 @@ class MultiAnalyticsLogger implements AnalyticsLogger {
 
   @override
   void logEvent(String name, {Map<String, Object?>? props, bool key = false}) {
-    for (final p in providers) {
-      p.logEvent(name, props: props, key: key);
-    }
+    void send(AnalyticsLogger p) => p.logEvent(name, props: props, key: key);
+    providers.forEach(send);
   }
 
   @override
   void log(String message, {LogLevel level = LogLevel.info, Map<String, Object?>? props}) {
-    for (final p in providers) {
-      p.log(message, level: level, props: props);
-    }
+    void send(AnalyticsLogger p) => p.log(message, level: level, props: props);
+    providers.forEach(send);
   }
 
   @override
@@ -30,22 +28,19 @@ class MultiAnalyticsLogger implements AnalyticsLogger {
     Map<String, Object?>? context,
     bool fatal = false,
   }) {
-    for (final p in providers) {
-      p.logError(error, stackTrace: stackTrace, message: message, context: context, fatal: fatal);
-    }
+    void send(AnalyticsLogger p) =>
+        p.logError(error, stackTrace: stackTrace, message: message, context: context, fatal: fatal);
+    providers.forEach(send);
   }
 
   @override
   void setUser(String? id) {
-    for (final p in providers) {
-      p.setUser(id);
-    }
+    void send(AnalyticsLogger p) => p.setUser(id);
+    providers.forEach(send);
   }
 
   @override
   Future<void> flush() async {
-    for (final p in providers) {
-      await p.flush();
-    }
+    await Future.forEach(providers, (p) => p.flush());
   }
 }

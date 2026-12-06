@@ -117,7 +117,8 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
     final rtl = widget.rtl;
     final firstWeekday = DateTime(_y, _m + 1).weekday % 7; // Sun = 0
     final daysIn = DateTime(_y, _m + 2, 0).day;
-    final years = [for (var y = widget.lastDate.year; y >= widget.firstDate.year; y--) y];
+    final yearCount = widget.lastDate.year - widget.firstDate.year + 1;
+    final years = List.generate(yearCount < 0 ? 0 : yearCount, (i) => widget.lastDate.year - i);
 
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -262,9 +263,9 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                         mainAxisSpacing: 2,
                         crossAxisSpacing: 2,
                         children: [
-                          for (var i = 0; i < firstWeekday; i++) const SizedBox(),
-                          for (var d = 1; d <= daysIn; d++)
-                            Builder(
+                          ...List.generate(firstWeekday, (_) => const SizedBox()),
+                          ...List.generate(daysIn, (i) => i + 1).map(
+                            (d) => Builder(
                               builder: (_) {
                                 final date = DateTime(_y, _m + 1, d);
                                 final disabled = date.isBefore(widget.firstDate) || date.isAfter(widget.lastDate);
@@ -294,6 +295,7 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                                 );
                               },
                             ),
+                          ),
                         ],
                       ),
                     ],

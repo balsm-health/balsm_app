@@ -120,11 +120,9 @@ class ProfilePregnancyBabies implements PregnancyBabiesPort {
     return p == null || p.kind != ProfileKind.prenatal || p.isClosed ? null : p;
   }
 
-  static List<PregnancyBaby> _babies(List<HealthProfile> rows, PregnancyId pregnancy) => [
-        for (final p in rows)
-          if (p.pregnancyId == pregnancy)
-            if (pregnancyBabyOf(p) case final baby?) baby,
-      ]..sort((a, b) => a.sequence.compareTo(b.sequence));
+  static List<PregnancyBaby> _babies(List<HealthProfile> rows, PregnancyId pregnancy) =>
+      rows.where((p) => p.pregnancyId == pregnancy).map(pregnancyBabyOf).nonNulls.toList()
+        ..sort((a, b) => a.sequence.compareTo(b.sequence));
 }
 
 /// The pregnancy read model of a baby's [profile]; null for a profile that

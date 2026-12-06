@@ -70,7 +70,7 @@ void main() {
   });
 
   testWidgets('pop from the body closes either presentation', (tester) async {
-    for (final window in const [Size(390, 844), Size(834, 1194)]) {
+    await Future.forEach(const [Size(390, 844), Size(834, 1194)], (window) async {
       tester.view.physicalSize = window;
       tester.view.devicePixelRatio = 1.0;
       await tester.pumpWidget(
@@ -92,7 +92,7 @@ void main() {
       await tester.tap(find.text('close'));
       await tester.pumpAndSettle();
       expect(find.text('close'), findsNothing, reason: 'window $window');
-    }
+    });
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });

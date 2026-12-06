@@ -14,10 +14,7 @@ const kMedsCheckInStepId = 'meds';
 /// (retired catalog entries). Order of known ids is preserved.
 List<CheckInMetric> resolveTrackedMetrics(Iterable<String>? ids) {
   if (ids == null) return CheckInMetric.defaultFullCheckup;
-  final resolved = <CheckInMetric>[
-    for (final id in ids)
-      if (CheckInMetric.fromId(id) case final metric?) metric,
-  ];
+  final resolved = ids.map(CheckInMetric.fromId).nonNulls.toList();
   return resolved.isEmpty ? CheckInMetric.defaultFullCheckup : resolved;
 }
 
@@ -30,10 +27,7 @@ List<String> fullCheckInSteps({
   required List<CheckInMetric> tracked,
   required bool hasMeds,
 }) {
-  final ids = <String>[
-    for (final m in tracked)
-      if (m.wizardReady) m.id,
-  ];
+  final ids = tracked.where((m) => m.wizardReady).map((m) => m.id).toList();
   if (!hasMeds) return ids;
 
   final insertAt = ids.indexWhere((id) {

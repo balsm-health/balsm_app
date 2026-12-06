@@ -197,12 +197,13 @@ class _TimesSection extends ConsumerWidget {
       children: [
         _Label(m.reminderTimes),
         const SizedBox(height: 8),
-        for (final (i, time) in times.indexed)
-          _TimeRow(
-            time: time,
-            onEdit: () => unawaited(_editTime(context, ref, i, time)),
-            onRemove: times.length > 1 ? () => ref.read(medicationDraftProvider(form).notifier).removeTime(i) : null,
+        ...times.indexed.map(
+          (e) => _TimeRow(
+            time: e.$2,
+            onEdit: () => unawaited(_editTime(context, ref, e.$1, e.$2)),
+            onRemove: times.length > 1 ? () => ref.read(medicationDraftProvider(form).notifier).removeTime(e.$1) : null,
           ),
+        ),
         TextButton.icon(
           onPressed: () => unawaited(_addTime(context, ref)),
           icon: const Icon(Icons.add, size: 18),
@@ -241,8 +242,7 @@ class _DatesSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(medicationsStringsProvider);
-    final (:start, :end) =
-        ref.watch(medicationDraftProvider(form).select((d) => (start: d.startDate, end: d.endDate)));
+    final (:start, :end) = ref.watch(medicationDraftProvider(form).select((d) => (start: d.startDate, end: d.endDate)));
     return Column(
       children: [
         _DateRow(

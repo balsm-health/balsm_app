@@ -112,11 +112,13 @@ class WebSecureStorage extends FlutterSecureStoragePlatform {
   Future<Map<String, String>> readAll({required Map<String, String> options}) async {
     final names = await _idb.run<JSArray<JSAny?>>(_values, (s) => s.getAllKeys());
     final all = <String, String>{};
-    for (final name in names.toDart) {
+    Future<void> collect(JSAny? name) async {
       final key = (name! as JSString).toDart;
       final value = await read(key: key, options: options);
       if (value != null) all[key] = value;
     }
+
+    await Future.forEach(names.toDart, collect);
     return all;
   }
 

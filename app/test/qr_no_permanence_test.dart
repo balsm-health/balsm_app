@@ -12,16 +12,18 @@ void main() {
   String bundle(String name) => File('lib/balsm_app/i18n/$name').readAsStringSync();
 
   test('no permanence copy survives in either bundle', () {
-    for (final f in ['strings.i69n.jsonc', 'strings_ar.i69n.jsonc']) {
+    void check(String f) {
       final s = bundle(f);
       // Prefix, not exact key: a design sweep reintroduced this as
       // `eqr_permanent_note`, which an exact match waved through.
       expect(s, isNot(contains('"eqr_permanent')), reason: '$f still carries permanence copy');
       expect(s, isNot(contains('"eqr_ttl_permanent"')), reason: '$f still offers an unlimited TTL');
-      for (final claim in ['does not expire', "doesn't expire", 'لا تنتهي صلاحيته']) {
-        expect(s, isNot(contains(claim)), reason: '$f still claims the code never expires');
-      }
+      void expectNoClaim(String claim) =>
+          expect(s, isNot(contains(claim)), reason: '$f still claims the code never expires');
+      ['does not expire', "doesn't expire", 'لا تنتهي صلاحيته'].forEach(expectNoClaim);
     }
+
+    ['strings.i69n.jsonc', 'strings_ar.i69n.jsonc'].forEach(check);
   });
 
   test('the code is signed: name and handle sit together under it', () {

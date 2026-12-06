@@ -319,7 +319,8 @@ void main() {
       });
     });
 
-    for (final (name, size) in [('402x900', const Size(402, 900)), ('a short phone', const Size(360, 700))]) {
+    void register((String, Size) c) {
+      final (name, size) = c;
       testWidgets('welcome_bothProvidersAndAnError_fitWithoutOverflowOn $name', (tester) async {
         await onPlatform(TargetPlatform.iOS, () async {
           await pump(tester, size: size, google: _StubCredentials(const SocialCredentialsFailure()));
@@ -330,6 +331,8 @@ void main() {
         });
       });
     }
+
+    [('402x900', const Size(402, 900)), ('a short phone', const Size(360, 700))].forEach(register);
   });
 
   group('email screen', () {
@@ -594,7 +597,23 @@ void main() {
     // accounts) and 403 CountryDenied say "unavailable, use email"; 401 (the
     // token did not check out) says "failed, try again"; anything else shows
     // the adapter's localized message (429 → rate limited).
-    for (final (name, failure, shown) in [
+    void registerExchangeFailure((String, AppFailure, String) c) {
+      final (name, failure, shown) = c;
+      testWidgets(name, (tester) async {
+        stubGoogle(AppResult.failure(failure));
+
+        await onPlatform(TargetPlatform.android, () async {
+          await pump(tester, google: _StubCredentials(_googleTokens));
+          await tapAndSettle(tester, googleButton());
+
+          expect(find.text(shown), findsOneWidget);
+        });
+
+        expect(state.route, 'welcome');
+      });
+    }
+
+    [
       (
         'google_exchange404_showsUnavailable',
         const NotFoundFailure('x'),
@@ -611,20 +630,7 @@ void main() {
         const NetworkFailure('Too many requests. Please wait before trying again.'),
         'Too many requests. Please wait before trying again.'
       ),
-    ]) {
-      testWidgets(name, (tester) async {
-        stubGoogle(AppResult.failure(failure));
-
-        await onPlatform(TargetPlatform.android, () async {
-          await pump(tester, google: _StubCredentials(_googleTokens));
-          await tapAndSettle(tester, googleButton());
-
-          expect(find.text(shown), findsOneWidget);
-        });
-
-        expect(state.route, 'welcome');
-      });
-    }
+    ].forEach(registerExchangeFailure);
 
     testWidgets('a lockout surfaces the countdown instead of navigating', (tester) async {
       stubGoogle(

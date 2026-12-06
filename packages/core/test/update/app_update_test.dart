@@ -89,10 +89,12 @@ void main() {
       });
 
       test('an empty or malformed force forces nobody', () {
-        for (final force in ['[]', 'false', '"ios"', '1', '{"ios": true}', 'null']) {
+        void forcesNobody(String force) {
           final bad = '{"versions": {"2.0.0": {"force": $force}}}';
           expect(eval('1.0.0', m: bad).status, UpdateStatus.available, reason: 'force: $force');
         }
+
+        ['[]', 'false', '"ios"', '1', '{"ios": true}', 'null'].forEach(forcesNobody);
       });
     });
 
@@ -188,9 +190,9 @@ void main() {
       });
 
       test('anything but true or a list withdraws nothing', () {
-        for (final w in <Object>['ios', 1, false, <String>[]]) {
-          expect(eval('1.0.0', m: m(w)).status, UpdateStatus.required, reason: 'withdrawn: $w');
-        }
+        void withdrawsNothing(Object w) =>
+            expect(eval('1.0.0', m: m(w)).status, UpdateStatus.required, reason: 'withdrawn: $w');
+        <Object>['ios', 1, false, <String>[]].forEach(withdrawsNothing);
       });
     });
 
@@ -281,7 +283,8 @@ void main() {
     });
 
     test('fails open: a bad manifest never blocks the app', () {
-      for (final m in <String?>[
+      void failsOpen(String? m) => expect(eval('0.0.1', m: m).status, UpdateStatus.none, reason: 'manifest: $m');
+      <String?>[
         null,
         '',
         'not json',
@@ -290,9 +293,7 @@ void main() {
         '{"versions": {"x.y": {"force": true}}}',
         '{"versions": {"9.0.0": "nope"}}',
         '{"min": {"ios": "soon"}}',
-      ]) {
-        expect(eval('0.0.1', m: m).status, UpdateStatus.none, reason: 'manifest: $m');
-      }
+      ].forEach(failsOpen);
     });
 
     test('a build the manifest does not list is left alone', () {
@@ -338,9 +339,9 @@ void main() {
     });
 
     test('nonsense is no date at all', () {
-      for (final raw in <Object?>[null, 7, '', 'soon', '2026-13-45T99:99']) {
-        expect(parseReleaseDate(raw)?.date.year, anyOf(isNull, isNot(2026)), reason: '$raw');
-      }
+      void isNoDate(Object? raw) =>
+          expect(parseReleaseDate(raw)?.date.year, anyOf(isNull, isNot(2026)), reason: '$raw');
+      <Object?>[null, 7, '', 'soon', '2026-13-45T99:99'].forEach(isNoDate);
       expect(formatReleaseDate(const ReleaseNote(version: '1.0.0')), '');
     });
 
@@ -389,17 +390,19 @@ void main() {
     test('every brand reads its own manifest', () {
       expect(appVersionUrl(AppBrand.balsm), 'https://app.balsm.health/version/balsm.json');
       expect(appVersionUrl(AppBrand.balsm_pro), 'https://pro.balsm.health/version/balsm_pro.json');
-      expect({for (final b in AppBrand.values) appVersionUrl(b)}.length, AppBrand.values.length);
+      expect(AppBrand.values.map(appVersionUrl).toSet().length, AppBrand.values.length);
     });
 
     test('every brand is served from a host of its own', () {
       // Storage, sessions and service workers are isolated by host, not path.
-      expect({for (final b in AppBrand.values) b.webHost}.length, AppBrand.values.length);
-      for (final b in AppBrand.values) {
+      expect(AppBrand.values.map((b) => b.webHost).toSet().length, AppBrand.values.length);
+      void servedFromOwnHost(AppBrand b) {
         expect(b.webHost, endsWith('.balsm.health'), reason: b.name);
         expect(b.webHost, isNot(contains('/')), reason: b.name);
         expect(b.webOrigin, 'https://${b.webHost}');
       }
+
+      AppBrand.values.forEach(servedFromOwnHost);
     });
 
     test('the patient app host never moves', () {
