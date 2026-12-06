@@ -83,7 +83,9 @@ class DriftMemberGroupsDataSource extends MemberGroupsDataSource {
   Future<void> putBulk(Map<MemberGroupId, MemberGroup> values, {UserId? scope}) async {
     final user = _require(scope);
     await _db.transaction(() async {
-      await Future.forEach(values.entries, (e) => _write(e.key, e.value, user));
+      for (final e in values.entries) {
+        await _write(e.key, e.value, user);
+      }
     });
     _notifyChanged();
   }
@@ -131,7 +133,9 @@ class DriftMemberGroupsDataSource extends MemberGroupsDataSource {
 
   @override
   Future<void> deleteMany(Iterable<MemberGroupId> keys, {UserId? scope}) async {
-    await Future.forEach(keys, (k) => delete(k, scope: scope));
+    for (final k in keys) {
+      await delete(k, scope: scope);
+    }
   }
 
   /// Account wipe: removes the account's rows outright.

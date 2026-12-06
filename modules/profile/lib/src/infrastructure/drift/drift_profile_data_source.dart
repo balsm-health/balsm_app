@@ -82,10 +82,7 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
       'SELECT * FROM health_profile WHERE user_id = ? $_memberOrder',
       variables: [Variable.withString(user.value)],
     ).get();
-    // One row at a time, in row order.
-    final profiles = <HealthProfile>[];
-    await Future.forEach(rows, (row) async => profiles.add(await _hydrateProfile(row)));
-    return profiles;
+    return [for (final row in rows) await _hydrateProfile(row)];
   }
 
   /// Self first, then members in creation order — stable across edits.
@@ -93,9 +90,12 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
 
   @override
   Future<List<HealthProfile>> findMany(Iterable<HealthProfileId> keys, {UserId? scope}) async {
-    final found = <HealthProfile?>[];
-    await Future.forEach(keys, (key) async => found.add(await find(key, scope: scope)));
-    return found.nonNulls.toList();
+    final result = <HealthProfile>[];
+    for (final key in keys) {
+      final profile = await find(key, scope: scope);
+      if (profile != null) result.add(profile);
+    }
+    return result;
   }
 
   @override
@@ -174,7 +174,9 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
 
   @override
   Future<void> putBulk(Map<HealthProfileId, HealthProfile> values, {UserId? scope}) async {
-    await Future.forEach(values.entries, (entry) => put(entry.key, entry.value, scope: scope));
+    for (final entry in values.entries) {
+      await put(entry.key, entry.value, scope: scope);
+    }
   }
 
   /// Deletes the profile row; child rows cascade (`ON DELETE CASCADE`).
@@ -194,7 +196,9 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
 
   @override
   Future<void> deleteMany(Iterable<HealthProfileId> keys, {UserId? scope}) async {
-    await Future.forEach(keys, (key) => delete(key, scope: scope));
+    for (final key in keys) {
+      await delete(key, scope: scope);
+    }
   }
 
   @override
@@ -262,10 +266,7 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
       'SELECT * FROM health_profile WHERE user_id = ? $open$_memberOrder',
       variables: [Variable.withString(user.value)],
     ).get();
-    // One row at a time, in row order.
-    final profiles = <HealthProfile>[];
-    await Future.forEach(rows, (row) async => profiles.add(await _hydrateProfile(row)));
-    return profiles;
+    return [for (final row in rows) await _hydrateProfile(row)];
   }
 
   @override

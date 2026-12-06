@@ -49,8 +49,8 @@ final todayDosesProvider = FutureProvider<List<TodayDose>>((ref) async {
   final dayEnd = dayStart.add(const Duration(days: 1));
 
   final doses = <TodayDose>[];
-  // Sequential, in list order: one read per medication.
-  await Future.forEach(meds.where((med) => !med.isExpired()), (med) async {
+  for (final med in meds) {
+    if (med.isExpired()) continue;
     final events = await dao.getDoseEvents(med.id, from: dayStart, to: dayEnd);
     // Latest event per scheduledAt wins (corrections supersede originals).
     // Ordering by recordedAt and letting the later entry overwrite expresses
@@ -67,7 +67,7 @@ final todayDosesProvider = FutureProvider<List<TodayDose>>((ref) async {
         ),
       ),
     );
-  });
+  }
 
   doses.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
   return doses;
@@ -95,7 +95,7 @@ final weekAdherenceProvider = FutureProvider<WeekAdherence>((ref) async {
 
   var scheduled = 0;
   var taken = 0;
-  await Future.forEach(meds, (med) async {
+  for (final med in meds) {
     final events = await dao.getDoseEvents(med.id, from: rangeStart, to: rangeEnd);
     final latestBySlot = events.fold(<String, DoseEvent>{}, (latest, e) {
       final key = e.scheduledAt.toIso8601String();
@@ -111,7 +111,7 @@ final weekAdherenceProvider = FutureProvider<WeekAdherence>((ref) async {
         .toList();
     scheduled += slots.length;
     taken += slots.where((at) => latestBySlot[at.toIso8601String()]?.outcome == DoseOutcome.taken).length;
-  });
+  }
   return WeekAdherence(scheduled: scheduled, taken: taken);
 });
 

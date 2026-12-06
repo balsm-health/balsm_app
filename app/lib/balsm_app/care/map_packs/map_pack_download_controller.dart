@@ -72,7 +72,9 @@ class MapPackDownloadController extends StateNotifier<MapPackDownloadState> {
     state = MapPackDownloadState(items: state.items, offline: state.offline);
     try {
       final catalogue = await _api.packs(MapPacksQuery(lang: lang));
-      await Future.forEach(catalogue, (pack) => _store.upsertName(pack.id, lang, pack.name));
+      for (final pack in catalogue) {
+        await _store.upsertName(pack.id, lang, pack.name);
+      }
       _catalogueById = Map.fromEntries(catalogue.map((p) => MapEntry(p.id, p)));
       _lastDownloaded = await _store.all();
       state = MapPackDownloadState(
@@ -88,10 +90,10 @@ class MapPackDownloadController extends StateNotifier<MapPackDownloadState> {
     } on Object catch (_) {
       final downloaded = await _store.all();
       final names = <String, String>{};
-      await Future.forEach(downloaded, (row) async {
+      for (final row in downloaded) {
         final cached = await _store.nameFor(row.governorateId, lang);
         if (cached != null) names[row.governorateId] = cached;
-      });
+      }
       _lastDownloaded = downloaded;
       _cachedNames = names;
       state = MapPackDownloadState(

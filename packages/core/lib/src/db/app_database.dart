@@ -169,13 +169,14 @@ class AppDatabase extends _$AppDatabase {
   /// and again after [ensureSelfHealthProfile] creates a profile row
   /// mid-session.
   Future<void> runProfileAnchorBackfill() async {
-    Future<void> anchor(String table) => customStatement('''
+    for (final table in _profileAnchoredTables) {
+      await customStatement('''
         UPDATE $table SET health_profile_id =
           (SELECT hp.id FROM health_profile hp
             WHERE hp.user_id = $table.user_id AND hp.is_self = 1
             ORDER BY hp.rowid LIMIT 1)
         WHERE health_profile_id IS NULL''');
-    await Future.forEach(_profileAnchoredTables, anchor);
+    }
   }
 
   /// Tables that carry both the actor (`user_id`) and the subject

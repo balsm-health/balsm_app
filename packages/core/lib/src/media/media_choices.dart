@@ -18,19 +18,11 @@ class MediaChoices extends Notifier<Map<String, String>> {
   /// Reads the remembered choices for [axisIds] not yet known.
   Future<void> load(Iterable<String> axisIds) async {
     final kv = ref.read(globalKVDataSourceProvider);
-    // Once the provider is gone, the remaining ids are not read.
-    var disposed = false;
-    Future<void> loadOne(String id) async {
-      if (disposed) return;
+    for (final id in axisIds.where((id) => !state.containsKey(id)).toSet()) {
       final value = await kv.get<String>(storageKey(id));
-      if (!ref.mounted) {
-        disposed = true;
-        return;
-      }
+      if (!ref.mounted) return;
       if (value != null && !state.containsKey(id)) state = {...state, id: value};
     }
-
-    await Future.forEach(axisIds.where((id) => !state.containsKey(id)).toSet(), loadOne);
   }
 
   /// Picks [value] on [axisId] and remembers it.

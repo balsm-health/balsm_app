@@ -101,8 +101,9 @@ class DevConfigStore extends ChangeNotifier {
       }
     }
 
-    void readFlag(DevFlag f) => _flags[f.id] = prefs.getBool('$_kFlagPrefix${f.id}') ?? false;
-    kDevFlags.forEach(readFlag);
+    for (final f in kDevFlags) {
+      _flags[f.id] = prefs.getBool('$_kFlagPrefix${f.id}') ?? false;
+    }
 
     _encKey = await _secure.read(key: _kEncKey) ?? '';
     if (_encKey.isEmpty) {

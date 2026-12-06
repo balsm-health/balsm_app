@@ -74,17 +74,17 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
       variables: [Variable<String>(p.value)],
     ).get();
     final histories = await _history.historiesOf(p);
-    // One row at a time, in row order.
-    final checkIns = <CheckIn>[];
-    await Future.forEach(rows, (r) async => checkIns.add(await _hydrate(r.data, histories[r.data['id']])));
-    return checkIns;
+    return [for (final r in rows) await _hydrate(r.data, histories[r.data['id']])];
   }
 
   @override
   Future<List<CheckIn>> findMany(Iterable<CheckInId> keys, {HealthProfileId? scope}) async {
-    final found = <CheckIn?>[];
-    await Future.forEach(keys, (k) async => found.add(await find(k, scope: scope)));
-    return found.nonNulls.toList();
+    final result = <CheckIn>[];
+    for (final k in keys) {
+      final c = await find(k, scope: scope);
+      if (c != null) result.add(c);
+    }
+    return result;
   }
 
   @override
@@ -155,7 +155,7 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
         variables: [Variable<String>(key.value)],
         updateKind: UpdateKind.delete,
       );
-      await Future.forEach(value.symptoms, (s) async {
+      for (final s in value.symptoms) {
         final detail = value.symptomDetails[s];
         await _db.customInsert(
           'INSERT INTO check_in_symptom (check_in_id, symptom_id, urine_color, urine_ml, blood) VALUES (?, ?, ?, ?, ?)',
@@ -169,18 +169,17 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
             Variable<int>(detail?.blood ?? false ? 1 : 0),
           ],
         );
-      });
-      await Future.forEach(
-        value.painSites,
-        (site) => _db.customInsert(
+      }
+      for (final site in value.painSites) {
+        await _db.customInsert(
           'INSERT INTO check_in_pain_region (check_in_id, region_id, tissue_id) VALUES (?, ?, ?)',
           variables: [
             Variable<String>(key.value),
             Variable<String>(site.region.id),
             Variable<String>(site.tissue.id),
           ],
-        ),
-      );
+        );
+      }
       await _history.append(key.value, p, value.history);
     });
     _notifyChanged();
@@ -189,7 +188,9 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
   @override
   Future<void> putBulk(Map<CheckInId, CheckIn> values, {HealthProfileId? scope}) async {
     final p = _require(scope);
-    await Future.forEach(values.entries, (e) => put(e.key, e.value, scope: p));
+    for (final e in values.entries) {
+      await put(e.key, e.value, scope: p);
+    }
   }
 
   @override
@@ -205,7 +206,9 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
 
   @override
   Future<void> deleteMany(Iterable<CheckInId> keys, {HealthProfileId? scope}) async {
-    await Future.forEach(keys, (k) => delete(k, scope: scope));
+    for (final k in keys) {
+      await delete(k, scope: scope);
+    }
   }
 
   @override

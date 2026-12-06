@@ -154,7 +154,7 @@ class WebEncryptedFileStore implements UserFileStore {
       throw StateError('target owner already has files');
     }
     if (fromKey != null && toKey == null) await _keychain.writeToken(_keyId(to), fromKey);
-    Future<void> move(String key) async {
+    for (final key in records) {
       final raw = await _raw(key);
       if (raw != null) {
         final moved = '$to/${key.split('/').last}';
@@ -162,8 +162,6 @@ class WebEncryptedFileStore implements UserFileStore {
       }
       await _idb.run<JSAny?>(_files, (s) => s.delete(key.toJS), write: true);
     }
-
-    await Future.forEach(records, move);
     if (fromKey != null) await _keychain.deleteToken(_keyId(from));
   }
 
@@ -179,7 +177,7 @@ class WebEncryptedFileStore implements UserFileStore {
     }
     final src = UserId.value(from);
     final dst = UserId.value(to);
-    Future<void> carryOver(String key) async {
+    for (final key in await _recordKeys(from)) {
       final name = key.split('/').last;
       Uint8List? bytes;
       try {
@@ -190,8 +188,6 @@ class WebEncryptedFileStore implements UserFileStore {
       if (bytes != null && name.endsWith('.enc')) await save(name.substring(0, name.length - 4), bytes, scope: dst);
       await _idb.run<JSAny?>(_files, (s) => s.delete(key.toJS), write: true);
     }
-
-    await Future.forEach(await _recordKeys(from), carryOver);
     await _keychain.deleteToken(_keyId(from));
   }
 

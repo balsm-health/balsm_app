@@ -48,16 +48,10 @@ class StartPregnancyUseCase {
     if (withVisit.isFailure) return withVisit;
     final p = withVisit.value;
     await _pregnancies.put(p.id, p, scope: motherId);
-    // One baby at a time, in sequence order; the first failure stops the rest.
-    final failure = await Iterable<int>.generate(babyCount, (i) => i + 1).fold(
-      Future<AppFailure?>.value(),
-      (previous, i) async {
-        if (await previous case final earlier?) return earlier;
-        final added = await _babies.addBaby(p.id, sequence: i, now: now);
-        return added.isFailure ? added.error : null;
-      },
-    );
-    if (failure != null) return AppResult.failure(failure);
+    for (var i = 1; i <= babyCount; i++) {
+      final added = await _babies.addBaby(p.id, sequence: i, now: now);
+      if (added.isFailure) return AppResult.failure(added.error);
+    }
     return AppResult.success(p);
   }
 }

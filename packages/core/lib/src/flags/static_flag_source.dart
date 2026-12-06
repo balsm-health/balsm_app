@@ -26,18 +26,16 @@ class StaticFlagSource implements FeatureFlagSource {
   /// separates as well, for shells and CI files where a comma is awkward.
   static Map<String, bool> parse(String raw) {
     final out = <String, bool>{};
-    void read(String part) {
+    for (final part in raw.split(RegExp('[,;]'))) {
       final pair = part.trim();
-      if (pair.isEmpty) return;
+      if (pair.isEmpty) continue;
       final eq = pair.indexOf('=');
       final key = (eq < 0 ? pair : pair.substring(0, eq)).trim();
       final value = eq < 0 ? 'true' : pair.substring(eq + 1).trim().toLowerCase();
-      if (key.isEmpty) return;
+      if (key.isEmpty) continue;
       if (const {'true', '1', 'on'}.contains(value)) out[key] = true;
       if (const {'false', '0', 'off'}.contains(value)) out[key] = false;
     }
-
-    raw.split(RegExp('[,;]')).forEach(read);
     return out;
   }
 }

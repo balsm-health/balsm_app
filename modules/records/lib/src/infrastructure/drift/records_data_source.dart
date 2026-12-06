@@ -176,7 +176,9 @@ class DriftRecordsDataSource extends ProfileDataSource<RecordDocumentId, RecordD
   Future<void> putBulk(Map<RecordDocumentId, RecordDocument> values, {HealthProfileId? scope}) async {
     final profile = _require(scope);
     await _db.transaction(() async {
-      await Future.forEach(values.entries, (entry) => put(entry.key, entry.value, scope: profile));
+      for (final entry in values.entries) {
+        await put(entry.key, entry.value, scope: profile);
+      }
     });
     _notifyChanged();
   }

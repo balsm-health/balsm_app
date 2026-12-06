@@ -265,15 +265,15 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
       draft.toCheckIn(id: CheckInId.uuid(), profile: profileId, steps: steps, now: now, photoRecordId: photoRecordId),
     );
 
-    await Future.forEach(meds, (med) async {
+    for (final med in meds) {
       final outcome = draft.medMarks[med.id.value];
-      if (outcome == null) return;
+      if (outcome == null) continue;
       await recordDose.call(
         medicationId: med.id,
         scheduledAt: now,
         outcome: outcome,
       );
-    });
+    }
 
     if (!mounted) return;
     ref.invalidate(medicationListProvider);

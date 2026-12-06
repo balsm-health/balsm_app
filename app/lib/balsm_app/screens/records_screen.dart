@@ -99,7 +99,9 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
     // Riverpod 3 throws on a disposed ConsumerState's ref.
     if (!confirmed || !mounted) return;
     final deleteRecord = ref.read(deleteRecordDocumentUseCaseProvider);
-    await Future.forEach(doomed, (r) => deleteRecord.call(r, scope: userId));
+    for (final r in doomed) {
+      await deleteRecord.call(r, scope: userId);
+    }
     if (!mounted) return;
     ref.invalidate(recordListProvider);
     _exitSelection();

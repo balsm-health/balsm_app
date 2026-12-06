@@ -187,7 +187,9 @@ class DriftCareProvidersDataSource extends CareProvidersDataSource {
 
   @override
   Future<void> putBulk(Map<CareProviderId, CareProvider> values, {HealthProfileId? scope}) async {
-    await Future.forEach(values.entries, (e) => put(e.key, e.value, scope: scope));
+    for (final e in values.entries) {
+      await put(e.key, e.value, scope: scope);
+    }
   }
 
   @override
@@ -213,7 +215,9 @@ class DriftCareProvidersDataSource extends CareProvidersDataSource {
 
   @override
   Future<void> deleteMany(Iterable<CareProviderId> keys, {HealthProfileId? scope}) async {
-    await Future.forEach(keys, (k) => delete(k, scope: scope));
+    for (final k in keys) {
+      await delete(k, scope: scope);
+    }
   }
 
   @override

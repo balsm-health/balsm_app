@@ -43,12 +43,10 @@ class SnapshotService implements SnapshotPort {
   @override
   Future<Map<String, dynamic>> export() async {
     final tables = <String, List<Map<String, dynamic>>>{};
-    Future<void> readTable(String t) async {
+    for (final t in _tables) {
       final rows = await _db.customSelect('SELECT * FROM $t').get();
       tables[t] = rows.map((r) => Map<String, dynamic>.from(r.data)).toList();
     }
-
-    await Future.forEach(_tables, readTable);
     return {
       'schemaVersion': schemaVersion,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
@@ -61,20 +59,16 @@ class SnapshotService implements SnapshotPort {
   Future<void> import(Map<String, dynamic> snapshot) async {
     final tables = (snapshot['tables'] as Map?)?.cast<String, dynamic>() ?? {};
     await _db.transaction(() async {
-      Future<void> merge(String t) async {
+      for (final t in _tables) {
         final rows = (tables[t] as List?)?.cast<Map<String, dynamic>>() ?? const [];
-        Future<void> mergeRow(Map<String, dynamic> row) async {
+        for (final row in rows) {
           if (t == 'health_profile') {
             await _lwwUpsert(t, row);
           } else {
             await _insertIgnore(t, row);
           }
         }
-
-        await Future.forEach(rows, mergeRow);
       }
-
-      await Future.forEach(_tables, merge);
     });
   }
 
