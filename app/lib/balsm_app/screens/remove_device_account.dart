@@ -73,20 +73,16 @@ Future<bool> guardRemovalWithBackup(
   final s = AppScope.of(context);
   final lookup = _backupOnRecord(ref);
   // Looking can take a few seconds (keychain and cloud): say so.
+  // Pushed now (showDialog pushes synchronously), popped below once the
+  // lookup is done; it cannot be dismissed in between.
   final checking = showDialog<void>(
     context: context,
     barrierDismissible: false,
     routeSettings: const RouteSettings(name: 'auth/remove_device_checking_backup'),
-    builder: (ctx) {
-      unawaited(
-        lookup.whenComplete(() {
-          if (ctx.mounted) Navigator.of(ctx).pop();
-        }),
-      );
-      return const PopScope(canPop: false, child: Center(child: CircularProgressIndicator()));
-    },
+    builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
   );
   final backup = await lookup;
+  if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
   await checking;
   if (backup == null) return true;
   if (!context.mounted) return false;

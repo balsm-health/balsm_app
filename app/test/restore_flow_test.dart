@@ -839,6 +839,38 @@ void main() {
       expect(state.route, AppRoutes.phone);
     });
 
+    testWidgets('a different account: Back on the choice discards nothing and asks again', (tester) async {
+      await RestoredAccountRecord(keychain, state.backup).write(_server);
+      useScreen(tester, TargetPlatform.android);
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          overrides: overrides(current: const UserId.value('srv-2')),
+          child: AppScope(
+            state: state,
+            child: MaterialApp(
+              home: Consumer(
+                builder: (context, ref, _) => TextButton(
+                  onPressed: () => settleRestoredAccount(context, ref, state),
+                  child: const Text('settle'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('settle'));
+      await frames(tester);
+      expect(find.text(r().other_title), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await frames(tester);
+
+      expect(find.text(r().other_title), findsOneWidget);
+      expect(data.calls, isEmpty);
+      expect(state.backup.restoredAccountPending, isTrue);
+    });
+
     testWidgets('a different account: keep moves the data into it', (tester) async {
       await RestoredAccountRecord(keychain, state.backup).write(_server);
 
@@ -1029,19 +1061,26 @@ void main() {
   });
 
   group('Unlock "Start over" with a backup', () {
+    late OfflineAccountService offlineService;
+    late String lockedId;
+    late _Files files;
+    late _Remover remover;
+
     setUpAll(() => registerFallbackValue(const DisclosureId.value('consolidated')));
 
-    testWidgets('restoring replaces the locked account: new device-only account, new password, restored data',
-        (tester) async {
+    /// The Unlock screen of a device-only account whose password is lost,
+    /// up to the restore flow opened from the backup guard.
+    Future<void> openFromUnlock(WidgetTester tester) async {
       useScreen(tester, TargetPlatform.android);
       FlavorConfig.init(
         brand: AppBrand.balsm,
         flavor: Flavor.dev,
         servers: const [ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5050')],
       );
-      final offlineService = OfflineAccountService(storage: keychain, hasher: _PlainHasher(), eventBus: EventBus());
-      final lockedId = await offlineService.create(email: 'old@example.test', password: 'forgotten-pass');
-      final files = _Files();
+      offlineService = OfflineAccountService(storage: keychain, hasher: _PlainHasher(), eventBus: EventBus());
+      lockedId = await offlineService.create(email: 'old@example.test', password: 'forgotten-pass');
+      keychain.data['balsm.refresh_token'] = 'stale-refresh';
+      files = _Files();
       when(() => files.deleteOwnerFiles(owner: any(named: 'owner'))).thenAnswer((_) async {});
       final dao = _Dao();
       when(() => dao.watchAcceptance(any(), any())).thenAnswer(
@@ -1056,7 +1095,7 @@ void main() {
           ),
         ),
       );
-      final remover = _Remover();
+      remover = _Remover();
       engine
         ..candidates = [_candidate('b1')]
         ..accounts = const [_deviceOnly];
@@ -1091,10 +1130,27 @@ void main() {
       await frames(tester);
       await tester.tap(find.text(r().entry_restore));
       await frames(tester);
+    }
+
+    /// The locked account is still there and still opens with its password.
+    Future<void> expectLockedIntact() async {
+      expect(state.route, AppRoutes.unlock);
+      expect(state.accountMode, AccountMode.deviceOnly);
+      expect(await offlineService.mode(), AccountMode.deviceOnly);
+      expect(keychain.data[OfflineAccountService.kUserId], lockedId);
+      expect(await offlineService.unlock('forgotten-pass'), isA<Unlocked>());
+      verifyNever(() => files.deleteOwnerFiles(owner: any(named: 'owner')));
+      verifyNever(remover.remove);
+    }
+
+    testWidgets('restoring replaces the locked account: new device-only account, new password, restored data',
+        (tester) async {
+      await openFromUnlock(tester);
       await tester.tap(find.text(r().replace_confirm));
       await frames(tester);
 
       expect(find.text(r().lock_title), findsOneWidget);
+      expect(keychain.data, isNot(contains('balsm.refresh_token')));
       final fields = find.byType(TextField);
       await tester.enterText(fields.at(1), 'a-new-password');
       await tester.enterText(fields.at(2), 'a-new-password');
@@ -1111,6 +1167,42 @@ void main() {
       expect(state.accountMode, AccountMode.deviceOnly);
       expect(await offlineService.unlock('a-new-password'), isA<Unlocked>());
       expect(await offlineService.unlock('forgotten-pass'), isA<WrongPassword>());
+    });
+
+    testWidgets('the restored account is recorded before the locked one is dropped', (tester) async {
+      await openFromUnlock(tester);
+      await tester.tap(find.text(r().replace_confirm));
+      await frames(tester);
+
+      // The patient leaves at the password step (or the app is killed).
+      expect(state.backup.restoredAccountPending, isTrue);
+      expect((await RestoredAccountRecord(keychain, state.backup).read())?.id, 'dev-1');
+    });
+
+    testWidgets('a cancelled restore leaves the locked account as it was', (tester) async {
+      await openFromUnlock(tester);
+      await tester.tap(find.text(state.strings.common.cancel));
+      await frames(tester);
+      await frames(tester);
+
+      expect(engine.restored, isEmpty);
+      await expectLockedIntact();
+    });
+
+    testWidgets('a failed restore leaves the locked account as it was', (tester) async {
+      engine.restoreError = const BackupUnavailableException('network');
+      await openFromUnlock(tester);
+      await tester.tap(find.text(r().replace_confirm));
+      await frames(tester);
+      expect(find.text(r().failed), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await frames(tester);
+      await frames(tester);
+
+      expect(engine.restored, ['b1']);
+      expect(find.byType(RestoreFlow), findsNothing);
+      await expectLockedIntact();
     });
   });
 

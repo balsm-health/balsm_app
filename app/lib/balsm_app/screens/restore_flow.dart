@@ -11,7 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../auth/device_account_remover.dart' show kDeviceAccountFlowKeys;
+import '../auth/device_account_remover.dart' show kDeviceAccountFlowKeys, kDeviceAccountSessionTokens;
 import '../auth/go_online_controller.dart' show GoOnlineController;
 import '../backup/app_backup_prefs.dart';
 import '../prefs.dart';
@@ -147,26 +147,35 @@ Future<bool> settleRestoredAccount(BuildContext context, WidgetRef ref, PatientA
   }
   if (!context.mounted) return false;
   final r = s.strings.restore;
-  final keep = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    routeSettings: const RouteSettings(name: 'backup/restored_other_account'),
-    builder: (ctx) => AlertDialog(
-      title: Text(r.other_title),
-      content: Text(r.other_body(restored.email ?? restored.displayName)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-          child: Text(r.discard),
+  // Only an explicit choice counts: Back (or anything else that closes the
+  // dialog without one) never discards the restored data, it asks again.
+  bool? keep;
+  while (keep == null) {
+    if (!context.mounted) return false;
+    keep = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      routeSettings: const RouteSettings(name: 'backup/restored_other_account'),
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text(r.other_title),
+          content: Text(r.other_body(restored.email ?? restored.displayName)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              child: Text(r.discard),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(r.other_keep)),
+          ],
         ),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(r.other_keep)),
-      ],
-    ),
-  );
+      ),
+    );
+  }
   final data = ref.read(restoredDataProvider);
   try {
-    await (keep == true ? data.keep(from: restored.id, to: current, intoExisting: true) : data.discard(restored.id));
+    await (keep ? data.keep(from: restored.id, to: current, intoExisting: true) : data.discard(restored.id));
     await record.clear();
     return true;
   } on Object {
@@ -478,6 +487,10 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     _log('restore_completed', {'target': _target.name, 'key_source': _keySource});
     if (replaceLockedAccount) {
       try {
+        // Recorded first: a kill between the two still leaves the restored
+        // account to finish setting up (Welcome's "Finish restore").
+        final first = accounts?.firstOrNull;
+        if (first != null) await _record.write(first);
         await _dropLockedAccount(accounts ?? const []);
       } on Object {
         // The restored data is in place; dropping the locked account's keys
@@ -564,7 +577,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     if (hasLocked && !restored.any((a) => a.id == locked)) {
       await container.read(userFileStoreProvider).deleteOwnerFiles(owner: locked);
     }
-    await Future.forEach(kDeviceAccountFlowKeys, keychain.deleteToken);
+    await Future.forEach([...kDeviceAccountFlowKeys, ...kDeviceAccountSessionTokens], keychain.deleteToken);
     await container.read(offlineAccountServiceProvider).wipe();
     _lockedDropped = true;
     if (hasLocked) container.read(eventBusProvider).publish(UserSignedOut(userId: UserId.value(locked)));
