@@ -14,7 +14,12 @@ import '../auth/set_password_controller.dart';
 /// null when the sheet closes first.
 Future<bool?> showSetPasswordSheet(BuildContext context) {
   final s = AppScope.of(context);
-  return showAppSheet<bool>(context, textDirection: s.dir, builder: (_) => SetPasswordSheet(s: s));
+  return showAppSheet<bool>(
+    context,
+    name: 'profile/set_password',
+    textDirection: s.dir,
+    builder: (_) => SetPasswordSheet(s: s),
+  );
 }
 
 /// Sets a password on an account whose email identity has none (a Google /
