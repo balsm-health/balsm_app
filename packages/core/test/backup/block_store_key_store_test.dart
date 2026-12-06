@@ -47,40 +47,44 @@ void main() {
     expect(await store.isAvailable(), isFalse);
   });
 
-  test('put sends key, bytes and backupId', () async {
+  test("put stores the bytes under the backup's own entry", () async {
     await store.put(VaultedKey('backup-1', Uint8List.fromList([1, 2, 3])));
 
     expect(calls.single.method, 'store');
     expect(calls.single.arguments, {
-      'key': 'balsm.backup.bmk',
+      'key': 'balsm.backup.bmk.backup-1',
       'bytes': Uint8List.fromList([1, 2, 3]),
-      'backupId': 'backup-1',
     });
   });
 
-  test('get maps the reply to a VaultedKey', () async {
-    reply = (_) => {
-          'bytes': Uint8List.fromList([9, 8]),
-          'backupId': 'backup-2',
-        };
+  test("get reads the named backup's entry", () async {
+    reply = (_) => Uint8List.fromList([9, 8]);
 
-    final key = await store.get();
+    final key = await store.get('backup-2');
 
+    expect(calls.single.method, 'retrieve');
+    expect(calls.single.arguments, {'key': 'balsm.backup.bmk.backup-2'});
     expect(key!.backupId, 'backup-2');
     expect(key.master, Uint8List.fromList([9, 8]));
   });
 
   test('get returns null on a null reply', () async {
-    expect(await store.get(), isNull);
+    expect(await store.get('backup-1'), isNull);
   });
 
-  test('delete invokes delete', () async {
-    await store.delete();
+  test("delete removes only the named backup's entry", () async {
+    await store.delete('backup-3');
     expect(calls.single.method, 'delete');
+    expect(calls.single.arguments, {'key': 'balsm.backup.bmk.backup-3'});
+  });
+
+  test('a malformed backup id never reaches the platform', () async {
+    expect(() => store.get('../x'), throwsArgumentError);
+    expect(calls, isEmpty);
   });
 
   test('platform errors propagate', () async {
     reply = (_) => throw PlatformException(code: 'blockstore', message: 'boom');
-    await expectLater(store.get(), throwsA(isA<PlatformException>()));
+    await expectLater(store.get('backup-1'), throwsA(isA<PlatformException>()));
   });
 }

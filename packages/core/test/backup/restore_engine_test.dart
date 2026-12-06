@@ -7,6 +7,7 @@ import 'package:core/src/db/db_key.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes/in_memory_backup_store.dart';
+import 'fakes/synced_key_store.dart';
 
 class _MemKeychain extends SecureStorageWrapper {
   final Map<String, String> data = {};
@@ -301,6 +302,21 @@ void main() {
       await keyVault.write(VaultedKey('another-backup', BackupKeys.generate().master));
 
       expect(await restoreEngine().resolveKey(await candidate()), isA<PasswordNeeded>());
+    });
+
+    test("the synced entry of the candidate's backup resolves; another backup's entry is never used", () async {
+      final synced = SyncedKeyStore();
+      await backupEngine().setPassword('correct horse');
+      await backupEngine().run(passwordRequired: true);
+      // Another phone on the same account wrote its own entry.
+      await synced.put(VaultedKey('another-backup', BackupKeys.generate().master));
+      final freshPhone = BackupKeyVault(local: _MemKeychain(), cloud: synced);
+
+      expect(await restoreEngine(kv: freshPhone).resolveKey(await candidate()), isA<PasswordNeeded>());
+
+      await synced.put(await sourceKey());
+      final r = await restoreEngine(kv: freshPhone).resolveKey(await candidate());
+      expect((r as KeyResolved).keys.master, (await sourceKey()).master);
     });
 
     test('an unreadable keychain counts as no keychain copy', () async {

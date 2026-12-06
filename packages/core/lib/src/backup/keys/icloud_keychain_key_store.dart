@@ -4,8 +4,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'backup_key_vault.dart';
 
-/// iCloud Keychain copy of the master key. Uses its own synchronizable
-/// keychain store; `SecureStorageWrapper`'s store is deliberately untouched.
+/// iCloud Keychain copies of master keys, one synchronizable item per
+/// backupId (`balsm.backup.sync.bmk.<backupId>`), so phones on the same
+/// Apple ID never overwrite or delete each other's key. Uses its own
+/// synchronizable keychain store; `SecureStorageWrapper`'s store is
+/// deliberately untouched.
 class ICloudKeychainKeyStore implements CloudKeyStore {
   ICloudKeychainKeyStore({FlutterSecureStorage? storage})
       : _storage = storage ??
@@ -13,8 +16,8 @@ class ICloudKeychainKeyStore implements CloudKeyStore {
               iOptions: IOSOptions(synchronizable: true, accessibility: KeychainAccessibility.first_unlock),
             );
 
-  static const _bmkKey = 'balsm.backup.sync.bmk';
-  static const _idKey = 'balsm.backup.sync.id';
+  static const _prefix = 'balsm.backup.sync.bmk.';
+  static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
 
   final FlutterSecureStorage _storage;
 
@@ -24,22 +27,19 @@ class ICloudKeychainKeyStore implements CloudKeyStore {
   Future<bool> isAvailable() async => true;
 
   @override
-  Future<void> put(VaultedKey key) async {
-    await _storage.write(key: _bmkKey, value: base64Encode(key.master));
-    await _storage.write(key: _idKey, value: key.backupId);
+  Future<void> put(VaultedKey key) => _storage.write(key: _item(key.backupId), value: base64Encode(key.master));
+
+  @override
+  Future<VaultedKey?> get(String backupId) async {
+    final encoded = await _storage.read(key: _item(backupId));
+    return encoded == null ? null : VaultedKey(backupId, base64Decode(encoded));
   }
 
   @override
-  Future<VaultedKey?> get() async {
-    final encoded = await _storage.read(key: _bmkKey);
-    final id = await _storage.read(key: _idKey);
-    if (encoded == null || id == null) return null;
-    return VaultedKey(id, base64Decode(encoded));
-  }
+  Future<void> delete(String backupId) => _storage.delete(key: _item(backupId));
 
-  @override
-  Future<void> delete() async {
-    await _storage.delete(key: _bmkKey);
-    await _storage.delete(key: _idKey);
+  static String _item(String backupId) {
+    if (!_validId.hasMatch(backupId)) throw ArgumentError('invalid backup id');
+    return '$_prefix$backupId';
   }
 }

@@ -7,6 +7,7 @@ import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes/in_memory_backup_store.dart';
+import 'fakes/synced_key_store.dart';
 
 class _MemKeychain extends SecureStorageWrapper {
   final Map<String, String> data = {};
@@ -474,6 +475,67 @@ void main() {
     expect(await mine.run(passwordRequired: false), isA<BackupCompleted>());
     expect(store.objects.containsKey(BackupPaths.manifest(oldId)), isTrue);
     expect(store.objects.containsKey(BackupPaths.manifest(newId)), isTrue);
+  });
+
+  group('two phones on one synced keychain', () {
+    late SyncedKeyStore synced;
+    late _MemKeychain localA;
+    late _MemKeychain localB;
+    late BackupKeyVault vaultA;
+    late BackupKeyVault vaultB;
+
+    setUp(() {
+      synced = SyncedKeyStore();
+      localA = _MemKeychain();
+      localB = _MemKeychain();
+      vaultA = BackupKeyVault(local: localA, cloud: synced);
+      vaultB = BackupKeyVault(local: localB, cloud: synced);
+    });
+
+    BackupEngine phone(String install, _MemKeychain l, BackupKeyVault kv) =>
+        engine(installId: install, localStore: l, kv: kv);
+
+    test("a second phone starts its own backup and key; the first phone's key stays", () async {
+      await phone('install-a', localA, vaultA).run(passwordRequired: false);
+      await phone('install-b', localB, vaultB).run(passwordRequired: false);
+      final a = (await vaultA.read())!;
+      final b = (await vaultB.read())!;
+
+      expect(b.backupId, isNot(a.backupId));
+      expect(synced.entries.keys, unorderedEquals([a.backupId, b.backupId]));
+      expect(synced.entries[a.backupId]!.master, a.master);
+    });
+
+    test("startSeparateBackup writes a new entry and never touches the other phone's", () async {
+      await phone('install-a', localA, vaultA).run(passwordRequired: false);
+      final a = (await vaultA.read())!;
+      // Phone B restored A's backup (same key), then backs up on its own.
+      await vaultB.write(a);
+      final b = phone('install-b', localB, vaultB);
+      expect(await b.run(passwordRequired: false), isA<BackupOwnedElsewhere>());
+
+      await b.startSeparateBackup();
+
+      final mine = (await vaultB.read())!;
+      expect(mine.backupId, isNot(a.backupId));
+      expect(synced.entries[a.backupId]!.master, a.master);
+      expect(synced.entries[mine.backupId]!.master, mine.master);
+    });
+
+    test("deleteAll on one phone leaves the other phone's key", () async {
+      await phone('install-a', localA, vaultA).run(passwordRequired: false);
+      await phone('install-b', localB, vaultB).run(passwordRequired: false);
+      final a = (await vaultA.read())!;
+      final b = (await vaultB.read())!;
+
+      await phone('install-b', localB, vaultB).deleteAll();
+
+      expect(synced.entries.keys, [a.backupId]);
+      expect(await vaultB.read(), isNull);
+      expect((await vaultA.read())!.backupId, a.backupId);
+      expect(store.objects.keys.any((k) => k.startsWith(BackupPaths.root(b.backupId))), isFalse);
+      expect(store.objects.containsKey(BackupPaths.manifest(a.backupId)), isTrue);
+    });
   });
 
   group('cross-isolate run lock', () {

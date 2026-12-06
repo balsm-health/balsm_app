@@ -11,17 +11,31 @@ class VaultedKey {
   final Uint8List master;
 }
 
-/// Platform-synced custody of the master key (iCloud Keychain on iOS,
-/// Block Store on Android), so a restored device can recover it silently.
+/// Platform-synced custody of master keys (iCloud Keychain on iOS, Block
+/// Store on Android), so a restored device can recover them silently.
+///
+/// One entry per backupId: every phone on the same Apple ID / Google account
+/// sees the same synced store, so a phone only ever writes, reads or deletes
+/// the entry of the backup it means, never another phone's.
 abstract interface class CloudKeyStore {
   Future<bool> isAvailable();
+
+  /// Creates or replaces the entry for [VaultedKey.backupId] only.
   Future<void> put(VaultedKey key);
-  Future<VaultedKey?> get();
-  Future<void> delete();
+
+  /// The entry for [backupId]; null when there is none.
+  Future<VaultedKey?> get(String backupId);
+
+  /// Removes the entry for [backupId] only; a missing entry is not an error.
+  Future<void> delete(String backupId);
 }
 
-/// Holds the backup master key on-device and, when possible, in a
+/// Holds this phone's backup master key on-device and, when possible, in a
 /// platform-synced [CloudKeyStore]. Key material is never logged.
+///
+/// [read] is this phone's own backup (the local copy only): a synced entry
+/// belongs to whichever phone wrote it, so it is consulted only for the
+/// backup a restore names ([readFor]).
 class BackupKeyVault {
   BackupKeyVault({required SecureStorageWrapper local, CloudKeyStore? cloud})
       : _local = local,
@@ -33,26 +47,41 @@ class BackupKeyVault {
   final SecureStorageWrapper _local;
   final CloudKeyStore? _cloud;
 
-  /// Local copy first; otherwise the cloud copy, which is then cached locally.
-  Future<VaultedKey?> read() async {
+  /// This phone's backup key; null when it has none.
+  Future<VaultedKey?> read() => _readLocal();
+
+  /// The key of backup [backupId]: this phone's own when it is that backup,
+  /// otherwise the synced entry for it (not cached; a restore writes it).
+  Future<VaultedKey?> readFor(String backupId) async {
     final local = await _readLocal();
-    if (local != null) return local;
-    final fromCloud = await _cloud?.get();
-    if (fromCloud != null) await _writeLocal(fromCloud);
-    return fromCloud;
+    if (local != null && local.backupId == backupId) return local;
+    final fromCloud = await _cloud?.get(backupId);
+    return fromCloud != null && fromCloud.backupId == backupId ? fromCloud : null;
   }
 
-  /// Always stores locally; mirrors to the cloud only when it is available.
+  /// Makes [key] this phone's backup key: always stored locally; mirrored to
+  /// its own synced entry when the cloud is available. A previous backup's
+  /// synced entry is left alone (it may be the only copy of that key).
   Future<void> write(VaultedKey key) async {
     await _writeLocal(key);
     final cloud = _cloud;
     if (cloud != null && await cloud.isAvailable()) await cloud.put(key);
   }
 
+  /// Forgets this phone's backup key: the local copy and its synced entry.
+  /// Other backups' synced entries are untouched.
   Future<void> delete() async {
+    final id = await _local.readToken(_idKey);
     await _local.deleteToken(_bmkKey);
     await _local.deleteToken(_idKey);
-    await _cloud?.delete();
+    if (id != null) await _cloud?.delete(id);
+  }
+
+  /// Deletes the synced entry of backup [backupId] (a copy this phone has
+  /// erased), and the local key too when it is that backup's.
+  Future<void> deleteFor(String backupId) async {
+    if (await _local.readToken(_idKey) == backupId) return delete();
+    await _cloud?.delete(backupId);
   }
 
   Future<bool> cloudCopyAvailable() async => await _cloud?.isAvailable() ?? false;

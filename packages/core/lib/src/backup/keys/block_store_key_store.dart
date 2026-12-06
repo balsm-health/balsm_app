@@ -2,12 +2,14 @@ import 'package:flutter/services.dart';
 
 import 'backup_key_vault.dart';
 
-/// Android Block Store copy of the master key, restored silently on a new
-/// device. PlatformExceptions from the native side propagate to the caller.
+/// Android Block Store copies of master keys, one entry per backupId
+/// (`balsm.backup.bmk.<backupId>`), restored silently on a new device.
+/// PlatformExceptions from the native side propagate to the caller.
 class BlockStoreKeyStore implements CloudKeyStore {
   BlockStoreKeyStore({MethodChannel? channel}) : _channel = channel ?? const MethodChannel('balsm/blockstore');
 
-  static const _bmkKey = 'balsm.backup.bmk';
+  static const _prefix = 'balsm.backup.bmk.';
+  static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
 
   final MethodChannel _channel;
 
@@ -23,21 +25,21 @@ class BlockStoreKeyStore implements CloudKeyStore {
     }
   }
 
-  /// Two writes (bmk, then id); if it fails, callers should retry `put`.
   @override
-  Future<void> put(VaultedKey key) => _channel.invokeMethod<void>('store', {
-        'key': _bmkKey,
-        'bytes': key.master,
-        'backupId': key.backupId,
-      });
+  Future<void> put(VaultedKey key) =>
+      _channel.invokeMethod<void>('store', {'key': _entry(key.backupId), 'bytes': key.master});
 
   @override
-  Future<VaultedKey?> get() async {
-    final reply = await _channel.invokeMapMethod<String, Object?>('retrieve');
-    if (reply == null) return null;
-    return VaultedKey(reply['backupId']! as String, reply['bytes']! as Uint8List);
+  Future<VaultedKey?> get(String backupId) async {
+    final bytes = await _channel.invokeMethod<Uint8List>('retrieve', {'key': _entry(backupId)});
+    return bytes == null ? null : VaultedKey(backupId, bytes);
   }
 
   @override
-  Future<void> delete() => _channel.invokeMethod<void>('delete');
+  Future<void> delete(String backupId) => _channel.invokeMethod<void>('delete', {'key': _entry(backupId)});
+
+  static String _entry(String backupId) {
+    if (!_validId.hasMatch(backupId)) throw ArgumentError('invalid backup id');
+    return '$_prefix$backupId';
+  }
 }

@@ -193,8 +193,8 @@ class RestoreEngine {
   /// A synced keychain copy for [c] wins; otherwise [password] unwraps the
   /// header's key ([RestoreWrongPasswordException] when it does not).
   Future<KeyResolution> resolveKey(BackupCandidate c, {String? password}) async {
-    final vaulted = await _readKeychain();
-    if (vaulted != null && vaulted.backupId == c.backupId) return KeyResolved(BackupKeys(vaulted.master));
+    final vaulted = await _readKeychain(c.backupId);
+    if (vaulted != null) return KeyResolved(BackupKeys(vaulted.master));
     final wrapped = c.header.wrappedKey;
     if (wrapped == null) return const Unrecoverable();
     if (password == null) return const PasswordNeeded();
@@ -376,10 +376,11 @@ class RestoreEngine {
     await _local.deleteToken(stagingDbKeyStorageKey);
   }
 
-  /// Platform or format errors reading the keychain count as no copy.
-  Future<VaultedKey?> _readKeychain() async {
+  /// This phone's key or the synced keychain entry for [backupId]. Platform
+  /// or format errors reading the keychain count as no copy.
+  Future<VaultedKey?> _readKeychain(String backupId) async {
     try {
-      return await _keyVault.read();
+      return await _keyVault.readFor(backupId);
     } on Object {
       return null;
     }
