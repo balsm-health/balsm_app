@@ -15,6 +15,9 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BalsmInstallSource") {
       Self.registerInstallSource(messenger: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BalsmCloudKitBackup") {
+      CloudKitBackupPlugin.register(messenger: registrar.messenger())
+    }
   }
 
   /// Answers lib/brands/balsm/install_source.dart. A TestFlight build, and an
