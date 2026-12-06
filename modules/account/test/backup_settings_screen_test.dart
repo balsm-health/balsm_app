@@ -370,8 +370,11 @@ void main() {
   });
 
   testWidgets('flag off on iPhone with no kept backup offers no restore row', (tester) async {
-    await pump(tester, _Prefs(featureOn: false, enabled: false, target: BackupTarget.icloud),
-        platform: TargetPlatform.iOS);
+    await pump(
+      tester,
+      _Prefs(featureOn: false, enabled: false, target: BackupTarget.icloud),
+      platform: TargetPlatform.iOS,
+    );
     expect(find.text(accountStrings.current.restoreFromDrive), findsNothing);
   });
 

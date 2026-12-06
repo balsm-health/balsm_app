@@ -111,7 +111,7 @@ void main() {
     expect((await phoneB.read())!.backupId, 'b');
   });
 
-  test('writing a new key leaves the previous backup\'s synced entry in place', () async {
+  test("writing a new key leaves the previous backup's synced entry in place", () async {
     final cloud = _FakeCloudKeyStore(available: true);
     final vault = BackupKeyVault(local: local, cloud: cloud);
     await vault.write(VaultedKey('old', master));

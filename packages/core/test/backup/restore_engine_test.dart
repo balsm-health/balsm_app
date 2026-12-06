@@ -394,7 +394,7 @@ void main() {
     expect(await backupEngine().run(passwordRequired: true), isA<BackupOwnedElsewhere>());
   });
 
-  test("setPassword still refuses a backup another phone owns when no takeover is pending", () async {
+  test('setPassword still refuses a backup another phone owns when no takeover is pending', () async {
     await backupEngine().run(passwordRequired: false);
     await keyVault.write(await sourceKey());
     final other = BackupEngine(
