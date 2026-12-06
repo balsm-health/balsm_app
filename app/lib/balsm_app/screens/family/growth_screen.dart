@@ -181,7 +181,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             ],
           ),
         ),
-        FamilySecHead(g.entries),
+        Semantics(header: true, container: true, child: FamilySecHead(g.entries)),
         if (entries == null)
           const SizedBox.shrink()
         else if (entries.isEmpty)
@@ -276,9 +276,16 @@ class _EntryRow extends StatelessWidget {
     final s = AppScope.of(context);
     final g = s.strings.growth;
     final value = Typo.num();
+    // "12 Nov 2026, 12 kg, 88 cm" — the dash of a missing number is not read.
+    final spoken = [
+      formatDay(entry.measuredOn),
+      if (entry.weightKg case final weightKg?) g.kg(formatMeasure(weightKg)),
+      if (entry.heightCm case final heightCm?) g.cm(formatMeasure(heightCm)),
+    ].join(', ');
     return Semantics(
       button: true,
       selected: selected,
+      label: spoken,
       child: Pressable(
         onTap: onTap,
         child: Container(
@@ -290,23 +297,29 @@ class _EntryRow extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  formatDay(entry.measuredOn),
-                  textDirection: TextDirection.ltr,
-                  textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                  style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: AppColors.textTertiary),
+                child: ExcludeSemantics(
+                  child: Text(
+                    formatDay(entry.measuredOn),
+                    textDirection: TextDirection.ltr,
+                    textAlign: s.rtl ? TextAlign.right : TextAlign.left,
+                    style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: AppColors.textTertiary),
+                  ),
                 ),
               ),
-              Text(
-                switch (entry.weightKg) { final weightKg? => g.kg(formatMeasure(weightKg)), _ => '—' },
-                style: value,
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 86),
+              ExcludeSemantics(
                 child: Text(
-                  switch (entry.heightCm) { final heightCm? => g.cm(formatMeasure(heightCm)), _ => '—' },
-                  textAlign: TextAlign.end,
+                  switch (entry.weightKg) { final weightKg? => g.kg(formatMeasure(weightKg)), _ => '—' },
                   style: value,
+                ),
+              ),
+              ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 86),
+                  child: Text(
+                    switch (entry.heightCm) { final heightCm? => g.cm(formatMeasure(heightCm)), _ => '—' },
+                    textAlign: TextAlign.end,
+                    style: value,
+                  ),
                 ),
               ),
               const SizedBox(width: 4),

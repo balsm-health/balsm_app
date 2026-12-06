@@ -2336,6 +2336,12 @@ class MedsStrings_ar extends MedsStrings {
   String get med_changes_saved => "تم حفظ التعديلات";
   String med_edit_hint(Gender gender) =>
       "اضغط${_select(gender, {'female': 'ي', 'other': ''})} على دواء لتعديله.";
+  String get controlled => "خاضع للرقابة";
+  String dose_count(int n) =>
+      "${_plural(n, one: 'جرعة واحدة', two: 'جرعتين', few: '$n جرعات', many: '$n جرعة', other: '$n جرعة')}";
+  String adherence_a11y(int taken, String doses) =>
+      "أُخذت $taken من $doses خلال آخر 7 أيام";
+  String get adherence_none => "لم تكن هناك جرعات مجدولة خلال آخر 7 أيام";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2567,6 +2573,14 @@ class MedsStrings_ar extends MedsStrings {
         return med_changes_saved;
       case 'med_edit_hint':
         return med_edit_hint;
+      case 'controlled':
+        return controlled;
+      case 'dose_count':
+        return dose_count;
+      case 'adherence_a11y':
+        return adherence_a11y;
+      case 'adherence_none':
+        return adherence_none;
       default:
         return super[key];
     }

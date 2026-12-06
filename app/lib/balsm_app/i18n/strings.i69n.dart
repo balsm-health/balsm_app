@@ -2168,6 +2168,11 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get med_save_changes => "Save changes";
   String get med_changes_saved => "Changes saved";
   String med_edit_hint(Gender gender) => "Tap a medicine to edit it.";
+  String get controlled => "Controlled";
+  String dose_count(int n) => "${_plural(n, one: '1 dose', other: '$n doses')}";
+  String adherence_a11y(int taken, String doses) =>
+      "Taken $taken of $doses in the last 7 days";
+  String get adherence_none => "No doses were scheduled in the last 7 days";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2399,6 +2404,14 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return med_changes_saved;
       case 'med_edit_hint':
         return med_edit_hint;
+      case 'controlled':
+        return controlled;
+      case 'dose_count':
+        return dose_count;
+      case 'adherence_a11y':
+        return adherence_a11y;
+      case 'adherence_none':
+        return adherence_none;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

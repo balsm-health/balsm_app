@@ -118,7 +118,12 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
                         onTap: () => s.setTab(AppTab.meds),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(s.strings.records.prescriptions, style: Typo.heading(ar: s.rtl))),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(s.strings.records.prescriptions, style: Typo.heading(ar: s.rtl)),
+                        ),
+                      ),
                       if (deletable.isNotEmpty) ...[kitSelectButton(), const SizedBox(width: 8)],
                       RoundBtn(
                         icon: LucideIcons.plus,
@@ -133,7 +138,7 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
                     child: Column(
                       children: [
-                        const Icon(LucideIcons.fileText, size: 36, color: AppColors.textHint),
+                        const ExcludeSemantics(child: Icon(LucideIcons.fileText, size: 36, color: AppColors.textHint)),
                         const SizedBox(height: 14),
                         Text(
                           s.strings.meds.rx_empty,
@@ -151,15 +156,15 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
                     ),
                   ),
                 if (clinic.isNotEmpty) ...[
-                  RowHead(s.strings.meds.rx_active, ar: s.rtl),
+                  _SectionHead(s.strings.meds.rx_active),
                   ...clinic.map((rx) => card(rx, dim: false)),
                 ],
                 if (mine.isNotEmpty) ...[
-                  RowHead(s.strings.meds.rx_my_prescriptions, ar: s.rtl),
+                  _SectionHead(s.strings.meds.rx_my_prescriptions),
                   ...mine.map((rx) => card(rx, dim: false)),
                 ],
                 if (expired.isNotEmpty) ...[
-                  RowHead(s.strings.meds.rx_expired, ar: s.rtl),
+                  _SectionHead(s.strings.meds.rx_expired),
                   ...expired.map((rx) => card(rx, dim: true)),
                 ],
                 SizedBox(height: kitBottomRoom),
@@ -174,6 +179,16 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
       ),
     );
   }
+}
+
+/// A section title ([RowHead]) announced as a heading.
+class _SectionHead extends StatelessWidget {
+  const _SectionHead(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(header: true, container: true, child: RowHead(title, ar: AppScope.of(context).rtl));
 }
 
 /// What a prescription is called in a delete prompt: its title, else the
@@ -197,57 +212,70 @@ class _RxCard extends StatelessWidget {
     final active = !dim;
     return Opacity(
       opacity: dim ? 0.7 : 1,
-      child: PCard(
-        margin: lead == null ? const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 10) : null,
-        padding: EdgeInsetsDirectional.fromSTEB(14, 14, trail == null ? 14 : 4, 14),
-        onTap: onTap,
-        child: Row(
-          children: [
-            if (lead case final lead?) lead,
-            if (rx.isSelf)
-              Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.hueBlue50, shape: BoxShape.circle),
-                child: Icon(
-                  rx.attachmentPath != null ? LucideIcons.fileText : LucideIcons.pill,
-                  size: 21,
-                  color: AppColors.hueBlue,
+      child: Semantics(
+        button: onTap != null,
+        child: PCard(
+          margin: lead == null ? const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 10) : null,
+          padding: EdgeInsetsDirectional.fromSTEB(14, 14, trail == null ? 14 : 4, 14),
+          onTap: onTap,
+          child: Row(
+            children: [
+              if (lead case final lead?) lead,
+              if (rx.isSelf)
+                ExcludeSemantics(
+                  child: Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: AppColors.hueBlue50, shape: BoxShape.circle),
+                    child: Icon(
+                      rx.attachmentPath != null ? LucideIcons.fileText : LucideIcons.pill,
+                      size: 21,
+                      color: AppColors.hueBlue,
+                    ),
+                  ),
+                )
+              else
+                // The prescriber's initials; their name is read next to it.
+                ExcludeSemantics(
+                  child: Avatar(
+                    initials: _initials(rx.clinician),
+                    color: AppColors.hueAqua,
+                    fontSize: FontSizes.body,
+                    ar: s.rtl,
+                  ),
                 ),
-              )
-            else
-              Avatar(initials: _initials(rx.clinician), color: AppColors.hueAqua, fontSize: FontSizes.body, ar: s.rtl),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    rx.isSelf ? (rx.title ?? rx.clinician) : rx.clinician,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${_itemCount(s, rx.items.length)} · ${_formatShortDate(rx.issuedAt, s)}',
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
-                  ),
-                ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      rx.isSelf ? (rx.title ?? rx.clinician) : rx.clinician,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${_itemCount(s, rx.items.length)} · ${_formatShortDate(rx.issuedAt, s)}',
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Pill(
-              rx.isSelf
-                  ? s.strings.meds.rx_self_added
-                  : (active ? s.strings.meds.rx_active : s.strings.meds.rx_expired),
-              kind: !rx.isSelf && active ? PillKind.success : PillKind.neutral,
-              ar: s.rtl,
-            ),
-            const SizedBox(width: 6),
-            trail ?? Chevron(rtl: s.rtl),
-          ],
+              const SizedBox(width: 8),
+              Pill(
+                rx.isSelf
+                    ? s.strings.meds.rx_self_added
+                    : (active ? s.strings.meds.rx_active : s.strings.meds.rx_expired),
+                kind: !rx.isSelf && active ? PillKind.success : PillKind.neutral,
+                ar: s.rtl,
+              ),
+              const SizedBox(width: 6),
+              trail ?? Chevron(rtl: s.rtl),
+            ],
+          ),
         ),
       ),
     );
@@ -333,30 +361,37 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                         Row(
                           children: [
                             if (rx.isSelf)
-                              Container(
-                                width: 50,
-                                height: 50,
-                                alignment: Alignment.center,
-                                decoration: const BoxDecoration(color: AppColors.hueBlue50, shape: BoxShape.circle),
-                                child: const Icon(LucideIcons.user, size: 22, color: AppColors.hueBlue),
+                              ExcludeSemantics(
+                                child: Container(
+                                  width: 50,
+                                  height: 50,
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(color: AppColors.hueBlue50, shape: BoxShape.circle),
+                                  child: const Icon(LucideIcons.user, size: 22, color: AppColors.hueBlue),
+                                ),
                               )
                             else
-                              Avatar(
-                                initials: _RxCard._initials(rx.clinician),
-                                color: AppColors.hueAqua,
-                                size: 50,
-                                fontSize: FontSizes.subhead,
-                                ar: s.rtl,
+                              ExcludeSemantics(
+                                child: Avatar(
+                                  initials: _RxCard._initials(rx.clinician),
+                                  color: AppColors.hueAqua,
+                                  size: 50,
+                                  fontSize: FontSizes.subhead,
+                                  ar: s.rtl,
+                                ),
                               ),
                             const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    rx.isSelf ? (rx.title ?? rx.clinician) : rx.clinician,
-                                    style: Typo.body(ar: s.rtl)
-                                        .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                                  Semantics(
+                                    header: true,
+                                    child: Text(
+                                      rx.isSelf ? (rx.title ?? rx.clinician) : rx.clinician,
+                                      style: Typo.body(ar: s.rtl)
+                                          .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                                    ),
                                   ),
                                   if (rx.isSelf && rx.clinician != rx.title && rx.clinician.isNotEmpty)
                                     Padding(
@@ -385,10 +420,13 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        Row(
+                        // Wraps rather than overflowing with long month names
+                        // or large text.
+                        Wrap(
+                          spacing: 24,
+                          runSpacing: 10,
                           children: [
                             _Fact(label: s.strings.meds.rx_issued, value: _formatShortDate(rx.issuedAt, s)),
-                            const SizedBox(width: 24),
                             if (rx.validUntil case final validUntil?)
                               _Fact(
                                 label: s.strings.meds.rx_valid_until,
@@ -431,7 +469,7 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                     ),
                   if (active && !rx.isSelf && (rx.reference ?? '').isNotEmpty) _QrBlock(reference: rx.reference!),
                   if (rx.items.isNotEmpty) ...[
-                    RowHead(s.strings.meds.medications, ar: s.rtl),
+                    _SectionHead(s.strings.meds.medications),
                     PCard(
                       margin: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(
@@ -493,6 +531,7 @@ void _showFullScreenQr(BuildContext context, PatientAppState s, String reference
                 child: QrImageView(
                   data: reference,
                   size: 260,
+                  semanticsLabel: s.strings.common.a11y_qr,
                   backgroundColor: AppColors.white,
                   eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: AppColors.ink900),
                   dataModuleStyle: const QrDataModuleStyle(
@@ -544,6 +583,7 @@ class _QrBlock extends StatelessWidget {
             child: QrImageView(
               data: reference,
               size: 148,
+              semanticsLabel: s.strings.common.a11y_qr,
               backgroundColor: AppColors.white,
               eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: AppColors.ink900),
               dataModuleStyle: const QrDataModuleStyle(
@@ -575,47 +615,52 @@ class _LinkAttach extends StatelessWidget {
     final s = AppScope.of(context);
     final isPdf = kind == 'pdf';
     // PDF: decrypt-in-memory viewer (bytes never touch disk). Link: browser.
-    return Pressable(
-      onTap: () {
-        if (isPdf) {
-          unawaited(VaultFileViewer.open(context, path: path, title: title));
-        } else {
-          unawaited(launchUrl(Uri.parse(path), mode: LaunchMode.externalApplication));
-        }
-      },
-      child: Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: AppColors.hueViolet50, borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Icon(isPdf ? LucideIcons.fileText : LucideIcons.link, size: 20, color: AppColors.hueViolet),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    path,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                  ),
-                  Text(isPdf ? 'PDF' : 'Link', style: Typo.meta(ar: s.rtl)),
-                ],
+    return Semantics(
+      button: true,
+      link: !isPdf,
+      child: Pressable(
+        onTap: () {
+          if (isPdf) {
+            unawaited(VaultFileViewer.open(context, path: path, title: title));
+          } else {
+            unawaited(launchUrl(Uri.parse(path), mode: LaunchMode.externalApplication));
+          }
+        },
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration:
+                    BoxDecoration(color: AppColors.hueViolet50, borderRadius: BorderRadius.circular(AppRadii.md)),
+                child: Icon(isPdf ? LucideIcons.fileText : LucideIcons.link, size: 20, color: AppColors.hueViolet),
               ),
-            ),
-            Icon(isPdf ? LucideIcons.eye : LucideIcons.externalLink, size: 16, color: AppColors.textHint),
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      path,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    Text(isPdf ? 'PDF' : 'Link', style: Typo.meta(ar: s.rtl)),
+                  ],
+                ),
+              ),
+              Icon(isPdf ? LucideIcons.eye : LucideIcons.externalLink, size: 16, color: AppColors.textHint),
+            ],
+          ),
         ),
       ),
     );
@@ -631,16 +676,22 @@ class _Fact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label.toUpperCase(), style: Typo.eyebrow(AppColors.textHint, ar: s.rtl)),
-        const SizedBox(height: 3),
-        Text(
-          value,
-          style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: color ?? AppColors.textPrimary),
-        ),
-      ],
+    // "Valid until, 01 Jan 2027" as one stop, in the label's own case.
+    return Semantics(
+      container: true,
+      label: '$label, $value',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label.toUpperCase(), style: Typo.eyebrow(AppColors.textHint, ar: s.rtl)),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: color ?? AppColors.textPrimary),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -653,38 +704,42 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Container(
-      decoration: BoxDecoration(border: first ? null : const Border(top: BorderSide(color: AppColors.ink100))),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.hueBlue50, borderRadius: BorderRadius.circular(AppRadii.md)),
-            child: const Icon(LucideIcons.pill, size: 20, color: AppColors.hueBlue),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                ),
-                if (item.dose case final dose? when item.dose!.isNotEmpty)
-                  Text(dose, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                if (item.notes case final notes? when item.notes!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(notes, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                  ),
-              ],
+    return MergeSemantics(
+      child: Container(
+        decoration: BoxDecoration(border: first ? null : const Border(top: BorderSide(color: AppColors.ink100))),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: AppColors.hueBlue50, borderRadius: BorderRadius.circular(AppRadii.md)),
+                child: const Icon(LucideIcons.pill, size: 20, color: AppColors.hueBlue),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                  ),
+                  if (item.dose case final dose? when item.dose!.isNotEmpty)
+                    Text(dose, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                  if (item.notes case final notes? when item.notes!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(notes, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

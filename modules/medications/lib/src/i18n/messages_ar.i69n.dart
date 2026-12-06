@@ -62,6 +62,7 @@ class Messages_ar extends Messages {
   String get recordError => "تعذّر تسجيل الجرعة";
   String get snooze => "تأجيل";
   String get skip => "تخطٍّ";
+  String get due => "مستحق";
   String get take => "أخذ";
   String get missedBanner => "فاتتك جرعات اليوم. راجعها وحدّثها أدناه.";
   String get dedupBody => "ظهرت بعض الجرعات مرتين ودُمجت. راجع قائمة اليوم.";
@@ -167,6 +168,8 @@ class Messages_ar extends Messages {
         return snooze;
       case 'skip':
         return skip;
+      case 'due':
+        return due;
       case 'take':
         return take;
       case 'missedBanner':
