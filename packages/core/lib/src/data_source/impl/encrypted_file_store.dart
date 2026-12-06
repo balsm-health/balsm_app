@@ -93,6 +93,23 @@ class EncryptedFileStore implements UserFileStore {
   }
 
   @override
+  Future<List<VaultFile>> listAll() async {
+    // Async on purpose: the sync variant would block the UI isolate while files are read.
+    // ignore: avoid_slow_async_io
+    if (!await root.exists()) return [];
+    final owners = await root.list().where((e) => e is Directory).cast<Directory>().toList();
+    final perOwner = await Future.wait(owners.map((dir) async {
+      final owner = dir.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      final files = await dir.list().where((e) => e is File).cast<File>().toList();
+      return files
+          .map((f) => f.uri.pathSegments.last)
+          .where((name) => name.endsWith('.enc'))
+          .map((name) => VaultFile(owner: owner, fileName: name.substring(0, name.length - 4)));
+    }));
+    return perOwner.expand((e) => e).toList();
+  }
+
+  @override
   Future<String> save(String fileName, Uint8List bytes, {UserId? scope}) async {
     final user = _require(scope);
     try {
