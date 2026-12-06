@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
+
 import '../../data_source/file_store.dart';
 import '../../db/db_key.dart';
 import '../../domain/value_objects/user_id.dart';
@@ -132,13 +134,18 @@ class RestoreEngine {
   /// with an empty outbox and cursor.
   static const _syncTables = ['sync_outbox', 'sync_cursor'];
 
-  /// The database file and the SQLite side files that travel with it.
-  static const _dbSuffixes = ['', '-wal', '-shm', '-journal'];
+  /// The SQLite side files that travel with the database file. A side file
+  /// is only ever valid next to the main file it was moved aside with.
+  static const _sideSuffixes = ['-wal', '-shm', '-journal'];
   static const _preRestore = '.pre-restore';
   static const _staging = '.restoring';
 
   /// The restored database's key while the swap is in flight.
   static const stagingDbKeyStorageKey = '$kDbKeyStorageKey.restoring';
+
+  /// The backupId of a restore whose database swap happened but which has
+  /// not reached [RestoreDone] (see [incompleteRestore]).
+  static const restoreIncompleteStorageKey = 'balsm.backup.restore_incomplete';
 
   static final _manifestPath = RegExp(r'^backup/([^/]+)/manifest$');
   static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
@@ -220,6 +227,7 @@ class RestoreEngine {
       );
       yield const RestoreStep('database', 0.5);
 
+      await _local.writeToken(restoreIncompleteStorageKey, id);
       keyStaged = true;
       await _local.writeToken(stagingDbKeyStorageKey, dbKey);
       await _closeDb();
@@ -232,18 +240,32 @@ class RestoreEngine {
       final pending = await _notYetRestored(generation.files.values, keys);
       final cacheDir = Directory(_join(work.path, 'files'));
       yield RestoreStep('files', pending.isEmpty ? 1 : 0);
-      yield* Stream.fromIterable(pending.indexed).asyncMap((e) async {
-        final (i, ref) = e;
-        await restoreVault(
-          files: {'${ref.owner}/${ref.fileName}': ref},
-          vault: _vault,
-          store: _store,
-          backupId: id,
-          keys: keys,
-          cacheDir: cacheDir,
-        );
-        return RestoreStep('files', (i + 1) / pending.length);
-      });
+      // `yield*` forwards an error event and carries on, so the first
+      // failure is captured, the remaining files are skipped, and it is
+      // rethrown here to stop the restore.
+      (Object, StackTrace)? failure;
+      yield* Stream.fromIterable(pending.indexed)
+          .asyncMap<RestoreStep?>((e) async {
+            if (failure != null) return null;
+            final (i, ref) = e;
+            try {
+              await restoreVault(
+                files: {'${ref.owner}/${ref.fileName}': ref},
+                vault: _vault,
+                store: _store,
+                backupId: id,
+                keys: keys,
+                cacheDir: cacheDir,
+              );
+              return RestoreStep('files', (i + 1) / pending.length);
+            } on Object catch (error, trace) {
+              failure = (error, trace);
+              return null;
+            }
+          })
+          .where((step) => step != null)
+          .cast<RestoreStep>();
+      if (failure case (final error, final trace)) Error.throwWithStackTrace(error, trace);
 
       await _keyVault.write(VaultedKey(id, keys.master));
       await _local.writeToken(BackupEngine.pendingTakeoverStorageKey, id);
@@ -254,8 +276,15 @@ class RestoreEngine {
     }
 
     await _cleanUp(work);
+    await _local.deleteToken(restoreIncompleteStorageKey);
     yield RestoreDone(manifest.accounts);
   }
+
+  /// The backupId of a restore that swapped the database in but did not
+  /// finish (e.g. the app was killed while files were restoring); null when
+  /// there is none. Running [restore] for it again finishes it: the cached
+  /// snapshot is reused and files already restored are skipped.
+  Future<String?> incompleteRestore() => _local.readToken(restoreIncompleteStorageKey);
 
   Future<BackupCandidate?> _candidate(String id) async {
     final bytes = await _store.get(BackupPaths.manifest(id));
@@ -274,17 +303,25 @@ class RestoreEngine {
   /// A restored database in place with its staged key is kept (the staged
   /// key becomes the database key); otherwise the moved-aside database goes
   /// back where it was. A file that might be the only copy of the user's
-  /// database is never deleted.
+  /// database is never deleted. [incompleteRestore] tells whether the kept
+  /// restore still has files to finish.
   Future<void> recoverInterruptedRestore() async {
     final stagedKey = await _local.readToken(stagingDbKeyStorageKey);
-    // Async on purpose: the sync variant would block the UI isolate.
-    // ignore: avoid_slow_async_io
-    final swapCompleted = stagedKey != null && await _aside('').exists() && await _dbFile.exists();
+    // The staged key outlives the swap only while the restored database is
+    // in place (rollback drops it before moving anything back). A
+    // `.restoring` file means the rename never happened, so whatever sits at
+    // the database path (even a freshly created empty one) is not it.
+    final swapCompleted =
+        stagedKey != null && await _exists(_dbFile) && !await _exists(File('${_dbFile.path}$_staging'));
     if (swapCompleted) {
       await _local.writeToken(kDbKeyStorageKey, stagedKey);
       await _deleteAsides();
-    } else {
+    } else if (await _exists(_aside(''))) {
       await _moveAsidesBack();
+    } else {
+      // Side files without their main file are never moved in: replayed
+      // next to another database they would corrupt it.
+      await Future.forEach(_sideSuffixes.map(_aside), _deleteIfExists);
     }
     await _deleteIfExists(File('${_dbFile.path}$_staging'));
     await _local.deleteToken(stagingDbKeyStorageKey);
@@ -323,8 +360,16 @@ class RestoreEngine {
 
     final snapshot = await _downloadDb(id, g, work);
     if (snapshot == null) return next();
+    await _deleteIfExists(staging);
+    Future<ManifestGeneration> unusable() async {
+      // Corrupt or undecryptable: drop the cached copy, try the older one.
+      await _deleteIfExists(snapshot);
+      return next();
+    }
+
+    // Only snapshot faults fall back; local I/O errors (no space,
+    // permissions) propagate, since an older generation would fail the same.
     try {
-      await _deleteIfExists(staging);
       await _db.importInto(
         snapshot: snapshot,
         snapshotKey: snapshotKey,
@@ -333,10 +378,14 @@ class RestoreEngine {
         clearTables: _syncTables,
       );
       return g;
-    } on Object {
-      // Corrupt or undecryptable: drop the cached copy, try the older one.
-      await _deleteIfExists(snapshot);
-      return next();
+    } on BackupDecryptException {
+      return unusable();
+    } on SqliteException {
+      return unusable();
+      // DbSnapshotter reports a missing, empty or table-less snapshot as StateError.
+      // ignore: avoid_catching_errors
+    } on StateError {
+      return unusable();
     }
   }
 
@@ -382,46 +431,59 @@ class RestoreEngine {
 
   File _aside(String suffix) => File('${_dbFile.path}$suffix$_preRestore');
 
+  File _current(String suffix) => File('${_dbFile.path}$suffix');
+
   Future<bool> _anyAside() async =>
       // Async on purpose: the sync variant would block the UI isolate.
       // ignore: avoid_slow_async_io
-      (await Future.wait(_dbSuffixes.map((s) => _aside(s).exists()))).any((e) => e);
+      (await Future.wait(['', ..._sideSuffixes].map((s) => _aside(s).exists()))).any((e) => e);
 
-  Future<void> _deleteAsides() => Future.forEach(_dbSuffixes.map(_aside), _deleteIfExists);
+  /// Side files first, the main file last: a kill part-way never leaves a
+  /// side file without its main file.
+  Future<void> _deleteAsides() => Future.forEach([..._sideSuffixes, ''].map(_aside), _deleteIfExists);
 
-  /// Moves the database and its side files (main file first) to
+  /// Moves the database (main file first) and its side files to
   /// `*.pre-restore`. [restore] has checked none of those exist.
-  Future<void> _moveAside() => Future.forEach(_dbSuffixes, (suffix) async {
-        final current = File('${_dbFile.path}$suffix');
+  Future<void> _moveAside() => Future.forEach(['', ..._sideSuffixes], (suffix) async {
         // Async on purpose: the sync variant would block the UI isolate.
         // ignore: avoid_slow_async_io
-        if (await current.exists()) await current.rename(_aside(suffix).path);
+        if (await _current(suffix).exists()) await _current(suffix).rename(_aside(suffix).path);
       });
 
-  /// Puts each moved-aside file back where nothing has taken its place.
-  Future<void> _moveAsidesBack() => Future.forEach(_dbSuffixes, (suffix) async {
-        final aside = _aside(suffix);
-        final current = File('${_dbFile.path}$suffix');
-        // Async on purpose: the sync variant would block the UI isolate.
-        // ignore: avoid_slow_async_io
-        if (await aside.exists() && !await current.exists()) await aside.rename(current.path);
-      });
+  /// Puts the moved-aside database back, side files first and the main file
+  /// last (so a kill part-way leaves the main aside to resume from), and only
+  /// when the database path is free: whatever is there might be the only
+  /// copy. Each side file goes back only into an empty slot.
+  Future<void> _moveAsidesBack() async {
+    // Async on purpose: the sync variant would block the UI isolate.
+    // ignore: avoid_slow_async_io
+    if (!await _aside('').exists() || await _dbFile.exists()) return;
+    await Future.forEach([..._sideSuffixes, ''], (suffix) async {
+      // Async on purpose: the sync variant would block the UI isolate.
+      // ignore: avoid_slow_async_io
+      if (await _aside(suffix).exists() && !await _current(suffix).exists()) {
+        await _aside(suffix).rename(_current(suffix).path);
+      }
+    });
+  }
 
   /// Undoes the swap, ordered so a kill at any point is still recoverable:
-  /// the previous key first (the staged key still marks a restored database
-  /// in place as the one to keep), then the files, then the staged key.
+  /// the previous key first (while the staged key still marks a restored
+  /// database in place as the one to keep), then the restored file, then the
+  /// staged key, and only then the move back.
   Future<void> _rollBack(String? previousDbKey, {required bool swapped}) async {
     await (previousDbKey == null
         ? _local.deleteToken(kDbKeyStorageKey)
         : _local.writeToken(kDbKeyStorageKey, previousDbKey));
     if (swapped) await _deleteIfExists(_dbFile);
-    await _moveAsidesBack();
     await _local.deleteToken(stagingDbKeyStorageKey);
+    await _moveAsidesBack();
   }
 
   /// Best effort: the restore is complete, leftovers only cost space. The
   /// moved-aside files go before the staged key, so a kill in between still
-  /// recovers forward.
+  /// recovers forward; the download cache goes last, just before the
+  /// incomplete-restore marker.
   Future<void> _cleanUp(Directory work) async {
     try {
       await _deleteAsides();
@@ -442,6 +504,10 @@ class RestoreEngine {
     final sizes = await Future.wait(files.map((f) => f.length()));
     return sizes.fold<int>(0, (a, b) => a + b);
   }
+
+  // Async on purpose: the sync variant would block the UI isolate.
+  // ignore: avoid_slow_async_io
+  static Future<bool> _exists(File f) => f.exists();
 
   static Future<void> _deleteIfExists(File f) async {
     // Async on purpose: the sync variant would block the UI isolate.

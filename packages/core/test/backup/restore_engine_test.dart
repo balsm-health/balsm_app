@@ -10,12 +10,32 @@ import 'fakes/in_memory_backup_store.dart';
 
 class _MemKeychain extends SecureStorageWrapper {
   final Map<String, String> data = {};
+
+  /// Simulates the process dying: every later call fails, so nothing else
+  /// (rollback included) gets written.
+  bool dead = false;
+
+  void _check() {
+    if (dead) throw StateError('process killed');
+  }
+
   @override
-  Future<String?> readToken(String key) async => data[key];
+  Future<String?> readToken(String key) async {
+    _check();
+    return data[key];
+  }
+
   @override
-  Future<void> writeToken(String key, String value) async => data[key] = value;
+  Future<void> writeToken(String key, String value) async {
+    _check();
+    data[key] = value;
+  }
+
   @override
-  Future<void> deleteToken(String key) async => data.remove(key);
+  Future<void> deleteToken(String key) async {
+    _check();
+    data.remove(key);
+  }
 }
 
 /// A keychain whose every read fails (a platform/format error).
@@ -29,6 +49,7 @@ class _CountingStore extends InMemoryBackupStore {
   final List<String> gets = [];
   String? failPrefix;
   int failOnNth = 0;
+  void Function()? onFail;
   int _seen = 0;
 
   @override
@@ -37,6 +58,7 @@ class _CountingStore extends InMemoryBackupStore {
     final prefix = failPrefix;
     if (prefix != null && path.startsWith(prefix) && ++_seen == failOnNth) {
       failPrefix = null;
+      onFail?.call();
       throw const BackupUnavailableException('connection lost');
     }
     return super.get(path);
@@ -51,6 +73,8 @@ class _FakeSnapshotter implements DbSnapshotter {
   final Directory tempDir;
   Map<String, List<String>> tables;
   final List<List<String>> clearTablesCalls = [];
+  Object? importError;
+  int imports = 0;
 
   @override
   Future<File> export(Uint8List snapshotKey) async {
@@ -70,6 +94,11 @@ class _FakeSnapshotter implements DbSnapshotter {
     required String targetKeyHex,
     List<String> clearTables = const [],
   }) async {
+    imports++;
+    final error = importError;
+    // Injected failures may be any object, by design of the test hook.
+    // ignore: only_throw_errors
+    if (error != null) throw error;
     if (!isValidDbKeyHex(targetKeyHex)) throw ArgumentError('bad key');
     if (target.existsSync()) throw StateError('import target already exists');
     final Map<String, dynamic> json;
@@ -316,6 +345,7 @@ void main() {
     expect(db.clearTablesCalls.single, ['sync_outbox', 'sync_cursor']);
     expect(await vaultContents(vault), {'u1/a.pdf': 'alpha', 'u1/b.pdf': 'bravo', 'u2/c.pdf': 'charlie'});
     expect(local.data['balsm.backup.pending_takeover'], id);
+    expect(await restoreEngine().incompleteRestore(), isNull);
     expect(local.data.containsKey(BackupEngine.wrappedKeyStorageKey), isFalse);
     final vaulted = (await keyVault.read())!;
     expect(vaulted.backupId, id);
@@ -499,6 +529,45 @@ void main() {
       expect(local.data[kDbKeyStorageKey], oldDbKey);
     });
 
+    test('mid-rollback, staged key dropped: old db and old key', () async {
+      killedAfter(3);
+      dbFile.deleteSync();
+      local.data.remove(RestoreEngine.stagingDbKeyStorageKey);
+      await restoreEngine().recoverInterruptedRestore();
+      expectOldDbIntact();
+    });
+
+    test('cleanup killed after the side asides went, before the main one: new db and new key', () async {
+      killedAfter(4);
+      File('${dbFile.path}-wal.pre-restore').deleteSync();
+      await restoreEngine().recoverInterruptedRestore();
+      expectNewDb();
+    });
+
+    test('a lone -wal aside next to the restored db is never moved in', () async {
+      killedAfter(4);
+      aside().deleteSync();
+      await restoreEngine().recoverInterruptedRestore();
+      expectNewDb();
+      expect(File('${dbFile.path}-wal').existsSync(), isFalse);
+    });
+
+    test('a lone side aside next to a live db is not moved in', () async {
+      File('${dbFile.path}-wal.pre-restore').writeAsStringSync('old wal');
+      await restoreEngine().recoverInterruptedRestore();
+      expect(File('${dbFile.path}-wal').existsSync(), isFalse);
+      expectOldDbIntact();
+    });
+
+    test('an empty db created before recovery never costs the moved-aside one', () async {
+      killedAfter(2);
+      dbFile.writeAsBytesSync(const []);
+      await restoreEngine().recoverInterruptedRestore();
+      expect(aside().readAsBytesSync(), oldDbBytes);
+      expect(local.data[kDbKeyStorageKey], oldDbKey);
+      expect(local.data.containsKey(RestoreEngine.stagingDbKeyStorageKey), isFalse);
+    });
+
     test('a completed restore needs no recovery', () async {
       await backupEngine().run(passwordRequired: false);
       await restoreEngine().restore(await candidate(), await keys()).toList();
@@ -511,5 +580,54 @@ void main() {
       expect(dbFile.readAsBytesSync(), bytes);
       expectNoLeftovers();
     });
+  });
+
+  test('a local I/O error while importing propagates instead of falling back', () async {
+    await backupEngine().run(passwordRequired: false);
+    await backupEngine().run(passwordRequired: false);
+    db.importError = const FileSystemException('No space left on device');
+
+    await expectLater(
+      restoreEngine().restore(await candidate(), await keys()).toList(),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(db.imports, 1);
+    expectOldDbIntact();
+    expect(closes, 0);
+  });
+
+  test('killed while files restore: boot recovery keeps the new db, flags it, and restore finishes it', () async {
+    await backupEngine().run(passwordRequired: false);
+    final id = (await sourceKey()).backupId;
+    final c = await candidate();
+    final k = await keys();
+    store
+      ..failPrefix = BackupPaths.file(id, '')
+      ..failOnNth = 2
+      ..onFail = () => local.dead = true;
+
+    await expectLater(restoreEngine().restore(c, k).toList(), throwsA(anything));
+    local.dead = false;
+    expect(await restoreEngine().incompleteRestore(), id);
+
+    await restoreEngine().recoverInterruptedRestore();
+
+    expect(restoredTables()['records'], ['r1', 'r2']);
+    expect(local.data[kDbKeyStorageKey], isNot(oldDbKey));
+    expectNoLeftovers();
+    expect(await restoreEngine().incompleteRestore(), id);
+    expect(Directory('${workDir.path}/$id').existsSync(), isTrue, reason: 'download cache kept to finish');
+    store.gets.clear();
+
+    final events = await restoreEngine().restore(c, k).toList();
+
+    expect(events.last, isA<RestoreDone>());
+    expect(store.gets, isNot(contains(BackupPaths.db(id, 1))));
+    expect(restoredTables()['records'], ['r1', 'r2']);
+    expect(await vaultContents(vault), {'u1/a.pdf': 'alpha', 'u1/b.pdf': 'bravo', 'u2/c.pdf': 'charlie'});
+    expect(local.data['balsm.backup.pending_takeover'], id);
+    expect(await restoreEngine().incompleteRestore(), isNull);
+    expectNoLeftovers();
   });
 }
