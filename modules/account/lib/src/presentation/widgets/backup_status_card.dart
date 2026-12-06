@@ -222,7 +222,7 @@ String _fullBody(Messages m, BackupTarget target, String where, int? bytes, Clou
   final limit = quota?.limitBytes;
   if (bytes == null || bytes <= 0 || quota == null || limit == null) return m.stFullBody(where);
   final free = limit - quota.usedBytes;
-  final freeText = free > 0 ? formatBackupBytes(free, m: m) : m.sizeMb(backupDigits(m, '0'));
+  final freeText = free > 0 ? formatBackupBytes(free, m: m) : m.sizeMb('0');
   return m.stFullDriveBody(formatBackupBytes(bytes, m: m), freeText);
 }
 

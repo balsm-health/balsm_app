@@ -64,6 +64,8 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `_restore_start.yaml` | Welcome -> Restore from backup -> account -> newest backup |
 | `_restore_finish.yaml` | lock password -> finish -> `TestMedAlpha` is back; no backup ask after a restore (backup turns itself on) |
 | `design-check-en.yaml`, `design-check-ar.yaml`, `_design_check.yaml` | fresh install (English / Arabic) -> a screenshot of every new backup screen: backup ask, Where, password sheet, Storage & sync, each cloud's screen, Disconnect sheet, restore list, password, Replace, Everything's back. Copy them to `docs/qa/evidence/cloud-backup/design-check/` |
+| `design-check-guard-{en,ar}.yaml` (`_design_check_guard.yaml`) | right after `design-check-<lang>`: Profile -> Remove this account -> a screenshot of the removal guard, then Back (nothing removed) |
+| `design-check-restore-password-{en,ar}.yaml` (`_design_check_restore_password.yaml`) | after `run.sh reinstall`: Welcome (Arabic for `-ar`) -> Restore from backup -> a screenshot of the password step; nothing restored |
 | `NN-*.yaml` | one per matrix row (`00` reproduces the Back up now finding) |
 | `18b-after-restore-check.yaml` | row 18's last steps alone (Meds shows the restored data with no relaunch), to re-check without another restore |
 

@@ -21,6 +21,7 @@ class AuthInput extends StatelessWidget {
     this.onChanged,
     this.autofillHints,
     this.inputFormatters,
+    this.borderColor = AppColors.border,
   });
   final TextEditingController controller;
   final String hint;
@@ -47,6 +48,11 @@ class AuthInput extends StatelessWidget {
 
   /// Input restrictions, such as digits only for a six-digit code.
   final List<TextInputFormatter>? inputFormatters;
+
+  /// The resting border. The sign-in fields use the light [AppColors.border];
+  /// a `.b-input` (the backup and restore forms) uses the control border,
+  /// [AppColors.ink500].
+  final Color borderColor;
   @override
   Widget build(BuildContext context) {
     final style = mono
@@ -77,7 +83,7 @@ class AuthInput extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+          borderSide: BorderSide(color: borderColor, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),

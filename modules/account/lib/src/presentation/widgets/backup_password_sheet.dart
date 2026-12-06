@@ -72,6 +72,8 @@ class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
         : widget.required
             ? m.passwordRequiredBody
             : m.passwordOptionalBody;
+    // `BkHero`'s heading: the display face (Montserrat, Cairo in Arabic).
+    final ar = Directionality.of(context) == TextDirection.rtl;
     return Material(
       color: AppColors.white,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
@@ -95,18 +97,11 @@ class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
               header: true,
               child: Text(
                 widget.change ? m.pwChangeTitle : m.passwordSheetTitle,
-                style: const TextStyle(
-                  fontSize: FontSizes.headline,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
+                style: Typo.title(ar: ar),
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              body,
-              style: const TextStyle(fontSize: FontSizes.description, height: 1.5, color: AppColors.textSecondary),
-            ),
+            Text(body, style: Typo.body(ar: ar)),
             const SizedBox(height: 18),
             Semantics(
               identifier: 'backup.password',

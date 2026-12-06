@@ -143,31 +143,31 @@ void main() {
   });
 
   group('Arabic', () {
-    test('dates use Arabic month names and Arabic-Indic digits', () {
+    test('dates use Arabic month names and Western digits, as the design', () {
       final text = formatBackupDate(ar, DateTime(2026, 12, 2, 9, 14), now: now);
       expect(text, contains('ديسمبر'));
-      expect(text, contains('٢٠٢٦'));
-      expect(text, isNot(matches(RegExp('[0-9]'))));
+      expect(text, contains('2026'));
+      expect(text, isNot(matches(RegExp('[٠-٩]'))));
     });
 
     test('today reads "Today, <time>"', () {
       final today = formatBackupDate(en, DateTime(2026, 12, 6, 9, 14), now: now);
       expect(today, allOf(startsWith('Today, 9:14'), endsWith('AM')));
-      expect(formatBackupDate(ar, DateTime(2026, 12, 6, 9, 14), now: now), startsWith('اليوم، ٩:١٤'));
+      expect(formatBackupDate(ar, DateTime(2026, 12, 6, 9, 14), now: now), startsWith('اليوم، 9:14'));
     });
 
-    test('sizes use Arabic units and digits', () {
-      expect(formatBackupBytes(340 << 20, m: ar), '٣٤٠ ميجابايت');
-      expect(formatBackupBytes(3 << 29, m: ar), '١٫٥ جيجابايت');
+    test('sizes use Arabic units and Western digits', () {
+      expect(formatBackupBytes(340 << 20, m: ar), '340 ميجابايت');
+      expect(formatBackupBytes(3 << 29, m: ar), '1.5 جيجابايت');
       expect(formatBackupBytes(3 << 29), '1.5 GB');
       expect(formatBackupBytes(null, m: ar), isEmpty);
     });
 
-    test('the card counts in Arabic digits', () {
+    test('the card counts in Western digits, as the design', () {
       final v = view(SyncState.syncing, m: ar, progress: const BackupProgress(1, 4));
-      expect(v.title, ar.stRunningPct('٢٥'));
+      expect(v.title, ar.stRunningPct('25'));
       final stale = view(SyncState.synced, m: ar, last: now.subtract(const Duration(days: 12)));
-      expect(stale.title, ar.stStaleTitleMany('١٢'));
+      expect(stale.title, ar.stStaleTitleMany('12'));
     });
 
     test('Wi-Fi stays one isolated, unbreakable token', () {
@@ -176,9 +176,9 @@ void main() {
       expect(line, isNot(contains('Wi-Fi')));
     });
 
-    test('relative times in the status line use Arabic digits', () {
+    test('relative times in the status line use Western digits', () {
       final s = SyncStatus(state: SyncState.synced, lastSyncedAt: DateTime.now().subtract(const Duration(hours: 3)));
-      expect(backupStatusText(ar, s, targetName: ar.targetDrive), contains('٣'));
+      expect(backupStatusText(ar, s, targetName: ar.targetDrive), contains('3'));
     });
   });
 }

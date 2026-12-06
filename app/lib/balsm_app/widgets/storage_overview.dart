@@ -13,15 +13,16 @@ import 'data_loc_pill.dart' show showCategoryStorage;
 import 'storage_locations.dart';
 
 /// "12.4 MB": KB under a megabyte, MB under a gigabyte, else GB, one decimal
-/// (1024-based). Arabic gets Arabic-Indic digits and the Arabic decimal mark.
-/// The strings are passed in, so it never reads the process locale.
-String formatBytes(StorageStrings st, int bytes, {required bool ar}) {
+/// (1024-based), in Western digits in both languages (as the design and the
+/// rest of the app). The strings are passed in, so it never reads the
+/// process locale.
+String formatBytes(StorageStrings st, int bytes) {
   const kb = 1024;
   const mb = 1024 * kb;
   const gb = 1024 * mb;
   const tb = 1024 * gb;
   // Rounds first, so 1023.99 KB reads "1.0 MB", never "1024.0 KB".
-  String one(num v) => localizeDigits(v.toStringAsFixed(1), ar: ar);
+  String one(num v) => v.toStringAsFixed(1);
   bool under(int unit, int next) => double.parse((bytes / unit).toStringAsFixed(1)) < next / unit;
   if (under(kb, mb)) return st.usage_kb(one(bytes / kb));
   if (under(mb, gb)) return st.usage_mb(one(bytes / mb));
@@ -31,12 +32,12 @@ String formatBytes(StorageStrings st, int bytes, {required bool ar}) {
 
 /// "6.2 of 15 GB": [used] in [limit]'s unit, so the quota reads with one unit
 /// (`BkStorageOverview`'s quota title). The limit drops a trailing ".0".
-({String used, String limit}) formatQuota(StorageStrings st, int used, int limit, {required bool ar}) {
+({String used, String limit}) formatQuota(StorageStrings st, int used, int limit) {
   const units = [1024, 1024 * 1024, 1024 * 1024 * 1024, 1024 * 1024 * 1024 * 1024];
   final unit = units.lastWhere((u) => limit >= u * 0.95, orElse: () => units.first);
   String n(num v, {bool trim = false}) {
     final t = v.toStringAsFixed(1);
-    return localizeDigits(trim && t.endsWith('.0') ? t.substring(0, t.length - 2) : t, ar: ar);
+    return trim && t.endsWith('.0') ? t.substring(0, t.length - 2) : t;
   }
 
   final total = n(limit / unit, trim: true);
@@ -47,14 +48,7 @@ String formatBytes(StorageStrings st, int bytes, {required bool ar}) {
     _ => st.usage_tb(total),
   };
   // A sliver of a large quota reads in its own unit ("120 MB of 15 GB"), never "0.0".
-  return (used: used / unit < 0.05 ? formatBytes(st, used, ar: ar) : n(used / unit), limit: label);
-}
-
-/// Western digits and '.' to Arabic-Indic digits and '٫' when [ar].
-String localizeDigits(String s, {required bool ar}) {
-  if (!ar) return s;
-  const digits = '٠١٢٣٤٥٦٧٨٩';
-  return s.split('').map((c) => c == '.' ? '٫' : (int.tryParse(c) == null ? c : digits[int.parse(c)])).join();
+  return (used: used / unit < 0.05 ? formatBytes(st, used) : n(used / unit), limit: label);
 }
 
 /// The last backup's size and the cloud account's quota; each null when it
@@ -146,7 +140,6 @@ class StorageOverview extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final st = s.strings.storage;
-    final ar = s.rtl;
     final phone = part != StoragePart.cloud;
     final backup = s.backup;
     final cloudPart = part != StoragePart.phone && backup.active;
@@ -165,7 +158,7 @@ class StorageOverview extends ConsumerWidget {
           _Head(s: s, inSheet: inSheet, icon: LucideIcons.smartphone, title: st.ov_phone),
           _UsageCard(
             s: s,
-            total: formatBytes(st, usage.total, ar: ar),
+            total: formatBytes(st, usage.total),
             caption: st.ov_used_by_balsm,
             rows: rows.map((e) => _UsageRow(e.key, e.value)).toList(),
           ),
@@ -180,7 +173,7 @@ class StorageOverview extends ConsumerWidget {
           if (backupBytes != null && backupBytes > 0) ...[
             _UsageCard(
               s: s,
-              total: formatBytes(st, backupBytes, ar: ar),
+              total: formatBytes(st, backupBytes),
               caption: st.ov_backup_caption,
               note: lastAt == null ? st.ov_backup_note_nodate : st.ov_backup_note(backupWhen(s, lastAt)),
             ),
@@ -288,7 +281,7 @@ class _UsageCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  formatBytes(st, e.$2.bytes, ar: ar),
+                  formatBytes(st, e.$2.bytes),
                   // Sizes are set in the mono face (`--font-mono`).
                   style: Typo.mono().copyWith(
                     fontSize: FontSizes.bodySm,
@@ -360,12 +353,12 @@ class _DriveQuotaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = s.strings.storage;
     final ar = s.rtl;
-    String size(int b) => formatBytes(st, b, ar: ar);
+    String size(int b) => formatBytes(st, b);
     final limit = quota.limitBytes;
     final mine = (backupBytes ?? 0).clamp(0, quota.usedBytes);
     final other = quota.usedBytes - mine;
     final free = limit == null ? null : (limit - quota.usedBytes).clamp(0, limit);
-    final of = limit == null ? null : formatQuota(st, quota.usedBytes, limit, ar: ar);
+    final of = limit == null ? null : formatQuota(st, quota.usedBytes, limit);
     return _Card(
       children: [
         Text(
@@ -427,6 +420,10 @@ class _Meter extends StatelessWidget {
         child: SizedBox(
           height: 8,
           child: Row(
+            // Stretched: a childless ColoredBox takes the smallest size it is
+            // allowed, so in a loose-height Row each segment was 0 tall and
+            // the bar drew nothing but its gap.
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: segments
                 .where((e) => e.$1 > 0)
                 // Thousandths, so a tiny share still gets a sliver.

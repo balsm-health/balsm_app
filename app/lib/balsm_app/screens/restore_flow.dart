@@ -10,7 +10,6 @@ import 'package:account/account.dart'
         BackupSheetFrame,
         accountMessagesOf,
         accountStrings,
-        backupDigits,
         formatBackupBytes;
 import 'package:auth/auth.dart' show OfflineAccountService, UserSignedOut, offlineAccountServiceProvider;
 import 'package:core/core.dart';
@@ -1067,7 +1066,7 @@ class _ViewPage extends StatelessWidget {
           icon: LucideIcons.keyRound,
           tone: BackupHeroTone.warn,
           title: r.wrongpw_title,
-          body: tries > 0 ? r.wrongpw_body(_digits(s, '$tries')) : r.wrongpw_forgot_body,
+          body: tries > 0 ? r.wrongpw_body('$tries') : r.wrongpw_forgot_body,
           actions: [
             button('restore.tryAgain', r.try_again, c.askPasswordAgain),
             button('restore.startFresh', r.start_fresh, onFresh, variant: BtnVariant.ghost),
@@ -1232,7 +1231,7 @@ class _ViewPage extends StatelessWidget {
               _ErrorLine(
                 s: s,
                 text: switch (error) {
-                  _LockError.short => r.pw_short(_digits(s, '${OfflineAccountService.minPasswordLength}')),
+                  _LockError.short => r.pw_short('${OfflineAccountService.minPasswordLength}'),
                   _LockError.mismatch => r.pw_mismatch,
                   _LockError.failed => r.lock_failed,
                 },
@@ -1242,9 +1241,6 @@ class _ViewPage extends StatelessWidget {
     };
   }
 }
-
-/// [text]'s digits in the app's script (Arabic-Indic in Arabic).
-String _digits(PatientAppState s, String text) => backupDigits(accountMessagesOf(s.lang.value), text);
 
 /// `BkRestoreSearch`: a spinner, what is being looked for and where.
 class _Searching extends StatelessWidget {
@@ -1810,6 +1806,8 @@ class _FieldState extends State<_Field> {
                 controller: widget.controller,
                 hint: widget.hint,
                 accent: s.accent,
+                // `.b-input`: the control border, as the backup password sheet.
+                borderColor: AppColors.ink500,
                 keyboard: widget.keyboard,
                 obscure: widget.obscure && !shown,
                 forceLtr: widget.obscure || widget.keyboard == TextInputType.emailAddress,

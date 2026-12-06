@@ -106,7 +106,7 @@ void main() {
     final text =
         tester.widgetList<Text>(find.descendant(of: card, matching: find.byType(Text))).map((t) => t.data).join('\n');
     expect(text, contains('ديسمبر'), reason: 'Arabic month name');
-    expect(text, contains('٩:٠٥'), reason: 'the time, in Arabic digits');
+    expect(text, contains('9:05'), reason: 'the time, in Western digits as the design');
     expect(tester.takeException(), isNull);
   });
 }

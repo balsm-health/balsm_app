@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:account/account.dart' show BackupNote, BackupTone;
+import 'package:account/account.dart' show BackupNote, BackupTone, accountStrings;
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -78,6 +78,9 @@ Future<bool> guardRemovalWithBackup(
 }) async {
   final s = AppScope.of(context);
   final lookup = _backupOnRecord(ref);
+  // The backup card's date and size come from the account module's copy,
+  // whose Arabic is a deferred library: load it while the spinner shows.
+  final copy = accountStrings.loadFor(Locale(s.lang.value));
   // Looking can take a few seconds (keychain and cloud): say so.
   // Pushed now (showDialog pushes synchronously), popped below once the
   // lookup is done; it cannot be dismissed in between.
@@ -88,6 +91,7 @@ Future<bool> guardRemovalWithBackup(
     builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
   );
   final backup = await lookup;
+  await copy;
   if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
   await checking;
   if (backup == null) return true;

@@ -1412,6 +1412,15 @@ void main() {
       expect(order, ['pause', 'remove']);
     });
 
+    testWidgets("in Arabic the backup card's size is in Arabic, not the English fallback", (tester) async {
+      state.setLang(LanguageCode.ar);
+      engine.candidates = [_candidate('b1', sizeBytes: 3 << 20)];
+      await pumpRemove(tester, kept: 'b1');
+
+      expect(find.textContaining('3 ميجابايت'), findsOneWidget, reason: "the account module's Arabic is loaded first");
+      expect(find.textContaining('MB'), findsNothing);
+    });
+
     testWidgets('a backup that is on: Back up now, then remove, in that order', (tester) async {
       engine.candidates = [_candidate('b1')];
       await state.backup.setEnabled(true);

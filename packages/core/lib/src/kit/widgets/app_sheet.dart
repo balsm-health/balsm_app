@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
+import 'accent_scope.dart';
 
 /// Sheet width at medium and up: `.app-sheet` (Modal md, 460) or
 /// `.app-sheet--lg` (Modal lg, 640) for the forms that need the room —
@@ -69,11 +70,19 @@ Future<R?> showAppSheet<R>(
   TextDirection? textDirection,
 }) {
   final dir = textDirection ?? Directionality.maybeOf(context) ?? TextDirection.ltr;
+  // The route sits on the navigator, above the caller's [AccentScope]; carry
+  // the caller's accent over, as its direction is, so the sheet's buttons,
+  // checkboxes and icons follow `--app-accent` instead of the kit's blue.
+  final accent = context.getInheritedWidgetOfExactType<AccentScope>()?.accent;
   final dialog = MediaQuery.sizeOf(context).width >= BalsmWindow.mediumMin;
-  Widget present(Widget child) => Directionality(
-        textDirection: dir,
-        child: SheetPresentation(dialog: dialog, child: child),
-      );
+  Widget present(Widget child) {
+    final body = Directionality(
+      textDirection: dir,
+      child: SheetPresentation(dialog: dialog, child: child),
+    );
+    return accent == null ? body : AccentScope(accent: accent, child: body);
+  }
+
   // The screen name product analytics logs (AnalyticsRouteObserver).
   final settings = RouteSettings(name: name);
   if (!dialog) {
@@ -133,7 +142,7 @@ Future<R?> showAppSheet<R>(
               borderRadius: BorderRadius.circular(AppRadii.xl),
               // The bottom-sheet route supplies a Material; the dialog route
               // does not, and Text without one loses its default style.
-              child: Material(color: Colors.transparent, child: builder(ctx)),
+              child: Material(color: Colors.transparent, child: Builder(builder: builder)),
             ),
           ),
         ),

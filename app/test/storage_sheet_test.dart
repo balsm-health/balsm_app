@@ -639,6 +639,22 @@ void main() {
       expect(labs, lessThan(health));
     });
 
+    testWidgets('the category meter draws each kind as an 8-high segment, never a blank gap', (tester) async {
+      usage = measured({UsageCategory.labTests: 3 * mb, UsageCategory.healthData: 900 * kb});
+      final s = stateWith();
+      await openSheet(tester, s);
+
+      final segments = find.byWidgetPredicate(
+        (w) => w is ColoredBox && (w.color == AppColors.hueBlue || w.color == AppColors.ink500),
+      );
+      expect(segments, findsNWidgets(2));
+      for (final e in segments.evaluate()) {
+        final size = tester.getSize(find.byWidget(e.widget));
+        expect(size.height, 8, reason: 'a childless ColoredBox in a loose Row was 0 tall');
+        expect(size.width, greaterThan(0));
+      }
+    });
+
     testWidgets('gigabytes read in GB', (tester) async {
       usage = measured({UsageCategory.other: (1.5 * gb).round()});
       final s = stateWith();
@@ -732,15 +748,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('lays out in Arabic with Arabic digits', (tester) async {
+    testWidgets('lays out in Arabic with Arabic units and Western digits, as the design', (tester) async {
       usage = measured({UsageCategory.checkInPhotos: (12.4 * mb).round(), UsageCategory.scans: 2 * mb});
       final s = stateWith()..setLang(LanguageCode.ar);
       await openSheet(tester, s);
       final t = st(s);
       expect(find.text(t.usage_checkin), findsOneWidget);
       expect(find.text(t.ov_phone), findsOneWidget, reason: 'Arabic eyebrows are not upper-cased');
-      expect(find.text('١٢٫٤ م.ب'), findsOneWidget);
-      expect(find.text('١٤٫٤ م.ب'), findsOneWidget);
+      expect(find.text('12.4 م.ب'), findsOneWidget);
+      expect(find.text('14.4 م.ب'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -814,12 +830,12 @@ void main() {
 
     test('sizes: KB under a megabyte, MB under a gigabyte, else GB', () {
       final t = PatientAppState().strings.storage;
-      expect(formatBytes(t, 0, ar: false), '0.0 KB');
-      expect(formatBytes(t, 1536, ar: false), '1.5 KB');
-      expect(formatBytes(t, mb - 1, ar: false), '1.0 MB');
-      expect(formatBytes(t, mb, ar: false), '1.0 MB');
-      expect(formatBytes(t, gb - 1, ar: false), '1.0 GB');
-      expect(formatBytes(t, gb, ar: false), '1.0 GB');
+      expect(formatBytes(t, 0), '0.0 KB');
+      expect(formatBytes(t, 1536), '1.5 KB');
+      expect(formatBytes(t, mb - 1), '1.0 MB');
+      expect(formatBytes(t, mb), '1.0 MB');
+      expect(formatBytes(t, gb - 1), '1.0 GB');
+      expect(formatBytes(t, gb), '1.0 GB');
     });
   });
 }
