@@ -193,6 +193,11 @@ class RestoreEngine {
   Stream<RestoreProgress> restore(BackupCandidate c, BackupKeys keys) async* {
     final id = c.backupId;
     if (!_validId.hasMatch(id)) throw ArgumentError('invalid backup id');
+    // A staged key means a swap was cut short; restoring over it could drop
+    // the only copy of the user's database. Boot recovery clears it.
+    if (await _local.readToken(stagingDbKeyStorageKey) != null) {
+      throw StateError('an interrupted restore must be recovered first');
+    }
     yield const RestoreStep('manifest', 0);
     final manifestBytes = await _store.get(BackupPaths.manifest(id));
     if (manifestBytes == null) throw StateError('backup manifest missing');

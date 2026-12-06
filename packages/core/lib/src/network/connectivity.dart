@@ -15,6 +15,17 @@ Stream<bool> connectivityOnlineStream() async* {
 
 bool _isOnline(List<ConnectivityResult> results) => results.any((r) => r != ConnectivityResult.none);
 
+/// Whether the device is on Wi-Fi or Ethernet right now (an unmetered link,
+/// as far as the platform can tell). False when unknown.
+Future<bool> onUnmeteredNetwork() async {
+  try {
+    final results = await Connectivity().checkConnectivity();
+    return results.any((r) => r == ConnectivityResult.wifi || r == ConnectivityResult.ethernet);
+  } on Object {
+    return false;
+  }
+}
+
 /// Interface state for the UI — NOT a precondition for making requests.
 ///
 /// `connectivity_plus` reports whether an interface is up, not whether a server

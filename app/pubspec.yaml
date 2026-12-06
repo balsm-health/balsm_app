@@ -87,6 +87,7 @@ dependencies:
   url_strategy: ^0.3.0
   vaccinations:
     path: ../modules/vaccinations
+  workmanager: ^0.10.10
   xml: ^6.6.1
 dev_dependencies:
   balsm_lints:

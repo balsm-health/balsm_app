@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/events/app_event.dart';
 import '../event_bus/event_bus.dart';
-import 'backup_adapter.dart';
 
 final backupDebouncerProvider = Provider<BackupDebouncer>((ref) {
   final bus = ref.watch(eventBusProvider);
@@ -12,6 +11,9 @@ final backupDebouncerProvider = Provider<BackupDebouncer>((ref) {
   return debouncer;
 });
 
+/// Publishes `backup_flush_requested` (consumed by `BackupService`) about an
+/// hour after the last data change, at once for critical events, and when the
+/// app goes to the background with a change not yet flushed.
 class BackupDebouncer with WidgetsBindingObserver {
   BackupDebouncer(this._bus) {
     WidgetsBinding.instance.addObserver(this);
@@ -19,14 +21,21 @@ class BackupDebouncer with WidgetsBindingObserver {
   }
 
   final EventBus _bus;
-  BackupAdapter? adapter;
   StreamSubscription<AppEvent>? _sub;
   Timer? _debounce;
 
+  /// A change happened since the last flush request.
+  bool _pending = false;
+
   static const _window = Duration(hours: 1);
+  static const _flushEvent = 'backup_flush_requested';
   static const _criticalEvents = {'dose_taken', 'medication_added', 'deletion_requested'};
 
   void _onEvent(AppEvent event) {
+    // Our own request is not a data change; counting it re-armed the timer
+    // and requested a backup every hour forever.
+    if (event.eventName == _flushEvent) return;
+    _pending = true;
     if (_criticalEvents.contains(event.eventName)) {
       _flush();
     } else {
@@ -37,12 +46,12 @@ class BackupDebouncer with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) _flush();
+    if (state == AppLifecycleState.paused && _pending) _flush();
   }
 
   void _flush() {
     _debounce?.cancel();
-    // adapter.upload() called by the caller once they have the blob
+    _pending = false;
     _bus.publish(_BackupFlushRequested());
   }
 
@@ -55,7 +64,7 @@ class BackupDebouncer with WidgetsBindingObserver {
 
 class _BackupFlushRequested extends AppEvent {
   @override
-  String get eventName => 'backup_flush_requested';
+  String get eventName => BackupDebouncer._flushEvent;
   @override
   Map<String, dynamic> toJson() => {};
 }

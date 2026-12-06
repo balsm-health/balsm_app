@@ -55,6 +55,10 @@ const Set<String> kNonPhiAllowlist = {
   // Product-analytics dimensions. Structural only — a funnel step index, an
   // experiment arm, the state a toggle moved to.
   'step', 'variant', 'enabled', 'source', 'result',
+  // Cloud backup outcomes: the target ('icloud' | 'drive'), coarse size and
+  // uploaded-file buckets, and a constant error class. Never names or counts
+  // of medical items.
+  'target', 'size_bucket', 'files_bucket', 'error_class',
   // Support-only session replay (super properties while it runs): a flag, when
   // the consent runs out, and a random code with no link to the person.
   'support_recording', 'support_recording_expires_at', 'support_code',

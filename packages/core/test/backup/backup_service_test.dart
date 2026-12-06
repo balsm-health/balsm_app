@@ -1,165 +1,496 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// In-memory snapshot — no DB needed.
-class _FakeSnapshot implements SnapshotPort {
-  Map<String, dynamic>? imported;
-  @override
-  Future<Map<String, dynamic>> export() async => {
-        'schemaVersion': 1,
-        'tables': {
-          'health_profile': [
-            {'id': 'p1', 'user_id': 'u1', 'blood_type': 'B+', 'updated_at': '2026-01-01T00:00:00Z'},
-          ],
-        },
-      };
-  @override
-  Future<void> import(Map<String, dynamic> s) async => imported = s;
-}
+/// Scripted engine: [results] answer successive runs (a thrown object is
+/// thrown); [gate] holds a run open until completed.
+class _FakeEngine implements BackupEngine {
+  final runs = <({bool passwordRequired, Set<String> purge})>[];
+  final results = <Object>[];
+  Completer<void>? gate;
+  void Function()? duringRun;
+  int deleteAlls = 0;
+  int storedDeletes = 0;
+  int separates = 0;
+  final passwords = <String?>[];
+  bool _running = false;
 
-/// Records uploads; can be told to fail (simulating offline).
-class _RecordingAdapter implements BackupAdapter {
-  final store = <String, Uint8List>{};
-  bool fail = false;
   @override
-  Future<void> upload(Uint8List blob, String key) async {
-    if (fail) throw Exception('offline');
-    store[key] = blob;
+  Future<BackupRunResult> run({
+    required bool passwordRequired,
+    Set<String> purgeAccounts = const {},
+    bool takeOver = false,
+  }) async {
+    if (_running) throw StateError('backup already running');
+    _running = true;
+    try {
+      runs.add((passwordRequired: passwordRequired, purge: purgeAccounts));
+      duringRun?.call();
+      await gate?.future;
+      final next = results.isEmpty ? BackupCompleted(DateTime(2026, 12, 6), 5 << 20, 3) : results.removeAt(0);
+      if (next is BackupRunResult) return next;
+      Error.throwWithStackTrace(next, StackTrace.current);
+    } finally {
+      _running = false;
+    }
   }
 
   @override
-  Future<Uint8List?> download(String key) async => store[key];
+  Future<void> setPassword(String? password) async => passwords.add(password);
+
   @override
-  Future<bool> hasBackup(String key) async => store.containsKey(key);
+  Future<void> deleteAll() async => deleteAlls++;
+
+  @override
+  Future<void> deleteStoredBackup() async => storedDeletes++;
+
+  @override
+  Future<void> startSeparateBackup() async => separates++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Analytics extends NoopAnalyticsLogger {
+  final events = <(String, Map<String, Object?>)>[];
+  @override
+  void logEvent(String name, {Map<String, Object?>? props, bool key = false}) => events.add((name, props ?? {}));
 }
 
 void main() {
   late EventBus bus;
   late SyncStatusNotifier status;
-  late FakeSecureStorage storage;
-  late _RecordingAdapter adapter;
-  late _FakeSnapshot snapshot;
+  late FakeSecureStorage local;
+  late _Analytics analytics;
   late StreamController<bool> online;
+  late Map<BackupTarget, _FakeEngine> engines;
+  late BackupSettings settings;
+  late bool wifi;
+  late List<BackupProgress?> progress;
 
   BackupService build() => BackupService(
         bus: bus,
-        snapshot: snapshot,
-        adapter: adapter,
-        storage: storage,
+        engineFor: (t) => engines[t]!,
         status: status,
-        userId: 'u1',
+        analytics: analytics,
+        settings: () async => settings,
+        onWifi: () async => wifi,
+        local: local,
         onlineStream: online.stream,
+        onProgress: progress.add,
       );
 
   setUp(() {
     bus = EventBus();
     status = SyncStatusNotifier();
-    storage = FakeSecureStorage();
-    adapter = _RecordingAdapter();
-    snapshot = _FakeSnapshot();
+    local = FakeSecureStorage();
+    analytics = _Analytics();
     online = StreamController<bool>.broadcast();
+    engines = {BackupTarget.icloud: _FakeEngine(), BackupTarget.drive: _FakeEngine()};
+    settings = const BackupSettings(enabled: true, target: BackupTarget.drive);
+    wifi = true;
+    progress = [];
   });
 
-  test('provision generates a recovery code once', () async {
-    final svc = build();
-    final code = await svc.provisionIfNeeded();
-    expect(code, isNotNull);
-    expect(await svc.isProvisioned(), isTrue);
-    expect(await svc.provisionIfNeeded(), isNull); // idempotent
-    svc.dispose();
-  });
+  tearDown(() => debugDefaultTargetPlatformOverride = null);
 
-  test('flush snapshots → encrypts → uploads; status synced', () async {
+  _FakeEngine drive() => engines[BackupTarget.drive]!;
+
+  test('disabled: the engine is never called, manual or not', () async {
+    settings = const BackupSettings(enabled: false, target: BackupTarget.drive, cellular: true);
     final svc = build();
-    await svc.provisionIfNeeded();
     await svc.flush();
-    expect(adapter.store['balsm-backup-u1.aes'], isNotNull);
-    expect(status.state.state, SyncState.synced);
-    // Uploaded blob is a valid BLSM blob, not plaintext.
-    final blob = adapter.store['balsm-backup-u1.aes']!;
-    expect(String.fromCharCodes(blob.sublist(0, 4)), 'BLSM');
+    await svc.flush(manual: true);
+    expect(drive().runs, isEmpty);
     svc.dispose();
   });
 
-  test('critical event triggers a flush via the bus', () async {
+  test('cellular off and not on Wi-Fi: automatic runs skip, manual runs go', () async {
+    wifi = false;
     final svc = build();
-    await svc.provisionIfNeeded();
-    bus.publish(_FlushEvent());
-    await _until(() => adapter.store.isNotEmpty); // flush runs Argon2id (slow)
-    expect(adapter.store.isNotEmpty, isTrue);
-    svc.dispose();
-  });
-
-  test('offline upload marks dirty + offline, then retries on reconnect', () async {
-    final svc = build();
-    await svc.provisionIfNeeded();
-    adapter.fail = true;
     await svc.flush();
-    expect(status.state.state, SyncState.offline);
-    expect(await storage.readToken('balsm.backup.dirty'), '1');
-    expect(adapter.store.isEmpty, isTrue);
+    expect(drive().runs, isEmpty);
+    await svc.flush(manual: true);
+    expect(drive().runs, hasLength(1));
+    svc.dispose();
+  });
 
-    // Reconnect → auto-retry succeeds.
-    adapter.fail = false;
+  test('cellular on: automatic runs go without Wi-Fi', () async {
+    wifi = false;
+    settings = const BackupSettings(enabled: true, target: BackupTarget.drive, cellular: true);
+    final svc = build();
+    await svc.flush();
+    expect(drive().runs, hasLength(1));
+    svc.dispose();
+  });
+
+  group('each result maps to a status', () {
+    Future<SyncStatus> after(Object result) async {
+      drive().results.add(result);
+      final svc = build();
+      await svc.flush();
+      svc.dispose();
+      return status.state;
+    }
+
+    test('completed -> synced at the run time', () async {
+      final s = await after(BackupCompleted(DateTime(2026, 12, 1, 9), 1, 0));
+      expect(s.state, SyncState.synced);
+      expect(s.lastSyncedAt, DateTime(2026, 12, 1, 9));
+    });
+
+    test('owned elsewhere -> ownedElsewhere', () async {
+      expect((await after(BackupOwnedElsewhere('Pixel 9', DateTime(2026)))).state, SyncState.ownedElsewhere);
+    });
+
+    test('needs password -> needsPassword', () async {
+      expect((await after(const BackupNeedsPassword())).state, SyncState.needsPassword);
+    });
+
+    test('insufficient space -> lowSpace carrying the bytes needed', () async {
+      final s = await after(const BackupInsufficientSpace(123456));
+      expect(s.state, SyncState.lowSpace);
+      expect(s.message, '123456');
+    });
+
+    test('quota -> quotaFull', () async {
+      expect((await after(const BackupStoreQuotaException())).state, SyncState.quotaFull);
+    });
+
+    test('a network error -> offline', () async {
+      expect((await after(const SocketException('down'))).state, SyncState.offline);
+    });
+
+    test('any other error -> error', () async {
+      expect((await after(StateError('boom'))).state, SyncState.error);
+    });
+  });
+
+  test('quota full is not retried when the device comes back online', () async {
+    drive().results.add(const BackupStoreQuotaException());
+    final svc = build();
+    await svc.flush();
     online.add(true);
-    await _until(() => adapter.store.isNotEmpty);
-    expect(adapter.store.isNotEmpty, isTrue);
-    expect(status.state.state, SyncState.synced);
-    expect(await storage.readToken('balsm.backup.dirty'), isNull);
+    await pumpEventQueue();
+    expect(drive().runs, hasLength(1));
+    expect(status.state.state, SyncState.quotaFull);
     svc.dispose();
   });
 
-  test('revealCode returns the stored code; rotate invalidates the old one', () async {
+  test('a generic error marks dirty and retries once back online', () async {
+    drive().results.add(const SocketException('down'));
     final svc = build();
-    final original = (await svc.provisionIfNeeded())!;
-    expect(await svc.revealCode(), original);
     await svc.flush();
-
-    final rotated = await svc.rotate();
-    expect(rotated, isNot(original));
-    expect(await svc.revealCode(), rotated);
-
-    // Old code can no longer decrypt the (re-uploaded) blob.
-    final restore =
-        RestoreService(adapter: adapter, snapshot: _FakeSnapshot(), storage: FakeSecureStorage(), userId: 'u1');
-    expect(() => restore.restore(original), throwsA(isA<BackupDecryptException>()));
-    await restore.restore(rotated); // new code works
+    expect(await local.readToken('balsm.backup.dirty'), '1');
+    online.add(true);
+    await pumpEventQueue();
+    expect(drive().runs, hasLength(2));
+    expect(status.state.state, SyncState.synced);
+    expect(await local.readToken('balsm.backup.dirty'), isNull);
     svc.dispose();
   });
 
-  test('restore downloads + decrypts + imports with the recovery code', () async {
+  test('a backup_flush_requested event triggers a run', () async {
     final svc = build();
-    final code = (await svc.provisionIfNeeded())!;
-    await svc.flush(); // produces a blob in the shared adapter
-
-    // New device: fresh storage + snapshot, same cloud adapter.
-    final freshSnapshot = _FakeSnapshot();
-    final restore = RestoreService(
-      adapter: adapter,
-      snapshot: freshSnapshot,
-      storage: FakeSecureStorage(),
-      userId: 'u1',
-    );
-    expect(await restore.hasBackup(), isTrue);
-    await restore.restore(code);
-    expect(freshSnapshot.imported, isNotNull);
-    expect(freshSnapshot.imported!['tables'], isNotNull);
+    bus.publish(_FlushRequested());
+    await pumpEventQueue();
+    expect(drive().runs, hasLength(1));
     svc.dispose();
+  });
+
+  test('triggers during a run re-run once after it, never concurrently', () async {
+    drive().gate = Completer<void>();
+    final svc = build();
+    final first = svc.flush();
+    await pumpEventQueue();
+    final second = svc.flush();
+    final third = svc.flush();
+    drive().gate!.complete();
+    await Future.wait([first, second, third]);
+    expect(drive().runs, hasLength(2));
+    svc.dispose();
+  });
+
+  group('telemetry', () {
+    test('backup_completed carries only target, duration and buckets', () async {
+      drive().results.add(BackupCompleted(DateTime(2026), 150 << 20, 42));
+      final svc = build();
+      await svc.flush();
+      final (name, props) = analytics.events.single;
+      expect(name, 'backup_completed');
+      expect(props.keys.toSet(), {'target', 'duration_ms', 'size_bucket', 'files_bucket'});
+      expect(props['target'], 'drive');
+      expect(props['size_bucket'], '100MB-1GB');
+      expect(props['files_bucket'], '11-100');
+      expect(props['duration_ms'], isA<int>());
+      svc.dispose();
+    });
+
+    test('backup_failed carries only target and error class', () async {
+      drive().results.add(StateError('secret file name.pdf'));
+      final svc = build();
+      await svc.flush();
+      final (name, props) = analytics.events.single;
+      expect(name, 'backup_failed');
+      expect(props.keys.toSet(), {'target', 'error_class'});
+      expect(props['error_class'], 'other');
+      svc.dispose();
+    });
+
+    test('every prop key is on the telemetry allowlist', () {
+      expect(kTelemetryAllowlist, containsAll(['target', 'duration_ms', 'size_bucket', 'files_bucket', 'error_class']));
+    });
+
+    test('buckets', () {
+      expect(backupSizeBucket(0), '<10MB');
+      expect(backupSizeBucket(10 << 20), '10-100MB');
+      expect(backupSizeBucket(100 << 20), '100MB-1GB');
+      expect(backupSizeBucket(1 << 30), '>1GB');
+      expect(backupFilesBucket(0), '0');
+      expect(backupFilesBucket(10), '1-10');
+      expect(backupFilesBucket(100), '11-100');
+      expect(backupFilesBucket(101), '>100');
+    });
+  });
+
+  test('stale when the last success is more than 7 days old', () {
+    expect(SyncStatus(lastSyncedAt: DateTime.now().subtract(const Duration(days: 8))).stale, isTrue);
+    expect(SyncStatus(lastSyncedAt: DateTime.now().subtract(const Duration(days: 6))).stale, isFalse);
+    expect(const SyncStatus().stale, isFalse);
+  });
+
+  test('paused: manual and automatic runs skip with status paused; resume runs one backup', () async {
+    final svc = build();
+    await svc.pauseAutomatic();
+    expect(await svc.isPaused(), isTrue);
+    await svc.flush();
+    await svc.flush(manual: true);
+    expect(drive().runs, isEmpty);
+    expect(status.state.state, SyncState.paused);
+
+    await svc.resume();
+    expect(await svc.isPaused(), isFalse);
+    expect(drive().runs, hasLength(1));
+    expect(status.state.state, SyncState.synced);
+    svc.dispose();
+  });
+
+  test('onDeletionCancelled runs a manual backup', () async {
+    wifi = false;
+    final svc = build();
+    await svc.onDeletionCancelled();
+    expect(drive().runs, hasLength(1));
+    svc.dispose();
+  });
+
+  test('progress is set while a run is in flight and cleared after', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    BackupProgress? seen;
+    drive().duringRun = () => seen = container.read(backupProgressProvider);
+    final svc = BackupService(
+      bus: bus,
+      engineFor: (t) => engines[t]!,
+      status: status,
+      analytics: analytics,
+      settings: () async => settings,
+      onWifi: () async => wifi,
+      local: local,
+      onProgress: (p) => container.read(backupProgressProvider.notifier).state = p,
+    );
+    await svc.flush();
+    expect(seen, isNotNull);
+    expect(container.read(backupProgressProvider), isNull);
+    svc.dispose();
+  });
+
+  group('password', () {
+    test('required on Android for either target and on iPhone for Drive only', () {
+      final svc = build();
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(svc.passwordRequiredFor(BackupTarget.icloud), isTrue);
+      expect(svc.passwordRequiredFor(BackupTarget.drive), isTrue);
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      expect(svc.passwordRequiredFor(BackupTarget.icloud), isFalse);
+      expect(svc.passwordRequiredFor(BackupTarget.drive), isTrue);
+      svc.dispose();
+    });
+
+    test('runs pass whether a password is required', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      final svc = build();
+      await svc.flush();
+      expect(engines[BackupTarget.icloud]!.runs.single.passwordRequired, isFalse);
+      svc.dispose();
+    });
+
+    test('setting a password stores it, then backs up', () async {
+      final svc = build();
+      await svc.setPassword('pw12345678');
+      expect(drive().passwords, ['pw12345678']);
+      expect(drive().runs, hasLength(1));
+      svc.dispose();
+    });
+  });
+
+  test('deleteBackup deletes the whole backup and forgets the last success', () async {
+    final svc = build();
+    await svc.flush();
+    await svc.deleteBackup();
+    expect(drive().deleteAlls, 1);
+    expect(await local.readToken('balsm.backup.last'), isNull);
+    expect(status.state.state, SyncState.idle);
+    svc.dispose();
+  });
+
+  test('backUpSeparately starts a new backup and runs it', () async {
+    drive().results.add(BackupOwnedElsewhere('Pixel 9', DateTime(2026)));
+    final svc = build();
+    await svc.flush();
+    await svc.backUpSeparately();
+    expect(drive().separates, 1);
+    expect(drive().runs, hasLength(2));
+    expect(status.state.state, SyncState.synced);
+    svc.dispose();
+  });
+
+  group('switchTarget', () {
+    test('backs up to the new target, then deletes the old copy when asked', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      final svc = build();
+      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isTrue);
+      expect(drive().runs, hasLength(1));
+      expect(engines[BackupTarget.icloud]!.storedDeletes, 1);
+      expect(engines[BackupTarget.icloud]!.deleteAlls, 0);
+      svc.dispose();
+    });
+
+    test('paused: neither backs up nor deletes the old copy', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      final svc = build();
+      await svc.pauseAutomatic();
+      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isFalse);
+      expect(drive().runs, isEmpty);
+      expect(engines[BackupTarget.icloud]!.storedDeletes, 0);
+      svc.dispose();
+    });
+
+    test('keeps the old copy when the new backup did not complete', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      drive().results.add(const BackupNeedsPassword());
+      final svc = build();
+      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isFalse);
+      expect(engines[BackupTarget.icloud]!.storedDeletes, 0);
+      expect(status.state.state, SyncState.needsPassword);
+      svc.dispose();
+    });
+  });
+
+  group('account deletion', () {
+    test('the last account deletes the whole backup', () async {
+      final svc = build();
+      await svc.onAccountDeleted('u1', lastAccount: true);
+      expect(drive().deleteAlls, 1);
+      expect(drive().runs, isEmpty);
+      svc.dispose();
+    });
+
+    test('another account remains: a purge run without the deleted account', () async {
+      wifi = false;
+      final svc = build();
+      await svc.onAccountDeleted('u1', lastAccount: false);
+      expect(drive().runs.single.purge, {'u1'});
+      // Done: later runs purge nothing.
+      await svc.flush(manual: true);
+      expect(drive().runs.last.purge, isEmpty);
+      svc.dispose();
+    });
+
+    test('a failed purge is kept and retried by the next run', () async {
+      drive().results.add(const SocketException('down'));
+      final svc = build();
+      await svc.onAccountDeleted('u1', lastAccount: false);
+      online.add(true);
+      await pumpEventQueue();
+      expect(drive().runs.map((r) => r.purge), [
+        {'u1'},
+        {'u1'},
+      ]);
+      svc.dispose();
+    });
+
+    test('a failed whole-backup delete is retried by the next run', () async {
+      final svc = build();
+      final failing = _ThrowingDeleteEngine();
+      engines[BackupTarget.drive] = failing;
+      await svc.onAccountDeleted('u1', lastAccount: true);
+      failing.fail = false;
+      await svc.flush(manual: true);
+      expect(failing.deleteAlls, 1);
+      expect(failing.runs, isEmpty);
+      svc.dispose();
+    });
+  });
+
+  test('hydrateStatus while disabled: idle, and an owed run is not attempted', () async {
+    await local.writeToken('balsm.backup.dirty', '1');
+    settings = const BackupSettings(enabled: false, target: BackupTarget.drive);
+    final svc = build();
+    await svc.hydrateStatus();
+    await pumpEventQueue();
+    expect(status.state.state, SyncState.idle);
+    expect(drive().runs, isEmpty);
+    svc.dispose();
+  });
+
+  test('hydrateStatus retries a run the last session owed', () async {
+    await local.writeToken('balsm.backup.dirty', '1');
+    final svc = build();
+    await svc.hydrateStatus();
+    await pumpEventQueue();
+    expect(drive().runs, hasLength(1));
+    svc.dispose();
+  });
+
+  test('hydrateStatus restores the last success, and paused wins', () async {
+    final svc = build();
+    await svc.flush();
+    final fresh = SyncStatusNotifier();
+    final again = BackupService(
+      bus: bus,
+      engineFor: (t) => engines[t]!,
+      status: fresh,
+      analytics: analytics,
+      settings: () async => settings,
+      onWifi: () async => wifi,
+      local: local,
+    );
+    await again.hydrateStatus();
+    expect(fresh.state.state, SyncState.synced);
+    expect(fresh.state.lastSyncedAt, DateTime(2026, 12, 6));
+    await again.pauseAutomatic();
+    await again.hydrateStatus();
+    expect(fresh.state.state, SyncState.paused);
+    svc.dispose();
+    again.dispose();
   });
 }
 
-/// Polls [cond] until true or a timeout (handles fire-and-forget async flush).
-Future<void> _until(bool Function() cond, {Duration timeout = const Duration(seconds: 5)}) async {
-  final deadline = DateTime.now().add(timeout);
-  while (!cond() && DateTime.now().isBefore(deadline)) {
-    await Future<void>.delayed(const Duration(milliseconds: 25));
+class _ThrowingDeleteEngine extends _FakeEngine {
+  bool fail = true;
+  @override
+  Future<void> deleteAll() async {
+    if (fail) throw const SocketException('down');
+    deleteAlls++;
   }
 }
 
-class _FlushEvent extends AppEvent {
+class _FlushRequested extends AppEvent {
   @override
   String get eventName => 'backup_flush_requested';
   @override

@@ -413,6 +413,20 @@ void main() {
     expect(local.data.containsKey('balsm.backup.wrapped_key'), isFalse);
   });
 
+  test('deleteStoredBackup removes the stored backup but keeps local key material', () async {
+    final e = engine();
+    await e.setPassword('pw12345678');
+    await e.run(passwordRequired: true);
+    final kept = await keyVault.read();
+    store.objects['balsm-backup-u1.aes'] = bytesOf('old');
+    store.objects['backup/other/manifest'] = bytesOf('someone else');
+
+    await e.deleteStoredBackup();
+    expect(store.objects.keys, ['backup/other/manifest']);
+    expect((await keyVault.read())!.backupId, kept!.backupId);
+    expect(local.data.containsKey('balsm.backup.wrapped_key'), isTrue);
+  });
+
   test('startSeparateBackup switches to a new key and id, leaving the old backup', () async {
     final e = engine(installId: 'install-b');
     await e.setPassword('pw12345678');

@@ -188,13 +188,22 @@ class BackupEngine {
   /// Deletes this backup's objects, legacy objects and every local copy of
   /// the key material (vault, wrapped key, pending takeover).
   Future<void> deleteAll() => _exclusive(() async {
-        final vaulted = await _keyVault.read();
-        if (vaulted != null) await _store.deletePrefix(BackupPaths.root(vaulted.backupId));
-        await _deleteLegacy();
+        await _deleteStored();
         await _keyVault.delete();
         await _local.deleteToken(wrappedKeyStorageKey);
         await _local.deleteToken(pendingTakeoverStorageKey);
       });
+
+  /// Deletes this backup's objects and legacy objects from this store only.
+  /// The key material is kept, so the same backup can carry on in another
+  /// store (e.g. after switching target, the old target's copy goes).
+  Future<void> deleteStoredBackup() => _exclusive(_deleteStored);
+
+  Future<void> _deleteStored() async {
+    final vaulted = await _keyVault.read();
+    if (vaulted != null) await _store.deletePrefix(BackupPaths.root(vaulted.backupId));
+    await _deleteLegacy();
+  }
 
   /// Starts a fresh backup under a new master key and id; the old backup is
   /// left to its owner. The local wrapped key wrapped the old master, so it

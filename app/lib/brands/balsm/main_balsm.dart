@@ -23,6 +23,8 @@ import '../../balsm_app/app_state.dart';
 import '../../balsm_app/auth/boot_session.dart';
 import '../../balsm_app/auth/go_online_controller.dart';
 import '../../balsm_app/auth/server_social_providers.dart';
+import '../../balsm_app/backup/backup_scheduler.dart';
+import '../../balsm_app/backup/backup_wiring.dart';
 import '../../balsm_app/care/map_packs/drift_map_pack_download_store.dart';
 import '../../balsm_app/care/map_packs/map_pack_download_controller.dart';
 import '../../balsm_app/care/map_packs/map_pack_download_store.dart';
@@ -212,6 +214,18 @@ Future<void> bootstrap({
   // Opting in or out of analytics changes what PostHog may be asked.
   analyticsConsent.addListener(() => unawaited(flags.refresh()));
 
+  // A cloud-backup restore the app was killed in the middle of is finished or
+  // undone first: it decides which database file and key are current, so it
+  // runs before anything (the key check included) looks at either. Runs even
+  // with the cloud_backup flag off.
+  try {
+    await recoverInterruptedRestoreAtBoot(SecureStorageWrapper());
+  } on Object catch (e, st) {
+    // Never fatal: recovery only moves files back into place, and the key
+    // check below still catches a database left without its key.
+    const SentryAnalyticsLogger().logError(e, stackTrace: st, message: 'restore recovery failed');
+  }
+
   // An encrypted database whose key the keychain no longer returns (the iOS
   // app moving Apple teams does this) can never be opened. Ask the patient
   // first instead of starting on a database where every read fails (#172).
@@ -262,6 +276,10 @@ Future<void> bootstrap({
     activeUser: () => containerUserId,
     keychain: keychain,
   );
+  // Cloud backup: where it reads and writes, and who this phone is. Not on web
+  // (no file system); backup settings report it disabled there.
+  final backupLocations = kIsWeb ? null : await BackupLocations.resolve();
+  final backupDevice = kIsWeb ? null : await loadDeviceIdentity(paPrefs);
 
   final container = ProviderContainer(
     retry: noProviderRetry,
@@ -352,22 +370,54 @@ Future<void> bootstrap({
           ref.watch(deniedCountriesRepositoryProvider),
         ),
       ),
-      // ── Encrypted offline backup/sync (PHI → user's own cloud) ──────────────
-      // Google Drive on both platforms (iCloud adapter deferred). The blob is
-      // keyed to the signed-in user; 'local' when signed out.
+      // ── Encrypted cloud backup (whole phone → user's own iCloud / Drive) ────
+      // Behind AppFlags.cloudBackup: with the flag off the settings say
+      // disabled, so nothing runs and nothing is deleted.
       backupServiceProvider.overrideWith((ref) {
+        final keychain = ref.watch(secureStorageProvider);
+        final accounts = AppBackupAccountsReader(
+          keychain: keychain,
+          displayName: (id) async => (await ref.read(readAccountRepositoryProvider).getAccount(id))?.displayName,
+        );
+        void progress(BackupProgress? p) => ref.read(backupProgressProvider.notifier).state = p;
         final service = BackupService(
           bus: ref.watch(eventBusProvider),
-          snapshot: ref.watch(snapshotServiceProvider),
-          adapter: DriveBackupAdapter(),
-          storage: ref.watch(secureStorageProvider),
+          engineFor: (target) {
+            if (backupLocations == null || backupDevice == null) throw UnsupportedError('no cloud backup here');
+            return buildBackupEngine(
+              target,
+              db: db,
+              vault: fileStore,
+              keychain: keychain,
+              accounts: accounts,
+              device: backupDevice,
+              locations: backupLocations,
+              onProgress: (done, total) => progress(BackupProgress(done, total)),
+            );
+          },
           status: ref.watch(syncStatusProvider.notifier),
-          userId: ref.watch(currentUserIdProvider)?.value ?? 'local',
+          analytics: ref.watch(analyticsLoggerProvider),
+          settings: () => loadBackupSettings(flags: flags, prefs: paPrefs),
+          onWifi: onUnmeteredNetwork,
+          local: keychain,
           onlineStream: connectivityOnlineStream(),
+          onProgress: progress,
         );
         ref.onDispose(service.dispose);
         return service;
       }),
+      // Restore reads the platform's default target (iCloud on iPhone, Drive
+      // on Android); the restore flow (Task 13) picks others explicitly.
+      if (backupLocations != null)
+        restoreEngineProvider.overrideWith(
+          (ref) => buildRestoreEngine(
+            PatientAppPrefs.defaultBackupTarget(),
+            db: db,
+            vault: fileStore,
+            keychain: ref.watch(secureStorageProvider),
+            locations: backupLocations,
+          ),
+        ),
       // ── Care-team cloud sync (structured PHI rows → Balsm's own database) ──
       // Distinct from the Drive blob backup above, and running alongside it: this
       // mirrors care_provider rows to Balsm so the roster survives device loss for
@@ -386,14 +436,6 @@ Future<void> bootstrap({
           // customStatement does not notify drift streams, so merged rows stay
           // invisible without this.
           onChanged: () => ref.invalidate(careTeamProvider),
-        ),
-      ),
-      restoreServiceProvider.overrideWith(
-        (ref) => RestoreService(
-          adapter: DriveBackupAdapter(),
-          snapshot: ref.watch(snapshotServiceProvider),
-          storage: ref.watch(secureStorageProvider),
-          userId: ref.watch(currentUserIdProvider)?.value ?? 'local',
         ),
       ),
       ...extraOverrides,
@@ -425,6 +467,12 @@ Future<void> bootstrap({
 
   // Seed the in-session user id from the boot-time session.
   container.read(_sessionUserIdProvider.notifier).state = containerUserId;
+  // Cloud backup triggers: data changes (debounced ~1 h), the device coming
+  // back online (inside the service) and the daily OS task. Each run checks
+  // the flag and the patient's settings first.
+  container.read(backupDebouncerProvider);
+  unawaited(container.read(backupServiceProvider).hydrateStatus());
+  unawaited(registerBackupScheduler());
   // Which social providers the server accepts (GET /auth/providers): asked at
   // every start; Welcome, the email screen and Account details ask again.
   unawaited(container.read(serverSocialProvidersProvider.notifier).refresh());

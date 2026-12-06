@@ -449,6 +449,18 @@ void main() {
     expect(closes, 0);
   });
 
+  test('a staged database key blocks restore until boot recovery runs', () async {
+    await backupEngine().run(passwordRequired: false);
+    local.data[RestoreEngine.stagingDbKeyStorageKey] = 'staged-db-key';
+
+    await expectLater(restoreEngine().restore(await candidate(), await keys()).toList(), throwsStateError);
+
+    expect(local.data[RestoreEngine.stagingDbKeyStorageKey], 'staged-db-key');
+    expect(local.data[kDbKeyStorageKey], oldDbKey);
+    expect(dbFile.readAsBytesSync(), oldDbBytes);
+    expect(closes, 0);
+  });
+
   group('recoverInterruptedRestore after a kill', () {
     const newDbKey = 'new-db-key';
     const newDb = 'the restored database';

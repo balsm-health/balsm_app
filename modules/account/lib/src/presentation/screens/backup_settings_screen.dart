@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../i18n/i18n.dart';
 
-/// Backup & sync hub: live status, manual backup, and recovery-code management.
+/// Backup & sync hub: live status and manual backup. Interim: Task 12
+/// rewrites this screen for the new backup (target, password, delete).
 class BackupSettingsScreen extends ConsumerWidget {
   const BackupSettingsScreen({super.key});
 
@@ -44,16 +45,6 @@ class BackupSettingsScreen extends ConsumerWidget {
                         label: m.backupNow,
                         onTap: () => _backUpNow(context, backup, m),
                       ),
-                      BalsmListRow(
-                        leading: const Icon(Icons.vpn_key_outlined),
-                        label: m.viewRecoveryCode,
-                        onTap: () => _viewCode(context, backup, m),
-                      ),
-                      BalsmListRow(
-                        leading: const Icon(Icons.autorenew),
-                        label: m.rotateRecoveryCode,
-                        onTap: () => _rotate(context, backup, m),
-                      ),
                     ],
                   ),
                   Padding(
@@ -73,46 +64,10 @@ class BackupSettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _backUpNow(BuildContext context, BackupService backup, Messages m) async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await backup.isProvisioned()) {
-      final code = await backup.provisionIfNeeded();
-      if (code != null && context.mounted) await showRecoveryCodeDialog(context, code);
-    }
-    messenger.showSnackBar(SnackBar(content: Text(m.backingUp)));
-    await backup.backUpNow();
+    final messenger = ScaffoldMessenger.of(context)..showSnackBar(SnackBar(content: Text(m.backingUp)));
+    await backup.flush(manual: true);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(m.backupComplete)));
-  }
-
-  Future<void> _viewCode(BuildContext context, BackupService backup, Messages m) async {
-    final code = await backup.revealCode();
-    if (!context.mounted) return;
-    if (code == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(m.noBackupYet)),
-      );
-      return;
-    }
-    await showRecoveryCodeDialog(context, code);
-  }
-
-  Future<void> _rotate(BuildContext context, BackupService backup, Messages m) async {
-    final common = coreMessagesOf(context).common;
-    final confirm = await showDialog<bool>(
-      routeSettings: const RouteSettings(name: 'backup/rotate'),
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(m.rotateTitle),
-        content: Text(m.rotateBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(common.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(m.rotateAction)),
-        ],
-      ),
-    );
-    if (confirm != true || !context.mounted) return;
-    final code = await backup.rotate();
-    if (context.mounted) await showRecoveryCodeDialog(context, code);
   }
 }

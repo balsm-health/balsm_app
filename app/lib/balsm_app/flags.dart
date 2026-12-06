@@ -112,6 +112,15 @@ abstract final class AppFlags {
     description: 'Off hides Sign in with Google even when the server offers it. Needs the Google client ids.',
   );
 
+  /// End-to-end encrypted backup of the whole phone to the user's own iCloud
+  /// or Google Drive. Off stops new backups and hides the backup UI; an
+  /// existing cloud backup is never deleted and stays restorable.
+  static const cloudBackup = FeatureFlag(
+    'cloud_backup',
+    fallback: false,
+    label: 'Cloud backup',
+  );
+
   static final all = <FeatureFlag>[
     sync,
     ..._syncTypes.values,
@@ -122,6 +131,7 @@ abstract final class AppFlags {
     maintenance,
     signInApple,
     signInGoogle,
+    cloudBackup,
   ];
 }
 

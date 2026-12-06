@@ -1,6 +1,7 @@
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'storage_target.dart';
 
 /// App-shell preference group (`pa.*` namespace) — language, accent, country,
@@ -69,6 +70,44 @@ class PatientAppPrefs extends ModulePreferences {
   /// turned it off in Storage & sync.
   Future<bool> careCloudSync() async => await read<bool>('careCloudSync') ?? true;
   Future<void> setCareCloudSync(bool v) => write('careCloudSync', v);
+
+  /// Cloud backup (behind `AppFlags.cloudBackup`). Off until the patient
+  /// turns it on.
+  Future<bool> backupEnabled() async => await read<bool>('backupEnabled') ?? false;
+  Future<void> setBackupEnabled(bool v) => write('backupEnabled', v);
+
+  /// Where the backup goes: the saved choice, else iCloud on iPhone and
+  /// Google Drive elsewhere.
+  Future<BackupTarget> backupTarget() async =>
+      BackupTarget.values.asNameMap()[await read<String>('backupTarget')] ?? defaultBackupTarget();
+  Future<void> setBackupTarget(BackupTarget v) => write('backupTarget', v.name);
+
+  static BackupTarget defaultBackupTarget() =>
+      defaultTargetPlatform == TargetPlatform.iOS ? BackupTarget.icloud : BackupTarget.drive;
+
+  /// Automatic backups may use mobile data. Off: Wi-Fi only.
+  Future<bool> backupCellular() async => await read<bool>('backupCellular') ?? false;
+  Future<void> setBackupCellular(bool v) => write('backupCellular', v);
+
+  /// When the patient agreed to cloud backup (the PDPL consent record).
+  Future<DateTime?> backupConsentAt() async {
+    final raw = await read<String>('backupConsentAt');
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> setBackupConsentAt(DateTime v) => write('backupConsentAt', v.toUtc().toIso8601String());
+
+  /// A random id for this installation, written into the backup so a phone
+  /// can tell its own backup from another phone's. Kept in prefs, not the
+  /// keychain: iOS keeps keychain items across a reinstall (and may sync
+  /// them), and the id must differ per install.
+  Future<String> backupInstallId() async {
+    final existing = await read<String>('backupInstallId');
+    if (existing != null && existing.isNotEmpty) return existing;
+    final id = UuidV7.generate().toString();
+    await write('backupInstallId', id);
+    return id;
+  }
 
   Future<String?> lastTimezone() => read<String>('lastTz');
   Future<void> setLastTimezone(String v) => write('lastTz', v);
