@@ -101,15 +101,16 @@ void main() {
           userId: const UserId.value('u-test'),
           bloodType: blood,
           allergies: [
-            for (final (i, a) in allergies.indexed)
-              Allergy(
-                id: AllergyId.value('alg-$i'),
+            ...allergies.indexed.map(
+              (e) => Allergy(
+                id: AllergyId.value('alg-${e.$1}'),
                 healthProfileId: id,
-                name: a,
+                name: e.$2,
                 severity: 'mild',
                 isControlledSubstance: false,
                 createdAt: at,
               ),
+            ),
           ],
           conditions: const [],
           emergencyContacts: const [],

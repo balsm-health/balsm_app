@@ -45,9 +45,7 @@ void main() {
   }
 
   Future<void> frames(WidgetTester tester) async {
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+    await Future.forEach(Iterable<int>.generate(5), (_) => tester.pump(const Duration(milliseconds: 50)));
   }
 
   Future<ProviderContainer> pump(WidgetTester tester, Widget screen, PatientAppState s, {bool settle = true}) async {
@@ -257,9 +255,7 @@ void main() {
       expect(find.text(p.type_3), findsOne);
       await more();
       expect(find.text(p.type_4), findsOne);
-      for (var n = 5; n <= 8; n++) {
-        await more();
-      }
+      await Future.forEach(Iterable<int>.generate(4), (_) => more());
       expect(find.text('8'), findsOne);
       expect(find.text(p.type_n(8)), findsOne);
       expect(button(p.more_babies).onTap, isNull, reason: 'eight is the most');

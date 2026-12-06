@@ -56,19 +56,20 @@ void main() {
     );
   }
 
-  for (final ar in [false, true]) {
-    for (final scale in scales) {
-      final lang = ar ? 'arabic' : 'english';
-      testWidgets('mood row fits on a 360pt phone — $lang, text scale $scale', (tester) async {
-        await tester.binding.setSurfaceSize(phone);
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+  void register((bool, double) c) {
+    final (ar, scale) = c;
+    final lang = ar ? 'arabic' : 'english';
+    testWidgets('mood row fits on a 360pt phone — $lang, text scale $scale', (tester) async {
+      await tester.binding.setSurfaceSize(phone);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        await tester.pumpWidget(host(ar: ar, scale: scale));
-        await tester.pump();
+      await tester.pumpWidget(host(ar: ar, scale: scale));
+      await tester.pump();
 
-        final failure = tester.takeException();
-        expect(failure, isNull, reason: '$lang · text scale $scale\n$failure');
-      });
-    }
+      final failure = tester.takeException();
+      expect(failure, isNull, reason: '$lang · text scale $scale\n$failure');
+    });
   }
+
+  [false, true].expand((ar) => scales.map((scale) => (ar, scale))).forEach(register);
 }

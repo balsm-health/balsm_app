@@ -20,9 +20,8 @@ void main() {
   });
 
   test('readings below the threshold never count', () {
-    for (var ms = 0; ms < 2000; ms += 66) {
-      expect(detector.onSample(10, at(ms)), isFalse);
-    }
+    void check(int ms) => expect(detector.onSample(10, at(ms)), isFalse);
+    Iterable<int>.generate(2000).where((ms) => ms % 66 == 0).forEach(check);
   });
 
   test('three spikes inside the window are a shake', () {
@@ -38,18 +37,16 @@ void main() {
   });
 
   test('one shake fires once, then rests', () {
-    for (final ms in [0, 200, 400]) {
-      detector.onSample(20, at(ms));
-    }
+    void spike(int ms) => detector.onSample(20, at(ms));
+    [0, 200, 400].forEach(spike);
     expect(detector.onSample(20, at(600)), isFalse);
     expect(detector.onSample(20, at(800)), isFalse);
     expect(detector.onSample(20, at(1000)), isFalse);
   });
 
   test('a second shake after the cooldown fires again', () {
-    for (final ms in [0, 200, 400]) {
-      detector.onSample(20, at(ms));
-    }
+    void spike(int ms) => detector.onSample(20, at(ms));
+    [0, 200, 400].forEach(spike);
     expect(detector.onSample(20, at(3000)), isFalse);
     expect(detector.onSample(20, at(3200)), isFalse);
     expect(detector.onSample(20, at(3400)), isTrue);

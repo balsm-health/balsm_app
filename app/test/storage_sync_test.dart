@@ -66,16 +66,16 @@ void main() {
   group('availability', () {
     test('only the device can hold a copy today', () {
       expect(StorageTarget.local.isAvailable, isTrue);
-      for (final t in StorageTarget.picker.where((t) => !t.isLocal)) {
-        expect(t.isAvailable, isFalse, reason: '${t.id} has no working adapter');
-      }
+      void expectUnavailable(StorageTarget t) =>
+          expect(t.isAvailable, isFalse, reason: '${t.id} has no working adapter');
+      StorageTarget.picker.where((t) => !t.isLocal).forEach(expectUnavailable);
     });
 
     test('a category with no reachable cloud reports the device alone', () {
       final s = PatientAppState();
-      for (final c in DataCategory.values.where((c) => c != DataCategory.care)) {
-        expect(syncTargetsFor(c, s), isEmpty, reason: '${c.id} claims a cloud target');
-      }
+      void expectDeviceOnly(DataCategory c) =>
+          expect(syncTargetsFor(c, s), isEmpty, reason: '${c.id} claims a cloud target');
+      DataCategory.values.where((c) => c != DataCategory.care).forEach(expectDeviceOnly);
     });
 
     test('the summary never names a cloud while none is reachable', () {
@@ -87,30 +87,30 @@ void main() {
 
   group('care team cloud sync, flags at their defaults', () {
     test('every sync flag ships off', () {
-      final syncFlags = [AppFlags.sync, for (final c in DataCategory.values) AppFlags.syncFor(c)];
-      for (final f in syncFlags) {
-        expect(f.fallback, isFalse, reason: '${f.key} would sync on a device that never reached a flag source');
-      }
+      final syncFlags = [AppFlags.sync, ...DataCategory.values.map(AppFlags.syncFor)];
+      void expectOff(FeatureFlag f) =>
+          expect(f.fallback, isFalse, reason: '${f.key} would sync on a device that never reached a flag source');
+      syncFlags.forEach(expectOff);
     });
 
     test('the type flag alone, or the master alone, syncs nothing', () async {
-      for (final only in [AppFlags.sync, AppFlags.syncFor(DataCategory.care)]) {
+      await Future.forEach([AppFlags.sync, AppFlags.syncFor(DataCategory.care)], (only) async {
         final flags = FeatureFlags(flags: AppFlags.all, allowOverrides: true);
         await flags.setOverride(only, true);
         expect(cloudSyncOn(DataCategory.care, flags), isFalse, reason: 'only ${only.key} is on');
-      }
+      });
     });
 
     test('a flag turned on for a type with no sync engine claims nothing', () async {
       final flags = FeatureFlags(flags: AppFlags.all, allowOverrides: true);
-      for (final f in AppFlags.all) {
-        await flags.setOverride(f, true);
-      }
+      await Future.forEach(AppFlags.all, (f) => flags.setOverride(f, true));
       final s = PatientAppState()..attachFlags(flags);
-      for (final c in DataCategory.values.where((c) => c != DataCategory.care)) {
+      void expectNoCloud(DataCategory c) {
         expect(cloudSyncOn(c, flags), isFalse, reason: c.id);
         expect(syncTargetsFor(c, s), isEmpty, reason: '${c.id} claims a cloud target');
       }
+
+      DataCategory.values.where((c) => c != DataCategory.care).forEach(expectNoCloud);
     });
 
     test('an online account that left the choice on still reports the device alone', () {
@@ -227,9 +227,9 @@ void main() {
       // Nine categories, as `DATA_CATS` has them — a patient asking "where is
       // my X" must find X.
       expect(DataCategory.values.length, 9);
-      for (final c in DataCategory.values) {
-        expect(find.text(c.label(st)), findsWidgets, reason: '${c.id} missing from the map');
-      }
+      void expectListed(DataCategory c) =>
+          expect(find.text(c.label(st)), findsWidgets, reason: '${c.id} missing from the map');
+      DataCategory.values.forEach(expectListed);
     });
 
     testWidgets('offers no Connect and no Disconnect for an unreachable cloud', (tester) async {

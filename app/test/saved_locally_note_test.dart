@@ -52,23 +52,22 @@ void main() {
     );
   }
 
-  for (final (label, size) in devices) {
-    for (final ar in [false, true]) {
-      for (final scale in scales) {
-        final lang = ar ? 'arabic' : 'english';
-        testWidgets('the pill stays on screen — $label, $lang, text scale $scale', (tester) async {
-          await tester.binding.setSurfaceSize(size);
-          addTearDown(() => tester.binding.setSurfaceSize(null));
+  void register((String, Size, bool, double) c) {
+    final (label, size, ar, scale) = c;
+    final lang = ar ? 'arabic' : 'english';
+    testWidgets('the pill stays on screen — $label, $lang, text scale $scale', (tester) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-          await tester.pumpWidget(host(size: size, ar: ar, scale: scale));
-          await tester.pump();
+      await tester.pumpWidget(host(size: size, ar: ar, scale: scale));
+      await tester.pump();
 
-          final failure = tester.takeException();
-          expect(failure, isNull, reason: '$label · $lang · text scale $scale\n$failure');
-        });
-      }
-    }
+      final failure = tester.takeException();
+      expect(failure, isNull, reason: '$label · $lang · text scale $scale\n$failure');
+    });
   }
+
+  devices.expand((d) => [false, true].expand((ar) => scales.map((scale) => (d.$1, d.$2, ar, scale)))).forEach(register);
 
   testWidgets('it still hugs its label where there is room to spare', (tester) async {
     const wide = Size(1024, 768);

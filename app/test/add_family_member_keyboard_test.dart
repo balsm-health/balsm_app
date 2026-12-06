@@ -77,17 +77,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final ar in [false, true]) {
-    for (final scale in [1.0, 1.3]) {
-      final lang = ar ? 'arabic' : 'english';
-      testWidgets('the manual form fits with the keyboard up — $lang, text scale $scale', (tester) async {
-        await openManualForm(tester, ar: ar, scale: scale);
+  void register((bool, double) c) {
+    final (ar, scale) = c;
+    final lang = ar ? 'arabic' : 'english';
+    testWidgets('the manual form fits with the keyboard up — $lang, text scale $scale', (tester) async {
+      await openManualForm(tester, ar: ar, scale: scale);
 
-        final failure = tester.takeException();
-        expect(failure, isNull, reason: '$lang · text scale $scale\n$failure');
-      });
-    }
+      final failure = tester.takeException();
+      expect(failure, isNull, reason: '$lang · text scale $scale\n$failure');
+    });
   }
+
+  [false, true].expand((ar) => [1.0, 1.3].map((scale) => (ar, scale))).forEach(register);
 
   testWidgets('the buttons under the form can still be reached above the keyboard', (tester) async {
     await openManualForm(tester, ar: true);

@@ -44,11 +44,11 @@ void main() {
   });
 
   testWidgets('snaps to whole numbers', (tester) async {
-    for (final dx in [40.0, 90.0, 150.0, 210.0, 270.0]) {
+    await Future.forEach([40.0, 90.0, 150.0, 210.0, 270.0], (dx) async {
       final v = (await _tapAt(tester, dx)).single;
       expect(v, v.roundToDouble(), reason: 'value $v is not a whole step');
       expect(v, inInclusiveRange(0, 10));
-    }
+    });
   });
 
   testWidgets('mirrors in RTL — the start of the rail is 10', (tester) async {

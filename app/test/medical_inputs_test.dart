@@ -44,13 +44,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
-    for (final d in digits) {
+    await Future.forEach(digits, (d) async {
       final key = find.descendant(of: find.byType(NumPad), matching: find.text(d)).first;
       await tester.ensureVisible(key);
       await tester.pump();
       await tester.tap(key);
       await tester.pump();
-    }
+    });
     await tester.pumpAndSettle();
     final save = tester.widget<RoundBtn>(find.widgetWithIcon(RoundBtn, LucideIcons.check));
     return save.onTap != null;
@@ -60,61 +60,67 @@ void main() {
 
   testWidgets('heart rate: 30-220 bpm', (tester) async {
     String m(PatientAppState s) => s.strings.profile.m_pulse;
-    for (final ok in ['72', '30', '220']) {
+    await Future.forEach(['72', '30', '220'], (ok) async {
       expect(await saveEnabled(tester, m, d(ok)), isTrue, reason: ok);
-    }
-    for (final bad in ['5', '29', '221', '999']) {
+    });
+    await Future.forEach(['5', '29', '221', '999'], (bad) async {
       expect(await saveEnabled(tester, m, d(bad)), isFalse, reason: bad);
-    }
+    });
   });
 
   testWidgets('SpO2: 50-100 %', (tester) async {
     String m(PatientAppState s) => s.strings.profile.m_o2;
     // The pad takes a third digit only to complete 100, so '999' stays '99'.
-    for (final ok in ['98', '50', '100', '999']) {
+    await Future.forEach(['98', '50', '100', '999'], (ok) async {
       expect(await saveEnabled(tester, m, d(ok)), isTrue, reason: ok);
-    }
-    for (final bad in ['10', '49', '101']) {
+    });
+    await Future.forEach(['10', '49', '101'], (bad) async {
       expect(await saveEnabled(tester, m, d(bad)), isFalse, reason: bad);
-    }
+    });
   });
 
   testWidgets('glucose: 20-600 mg/dL', (tester) async {
     String m(PatientAppState s) => s.strings.profile.m_glucose;
-    for (final ok in ['95', '20', '600']) {
+    await Future.forEach(['95', '20', '600'], (ok) async {
       expect(await saveEnabled(tester, m, d(ok)), isTrue, reason: ok);
-    }
-    for (final bad in ['5', '19', '601', '999']) {
+    });
+    await Future.forEach(['5', '19', '601', '999'], (bad) async {
       expect(await saveEnabled(tester, m, d(bad)), isFalse, reason: bad);
-    }
+    });
   });
 
   testWidgets('weight: whole kilos from a newborn up, nothing absurd', (tester) async {
     String m(PatientAppState s) => s.strings.profile.m_weight;
-    for (final ok in ['3', '72', '500']) {
+    await Future.forEach(['3', '72', '500'], (ok) async {
       expect(await saveEnabled(tester, m, d(ok)), isTrue, reason: ok);
-    }
-    for (final bad in ['0', '501', '999']) {
+    });
+    await Future.forEach(['0', '501', '999'], (bad) async {
       expect(await saveEnabled(tester, m, d(bad)), isFalse, reason: bad);
-    }
+    });
   });
 
   testWidgets('blood pressure: systolic above diastolic, both in range', (tester) async {
     String m(PatientAppState s) => s.strings.profile.m_bp;
     // Three digits fill systolic and move to diastolic on their own.
-    for (final ok in [
-      ['1', '2', '0', '8', '0'],
-      ['2', '6', '0', '1', '6', '0'],
-    ]) {
-      expect(await saveEnabled(tester, m, ok), isTrue, reason: ok.join());
-    }
-    for (final bad in [
-      ['1', '2', '0', '1', '2', '0'], // systolic must exceed diastolic
-      ['1', '2', '0', '1', '6', '1'], // diastolic out of range
-      ['2', '6', '1', '8', '0'], // systolic out of range
-      ['1', '2', '0'], // no diastolic yet
-    ]) {
-      expect(await saveEnabled(tester, m, bad), isFalse, reason: bad.join());
-    }
+    await Future.forEach(
+      [
+        ['1', '2', '0', '8', '0'],
+        ['2', '6', '0', '1', '6', '0'],
+      ],
+      (ok) async {
+        expect(await saveEnabled(tester, m, ok), isTrue, reason: ok.join());
+      },
+    );
+    await Future.forEach(
+      [
+        ['1', '2', '0', '1', '2', '0'], // systolic must exceed diastolic
+        ['1', '2', '0', '1', '6', '1'], // diastolic out of range
+        ['2', '6', '1', '8', '0'], // systolic out of range
+        ['1', '2', '0'], // no diastolic yet
+      ],
+      (bad) async {
+        expect(await saveEnabled(tester, m, bad), isFalse, reason: bad.join());
+      },
+    );
   });
 }

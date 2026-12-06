@@ -85,10 +85,12 @@ void main() {
     expect(rects[0].top, rects[1].top, reason: 'first two tiles share a row');
     expect(rects[2].top, greaterThan(rects[0].top), reason: 'third tile wraps to the next row');
     expect(rects[0].width, closeTo(colWidth, 0.5));
-    for (final r in rects) {
+    void expectInside(Rect r) {
       expect(r.left, greaterThanOrEqualTo(20 - 0.5));
       expect(r.right, lessThanOrEqualTo(402 - 20 + 0.5));
     }
+
+    rects.forEach(expectInside);
   });
 
   testWidgets('a long reading with a wide Arabic unit is scaled, not ellipsized', (tester) async {

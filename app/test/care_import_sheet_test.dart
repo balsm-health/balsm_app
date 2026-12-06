@@ -212,7 +212,7 @@ void main() {
     final s = await pump(
       tester,
       picker: _FakePicker([
-        [for (var i = 0; i < 9; i++) contact('Contact $i', phone: '+2010000000$i')],
+        List.generate(9, (i) => contact('Contact $i', phone: '+2010000000$i')),
       ]),
     );
 
@@ -243,7 +243,7 @@ void main() {
       tester,
       ar: true,
       picker: _FakePicker([
-        [for (var i = 0; i < 9; i++) contact('جهة اتصال $i', phone: '+2010000000$i')],
+        List.generate(9, (i) => contact('جهة اتصال $i', phone: '+2010000000$i')),
       ]),
       team: [onTeam('جهة اتصال 0', '+20100000000')],
     );

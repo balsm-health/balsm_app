@@ -290,21 +290,22 @@ void main() {
       final p = s.strings.profile;
       expect(row(p.m_bp), findsNothing);
       expect(row(p.m_glucose), findsNothing);
-      for (final l in [p.m_o2, p.m_pulse, p.m_weight, p.m_mood, p.m_pain]) {
-        expect(row(l), findsOne, reason: l);
-      }
+      void expectRow(String l) => expect(row(l), findsOne, reason: l);
+      [p.m_o2, p.m_pulse, p.m_weight, p.m_mood, p.m_pain].forEach(expectRow);
       expect(row(s.strings.checkin.full_checkin), findsNothing, reason: 'its BP/glucose promise is adult');
     });
 
-    for (final (who, m) in [('an adult member', grownUp), ('you', null)]) {
+    void register((String, FamilyMember?) c) {
+      final (who, m) = c;
       testWidgets('$who keeps blood pressure and glucose', (tester) async {
         await open(tester, member: m);
         final p = s.strings.profile;
-        for (final l in [p.m_bp, p.m_glucose, p.m_o2, p.m_pulse, p.m_weight, p.m_mood, p.m_pain]) {
-          expect(row(l), findsOne, reason: l);
-        }
+        void expectRow(String l) => expect(row(l), findsOne, reason: l);
+        [p.m_bp, p.m_glucose, p.m_o2, p.m_pulse, p.m_weight, p.m_mood, p.m_pain].forEach(expectRow);
         expect(row(s.strings.checkin.full_checkin), findsOne);
       });
     }
+
+    [('an adult member', grownUp), ('you', null)].forEach(register);
   });
 }

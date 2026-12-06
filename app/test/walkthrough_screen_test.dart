@@ -199,7 +199,7 @@ void main() {
     final s = await pump(tester);
     final wt = s.strings.walkthrough;
 
-    for (var slide = 0; slide < 3; slide++) {
+    await Future.forEach(Iterable<int>.generate(3), (slide) async {
       final label = slide == 2 ? wt.wt_start : wt.wt_next;
       final box = tester.widget<Container>(
         find.descendant(of: find.widgetWithText(PButton, label), matching: find.byType(Container)).first,
@@ -211,6 +211,6 @@ void main() {
         await tester.tap(find.widgetWithText(PButton, label));
         await frames(tester);
       }
-    }
+    });
   });
 }

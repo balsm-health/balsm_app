@@ -308,9 +308,7 @@ void main() {
       final remote = _FakeRemote(result: [_place('x')]);
       final repo = CachingCareDirectoryRepository(remote: remote, local: localWith(maxEntries: 3));
 
-      for (var i = 0; i < 6; i++) {
-        await repo.nearby(LatLng(30.0 + i, 31), const CareSearch());
-      }
+      await Future.forEach(Iterable<int>.generate(6), (i) => repo.nearby(LatLng(30.0 + i, 31), const CareSearch()));
 
       expect(await retainedCount(), 3);
     });

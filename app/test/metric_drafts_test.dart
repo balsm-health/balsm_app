@@ -47,10 +47,7 @@ void main() {
 
   group('glucose', () {
     test('three digits at most; context decides which column the value lands in', () {
-      var d = const GlucoseDraft();
-      for (final k in '1234'.split('')) {
-        d = d.key(k);
-      }
+      final d = '1234'.split('').fold(const GlucoseDraft(), (d, k) => d.key(k));
       expect(d.digits, '123');
       expect(d.withContext(GlucoseContext.postMeal).vitals, const Vitals(glucosePostMeal: 123));
       expect(d.withContext(GlucoseContext.random).vitals, const Vitals(glucoseRandom: 123));
@@ -123,10 +120,7 @@ void main() {
 
   group('pulse', () {
     test('typing is capped at three digits and validated 30-220', () {
-      var d = const PulseDraft();
-      for (final k in '2201'.split('')) {
-        d = d.key(k);
-      }
+      final d = '2201'.split('').fold(const PulseDraft(), (d, k) => d.key(k));
       expect(d.digits, '220');
       expect(d.valid, isTrue);
       expect(const PulseDraft(digits: '29').valid, isFalse);
@@ -137,13 +131,9 @@ void main() {
       expect(d.valid, isFalse, reason: 'not valid while counting');
       d = d.beat();
       expect((d.beats, d.left), (1, kPulseCountSeconds));
-      for (var i = 0; i < 17; i++) {
-        d = d.beat();
-      }
+      d = Iterable<int>.generate(17).fold(d, (d, _) => d.beat());
       expect(d.beats, 18);
-      for (var i = 0; i < kPulseCountSeconds; i++) {
-        d = d.tick();
-      }
+      d = Iterable<int>.generate(kPulseCountSeconds).fold(d, (d, _) => d.tick());
       expect((d.counting, d.left, d.digits), (false, null, '72'));
       expect(d.valid, isTrue);
     });

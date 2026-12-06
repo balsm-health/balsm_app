@@ -28,8 +28,8 @@ PregnancyWeeksResponse _content({String version = 'v-test', String lang = 'en'})
       'source': _t(lang, 'Test Source Org', 'جهة تجريبية'),
       'disclaimer': _t(lang, 'Test disclaimer.', 'تنبيه تجريبي.'),
       'multiples_note': _t(lang, 'Test multiples note', 'ملاحظة توائم تجريبية'),
-      'labels': {
-        for (final (k, en) in [
+      'labels': Map.fromEntries(
+        [
           ('size_title', 'Test size'),
           ('size_about', 'Test about {thing}'),
           ('size_length', 'Test length {value}'),
@@ -52,9 +52,8 @@ PregnancyWeeksResponse _content({String version = 'v-test', String lang = 'en'})
           ('symptom_call', 'Test call if:'),
           ('feelings_title', 'Test feelings heading'),
           ('tips_title', 'Test tips heading'),
-        ])
-          k: _t(lang, en, 'ع $en'),
-      },
+        ].map((e) => MapEntry(e.$1, _t(lang, e.$2, 'ع ${e.$2}'))),
+      ),
       'topic_labels': {
         'movements': _t(lang, 'Test movements', 'حركة تجريبية'),
       },
@@ -83,8 +82,8 @@ PregnancyWeeksResponse _content({String version = 'v-test', String lang = 'en'})
         'gdm': _t(lang, 'Test sugar test', 'تحليل تجريبي'),
       },
       'weeks': [
-        for (var w = 4; w <= 40; w++)
-          {
+        ...List.generate(37, (i) => i + 4).map(
+          (w) => {
             'week': w,
             'title': _t(lang, 'Test title $w', 'عنوان تجريبي $w'),
             'summary': _t(lang, 'Test body $w ($version)', 'نص تجريبي $w'),
@@ -140,6 +139,7 @@ PregnancyWeeksResponse _content({String version = 'v-test', String lang = 'en'})
               'sources': ['s1'],
             },
           },
+        ),
       ],
     });
 

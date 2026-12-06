@@ -10,29 +10,25 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('email (isPlausibleEmail)', () {
     test('accepts ordinary addresses', () {
-      for (final e in ['a@b.co', 'first.last+tag@mail.example.com', 'محمد@مثال.مصر', ' padded@x.io ']) {
-        expect(isPlausibleEmail(e), isTrue, reason: e);
-      }
+      void check(String e) => expect(isPlausibleEmail(e), isTrue, reason: e);
+      ['a@b.co', 'first.last+tag@mail.example.com', 'محمد@مثال.مصر', ' padded@x.io '].forEach(check);
     });
 
     test('rejects what is not an address', () {
-      for (final e in ['', 'plain', 'a@b', '@b.co', 'a@.co', 'a b@c.co', 'a@@b.co', 'a@b c.co']) {
-        expect(isPlausibleEmail(e), isFalse, reason: e);
-      }
+      void check(String e) => expect(isPlausibleEmail(e), isFalse, reason: e);
+      ['', 'plain', 'a@b', '@b.co', 'a@.co', 'a b@c.co', 'a@@b.co', 'a@b c.co'].forEach(check);
     });
   });
 
   group('handle (kHandleFormat)', () {
     test('accepts 3-30 of a-z 0-9 _ .', () {
-      for (final h in ['abc', 'a_b.c', 'user.name_01', 'a' * 30]) {
-        expect(kHandleFormat.hasMatch(h), isTrue, reason: h);
-      }
+      void check(String h) => expect(kHandleFormat.hasMatch(h), isTrue, reason: h);
+      ['abc', 'a_b.c', 'user.name_01', 'a' * 30].forEach(check);
     });
 
     test('rejects short, long, uppercase, spaced or symbol handles', () {
-      for (final h in ['ab', 'a' * 31, 'Abc', 'a b', 'a-b', 'a@b', 'عمر', '']) {
-        expect(kHandleFormat.hasMatch(h), isFalse, reason: h);
-      }
+      void check(String h) => expect(kHandleFormat.hasMatch(h), isFalse, reason: h);
+      ['ab', 'a' * 31, 'Abc', 'a b', 'a-b', 'a@b', 'عمر', ''].forEach(check);
     });
   });
 
@@ -67,9 +63,8 @@ void main() {
     });
 
     test('parseMeasure is null for blank or unreadable text', () {
-      for (final t in ['', '  ', 'abc', '1.2.3', '--']) {
-        expect(parseMeasure(t), isNull, reason: t);
-      }
+      void check(String t) => expect(parseMeasure(t), isNull, reason: t);
+      ['', '  ', 'abc', '1.2.3', '--'].forEach(check);
     });
 
     test('formatMeasure drops only trailing zeros', () {

@@ -82,7 +82,7 @@ void main() {
 
   group('MetricGrid', () {
     Widget grid() => MetricGrid(
-          tiles: [for (var i = 0; i < 4; i++) SizedBox(key: Key('t$i'), height: 40)],
+          tiles: List.generate(4, (i) => SizedBox(key: Key('t$i'), height: 40)),
         );
 
     Future<int> columnsAt(WidgetTester tester, Size window) async {
@@ -102,7 +102,7 @@ void main() {
         ),
       );
       final top = tester.getRect(find.byKey(const Key('t0'))).top;
-      return [for (var i = 0; i < 4; i++) tester.getRect(find.byKey(Key('t$i')))].where((r) => r.top == top).length;
+      return List.generate(4, (i) => tester.getRect(find.byKey(Key('t$i')))).where((r) => r.top == top).length;
     }
 
     testWidgets('stays two up on a phone', (tester) async {
