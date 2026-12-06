@@ -32,6 +32,21 @@ void main() {
     expect(calls.map((c) => c.method), everyElement('isE2EEncryptionAvailable'));
   });
 
+  test('isAvailable is false on a null reply', () async {
+    reply = (_) => null;
+    expect(await store.isAvailable(), isFalse);
+  });
+
+  test('isAvailable is false when the probe throws PlatformException', () async {
+    reply = (_) => throw PlatformException(code: 'blockstore', message: 'no GMS');
+    expect(await store.isAvailable(), isFalse);
+  });
+
+  test('isAvailable is false when the plugin is missing', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    expect(await store.isAvailable(), isFalse);
+  });
+
   test('put sends key, bytes and backupId', () async {
     await store.put(VaultedKey('backup-1', Uint8List.fromList([1, 2, 3])));
 

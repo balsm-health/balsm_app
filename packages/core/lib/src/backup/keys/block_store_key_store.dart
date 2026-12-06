@@ -13,8 +13,17 @@ class BlockStoreKeyStore implements CloudKeyStore {
 
   /// False when the device has no screen lock (end-to-end encryption needs it).
   @override
-  Future<bool> isAvailable() async => await _channel.invokeMethod<bool>('isE2EEncryptionAvailable') ?? false;
+  Future<bool> isAvailable() async {
+    try {
+      return await _channel.invokeMethod<bool>('isE2EEncryptionAvailable') ?? false;
+    } on PlatformException {
+      return false; // e.g. no Google Play services: unavailable, not an error.
+    } on MissingPluginException {
+      return false;
+    }
+  }
 
+  /// Two writes (bmk, then id); if it fails, callers should retry `put`.
   @override
   Future<void> put(VaultedKey key) => _channel.invokeMethod<void>('store', {
         'key': _bmkKey,

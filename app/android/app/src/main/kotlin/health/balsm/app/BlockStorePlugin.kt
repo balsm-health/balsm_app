@@ -16,7 +16,7 @@ import io.flutter.plugin.common.MethodChannel
  * Key bytes are never logged.
  */
 class BlockStorePlugin(context: Context, messenger: BinaryMessenger) {
-    private val client = Blockstore.getClient(context)
+    private val client by lazy { Blockstore.getClient(context) }
 
     init {
         MethodChannel(messenger, CHANNEL).setMethodCallHandler(::onMethodCall)
