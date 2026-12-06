@@ -27,6 +27,7 @@ export 'src/backup/keys/backup_key_vault.dart';
 export 'src/backup/keys/backup_keys.dart';
 export 'src/backup/keys/block_store_key_store.dart';
 export 'src/backup/keys/icloud_keychain_key_store.dart';
+export 'src/backup/manifest/backup_manifest.dart';
 export 'src/backup/recovery_code.dart';
 export 'src/backup/restore_service.dart';
 export 'src/backup/snapshot_service.dart';

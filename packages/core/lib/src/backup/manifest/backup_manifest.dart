@@ -1,0 +1,267 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+import 'package:cryptography/cryptography.dart';
+import '../blob_codec.dart';
+import '../keys/backup_keys.dart';
+
+/// Plaintext manifest header: lets a new phone discover a backup and read the
+/// wrapped key before it has the key.
+class ManifestHeader {
+  const ManifestHeader({
+    required this.createdAt,
+    required this.deviceInstallId,
+    required this.deviceModel,
+    required this.platform,
+    required this.appVersion,
+    this.wrappedKey,
+  });
+
+  factory ManifestHeader.fromJson(Map<String, dynamic> json) {
+    final wk = json['wrappedKey'];
+    return ManifestHeader(
+      createdAt: DateTime.parse(json['createdAt'] as String).toUtc(),
+      deviceInstallId: json['deviceInstallId'] as String,
+      deviceModel: json['deviceModel'] as String,
+      platform: json['platform'] as String,
+      appVersion: json['appVersion'] as String,
+      wrappedKey: wk == null ? null : WrappedKey.fromJson(wk as Map<String, dynamic>),
+    );
+  }
+
+  /// Always 2 (the container version byte).
+  int get formatVersion => 2;
+  final DateTime createdAt;
+  final String deviceInstallId;
+  final String deviceModel;
+
+  /// 'ios' | 'android'.
+  final String platform;
+  final String appVersion;
+  final WrappedKey? wrappedKey;
+
+  Map<String, dynamic> toJson() => {
+        'formatVersion': formatVersion,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+        'deviceInstallId': deviceInstallId,
+        'deviceModel': deviceModel,
+        'platform': platform,
+        'appVersion': appVersion,
+        if (wrappedKey != null) 'wrappedKey': wrappedKey!.toJson(),
+      };
+}
+
+class ManifestAccount {
+  const ManifestAccount({
+    required this.id,
+    required this.type,
+    required this.displayName,
+    this.email,
+    this.provider,
+  });
+
+  factory ManifestAccount.fromJson(Map<String, dynamic> json) => ManifestAccount(
+        id: json['id'] as String,
+        type: json['type'] as String,
+        displayName: json['displayName'] as String,
+        email: json['email'] as String?,
+        provider: json['provider'] as String?,
+      );
+
+  final String id;
+
+  /// 'server' | 'device_only'.
+  final String type;
+  final String displayName;
+  final String? email;
+  final String? provider;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type,
+        'displayName': displayName,
+        if (email != null) 'email': email,
+        if (provider != null) 'provider': provider,
+      };
+}
+
+class FileRef {
+  const FileRef({
+    required this.owner,
+    required this.fileName,
+    required this.bytes,
+    required this.objectName,
+  });
+
+  factory FileRef.fromJson(Map<String, dynamic> json) => FileRef(
+        owner: json['owner'] as String,
+        fileName: json['fileName'] as String,
+        bytes: json['bytes'] as int,
+        objectName: json['objectName'] as String,
+      );
+
+  final String owner;
+  final String fileName;
+  final int bytes;
+  final String objectName;
+
+  Map<String, dynamic> toJson() => {
+        'owner': owner,
+        'fileName': fileName,
+        'bytes': bytes,
+        'objectName': objectName,
+      };
+}
+
+class ManifestGeneration {
+  const ManifestGeneration({
+    required this.generation,
+    required this.dbObject,
+    required this.dbBytes,
+    required this.schemaVersion,
+    required this.files,
+  });
+
+  factory ManifestGeneration.fromJson(Map<String, dynamic> json) => ManifestGeneration(
+        generation: json['generation'] as int,
+        dbObject: json['dbObject'] as String,
+        dbBytes: json['dbBytes'] as int,
+        schemaVersion: json['schemaVersion'] as int,
+        files: (json['files'] as Map<String, dynamic>).map(
+          (k, v) => MapEntry(k, FileRef.fromJson(v as Map<String, dynamic>)),
+        ),
+      );
+
+  final int generation;
+  final String dbObject;
+  final int dbBytes;
+  final int schemaVersion;
+
+  /// Key `"$owner/$fileName"` to its stored object.
+  final Map<String, FileRef> files;
+
+  Map<String, dynamic> toJson() => {
+        'generation': generation,
+        'dbObject': dbObject,
+        'dbBytes': dbBytes,
+        'schemaVersion': schemaVersion,
+        'files': files.map((k, v) => MapEntry(k, v.toJson())),
+      };
+}
+
+class BackupManifest {
+  const BackupManifest({
+    required this.header,
+    required this.accounts,
+    required this.generations,
+  });
+
+  final ManifestHeader header;
+  final List<ManifestAccount> accounts;
+
+  /// Newest first.
+  final List<ManifestGeneration> generations;
+
+  /// Every storage object any generation still needs.
+  Set<String> get referencedObjects =>
+      generations.expand((g) => [g.dbObject, ...g.files.values.map((f) => f.objectName)]).toSet();
+
+  Map<String, dynamic> toJson() => {
+        'header': header.toJson(),
+        ..._bodyJson(),
+      };
+
+  Map<String, dynamic> _bodyJson() => {
+        'accounts': accounts.map((a) => a.toJson()).toList(),
+        'generations': generations.map((g) => g.toJson()).toList(),
+      };
+}
+
+/// Manifest container:
+/// ```text
+/// "BLSM"(4) | version=2 (1) | headerLen uint32 BE (4) | header JSON UTF-8
+///           | nonce(12) | mac(16) | AES-GCM(body JSON)
+/// ```
+/// The header is plaintext; the body (accounts + generations) is encrypted
+/// under the manifest key.
+abstract final class ManifestCodec {
+  static const _magic = [0x42, 0x4C, 0x53, 0x4D]; // "BLSM"
+  static const _version = 2;
+  static const _nonceLength = 12;
+  static const _macLength = 16;
+  static final _aes = AesGcm.with256bits();
+  static final _rng = Random.secure();
+
+  static Future<Uint8List> encode(BackupManifest m, Uint8List manifestKey) async {
+    final headerBytes = utf8.encode(jsonEncode(m.header.toJson()));
+    final body = utf8.encode(jsonEncode(m._bodyJson()));
+    final box = await _aes.encrypt(
+      body,
+      secretKey: SecretKey(manifestKey),
+      nonce: List<int>.generate(_nonceLength, (_) => _rng.nextInt(256)),
+    );
+    final lengthBytes = ByteData(4)..setUint32(0, headerBytes.length);
+    return (BytesBuilder()
+          ..add(_magic)
+          ..addByte(_version)
+          ..add(lengthBytes.buffer.asUint8List())
+          ..add(headerBytes)
+          ..add(box.nonce)
+          ..add(box.mac.bytes)
+          ..add(box.cipherText))
+        .toBytes();
+  }
+
+  /// Reads the plaintext header; needs no key.
+  static ManifestHeader readHeader(Uint8List bytes) => _parse(bytes).header;
+
+  static Future<BackupManifest> decode(Uint8List bytes, Uint8List manifestKey) async {
+    final parsed = _parse(bytes);
+    final rest = bytes.sublist(parsed.bodyOffset);
+    if (rest.length < _nonceLength + _macLength) {
+      throw const BackupDecryptException('truncated manifest');
+    }
+    try {
+      final box = SecretBox(
+        rest.sublist(_nonceLength + _macLength),
+        nonce: rest.sublist(0, _nonceLength),
+        mac: Mac(rest.sublist(_nonceLength, _nonceLength + _macLength)),
+      );
+      final clear = await _aes.decrypt(box, secretKey: SecretKey(manifestKey));
+      final body = jsonDecode(utf8.decode(clear)) as Map<String, dynamic>;
+      return BackupManifest(
+        header: parsed.header,
+        accounts: (body['accounts'] as List).map((a) => ManifestAccount.fromJson(a as Map<String, dynamic>)).toList(),
+        generations:
+            (body['generations'] as List).map((g) => ManifestGeneration.fromJson(g as Map<String, dynamic>)).toList(),
+      );
+      // Wrong key / tampering surface as SecretBoxAuthenticationError; bad JSON
+      // as FormatException / TypeError.
+    } catch (e) {
+      throw BackupDecryptException(e.toString());
+    }
+  }
+
+  static ({ManifestHeader header, int bodyOffset}) _parse(Uint8List bytes) {
+    const prefix = 4 + 1 + 4;
+    if (bytes.length < prefix) throw const BackupDecryptException('truncated manifest');
+    if (!List.generate(4, (i) => bytes[i] == _magic[i]).every((ok) => ok)) {
+      throw const BackupDecryptException('bad magic');
+    }
+    if (bytes[4] != _version) throw const BackupDecryptException('unsupported version');
+    final headerLen = ByteData.sublistView(bytes, 5, prefix).getUint32(0);
+    final bodyOffset = prefix + headerLen;
+    if (bytes.length < bodyOffset) throw const BackupDecryptException('truncated manifest');
+    try {
+      final json = jsonDecode(utf8.decode(bytes.sublist(prefix, bodyOffset)));
+      return (
+        header: ManifestHeader.fromJson(json as Map<String, dynamic>),
+        bodyOffset: bodyOffset,
+      );
+    } on BackupDecryptException {
+      rethrow;
+    } catch (e) {
+      throw BackupDecryptException('malformed header: $e');
+    }
+  }
+}
