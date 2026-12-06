@@ -45,12 +45,16 @@ sealed class BackupRunResult {
 }
 
 class BackupCompleted extends BackupRunResult {
-  const BackupCompleted(this.at, this.totalBytes, this.filesUploaded, {this.backupId});
+  const BackupCompleted(this.at, this.totalBytes, this.filesUploaded, {this.backupId, this.collected = true});
 
   final DateTime at;
 
   /// The backup written (null only from test doubles).
   final String? backupId;
+
+  /// Garbage collection finished: no object outside the new manifest (e.g.
+  /// an older generation of a purged account) is left in the store.
+  final bool collected;
 
   /// DB snapshot bytes plus the plaintext bytes of every distinct file object.
   final int totalBytes;
@@ -404,8 +408,12 @@ class BackupEngine {
 
     // 4. GC; failures leave orphans for the next run. Skipped once the lock
     // is lost: the new holder's fresh objects must not be collected.
+    var collected = false;
     try {
-      if (await _lock.stillHeld()) await _collectGarbage(id, manifest);
+      if (await _lock.stillHeld()) {
+        await _collectGarbage(id, manifest);
+        collected = true;
+      }
     } on Object {
       // The manifest is written and every object it needs exists.
     }
@@ -416,6 +424,7 @@ class BackupEngine {
       dbBytes + distinct.values.fold<int>(0, (a, b) => a + b),
       distinct.keys.where((o) => !alreadyUploaded.contains(o)).length,
       backupId: id,
+      collected: collected,
     );
   }
 

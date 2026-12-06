@@ -856,6 +856,23 @@ void main() {
         svc.dispose();
       });
 
+      test('a purge run whose garbage collection failed is not a confirmed erasure', () async {
+        owners = {'u3'};
+        await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"]}');
+        drive().results.add(BackupCompleted(DateTime(2026, 12, 6), 1, 0, collected: false));
+        final svc = build();
+        await svc.flush(manual: true);
+        expect(drive().runs.single.purge, {'u1'});
+        expect(await record(), isNot(contains('erased":["u1"')));
+        expect(await local.readToken('balsm.backup.dirty'), '1');
+        // The next run purges again, collects, and confirms it.
+        await svc.flush(manual: true);
+        expect(drive().runs.last.purge, {'u1'});
+        await svc.flush(manual: true);
+        expect(await record(), isNull);
+        svc.dispose();
+      });
+
       test('no data seen at all (e.g. database closed for a restore): nothing is dropped, nothing runs', () async {
         owners = {};
         await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"],"erased":["u2"]}');

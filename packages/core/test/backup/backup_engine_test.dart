@@ -502,9 +502,12 @@ void main() {
     final e = engine();
     await e.run(passwordRequired: false);
     await e.run(passwordRequired: false);
+    expect((await e.run(passwordRequired: false) as BackupCompleted).collected, isTrue);
     failing.failDeletes = true;
-    expect(await e.run(passwordRequired: false), isA<BackupCompleted>());
-    expect((await manifest()).generations.map((g) => g.generation), [3, 2]);
+    final r = await e.run(passwordRequired: false);
+    expect(r, isA<BackupCompleted>());
+    expect((r as BackupCompleted).collected, isFalse, reason: 'a purge is not confirmed yet');
+    expect((await manifest()).generations.map((g) => g.generation), [4, 3]);
   });
 
   test('deleteAll removes the backup, legacy objects and local key material', () async {

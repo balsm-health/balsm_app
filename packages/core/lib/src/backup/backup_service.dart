@@ -297,7 +297,7 @@ class BackupService {
     try {
       final result = await _engineFor(target).run(passwordRequired: passwordRequiredFor(target), purgeAccounts: purge);
       switch (result) {
-        case BackupCompleted(:final at, :final totalBytes, :final filesUploaded, :final backupId):
+        case BackupCompleted(:final at, :final totalBytes, :final filesUploaded, :final backupId, :final collected):
           final written = backupId == null ? null : _Copy(target, backupId);
           if (written != null) await _track(written);
           await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
@@ -307,7 +307,10 @@ class BackupService {
           // holds the deleted accounts, so they go whole (a failure throws:
           // owed, and the next run tries again).
           if (purge.isNotEmpty && written != null) await _deleteOtherCopies(keep: written);
-          if (purge.isNotEmpty) await _markErased(purge);
+          // Confirmed only once no older generation of theirs is left (GC
+          // done); otherwise the next run, which purges again, confirms it.
+          if (purge.isNotEmpty && collected) await _markErased(purge);
+          if (purge.isNotEmpty && !collected) await _local.writeToken(_kDirty, '1');
           await _setStatus(SyncState.synced, lastSyncedAt: at);
           _analytics.logEvent(
             'backup_completed',
