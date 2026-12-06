@@ -624,8 +624,8 @@ void main() {
       await pump(tester, const AddMemberScreen(), state: familyState(), overrides: family());
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      // Not the size guidelines yet: the sex picker is the shared
-      // BalsmSegmented, whose 42dp segments are below the 48dp floor.
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
       handle.dispose();
     });
   });

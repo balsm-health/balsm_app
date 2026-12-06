@@ -61,9 +61,7 @@ void main() {
     await expectAccessible(tester);
     final country = find.semantics.byLabel('Country\nEG');
     expect(country, findsOne);
-    // Not yet flagged as a button: BalsmListCard rebuilds its rows from the
-    // shared BalsmListRow, so a wrapper here cannot add the role.
-    expect(country.evaluate().single, isSemantics(hasTapAction: true));
+    expect(country.evaluate().single, isSemantics(isButton: true, hasTapAction: true));
     expect(find.semantics.byFlag(SemanticsFlag.isHeader), findsAtLeast(4));
     handle.dispose();
   });
@@ -78,9 +76,7 @@ void main() {
   testWidgets('claiming a handle', (tester) async {
     final handle = tester.ensureSemantics();
     await pump(tester, const HandleClaimScreen());
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-    // Not the tap-target guidelines yet: the shared BalsmAppBar's back button
-    // is 44dp and has no label.
+    await expectAccessible(tester);
     handle.dispose();
   });
 }

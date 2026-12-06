@@ -205,10 +205,50 @@ void main() {
   ]) {
     testWidgets('form: ${metric.id}', (tester) async {
       final (_, handle) = await pump(tester, form(metric));
-      await expectAccessible(tester, shared: [find.byType(NumPad), find.byType(BodyMap)]);
+      await expectAccessible(tester);
       handle.dispose();
     });
   }
+
+  testWidgets('body map: with a screen reader on, each area is a selectable button', (tester) async {
+    final toggled = <PainSite>[];
+    final (s, handle) = await pump(
+      tester,
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(accessibleNavigation: true),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: BodyMap(selected: const {}, onToggle: toggled.add, gender: Gender.female),
+            ),
+          ),
+        ),
+      ),
+    );
+    final first = BodyTissue.skin.regions(BodyView.front).first;
+    final label = regionLabel(s, first);
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(label)),
+      isSemantics(isButton: true, isSelected: false, hasTapAction: true),
+    );
+    await tester.tap(find.bySemanticsLabel(label));
+    expect(toggled.map((site) => site.region), [first]);
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  testWidgets('body map: the drawing is a labelled image, not an unlabelled tap target', (tester) async {
+    final (s, handle) = await pump(
+      tester,
+      Scaffold(
+        body: SingleChildScrollView(child: BodyMap(selected: const {}, onToggle: (_) {}, gender: Gender.female)),
+      ),
+    );
+    expect(find.bySemanticsLabel(s.strings.checkin.body_map_a11y), findsOneWidget);
+    await expectAccessible(tester);
+    handle.dispose();
+  });
 
   testWidgets('form: the full check-in symptom checklist', (tester) async {
     final (s, handle) = await pump(tester, form(CheckInMetric.symptoms, host: MetricLogHost.embedded));

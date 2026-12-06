@@ -441,8 +441,7 @@ void main() {
         await expectLabelledAndLegible(tester);
       });
 
-      testWidgets('the start screen meets the tap-target guidelines', skip: true, (tester) async {
-        // Skipped: BalsmSegmented (core kit) is 42 high and BloodTypeGrid (family_kit) 45.
+      testWidgets('the start screen meets the tap-target guidelines', (tester) async {
         await pump(tester, const PregnancyStartScreen(), familyState());
         await expectAccessible(tester);
       });
@@ -480,8 +479,7 @@ void main() {
         await expectLabelledAndLegible(tester);
       });
 
-      testWidgets('the birth screen meets the tap-target guidelines', skip: true, (tester) async {
-        // Skipped: BalsmSegmented (core kit) is 42 high and BloodTypeGrid (family_kit) 45.
+      testWidgets('the birth screen meets the tap-target guidelines', (tester) async {
         final s = familyState();
         await startPregnancy(await seedContainer());
         await pump(tester, const BirthScreen(), s);

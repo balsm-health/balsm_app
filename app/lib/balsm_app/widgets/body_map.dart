@@ -113,6 +113,17 @@ class _BodyMapState extends ConsumerState<BodyMap> {
     final hits = ref.watch(bodyHitMapProvider(asset)).value ?? BodyHitMap.empty;
     final c = s.strings.checkin;
     final selectedOnTissue = widget.selected.where((site) => site.tissue == tissue).map((site) => site.region).toSet();
+    // A screen reader cannot aim at a drawing: with TalkBack / VoiceOver on,
+    // the same regions are listed as selectable buttons under the plate.
+    final screenReader = MediaQuery.accessibleNavigationOf(context);
+    void toggle(BodyRegion region) {
+      final site = PainSite(region);
+      // One tissue per record: a tap that would add a different tissue than
+      // the locked selection is dropped silently — removing an already-marked
+      // site is always allowed.
+      if (canToggleSite(widget.selected, site)) widget.onToggle(site);
+    }
+
     return Column(
       children: [
         // `display:flex; gap:5; align-items:center` — chips keep their natural
@@ -198,22 +209,25 @@ class _BodyMapState extends ConsumerState<BodyMap> {
               aspectRatio: 200 / 384,
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (details) {
-                      final region = _hitRegion(hits, details.localPosition, constraints.biggest, regions, tissue);
-                      if (region == null) return;
-                      final site = PainSite(region);
-                      // One tissue per record: a tap that would add a different
-                      // tissue than the locked selection is dropped silently —
-                      // removing an already-marked site is always allowed.
-                      if (canToggleSite(widget.selected, site)) widget.onToggle(site);
-                    },
-                    child: SvgPicture.asset(
-                      asset,
-                      colorMapper: _BodyRegionColorMapper(
-                        selectedOnTissue,
-                        s.accent.main.withValues(alpha: _selectionAlpha(tissue)),
+                  return Semantics(
+                    image: true,
+                    label: c.body_map_a11y,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      // Screen readers choose from the region list below.
+                      excludeFromSemantics: true,
+                      onTapDown: (details) {
+                        final region = _hitRegion(hits, details.localPosition, constraints.biggest, regions, tissue);
+                        if (region != null) toggle(region);
+                      },
+                      child: ExcludeSemantics(
+                        child: SvgPicture.asset(
+                          asset,
+                          colorMapper: _BodyRegionColorMapper(
+                            selectedOnTissue,
+                            s.accent.main.withValues(alpha: _selectionAlpha(tissue)),
+                          ),
+                        ),
                       ),
                     ),
                   );
@@ -222,6 +236,19 @@ class _BodyMapState extends ConsumerState<BodyMap> {
             ),
           ),
         ),
+        if (screenReader) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ...regions.map(
+                (region) => _Chip(s, regionLabel(s, region), selectedOnTissue.contains(region), () => toggle(region)),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

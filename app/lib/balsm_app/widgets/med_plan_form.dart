@@ -174,7 +174,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
               end: 0,
               child: Semantics(
                 button: true,
-                label: s.strings.common.a11y_remove,
+                label: s.strings.common.a11y_remove(d.name).trim(),
                 onTap: onRemove,
                 excludeSemantics: true,
                 child: GestureDetector(

@@ -41,10 +41,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // Contrast only, for now: the tap-target guidelines fail on the shared
-  // BalsmAppBar back button (44dp, no label), which this module does not own.
   Future<void> expectAccessible(WidgetTester tester) async {
     await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   }
 
   testWidgets('an empty profile', (tester) async {

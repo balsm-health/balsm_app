@@ -84,8 +84,7 @@ void main() {
       await expectReachable(tester);
     });
 
-    testWidgets('meets the contrast guideline', skip: true, (tester) async {
-      // Skipped: SyncStatusBadge (core kit) reads 3.9:1.
+    testWidgets('meets the contrast guideline', (tester) async {
       await pump(tester, const TodayScreen(), overrides: [todayDosesProvider.overrideWith((ref) async => doses)]);
       await expectAccessible(tester);
     });
@@ -186,9 +185,7 @@ void main() {
       expect(tester.getSemantics(find.bySemanticsLabel('Mon')).flagsCollection.isSelected, isNot(picked));
     });
 
-    testWidgets('meets every guideline', skip: true, (tester) async {
-      // Skipped: BalsmButton (core kit) draws white on hueBlue, 3.7:1, and
-      // BalsmSegmented (core kit) is 42 high.
+    testWidgets('meets every guideline', (tester) async {
       await pump(tester, const AddMedicationScreen());
       await expectAccessible(tester);
     });
