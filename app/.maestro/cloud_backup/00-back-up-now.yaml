@@ -1,0 +1,30 @@
+appId: app.balsm.health
+# Repro for the earlier finding "Back up now shows no progress/skip/error and
+# Last backup doesn't change". Needs a backup already set up (_make_backup).
+# run.sh row 00 captures the app's logcat around this flow.
+#
+# Selector gap: "Back up now" is merged into the card's single Semantics node
+# ("Backed up to | Google Drive | Status | ... | Back up now"), so it is tapped
+# by position; the status text is read from that merged label.
+---
+- runFlow: _unlock.yaml
+- runFlow: _open_backup_settings.yaml
+- takeScreenshot: 00-before
+# 1) Immediately after relaunch.
+- tapOn:
+    point: "50%,46%"
+- extendedWaitUntil:
+    visible: ".*(Backing up…|Last backup just now|Skipped|Couldn't|failed).*"
+    timeout: 5000
+- takeScreenshot: 00-after-tap-1
+- extendedWaitUntil:
+    visible: ".*Last backup just now.*"
+    timeout: 60000
+- takeScreenshot: 00-done-1
+# 2) Again right away, with nothing changed since the last run.
+- tapOn:
+    point: "50%,46%"
+- takeScreenshot: 00-after-tap-2
+- extendedWaitUntil:
+    visible: ".*Last backup just now.*"
+    timeout: 60000

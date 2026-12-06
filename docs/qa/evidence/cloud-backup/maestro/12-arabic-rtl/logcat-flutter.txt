@@ -1,0 +1,4 @@
+--------- beginning of main
+12-06 19:02:31.426 11554 11598 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_vk_impeller.cc(74)] Using the Impeller rendering backend (Vulkan).
+12-06 19:02:31.667 11554 11644 I flutter : The Dart VM service is listening on http://127.0.0.1:40681/0f6bCOZ0hTI=/
+12-06 19:03:43.099 11554 12881 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_vk_impeller.cc(74)] Using the Impeller rendering backend (Vulkan).

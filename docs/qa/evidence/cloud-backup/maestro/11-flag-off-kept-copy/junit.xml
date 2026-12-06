@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="120.9" timestamp="2026-12-06T18:47:49">
+    <testcase id="11-flag-off-kept-copy" name="11-flag-off-kept-copy" classname="11-flag-off-kept-copy" file="app/.maestro/cloud_backup/11-flag-off-kept-copy.yaml" time="120.885" timestamp="2026-12-06T18:47:49" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

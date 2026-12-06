@@ -1,0 +1,9 @@
+appId: app.balsm.health
+# Row 13: backup done with the key in Block Store -> uninstall, reinstall,
+# restore -> no password prompt. run.sh row 13 does _make_backup, the
+# reinstall, then this flow.
+---
+- runFlow: _restore_start.yaml
+- takeScreenshot: 13-after-choose
+- assertNotVisible: "Enter your backup password"
+- runFlow: _restore_finish.yaml

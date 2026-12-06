@@ -1,0 +1,97 @@
+appId: app.balsm.health
+# Row 12: Arabic (RTL). Walks backup consent, password sheet, Storage sheet,
+# Backup settings and the restore flow, taking a screenshot of each for the
+# mirrored/localized check. run.sh row 12 also greps the app's logcat for
+# Flutter "overflowed" errors (debug builds report every overflow there).
+# Fresh install required (run.sh row 12 reinstalls first).
+env:
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Skip|Use on this device only"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- tapOn: "Switch to Arabic"
+- extendedWaitUntil:
+    visible: "استخدمه على هذا الجهاز فقط"
+    timeout: 10000
+- takeScreenshot: 12-welcome-ar
+- tapOn: "استخدمه على هذا الجهاز فقط"
+- tapOn:
+    id: "emailField"
+- inputText: "qa.test.user@example.com"
+- hideKeyboard
+- tapOn:
+    id: "passwordField"
+- inputText: "TestPass2026x"
+- hideKeyboard
+- tapOn: "إنشاء الحساب على الجهاز"
+- extendedWaitUntil:
+    visible: "أوافق وأتابع"
+    timeout: 15000
+- scroll
+- scroll
+- tapOn: "أوافق وأتابع"
+- runFlow:
+    when:
+      visible: "أوافق وأتابع"
+    commands:
+      - tapOn: "أوافق وأتابع"
+# Consent sheet.
+- extendedWaitUntil:
+    visible: "النسخ الاحتياطي إلى Google Drive؟"
+    timeout: 15000
+- takeScreenshot: 12-consent-ar
+- tapOn: "نسخ احتياطي"
+- extendedWaitUntil:
+    visible: "Choose an account"
+    timeout: 20000
+- tapOn: ${DRIVE_ACCOUNT}
+- extendedWaitUntil:
+    visible: "حفظ كلمة المرور"
+    timeout: 30000
+# Password sheet (fields tapped by position: no Semantics label).
+- takeScreenshot: 12-password-sheet-ar
+- tapOn:
+    point: "50%,62%"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+- tapOn:
+    point: "50%,72%"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+- tapOn: "حفظ كلمة المرور"
+# Storage sheet and Backup settings.
+- extendedWaitUntil:
+    visible: "الملف"
+    timeout: 20000
+- tapOn: "الملف"
+- tapOn: "التخزين والمزامنة.*"
+- extendedWaitUntil:
+    visible: "إعدادات النسخ الاحتياطي"
+    timeout: 10000
+- takeScreenshot: 12-storage-sheet-ar
+- tapOn: "إعدادات النسخ الاحتياطي"
+- extendedWaitUntil:
+    visible: "النسخ الاحتياطي والمزامنة"
+    timeout: 10000
+- takeScreenshot: 12-backup-settings-ar
+# Restore flow, first screen only (no restore is carried out).
+- scrollUntilVisible:
+    element: "الاستعادة من نسخة احتياطية"
+    direction: DOWN
+- tapOn: "الاستعادة من نسخة احتياطية"
+- extendedWaitUntil:
+    visible: "اختر نسخة احتياطية|أدخل كلمة مرور النسخة الاحتياطية|.*؟"
+    timeout: 60000
+- takeScreenshot: 12-restore-ar
+# Every string on the screen must be Arabic: the backup dates must not be
+# English weekday/month names.
+- assertNotVisible: ".*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|January|February|March|April|May|June|July|August|September|October|November|December).*"

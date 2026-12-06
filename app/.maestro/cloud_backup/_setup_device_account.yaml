@@ -1,0 +1,41 @@
+appId: app.balsm.health
+# Fresh install -> device-only account (no server). Fake test data only.
+# Never use clearState: it would wipe the cloud_backup flag override (run.sh flag).
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Skip|Use on this device only"
+    timeout: 20000
+# The intro carousel shows only on the very first launch.
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Use on this device only"
+    timeout: 10000
+- tapOn: "Use on this device only"
+- tapOn:
+    id: "emailField"
+- inputText: "qa.test.user@example.com"
+# The keyboard pushes the password field under the button; close it first.
+- hideKeyboard
+- tapOn:
+    id: "passwordField"
+- inputText: "TestPass2026x"
+- hideKeyboard
+- tapOn: "Create account on device"
+- extendedWaitUntil:
+    visible: "I agree & continue"
+    timeout: 15000
+# The consent button only takes once the page has been scrolled to its end.
+- scroll
+- scroll
+- tapOn: "I agree & continue"
+- runFlow:
+    when:
+      visible: "I agree & continue"
+    commands:
+      - tapOn: "I agree & continue"

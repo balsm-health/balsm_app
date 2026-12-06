@@ -1,0 +1,69 @@
+appId: app.balsm.health
+# Row 11: flag on, backup made (row 00 state), then `run.sh noflag` -> open
+# the app: no new backups run; the "kept · Restore" row is shown and a
+# restore from it works.
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- runFlow: _unlock.yaml
+- tapOn: "Profile"
+- tapOn: "Storage & sync.*"
+- extendedWaitUntil:
+    visible: "Backup settings|.*kept.*"
+    timeout: 10000
+- takeScreenshot: 11-storage-flag-off
+- runFlow:
+    when:
+      visible: "Backup settings"
+    commands:
+      - tapOn: "Backup settings"
+- extendedWaitUntil:
+    visible: ".*Your backup in Google Drive is kept.*"
+    timeout: 10000
+- assertNotVisible: ".*Back up now.*"
+- takeScreenshot: 11-kept-row
+- tapOn: ".*Your backup in Google Drive is kept.*"
+- extendedWaitUntil:
+    visible: "Choose a backup|Enter your backup password|Replace the data on this phone\\?"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Choose a backup"
+    commands:
+      - tapOn:
+          text: "samsung.*"
+          index: 0
+- extendedWaitUntil:
+    visible: "Enter your backup password|Replace the data on this phone\\?"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Enter your backup password"
+    commands:
+      - tapOn: "Backup password"
+      - inputText: ${BACKUP_PASSWORD}
+      - pressKey: Enter
+      - tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Replace the data on this phone\\?"
+    timeout: 60000
+- tapOn: "Replace"
+- extendedWaitUntil:
+    visible: "Backup & sync|Storage & sync|This isn't the account in your backup"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "This isn't the account in your backup"
+    commands:
+      - tapOn: "Keep it in this account"
+- extendedWaitUntil:
+    visible: "Backup & sync|Storage & sync"
+    timeout: 60000
+# Row 18 shows the open screens stay stale after a restore, so relaunch
+# before checking the data.
+- runFlow: _unlock.yaml
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*TestMedAlpha.*"
+    timeout: 15000
+- takeScreenshot: 11-restored

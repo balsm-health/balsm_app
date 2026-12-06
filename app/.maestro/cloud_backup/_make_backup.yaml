@@ -1,0 +1,18 @@
+appId: app.balsm.health
+# Fresh install -> device-only account -> Drive backup with a password ->
+# fake medication -> Back up now until "Last backup just now".
+---
+- runFlow: _setup_device_account.yaml
+- runFlow: _enable_backup_drive.yaml
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 20000
+- runFlow: _add_fake_med.yaml
+- runFlow: _open_backup_settings.yaml
+# "Back up now" sits inside a merged Semantics node; tapped by position.
+- tapOn:
+    point: "50%,46%"
+- extendedWaitUntil:
+    visible: ".*Last backup just now.*"
+    timeout: 90000
+- takeScreenshot: backup-made

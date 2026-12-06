@@ -1,0 +1,25 @@
+appId: app.balsm.health
+# Row 8 (part 1): backup present -> Profile -> Remove this account from this
+# phone -> guard sheet -> Remove anyway. Part 2 (08b) restores on a "new
+# phone" to show the cloud copy is unchanged.
+---
+- runFlow: _unlock.yaml
+- tapOn: "Profile"
+- scrollUntilVisible:
+    element: "Remove this account from this phone"
+    direction: DOWN
+- tapOn: "Remove this account from this phone"
+- extendedWaitUntil:
+    visible: "Remove this account and its data\\?"
+    timeout: 10000
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "You have a backup.*"
+    timeout: 15000
+- assertVisible: "Remove anyway"
+- takeScreenshot: 08-guard-sheet
+- tapOn: "Remove anyway"
+- extendedWaitUntil:
+    visible: "Use on this device only"
+    timeout: 30000
+- takeScreenshot: 08-removed

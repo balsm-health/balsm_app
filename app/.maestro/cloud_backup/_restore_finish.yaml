@@ -1,0 +1,35 @@
+appId: app.balsm.health
+# From "Lock Balsm on this phone": set the app password, finish the restore,
+# dismiss system prompts and check the fake medication came back.
+env:
+  APP_PASSWORD: "TestPass2026x"
+---
+- extendedWaitUntil:
+    visible: "Lock Balsm on this phone"
+    timeout: 60000
+- tapOn: "Password"
+- inputText: ${APP_PASSWORD}
+- pressKey: Enter
+- tapOn: "Confirm password"
+- inputText: ${APP_PASSWORD}
+- pressKey: Enter
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Don.t allow|Back up to Google Drive\\?|Profile|Finish restore"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Don.t allow"
+    commands:
+      - tapOn: "Don.t allow"
+- runFlow:
+    when:
+      visible: "Back up to Google Drive\\?"
+    commands:
+      - takeScreenshot: restore-consent-asked-again
+      - tapOn: "Not now"
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*TestMedAlpha.*"
+    timeout: 15000
+- takeScreenshot: restore-data-present

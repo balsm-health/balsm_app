@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="1" time="112.113" timestamp="2026-12-06T18:25:13">
+    <testcase id="18-restore-while-in-use" name="18-restore-while-in-use" classname="18-restore-while-in-use" file="app/.maestro/cloud_backup/18-restore-while-in-use.yaml" time="112.062" timestamp="2026-12-06T18:25:13" status="ERROR">
+      <failure>Assertion is false: "No medications yet.*" is not visible</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

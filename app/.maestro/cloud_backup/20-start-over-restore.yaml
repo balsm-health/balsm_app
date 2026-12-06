@@ -1,0 +1,76 @@
+appId: app.balsm.health
+# Row 20: unlock screen of an existing account -> "Forgot password? Start
+# over" -> guard -> Restore from backup -> set a NEW app password -> restore
+# completes, and the new password unlocks the app after a relaunch.
+env:
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+  BACKUP_PASSWORD: "BackupPw2026x"
+  NEW_APP_PASSWORD: "NewPass2026y"
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Forgot password\\? Start over"
+    timeout: 20000
+- tapOn: "Forgot password\\? Start over"
+- extendedWaitUntil:
+    visible: "Without the password.*"
+    timeout: 10000
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "Remove this account and its data\\?"
+    timeout: 10000
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "You have a backup.*"
+    timeout: 15000
+- takeScreenshot: 20-guard
+- tapOn: "Restore from backup"
+- extendedWaitUntil:
+    visible: "Choose an account|Choose a backup|Enter your backup password|Lock Balsm on this phone"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Choose an account"
+    commands:
+      - tapOn: ${DRIVE_ACCOUNT}
+- extendedWaitUntil:
+    visible: "Choose a backup|Enter your backup password|Lock Balsm on this phone"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Choose a backup"
+    commands:
+      - tapOn:
+          text: "samsung.*"
+          index: 0
+- extendedWaitUntil:
+    visible: "Enter your backup password|Lock Balsm on this phone|Replace the data on this phone\\?"
+    timeout: 60000
+# The account was not removed yet, so the flow asks before replacing it.
+- runFlow:
+    when:
+      visible: "Replace the data on this phone\\?"
+    commands:
+      - takeScreenshot: 20-replace-confirm
+      - tapOn: "Replace"
+- extendedWaitUntil:
+    visible: "Enter your backup password|Lock Balsm on this phone"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Enter your backup password"
+    commands:
+      - tapOn: "Backup password"
+      - inputText: ${BACKUP_PASSWORD}
+      - pressKey: Enter
+      - tapOn: "Continue"
+- runFlow:
+    file: _restore_finish.yaml
+    env:
+      APP_PASSWORD: ${NEW_APP_PASSWORD}
+- runFlow:
+    file: _unlock.yaml
+    env:
+      APP_PASSWORD: ${NEW_APP_PASSWORD}
+- takeScreenshot: 20-unlocked-with-new-password

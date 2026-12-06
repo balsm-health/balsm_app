@@ -1,0 +1,33 @@
+appId: app.balsm.health
+# Adds one clearly fake medication ("TestMedAlpha") as restore marker data.
+# Starts from any tab-bar screen.
+---
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*Your daily regimen.*"
+    timeout: 10000
+- tapOn:
+    id: "Add"
+    optional: true
+- tapOn:
+    text: "Add"
+    optional: true
+- extendedWaitUntil:
+    visible: ".*For medicines without a prescription.*"
+    timeout: 10000
+- tapOn: "Medication name"
+- inputText: "TestMedAlpha"
+- tapOn: "Dose (e.g. 500 mg)"
+- inputText: "10 mg"
+# Enter closes the keyboard; hideKeyboard would send Back and close the sheet.
+- pressKey: Enter
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Add medication"
+    direction: DOWN
+- tapOn:
+    text: "Add medication"
+    index: 1
+- extendedWaitUntil:
+    visible: ".*TestMedAlpha.*"
+    timeout: 10000

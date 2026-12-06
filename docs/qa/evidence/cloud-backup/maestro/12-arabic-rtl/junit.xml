@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="1" time="138.081" timestamp="2026-12-06T19:02:18">
+    <testcase id="12-arabic-rtl" name="12-arabic-rtl" classname="12-arabic-rtl" file="app/.maestro/cloud_backup/12-arabic-rtl.yaml" time="138.065" timestamp="2026-12-06T19:02:18" status="ERROR">
+      <failure>Assertion is false: ".*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|January|February|March|April|May|June|July|August|September|October|November|December).*" is not visible</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

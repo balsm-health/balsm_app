@@ -1,0 +1,12 @@
+appId: app.balsm.health
+# From the tab bar: Profile -> Storage & sync -> Backup settings.
+---
+- tapOn: "Profile"
+- tapOn: "Storage & sync.*"
+- extendedWaitUntil:
+    visible: "Backup settings"
+    timeout: 10000
+- tapOn: "Backup settings"
+- extendedWaitUntil:
+    visible: "Backup & sync"
+    timeout: 10000

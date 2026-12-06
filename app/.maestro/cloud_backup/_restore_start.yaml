@@ -1,0 +1,39 @@
+appId: app.balsm.health
+# Fresh install ("new phone") -> Welcome -> Restore from backup -> Google
+# account -> newest backup. Ends on the password prompt or the lock step.
+env:
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Skip|Restore from backup"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- tapOn: "Restore from backup"
+- extendedWaitUntil:
+    visible: "Choose an account"
+    timeout: 20000
+- tapOn: ${DRIVE_ACCOUNT}
+- extendedWaitUntil:
+    visible: "Choose a backup|Enter your backup password|Lock Balsm on this phone"
+    timeout: 60000
+# Each install writes its own backup, so earlier runs leave more than one.
+# The list is newest first (RestoreEngine.discover sorts by createdAt).
+# Selector gap: entries read "<model> · <date>" with no time, so several
+# backups from one day are indistinguishable; the first one is tapped.
+- runFlow:
+    when:
+      visible: "Choose a backup"
+    commands:
+      - tapOn:
+          text: "samsung.*"
+          index: 0
+- extendedWaitUntil:
+    visible: "Enter your backup password|Lock Balsm on this phone"
+    timeout: 60000
+- takeScreenshot: restore-after-choose

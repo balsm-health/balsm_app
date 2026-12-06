@@ -1,0 +1,37 @@
+appId: app.balsm.health
+# From the "Back up to Google Drive?" consent sheet: Back up -> Google account
+# chooser -> backup password. DRIVE_ACCOUNT is a regex for the Google account
+# already on the phone (never add/remove accounts). The account only holds the
+# Drive appData backup; it is not signed in to the Balsm server.
+env:
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- extendedWaitUntil:
+    visible: "Back up to Google Drive?"
+    timeout: 15000
+- tapOn: "Back up"
+- extendedWaitUntil:
+    visible: "Choose an account"
+    timeout: 20000
+- tapOn: ${DRIVE_ACCOUNT}
+# drive.appdata consent appears only the first time this account grants it.
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Backup password"
+    timeout: 30000
+# Selector gap: the two password fields carry no Semantics label/identifier,
+# so they are tapped by position (sheet layout on a 1080x2340 screen).
+- tapOn:
+    point: "50%,62%"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+- tapOn:
+    point: "50%,72%"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+- tapOn: "Save password"
