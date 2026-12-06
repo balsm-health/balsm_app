@@ -10,11 +10,13 @@ appId: app.balsm.health
 - tapOn:
     id: "backup.backUpNow"
 - extendedWaitUntil:
-    visible: ".*(Backing up…|Last backup just now|Backup complete|Skipped|Couldn't|failed).*"
+    visible: ".*(Backing up…|Backup complete|Skipped|Couldn't|failed).*"
     timeout: 5000
 - takeScreenshot: 00-after-tap-1
+# The status card ends on "Your backup is up to date / Last backup: Today,
+# <time> to Google Drive · <size>" (absolute time, no "just now").
 - extendedWaitUntil:
-    visible: ".*Last backup just now.*"
+    visible: ".*Your backup is up to date.*"
     timeout: 60000
 - takeScreenshot: 00-done-1
 # 2) Again right away, with nothing changed since the last run.
@@ -22,5 +24,6 @@ appId: app.balsm.health
     id: "backup.backUpNow"
 - takeScreenshot: 00-after-tap-2
 - extendedWaitUntil:
-    visible: ".*Last backup just now.*"
+    visible: ".*Your backup is up to date.*"
     timeout: 60000
+- takeScreenshot: 00-done-2

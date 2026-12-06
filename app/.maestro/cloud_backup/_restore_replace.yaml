@@ -12,6 +12,7 @@ env:
     when:
       visible: "Welcome back"
     commands:
+      - takeScreenshot: restore-choose-backup
       - tapOn:
           id: "restore.candidate.0"
 - extendedWaitUntil:
@@ -25,17 +26,11 @@ env:
 - extendedWaitUntil:
     visible: "Everything.s back|This isn't the account in your backup"
     timeout: 120000
-# Same device-only account, yet the flow may report an account mismatch.
-- runFlow:
-    when:
-      visible: "This isn't the account in your backup"
-    commands:
-      - takeScreenshot: restore-account-mismatch
-      - tapOn:
-          id: "restore.keep"
-- extendedWaitUntil:
-    visible: "Everything.s back"
-    timeout: 60000
+- takeScreenshot: restore-result
+# The same device-only account keeps the backup's account id, so the restore
+# must not ask "This isn't the account in your backup".
+- assertNotVisible: "This isn't the account in your backup"
+- assertVisible: "Everything.s back"
 - takeScreenshot: restore-done
 - tapOn:
     id: "restore.done"

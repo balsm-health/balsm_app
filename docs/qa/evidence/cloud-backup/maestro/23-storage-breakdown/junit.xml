@@ -1,6 +1,8 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <testsuites>
-  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="45.596" timestamp="2026-12-06T18:13:22">
-    <testcase id="23-storage-breakdown" name="23-storage-breakdown" classname="23-storage-breakdown" file="app/.maestro/cloud_backup/23-storage-breakdown.yaml" time="45.589" timestamp="2026-12-06T18:13:22" status="SUCCESS"/>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="1" time="83.216" timestamp="2026-12-07T00:17:22">
+    <testcase id="23-storage-breakdown" name="23-storage-breakdown" classname="23-storage-breakdown" file="app/.maestro/cloud_backup/23-storage-breakdown.yaml" time="83.201" timestamp="2026-12-07T00:17:22" status="ERROR">
+      <failure>Assertion is false: id: backup.cloud.gdrive is visible</failure>
+    </testcase>
   </testsuite>
 </testsuites>

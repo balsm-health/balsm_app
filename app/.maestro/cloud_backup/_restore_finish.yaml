@@ -18,20 +18,25 @@ env:
 - tapOn:
     id: "restore.lock"
 - extendedWaitUntil:
-    visible: "Don.t allow|Keep a safe copy of your health records|Profile|Finish restoring"
+    visible: "Don.t allow|Everything.s back|Keep a safe copy of your health records|Profile|Finish restoring"
     timeout: 120000
+- runFlow:
+    when:
+      visible: "Everything.s back"
+    commands:
+      - tapOn:
+          id: "restore.done"
+- extendedWaitUntil:
+    visible: "Don.t allow|Keep a safe copy of your health records|Profile"
+    timeout: 30000
 - runFlow:
     when:
       visible: "Don.t allow"
     commands:
       - tapOn: "Don.t allow"
-- runFlow:
-    when:
-      visible: "Keep a safe copy of your health records"
-    commands:
-      - takeScreenshot: restore-consent-asked-again
-      - tapOn:
-          id: "backup.consentLater"
+# A successful restore turns backup on in the restored cloud by itself: the
+# one-time "Keep a safe copy" ask must not come back.
+- assertNotVisible: "Keep a safe copy of your health records"
 - tapOn: "Meds"
 - extendedWaitUntil:
     visible: ".*TestMedAlpha.*"

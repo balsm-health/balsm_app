@@ -21,9 +21,8 @@ env:
 - extendedWaitUntil:
     visible: "Storage & sync"
     timeout: 60000
-# Row 18 shows the open screens stay stale after a restore, so relaunch
-# before checking the data.
-- runFlow: _unlock.yaml
+# Open screens refresh after a restore (row 18): no relaunch needed.
+- back
 - tapOn: "Meds"
 - extendedWaitUntil:
     visible: ".*TestMedAlpha.*"

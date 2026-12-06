@@ -1,6 +1,6 @@
 appId: app.balsm.health
 # Fresh install -> device-only account -> Drive backup with a password ->
-# fake medication -> Back up now until "Last backup just now".
+# fake medication -> Back up now until "Your backup is up to date".
 ---
 - runFlow: _setup_device_account.yaml
 - runFlow: _enable_backup_drive.yaml
@@ -12,6 +12,6 @@ appId: app.balsm.health
 - tapOn:
     id: "backup.backUpNow"
 - extendedWaitUntil:
-    visible: ".*(Last backup just now|Backup complete).*"
+    visible: ".*(Your backup is up to date|Backup complete).*"
     timeout: 90000
 - takeScreenshot: backup-made

@@ -1,67 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <testsuites>
-  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="1" time="0.148" timestamp="2026-12-06T18:36:49">
-    <testcase id="13-block-store-restore" name="13-block-store-restore" classname="13-block-store-restore" file="app/.maestro/cloud_backup/13-block-store-restore.yaml" time="0.134" timestamp="2026-12-06T18:36:49" status="ERROR">
-      <failure>maestro.android.DeviceServerDiedException: Device server died during 'deviceInfo' on RKGL900W6FN (167ms since last byte, connection age 167ms): StatusRuntimeException: UNAVAILABLE
-	at maestro.android.AndroidDeviceConnection.onGrpcDeath(AndroidDeviceConnection.kt:309)
-	at maestro.android.AndroidDeviceConnection.mapTransport(AndroidDeviceConnection.kt:296)
-	at maestro.android.AndroidDeviceConnection.execute(AndroidDeviceConnection.kt:121)
-	at maestro.drivers.AndroidDriver.deviceInfo(AndroidDriver.kt:199)
-	at maestro.Maestro.cachedDeviceInfo_delegate$lambda$0(Maestro.kt:56)
-	at kotlin.SynchronizedLazyImpl.getValue(LazyJVM.kt:86)
-	at maestro.Maestro.getCachedDeviceInfo(Maestro.kt:54)
-	at maestro.orchestra.Orchestra._init_$lambda$12(Orchestra.kt:160)
-	at maestro.orchestra.Orchestra.initJsEngine(Orchestra.kt:372)
-	at maestro.orchestra.Orchestra.runFlow(Orchestra.kt:201)
-	at maestro.cli.runner.TestSuiteInteractor.runFlow(TestSuiteInteractor.kt:208)
-	at maestro.cli.runner.TestSuiteInteractor.runTestSuite(TestSuiteInteractor.kt:98)
-	at maestro.cli.command.TestCommand.runMultipleFlows(TestCommand.kt:623)
-	at maestro.cli.command.TestCommand.access$runMultipleFlows(TestCommand.kt:81)
-	at maestro.cli.command.TestCommand$runShardSuite$1$1.invokeSuspend(TestCommand.kt:503)
-	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
-	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
-	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
-	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:94)
-	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:70)
-	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source)
-	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
-	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source)
-	at maestro.cli.command.TestCommand.runShardSuite$lambda$10(TestCommand.kt:502)
-	at maestro.cli.session.MaestroSessionManager.newSession(MaestroSessionManager.kt:135)
-	at maestro.cli.session.MaestroSessionManager.newSession$default(MaestroSessionManager.kt:66)
-	at maestro.cli.command.TestCommand.runShardSuite(TestCommand.kt:477)
-	at maestro.cli.command.TestCommand.access$runShardSuite(TestCommand.kt:81)
-	at maestro.cli.command.TestCommand$handleSessions$1$results$1$1.invokeSuspend(TestCommand.kt:438)
-	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
-	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
-	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
-	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
-	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
-	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:820)
-	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
-	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
-Caused by: io.grpc.StatusRuntimeException: UNAVAILABLE
-	at io.grpc.stub.ClientCalls.toStatusRuntimeException(ClientCalls.java:275)
-	at io.grpc.stub.ClientCalls.getUnchecked(ClientCalls.java:256)
-	at io.grpc.stub.ClientCalls.blockingUnaryCall(ClientCalls.java:169)
-	at maestro_android.MaestroDriverGrpc$MaestroDriverBlockingStub.deviceInfo(MaestroDriverGrpc.java:740)
-	at maestro.drivers.AndroidDriver.deviceInfo$lambda$4(AndroidDriver.kt:199)
-	at maestro.android.AndroidDeviceConnection.execute(AndroidDeviceConnection.kt:119)
-	... 34 more
-Caused by: java.io.IOException: Command failed (tcp:57507): closed
-	at dadb.adbserver.AdbServer.send$dadb(AdbServer.kt:103)
-	at dadb.adbserver.AdbServerDadb.open(AdbServer.kt:149)
-	at maestro.android.AndroidDeviceConnection.buildChannel$lambda$2(AndroidDeviceConnection.kt:97)
-	at maestro.android.AdbSocket.connect(AdbSocketFactory.kt:40)
-	at maestro.android.AdbSocket.connect(AdbSocketFactory.kt:44)
-	at maestro.android.AdbSocketFactory.createSocket(AdbSocketFactory.kt:19)
-	at maestro.android.AdbSocketFactory.createSocket(AdbSocketFactory.kt:25)
-	at io.grpc.okhttp.OkHttpClientTransport$3.run(OkHttpClientTransport.java:535)
-	at io.grpc.internal.SerializingExecutor.run(SerializingExecutor.java:133)
-	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(Unknown Source)
-	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(Unknown Source)
-	at java.base/java.lang.Thread.run(Unknown Source)
-</failure>
-    </testcase>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="102.286" timestamp="2026-12-06T23:20:29">
+    <testcase id="13-block-store-restore" name="13-block-store-restore" classname="13-block-store-restore" file="app/.maestro/cloud_backup/13-block-store-restore.yaml" time="102.267" timestamp="2026-12-06T23:20:29" status="SUCCESS"/>
   </testsuite>
 </testsuites>

@@ -15,10 +15,16 @@ env:
     commands:
       - tapOn: "Skip"
 - tapOn: "Restore from backup"
+# Google's chooser opens a moment later, or not at all when this install
+# already has Drive access.
 - extendedWaitUntil:
-    visible: "Choose an account"
-    timeout: 20000
-- tapOn: ${DRIVE_ACCOUNT}
+    visible: "Choose an account|Welcome back|Enter your backup password|Lock Balsm on this phone"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Choose an account"
+    commands:
+      - tapOn: ${DRIVE_ACCOUNT}
 - extendedWaitUntil:
     visible: "Welcome back|Enter your backup password|Lock Balsm on this phone"
     timeout: 60000
@@ -29,6 +35,7 @@ env:
     when:
       visible: "Welcome back"
     commands:
+      - takeScreenshot: restore-choose-backup
       - tapOn:
           id: "restore.candidate.0"
 - extendedWaitUntil:

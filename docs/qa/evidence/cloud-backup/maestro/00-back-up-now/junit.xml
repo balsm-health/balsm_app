@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <testsuites>
-  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="79.794" timestamp="2026-12-06T18:42:17">
-    <testcase id="00-back-up-now" name="00-back-up-now" classname="00-back-up-now" file="app/.maestro/cloud_backup/00-back-up-now.yaml" time="79.78" timestamp="2026-12-06T18:42:17" status="SUCCESS"/>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="73.71" timestamp="2026-12-06T23:05:46">
+    <testcase id="00-back-up-now" name="00-back-up-now" classname="00-back-up-now" file="app/.maestro/cloud_backup/00-back-up-now.yaml" time="73.699" timestamp="2026-12-06T23:05:46" status="SUCCESS"/>
   </testsuite>
 </testsuites>

@@ -54,16 +54,18 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | File | What |
 |---|---|
 | `_setup_device_account.yaml` | fresh install -> device-only account -> privacy consent |
-| `_enable_backup_drive.yaml` | consent sheet -> Back up -> Google account -> backup password |
+| `_enable_backup_drive.yaml` | consent sheet -> Back up -> Google account (optional: Google skips the chooser once access is granted) -> backup password |
 | `_add_fake_med.yaml` | adds the `TestMedAlpha` marker medication |
-| `_make_backup.yaml` | the three above + Back up now, waits for "Last backup just now" |
+| `_make_backup.yaml` | the three above + Back up now, waits for "Your backup is up to date" |
 | `_unlock.yaml` | relaunch + app-lock password |
 | `_open_backup_settings.yaml` | Profile -> Storage & sync (the screen, flag on) |
 | `_unlock_backup.yaml` | backup password -> Unlock backup (when asked) |
-| `_restore_replace.yaml` | restore over this phone's data -> Replace -> Everything's back -> Continue |
+| `_restore_replace.yaml` | restore over this phone's data -> Replace -> Everything's back -> Continue; fails on "This isn't the account in your backup" |
 | `_restore_start.yaml` | Welcome -> Restore from backup -> account -> newest backup |
-| `_restore_finish.yaml` | lock password -> finish -> `TestMedAlpha` is back |
+| `_restore_finish.yaml` | lock password -> finish -> `TestMedAlpha` is back; no backup ask after a restore (backup turns itself on) |
+| `design-check-en.yaml`, `design-check-ar.yaml`, `_design_check.yaml` | fresh install (English / Arabic) -> a screenshot of every new backup screen: backup ask, Where, password sheet, Storage & sync, each cloud's screen, Disconnect sheet, restore list, password, Replace, Everything's back. Copy them to `docs/qa/evidence/cloud-backup/design-check/` |
 | `NN-*.yaml` | one per matrix row (`00` reproduces the Back up now finding) |
+| `18b-after-restore-check.yaml` | row 18's last steps alone (Meds shows the restored data with no relaunch), to re-check without another restore |
 
 ## Selectors
 
@@ -96,6 +98,11 @@ exposes them to Maestro as `id:`), not by position:
 - Removal guard: `backup.guardBackUpFirst`, `backup.guardRemove` (Profile);
   `backup.guardRestore`, `backup.guardErase` (Unlock's Start over).
 
-Remaining gap: several backups from one day differ only by their time on the
-"Welcome back" cards; the flows take the first (newest).
+Restore list cards read "<cloud> · <date, time> · <size>" and "From <model> ·
+This phone · Password-locked", newest first; the flows take
+`restore.candidate.0` (the newest).
+
+Position fallback: the Meds header ("Medications / Your daily regimen / Add")
+is one merged Semantics node, so `_add_fake_med.yaml` taps the + button by
+position (88%,9%) when "Add" cannot be found.
 

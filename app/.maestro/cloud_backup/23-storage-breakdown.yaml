@@ -12,9 +12,9 @@ appId: app.balsm.health
     element: "Space on this phone"
     direction: DOWN
 - scrollUntilVisible:
-    element: "used by Balsm"
+    element: ".*used by Balsm.*"
     direction: DOWN
-- assertVisible: "Health data"
+- assertVisible: ".*Health data.*"
 - assertNotVisible: "In Google Drive"
 - takeScreenshot: 23-space-on-phone
 - scrollUntilVisible:
@@ -41,7 +41,7 @@ appId: app.balsm.health
 - assertVisible:
     id: "backup.changePassword"
 - scrollUntilVisible:
-    element: "In Google Drive"
+    element: ".*In Google Drive.*"
     direction: DOWN
 - scrollUntilVisible:
     element:
