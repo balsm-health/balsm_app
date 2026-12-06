@@ -92,7 +92,7 @@ class BackupService {
         _onProgress = onProgress {
     _flushSub = bus.events.where((e) => e.eventName == 'backup_flush_requested').listen((_) => _inBackground(flush()));
     _onlineSub = onlineStream?.listen((online) {
-      if (online) unawaited(_retryIfDirty());
+      if (online) _inBackground(_retryIfDirty());
     });
   }
 
@@ -171,7 +171,12 @@ class BackupService {
   }
 
   Future<void> _flushChain(bool manual) async {
-    await _serial(() => _flushOnce(manual));
+    try {
+      await _serial(() => _flushOnce(manual));
+    } on Object catch (e) {
+      // Never thrown at callers: they may be unawaited or have joined a run.
+      await _reportUnexpected(e);
+    }
     final retry = _rerunIfDirty;
     _rerunIfDirty = false;
     if (!_rerun && !(retry && await _local.readToken(_kDirty) == '1')) return;
@@ -188,7 +193,7 @@ class BackupService {
     if (purge.unreadable) return _purgeRecordUnreadable(s.target);
     // The phone's accounts cannot be told (e.g. a restore has the database
     // closed): run nothing rather than guess.
-    if (purge.unknown) return;
+    if (purge.unknown) return _ownersUnknown();
     // Every account on the phone is pending deletion: never write a copy.
     if (purge.wholeErase) return _eraseWholeBackup(s.target, purge);
     if (await isPaused()) {
@@ -214,11 +219,25 @@ class BackupService {
 
   /// Runs [work] without being awaited. Its failure becomes
   /// [SyncState.error] with the error class, never an uncaught async error.
-  void _inBackground(Future<void> work) => unawaited(
-        work.catchError((Object e) {
-          _status.set(SyncState.error, message: _errorClass(e));
-        }),
-      );
+  void _inBackground(Future<void> work) => unawaited(work.catchError(_reportUnexpected));
+
+  /// Shows an unexpected failure as [SyncState.error] (persisted, replacing a
+  /// stale terminal state); if even that cannot be stored it is still shown.
+  Future<void> _reportUnexpected(Object e) async {
+    final errorClass = _errorClass(e);
+    try {
+      await _setStatus(SyncState.error, message: errorClass);
+    } on Object {
+      _status.set(SyncState.error, message: errorClass);
+    }
+  }
+
+  /// The phone's accounts cannot be told, so nothing was decided: owed (the
+  /// next online event or launch retries), shown as offline/unavailable.
+  Future<void> _ownersUnknown() async {
+    await _local.writeToken(_kDirty, '1');
+    await _setStatus(SyncState.offline, message: 'unavailable');
+  }
 
   /// One engine run against [target]; returns whether it completed. [purge]
   /// are the pending-deletion accounts, left out of the copy.
@@ -369,7 +388,7 @@ class BackupService {
                     ? SyncState.synced
                     : SyncState.idle);
     _status.set(state, lastSyncedAt: ts, message: state == terminal?.state ? terminal?.message : null);
-    if (dirty) unawaited(_retryIfDirty());
+    if (dirty) _inBackground(_retryIfDirty());
   }
 
   /// GDPR erasure of [userId]'s data from the backup, called when the server
@@ -469,7 +488,7 @@ class BackupService {
     await _serial(() async {
       final purge = await _resolve();
       if (purge.unreadable) return _purgeRecordUnreadable(from);
-      if (purge.unknown) return;
+      if (purge.unknown) return _ownersUnknown();
       if (purge.wholeErase) return _eraseWholeBackup(from, purge);
       final erasureOwed = purge.excluded.isNotEmpty;
       final removeOld = from != to && (deleteOld || erasureOwed);
@@ -569,6 +588,9 @@ class BackupService {
     } on Object {
       return owed.asUnknown();
     }
+    // No account visible (e.g. the database is closed for a restore) is not
+    // evidence that any was deleted: decide nothing, write nothing.
+    if (owners.isEmpty) return owed.asUnknown();
     final confirmed = owed.done ? owed.accounts : owed.erased;
     final gone = owed.accounts.difference(owners).intersection(confirmed);
     final left = owed.accounts.difference(gone);
@@ -577,9 +599,6 @@ class BackupService {
       return _Pending.none;
     }
     final live = left.intersection(owners);
-    if (owners.isEmpty) {
-      return _Pending(accounts: left, erased: owed.erased, done: owed.done, unknown: true);
-    }
     final whole = live.isNotEmpty && owners.difference(live).isEmpty;
     final erased = owed.erased.intersection(left);
     // A new account since the whole copy was deleted: the copy is rebuilt.

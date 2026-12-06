@@ -826,6 +826,67 @@ void main() {
       });
     });
 
+    test('no account visible and the record confirmed erased or done: nothing dropped, no run', () async {
+      owners = {};
+      for (final json in ['{"accounts":["u1"],"erased":["u1"]}', '{"accounts":["u1"],"erased":["u1"],"done":true}']) {
+        await local.writeToken('balsm.backup.pending_purge', json);
+        final svc = build();
+        await svc.flush(manual: true);
+        expect(drive().runs, isEmpty);
+        expect(drive().deleteAlls, 0);
+        expect(await local.readToken('balsm.backup.pending_purge'), json);
+        svc.dispose();
+      }
+    });
+
+    test('unknown accounts: the run stays owed and the status says unavailable, not synced', () async {
+      owners = {};
+      await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"]}');
+      final svc = build();
+      await svc.flush(manual: true);
+      expect(await local.readToken('balsm.backup.dirty'), '1');
+      expect((status.state.state, status.state.message), (SyncState.offline, 'unavailable'));
+      // The next online event retries; once the accounts are visible it runs.
+      owners = {'u1', 'u2'};
+      online.add(true);
+      await pumpEventQueue();
+      expect(drive().runs.single.purge, {'u1'});
+      svc.dispose();
+    });
+
+    test('switching target while the accounts are unknown does not switch and shows why', () async {
+      owners = {};
+      await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"]}');
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      final svc = build();
+      expect((await svc.switchTarget(BackupTarget.drive, deleteOld: true)).switched, isFalse);
+      expect(drive().runs, isEmpty);
+      expect(engines[BackupTarget.icloud]!.storedDeletes, 0);
+      expect((status.state.state, status.state.message), (SyncState.offline, 'unavailable'));
+      svc.dispose();
+    });
+
+    test('a failure in the online-event retry becomes an error status, not an uncaught error', () async {
+      final broken = _BrokenStorage();
+      final svc = BackupService(
+        bus: bus,
+        engineFor: (t) => engines[t]!,
+        status: status,
+        analytics: analytics,
+        settings: () async => settings,
+        onWifi: () async => wifi,
+        local: broken,
+        localOwners: () async => owners,
+        onlineStream: online.stream,
+      );
+      await broken.writeToken('balsm.backup.dirty', '1');
+      broken.failReads = true;
+      online.add(true);
+      await pumpEventQueue();
+      expect(status.state.state, SyncState.error);
+      svc.dispose();
+    });
+
     test('a failure in the background run becomes an error status, not an uncaught error', () async {
       final broken = _BrokenStorage();
       final svc = BackupService(
