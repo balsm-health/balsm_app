@@ -71,6 +71,7 @@ void main() {
     WidgetTester tester, {
     bool flag = true,
     TargetPlatform platform = TargetPlatform.android,
+    bool ar = false,
   }) async {
     debugDefaultTargetPlatformOverride = platform;
     tester.view.physicalSize = const Size(400, 1200);
@@ -80,6 +81,7 @@ void main() {
       tester.view.reset();
     });
     final state = PatientAppState()..attachFlags(flagsWith({AppFlags.cloudBackup: flag}));
+    if (ar) state.setLang(LanguageCode.ar);
     await state.backup.load(prefs);
     await tester.pumpWidget(
       ProviderScope(
@@ -100,24 +102,85 @@ void main() {
 
   RestoreStrings r(PatientAppState s) => s.strings.restore;
 
+  /// "Turn on backup", then Continue on "Where should your backup go?"
+  /// with [pick] (or the platform's default) chosen.
+  Future<void> turnOn(WidgetTester tester, {String? pick}) async {
+    await tester.tap(find.bySemanticsIdentifier('backup.consentTurnOn'));
+    await frames(tester);
+    if (pick != null) {
+      await tester.tap(find.bySemanticsIdentifier('backup.where.$pick'));
+      await frames(tester);
+    }
+    await tester.tap(find.bySemanticsIdentifier('backup.whereContinue'));
+    await frames(tester);
+  }
+
   testWidgets('shown on launch to an onboarded patient with no consent record', (tester) async {
     final s = await launch(tester);
 
-    expect(find.text(r(s).consent_title_drive), findsOneWidget);
+    expect(find.text(r(s).consent_title), findsOneWidget);
     expect(find.text(r(s).consent_body), findsOneWidget);
+    for (final point in [r(s).consent_p1_t, r(s).consent_p2_t, r(s).consent_p3_t]) {
+      expect(find.text(point), findsOneWidget);
+    }
+    expect(find.text(r(s).consent_foot), findsOneWidget);
   });
 
-  testWidgets('iPhone asks about iCloud', (tester) async {
-    final s = await launch(tester, platform: TargetPlatform.iOS);
+  testWidgets('Where: Android offers Google Drive, and Balsm Cloud only as coming soon', (tester) async {
+    final s = await launch(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.consentTurnOn'));
+    await frames(tester);
 
-    expect(find.text(r(s).consent_title_icloud), findsOneWidget);
+    expect(find.text(r(s).where_title), findsOneWidget);
+    expect(find.bySemanticsIdentifier('backup.where.icloud'), findsNothing);
+    expect(find.bySemanticsIdentifier('backup.where.gdrive'), findsOneWidget);
+    expect(find.text(r(s).where_android), findsOneWidget);
+    expect(find.text(s.strings.storage.store_coming_soon), findsOneWidget);
+    final balsm = tester.getSemantics(find.bySemanticsIdentifier('backup.where.balsm-cloud'));
+    expect(balsm, isSemantics(hasEnabledState: true, isEnabled: false), reason: 'Balsm Cloud cannot be picked');
+
+    await tester.tap(find.bySemanticsIdentifier('backup.where.balsm-cloud'));
+    await frames(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.whereContinue'));
+    await frames(tester);
+    verify(() => service.connect(BackupTarget.drive)).called(1);
+  });
+
+  testWidgets('Back on Where returns to the ask; nothing is decided', (tester) async {
+    final s = await launch(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.consentTurnOn'));
+    await frames(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.stepBack'));
+    await frames(tester);
+
+    expect(find.text(r(s).consent_title), findsOneWidget);
+    expect(s.backup.consentDeclined, isFalse);
+    verifyNever(() => service.connect(any()));
+  });
+
+  testWidgets('iPhone offers iCloud first, and can pick Google Drive instead', (tester) async {
+    final s = await launch(tester, platform: TargetPlatform.iOS);
+    await tester.tap(find.bySemanticsIdentifier('backup.consentTurnOn'));
+    await frames(tester);
+    final icloud = tester.getSemantics(find.bySemanticsIdentifier('backup.where.icloud'));
+    expect(icloud, isSemantics(isChecked: true));
+    expect(find.text(r(s).where_android), findsNothing);
+
+    await tester.tap(find.bySemanticsIdentifier('backup.where.gdrive'));
+    await frames(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.whereContinue'));
+    await frames(tester);
+
+    verify(() => service.connect(BackupTarget.drive)).called(1);
+    expect(s.backup.target, BackupTarget.drive);
+    final m = accountMessagesOf('en');
+    expect(find.text(m.passwordRequiredBody), findsOneWidget, reason: 'iPhone + Google Drive needs a password');
   });
 
   testWidgets('accept on Android: consent recorded, backup on, then the required password sheet', (tester) async {
     final s = await launch(tester);
 
-    await tester.tap(find.text(r(s).consent_accept));
-    await frames(tester);
+    await turnOn(tester);
 
     expect(s.backup.enabled, isTrue);
     expect(s.backup.target, BackupTarget.drive);
@@ -132,7 +195,9 @@ void main() {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'a-long-password');
     await tester.enterText(fields.at(1), 'a-long-password');
-    await tester.tap(find.text(m.passwordSave));
+    await tester.tap(find.bySemanticsIdentifier('backup.passwordSaved'));
+    await frames(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.passwordSave'));
     await frames(tester);
 
     verify(() => service.setPassword('a-long-password')).called(1);
@@ -143,8 +208,7 @@ void main() {
     when(() => service.connect(BackupTarget.drive)).thenAnswer((_) async => false);
     final s = await launch(tester);
 
-    await tester.tap(find.text(r(s).consent_accept));
-    await frames(tester);
+    await turnOn(tester);
 
     verify(() => service.connect(BackupTarget.drive)).called(1);
     expect(s.backup.enabled, isFalse);
@@ -159,8 +223,7 @@ void main() {
   testWidgets('accept on iPhone: the password is optional, and skipping starts the backup', (tester) async {
     final s = await launch(tester, platform: TargetPlatform.iOS);
 
-    await tester.tap(find.text(r(s).consent_accept));
-    await frames(tester);
+    await turnOn(tester);
     final m = accountMessagesOf('en');
     expect(find.text(m.passwordOptionalBody), findsOneWidget);
 
@@ -170,12 +233,13 @@ void main() {
     verify(() => service.flush(manual: true)).called(1);
     verifyNever(() => service.setPassword(any()));
     expect(s.backup.enabled, isTrue);
+    expect(s.backup.target, BackupTarget.icloud);
   });
 
   testWidgets('Not now is remembered and never asked again', (tester) async {
     final s = await launch(tester);
 
-    await tester.tap(find.text(r(s).consent_decline));
+    await tester.tap(find.bySemanticsIdentifier('backup.consentLater'));
     await frames(tester);
 
     expect(s.backup.enabled, isFalse);
@@ -187,12 +251,12 @@ void main() {
     resetBackupConsentForTest();
     await tester.pumpWidget(const SizedBox());
     final next = await launch(tester);
-    expect(find.text(r(next).consent_title_drive), findsNothing);
+    expect(find.text(r(next).consent_title), findsNothing);
   });
 
   testWidgets('shown once: the app remounting in the same run does not ask again', (tester) async {
-    final s = await launch(tester);
-    await tester.tap(find.text(r(s).consent_decline));
+    await launch(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.consentLater'));
     await frames(tester);
     // Declined, then the record is lost (say, prefs reset): the same run still
     // does not ask a second time.
@@ -201,7 +265,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     final again = await launch(tester);
 
-    expect(find.text(r(again).consent_title_drive), findsNothing);
+    expect(find.text(r(again).consent_title), findsNothing);
   });
 
   testWidgets('not shown once consent was recorded', (tester) async {
@@ -209,12 +273,23 @@ void main() {
 
     final s = await launch(tester);
 
-    expect(find.text(r(s).consent_title_drive), findsNothing);
+    expect(find.text(r(s).consent_title), findsNothing);
   });
 
   testWidgets('not shown with the backup flag off', (tester) async {
     final s = await launch(tester, flag: false);
 
-    expect(find.text(r(s).consent_title_drive), findsNothing);
+    expect(find.text(r(s).consent_title), findsNothing);
+  });
+
+  testWidgets('the ask and Where lay out in Arabic on a phone without overflowing', (tester) async {
+    final s = await launch(tester, ar: true);
+    expect(find.text(r(s).consent_title), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.bySemanticsIdentifier('backup.consentTurnOn'));
+    await frames(tester);
+    expect(find.text(r(s).where_title), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

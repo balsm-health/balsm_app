@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:account/account.dart' show accountMessagesOf, accountStrings, showBackupPasswordSheet;
+import 'package:account/account.dart'
+    show BackupCloudIcon, BackupNote, accountMessagesOf, accountStrings, showBackupPasswordSheet;
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,9 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../kit.dart';
 import '../prefs.dart';
+import '../storage_target.dart';
+import '../widgets/backup_step.dart';
+import '../widgets/badges.dart';
 
 /// Set once the prompt was offered in this process, so a remount of the
 /// signed-in app (sign out and back in) does not offer it twice.
@@ -18,38 +22,42 @@ bool _offeredThisLaunch = false;
 @visibleForTesting
 void resetBackupConsentForTest() => _offeredThisLaunch = false;
 
-/// The one-time "Back up to iCloud / Google Drive?" prompt.
+/// The one-time ask to turn backup on (`backup.jsx` BkIntro), then where it
+/// goes (BkWhere), then the backup password (BkPassword).
 ///
 /// Offered once the patient is in the app (after onboarding, and on launch
 /// for anyone onboarded before it existed). Nothing happens when the backup
 /// flag is off, backup is already on, consent was recorded, or the patient
-/// said "Not now" before; a dismissed prompt counts as "Not now".
+/// said "Not now" before; leaving the ask (Back) counts as "Not now".
 ///
-/// Accept first lets Google Drive ask for its permission (Android; a
-/// cancelled prompt saves nothing and the prompt is offered again next
-/// launch), then records consent and turns backup on to the platform's default
-/// cloud, then asks for the backup password: required on Android (the key
-/// has no synced keychain there), optional on iPhone + iCloud. Without a
-/// password the first backup starts at once; with one, setting it starts it.
+/// "Turn on backup" leads to the choice of cloud: iPhone offers iCloud
+/// (first) and Google Drive, Android Google Drive; Balsm Cloud shows as
+/// coming soon and cannot be picked. Continue first lets Google Drive ask for
+/// its permission (a cancelled prompt saves nothing and the ask comes back
+/// next launch), then records consent and turns backup on with that cloud,
+/// then asks for the backup password: required on Android and for iPhone +
+/// Google Drive (the key has no synced keychain there), optional on iPhone +
+/// iCloud. Without a password the first backup starts at once; with one,
+/// setting it starts it.
 Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   final s = AppScope.of(context);
   final prefs = s.backup;
   if (kIsWeb || _offeredThisLaunch) return;
   if (!prefs.featureOn || prefs.enabled || prefs.consentAt != null || prefs.consentDeclined) return;
   _offeredThisLaunch = true;
-  final target = PatientAppPrefs.defaultBackupTarget();
-  final accepted = await showAppSheet<bool>(
-    context,
-    name: 'backup/consent',
-    textDirection: s.dir,
-    builder: (_) => _ConsentSheet(s: s, target: target),
+  final target = await Navigator.of(context).push<BackupTarget>(
+    MaterialPageRoute<BackupTarget>(
+      settings: const RouteSettings(name: 'backup/consent'),
+      builder: (_) => Directionality(textDirection: s.dir, child: _ConsentFlow(s: s)),
+    ),
   );
-  if (accepted != true) return prefs.declineConsent();
+  if (target == null) return prefs.declineConsent();
+  if (!context.mounted) return;
   // Resolved now: the password sheet can outlive this widget's ref.
   final service = ref.read(backupServiceProvider);
   final analytics = ref.read(analyticsLoggerProvider);
   // Google Drive asks for its permission before anything is saved: a
-  // cancelled prompt leaves backup off and the prompt is offered again next
+  // cancelled prompt leaves backup off and the ask is offered again next
   // launch (consent is not recorded).
   if (!await service.connect(target)) return;
   if (!context.mounted) return;
@@ -102,61 +110,309 @@ class _BackupConsentOnLaunchState extends ConsumerState<BackupConsentOnLaunch> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Pops true on Back up, false on Not now.
-class _ConsentSheet extends StatelessWidget {
-  const _ConsentSheet({required this.s, required this.target});
+/// The clouds this phone can pick, in the design's order; Balsm Cloud is
+/// shown (as coming soon) but is not a backup target.
+List<StorageTarget> _clouds() => [
+      if (defaultTargetPlatform == TargetPlatform.iOS) StorageTarget.icloud,
+      StorageTarget.gdrive,
+      StorageTarget.balsmCloud,
+    ];
+
+/// Intro, then Where. Pops the chosen cloud, or null for "Not now".
+class _ConsentFlow extends StatefulWidget {
+  const _ConsentFlow({required this.s});
   final PatientAppState s;
-  final BackupTarget target;
+
+  @override
+  State<_ConsentFlow> createState() => _ConsentFlowState();
+}
+
+class _ConsentFlowState extends State<_ConsentFlow> {
+  // Not setState: view state lives in listenables (CODING_STANDARDS §7).
+  final _where = ValueNotifier<bool>(false);
+  final _pick = ValueNotifier<BackupTarget>(PatientAppPrefs.defaultBackupTarget());
+
+  @override
+  void dispose() {
+    _where.dispose();
+    _pick.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: _where,
+        builder: (context, where, _) => PopScope(
+          // Back from Where returns to the ask; Back from the ask is "Not now".
+          canPop: !where,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _where.value = false;
+          },
+          child: where
+              ? _Where(s: widget.s, pick: _pick, onBack: () => _where.value = false)
+              : _Intro(s: widget.s, onNext: () => _where.value = true),
+        ),
+      );
+}
+
+/// `BkIntro`: why back up, in three points, and the one-time choice.
+class _Intro extends StatelessWidget {
+  const _Intro({required this.s, required this.onNext});
+  final PatientAppState s;
+  final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
     final r = s.strings.restore;
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
+    final points = [
+      (LucideIcons.folderHeart, r.consent_p1_t, r.consent_p1_b),
+      (LucideIcons.lock, r.consent_p2_t, r.consent_p2_b),
+      (LucideIcons.smartphone, r.consent_p3_t, r.consent_p3_b),
+    ];
+    return BackupStep(
+      s: s,
+      top: Semantics(
+        identifier: 'backup.consentLater',
+        container: true,
+        child: PButton(
+          r.consent_decline,
+          variant: BtnVariant.ghost,
+          accent: s.accent,
+          ar: s.rtl,
+          onTap: () => Navigator.pop(context),
+        ),
       ),
-      child: SingleChildScrollView(
-        padding: EdgeInsetsDirectional.fromSTEB(20, 10, 20, sheetBottomInset(context, base: 24)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SheetGrab(),
-            const SizedBox(height: 20),
-            Icon(LucideIcons.cloudUpload, size: 32, color: s.accent.main),
-            const SizedBox(height: 12),
-            Semantics(
-              header: true,
-              child: Text(
-                target == BackupTarget.icloud ? r.consent_title_icloud : r.consent_title_drive,
-                textAlign: TextAlign.center,
-                style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+      foot: [
+        BackupStepButton(
+          s: s,
+          id: 'backup.consentTurnOn',
+          label: r.consent_accept,
+          icon: LucideIcons.cloudUpload,
+          onTap: onNext,
+        ),
+        Text(r.consent_foot, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+      ],
+      children: [
+        const BackupHero(icon: LucideIcons.shieldCheck),
+        BackupStepHeading(s: s, title: r.consent_title, body: r.consent_body),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: points.indexed
+                .map(
+                  (e) => Container(
+                    padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
+                    decoration: BoxDecoration(
+                      border: e.$1 == 0 ? null : const Border(top: BorderSide(color: AppColors.ink100)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ExcludeSemantics(
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration:
+                                BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
+                            child: Icon(e.$2.$1, size: 18, color: s.accent.d),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                e.$2.$2,
+                                style: Typo.body(ar: s.rtl)
+                                    .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(e.$2.$3, style: Typo.meta(ar: s.rtl)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// `BkWhere`: one radio card per cloud; Balsm Cloud is coming soon.
+class _Where extends StatelessWidget {
+  const _Where({required this.s, required this.pick, required this.onBack});
+  final PatientAppState s;
+  final ValueNotifier<BackupTarget> pick;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    final android = defaultTargetPlatform != TargetPlatform.iOS;
+    return BackupStep(
+      s: s,
+      onBack: onBack,
+      foot: [
+        BackupStepButton(
+          s: s,
+          id: 'backup.whereContinue',
+          label: s.strings.common.continue_,
+          onTap: () => Navigator.pop(context, pick.value),
+        ),
+      ],
+      children: [
+        BackupStepHeading(s: s, title: r.where_title, body: r.where_body),
+        Semantics(
+          label: r.where_label,
+          container: true,
+          child: ValueListenableBuilder<BackupTarget>(
+            valueListenable: pick,
+            builder: (context, picked, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: _clouds()
+                  .map(
+                    (t) => _CloudOption(
+                      s: s,
+                      target: t,
+                      selected: t.toBackupTarget() == picked,
+                      subtitle: switch (t) {
+                        StorageTarget.icloud => r.where_icloud,
+                        StorageTarget.gdrive => r.where_drive,
+                        _ => r.where_balsm,
+                      },
+                      onTap: switch (t.toBackupTarget()) {
+                        final target? => () => pick.value = target,
+                        null => null,
+                      },
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        ),
+        if (android) ...[
+          const SizedBox(height: 16),
+          BackupNote(body: r.where_android),
+        ],
+      ],
+    );
+  }
+}
+
+/// A radio card: the cloud's mark, name and line, and the radio dot. Without
+/// [onTap] it is the disabled "Coming soon" row.
+class _CloudOption extends StatelessWidget {
+  const _CloudOption({
+    required this.s,
+    required this.target,
+    required this.selected,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final PatientAppState s;
+  final StorageTarget target;
+  final bool selected;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = s.strings.storage;
+    final soon = onTap == null;
+    final accent = s.accent.main;
+    final engine = target.toBackupTarget();
+    return Semantics(
+      identifier: 'backup.where.${target.id}',
+      container: true,
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      enabled: !soon,
+      button: true,
+      label: '${target.label(st)}. $subtitle',
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: soon ? 0.6 : 1,
+        child: Material(
+          color: selected ? s.accent.bg : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.tile),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadii.tile),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadii.tile),
+                border: Border.all(color: selected ? accent : AppColors.ink100, width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  if (engine != null)
+                    BackupCloudIcon(target: engine)
+                  else
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: storageCfg(target).bg,
+                        borderRadius: BorderRadius.circular(AppRadii.control),
+                      ),
+                      child: StorageIcon(target, size: 22),
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              target.label(st),
+                              style: Typo.body(ar: s.rtl)
+                                  .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                            ),
+                            if (soon) Pill(st.store_coming_soon, dot: false, small: true, ar: s.rtl),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(subtitle, style: Typo.meta(ar: s.rtl)),
+                      ],
+                    ),
+                  ),
+                  if (!soon) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.surface,
+                        border: selected
+                            ? Border.all(color: accent, width: 7)
+                            : Border.all(color: AppColors.textTertiary, width: 1.5),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              r.consent_body,
-              textAlign: TextAlign.center,
-              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5),
-            ),
-            const SizedBox(height: 20),
-            PButton(
-              r.consent_accept,
-              block: true,
-              accent: s.accent,
-              ar: s.rtl,
-              onTap: () => Navigator.pop(context, true),
-            ),
-            const SizedBox(height: 8),
-            PButton(
-              r.consent_decline,
-              variant: BtnVariant.secondary,
-              block: true,
-              accent: s.accent,
-              ar: s.rtl,
-              onTap: () => Navigator.pop(context, false),
-            ),
-          ],
+          ),
         ),
       ),
     );
