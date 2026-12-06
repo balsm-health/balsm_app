@@ -2850,6 +2850,22 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_email_add_save => "إضافة البريد الإلكتروني وكلمة المرور";
   String get pv_email_add_failed =>
       "تعذّرت إضافة بريدك الإلكتروني. حاول مرة أخرى.";
+  String get pv_signin_set_pw => "تعيين كلمة مرور";
+  String get pv_signin_set_pw_a11y =>
+      "تعيين كلمة مرور لتسجيل الدخول بالبريد الإلكتروني";
+  String get pv_set_pw_title => "تعيين كلمة مرور";
+  String get pv_set_pw_help =>
+      "حسابك يستخدم هذا البريد الإلكتروني بالفعل. اختر كلمة مرور لتسجيل الدخول به أيضًا.";
+  String get pv_set_pw_confirm_label => "تأكيد كلمة المرور";
+  String get pv_set_pw_mismatch => "كلمتا المرور غير متطابقتين";
+  String get pv_set_pw_save => "تعيين كلمة المرور";
+  String get pv_set_pw_done =>
+      "تم تعيين كلمة المرور. يمكنك الآن تسجيل الدخول ببريدك الإلكتروني.";
+  String get pv_set_pw_failed => "تعذّر تعيين كلمة المرور. حاول مرة أخرى.";
+  String get pv_set_pw_no_email =>
+      "لا يوجد تسجيل دخول بالبريد الإلكتروني لهذا الحساب بعد. أغلق هذه النافذة وحدّث الحسابات المرتبطة.";
+  String get pv_set_pw_signed_out =>
+      "انتهت جلستك. سجّل الدخول مرة أخرى، ثم عيّن كلمة المرور.";
   String get pv_security => "الأمان";
   String get pv_bio => "قفل بالبصمة / الوجه";
   String pv_bio_h(Gender gender) =>
@@ -2972,6 +2988,28 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_email_add_save;
       case 'pv_email_add_failed':
         return pv_email_add_failed;
+      case 'pv_signin_set_pw':
+        return pv_signin_set_pw;
+      case 'pv_signin_set_pw_a11y':
+        return pv_signin_set_pw_a11y;
+      case 'pv_set_pw_title':
+        return pv_set_pw_title;
+      case 'pv_set_pw_help':
+        return pv_set_pw_help;
+      case 'pv_set_pw_confirm_label':
+        return pv_set_pw_confirm_label;
+      case 'pv_set_pw_mismatch':
+        return pv_set_pw_mismatch;
+      case 'pv_set_pw_save':
+        return pv_set_pw_save;
+      case 'pv_set_pw_done':
+        return pv_set_pw_done;
+      case 'pv_set_pw_failed':
+        return pv_set_pw_failed;
+      case 'pv_set_pw_no_email':
+        return pv_set_pw_no_email;
+      case 'pv_set_pw_signed_out':
+        return pv_set_pw_signed_out;
       case 'pv_security':
         return pv_security;
       case 'pv_bio':

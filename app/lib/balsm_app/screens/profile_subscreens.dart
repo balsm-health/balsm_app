@@ -9,6 +9,7 @@ import 'package:profile/profile.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../auth/account_email.dart';
 import '../kit.dart';
 import '../responsive.dart';
 import '../shell.dart';
@@ -944,6 +945,10 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
     ref.read(analyticsLoggerProvider).logEvent('replay_consent_changed', props: {'enabled': enabled});
   }
 
+  /// The account's email: the server's sign-in identities first (an address
+  /// the user set wins over a provider's), else this session's address.
+  String get _email => ref.watch(accountEmailProvider).value ?? s.authEmail;
+
   @override
   Widget build(BuildContext context) {
     final analytics = ref.watch(analyticsConsentProvider).enabled;
@@ -982,7 +987,7 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
           _action(
             LucideIcons.mail,
             s.strings.emergency.em_label,
-            s.authEmail.isEmpty ? '—' : s.authEmail,
+            _email.isEmpty ? '—' : _email,
             ltrDesc: true,
           ),
           _toggle(

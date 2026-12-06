@@ -1,6 +1,7 @@
 import 'package:balsm_api/balsm_api.dart' show AccountIdentity;
 import 'package:core/core.dart';
 
+import '../../i18n/strings.dart';
 import '../../infrastructure/api/auth_exception.dart';
 import '../../infrastructure/api/balsm_auth_adapter.dart';
 import 'auth_failure.dart';
@@ -20,7 +21,7 @@ enum SignInMethodProvider {
 
 /// One sign-in method on the signed-in account.
 class SignInMethod {
-  const SignInMethod({required this.provider, required this.canDisconnect, this.email});
+  const SignInMethod({required this.provider, required this.canDisconnect, this.email, this.hasPassword});
 
   final SignInMethodProvider provider;
 
@@ -31,6 +32,12 @@ class SignInMethod {
   /// False for the account's last remaining method (server rule
   /// `LastSignInMethod`); any other method, email included, can go.
   final bool canDisconnect;
+
+  /// For the email identity: whether a password is set. False for the
+  /// passwordless email identity a Google / Apple sign-up gets, so the row can
+  /// offer Set password. Null when the server does not say (older server):
+  /// treat as unknown and offer nothing new.
+  final bool? hasPassword;
 }
 
 /// Lists, connects and disconnects the signed-in user's sign-in methods, and
@@ -45,9 +52,15 @@ class SignInMethod {
 ///
 /// PHI constraint: never log tokens, codes, nonces or emails.
 class SignInMethodsUseCase {
-  const SignInMethodsUseCase({required BalsmAuthAdapter adapter}) : _adapter = adapter;
+  const SignInMethodsUseCase({required BalsmAuthAdapter adapter, Future<String> Function()? deviceId})
+      : _adapter = adapter,
+        _deviceId = deviceId;
 
   final BalsmAuthAdapter _adapter;
+
+  /// The id this device signed in with (`SignInUseCase.deviceId`), sent with
+  /// [setPassword] so the server keeps this device signed in.
+  final Future<String> Function()? _deviceId;
 
   Future<AppResult<List<SignInMethod>>> list() => _run(_adapter.getIdentities);
 
@@ -91,6 +104,27 @@ class SignInMethodsUseCase {
   }) =>
       _run(() => _adapter.completeEmailIdentity(email.trim(), code.trim(), password));
 
+  /// Sets a password on the signed-in account (POST /auth/password), for the
+  /// passwordless email identity a Google / Apple sign-up has. It sends this
+  /// device's id, so the server signs out only the other devices. A refused
+  /// password is [ValidationFailure] (`WeakPassword`): the server answers a
+  /// bare 400 ProblemDetails, with no code, for it. A 404 (no email identity)
+  /// is [NotFoundFailure], a 401 [UnauthorizedFailure]. The caller re-reads
+  /// [list] afterwards: this call answers no identities.
+  Future<AppResult<void>> setPassword(String password) async {
+    try {
+      await _adapter.setPassword(password, deviceId: await _deviceId?.call());
+      return AppResult.success(null);
+    } on AuthException catch (e) {
+      if (e.statusCode == 400 && (e.code == 'invalid_request' || e.code == 'validation_error')) {
+        return AppResult.failure(ValidationFailure(authStrings.current.identity.weakPassword, code: 'WeakPassword'));
+      }
+      return AppResult.failure(_failure(e));
+    } on Object catch (_) {
+      return AppResult.failure(const NetworkFailure());
+    }
+  }
+
   Future<AppResult<List<SignInMethod>>> _run(Future<List<AccountIdentity>> Function() call) async {
     try {
       return AppResult.success(_toMethods(await call()));
@@ -104,7 +138,12 @@ class SignInMethodsUseCase {
   static List<SignInMethod> _toMethods(List<AccountIdentity> identities) => [
         for (final i in identities)
           if (_provider(i.provider) case final provider?)
-            SignInMethod(provider: provider, email: i.email, canDisconnect: i.canDisconnect),
+            SignInMethod(
+              provider: provider,
+              email: i.email,
+              canDisconnect: i.canDisconnect,
+              hasPassword: i.hasPassword,
+            ),
       ];
 
   static SignInMethodProvider? _provider(String wire) {

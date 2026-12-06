@@ -71,7 +71,10 @@ final signInUseCaseProvider = Provider<SignInUseCase>((ref) {
 
 /// Connect / disconnect Apple and Google in Account settings.
 final signInMethodsUseCaseProvider = Provider<SignInMethodsUseCase>((ref) {
-  return SignInMethodsUseCase(adapter: ref.watch(balsmAuthAdapterProvider));
+  return SignInMethodsUseCase(
+    adapter: ref.watch(balsmAuthAdapterProvider),
+    deviceId: ref.watch(signInUseCaseProvider).deviceId,
+  );
 });
 
 final signOutUseCaseProvider = Provider<SignOutUseCase>((ref) {

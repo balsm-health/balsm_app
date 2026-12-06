@@ -41,8 +41,8 @@ String? codeFromText(String? text) {
   return digits.isEmpty || digits.length > 6 ? null : digits;
 }
 
-/// The code field's only formatter. A keystroke must be a digit and the code
-/// stops at six; anything inserted at once, a paste or the keyboard's
+/// The code field's only formatter. A keystroke keeps only digits (a space or
+/// dash is dropped) and the code stops at six; anything inserted at once, a paste or the keyboard's
 /// one-time-code suggestion, replaces the field with the code found in it.
 class CodeInputFormatter extends TextInputFormatter {
   const CodeInputFormatter();
@@ -50,9 +50,12 @@ class CodeInputFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
     if (newValue.text.length - oldValue.text.length <= 1) {
-      final western = toWesternDigits(newValue.text);
-      final ok = RegExp(r'^\d{0,6}$').hasMatch(western);
-      return ok ? newValue.copyWith(text: western) : oldValue;
+      // A typed space or dash (the email shows the code as `123 456`) is
+      // dropped rather than refused; the server tolerates it too.
+      final digits = toWesternDigits(newValue.text).replaceAll(RegExp(r'\D'), '');
+      if (digits.length > 6) return oldValue;
+      if (digits == newValue.text) return newValue;
+      return TextEditingValue(text: digits, selection: TextSelection.collapsed(offset: digits.length));
     }
     final start = oldValue.selection.start;
     final end = newValue.selection.end;
