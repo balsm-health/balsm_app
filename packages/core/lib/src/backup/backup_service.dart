@@ -301,6 +301,7 @@ class BackupService {
           final written = backupId == null ? null : _Copy(target, backupId);
           if (written != null) await _track(written);
           await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
+          await _cacheBytes(target, totalBytes);
           await _local.deleteToken(_kDirty);
           // Erasure owed: every other copy this phone wrote or kept still
           // holds the deleted accounts, so they go whole (a failure throws:
@@ -495,16 +496,40 @@ class BackupService {
     if (password != null) await flush(manual: true);
   }
 
-  /// Size of the backup in the current target (the newest generation's
-  /// database and files, from its manifest); null when there is none or it
-  /// cannot be read. Never throws: it feeds a display.
+  /// Size of the backup in the current target: the size the last completed
+  /// run there recorded, else (once, then remembered) the newest
+  /// generation's database and files from its manifest, so opening the
+  /// Storage sheet does not download the manifest each time. Null when there
+  /// is none or it cannot be read. Never throws: it feeds a display.
   Future<int?> lastBackupBytes() async {
     try {
-      return await _engineFor((await _settings()).target).storedBytes();
+      final target = (await _settings()).target;
+      final cached = await _cachedBytes(target);
+      if (cached != null) return cached;
+      final stored = await _engineFor(target).storedBytes();
+      if (stored != null) await _cacheBytes(target, stored);
+      return stored;
     } on Object {
       return null;
     }
   }
+
+  /// JSON `{"target": name, "bytes": n}`: the backup size in that target.
+  static const _kLastBytes = 'balsm.backup.last_bytes';
+
+  Future<int?> _cachedBytes(BackupTarget target) async {
+    final raw = await _local.readToken(_kLastBytes);
+    if (raw == null) return null;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return json['target'] == target.name ? json['bytes'] as int? : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> _cacheBytes(BackupTarget target, int bytes) =>
+      _local.writeToken(_kLastBytes, jsonEncode({'target': target.name, 'bytes': bytes}));
 
   /// The account's storage when the target is Google Drive; null for iCloud
   /// (which reports none) or when Drive cannot be asked. Never throws.
@@ -548,7 +573,11 @@ class BackupService {
 
   /// Records the backup a restore brought onto this phone (in [target]) as
   /// one of its copies, so deleting the backup or an account reaches it.
-  Future<void> onRestored(BackupTarget target, String backupId) => _track(_Copy(target, backupId));
+  Future<void> onRestored(BackupTarget target, String backupId) async {
+    await _track(_Copy(target, backupId));
+    // The size remembered was the previous backup's.
+    await _local.deleteToken(_kLastBytes);
+  }
 
   /// Backs up fully to [to]; only once that completed, and when [deleteOld],
   /// deletes the copy in the previous target (the key is kept: the same
@@ -644,6 +673,7 @@ class BackupService {
   Future<void> _forgetLastSuccess() async {
     await _local.deleteToken(lastSuccessStorageKey);
     await _local.deleteToken(_kDirty);
+    await _local.deleteToken(_kLastBytes);
   }
 
   Future<_Pending> _readRecord() async {

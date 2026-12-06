@@ -20,6 +20,7 @@ class _FakeEngine implements BackupEngine {
   final passwords = <String?>[];
   int? stored = 4096;
   bool storedThrows = false;
+  int storedReads = 0;
   bool _running = false;
 
   @override
@@ -44,6 +45,7 @@ class _FakeEngine implements BackupEngine {
 
   @override
   Future<int?> storedBytes() async {
+    storedReads++;
     if (storedThrows) throw const SocketException('down');
     return stored;
   }
@@ -997,6 +999,36 @@ void main() {
     test("lastBackupBytes is the current target's stored backup size", () async {
       final svc = build();
       expect(await svc.lastBackupBytes(), 4096);
+      svc.dispose();
+    });
+
+    test('lastBackupBytes uses the size of the last completed run without downloading the manifest', () async {
+      final svc = build();
+      await svc.flush(manual: true);
+      expect(await svc.lastBackupBytes(), 5 << 20);
+      expect(drive().storedReads, 0);
+      svc.dispose();
+    });
+
+    test('with no size cached the manifest is read once, then remembered', () async {
+      final svc = build();
+      expect(await svc.lastBackupBytes(), 4096);
+      expect(await svc.lastBackupBytes(), 4096);
+      expect(drive().storedReads, 1);
+      svc.dispose();
+    });
+
+    test("another target's cached size is not used, and deleting the backup forgets it", () async {
+      final svc = build();
+      await svc.flush(manual: true);
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      engines[BackupTarget.icloud]!.stored = 77;
+      expect(await svc.lastBackupBytes(), 77);
+
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive);
+      await svc.deleteBackup();
+      drive().stored = null;
+      expect(await svc.lastBackupBytes(), isNull);
       svc.dispose();
     });
 
