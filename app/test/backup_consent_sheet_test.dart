@@ -135,6 +135,9 @@ void main() {
     expect(find.bySemanticsIdentifier('backup.where.icloud'), findsNothing);
     expect(find.bySemanticsIdentifier('backup.where.gdrive'), findsOneWidget);
     expect(find.text(r(s).where_android), findsOneWidget);
+    // Block Store does not reliably keep the key across an uninstall on the
+    // same phone, so the password need is stated before backup starts.
+    expect(r(s).where_android, contains('reinstall'));
     expect(find.text(s.strings.storage.store_coming_soon), findsOneWidget);
     final balsm = tester.getSemantics(find.bySemanticsIdentifier('backup.where.balsm-cloud'));
     expect(balsm, isSemantics(hasEnabledState: true, isEnabled: false), reason: 'Balsm Cloud cannot be picked');

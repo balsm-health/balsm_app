@@ -3945,7 +3945,8 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get where_icloud => "In your own Apple account. A password is optional.";
   String get where_drive => "In your own Google account. Needs a backup password.";
   String get where_balsm => "Coming soon: a copy on Balsm’s servers, locked the same way.";
-  String get where_android => "On Android, backups go to Google Drive.";
+  String get where_android =>
+      "On Android, backups go to Google Drive. Keep your backup password: you need it to restore after you reinstall Balsm on this phone. Only a new phone set up from your Google backup can skip it.";
   String get offer_title => "Welcome back";
   String get offer_fresh => "Start fresh without it";
   String get offer_note =>

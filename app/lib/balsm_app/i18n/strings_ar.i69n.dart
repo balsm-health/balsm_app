@@ -4026,7 +4026,8 @@ class RestoreStrings_ar extends RestoreStrings {
   String get where_icloud => "في حساب Apple الخاص بك. كلمة المرور اختيارية.";
   String get where_drive => "في حساب Google الخاص بك. تحتاج كلمة مرور للنسخة.";
   String get where_balsm => "قريباً: نسخة على خوادم بلسم، مقفلة بالطريقة نفسها.";
-  String get where_android => "على أندرويد تُحفظ النسخة في Google Drive.";
+  String get where_android =>
+      "على أندرويد تُحفظ النسخة في Google Drive. احتفظ بكلمة مرور النسخة: ستحتاجها للاستعادة إذا أعدت تثبيت بلسم على هذا الهاتف. لا يتخطاها إلا هاتف جديد أُعدّ من نسخة Google الاحتياطية.";
   String get offer_title => "أهلاً بعودتك";
   String get offer_fresh => "البدء من جديد بدونها";
   String get offer_note =>
