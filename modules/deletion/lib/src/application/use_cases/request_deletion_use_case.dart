@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/aggregates/deletion_request.dart';
 import '../../domain/events/deletion_events.dart';
+import '../ports/backup_erasure_port.dart';
 import 'deletion_failures.dart';
 
 /// Result of a successful deletion intake.
@@ -28,13 +29,22 @@ class DeletionIntakeResult {
 ///
 /// On success the server returns `{grace_until, deletion_state}`; the grace
 /// deadline is surfaced to the UI and a [DeletionRequested] event is dispatched.
+/// Once the server schedules the deletion the account is erased from the
+/// encrypted cloud backup; while it still awaits the emailed confirmation
+/// nothing is erased.
 class RequestDeletionUseCase {
-  RequestDeletionUseCase(this._api, this._bus);
+  RequestDeletionUseCase(this._api, this._bus, this._backup, this._userId);
 
   final DeletionApi _api;
   final EventBus _bus;
+  final BackupErasurePort _backup;
+
+  /// The signed-in account, null on the public entries.
+  final String? Function() _userId;
 
   Future<AppResult<DeletionIntakeResult>> call({DeletionReauth? reauth}) async {
+    // Read before the call: the session may change while it is in flight.
+    final userId = _userId();
     try {
       final res = await _api.requestIntake(reauth: reauth);
       final state = _parseState(res.deletionState);
@@ -45,7 +55,11 @@ class RequestDeletionUseCase {
         );
       }
 
-      // Scheduled. A missing or unreadable date does not undo that: the
+      // Scheduled: the server accepted, so the account leaves the backup now
+      // (the data stays here while the deletion can still be cancelled).
+      await eraseFromBackup(_backup, userId);
+
+      // A missing or unreadable date does not undo that: the
       // screen shows the scheduled state without a countdown.
       if (res.graceUntil case final grace?) _bus.publish(DeletionRequested(graceUntil: grace));
 
@@ -73,6 +87,8 @@ final requestDeletionUseCaseProvider = Provider<RequestDeletionUseCase>((ref) {
   return RequestDeletionUseCase(
     ref.watch(deletionApiProvider),
     ref.watch(eventBusProvider),
+    ref.watch(backupErasurePortProvider),
+    () => ref.read(currentUserIdProvider)?.value,
   );
 });
 

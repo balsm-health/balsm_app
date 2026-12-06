@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:balsm_api/balsm_api.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../backup/backup_adapter.dart';
 import '../config/active_server.dart';
 import '../config/server_preset.dart';
 import '../domain/events/app_event.dart';
@@ -82,19 +80,6 @@ class FakeCountryRegistry extends CountryRegistry {
         'AE' => 'UAE Data Office',
         _ => 'Local Data Protection Authority',
       };
-}
-
-class FakeBackupAdapter implements BackupAdapter {
-  final _store = <String, Uint8List>{};
-
-  @override
-  Future<void> upload(Uint8List blob, String key) async => _store[key] = blob;
-
-  @override
-  Future<Uint8List?> download(String key) async => _store[key];
-
-  @override
-  Future<bool> hasBackup(String key) async => _store.containsKey(key);
 }
 
 // Convenience provider overrides for tests.

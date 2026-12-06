@@ -90,15 +90,11 @@ void main() {
     });
   });
 
-  group('digits and recovery codes', () {
+  group('digits', () {
     test('toWesternDigits maps Arabic-Indic and Persian digits only', () {
       expect(toWesternDigits('٠١٢٣٤٥٦٧٨٩'), '0123456789');
       expect(toWesternDigits('۰۱۲۳۴۵۶۷۸۹'), '0123456789');
       expect(toWesternDigits('a١b'), 'a1b');
-    });
-
-    test('recovery code normalisation strips separators and upper-cases', () {
-      expect(RecoveryCode.normalize('abcd-efgh 1234'), 'ABCDEFGH1234');
     });
   });
 }

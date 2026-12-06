@@ -8,7 +8,7 @@ import '../../data_source/file_store.dart';
 import '../../db/db_key.dart';
 import '../../domain/value_objects/user_id.dart';
 import '../../secure_storage/secure_storage_wrapper.dart';
-import '../blob_codec.dart';
+import '../backup_exceptions.dart';
 import '../keys/backup_key_vault.dart';
 import '../keys/backup_keys.dart';
 import '../manifest/backup_manifest.dart';

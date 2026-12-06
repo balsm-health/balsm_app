@@ -61,7 +61,6 @@ const Map<String, int> setStateBaseline = {
   'modules/medications/lib/src/presentation/screens/add_medication_screen.dart': 3,
   'modules/medications/lib/src/presentation/screens/today_screen.dart': 1,
   'modules/medications/lib/src/presentation/widgets/dedup_banner.dart': 1,
-  'packages/core/lib/src/backup/backup_prompts.dart': 2,
   'packages/core/lib/src/dev/server_selector_screen.dart': 22,
   'packages/core/lib/src/kit/shared_widgets.dart': 1,
   'packages/core/lib/src/kit/widgets/balsm_date_picker.dart': 5,

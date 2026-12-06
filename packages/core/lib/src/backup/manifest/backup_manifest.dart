@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
-import '../blob_codec.dart';
+import '../backup_exceptions.dart';
 import '../keys/backup_keys.dart';
 
 /// Plaintext manifest header: lets a new phone discover a backup and read the

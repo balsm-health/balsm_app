@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/aggregates/deletion_request.dart';
 import '../../domain/events/deletion_events.dart';
+import '../ports/backup_erasure_port.dart';
 
 /// Cancels a pending account deletion via `POST /deletion/cancel`.
 ///
@@ -11,10 +12,11 @@ import '../../domain/events/deletion_events.dart';
 /// event is dispatched. Cancellation is only valid while the account is still
 /// within the grace window (server-enforced; FSM-guarded client-side too).
 class CancelDeletionUseCase {
-  CancelDeletionUseCase(this._api, this._bus);
+  CancelDeletionUseCase(this._api, this._bus, this._backup);
 
   final DeletionApi _api;
   final EventBus _bus;
+  final BackupErasurePort _backup;
 
   Future<AppResult<DeletionState>> call() async {
     try {
@@ -22,6 +24,8 @@ class CancelDeletionUseCase {
       final state = _parseState(res.deletionState);
 
       _bus.publish(const DeletionCancelled());
+      // The backup was purged when the deletion was requested.
+      await settleBackupErasure(_backup.onDeletionCancelled);
 
       return AppResult.success(state);
     } on ApiException catch (e) {
@@ -59,5 +63,6 @@ final cancelDeletionUseCaseProvider = Provider<CancelDeletionUseCase>((ref) {
   return CancelDeletionUseCase(
     ref.watch(deletionApiProvider),
     ref.watch(eventBusProvider),
+    ref.watch(backupErasurePortProvider),
   );
 });

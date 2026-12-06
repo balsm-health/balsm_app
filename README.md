@@ -141,5 +141,5 @@ descriptors; see `previews/preview_harness.dart`.) Every preview is also pumped 
   Releasing to testers and the stores: **Promote** workflow, `docs/releasing.md`.
 - Feature flags: `docs/feature-flags.md` — the flags that exist (cloud sync per
   data type, the beta ribbon), how to turn one on, how to add one
-- CI secrets runbook: `docs/ci-secrets.md` · backup setup: `docs/google-drive-backup-setup.md`
+- CI secrets runbook: `docs/ci-secrets.md` · backup setup: `docs/cloud-backup-setup.md`
 - Org-wide rules: `../Balsm-Core/agents/rules/` (AGENTS.md, CODING_STANDARDS.md)

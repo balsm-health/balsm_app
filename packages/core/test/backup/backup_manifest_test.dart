@@ -89,11 +89,8 @@ void main() {
   });
 
   test('version 1 blob throws unsupported version', () async {
-    final v1 = await BackupCodec.encrypt(
-      Uint8List.fromList(utf8.encode('{}')),
-      'secret',
-      salt: BackupCodec.newSalt(),
-    );
+    // The retired recovery-code blob layout: same magic, version byte 1.
+    final v1 = Uint8List.fromList([0x42, 0x4C, 0x53, 0x4D, 1, ...List.filled(48, 0)]);
     expect(
       () => ManifestCodec.readHeader(v1),
       throwsA(isA<BackupDecryptException>().having((e) => e.message, 'message', 'unsupported version')),

@@ -6,7 +6,7 @@ import 'package:cryptography/cryptography.dart';
 
 import '../../data_source/file_store.dart';
 import '../../domain/value_objects/user_id.dart';
-import '../blob_codec.dart';
+import '../backup_exceptions.dart';
 import '../keys/backup_keys.dart';
 import '../manifest/backup_manifest.dart';
 import '../store/backup_store.dart';
