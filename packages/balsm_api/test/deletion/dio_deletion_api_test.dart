@@ -71,13 +71,13 @@ void main() {
     });
 
     test('a proof never prints its secret', () {
-      void check(DeletionReauth proof) =>
-          expect('$proof', isNot(anyOf(contains('hunter2'), contains('tok'), contains('raw-nonce'))));
-      const <DeletionReauth>[
+      for (final proof in const <DeletionReauth>[
         PasswordReauth('hunter2'),
         AppleReauth(idToken: 'id.tok', nonce: 'raw-nonce'),
         GoogleReauth(idToken: 'g.tok'),
-      ].forEach(check);
+      ]) {
+        expect('$proof', isNot(anyOf(contains('hunter2'), contains('tok'), contains('raw-nonce'))));
+      }
     });
 
     test('403 ReauthFailed surfaces its code', () {

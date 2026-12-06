@@ -203,8 +203,11 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  void explainerButtonCase((String, String) c) {
-    final (state, label) = c;
+  for (final (state, label) in [
+    ('none', 'Request account deletion'),
+    ('awaiting_email_confirmation', 'View deletion request'),
+    ('scheduled', 'View deletion request'),
+  ]) {
     testWidgets('explainer button with status $state reads "$label"', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -220,12 +223,6 @@ void main() {
       expect(find.text(label), findsOneWidget);
     });
   }
-
-  [
-    ('none', 'Request account deletion'),
-    ('awaiting_email_confirmation', 'View deletion request'),
-    ('scheduled', 'View deletion request'),
-  ].forEach(explainerButtonCase);
 
   group('scheduled without a usable grace date', () {
     testWidgets('status scheduled with no grace_until still shows the scheduled state', (tester) async {

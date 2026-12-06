@@ -26,9 +26,12 @@ void main() {
     final s = await pump(tester, CountryCode.egypt);
     final e = s.strings.emergency;
 
-    void expectOne(String text) => expect(find.text(text), findsOne);
-    [e.em_ambulance, e.em_police, e.em_fire, e.em_tourist].forEach(expectOne);
-    ['123', '122', '180', '126'].forEach(expectOne);
+    for (final label in [e.em_ambulance, e.em_police, e.em_fire, e.em_tourist]) {
+      expect(find.text(label), findsOne);
+    }
+    for (final number in ['123', '122', '180', '126']) {
+      expect(find.text(number), findsOne);
+    }
     expect(find.text(e.em_intro('Egypt', s.gender)), findsOne);
   });
 
@@ -40,9 +43,9 @@ void main() {
     expect(find.text(e.em_national), findsOne);
     expect(find.text('Saudi Arabia'), findsOne);
     expect(find.text(e.em_intro('Saudi Arabia', s.gender)), findsOne);
-    void expectAbsent(String egyptOnly) =>
-        expect(find.text(egyptOnly), findsNothing, reason: "$egyptOnly is Egypt's police / fire / tourist line");
-    ['122', '180', '126'].forEach(expectAbsent);
+    for (final egyptOnly in ['122', '180', '126']) {
+      expect(find.text(egyptOnly), findsNothing, reason: "$egyptOnly is Egypt's police / fire / tourist line");
+    }
     expect(find.text(e.em_police), findsNothing);
   });
 

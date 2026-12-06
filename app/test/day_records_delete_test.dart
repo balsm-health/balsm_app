@@ -66,7 +66,9 @@ void main() {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final ds = DriftCheckInsDataSource(db, () => const HealthProfileId.value('hp-1'));
-    await Future.forEach(checkIns, (ci) => ds.put(ci.id, ci));
+    for (final ci in checkIns) {
+      await ds.put(ci.id, ci);
+    }
     final recorder = recorderFor?.call(ds) ?? _Recorder(ds);
     tester.view.physicalSize = const Size(390, 900);
     tester.view.devicePixelRatio = 1.0;

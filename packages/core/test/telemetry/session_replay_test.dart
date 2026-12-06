@@ -138,9 +138,9 @@ void main() {
     test('the super properties carry only allowlisted, non-PHI keys', () {
       final props = supportRecordingSuperProperties(until: DateTime.utc(2026, 12, 8, 9), code: 'ABCD2345');
       expect(props.keys.toSet(), kSupportRecordingKeys.toSet());
-      void isAllowlisted(String key) =>
-          expect(kTelemetryAllowlist, contains(key), reason: '$key must be on kNonPhiAllowlist');
-      props.keys.forEach(isAllowlisted);
+      for (final key in props.keys) {
+        expect(kTelemetryAllowlist, contains(key), reason: '$key must be on kNonPhiAllowlist');
+      }
       expect(props, {
         'support_recording': true,
         'support_recording_expires_at': '2026-12-08T09:00:00.000Z',

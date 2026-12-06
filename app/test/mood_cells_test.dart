@@ -39,15 +39,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  void register((bool, double) c) {
-    final (arabic, scale) = c;
-    testWidgets('fits at 360dp (${arabic ? 'ar' : 'en'}, text ×$scale)', (tester) async {
-      await pump(tester, arabic: arabic, textScale: scale);
-      expect(tester.takeException(), isNull);
-      final sizes = find.byType(MoodCell).evaluate().map((e) => tester.getSize(find.byWidget(e.widget))).toSet();
-      expect(sizes, hasLength(1), reason: 'every mood cell is the same size');
-    });
+  for (final arabic in [false, true]) {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('fits at 360dp (${arabic ? 'ar' : 'en'}, text ×$scale)', (tester) async {
+        await pump(tester, arabic: arabic, textScale: scale);
+        expect(tester.takeException(), isNull);
+        final sizes = find.byType(MoodCell).evaluate().map((e) => tester.getSize(find.byWidget(e.widget))).toSet();
+        expect(sizes, hasLength(1), reason: 'every mood cell is the same size');
+      });
+    }
   }
-
-  [false, true].expand((arabic) => [1.0, 1.3].map((scale) => (arabic, scale))).forEach(register);
 }

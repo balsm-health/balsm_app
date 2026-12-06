@@ -32,8 +32,9 @@ void main() {
     await signUp($, tag: 'onboard');
 
     // The four tabs, labelled in Arabic.
-    void expectTab(String tab) => expect(find.text(tab), findsWidgets, reason: 'tab "$tab"');
-    [t.nav.tab_home, t.nav.tab_map, t.nav.tab_meds, t.nav.tab_profile].forEach(expectTab);
+    for (final tab in [t.nav.tab_home, t.nav.tab_map, t.nav.tab_meds, t.nav.tab_profile]) {
+      expect(find.text(tab), findsWidgets, reason: 'tab "$tab"');
+    }
 
     await completeProfile($);
 

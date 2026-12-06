@@ -275,7 +275,7 @@ void main() {
       expect(find.text('—'), findsOne, reason: 'no height on the new entry');
       expect(find.text(g.cm('88')), findsOne);
       final log = await c.read(growthLogDataSourceProvider).findAll(scope: kid.id);
-      expect(log.map((e) => e.weightKg).toList(), [12.5, 12.0]);
+      expect([for (final e in log) e.weightKg], [12.5, 12.0]);
       expect(
         tester.widget<TextField>(find.byType(TextField).first).controller!.text,
         isEmpty,
@@ -319,7 +319,7 @@ void main() {
       await tester.pumpAndSettle();
       final ds = c.read(growthLogDataSourceProvider);
       final log = await ds.findAll(scope: kid.id);
-      expect(log.map((e) => (e.weightKg, e.heightCm)).toList(), [(13.0, 88.0)], reason: 'edited, not added');
+      expect([for (final e in log) (e.weightKg, e.heightCm)], [(13.0, 88.0)], reason: 'edited, not added');
       expect(find.text(g.editing), findsNothing, reason: 'the form goes back to adding');
 
       await tester.tap(find.bySemanticsLabel(g.a11y_delete));

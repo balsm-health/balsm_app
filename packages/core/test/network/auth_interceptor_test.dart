@@ -246,7 +246,7 @@ void main() {
     expect(await storage.read(key: 'balsm.user_id'), isNull);
   });
 
-  void issuesTokens(String path) {
+  for (final path in [ApiRoutes.auth_password_sign_in, ApiRoutes.auth_password_reset]) {
     test('$path issues tokens — it must not carry or refresh one', () async {
       // A stale bearer left over from a previous session must not ride along on
       // a sign-in, and a 401 here means WRONG PASSWORD — refreshing and
@@ -277,8 +277,6 @@ void main() {
       );
     });
   }
-
-  [ApiRoutes.auth_password_sign_in, ApiRoutes.auth_password_reset].forEach(issuesTokens);
 
   test('setting a password DOES carry the token — it is an authorized call', () async {
     // The guard must not overreach: POST /auth/password is [Authorize] and

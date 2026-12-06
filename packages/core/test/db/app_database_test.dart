@@ -70,7 +70,7 @@ void main() {
   });
 
   test('PHI schema creates the profile-anchor columns and indexes', () async {
-    Future<void> hasAnchor(String table) async {
+    for (final table in ['medications', 'health_record']) {
       final cols = await db.customSelect('PRAGMA table_info($table)').get();
       expect(
         cols.map((r) => r.read<String>('name')),
@@ -78,8 +78,6 @@ void main() {
         reason: '$table must carry the dependants profile anchor',
       );
     }
-
-    await Future.forEach(['medications', 'health_record'], hasAnchor);
     final idx = await db.customSelect("SELECT name FROM sqlite_master WHERE type = 'index'").get();
     final names = idx.map((r) => r.read<String>('name')).toList();
     expect(names, contains('idx_medications_profile'));

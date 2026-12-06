@@ -317,7 +317,7 @@ void main() {
 
     test('watchMembers re-emits after a member is added, edited and closed', () async {
       final seen = <List<String?>>[];
-      final sub = ds.watchMembers().listen((rows) => seen.add(rows.map((p) => p.displayName).toList()));
+      final sub = ds.watchMembers().listen((rows) => seen.add([for (final p in rows) p.displayName]));
       await pumpEventQueue();
 
       await ds.createMember(member(id: 'hp-late', name: 'Test Late'));

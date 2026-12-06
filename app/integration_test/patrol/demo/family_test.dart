@@ -30,7 +30,7 @@ void main() {
 
   Future<void> enterName(WidgetTester tester, String name) async {
     final field = find.byWidgetPredicate(
-      (w) => w is TextField && Gender.values.map(t.family.f_name_ph).toSet().contains(w.decoration?.hintText),
+      (w) => w is TextField && {for (final g in Gender.values) t.family.f_name_ph(g)}.contains(w.decoration?.hintText),
     );
     await tester.enterText(field.hitTestable().first, name);
     FocusManager.instance.primaryFocus?.unfocus();

@@ -93,7 +93,7 @@ void main() {
       expect(find.text(_en.ok_card), findsOneWidget);
     });
 
-    void registerProceeds(MaintenanceMode mode) {
+    for (final mode in [MaintenanceMode.off, MaintenanceMode.unknown]) {
       testWidgets('with mode $mode the action goes ahead', (tester) async {
         bool? paused;
         await _pump(
@@ -108,8 +108,6 @@ void main() {
         expect((paused, find.text(_en.paused_title).evaluate().isEmpty), (false, true));
       });
     }
-
-    [MaintenanceMode.off, MaintenanceMode.unknown].forEach(registerProceeds);
 
     testWidgets('before the shell has started the check nothing is paused', (tester) async {
       bool? paused;
@@ -229,15 +227,13 @@ void main() {
       expect(await dotOpacity(), 1);
     });
 
-    void registerHidden(MaintenanceMode mode) {
+    for (final mode in [MaintenanceMode.off, MaintenanceMode.block, MaintenanceMode.unknown]) {
       testWidgets('is hidden when mode is $mode', (tester) async {
         await _pump(tester, MaintenanceStatus(mode: mode), (_) => const MaintenanceStrip());
 
         expect(find.text(_en.strip_title), findsNothing);
       });
     }
-
-    [MaintenanceMode.off, MaintenanceMode.block, MaintenanceMode.unknown].forEach(registerHidden);
   });
 
   group('details sheet', () {
@@ -348,7 +344,7 @@ void main() {
       expect(find.bySemanticsLabel('Quick log'), findsNothing);
     });
 
-    void registerNormalFab(MaintenanceMode mode) {
+    for (final mode in [MaintenanceMode.off, MaintenanceMode.unknown]) {
       testWidgets('with mode $mode: as normal', (tester) async {
         await _pump(tester, MaintenanceStatus(mode: mode), (_) => Center(child: fab()));
 
@@ -356,8 +352,6 @@ void main() {
         expect(find.bySemanticsLabel('Quick log'), findsOneWidget);
       });
     }
-
-    [MaintenanceMode.off, MaintenanceMode.unknown].forEach(registerNormalFab);
   });
 
   group('full-screen page', () {

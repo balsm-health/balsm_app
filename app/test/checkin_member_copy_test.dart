@@ -61,7 +61,7 @@ void main() {
     return s;
   }
 
-  void registerLang(bool ar) {
+  for (final ar in [false, true]) {
     final lang = ar ? 'AR' : 'EN';
     testWidgets('$lang: a member gets their own mood question and the banner', (tester) async {
       final s = await open(tester, member: adult, ar: ar);
@@ -91,8 +91,6 @@ void main() {
     });
   }
 
-  [false, true].forEach(registerLang);
-
   // Mood words describe the person being logged for: a member's own sex,
   // never the account holder's gender.
   FamilyMember withSex(Sex? sex) => FamilyMember(
@@ -101,33 +99,27 @@ void main() {
         displayName: 'Test Adult',
         sex: sex,
       );
-  void registerMemberWords((Sex?, List<String>, Gender) c) {
-    final (sex, want, holder) = c;
-    testWidgets('AR: member with sex $sex gets their own mood words (holder $holder)', (tester) async {
-      await open(tester, member: withSex(sex), ar: true, holder: holder);
-      void expectOne(String w) => expect(find.text(w), findsOne, reason: w);
-      want.forEach(expectOne);
-    });
-  }
-
-  [
+  for (final (sex, want, holder) in [
     (Sex.female, ['متعبة', 'ضعيفة', 'عادية', 'جيدة', 'ممتازة'], Gender.male),
     (Sex.male, ['متعب', 'ضعيف', 'عادي', 'جيد', 'ممتاز'], Gender.female),
     (null, ['متعب', 'ضعيف', 'عادي', 'جيد', 'ممتاز'], Gender.female),
-  ].forEach(registerMemberWords);
+  ]) {
+    testWidgets('AR: member with sex $sex gets their own mood words (holder $holder)', (tester) async {
+      await open(tester, member: withSex(sex), ar: true, holder: holder);
+      for (final w in want) {
+        expect(find.text(w), findsOne, reason: w);
+      }
+    });
+  }
 
-  void registerHolderWords((Gender, String) c) {
-    final (holder, want) = c;
+  for (final (holder, want) in [(Gender.female, 'متعبة'), (Gender.male, 'متعب')]) {
     testWidgets('AR: the account holder ($holder) keeps their own mood words', (tester) async {
       await open(tester, ar: true, holder: holder);
       expect(find.text(want), findsOne);
     });
   }
 
-  [(Gender.female, 'متعبة'), (Gender.male, 'متعب')].forEach(registerHolderWords);
-
-  void registerMedsQuestion((Gender, String) c) {
-    final (holder, want) = c;
+  for (final (holder, want) in [(Gender.female, 'هل أخذتِ أدويتك؟'), (Gender.male, 'هل أخذت أدويتك؟')]) {
     testWidgets('AR: the medicines question follows the account holder ($holder)', (tester) async {
       await open(
         tester,
@@ -148,8 +140,6 @@ void main() {
       expect(find.text(want), findsOne);
     });
   }
-
-  [(Gender.female, 'هل أخذتِ أدويتك؟'), (Gender.male, 'هل أخذت أدويتك؟')].forEach(registerMedsQuestion);
 
   test('member copy, word for word', () {
     final s = PatientAppState();

@@ -11,18 +11,21 @@ void main() {
   });
 
   test('1 through 3 are mild', () {
-    void isMild(int n) => expect(band(n), PainBand.mild, reason: 'score $n');
-    [1, 2, 3].forEach(isMild);
+    for (final n in [1, 2, 3]) {
+      expect(band(n), PainBand.mild, reason: 'score $n');
+    }
   });
 
   test('4 through 6 are moderate', () {
-    void isModerate(int n) => expect(band(n), PainBand.moderate, reason: 'score $n');
-    [4, 5, 6].forEach(isModerate);
+    for (final n in [4, 5, 6]) {
+      expect(band(n), PainBand.moderate, reason: 'score $n');
+    }
   });
 
   test('7 through 9 are severe', () {
-    void isSevere(int n) => expect(band(n), PainBand.severe, reason: 'score $n');
-    [7, 8, 9].forEach(isSevere);
+    for (final n in [7, 8, 9]) {
+      expect(band(n), PainBand.severe, reason: 'score $n');
+    }
   });
 
   test('10 is worst, alone', () {
@@ -31,8 +34,9 @@ void main() {
   });
 
   test('every score on the scale has a band', () {
-    void hasBand(int n) => expect(() => band(n), returnsNormally, reason: 'score $n');
-    Iterable<int>.generate(11).forEach(hasBand);
+    for (var n = 0; n <= 10; n++) {
+      expect(() => band(n), returnsNormally, reason: 'score $n');
+    }
   });
 
   test('the scale itself is bounded', () {

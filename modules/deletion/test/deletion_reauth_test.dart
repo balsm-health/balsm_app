@@ -131,8 +131,10 @@ void main() {
     expect(find.text("Sign in again to confirm it's you."), findsOneWidget);
   });
 
-  void forbiddenCase((String, String) c) {
-    final (code, message) = c;
+  for (final (code, message) in [
+    ('ReauthFailed', "That didn't match your account"),
+    ('ReauthRequired', "Sign in again to confirm it's you."),
+  ]) {
     testWidgets('403 $code shows our own message', (tester) async {
       await pump(tester, FakeDeletion(intakeError: httpError(403, code: code)), FakeReauthPort());
       await tester.enterText(find.byKey(const ValueKey('deletion-reauth-password')), 'pw');
@@ -144,11 +146,6 @@ void main() {
       expect(find.text('Yes, delete my account'), findsOneWidget);
     });
   }
-
-  [
-    ('ReauthFailed', "That didn't match your account"),
-    ('ReauthRequired', "Sign in again to confirm it's you."),
-  ].forEach(forbiddenCase);
 
   testWidgets('too many re-auth attempts (429) says to wait', (tester) async {
     await pump(tester, FakeDeletion(intakeError: httpError(429)), FakeReauthPort());
@@ -192,12 +189,9 @@ void main() {
       (en.genericError, ar.genericError),
       (en.offlineError, ar.offlineError),
     ];
-    void hasArabic((String, String) pair) {
-      final (e, a) = pair;
+    for (final (e, a) in pairs) {
       expect(a, isNot(e));
       expect(a, matches(RegExp('[؀-ۿ]')));
     }
-
-    pairs.forEach(hasArabic);
   });
 }

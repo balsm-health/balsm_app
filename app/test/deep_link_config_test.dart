@@ -36,18 +36,16 @@ void main() {
     '/account/delete',
     '/account/delete-cancelled',
     '/auth/link',
-    ...AppTab.values.map((tab) => '/${tab.id}'),
-    ...AppScreen.values.map((screen) => '/${screen.path}'),
+    for (final tab in AppTab.values) '/${tab.id}',
+    for (final screen in AppScreen.values) '/${screen.path}',
   ];
 
   test('every representative path really is routable (keeps this list honest)', () {
-    void check(String path) {
+    for (final path in routablePaths) {
       final target = parseDeepLink(Uri.parse('https://$host$path'));
       expect(target, isNotNull, reason: path);
       expect(target, isNot(isA<UnknownTarget>()), reason: path);
     }
-
-    routablePaths.forEach(check);
   });
 
   group('Android', () {
@@ -82,8 +80,9 @@ void main() {
       'assetlinks.json carries a real signing-key fingerprint',
       () {
         final shape = RegExp(r'^([0-9A-F]{2}:){31}[0-9A-F]{2}$');
-        void check(Object? f) => expect(shape.hasMatch('$f'), isTrue, reason: '$f is not a SHA-256 fingerprint');
-        fingerprints.forEach(check);
+        for (final f in fingerprints) {
+          expect(shape.hasMatch('$f'), isTrue, reason: '$f is not a SHA-256 fingerprint');
+        }
       },
       // Skipped, loudly, rather than faked: until the Play App Signing SHA-256 is
       // filled in, Android refuses to verify the domain and every https link opens
@@ -115,12 +114,13 @@ void main() {
     test('the entitlement host is defined for every build configuration', () {
       expect(read('ios/Runner/Runner.entitlements'), contains(r'applinks:$(BASE_URL)'));
       // Debug + Release cover Runner's Debug, Release and Profile configurations.
-      void check(String xcconfig) => expect(
-            RegExp(r'^BASE_URL\s*=\s*' + RegExp.escape(host) + r'\s*$', multiLine: true).hasMatch(read(xcconfig)),
-            isTrue,
-            reason: '$xcconfig must define BASE_URL = $host, or applinks: expands to nothing',
-          );
-      ['ios/Flutter/Debug.xcconfig', 'ios/Flutter/Release.xcconfig'].forEach(check);
+      for (final xcconfig in ['ios/Flutter/Debug.xcconfig', 'ios/Flutter/Release.xcconfig']) {
+        expect(
+          RegExp(r'^BASE_URL\s*=\s*' + RegExp.escape(host) + r'\s*$', multiLine: true).hasMatch(read(xcconfig)),
+          isTrue,
+          reason: '$xcconfig must define BASE_URL = $host, or applinks: expands to nothing',
+        );
+      }
     });
 
     test('every Runner build configuration signs with the entitlements file', () {
@@ -132,8 +132,9 @@ void main() {
           .where((b) => b.contains('PRODUCT_BUNDLE_IDENTIFIER = app.balsm.health;'))
           .toList();
       expect(configs, isNotEmpty);
-      void check(String c) => expect(c, contains('CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;'));
-      configs.forEach(check);
+      for (final c in configs) {
+        expect(c, contains('CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;'));
+      }
     });
 
     test('a link that launches the app reaches app_links (UIScene lifecycle)', () {

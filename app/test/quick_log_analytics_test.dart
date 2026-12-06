@@ -108,15 +108,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text(s.strings.checkin.full_checkin));
 
-    final ids = CheckInMetric.catalog.map((m) => m.id).toSet();
-    void check((String, Map<String, Object?>) e) {
-      final (name, props) = e;
+    final ids = {for (final m in CheckInMetric.catalog) m.id};
+    for (final (name, props) in log.events.where((e) => e.$1.startsWith('quick_log_'))) {
       expect(kProductEventPropKeys.containsAll(props.keys), isTrue, reason: '$name: ${props.keys}');
-      void expectNoId(Object? v) => expect(ids, isNot(contains(v)), reason: '$name leaked a metric id');
-      props.values.forEach(expectNoId);
+      for (final v in props.values) {
+        expect(ids, isNot(contains(v)), reason: '$name leaked a metric id');
+      }
     }
-
-    log.events.where((e) => e.$1.startsWith('quick_log_')).forEach(check);
     expect(names(), contains(ProductEvent.quickLogItemOpened));
     expect(last(ProductEvent.quickLogItemOpened), {'category': ProductCategory.vital});
   });

@@ -19,7 +19,7 @@ void main() {
   });
 
   test('codes are unique across generations', () {
-    final set = Iterable<String>.generate(50, (_) => RecoveryCode.generate()).toSet();
+    final set = {for (var i = 0; i < 50; i++) RecoveryCode.generate()};
     expect(set.length, 50);
   });
 }

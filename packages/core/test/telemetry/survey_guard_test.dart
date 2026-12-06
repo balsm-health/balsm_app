@@ -32,19 +32,16 @@ void main() {
       expect(isChoiceOnlySurvey(survey([q('rating'), q('single_choice'), q('multiple_choice')])), isTrue);
     });
 
-    void refused((String, Map<String, dynamic>) c) {
-      final (name, s) = c;
-      test('$name is refused', () => expect(isChoiceOnlySurvey(s), isFalse));
-    }
-
-    [
+    for (final (name, s) in [
       ('an open-text question', survey([q('rating'), q('open')])),
       ('a choice with "Other: ___"', survey([q('single_choice', openChoice: true)])),
       ('a link out of the app', survey([q('link')])),
       ('an unknown type', survey([q('emoji_text')])),
       ('no questions', survey([])),
       ('a malformed shape', {'questions': 'x'}),
-    ].forEach(refused);
+    ]) {
+      test('$name is refused', () => expect(isChoiceOnlySurvey(s), isFalse));
+    }
   });
 
   group('ChoiceOnlySurveyPlatform', () {

@@ -14,7 +14,7 @@ void main() {
 
   group('integer validators never throw and never leak out of range', () {
     test('fixed extremes', () {
-      void fixedExtreme(int n) {
+      for (final n in wild) {
         expect(() => VitalLimits.heartRateOk(n), returnsNormally);
         expect(() => VitalLimits.spo2Ok(n), returnsNormally);
         expect(() => VitalLimits.glucoseOk(n), returnsNormally);
@@ -23,12 +23,10 @@ void main() {
         expect(VitalLimits.spo2Ok(n), n >= 50 && n <= 100, reason: '$n');
         expect(VitalLimits.glucoseOk(n), n >= 20 && n <= 600, reason: '$n');
       }
-
-      wild.forEach(fixedExtreme);
     });
 
     test('20000 random values agree with the documented ranges', () {
-      void randomValue(int _) {
+      for (var i = 0; i < 20000; i++) {
         final n = rng.nextInt(4000) - 1000;
         final m = rng.nextInt(4000) - 1000;
         expect(VitalLimits.heartRateOk(n), n >= 30 && n <= 220, reason: 'hr $n');
@@ -37,8 +35,6 @@ void main() {
         final bp = n >= 60 && n <= 260 && m >= 30 && m <= 160 && n > m;
         expect(VitalLimits.bloodPressureOk(n, m), bp, reason: 'bp $n/$m');
       }
-
-      Iterable<int>.generate(20000).forEach(randomValue);
     });
 
     test('null is never plausible', () {
@@ -53,13 +49,7 @@ void main() {
 
   group('weight handles every double, including the unrepresentable', () {
     test('NaN, infinities, negatives, subnormals', () {
-      void rejected(double w) {
-        expect(() => VitalLimits.weightKgOk(w), returnsNormally);
-        expect(VitalLimits.weightKgOk(w), isFalse, reason: '$w');
-      }
-
-      void accepted(double w) => expect(VitalLimits.weightKgOk(w), isTrue, reason: '$w');
-      [
+      for (final w in [
         double.nan,
         double.infinity,
         double.negativeInfinity,
@@ -68,28 +58,32 @@ void main() {
         5e-324,
         1e308,
         0.4999,
-        500.0001,
-      ].forEach(rejected);
-      [0.5, 3.4, 72.5, 500.0].forEach(accepted);
+        500.0001
+      ]) {
+        expect(() => VitalLimits.weightKgOk(w), returnsNormally);
+        expect(VitalLimits.weightKgOk(w), isFalse, reason: '$w');
+      }
+      for (final w in [0.5, 3.4, 72.5, 500.0]) {
+        expect(VitalLimits.weightKgOk(w), isTrue, reason: '$w');
+      }
     });
   });
 
   group('elevated cut-offs are monotonic', () {
     test('a higher reading is never "less elevated" than a lower one', () {
-      void monotonic(GlucoseContext ctx) {
-        final seen = Iterable<int>.generate(701).fold(false, (seen, g) {
+      for (final ctx in GlucoseContext.values) {
+        var seen = false;
+        for (var g = 0; g <= 700; g++) {
           final e = VitalLimits.glucoseElevated(g, ctx);
           if (seen) expect(e, isTrue, reason: '$ctx $g regressed after a flagged value');
-          return seen || e;
-        });
+          seen = seen || e;
+        }
         expect(seen, isTrue, reason: '$ctx is never flagged');
       }
-
-      GlucoseContext.values.forEach(monotonic);
     });
 
     test('blood pressure flag rises with either number', () {
-      void rises(int _) {
+      for (var i = 0; i < 5000; i++) {
         final s = 60 + rng.nextInt(200);
         final d = 30 + rng.nextInt(130);
         if (VitalLimits.bloodPressureElevated(s, d)) {
@@ -97,8 +91,6 @@ void main() {
           expect(VitalLimits.bloodPressureElevated(s, d + 1), isTrue);
         }
       }
-
-      Iterable<int>.generate(5000).forEach(rises);
     });
   });
 }

@@ -44,8 +44,9 @@ void main() {
 
   test('a weekly schedule with no day selected is not valid', () {
     edit().setSchedule(ScheduleType.weekly);
-    void toggle(int d) => edit().toggleDay(d);
-    Iterable<int>.generate(7, (i) => i + 1).forEach(toggle);
+    for (var d = 1; d <= 7; d++) {
+      edit().toggleDay(d);
+    }
     expect(draft().days, isEmpty);
     expect(draft().daysValid, isFalse);
     edit().toggleDay(3);

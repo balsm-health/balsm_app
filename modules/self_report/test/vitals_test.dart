@@ -14,8 +14,7 @@ void main() {
 
   test('any differing reading makes them unequal', () {
     const base = Vitals(systolic: 120, diastolic: 80, heartRate: 72, spo2: 98, weightKg: 70.5);
-    void differs(Vitals other) => expect(other, isNot(base));
-    [
+    for (final other in [
       base.copyWith(systolic: 121),
       base.copyWith(diastolic: 81),
       base.copyWith(heartRate: 73),
@@ -25,7 +24,9 @@ void main() {
       base.copyWith(glucoseFasting: 95),
       base.copyWith(glucosePostMeal: 140),
       base.copyWith(glucoseRandom: 110),
-    ].forEach(differs);
+    ]) {
+      expect(other, isNot(base));
+    }
   });
 
   test('a fresh empty snapshot equals Vitals.empty', () {

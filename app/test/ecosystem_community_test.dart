@@ -53,8 +53,9 @@ void main() {
     final inline =
         tester.widgetList<SvgPicture>(find.byType(SvgPicture)).where((w) => w.bytesLoader is SvgStringLoader);
     expect(inline.length, 7);
-    void expectTile(String label) => expect(find.bySemanticsLabel(label), findsOne, reason: '$label tile missing');
-    ['balsm.health', 'LinkedIn', 'Facebook', 'Instagram', 'TikTok', 'Patreon', 'GitHub'].forEach(expectTile);
+    for (final label in ['balsm.health', 'LinkedIn', 'Facebook', 'Instagram', 'TikTok', 'Patreon', 'GitHub']) {
+      expect(find.bySemanticsLabel(label), findsOne, reason: '$label tile missing');
+    }
   });
 
   testWidgets('the Follow row fits seven up at the narrowest supported width', (tester) async {

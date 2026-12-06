@@ -59,17 +59,7 @@ void main() {
     expect(center.latitude, 31.2);
   });
 
-  void register((String, _FakeGeo, DeviceLocationIssue) c) {
-    final (name, geo, issue) = c;
-    test('$name: no position, says why; search falls back to Cairo', () async {
-      final (d, center) = await read(geo);
-      expect(d.position, isNull);
-      expect(d.issue, issue);
-      expect(center, kCareFallbackCenter);
-    });
-  }
-
-  [
+  for (final (name, geo, issue) in [
     ('location switched off', _FakeGeo(service: false), DeviceLocationIssue.serviceOff),
     ('permission refused', _FakeGeo(perm: LocationPermission.denied), DeviceLocationIssue.denied),
     (
@@ -78,7 +68,14 @@ void main() {
       DeviceLocationIssue.deniedForever
     ),
     ('no fix and none known', _FakeGeo(), DeviceLocationIssue.unavailable),
-  ].forEach(register);
+  ]) {
+    test('$name: no position, says why; search falls back to Cairo', () async {
+      final (d, center) = await read(geo);
+      expect(d.position, isNull);
+      expect(d.issue, issue);
+      expect(center, kCareFallbackCenter);
+    });
+  }
 
   test('no fresh fix falls back to the last known position', () async {
     final (d, _) = await read(_FakeGeo(last: _at(30.5, 31)));

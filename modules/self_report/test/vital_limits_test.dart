@@ -17,10 +17,12 @@ void main() {
     });
 
     test('heart rate 30-220', () {
-      void accepted(int ok) => expect(VitalLimits.heartRateOk(ok), isTrue, reason: '$ok');
-      void rejected(int bad) => expect(VitalLimits.heartRateOk(bad), isFalse, reason: '$bad');
-      [30, 72, 220].forEach(accepted);
-      [0, 29, 221, 720].forEach(rejected);
+      for (final ok in [30, 72, 220]) {
+        expect(VitalLimits.heartRateOk(ok), isTrue, reason: '$ok');
+      }
+      for (final bad in [0, 29, 221, 720]) {
+        expect(VitalLimits.heartRateOk(bad), isFalse, reason: '$bad');
+      }
     });
 
     test('SpO2 50-100, so 10 % and 101 % are typos', () {

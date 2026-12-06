@@ -46,7 +46,7 @@ void main() {
     });
   });
 
-  void registerMark(String name) {
+  for (final name in const ['icon.svg', 'logo-vertical.svg']) {
     group(name, () {
       late final svg = read('$brand/$name');
 
@@ -80,8 +80,6 @@ void main() {
       });
     });
   }
-
-  const ['icon.svg', 'logo-vertical.svg'].forEach(registerMark);
 
   group('icon-mono-white.svg', () {
     late final svg = read('$brand/icon-mono-white.svg');

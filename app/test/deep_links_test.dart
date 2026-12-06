@@ -13,15 +13,13 @@ void main() {
   DeepLinkTarget? parse(String url) => parseDeepLink(Uri.parse(url));
 
   group('the three URL shapes agree', () {
-    void check(String url) {
+    for (final url in ['https://app.balsm.health/meds', 'balsm://meds', 'http://localhost:8080/meds']) {
       test(url, () {
         final t = parse(url);
         expect(t, isA<TabTarget>());
         expect((t! as TabTarget).tab, AppTab.meds);
       });
     }
-
-    ['https://app.balsm.health/meds', 'balsm://meds', 'http://localhost:8080/meds'].forEach(check);
   });
 
   group('profile QR carries its arguments', () {
@@ -33,13 +31,11 @@ void main() {
     });
 
     test('legacy /emergency/ alias and the custom scheme parse identically', () {
-      void check(String url) {
+      for (final url in ['https://app.balsm.health/emergency/01J8XyZaBc#k=abc', 'balsm://t/01J8XyZaBc#k=abc']) {
         final t = parse(url)! as EmergencyCardTarget;
         expect(t.tokenId, '01J8XyZaBc');
         expect(t.key, 'abc');
       }
-
-      ['https://app.balsm.health/emergency/01J8XyZaBc#k=abc', 'balsm://t/01J8XyZaBc#k=abc'].forEach(check);
     });
 
     test('a link that lost its fragment still routes, with no key', () {
@@ -50,8 +46,9 @@ void main() {
 
   group('magic sign-in link', () {
     test('https and custom-scheme forms carry the token', () {
-      void check(String url) => expect((parse(url)! as MagicLinkTarget).token, 'tok_123');
-      ['https://app.balsm.health/auth/link?t=tok_123', 'balsm://auth/link?t=tok_123'].forEach(check);
+      for (final url in ['https://app.balsm.health/auth/link?t=tok_123', 'balsm://auth/link?t=tok_123']) {
+        expect((parse(url)! as MagicLinkTarget).token, 'tok_123');
+      }
     });
 
     test('the link says what it was sent for, and is a sign-in when it does not', () {
@@ -144,7 +141,7 @@ void main() {
 
   group('signed-in shell', () {
     test('every tab has a link', () {
-      void check(AppTab tab) {
+      for (final tab in AppTab.values) {
         final t = parse('https://app.balsm.health/${tab.id}');
         expect(t!.requiresSession, isTrue, reason: tab.id);
         if (tab == AppTab.map) {
@@ -153,19 +150,15 @@ void main() {
           expect((t as TabTarget).tab, tab);
         }
       }
-
-      AppTab.values.forEach(check);
     });
 
     test('every pushed screen has a link', () {
-      void check(AppScreen screen) {
+      for (final screen in AppScreen.values) {
         final t = parse('https://app.balsm.health/${screen.path}');
         expect(t, isA<ScreenTarget>(), reason: screen.path);
         expect((t! as ScreenTarget).screen, screen);
         expect(t.requiresSession, isTrue);
       }
-
-      AppScreen.values.forEach(check);
     });
 
     test('trailing slash, case and campaign params do not change the destination', () {
@@ -204,8 +197,9 @@ void main() {
     });
 
     test('every care type is reachable by its wire id', () {
-      void check(CareEntityType type) => expect(types('https://app.balsm.health/map?type=${type.wire}'), {type});
-      CareEntityType.values.forEach(check);
+      for (final type in CareEntityType.values) {
+        expect(types('https://app.balsm.health/map?type=${type.wire}'), {type});
+      }
     });
 
     test('campaign params ride alongside without affecting the filter', () {
@@ -250,13 +244,12 @@ void main() {
         'balsm://auth/link?t=live-credential-token',
         'https://app.balsm.health/t/01J8XYZ#k=Zm9vYmFyc2VjcmV0',
       ];
-      void check(String url) {
+      for (final url in urls) {
         final kind = parse(url)!.kind;
-        void expectAbsent(String secret) => expect(kind, isNot(contains(secret)));
-        ['live-credential-token', 'Zm9vYmFyc2VjcmV0', '01J8XYZ'].forEach(expectAbsent);
+        for (final secret in ['live-credential-token', 'Zm9vYmFyc2VjcmV0', '01J8XYZ']) {
+          expect(kind, isNot(contains(secret)));
+        }
       }
-
-      urls.forEach(check);
     });
   });
 }

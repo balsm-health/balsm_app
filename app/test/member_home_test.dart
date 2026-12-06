@@ -33,7 +33,9 @@ void main() {
 
   /// Home has looping animations, so pumpAndSettle would never return.
   Future<void> settle(WidgetTester tester) async {
-    await Future.forEach(Iterable<int>.generate(20), (_) => tester.pump(const Duration(milliseconds: 100)));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
 
   PatientAppState familyState() {

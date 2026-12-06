@@ -159,7 +159,9 @@ void main() {
     ];
     // The day screen shows the day as stored, so the readings go in the store.
     final ds = DriftCheckInsDataSource(db, () => const HealthProfileId.value('hp-1'));
-    await Future.forEach(readings, (r) => ds.put(r.id, r));
+    for (final r in readings) {
+      await ds.put(r.id, r);
+    }
     await tester.pumpWidget(
       ProviderScope(
         retry: noProviderRetry,

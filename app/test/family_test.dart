@@ -36,7 +36,9 @@ void main() {
   /// Home keeps loading animations and drift streams alive, so it is pumped a
   /// few frames rather than settled, and unmounted before the test ends.
   Future<void> frames(WidgetTester tester) async {
-    await Future.forEach(Iterable<int>.generate(5), (_) => tester.pump(const Duration(milliseconds: 50)));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
   }
 
   Future<void> unmount(WidgetTester tester) async {
@@ -105,7 +107,7 @@ void main() {
       final port = ProfileFamilyMembers(profiles: profiles, activeUser: () => user);
       final selfId = await db.ensureSelfHealthProfile(user);
       final seen = <List<String>>[];
-      final sub = port.watchMembers().listen((m) => seen.add(m.map((x) => x.displayName).toList()));
+      final sub = port.watchMembers().listen((m) => seen.add([for (final x in m) x.displayName]));
       await pumpEventQueue();
 
       final created = await port.createMember(
@@ -161,8 +163,10 @@ void main() {
 
       // A details edit writes twice (details, then blood type), so the same
       // list can arrive twice in a row; what matters is the sequence.
-      final changes =
-          seen.indexed.where((e) => e.$1 == 0 || e.$2.join() != seen[e.$1 - 1].join()).map((e) => e.$2).toList();
+      final changes = [
+        for (final (i, x) in seen.indexed)
+          if (i == 0 || x.join() != seen[i - 1].join()) x,
+      ];
       expect(changes, [
         <String>[],
         ['Test Child'],

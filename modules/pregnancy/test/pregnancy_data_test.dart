@@ -259,7 +259,7 @@ void main() {
       expect(afterA.value.isActive, isTrue, reason: 'the other baby is still followed');
       expect(babies.byId[a.id]!.status, BabyStatus.born);
       expect(babies.births.single.babyId, a.id, reason: 'the same profile id is born');
-      final items = Map.fromEntries((await ds.findItems(p.id)).map((i) => MapEntry(i.id, i)));
+      final items = {for (final i in await ds.findItems(p.id)) i.id: i};
       expect(items[mine.id]!.babyIds, [a.id]);
       expect(items[shared.id]!.babyIds, [b.id], reason: 'unticked: detached from the child, kept on the pregnancy');
 

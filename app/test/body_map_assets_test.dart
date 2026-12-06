@@ -22,7 +22,7 @@ void main() {
     'assets/body/organs_back.svg',
   ];
 
-  void register(String asset) {
+  for (final asset in assets) {
     testWidgets('$asset parses and renders', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -40,6 +40,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-
-  assets.forEach(register);
 }

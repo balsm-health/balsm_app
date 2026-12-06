@@ -72,10 +72,9 @@ void main() {
   });
 
   test('pending respects the limit but keeps the oldest first', () async {
-    await Future.forEach(
-      Iterable<int>.generate(5),
-      (i) => dao.enqueue(entity: 'care_provider', entityId: 'cp-$i', op: OutboxOp.upsert, payload: '{}', userId: 'u-1'),
-    );
+    for (var i = 0; i < 5; i++) {
+      await dao.enqueue(entity: 'care_provider', entityId: 'cp-$i', op: OutboxOp.upsert, payload: '{}', userId: 'u-1');
+    }
 
     final page = await dao.pending(limit: 2);
     expect(page.map((e) => e.entityId).toList(), ['cp-0', 'cp-1']);

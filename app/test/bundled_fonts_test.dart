@@ -24,12 +24,12 @@ void main() {
   });
 
   test('every declared font file exists on disk', () {
-    void check(String asset) => expect(File(asset).existsSync(), isTrue, reason: '$asset is declared but missing');
-
-    ((pubspec['flutter'] as YamlMap)['fonts'] as YamlList)
-        .expand((family) => (family as YamlMap)['fonts'] as YamlList)
-        .map((f) => (f as YamlMap)['asset'] as String)
-        .forEach(check);
+    for (final family in (pubspec['flutter'] as YamlMap)['fonts'] as YamlList) {
+      for (final f in (family as YamlMap)['fonts'] as YamlList) {
+        final asset = (f as YamlMap)['asset'] as String;
+        expect(File(asset).existsSync(), isTrue, reason: '$asset is declared but missing');
+      }
+    }
   });
 
   test('no runtime font fetching dependency remains', () {

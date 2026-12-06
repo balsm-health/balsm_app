@@ -216,8 +216,15 @@ void main() {
 
     // The exchange's refusals reach the screen as distinct failure types, so it
     // can say "unavailable" or "failed" instead of a generic server message.
-    void exchangeRefusal((String, Type) refusal) {
-      final (code, type) = refusal;
+    for (final (code, type) in [
+      ('not_found', NotFoundFailure),
+      ('unauthorized', UnauthorizedFailure),
+      ('CountryDenied', GeofenceFailure),
+      // Named refusals map as they do for Connected accounts.
+      ('InvalidProviderToken', UnauthorizedFailure),
+      ('RateLimitExceeded', ValidationFailure),
+      ('IdentityInUse', ConflictFailure),
+    ]) {
       test('$code from the exchange is reported as $type', () async {
         when(() => adapter.signInWithGoogle(any(), any(), any(), any()))
             .thenThrow(AuthException(code: code, message: 'm'));
@@ -228,16 +235,6 @@ void main() {
         expect(r.error.message, 'm');
       });
     }
-
-    [
-      ('not_found', NotFoundFailure),
-      ('unauthorized', UnauthorizedFailure),
-      ('CountryDenied', GeofenceFailure),
-      // Named refusals map as they do for Connected accounts.
-      ('InvalidProviderToken', UnauthorizedFailure),
-      ('RateLimitExceeded', ValidationFailure),
-      ('IdentityInUse', ConflictFailure),
-    ].forEach(exchangeRefusal);
 
     test('any 404 from the exchange is reported as NotFoundFailure', () async {
       when(() => adapter.signInWithGoogle(any(), any(), any(), any()))
@@ -313,8 +310,12 @@ void main() {
       verify(() => adapter.signInWithApple('idtok', 'authcode', 'raw-n', 'dev-1', _label, 'SA')).called(1);
     });
 
-    void exchangeRefusal((String, Type) refusal) {
-      final (code, type) = refusal;
+    for (final (code, type) in [
+      ('not_found', NotFoundFailure),
+      ('unauthorized', UnauthorizedFailure),
+      ('CountryDenied', GeofenceFailure),
+      ('InvalidProviderToken', UnauthorizedFailure),
+    ]) {
       test('$code from the exchange is reported as $type', () async {
         when(() => adapter.signInWithApple(any(), any(), any(), any(), any(), any()))
             .thenThrow(AuthException(code: code, message: 'm'));
@@ -330,13 +331,6 @@ void main() {
         expect(r.error.runtimeType, type);
       });
     }
-
-    [
-      ('not_found', NotFoundFailure),
-      ('unauthorized', UnauthorizedFailure),
-      ('CountryDenied', GeofenceFailure),
-      ('InvalidProviderToken', UnauthorizedFailure),
-    ].forEach(exchangeRefusal);
   });
 
   group('setPassword', () {

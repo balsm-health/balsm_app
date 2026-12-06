@@ -152,8 +152,9 @@ void main() {
 
     testWidgets('offers every provider type', (tester) async {
       final s = await pumpSheet(tester);
-      void expectType(CareProviderType t) => expect(find.text(careTypeLabel(s.strings.care, t)), findsOne);
-      CareProviderType.values.forEach(expectType);
+      for (final t in CareProviderType.values) {
+        expect(find.text(careTypeLabel(s.strings.care, t)), findsOne);
+      }
     });
 
     testWidgets('a person is asked for a specialty and a clinic', (tester) async {

@@ -102,7 +102,7 @@ void main() {
 
       final all = MediaSelector.everyUserContext(m, app: {'theme': 'light'});
 
-      expect(all.map((c) => '${c['theme']}-${c['gender']}').toList(), ['light-girl', 'light-boy']);
+      expect([for (final c in all) '${c['theme']}-${c['gender']}'], ['light-girl', 'light-boy']);
     });
   });
 
@@ -142,7 +142,7 @@ void main() {
       final m = Media.fromDto(dto)!;
 
       expect((m.alt, m.credit, m.sourceUrl), ('Week 12', 'art', 'https://example.test/src'));
-      expect(m.axes.map((a) => a.id).toList(), ['theme', 'gender']);
+      expect([for (final a in m.axes) a.id], ['theme', 'gender']);
       expect(m.userAxes.single.options.single.label, 'Girl');
       final r = m.renditions.single;
       expect((r.width, r.height), (679, 960));

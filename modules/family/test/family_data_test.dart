@@ -84,7 +84,7 @@ void main() {
 
   group('DriftMemberGroupsDataSource', () {
     test('default groups round-trip by key, partitioned by account', () async {
-      await groups.putBulk(Map.fromEntries(MemberGroup.defaults(user, now).map((g) => MapEntry(g.id, g))));
+      await groups.putBulk({for (final g in MemberGroup.defaults(user, now)) g.id: g});
 
       final mine = await groups.findAll();
       expect(mine.map((g) => g.defaultGroup), [DefaultGroup.family, DefaultGroup.neighbours]);

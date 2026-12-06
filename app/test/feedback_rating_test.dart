@@ -88,7 +88,8 @@ void main() {
 
   testWidgets('each mark announces its own score to a screen reader', (tester) async {
     await pump(tester);
-    void expectMark(int n) => expect(find.bySemanticsLabel('$n/5'), findsOne, reason: 'mark $n is unlabelled');
-    List.generate(5, (i) => i + 1).forEach(expectMark);
+    for (var n = 1; n <= 5; n++) {
+      expect(find.bySemanticsLabel('$n/5'), findsOne, reason: 'mark $n is unlabelled');
+    }
   });
 }

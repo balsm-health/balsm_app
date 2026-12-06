@@ -70,21 +70,21 @@ void main() {
     Widget Function() build, {
     List<(String, Size)> only = devices,
   }) async {
-    final combos = only.expand(
-      (device) => TextDirection.values.expand((dir) => scales.map((scale) => (device.$1, device.$2, dir, scale))),
-    );
-    await Future.forEach(combos, (combo) async {
-      final (label, size, dir, scale) = combo;
-      await tester.binding.setSurfaceSize(size);
-      await tester.pumpWidget(host(build(), size: size, dir: dir, scale: scale));
-      await tester.pump();
-      final failure = tester.takeException();
-      expect(
-        failure,
-        isNull,
-        reason: '$label · ${dir.name} · textScale $scale\n$failure',
-      );
-    });
+    for (final (label, size) in only) {
+      for (final dir in TextDirection.values) {
+        for (final scale in scales) {
+          await tester.binding.setSurfaceSize(size);
+          await tester.pumpWidget(host(build(), size: size, dir: dir, scale: scale));
+          await tester.pump();
+          final failure = tester.takeException();
+          expect(
+            failure,
+            isNull,
+            reason: '$label · ${dir.name} · textScale $scale\n$failure',
+          );
+        }
+      }
+    }
     addTearDown(() => tester.binding.setSurfaceSize(null));
   }
 
@@ -98,7 +98,7 @@ void main() {
         tester,
         () => AdaptiveCluster(
           children: [
-            ...List.generate(8, (i) => Pill('$longAr $i', ar: true)),
+            for (var i = 0; i < 8; i++) Pill('$longAr $i', ar: true),
           ],
         ),
       );
@@ -130,7 +130,7 @@ void main() {
       await sweep(
         tester,
         () => AdaptiveGrid(
-          children: List.generate(6, (i) => PCard(child: Text('$longAr $i'))),
+          children: [for (var i = 0; i < 6; i++) PCard(child: Text('$longAr $i'))],
         ),
       );
     });
@@ -139,7 +139,7 @@ void main() {
       await sweep(
         tester,
         () => ContentColumn(
-          child: Column(children: List.generate(3, (i) => PCard(child: Text('$longAr $i')))),
+          child: Column(children: [for (var i = 0; i < 3; i++) PCard(child: Text('$longAr $i'))]),
         ),
       );
     });
@@ -202,7 +202,7 @@ void main() {
                       child: SingleChildScrollView(
                         padding: EdgeInsets.fromLTRB(20, 8, 20, sheetBottomInset(context)),
                         child: Column(
-                          children: List.generate(12, (i) => PCard(child: Text('$longAr $i'))),
+                          children: [for (var i = 0; i < 12; i++) PCard(child: Text('$longAr $i'))],
                         ),
                       ),
                     ),
@@ -247,14 +247,14 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         host(
-          AdaptiveGrid(children: List.generate(4, (i) => SizedBox(key: ValueKey(i), height: 40))),
+          AdaptiveGrid(children: [for (var i = 0; i < 4; i++) SizedBox(key: ValueKey(i), height: 40)]),
           size: const Size(1024, 1366),
           dir: TextDirection.ltr,
           scale: 1,
         ),
       );
       await tester.pump();
-      final widths = List.generate(4, (i) => tester.getSize(find.byKey(ValueKey(i))).width);
+      final widths = [for (var i = 0; i < 4; i++) tester.getSize(find.byKey(ValueKey(i))).width];
       expect(widths.toSet().length, 1, reason: 'ragged columns mean the gap maths is wrong: $widths');
     });
   });

@@ -105,7 +105,7 @@ void main() {
     });
 
     test('every initial_* key survives the scrub', () {
-      final initial = initialCampaignSuperProperties(Map.fromEntries(kCampaignParameters.map((k) => MapEntry(k, 'x'))));
+      final initial = initialCampaignSuperProperties({for (final k in kCampaignParameters) k: 'x'});
       final scrubbed = scrubPostHogProperties(initial);
       expect(scrubbed.values, everyElement('x'), reason: 'an initial_* key is missing from the allowlist');
     });

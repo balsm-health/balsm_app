@@ -51,13 +51,15 @@ void main() {
     var c = entry('chk-drop');
     await ds.put(keep.id, keep);
     await ds.put(c.id, c);
-    c = [
+    for (final m in [
       CheckInMetric.mood,
       CheckInMetric.bloodPressure,
       CheckInMetric.glucose,
       CheckInMetric.pain,
       CheckInMetric.symptoms,
-    ].fold(c, (acc, m) => acc.without(m));
+    ]) {
+      c = c.without(m);
+    }
 
     expect(c.isEmpty, isTrue);
     expect(await update(c), isFalse);

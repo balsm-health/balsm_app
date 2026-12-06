@@ -26,10 +26,12 @@ void main() {
     });
 
     test('stored codes round-trip and unknown ones are refused', () {
-      void kindRoundTrips(ProvenanceActorKind k) => expect(ProvenanceActorKind.fromWire(k.wire), k);
-      void actionRoundTrips(ProvenanceAction a) => expect(ProvenanceAction.fromWire(a.wire), a);
-      ProvenanceActorKind.values.forEach(kindRoundTrips);
-      ProvenanceAction.values.forEach(actionRoundTrips);
+      for (final k in ProvenanceActorKind.values) {
+        expect(ProvenanceActorKind.fromWire(k.wire), k);
+      }
+      for (final a in ProvenanceAction.values) {
+        expect(ProvenanceAction.fromWire(a.wire), a);
+      }
       expect(() => ProvenanceActorKind.fromWire('nurse'), throwsFormatException);
       expect(() => ProvenanceAction.fromWire('deleted'), throwsFormatException);
     });

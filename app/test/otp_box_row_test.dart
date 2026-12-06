@@ -15,24 +15,19 @@ void main() {
         ),
       );
 
-  void register(TextDirection direction) {
+  for (final direction in TextDirection.values) {
     testWidgets('the boxes run left to right on a ${direction.name} screen', (tester) async {
       await pumpRow(tester, direction);
 
-      final x = List.generate(6, (i) => tester.getCenter(find.byType(OtpBox).at(i)).dx);
+      final x = [for (var i = 0; i < 6; i++) tester.getCenter(find.byType(OtpBox).at(i)).dx];
       expect(x, orderedEquals([...x]..sort()), reason: 'box 1 is the leftmost, box 6 the rightmost');
-      void check((int, String) e) {
-        final (i, digit) = e;
+      for (final (i, digit) in ['1', '2', '3'].indexed) {
         expect(
           tester.getCenter(find.text(digit)).dx,
           closeTo(x[i], 0.5),
           reason: 'digit ${i + 1} sits in box ${i + 1}',
         );
       }
-
-      ['1', '2', '3'].indexed.forEach(check);
     });
   }
-
-  TextDirection.values.forEach(register);
 }

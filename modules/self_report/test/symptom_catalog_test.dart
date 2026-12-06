@@ -31,8 +31,9 @@ void main() {
   });
 
   test('every id round-trips, and an unknown one is null', () {
-    void roundTrips(SymptomId s) => expect(SymptomId.fromId(s.id), s);
-    SymptomId.catalog.forEach(roundTrips);
+    for (final s in SymptomId.catalog) {
+      expect(SymptomId.fromId(s.id), s);
+    }
     expect(SymptomId.fromId('retired'), isNull);
   });
 

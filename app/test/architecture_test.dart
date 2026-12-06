@@ -26,15 +26,17 @@ void main() {
 
   group('modules are independent', () {
     test('no module imports another module', () {
-      final offenders = modules
-          .expand(
-            (m) => _dartFiles('${root.path}/modules/$m/lib').expand(
-              (f) => modules
-                  .where((other) => other != m && f.text.contains('package:$other/'))
-                  .map((other) => '${f.rel(root)} imports package:$other/'),
-            ),
-          )
-          .toList();
+      final offenders = <String>[];
+      for (final m in modules) {
+        for (final f in _dartFiles('${root.path}/modules/$m/lib')) {
+          for (final other in modules) {
+            if (other == m) continue;
+            if (f.text.contains('package:$other/')) {
+              offenders.add('${f.rel(root)} imports package:$other/');
+            }
+          }
+        }
+      }
       expect(
         offenders,
         isEmpty,
@@ -44,16 +46,18 @@ void main() {
     });
 
     test('no module declares another module as a dependency', () {
-      Iterable<String> declared(String m) {
+      final offenders = <String>[];
+      for (final m in modules) {
         final pubspec = File('${root.path}/modules/$m/pubspec.yaml');
-        if (!pubspec.existsSync()) return const [];
+        if (!pubspec.existsSync()) continue;
         final deps = pubspec.readAsStringSync();
-        return modules
-            .where((other) => other != m && RegExp('^  $other:', multiLine: true).hasMatch(deps))
-            .map((other) => 'modules/$m/pubspec.yaml declares $other');
+        for (final other in modules) {
+          if (other == m) continue;
+          if (RegExp('^  $other:', multiLine: true).hasMatch(deps)) {
+            offenders.add('modules/$m/pubspec.yaml declares $other');
+          }
+        }
       }
-
-      final offenders = modules.expand(declared).toList();
       // A declared-but-unused dependency is worse than a used one: it makes the
       // boundary look optional and lets the next import in without review.
       expect(offenders, isEmpty, reason: offenders.join('\n'));
@@ -65,11 +69,12 @@ void main() {
       final banned = RegExp(
         r"import\s+'[^']*(?:infrastructure|application|presentation)/|import\s+'package:flutter_riverpod/",
       );
-      final offenders = modules
-          .expand((m) => _dartFiles('${root.path}/modules/$m/lib/src/domain'))
-          .where((f) => banned.hasMatch(f.text))
-          .map((f) => f.rel(root))
-          .toList();
+      final offenders = <String>[];
+      for (final m in modules) {
+        for (final f in _dartFiles('${root.path}/modules/$m/lib/src/domain')) {
+          if (banned.hasMatch(f.text)) offenders.add(f.rel(root));
+        }
+      }
       expect(
         offenders,
         isEmpty,
@@ -84,31 +89,28 @@ void main() {
       // That is the whole permitted blast radius: application, presentation and
       // the app shell type against the port, per CLAUDE.md.
       final drift = RegExp(r'\bDrift[A-Z]\w*\b');
+      final offenders = <String>[];
       final roots = <String>[
         '${root.path}/app/lib',
-        ...modules.map((m) => '${root.path}/modules/$m/lib'),
+        for (final m in modules) '${root.path}/modules/$m/lib',
       ];
-      Iterable<String> hits(String dir) {
+      for (final dir in roots) {
         final owner = dir.contains('/modules/') ? dir.split('/modules/')[1].split('/').first : null;
-        bool scanned(_Source f) {
-          if (f.path.contains('/infrastructure/')) return false;
+        for (final f in _dartFiles(dir)) {
+          if (f.path.contains('/infrastructure/')) continue;
           // The composition root is the one place whose job IS naming
           // concretes — it binds implementations into ports so that nothing
           // else has to. Exempting it does not widen the blast radius: every
           // consumer still types against the port, which is what the rule
           // protects. Narrow by design — `brands/<brand>/main_<brand>.dart`
           // only, not the whole shell.
-          if (RegExp(r'/brands/[^/]+/main_[^/]+\.dart$').hasMatch(f.path)) return false;
-          if (owner != null && f.path.endsWith('/$owner.dart')) return false; // the barrel
-          return true;
+          if (RegExp(r'/brands/[^/]+/main_[^/]+\.dart$').hasMatch(f.path)) continue;
+          if (owner != null && f.path.endsWith('/$owner.dart')) continue; // the barrel
+          for (final hit in drift.allMatches(_stripCommentsAndImports(f.text))) {
+            offenders.add('${f.rel(root)}: ${hit.group(0)}');
+          }
         }
-
-        return _dartFiles(dir).where(scanned).expand(
-              (f) => drift.allMatches(_stripCommentsAndImports(f.text)).map((hit) => '${f.rel(root)}: ${hit.group(0)}'),
-            );
       }
-
-      final offenders = roots.expand(hits).toList();
       expect(offenders, isEmpty, reason: offenders.join('\n'));
     });
   });
@@ -141,20 +143,22 @@ void main() {
     ];
 
     test('no vendor SDK is imported outside its adapter', () {
+      final offenders = <String>[];
       final roots = <String>[
         '${root.path}/app/lib',
         '${root.path}/packages/core/lib',
-        ...modules.map((m) => '${root.path}/modules/$m/lib'),
+        for (final m in modules) '${root.path}/modules/$m/lib',
       ];
-      final offenders = roots
-          .expand(_dartFiles)
-          .where((f) => !adapters.any(f.path.endsWith))
-          .expand(
-            (f) => vendors
-                .where((vendor) => f.text.contains('package:$vendor/'))
-                .map((vendor) => '${f.rel(root)} imports package:$vendor/'),
-          )
-          .toList();
+      for (final dir in roots) {
+        for (final f in _dartFiles(dir)) {
+          if (adapters.any(f.path.endsWith)) continue;
+          for (final vendor in vendors) {
+            if (f.text.contains('package:$vendor/')) {
+              offenders.add('${f.rel(root)} imports package:$vendor/');
+            }
+          }
+        }
+      }
       expect(
         offenders,
         isEmpty,
@@ -164,9 +168,9 @@ void main() {
     });
 
     test('the adapter list is real, so the rule cannot pass vacuously', () {
-      void expectExists(String adapter) =>
-          expect(File('${root.path}$adapter').existsSync(), isTrue, reason: 'stale exemption: $adapter');
-      adapters.forEach(expectExists);
+      for (final adapter in adapters) {
+        expect(File('${root.path}$adapter').existsSync(), isTrue, reason: 'stale exemption: $adapter');
+      }
     });
   });
 
@@ -176,15 +180,15 @@ void main() {
     // built their own default-options store — a different, empty file — so
     // every Android restart looked signed out. Found by the deep-link device run.
     final tokenKey = RegExp(r"'balsm\.(user_id|refresh_token|access_token)'");
-    final offenders = [
-      '${root.path}/app/lib',
-      '${root.path}/packages/core/lib',
-      ...modules.map((m) => '${root.path}/modules/$m/lib'),
-    ]
-        .expand(_dartFiles)
-        .where((f) => tokenKey.hasMatch(f.text) && f.text.contains('FlutterSecureStorage('))
-        .map((f) => f.rel(root))
-        .toList();
+    final offenders = <String>[
+      for (final dir in [
+        '${root.path}/app/lib',
+        '${root.path}/packages/core/lib',
+        for (final m in modules) '${root.path}/modules/$m/lib',
+      ])
+        for (final f in _dartFiles(dir))
+          if (tokenKey.hasMatch(f.text) && f.text.contains('FlutterSecureStorage(')) f.rel(root),
+    ];
     expect(offenders, isEmpty, reason: 'use SecureStorageWrapper.storage:\n${offenders.join('\n')}');
   });
 
@@ -193,16 +197,15 @@ void main() {
     // enforced it and ~500 calls crept in (agent-lessons 2026-11-22). Data goes
     // into a Notifier; this ratchet keeps the backlog from growing back.
     final call = RegExp(r'\bsetState\(');
-    final counts = Map<String, int>.fromEntries(
-      [
+    final counts = <String, int>{
+      for (final dir in [
         '${root.path}/app/lib',
         '${root.path}/packages/core/lib',
-        ...modules.map((m) => '${root.path}/modules/$m/lib'),
-      ]
-          .expand(_dartFiles)
-          .map((f) => MapEntry(f.rel(root), call.allMatches(_stripCommentsAndImports(f.text)).length))
-          .where((e) => e.value > 0),
-    );
+        for (final m in modules) '${root.path}/modules/$m/lib',
+      ])
+        for (final f in _dartFiles(dir))
+          if (call.allMatches(_stripCommentsAndImports(f.text)).length case final n when n > 0) f.rel(root): n,
+    };
     final paths = {...counts.keys, ...setStateBaseline.keys};
     final offenders =
         paths.map((path) => _setStateOffence(path, counts[path] ?? 0, setStateBaseline[path] ?? 0)).nonNulls.toList();
@@ -219,22 +222,22 @@ void main() {
       'showModalBottomSheet|showDialog|showGeneralDialog|showCupertinoModalPopup|showCupertinoDialog|'
       r'showDatePicker|showTimePicker|showDateRangePicker)\b(<[^(]*>)?\(',
     );
-    bool unnamed(String text, RegExpMatch m) {
-      final args = _callArguments(text, m.end);
-      return !args.contains('settings:') && !args.contains('routeSettings:');
-    }
-
-    final offenders = [
+    final offenders = <String>[];
+    for (final dir in [
       '${root.path}/app/lib',
       '${root.path}/packages/core/lib',
-      ...modules.map((m) => '${root.path}/modules/$m/lib'),
-    ].expand(_dartFiles).expand((f) {
-      final text = _stripCommentsAndImports(f.text);
-      return opener
-          .allMatches(text)
-          .where((m) => unnamed(text, m))
-          .map((m) => '${f.rel(root)}: ${m.group(1)} without a RouteSettings name');
-    }).toList();
+      for (final m in modules) '${root.path}/modules/$m/lib',
+    ]) {
+      for (final f in _dartFiles(dir)) {
+        final text = _stripCommentsAndImports(f.text);
+        for (final m in opener.allMatches(text)) {
+          final args = _callArguments(text, m.end);
+          if (!args.contains('settings:') && !args.contains('routeSettings:')) {
+            offenders.add('${f.rel(root)}: ${m.group(1)} without a RouteSettings name');
+          }
+        }
+      }
+    }
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
 }
@@ -242,7 +245,6 @@ void main() {
 /// The text between the `(` that ends at [start] and its matching `)`.
 String _callArguments(String text, int start) {
   var depth = 1;
-  // Kept as a for loop: scans characters with a running depth and returns at the matching paren.
   for (var i = start; i < text.length; i++) {
     final c = text[i];
     if (c == '(') depth++;
@@ -272,11 +274,14 @@ String? _setStateOffence(String path, int count, int baseline) {
 
 /// Walks up from the test's working directory to the melos workspace root.
 Directory _repoRoot() {
-  return Iterable.generate(6, (i) => Iterable<int>.generate(i).fold(Directory.current, (dir, _) => dir.parent))
-      .firstWhere(
-    (dir) => Directory('${dir.path}/modules').existsSync() && Directory('${dir.path}/packages').existsSync(),
-    orElse: () => fail('could not locate the workspace root above ${Directory.current.path}'),
-  );
+  var dir = Directory.current;
+  for (var i = 0; i < 6; i++) {
+    if (Directory('${dir.path}/modules').existsSync() && Directory('${dir.path}/packages').existsSync()) {
+      return dir;
+    }
+    dir = dir.parent;
+  }
+  fail('could not locate the workspace root above ${Directory.current.path}');
 }
 
 class _Source {
@@ -289,11 +294,10 @@ class _Source {
 Iterable<_Source> _dartFiles(String dir) sync* {
   final d = Directory(dir);
   if (!d.existsSync()) return;
-  yield* d
-      .listSync(recursive: true)
-      .whereType<File>()
-      .where((e) => e.path.endsWith('.dart') && !e.path.endsWith('.g.dart'))
-      .map((e) => _Source(e.path, e.readAsStringSync()));
+  for (final e in d.listSync(recursive: true).whereType<File>()) {
+    if (!e.path.endsWith('.dart') || e.path.endsWith('.g.dart')) continue;
+    yield _Source(e.path, e.readAsStringSync());
+  }
 }
 
 /// Drops `//` comments and import/export lines so prose about a class and the

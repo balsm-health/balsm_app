@@ -93,9 +93,9 @@ void main() {
     });
 
     test('dev and staging builds never', () {
-      void neverFor(Flavor f) =>
-          expect(postHogCaptureAllowed(flavor: f, physicalDevice: true, testDistribution: false), isFalse);
-      [Flavor.dev, Flavor.staging].forEach(neverFor);
+      for (final f in [Flavor.dev, Flavor.staging]) {
+        expect(postHogCaptureAllowed(flavor: f, physicalDevice: true, testDistribution: false), isFalse);
+      }
     });
 
     test('the simulator or emulator never', () {
