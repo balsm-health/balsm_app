@@ -99,6 +99,7 @@
   "deleteBackupDone": "تم حذف النسخة الاحتياطية",
   "stopTitle": "إيقاف النسخ الاحتياطي؟",
   "stopBody(String target)": "لن تُنسخ التغييرات الجديدة احتياطيًا إلى $target. تبقى بياناتك على هذا الهاتف.",
+  "stopDeleteBody(String target)": "هل تريد حذف النسخة في $target أيضًا؟ تبقى بياناتك على هذا الهاتف.",
   "stopConfirm": "إيقاف النسخ الاحتياطي",
   "keep": "إبقاء",
   "cancel": "إلغاء",

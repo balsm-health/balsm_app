@@ -99,6 +99,7 @@
   "deleteBackupDone": "Backup deleted",
   "stopTitle": "Stop backing up?",
   "stopBody(String target)": "New changes will no longer be backed up to $target. Your data stays on this phone.",
+  "stopDeleteBody(String target)": "Delete the copy in $target too? Your data stays on this phone.",
   "stopConfirm": "Stop backing up",
   "keep": "Keep",
   "cancel": "Cancel",

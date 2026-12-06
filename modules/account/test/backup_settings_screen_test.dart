@@ -225,6 +225,79 @@ void main() {
     });
   });
 
+  group('delete backup', () {
+    setUp(() => when(() => service.deleteBackup()).thenAnswer((_) async {}));
+
+    testWidgets('asks first, then deletes the backup and forgets the password', (tester) async {
+      final prefs = _Prefs(passwordSet: true);
+      await pump(tester, prefs);
+      await tester.tap(find.text('Delete backup'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete the backup in Google Drive?'), findsOneWidget);
+      verifyNever(() => service.deleteBackup());
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      verify(() => service.deleteBackup()).called(1);
+      expect(prefs.passwordSet, isFalse);
+      expect(find.text('Backup deleted'), findsOneWidget);
+    });
+
+    testWidgets('cancelling deletes nothing', (tester) async {
+      await pump(tester, _Prefs());
+      await tester.tap(find.text('Delete backup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      verifyNever(() => service.deleteBackup());
+    });
+  });
+
+  group('on/off switch', () {
+    testWidgets('off asks to stop, offers to delete, then turns backup off', (tester) async {
+      final prefs = _Prefs();
+      await pump(tester, prefs);
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Stop backing up?'), findsOneWidget);
+      await tester.tap(find.text('Stop backing up'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete the copy in Google Drive too? Your data stays on this phone.'), findsOneWidget);
+      await tester.tap(find.text('Keep'));
+      await tester.pumpAndSettle();
+
+      expect(prefs.enabled, isFalse);
+      verifyNever(() => service.deleteBackup());
+    });
+
+    testWidgets('cancelling the stop prompt leaves backup on', (tester) async {
+      final prefs = _Prefs();
+      await pump(tester, prefs);
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(prefs.enabled, isTrue);
+    });
+
+    testWidgets('on asks for the required password, then turns backup on', (tester) async {
+      final prefs = _Prefs(enabled: false);
+      await pump(tester, prefs);
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'long enough one');
+      await tester.enterText(fields.at(1), 'long enough one');
+      await tester.tap(find.text('Save password'));
+      await tester.pumpAndSettle();
+
+      expect(prefs.enabled, isTrue);
+      expect(prefs.passwordSet, isTrue);
+      verify(() => service.setPassword('long enough one')).called(1);
+    });
+  });
+
   testWidgets('quota full renders the storage-full message, not raw status text', (tester) async {
     final container = await pump(tester, _Prefs());
     container.read(syncStatusProvider.notifier).set(SyncState.quotaFull, message: 'secret-class');

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
-import 'package:flutter/foundation.dart';
 
 import '../flags.dart';
 import '../prefs.dart';
@@ -31,7 +30,7 @@ class AppBackupPrefs extends BackupPrefs {
   bool? _scheduled;
 
   @override
-  bool get featureOn => !kIsWeb && _flags().isOn(AppFlags.cloudBackup);
+  bool get featureOn => cloudBackupAllowed(_flags());
   @override
   bool get enabled => _enabled;
   @override

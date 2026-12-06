@@ -1,3 +1,4 @@
+import 'package:account/account.dart' show accountMessagesOf;
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/i18n/strings.i69n.dart';
@@ -397,7 +398,55 @@ void main() {
     });
   });
 
+  group('password sheet language', () {
+    testWidgets('an Arabic app gets the password sheet in Arabic, like the dialogs around it', (tester) async {
+      final s = stateWith()..setLang(LanguageCode.ar);
+      await openSheet(tester, s);
+
+      await tester.tap(find.text(st(s).store_gdrive));
+      await frames(tester);
+
+      final ar = accountMessagesOf('ar');
+      expect(find.text(ar.passwordSheetTitle), findsOneWidget);
+      expect(find.text(ar.passwordRequiredBody), findsOneWidget);
+      expect(find.text('Backup password'), findsNothing);
+    });
+
+    testWidgets('the busy view waits until the password sheet is answered', (tester) async {
+      final s = stateWith();
+      await openSheet(tester, s);
+
+      await tester.tap(find.text(st(s).store_gdrive));
+      await frames(tester);
+
+      expect(find.text('Backup password'), findsOneWidget);
+      expect(find.text(st(s).store_connecting(st(s).store_gdrive)), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+  });
+
+  testWidgets('says so when the old backup was deleted because an erasure was owed', (tester) async {
+    when(() => service.switchTarget(any(), deleteOld: any(named: 'deleteOld')))
+        .thenAnswer((_) async => const TargetSwitch(switched: true, oldDeleted: true, oldDeletedForErasure: true));
+    final s = stateWith();
+    await s.backup.setTarget(BackupTarget.icloud);
+    await s.backup.setEnabled(true);
+    await s.backup.setPasswordSet(true);
+    await openSheet(tester, s, platform: TargetPlatform.iOS);
+
+    await tester.tap(find.text(st(s).store_gdrive));
+    await frames(tester);
+    await tester.tap(find.text('Keep'));
+    await frames(tester);
+
+    final m = accountMessagesOf('en');
+    expect(find.text(m.erasedOld(m.targetIcloud)), findsOneWidget);
+    expect(s.backup.target, BackupTarget.drive);
+  });
+
   group('status on the active card', () {
+    final m = accountMessagesOf('en');
+
     Future<(PatientAppState, ProviderContainer)> onDrive(WidgetTester tester) async {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.drive);
@@ -407,15 +456,15 @@ void main() {
     }
 
     testWidgets('never backed up says so', (tester) async {
-      final (s, _) = await onDrive(tester);
-      expect(find.text(st(s).store_backup_never), findsOneWidget);
+      await onDrive(tester);
+      expect(find.text(m.statusNever), findsOneWidget);
     });
 
     testWidgets('a recent backup says when', (tester) async {
       final (s, c) = await onDrive(tester);
       c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: DateTime.now());
       await frames(tester);
-      expect(find.text(st(s).store_backed_when(st(s).store_sync_now)), findsOneWidget);
+      expect(find.text(m.statusSynced(m.agoNow)), findsOneWidget);
     });
 
     testWidgets('a backup over a week old warns', (tester) async {
@@ -424,21 +473,21 @@ void main() {
           .read(syncStatusProvider.notifier)
           .set(SyncState.synced, lastSyncedAt: DateTime.now().subtract(const Duration(days: 9)));
       await frames(tester);
-      expect(find.textContaining(st(s).store_stale), findsOneWidget);
+      expect(find.textContaining('over a week'), findsOneWidget);
     });
 
     testWidgets('quota full renders the storage-full message', (tester) async {
       final (s, c) = await onDrive(tester);
       c.read(syncStatusProvider.notifier).set(SyncState.quotaFull);
       await frames(tester);
-      expect(find.text(st(s).store_quota_full(st(s).store_gdrive)), findsOneWidget);
+      expect(find.text(m.statusQuotaFull(m.targetDrive)), findsOneWidget);
     });
 
     testWidgets('an error shows localized copy, never the error class', (tester) async {
       final (s, c) = await onDrive(tester);
       c.read(syncStatusProvider.notifier).set(SyncState.error, message: 'filesystem');
       await frames(tester);
-      expect(find.text(st(s).store_error), findsOneWidget);
+      expect(find.text(m.statusError), findsOneWidget);
       expect(find.textContaining('filesystem'), findsNothing);
     });
 
@@ -446,7 +495,7 @@ void main() {
       final (s, c) = await onDrive(tester);
       c.read(backupProgressProvider.notifier).state = const BackupProgress(120, 450);
       await frames(tester);
-      expect(find.text(st(s).store_progress('120', '450')), findsOneWidget);
+      expect(find.text(m.statusProgress('120', '450')), findsOneWidget);
       expect(find.textContaining('120 of 450'), findsOneWidget);
     });
 
@@ -454,24 +503,24 @@ void main() {
       final (s, c) = await onDrive(tester);
       c.read(syncStatusProvider.notifier).set(SyncState.lowSpace, message: '${3 << 30}');
       await frames(tester);
-      expect(find.text(st(s).store_low_space('3.0 GB')), findsOneWidget);
+      expect(find.text(m.statusLowSpace('3.0 GB')), findsOneWidget);
     });
 
     testWidgets('paused says so', (tester) async {
       final (s, c) = await onDrive(tester);
       c.read(syncStatusProvider.notifier).set(SyncState.paused);
       await frames(tester);
-      expect(find.text(st(s).store_paused), findsOneWidget);
+      expect(find.text(m.statusPaused), findsOneWidget);
     });
 
     testWidgets('owned elsewhere offers to back up this phone separately', (tester) async {
       final (s, c) = await onDrive(tester);
       c.read(syncStatusProvider.notifier).set(SyncState.ownedElsewhere, message: 'Pixel 9');
       await frames(tester);
-      expect(find.text(st(s).store_owned_elsewhere), findsOneWidget);
+      expect(find.text(m.statusOwnedElsewhere), findsOneWidget);
       expect(find.textContaining('Pixel 9'), findsNothing);
 
-      await tester.tap(find.text(st(s).store_back_up_separately));
+      await tester.tap(find.text(m.backUpSeparately));
       await frames(tester);
       verify(() => service.backUpSeparately()).called(1);
     });

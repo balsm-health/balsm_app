@@ -3943,26 +3943,7 @@ class StorageStrings_ar extends StorageStrings {
   String store_sync_d(String n) => "قبل $n ي";
   String get store_backup_intro =>
       "تُنسخ يومياتك احتياطيًا كنسخة واحدة مشفّرة من طرف إلى طرف في سحابتك الخاصة. لا يمكن لبلسم قراءتها أبدًا.";
-  String get store_backup_never => "لم تُنسخ احتياطيًا بعد";
-  String get store_backup_never_sub => "على هذا الهاتف فقط";
   String get store_active_local => "على هذا الهاتف فقط";
-  String store_backed_when(String when) => "نُسخت احتياطيًا $when";
-  String get store_stale =>
-      "آخر نسخة احتياطية مرّ عليها أكثر من أسبوع. انسخ احتياطيًا الآن.";
-  String get store_backing_up => "جارٍ النسخ الاحتياطي…";
-  String store_progress(String done, String total) =>
-      "جارٍ نسخ $done من $total ملف";
-  String get store_offline => "لا يوجد اتصال. سيتم النسخ عند الاتصال.";
-  String get store_error => "لم تكتمل آخر نسخة احتياطية. ستُعاد المحاولة.";
-  String store_quota_full(String target) =>
-      "مساحة $target ممتلئة. أفرغ بعض المساحة ثم أعد النسخ الاحتياطي.";
-  String get store_owned_elsewhere =>
-      "هذه النسخة الاحتياطية مستخدمة من هاتف آخر.";
-  String get store_back_up_separately => "نسخ هذا الهاتف احتياطيًا بشكل منفصل";
-  String get store_needs_password => "أضف كلمة مرور لبدء النسخ الاحتياطي.";
-  String store_low_space(String size) =>
-      "أفرغ $size على هذا الهاتف لإجراء النسخ الاحتياطي.";
-  String get store_paused => "النسخ الاحتياطي متوقف مؤقتًا.";
   String get store_connecting_sub => "سيبدأ النسخ الاحتياطي تلقائيًا.";
   String get store_restore => "استعادة";
   String store_kept(String target) => "نسختك الاحتياطية في $target محفوظة";
@@ -4121,36 +4102,8 @@ class StorageStrings_ar extends StorageStrings {
         return store_sync_d;
       case 'store_backup_intro':
         return store_backup_intro;
-      case 'store_backup_never':
-        return store_backup_never;
-      case 'store_backup_never_sub':
-        return store_backup_never_sub;
       case 'store_active_local':
         return store_active_local;
-      case 'store_backed_when':
-        return store_backed_when;
-      case 'store_stale':
-        return store_stale;
-      case 'store_backing_up':
-        return store_backing_up;
-      case 'store_progress':
-        return store_progress;
-      case 'store_offline':
-        return store_offline;
-      case 'store_error':
-        return store_error;
-      case 'store_quota_full':
-        return store_quota_full;
-      case 'store_owned_elsewhere':
-        return store_owned_elsewhere;
-      case 'store_back_up_separately':
-        return store_back_up_separately;
-      case 'store_needs_password':
-        return store_needs_password;
-      case 'store_low_space':
-        return store_low_space;
-      case 'store_paused':
-        return store_paused;
       case 'store_connecting_sub':
         return store_connecting_sub;
       case 'store_restore':

@@ -110,6 +110,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get stopTitle => "Stop backing up?";
   String stopBody(String target) =>
       "New changes will no longer be backed up to $target. Your data stays on this phone.";
+  String stopDeleteBody(String target) =>
+      "Delete the copy in $target too? Your data stays on this phone.";
   String get stopConfirm => "Stop backing up";
   String get keep => "Keep";
   String get cancel => "Cancel";
@@ -310,6 +312,8 @@ class Messages implements i69n.I69nMessageBundle {
         return stopTitle;
       case 'stopBody':
         return stopBody;
+      case 'stopDeleteBody':
+        return stopDeleteBody;
       case 'stopConfirm':
         return stopConfirm;
       case 'keep':

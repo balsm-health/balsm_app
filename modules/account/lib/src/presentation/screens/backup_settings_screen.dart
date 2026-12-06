@@ -117,7 +117,7 @@ class BackupSettingsScreen extends ConsumerWidget {
             BalsmListRow(
               leading: const Icon(Icons.info_outline),
               label: m.backupStatus,
-              sublabel: _statusText(m, status, progress, targetName),
+              sublabel: backupStatusText(m, status, targetName: targetName, progress: progress),
               showChevron: false,
             ),
             if (status.state == SyncState.ownedElsewhere)
@@ -189,30 +189,7 @@ class BackupSettingsScreen extends ConsumerWidget {
     ];
   }
 
-  String _statusText(Messages m, SyncStatus s, BackupProgress? progress, String targetName) {
-    final line = backupStatusLine(m, s, targetName: targetName, progress: progress);
-    if (line != null) return line;
-    final at = s.lastSyncedAt;
-    if (at == null) return m.statusNever;
-    final when = _ago(m, at);
-    return s.stale ? m.statusStale(when) : m.statusSynced(when);
-  }
-
-  String _ago(Messages m, DateTime at) {
-    final d = DateTime.now().difference(at);
-    return d.inMinutes < 1
-        ? m.agoNow
-        : d.inMinutes < 60
-            ? m.agoMinutes('${d.inMinutes}')
-            : d.inHours < 24
-                ? m.agoHours('${d.inHours}')
-                : m.agoDays('${d.inDays}');
-  }
-
-  String _targetName(Messages m, BackupTarget t) => switch (t) {
-        BackupTarget.icloud => m.targetIcloud,
-        BackupTarget.drive => m.targetDrive,
-      };
+  String _targetName(Messages m, BackupTarget t) => backupTargetName(m, t);
 }
 
 class _Note extends StatelessWidget {

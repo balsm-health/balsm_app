@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'storage_target.dart';
 
@@ -134,6 +135,11 @@ abstract final class AppFlags {
     cloudBackup,
   ];
 }
+
+/// Whether cloud backup is allowed here and now: the flag is on and the
+/// platform has a file system (not web). The one source for the backup UI,
+/// target availability and the backup settings the service reads.
+bool cloudBackupAllowed(FeatureFlags flags) => !kIsWeb && flags.isOn(AppFlags.cloudBackup);
 
 extension DataCategorySync on DataCategory {
   /// Whether the app can sync this type at all. Only the care team has an

@@ -1,5 +1,4 @@
 import 'package:core/core.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/i18n.dart';
@@ -11,26 +10,35 @@ import '../i18n/i18n.dart';
 /// password), only Cancel; without it, Skip carries on with the key kept in
 /// the platform keychain alone.
 ///
+/// [m] is the caller's copy, so the sheet speaks the language of the screen
+/// that opened it (the process locale is not reliable here).
+///
 /// The password is at least [kMinBackupPasswordLength] characters and typed
 /// twice. It is never logged or stored; the caller hands it to
 /// `BackupService.setPassword`.
-Future<String?> showBackupPasswordSheet(BuildContext context, {required bool required}) => showAppSheet<String>(
+Future<String?> showBackupPasswordSheet(
+  BuildContext context, {
+  required bool required,
+  required Messages m,
+}) =>
+    showAppSheet<String>(
       context,
       name: 'backup/password',
       isDismissible: !required,
       enableDrag: !required,
-      builder: (_) => _BackupPasswordSheet(required: required),
+      builder: (_) => _BackupPasswordSheet(required: required, m: m),
     );
 
-class _BackupPasswordSheet extends ConsumerStatefulWidget {
-  const _BackupPasswordSheet({required this.required});
+class _BackupPasswordSheet extends StatefulWidget {
+  const _BackupPasswordSheet({required this.required, required this.m});
   final bool required;
+  final Messages m;
 
   @override
-  ConsumerState<_BackupPasswordSheet> createState() => _BackupPasswordSheetState();
+  State<_BackupPasswordSheet> createState() => _BackupPasswordSheetState();
 }
 
-class _BackupPasswordSheetState extends ConsumerState<_BackupPasswordSheet> {
+class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   // Not setState: validation state lives in a notifier (CODING_STANDARDS §7).
@@ -59,7 +67,7 @@ class _BackupPasswordSheetState extends ConsumerState<_BackupPasswordSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final m = ref.watch(accountStringsProvider);
+    final m = widget.m;
     return Material(
       color: AppColors.white,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),

@@ -21,7 +21,7 @@ import '../prefs.dart';
 /// deleted either.
 Future<BackupSettings> loadBackupSettings({required FeatureFlags flags, required PatientAppPrefs prefs}) async =>
     BackupSettings(
-      enabled: !kIsWeb && flags.isOn(AppFlags.cloudBackup) && await prefs.backupEnabled(),
+      enabled: cloudBackupAllowed(flags) && await prefs.backupEnabled(),
       target: await prefs.backupTarget(),
       cellular: await prefs.backupCellular(),
     );

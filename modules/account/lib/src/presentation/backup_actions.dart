@@ -26,21 +26,34 @@ enum _Replace { restore, replace }
 ///
 /// [m] is the copy for the dialogs, so the caller picks the language.
 class BackupActions {
-  BackupActions(this.context, this.ref, this.m, {void Function(BuildContext)? onRestore})
-      : _openRestore = onRestore ?? openBackupRestore;
+  /// Everything a flow needs from Riverpod is resolved here, once: the
+  /// flows outlive the widget that started them (a sheet dismissed mid-run),
+  /// and a disposed `ref` must not cost a password or a setting.
+  ///
+  /// [onBusy] is called when a flow is past its questions and starts work
+  /// (true when it moves an existing backup), so a view can show progress.
+  BackupActions(
+    this.context,
+    WidgetRef ref,
+    this.m, {
+    void Function(BuildContext)? onRestore,
+    this.onBusy,
+  })  : _openRestore = onRestore ?? openBackupRestore,
+        _service = ref.read(backupServiceProvider),
+        _prefs = ref.read(backupPrefsProvider),
+        _analytics = ref.read(analyticsLoggerProvider),
+        _status = ref.read(syncStatusProvider.notifier);
 
   final BuildContext context;
-  final WidgetRef ref;
   final Messages m;
   final void Function(BuildContext) _openRestore;
+  final void Function({required bool migrating})? onBusy;
+  final BackupService _service;
+  final BackupPrefs _prefs;
+  final AnalyticsLogger _analytics;
+  final SyncStatusNotifier _status;
 
-  BackupService get _service => ref.read(backupServiceProvider);
-  BackupPrefs get _prefs => ref.read(backupPrefsProvider);
-
-  String targetName(BackupTarget t) => switch (t) {
-        BackupTarget.icloud => m.targetIcloud,
-        BackupTarget.drive => m.targetDrive,
-      };
+  String targetName(BackupTarget t) => backupTargetName(m, t);
 
   void _say(String text) {
     if (!context.mounted) return;
@@ -66,13 +79,14 @@ class BackupActions {
       }
     }
     final required = service.passwordRequiredFor(target);
-    final password = await showBackupPasswordSheet(context, required: required);
+    final password = await showBackupPasswordSheet(context, required: required, m: m);
     if (required && password == null) return false;
     if (!context.mounted) return false;
     final prefs = _prefs;
+    onBusy?.call(migrating: false);
     await prefs.setTarget(target);
     await prefs.setEnabled(true);
-    ref.read(analyticsLoggerProvider).logEvent('backup_enabled', props: {'target': target.name}, key: true);
+    _analytics.logEvent('backup_enabled', props: {'target': target.name}, key: true);
     // The first run can take minutes: it goes on in the background and the
     // status and progress providers report it.
     unawaited(_firstRun(service, password: password, resume: wasPaused));
@@ -104,12 +118,16 @@ class BackupActions {
     final deleteOld = await _askDeleteOld(from);
     if (deleteOld == null || !context.mounted) return;
     final service = _service;
+    // The backup key is shared by every target (the same backup carries on
+    // in [to]), so a password set now, while the old target is current, wraps
+    // the key the new copy is written with too.
     if (service.passwordRequiredFor(to) && !prefs.passwordSet) {
-      final password = await showBackupPasswordSheet(context, required: true);
+      final password = await showBackupPasswordSheet(context, required: true, m: m);
       if (password == null || !context.mounted) return;
       await service.setPassword(password);
       await prefs.setPasswordSet(true);
     }
+    onBusy?.call(migrating: true);
     try {
       final result = await service.switchTarget(to, deleteOld: deleteOld);
       if (!result.switched) return _say(m.switchFailed);
@@ -132,7 +150,14 @@ class BackupActions {
       destructive: true,
     );
     if (stop != true || !context.mounted) return;
-    final deleteToo = await _askDeleteOld(target);
+    final deleteToo = await _confirm(
+      title: m.deleteBackupTitle(targetName(target)),
+      body: m.stopDeleteBody(targetName(target)),
+      confirm: m.deleteBackupConfirm,
+      cancel: m.keep,
+      destructive: true,
+      cancelReturns: false,
+    );
     await prefs.setEnabled(false);
     if (deleteToo == true) await _deleteBackup(target);
   }
@@ -174,7 +199,11 @@ class BackupActions {
       }
       return;
     }
-    final password = await showBackupPasswordSheet(context, required: _service.passwordRequiredFor(prefs.target));
+    final password = await showBackupPasswordSheet(
+      context,
+      required: _service.passwordRequiredFor(prefs.target),
+      m: m,
+    );
     if (password == null || !context.mounted) return;
     try {
       await _service.setPassword(password);
@@ -195,7 +224,7 @@ class BackupActions {
     } on Object {
       return _say(m.backupFailed);
     }
-    final status = ref.read(syncStatusProvider);
+    final status = _status.current;
     final done = status.state == SyncState.synced && (status.lastSyncedAt?.isAfter(started) ?? false);
     _say(
       done ? m.backupComplete : backupStatusLine(m, status, targetName: targetName(_prefs.target)) ?? m.backupNotRun,
@@ -203,7 +232,7 @@ class BackupActions {
   }
 
   Future<_Replace?> _askReplace() async {
-    final at = ref.read(syncStatusProvider).lastSyncedAt;
+    final at = _status.current.lastSyncedAt;
     final date = at == null ? '' : MaterialLocalizations.of(context).formatMediumDate(at.toLocal());
     return showDialog<_Replace>(
       context: context,
@@ -255,6 +284,31 @@ class BackupActions {
           ],
         ),
       );
+}
+
+/// "iCloud" / "Google Drive".
+String backupTargetName(Messages m, BackupTarget t) => switch (t) {
+      BackupTarget.icloud => m.targetIcloud,
+      BackupTarget.drive => m.targetDrive,
+    };
+
+/// Where the backup stands, as one localized line for the screens: the run in
+/// flight, the state that needs the user, else when it last ran (never, a
+/// time ago, or a warning once it is over a week old).
+String backupStatusText(Messages m, SyncStatus s, {required String targetName, BackupProgress? progress}) {
+  final line = backupStatusLine(m, s, targetName: targetName, progress: progress);
+  if (line != null) return line;
+  final at = s.lastSyncedAt;
+  if (at == null) return m.statusNever;
+  final d = DateTime.now().difference(at);
+  final when = d.inMinutes < 1
+      ? m.agoNow
+      : d.inMinutes < 60
+          ? m.agoMinutes('${d.inMinutes}')
+          : d.inHours < 24
+              ? m.agoHours('${d.inHours}')
+              : m.agoDays('${d.inDays}');
+  return s.stale ? m.statusStale(when) : m.statusSynced(when);
 }
 
 /// The one-line, localized account of where the backup stands, or null when

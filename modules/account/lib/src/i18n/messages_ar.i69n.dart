@@ -113,6 +113,8 @@ class Messages_ar extends Messages {
   String get stopTitle => "إيقاف النسخ الاحتياطي؟";
   String stopBody(String target) =>
       "لن تُنسخ التغييرات الجديدة احتياطيًا إلى $target. تبقى بياناتك على هذا الهاتف.";
+  String stopDeleteBody(String target) =>
+      "هل تريد حذف النسخة في $target أيضًا؟ تبقى بياناتك على هذا الهاتف.";
   String get stopConfirm => "إيقاف النسخ الاحتياطي";
   String get keep => "إبقاء";
   String get cancel => "إلغاء";
@@ -313,6 +315,8 @@ class Messages_ar extends Messages {
         return stopTitle;
       case 'stopBody':
         return stopBody;
+      case 'stopDeleteBody':
+        return stopDeleteBody;
       case 'stopConfirm':
         return stopConfirm;
       case 'keep':

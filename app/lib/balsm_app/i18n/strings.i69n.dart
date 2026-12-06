@@ -3730,24 +3730,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String store_sync_d(String n) => "${n}d ago";
   String get store_backup_intro =>
       "Your journal is backed up as one end-to-end encrypted copy in your own cloud. Balsm can never read it.";
-  String get store_backup_never => "Never backed up";
-  String get store_backup_never_sub => "Only on this phone";
   String get store_active_local => "Only on this phone";
-  String store_backed_when(String when) => "Backed up $when";
-  String get store_stale => "Last backup was over a week ago. Back up now.";
-  String get store_backing_up => "Backing up…";
-  String store_progress(String done, String total) =>
-      "Backing up $done of $total files";
-  String get store_offline => "Offline. Will back up when you're connected.";
-  String get store_error => "The last backup didn't finish. It will try again.";
-  String store_quota_full(String target) =>
-      "Your $target storage is full. Free up space, then back up again.";
-  String get store_owned_elsewhere => "This backup is in use by another phone.";
-  String get store_back_up_separately => "Back up this phone separately";
-  String get store_needs_password => "Add a password to start backing up.";
-  String store_low_space(String size) =>
-      "Free up $size on this phone to back up.";
-  String get store_paused => "Backup paused.";
   String get store_connecting_sub => "Backup will start automatically.";
   String get store_restore => "Restore";
   String store_kept(String target) => "Your backup in $target is kept";
@@ -3906,36 +3889,8 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_sync_d;
       case 'store_backup_intro':
         return store_backup_intro;
-      case 'store_backup_never':
-        return store_backup_never;
-      case 'store_backup_never_sub':
-        return store_backup_never_sub;
       case 'store_active_local':
         return store_active_local;
-      case 'store_backed_when':
-        return store_backed_when;
-      case 'store_stale':
-        return store_stale;
-      case 'store_backing_up':
-        return store_backing_up;
-      case 'store_progress':
-        return store_progress;
-      case 'store_offline':
-        return store_offline;
-      case 'store_error':
-        return store_error;
-      case 'store_quota_full':
-        return store_quota_full;
-      case 'store_owned_elsewhere':
-        return store_owned_elsewhere;
-      case 'store_back_up_separately':
-        return store_back_up_separately;
-      case 'store_needs_password':
-        return store_needs_password;
-      case 'store_low_space':
-        return store_low_space;
-      case 'store_paused':
-        return store_paused;
       case 'store_connecting_sub':
         return store_connecting_sub;
       case 'store_restore':

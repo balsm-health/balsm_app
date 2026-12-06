@@ -92,32 +92,39 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
   PatientAppState get s => widget.s;
   bool get ar => s.rtl;
 
-  BackupActions get _actions => BackupActions(
+  Messages get _m => accountMessagesOf(s.lang.value);
+
+  /// A backup flow, with the busy view shown only once it is past its
+  /// questions (replace warning, password), not while they are on screen.
+  BackupActions _actions(StorageTarget t) => BackupActions(
         context,
         ref,
-        accountMessagesOf(s.lang.value),
+        _m,
         onRestore: openBackupRestoreFlow,
+        onBusy: ({required migrating}) {
+          if (!mounted) return;
+          setState(() {
+            _busy = migrating ? _Busy.migrating : _Busy.connecting;
+            _busyTarget = t;
+          });
+        },
       );
 
   /// A card was tapped.
   Future<void> _select(StorageTarget t) async {
     final prefs = s.backup;
     if (t.isLocal) {
-      if (prefs.enabled) await _actions.turnOff();
+      if (prefs.enabled) await _actions(t).turnOff();
       return;
     }
     final target = t.toBackupTarget();
     if (target == null || (prefs.enabled && prefs.target == target)) return;
-    final migrating = prefs.enabled;
-    setState(() {
-      _busy = migrating ? _Busy.migrating : _Busy.connecting;
-      _busyTarget = t;
-    });
+    final actions = _actions(t);
     try {
-      if (migrating) {
-        await _actions.switchTarget(target);
+      if (prefs.enabled) {
+        await actions.switchTarget(target);
       } else {
-        await _actions.turnOn(target);
+        await actions.turnOn(target);
       }
     } finally {
       if (mounted) setState(() => _busy = _Busy.none);
@@ -216,7 +223,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
           Padding(
             padding: const EdgeInsetsDirectional.only(bottom: 10),
             child: PButton(
-              st.store_back_up_separately,
+              _m.backUpSeparately,
               variant: BtnVariant.secondary,
               accent: s.accent,
               ar: ar,
@@ -269,45 +276,15 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
       };
 
   /// The line under a card's name. The active cloud reports the backup's real
-  /// state; the status message (an error class) is never shown.
+  /// state (the account module's wording, in the app's language); the status
+  /// message (an error class) is never shown.
   String _subtitle(StorageTarget t, bool active, SyncStatus status, BackupProgress? progress) {
     final st = s.strings.storage;
     if (t == StorageTarget.balsmCloud) return st.store_available_soon;
     if (t.isLocal) return active ? st.store_active_local : st.store_local_always;
     if (!active) return t.isAvailable(s.flags) ? st.store_connect : st.store_available_soon;
-    return _statusLine(st, status, progress, t.label(st));
-  }
-
-  String _statusLine(StorageStrings st, SyncStatus status, BackupProgress? progress, String target) {
-    if (progress != null && progress.filesTotal > 0) {
-      return st.store_progress('${progress.filesDone}', '${progress.filesTotal}');
-    }
-    return switch (status.state) {
-      SyncState.syncing => st.store_backing_up,
-      SyncState.offline => st.store_offline,
-      SyncState.error => st.store_error,
-      SyncState.quotaFull => st.store_quota_full(target),
-      SyncState.ownedElsewhere => st.store_owned_elsewhere,
-      SyncState.needsPassword => st.store_needs_password,
-      SyncState.lowSpace => st.store_low_space(formatBackupBytes(int.tryParse(status.message ?? ''))),
-      SyncState.paused => st.store_paused,
-      SyncState.idle || SyncState.synced => switch (status.lastSyncedAt) {
-          null => st.store_backup_never,
-          final at when status.stale => '${st.store_stale} (${_ago(st, at)})',
-          final at => st.store_backed_when(_ago(st, at)),
-        },
-    };
-  }
-
-  String _ago(StorageStrings st, DateTime at) {
-    final d = DateTime.now().difference(at);
-    return d.inMinutes < 1
-        ? st.store_sync_now
-        : d.inMinutes < 60
-            ? st.store_sync_m('${d.inMinutes}')
-            : d.inHours < 24
-                ? st.store_sync_h('${d.inHours}')
-                : st.store_sync_d('${d.inDays}');
+    final target = backupTargetName(_m, s.backup.target);
+    return backupStatusText(_m, status, targetName: target, progress: progress);
   }
 
   /// "Connecting to Google Drive…" (turning on) or "Migrating" (moving).
@@ -340,7 +317,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
           const SizedBox(height: 6),
           Text(
             progress != null && progress.filesTotal > 0
-                ? st.store_progress('${progress.filesDone}', '${progress.filesTotal}')
+                ? _m.statusProgress('${progress.filesDone}', '${progress.filesTotal}')
                 : migrating
                     ? target.label(st)
                     : st.store_connecting_sub,

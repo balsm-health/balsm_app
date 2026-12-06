@@ -51,8 +51,8 @@ enum StorageTarget {
 extension StorageTargetAvailability on StorageTarget {
   bool isAvailable(FeatureFlags flags) => switch (this) {
         StorageTarget.local => true,
-        StorageTarget.icloud => flags.isOn(AppFlags.cloudBackup) && defaultTargetPlatform == TargetPlatform.iOS,
-        StorageTarget.gdrive => flags.isOn(AppFlags.cloudBackup),
+        StorageTarget.icloud => cloudBackupAllowed(flags) && defaultTargetPlatform == TargetPlatform.iOS,
+        StorageTarget.gdrive => cloudBackupAllowed(flags),
         StorageTarget.balsmCloud => false,
       };
 
