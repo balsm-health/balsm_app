@@ -692,8 +692,12 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     if (hasLocked) container.read(eventBusProvider).publish(UserSignedOut(userId: UserId.value(locked)));
   }
 
-  /// Creates the device-only account that keeps [account]'s data (a new
-  /// local id; the rows and files move to it).
+  /// Creates the device-only account that keeps [account]'s data. A
+  /// device-only account keeps its own id, so the data stays where it is and
+  /// a later restore of this backup recognises the account as the same one.
+  /// A server account the patient could not sign in to gets a new local id
+  /// (its server id is not a device-only account's to take), and its rows and
+  /// files move to it.
   Future<void> lock(
     ManifestAccount account, {
     required String email,
@@ -707,8 +711,11 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     _show(const _Loading());
     try {
       if (replaceLockedAccount && _deviceOnlyId == null) await _dropLockedAccount(_restoredAccounts ?? const []);
-      final id = _deviceOnlyId ??=
-          await container.read(offlineAccountServiceProvider).create(email: email, password: password);
+      final id = _deviceOnlyId ??= await container.read(offlineAccountServiceProvider).create(
+            email: email,
+            password: password,
+            id: account.type == 'device_only' ? account.id : null,
+          );
       await container.read(restoredDataProvider).keep(from: account.id, to: id);
       await _record.clear();
     } on Object {

@@ -242,9 +242,13 @@ void main() {
     bool replaceExisting = false,
     TargetPlatform platform = TargetPlatform.android,
     UserId? current,
+    OfflineAccountService? offlineService,
   }) async {
     useScreen(tester, platform);
-    final container = ProviderContainer(retry: noProviderRetry, overrides: overrides(current: current));
+    final container = ProviderContainer(
+      retry: noProviderRetry,
+      overrides: overrides(current: current, offlineService: offlineService),
+    );
     addTearDown(container.dispose);
     container.read(appDatabaseProvider);
     await tester.pumpWidget(
@@ -801,7 +805,7 @@ void main() {
       engine
         ..candidates = [_candidate('b1')]
         ..accounts = const [_server];
-      when(() => offline.create(email: any(named: 'email'), password: any(named: 'password')))
+      when(() => offline.create(email: any(named: 'email'), password: any(named: 'password'), id: any(named: 'id')))
           .thenAnswer((_) async => 'local-1');
 
       await openFlow(tester);
@@ -824,6 +828,8 @@ void main() {
       await tester.tap(find.text(r().go_on));
       await frames(tester);
 
+      // A server account kept on the phone gets a new local id (no `id`): its
+      // server id is not a device-only account's to take.
       verify(() => offline.create(email: 'layla@example.test', password: 'a-long-password')).called(1);
       expect(data.calls, ['keep srv-1->local-1']);
       expect(exit, isA<RestoreExitDeviceOnly>());
@@ -878,7 +884,7 @@ void main() {
         ..candidates = [_candidate('b1')]
         ..accounts = const [_deviceOnly];
       data.failNext = true;
-      when(() => offline.create(email: any(named: 'email'), password: any(named: 'password')))
+      when(() => offline.create(email: any(named: 'email'), password: any(named: 'password'), id: any(named: 'id')))
           .thenAnswer((_) async => 'local-3');
 
       await openFlow(tester);
@@ -894,7 +900,7 @@ void main() {
       expect(find.text(r().lock_failed), findsOneWidget);
       await submit();
 
-      verify(() => offline.create(email: any(named: 'email'), password: any(named: 'password'))).called(1);
+      verify(() => offline.create(email: any(named: 'email'), password: any(named: 'password'), id: 'dev-1')).called(1);
       expect(data.calls, ['keep dev-1->local-3']);
       expect(exit, isA<RestoreExitDeviceOnly>());
     });
@@ -903,7 +909,7 @@ void main() {
       engine
         ..candidates = [_candidate('b1')]
         ..accounts = const [_deviceOnly];
-      when(() => offline.create(email: any(named: 'email'), password: any(named: 'password')))
+      when(() => offline.create(email: any(named: 'email'), password: any(named: 'password'), id: any(named: 'id')))
           .thenAnswer((_) async => 'local-2');
 
       await openFlow(tester);
@@ -916,6 +922,38 @@ void main() {
 
       expect(data.calls, ['keep dev-1->local-2']);
       expect(exit, isA<RestoreExitDeviceOnly>());
+    });
+
+    testWidgets("the device-only account a restore set up is the backup's: restoring that backup again asks nothing",
+        (tester) async {
+      final offlineService = OfflineAccountService(storage: keychain, hasher: _PlainHasher(), eventBus: EventBus());
+      engine
+        ..candidates = [_candidate('b1')]
+        ..accounts = const [_deviceOnly];
+
+      await openFlow(tester, offlineService: offlineService);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(1), 'a-long-password');
+      await tester.enterText(fields.at(2), 'a-long-password');
+      await tester.tap(find.text(r().go_on));
+      await frames(tester);
+      expect(exit, isA<RestoreExitDeviceOnly>());
+      final id = keychain.data[OfflineAccountService.kUserId];
+      expect(id, _deviceOnly.id);
+
+      // Later, signed in to that account, the same backup is restored again.
+      exit = null;
+      data.calls.clear();
+      await tester.pumpWidget(const SizedBox());
+      await openFlow(tester, replaceExisting: true, current: UserId.value(id!), offlineService: offlineService);
+      await tester.tap(find.text(r().replace_confirm));
+      await frames(tester);
+
+      expect(find.text(r().other_title), findsNothing);
+      expect(data.calls, isEmpty);
+      await finishDone(tester);
+      expect(exit, isA<RestoreExitDone>());
+      expect(state.backup.restoredAccountPending, isFalse);
     });
 
     testWidgets('an account still waiting after a restart is asked about again, without restoring', (tester) async {

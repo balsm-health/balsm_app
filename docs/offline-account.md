@@ -149,6 +149,10 @@ credential keys (`email`, `pw_hash`, `lockout`) and switches the mode to
 `online`, keeping `balsm.user_id` and `balsm.offline.pw_plain` until the
 go-online flow consumes it.
 
+`create()` generates the account id, unless it is given one (`id:`): the
+restore flow passes the backup's id when it sets up a restored device-only
+account, so the account stays the one its data and backups name.
+
 `create()` refuses (`StateError`) while a device-only account already exists
 (mode `deviceOnly` with a `balsm.user_id`) — a second create would overwrite
 the first account's password hash and id and orphan its data. The UI never

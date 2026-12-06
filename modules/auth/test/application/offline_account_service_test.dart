@@ -52,6 +52,23 @@ void main() {
     expect(await svc.mode(), AccountMode.deviceOnly);
   });
 
+  test("create keeps a given id: a restored device-only account stays the backup's account", () async {
+    final events = <UserSignedIn>[];
+    bus.on<UserSignedIn>().listen(events.add);
+
+    final id = await svc.create(email: 'a@b.co', password: 'correct-horse', id: 'restored-id');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(id, 'restored-id');
+    expect(storage.m['balsm.user_id'], 'restored-id');
+    expect(events.single.userId.value, 'restored-id');
+  });
+
+  test('create refuses an empty given id', () async {
+    await expectLater(svc.create(email: 'a@b.co', password: 'correct-horse', id: ''), throwsArgumentError);
+    expect(storage.m, isEmpty);
+  });
+
   test('create rejects passwords under 8', () async {
     await expectLater(svc.create(email: 'a@b.co', password: '1234567'), throwsArgumentError);
     expect(storage.m, isEmpty);

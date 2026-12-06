@@ -212,7 +212,9 @@ backup/<backupId>/
   drift migrations bring the schema up → download files, decrypt,
   re-encrypt into the vault with new per-user vault keys → progress UI,
   resumable if interrupted.
-- **Accounts after restore:** device-only accounts come back as device-only.
+- **Accounts after restore:** device-only accounts come back as device-only,
+  under their own account id (the patient sets a new password), so restoring
+  the same backup onto that account later is recognised as the same account.
   Server accounts come back with their data and require the user to sign in
   to that same Balsm account before entering (the app prompts with the
   account's email / provider from the manifest).
