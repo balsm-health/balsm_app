@@ -130,6 +130,9 @@ class Messages_ar extends Messages {
   String erasedOld(String target) =>
       "حُذفت النسخة القديمة في $target لأن حسابًا أزلته كان لا يزال يجب محوه منها.";
   String get switchFailed => "لم تُنقل النسخة الاحتياطية. تبقى حيث كانت.";
+  String get connectDrive => "ربط Google Drive";
+  String get driveNotConnected => "لم يُربط Google Drive. لم يتغيّر شيء.";
+  String get restoreFromDrive => "الاستعادة من Google Drive";
   String get restoreTitle => "الاستعادة من نسخة احتياطية";
   String get finishRestore => "إكمال الاستعادة";
   String get finishRestoreSub => "لم تكتمل استعادة على هذا الهاتف";
@@ -344,6 +347,12 @@ class Messages_ar extends Messages {
         return erasedOld;
       case 'switchFailed':
         return switchFailed;
+      case 'connectDrive':
+        return connectDrive;
+      case 'driveNotConnected':
+        return driveNotConnected;
+      case 'restoreFromDrive':
+        return restoreFromDrive;
       case 'restoreTitle':
         return restoreTitle;
       case 'finishRestore':

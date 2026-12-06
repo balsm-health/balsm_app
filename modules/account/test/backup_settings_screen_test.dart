@@ -81,6 +81,7 @@ void main() {
       (i) => defaultTargetPlatform == TargetPlatform.android || i.positionalArguments.first == BackupTarget.drive,
     );
     when(() => service.isPaused()).thenAnswer((_) async => false);
+    when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
   });
@@ -310,7 +311,68 @@ void main() {
       expect(prefs.enabled, isTrue);
       expect(prefs.passwordSet, isTrue);
       verify(() => service.setPassword('long enough one')).called(1);
+      verify(() => service.connect(BackupTarget.drive)).called(1);
     });
+
+    testWidgets('on with Google Drive: a cancelled Google prompt saves nothing and asks nothing more', (tester) async {
+      when(() => service.connect(BackupTarget.drive)).thenAnswer((_) async => false);
+      final prefs = _Prefs(enabled: false);
+      await pump(tester, prefs);
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TextFormField), findsNothing);
+      expect(prefs.enabled, isFalse);
+      expect(find.text(accountStrings.current.driveNotConnected), findsOneWidget);
+      verifyNever(() => service.setPassword(any()));
+    });
+  });
+
+  group('Google Drive not connected', () {
+    testWidgets('a run Drive refused offers Connect Google Drive, which connects and backs up', (tester) async {
+      when(() => service.connect(BackupTarget.drive)).thenAnswer((_) async => true);
+      final container = await pump(tester, _Prefs());
+      expect(find.text(accountStrings.current.connectDrive), findsNothing);
+      container.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(accountStrings.current.connectDrive));
+      await tester.pumpAndSettle();
+
+      verify(() => service.connect(BackupTarget.drive)).called(1);
+      verify(() => service.flush(manual: true)).called(1);
+    });
+
+    testWidgets('a cancelled prompt says so and does not back up', (tester) async {
+      when(() => service.connect(BackupTarget.drive)).thenAnswer((_) async => false);
+      final container = await pump(tester, _Prefs());
+      container.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(accountStrings.current.connectDrive));
+      await tester.pumpAndSettle();
+
+      expect(find.text(accountStrings.current.driveNotConnected), findsOneWidget);
+      verifyNever(() => service.flush(manual: any(named: 'manual')));
+    });
+
+    testWidgets('not offered for iCloud', (tester) async {
+      final container = await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS);
+      container.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
+      await tester.pumpAndSettle();
+      expect(find.text(accountStrings.current.connectDrive), findsNothing);
+    });
+  });
+
+  testWidgets('flag off on Android with no kept backup: Restore from Google Drive is still offered', (tester) async {
+    await pump(tester, _Prefs(featureOn: false, enabled: false));
+    expect(find.text(accountStrings.current.restoreFromDrive), findsOneWidget);
+  });
+
+  testWidgets('flag off on iPhone with no kept backup offers no restore row', (tester) async {
+    await pump(tester, _Prefs(featureOn: false, enabled: false, target: BackupTarget.icloud),
+        platform: TargetPlatform.iOS);
+    expect(find.text(accountStrings.current.restoreFromDrive), findsNothing);
   });
 
   testWidgets('quota full renders the storage-full message, not raw status text', (tester) async {

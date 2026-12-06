@@ -993,6 +993,52 @@ void main() {
     svc.dispose();
     again.dispose();
   });
+
+  group('connect (Google Drive authorization)', () {
+    BackupService withConnector(Future<bool> Function() connectDrive) => BackupService(
+          bus: bus,
+          engineFor: (t) => engines[t]!,
+          status: status,
+          analytics: analytics,
+          settings: () async => settings,
+          onWifi: () async => wifi,
+          local: local,
+          localOwners: () async => owners,
+          connectDrive: connectDrive,
+        );
+
+    test('Drive asks once through the connector; iCloud needs nothing', () async {
+      var asked = 0;
+      final svc = withConnector(() async {
+        asked++;
+        return true;
+      });
+      expect(await svc.connect(BackupTarget.icloud), isTrue);
+      expect(asked, 0);
+      expect(await svc.connect(BackupTarget.drive), isTrue);
+      expect(asked, 1);
+      svc.dispose();
+    });
+
+    test('a cancelled or failing prompt is false, never thrown', () async {
+      expect(await withConnector(() async => false).connect(BackupTarget.drive), isFalse);
+      expect(
+        await withConnector(() async => throw PlatformException(code: 'canceled')).connect(BackupTarget.drive),
+        isFalse,
+      );
+    });
+
+    test('a run Drive refuses (no permission) asks to connect Google Drive', () async {
+      drive().results.add(const BackupUnavailableException('No Google Drive session'));
+      final svc = build();
+      await svc.flush(manual: true);
+      expect(status.current.state, SyncState.error);
+      expect(BackupService.needsDriveConnect(status.current, BackupTarget.drive), isTrue);
+      expect(BackupService.needsDriveConnect(status.current, BackupTarget.icloud), isFalse);
+      expect(BackupService.needsDriveConnect(const SyncStatus(state: SyncState.offline), BackupTarget.drive), isFalse);
+      svc.dispose();
+    });
+  });
 }
 
 class _BrokenStorage extends FakeSecureStorage {

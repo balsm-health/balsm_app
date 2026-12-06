@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show FileSystemException;
+import 'dart:io' show FileSystemException, SocketException;
 
 import 'package:account/account.dart' show BackupSettingsScreen, accountStrings, kBackupRestoreRoute;
 import 'package:app/balsm_app/app_state.dart';
@@ -928,6 +928,22 @@ void main() {
       engine.candidates = [_candidate('b1')];
       await pumpWelcome(tester);
       expect(find.text(r().entry_restore), findsOneWidget);
+    });
+
+    testWidgets('flag off on Android without Drive permission: Restore from Google Drive is offered', (tester) async {
+      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
+      engine.discoverError = const BackupUnavailableException('No Google Drive session');
+      await pumpWelcome(tester);
+      expect(find.text(r().from_drive), findsOneWidget);
+      expect(find.text(r().entry_restore), findsNothing);
+    });
+
+    testWidgets('flag off: an offline cloud offers nothing', (tester) async {
+      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
+      engine.discoverError = const SocketException('down');
+      await pumpWelcome(tester);
+      expect(find.text(r().from_drive), findsNothing);
+      expect(find.text(r().entry_restore), findsNothing);
     });
 
     testWidgets('a restored account still to set up: Finish restore', (tester) async {

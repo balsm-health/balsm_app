@@ -66,7 +66,10 @@ class BackupSettingsScreen extends ConsumerWidget {
   }
 
   /// Flag off: nothing can be turned on, but a backup kept in the cloud can
-  /// still be restored.
+  /// still be restored. On Android a backup in Google Drive cannot be seen
+  /// without asking the user to sign in, so "Restore from Google Drive" is
+  /// always offered (the flow asks for the account): turning the flag off
+  /// never strands a backup.
   List<Widget> _unavailable(BuildContext context, Messages m, BackupPrefs prefs) => [
         _Note(m.backupUnavailable),
         if (prefs.hasKeptBackup)
@@ -76,6 +79,16 @@ class BackupSettingsScreen extends ConsumerWidget {
                 leading: const Icon(Icons.cloud_download_outlined),
                 label: m.backupKept(_targetName(m, prefs.target)),
                 trailing: Text(m.backupRestore),
+                onTap: () => openBackupRestore(context),
+              ),
+            ],
+          )
+        else if (defaultTargetPlatform == TargetPlatform.android)
+          BalsmListCard(
+            children: [
+              BalsmListRow(
+                leading: const Icon(Icons.cloud_download_outlined),
+                label: m.restoreFromDrive,
                 onTap: () => openBackupRestore(context),
               ),
             ],
@@ -155,6 +168,12 @@ class BackupSettingsScreen extends ConsumerWidget {
               sublabel: backupStatusText(m, status, targetName: targetName, progress: progress),
               showChevron: false,
             ),
+            if (BackupService.needsDriveConnect(status, prefs.target))
+              BalsmListRow(
+                leading: const Icon(Icons.link),
+                label: m.connectDrive,
+                onTap: actions.connectDrive,
+              ),
             if (status.state == SyncState.ownedElsewhere)
               BalsmListRow(
                 leading: const Icon(Icons.phone_android),

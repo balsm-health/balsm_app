@@ -21,7 +21,16 @@ import '../prefs.dart';
 /// The restore entry a screen shows: none, "Restore from backup", or
 /// "Finish restore" for a restore cut short (its database is in place but
 /// files are missing, or its account was never set up).
-enum RestoreOffer { none, restore, finish }
+enum RestoreOffer {
+  none,
+  restore,
+
+  /// "Restore from Google Drive": the backup flag is off and Drive cannot be
+  /// searched without asking the user to sign in, so the entry is offered
+  /// (the flow asks for the account) rather than hidden.
+  restoreDrive,
+  finish,
+}
 
 /// How long the welcome screen waits for the cloud to answer before it hides
 /// the restore entry.
@@ -31,7 +40,9 @@ const _discoverTimeout = Duration(seconds: 8);
 /// restore cut short, is "Finish restore". Otherwise, with the backup flag on
 /// it is always offered; with it off, only when a backup is found in the
 /// platform's default cloud (without asking the user to sign in to
-/// anything). Never throws.
+/// anything) — or, when that cloud is Google Drive and Balsm has no Drive
+/// permission yet, as "Restore from Google Drive" (turning the flag off must
+/// never strand a backup). Never throws.
 Future<RestoreOffer> restoreOfferFor(WidgetRef ref, {required AppBackupPrefs prefs}) async {
   try {
     if (prefs.restoredAccountPending) return RestoreOffer.finish;
@@ -41,6 +52,8 @@ Future<RestoreOffer> restoreOfferFor(WidgetRef ref, {required AppBackupPrefs pre
     if (featureOn) return RestoreOffer.restore;
     final found = await engine.discover().timeout(_discoverTimeout);
     return found.isEmpty ? RestoreOffer.none : RestoreOffer.restore;
+  } on BackupUnavailableException {
+    return PatientAppPrefs.defaultBackupTarget() == BackupTarget.drive ? RestoreOffer.restoreDrive : RestoreOffer.none;
   } on Object {
     return RestoreOffer.none;
   }

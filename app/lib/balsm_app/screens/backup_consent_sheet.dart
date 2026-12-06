@@ -25,7 +25,9 @@ void resetBackupConsentForTest() => _offeredThisLaunch = false;
 /// flag is off, backup is already on, consent was recorded, or the patient
 /// said "Not now" before; a dismissed prompt counts as "Not now".
 ///
-/// Accept records consent and turns backup on to the platform's default
+/// Accept first lets Google Drive ask for its permission (Android; a
+/// cancelled prompt saves nothing and the prompt is offered again next
+/// launch), then records consent and turns backup on to the platform's default
 /// cloud, then asks for the backup password: required on Android (the key
 /// has no synced keychain there), optional on iPhone + iCloud. Without a
 /// password the first backup starts at once; with one, setting it starts it.
@@ -46,6 +48,11 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   // Resolved now: the password sheet can outlive this widget's ref.
   final service = ref.read(backupServiceProvider);
   final analytics = ref.read(analyticsLoggerProvider);
+  // Google Drive asks for its permission before anything is saved: a
+  // cancelled prompt leaves backup off and the prompt is offered again next
+  // launch (consent is not recorded).
+  if (!await service.connect(target)) return;
+  if (!context.mounted) return;
   await prefs.setTarget(target);
   await prefs.setEnabled(true);
   analytics.logEvent('backup_enabled', props: {'target': target.name}, key: true);

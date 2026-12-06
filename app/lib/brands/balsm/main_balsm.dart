@@ -420,6 +420,13 @@ Future<void> bootstrap({
               await drive.close();
             }
           },
+          // The one interactive Google prompt (account picker + the
+          // drive.appdata permission); every run then uses it silently.
+          connectDrive: () async {
+            final client = await driveAppDataClient(interactive: true);
+            client?.close();
+            return client != null;
+          },
           onlineStream: connectivityOnlineStream(),
           onProgress: progress,
         );

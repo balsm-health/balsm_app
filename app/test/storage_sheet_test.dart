@@ -60,6 +60,7 @@ void main() {
       (i) => defaultTargetPlatform == TargetPlatform.android || i.positionalArguments.first == BackupTarget.drive,
     );
     when(() => service.isPaused()).thenAnswer((_) async => false);
+    when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
     when(() => service.resume()).thenAnswer((_) async {});
@@ -536,6 +537,18 @@ void main() {
       await tester.tap(find.text(m.backUpSeparately));
       await frames(tester);
       verify(() => service.backUpSeparately()).called(1);
+    });
+
+    testWidgets('Google Drive refusing the run offers to connect it, then backs up', (tester) async {
+      final (s, c) = await onDrive(tester);
+      expect(find.text(m.connectDrive), findsNothing);
+      c.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
+      await frames(tester);
+
+      await tester.tap(find.text(m.connectDrive));
+      await frames(tester);
+      verify(() => service.connect(BackupTarget.drive)).called(1);
+      verify(() => service.flush(manual: true)).called(1);
     });
   });
 

@@ -127,6 +127,9 @@ class Messages implements i69n.I69nMessageBundle {
   String erasedOld(String target) =>
       "The old backup in $target was deleted, because an account you removed still had to be erased from it.";
   String get switchFailed => "The backup wasn't moved. It stays where it was.";
+  String get connectDrive => "Connect Google Drive";
+  String get driveNotConnected => "Google Drive wasn't connected. Nothing was changed.";
+  String get restoreFromDrive => "Restore from Google Drive";
   String get restoreTitle => "Restore from backup";
   String get finishRestore => "Finish restore";
   String get finishRestoreSub => "A restore on this phone didn't finish";
@@ -341,6 +344,12 @@ class Messages implements i69n.I69nMessageBundle {
         return erasedOld;
       case 'switchFailed':
         return switchFailed;
+      case 'connectDrive':
+        return connectDrive;
+      case 'driveNotConnected':
+        return driveNotConnected;
+      case 'restoreFromDrive':
+        return restoreFromDrive;
       case 'restoreTitle':
         return restoreTitle;
       case 'finishRestore':

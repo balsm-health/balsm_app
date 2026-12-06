@@ -60,6 +60,7 @@ void main() {
       (i) => defaultTargetPlatform == TargetPlatform.android || i.positionalArguments.first == BackupTarget.drive,
     );
     when(() => service.setPassword(any())).thenAnswer((_) async {});
+    when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
     await accountStrings.loadFor(const Locale('en'));
   });
@@ -136,6 +137,23 @@ void main() {
 
     verify(() => service.setPassword('a-long-password')).called(1);
     expect(s.backup.passwordSet, isTrue);
+  });
+
+  testWidgets('accept on Android asks Google Drive first; a cancelled prompt saves nothing', (tester) async {
+    when(() => service.connect(BackupTarget.drive)).thenAnswer((_) async => false);
+    final s = await launch(tester);
+
+    await tester.tap(find.text(r(s).consent_accept));
+    await frames(tester);
+
+    verify(() => service.connect(BackupTarget.drive)).called(1);
+    expect(s.backup.enabled, isFalse);
+    expect(await prefs.backupEnabled(), isFalse);
+    expect(await prefs.backupConsentAt(), isNull);
+    expect(await prefs.backupConsentDeclined(), isFalse);
+    expect(find.text(accountMessagesOf('en').passwordRequiredBody), findsNothing);
+    expect(analytics.events, isEmpty);
+    verifyNever(() => service.flush(manual: any(named: 'manual')));
   });
 
   testWidgets('accept on iPhone: the password is optional, and skipping starts the backup', (tester) async {

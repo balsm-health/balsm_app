@@ -267,7 +267,11 @@ class _RestoreEntryState extends ConsumerState<_RestoreEntry> {
           return Padding(
             padding: const EdgeInsetsDirectional.only(bottom: 10),
             child: PButton(
-              o == RestoreOffer.finish ? s.strings.restore.entry_finish : s.strings.restore.entry_restore,
+              switch (o) {
+                RestoreOffer.finish => s.strings.restore.entry_finish,
+                RestoreOffer.restoreDrive => s.strings.restore.from_drive,
+                RestoreOffer.restore || RestoreOffer.none => s.strings.restore.entry_restore,
+              },
               icon: LucideIcons.cloudDownload,
               variant: BtnVariant.secondary,
               large: true,

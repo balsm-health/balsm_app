@@ -81,9 +81,11 @@ class BackupService {
     required Future<Set<String>> Function() localOwners,
     Future<bool> Function()? hasCloudCopy,
     Future<CloudQuota?> Function()? driveQuota,
+    Future<bool> Function()? connectDrive,
     Stream<bool>? onlineStream,
     void Function(BackupProgress? progress)? onProgress,
-  })  : _engineFor = engineFor,
+  })  : _connectDrive = connectDrive,
+        _engineFor = engineFor,
         _status = status,
         _analytics = analytics,
         _settings = settings,
@@ -139,6 +141,11 @@ class BackupService {
   /// backup is off (the user kept it when turning backup off).
   final Future<bool> Function() _hasCloudCopy;
   final Future<CloudQuota?> Function()? _driveQuota;
+
+  /// Asks the user to let Balsm use Google Drive (the `drive.appdata` scope,
+  /// with the account picker); true once granted. Null where no prompt can
+  /// be shown (the background task), which never needs it.
+  final Future<bool> Function()? _connectDrive;
   final void Function(BackupProgress?)? _onProgress;
 
   StreamSubscription<void>? _flushSub;
@@ -159,6 +166,26 @@ class BackupService {
   /// (iPhone + iCloud).
   bool passwordRequiredFor(BackupTarget t) =>
       defaultTargetPlatform == TargetPlatform.android || t == BackupTarget.drive;
+
+  /// Makes sure Balsm may write to [target] before it is saved as the
+  /// target: Google Drive asks the user once (account picker, then the
+  /// app-data permission); runs only ever use the permission silently.
+  /// False when the user cancelled or it could not be granted; iCloud needs
+  /// nothing. Never throws.
+  Future<bool> connect(BackupTarget target) async {
+    final connectDrive = _connectDrive;
+    if (target != BackupTarget.drive || connectDrive == null) return true;
+    try {
+      return await connectDrive();
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Whether [s] means Google Drive no longer lets Balsm in (the app-data
+  /// permission was never granted or was revoked): [connect] fixes it.
+  static bool needsDriveConnect(SyncStatus s, BackupTarget target) =>
+      target == BackupTarget.drive && s.state == SyncState.error && s.message == 'unavailable';
 
   /// Backs up now if allowed. [manual] runs ignore the Wi-Fi rule; nothing
   /// runs while disabled or paused.

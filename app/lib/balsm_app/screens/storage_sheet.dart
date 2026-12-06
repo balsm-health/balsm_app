@@ -231,6 +231,18 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
               onTap: () => unawaited(ref.read(backupServiceProvider).backUpSeparately()),
             ),
           ),
+        if (prefs.active && BackupService.needsDriveConnect(status, prefs.target))
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: 10),
+            child: PButton(
+              _m.connectDrive,
+              variant: BtnVariant.secondary,
+              accent: s.accent,
+              ar: ar,
+              block: true,
+              onTap: () => unawaited(_actions(StorageTarget.gdrive).connectDrive()),
+            ),
+          ),
         if (!flagsOn && prefs.hasKeptBackup) _KeptRow(s: s, onRestore: () => openBackupRestoreFlow(context)),
         if (careSwitch) ...[
           const SizedBox(height: 4),

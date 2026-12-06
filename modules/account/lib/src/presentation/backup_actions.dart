@@ -63,9 +63,10 @@ class BackupActions {
   }
 
   /// Turns backup on with [target]. A paused backup is only replaced after
-  /// the user was offered the restore. The password comes first and Cancel
-  /// leaves backup as it was. Returns whether backup is now on; the first run
-  /// continues in the background.
+  /// the user was offered the restore. Google Drive then asks for its
+  /// permission, and the password comes next; cancelling either leaves
+  /// backup as it was (nothing saved). Returns whether backup is now on; the
+  /// first run continues in the background.
   Future<bool> turnOn(BackupTarget target) async {
     final service = _service;
     final wasPaused = await service.isPaused();
@@ -78,6 +79,7 @@ class BackupActions {
         return false;
       }
     }
+    if (!await _connect(target) || !context.mounted) return false;
     final required = service.passwordRequiredFor(target);
     final password = await showBackupPasswordSheet(context, required: required, m: m);
     if (required && password == null) return false;
@@ -117,6 +119,7 @@ class BackupActions {
     if (from == to) return;
     final deleteOld = await _askDeleteOld(from);
     if (deleteOld == null || !context.mounted) return;
+    if (!await _connect(to) || !context.mounted) return;
     final service = _service;
     // The backup key is shared by every target (the same backup carries on
     // in [to]), so a password set now, while the old target is current, wraps
@@ -136,6 +139,24 @@ class BackupActions {
     } on Object {
       _say(m.switchFailed);
     }
+  }
+
+  /// Asks Google Drive's permission again (it was never granted, or was
+  /// revoked), then backs up.
+  Future<void> connectDrive() async {
+    if (!await _connect(BackupTarget.drive)) return;
+    try {
+      await _service.flush(manual: true);
+    } on Object {
+      _say(m.backupFailed);
+    }
+  }
+
+  /// [BackupService.connect], telling the user when it did not happen.
+  Future<bool> _connect(BackupTarget target) async {
+    final ok = await _service.connect(target);
+    if (!ok) _say(m.driveNotConnected);
+    return ok;
   }
 
   /// Confirms, then stops backing up, offering to delete the cloud copy too.
