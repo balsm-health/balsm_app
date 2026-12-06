@@ -5,9 +5,10 @@ import 'package:drift/drift.dart' show GeneratedDatabase, Variable;
 /// Binds `deletion`'s [BackupErasurePort] to the app's [BackupService].
 ///
 /// The deleted account's rows and files stay on the phone while the deletion
-/// can still be cancelled, so nothing is removed locally here: the purge run
-/// leaves the account out of the new backup (`BackupEngine.run(purgeAccounts:)`
-/// excludes its rows and files) and keeps no older copy.
+/// can still be cancelled, so nothing is removed locally here: the service
+/// leaves the account out of every backup (`BackupEngine.run(purgeAccounts:)`
+/// excludes its rows and files, keeping no older copy) until the deletion is
+/// cancelled.
 class AppBackupErasurePort implements BackupErasurePort {
   AppBackupErasurePort({required BackupService Function() service, required GeneratedDatabase Function() db})
       : _service = service,
@@ -38,5 +39,5 @@ class AppBackupErasurePort implements BackupErasurePort {
       _service().onAccountDeleted(userId, lastAccount: lastAccount);
 
   @override
-  Future<void> onDeletionCancelled() => _service().onDeletionCancelled();
+  Future<void> onDeletionCancelled(String userId) => _service().onDeletionCancelled(userId);
 }

@@ -24,15 +24,6 @@ class Messages_ar extends Messages {
   String get trust_on_device => "على الجهاز";
   String get trust_private => "خاص";
   String get trust_offline => "يعمل دون اتصال";
-  String get backup_save_title => "احفظ رمز الاسترداد";
-  String get backup_save_body =>
-      "هذا هو المفتاح الوحيد الذي يستعيد بياناتك الصحية على جهاز جديد. اكتبه واحتفظ به في مكان آمن، فلا يمكننا استعادته أبدًا.";
-  String get backup_saved => "حفظته";
-  String get restore_title => "استعادة بياناتك؟";
-  String get restore_body => "وجدنا نسخة احتياطية في حسابك السحابي. أدخل رمز الاسترداد لاستعادة ملفك وأدويتك وسجلك.";
-  String get restore_code_label => "رمز الاسترداد";
-  String get restore_error => "الرمز غير صحيح أو لا توجد نسخة احتياطية. حاول مجددًا.";
-  String get restore_action => "استعادة";
   String get calendar_months => "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر";
   String get calendar_weekdays => "أحد|إثن|ثلا|أرب|خمي|جمع|سبت";
   Object operator [](String key) {
@@ -71,22 +62,6 @@ class Messages_ar extends Messages {
         return trust_private;
       case 'trust_offline':
         return trust_offline;
-      case 'backup_save_title':
-        return backup_save_title;
-      case 'backup_save_body':
-        return backup_save_body;
-      case 'backup_saved':
-        return backup_saved;
-      case 'restore_title':
-        return restore_title;
-      case 'restore_body':
-        return restore_body;
-      case 'restore_code_label':
-        return restore_code_label;
-      case 'restore_error':
-        return restore_error;
-      case 'restore_action':
-        return restore_action;
       case 'calendar_months':
         return calendar_months;
       case 'calendar_weekdays':

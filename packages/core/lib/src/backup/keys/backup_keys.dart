@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
-import '../backup_key_derivation.dart';
 import '../backup_exceptions.dart';
+import '../backup_key_derivation.dart';
 
 /// Minimum length of the user-chosen backup password.
 const kMinBackupPasswordLength = 8;

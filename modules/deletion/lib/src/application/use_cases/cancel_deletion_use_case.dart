@@ -12,11 +12,14 @@ import '../ports/backup_erasure_port.dart';
 /// event is dispatched. Cancellation is only valid while the account is still
 /// within the grace window (server-enforced; FSM-guarded client-side too).
 class CancelDeletionUseCase {
-  CancelDeletionUseCase(this._api, this._bus, this._backup);
+  CancelDeletionUseCase(this._api, this._bus, this._backup, this._userId);
 
   final DeletionApi _api;
   final EventBus _bus;
   final BackupErasurePort _backup;
+
+  /// The signed-in account.
+  final String? Function() _userId;
 
   Future<AppResult<DeletionState>> call() async {
     try {
@@ -25,7 +28,9 @@ class CancelDeletionUseCase {
 
       _bus.publish(const DeletionCancelled());
       // The backup was purged when the deletion was requested.
-      await settleBackupErasure(_backup.onDeletionCancelled);
+      if (_userId() case final id? when id.isNotEmpty) {
+        await settleBackupErasure(() => _backup.onDeletionCancelled(id));
+      }
 
       return AppResult.success(state);
     } on ApiException catch (e) {
@@ -64,5 +69,6 @@ final cancelDeletionUseCaseProvider = Provider<CancelDeletionUseCase>((ref) {
     ref.watch(deletionApiProvider),
     ref.watch(eventBusProvider),
     ref.watch(backupErasurePortProvider),
+    () => ref.read(currentUserIdProvider)?.value,
   );
 });

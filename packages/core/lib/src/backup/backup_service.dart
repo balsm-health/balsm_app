@@ -98,8 +98,12 @@ class BackupService {
   static const lastSuccessStorageKey = 'balsm.backup.last';
   static const _kPaused = 'balsm.backup.paused';
 
-  /// JSON `{"all": bool, "accounts": [id, ...]}`: account erasure still owed
-  /// to the backup (see [onAccountDeleted]).
+  /// JSON `{"all": bool, "done": bool, "accounts": [id, ...]}`: the accounts
+  /// whose deletion is pending (see [onAccountDeleted]). They stay out of
+  /// every backup until the deletion is cancelled ([onDeletionCancelled]);
+  /// the record is not cleared when a run succeeds. `all`: the last account
+  /// is among them, so nothing is backed up; `done`: the cloud copy of that
+  /// case is already deleted.
   static const _kPendingPurge = 'balsm.backup.pending_purge';
 
   /// JSON `{"state": name, "message": ...}`: the last outcome that needs the
@@ -170,8 +174,8 @@ class BackupService {
     if (!s.enabled) return;
     final purge = await _pendingPurge();
     if (purge.unreadable) return _purgeRecordUnreadable(s.target);
-    // Erasure of the last account is owed: delete, never write a new copy.
-    if (purge.all) return _deleteWholeBackup(s.target);
+    // The last account's deletion is pending: never write a new copy.
+    if (purge.all) return _eraseWholeBackup(s.target, purge);
     if (await isPaused()) {
       _status.set(SyncState.paused);
       return;
@@ -184,9 +188,9 @@ class BackupService {
     await _run(s.target, purge: purge.accounts);
   }
 
-  /// One engine run against [target]; returns whether it completed. The owed
-  /// [purge] is cleared on success only when [clearPurge].
-  Future<bool> _run(BackupTarget target, {Set<String> purge = const {}, bool clearPurge = true}) async {
+  /// One engine run against [target]; returns whether it completed. [purge]
+  /// are the pending-deletion accounts, left out of the copy.
+  Future<bool> _run(BackupTarget target, {Set<String> purge = const {}}) async {
     final before = _status.current;
     _status.set(SyncState.syncing);
     _onProgress?.call(const BackupProgress(0, 0));
@@ -197,7 +201,6 @@ class BackupService {
         case BackupCompleted(:final at, :final totalBytes, :final filesUploaded):
           await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
           await _local.deleteToken(_kDirty);
-          if (purge.isNotEmpty && clearPurge) await _clearPurged(purge);
           await _setStatus(SyncState.synced, lastSyncedAt: at);
           _analytics.logEvent(
             'backup_completed',
@@ -319,7 +322,7 @@ class BackupService {
     if (!(await _settings()).enabled) return _status.set(SyncState.idle, lastSyncedAt: ts);
     final dirty = await _local.readToken(_kDirty) == '1';
     final terminal = await _terminal();
-    final state = await isPaused()
+    final state = await isPaused() || (await _pendingPurge()).all
         ? SyncState.paused
         : terminal?.state ??
             (dirty
@@ -331,31 +334,42 @@ class BackupService {
     if (dirty) unawaited(_retryIfDirty());
   }
 
-  /// GDPR erasure of [userId]'s data from the backup. The last account on
-  /// the phone deletes the whole backup; otherwise a purge run writes a
-  /// generation without that account and keeps no older one. Owed erasure is
-  /// remembered and retried by later runs until it succeeds.
+  /// GDPR erasure of [userId]'s data from the backup, called when the server
+  /// has accepted (or confirmed) the deletion; repeating it is harmless.
+  /// The last account on the phone deletes the whole backup and nothing is
+  /// written again; otherwise a run writes a generation without that account
+  /// and keeps no older one. The account then stays out of every later run
+  /// until [onDeletionCancelled]. Remembered even while backup is off, so
+  /// turning it on later never uploads the account.
   Future<void> onAccountDeleted(String userId, {required bool lastAccount}) async {
-    final s = await _settings();
-    if (!s.enabled) return;
     final owed = await _pendingPurge();
     // An unreadable record is kept as is (see _purgeRecordUnreadable).
     if (!owed.unreadable) {
-      await _savePendingPurge(all: owed.all || lastAccount, accounts: {...owed.accounts, userId});
+      if (owed.accounts.contains(userId) && (owed.all || !lastAccount)) return;
+      final all = owed.all || lastAccount;
+      await _savePendingPurge(all: all, done: all && owed.done, accounts: {...owed.accounts, userId});
     }
+    if (!(await _settings()).enabled) return;
     await _local.writeToken(_kDirty, '1');
     await flush(manual: true);
   }
 
-  Future<void> _deleteWholeBackup(BackupTarget target) async {
-    try {
-      await _engineFor(target).deleteAll();
-      await _local.deleteToken(_kPendingPurge);
-      await _forgetLastSuccess();
-      await _setStatus(SyncState.idle);
-    } on Object catch (e) {
-      await _failed(target, e);
+  /// Deletes the cloud copy once the last account's deletion is pending, then
+  /// only reports [SyncState.paused] on later runs.
+  Future<void> _eraseWholeBackup(
+    BackupTarget target,
+    ({bool unreadable, bool all, bool done, Set<String> accounts}) purge,
+  ) async {
+    if (!purge.done) {
+      try {
+        await _engineFor(target).deleteAll();
+        await _savePendingPurge(all: true, done: true, accounts: purge.accounts);
+        await _forgetLastSuccess();
+      } on Object catch (e) {
+        return _failed(target, e);
+      }
     }
+    await _setStatus(SyncState.paused);
   }
 
   /// Wraps the backup key with [password] (null removes it), then backs up so
@@ -366,12 +380,16 @@ class BackupService {
     if (password != null) await flush(manual: true);
   }
 
-  /// Deletes the whole backup from the current target. Any owed erasure is
-  /// then moot, so its record goes too.
+  /// Deletes the whole backup from the current target. Accounts whose
+  /// deletion is pending stay out of later backups; an unreadable record is
+  /// dropped, as nothing remains to protect.
   Future<void> deleteBackup() async {
     final target = (await _settings()).target;
     await _serial(() => _engineFor(target).deleteAll());
-    await _local.deleteToken(_kPendingPurge);
+    final owed = await _pendingPurge();
+    await (owed.unreadable
+        ? _local.deleteToken(_kPendingPurge)
+        : _savePendingPurge(all: owed.all, done: owed.all, accounts: owed.accounts));
     await _forgetLastSuccess();
     await _setStatus(SyncState.idle);
   }
@@ -394,11 +412,12 @@ class BackupService {
   /// - deleted accounts are purged from the new copy;
   /// - the old copy still holds them, so it is deleted even when [deleteOld]
   ///   is false ([TargetSwitch.oldDeletedForErasure], for the UI to say so);
-  /// - the erasure record is cleared only after that delete succeeded; if it
-  ///   fails the switch does not happen and the erasure stays owed for the
-  ///   old target, whose next run purges it;
-  /// - while the last account's erasure is owed nothing is written anywhere
-  ///   (the backup is deleted instead).
+  /// - if that delete fails the switch does not happen and the old target's
+  ///   next run purges the accounts;
+  /// - pending-deletion accounts stay out of every later run (the record is
+  ///   kept);
+  /// - while the last account's deletion is pending nothing is written
+  ///   anywhere (the backup is deleted instead).
   Future<TargetSwitch> switchTarget(BackupTarget to, {required bool deleteOld}) async {
     final s = await _settings();
     if (!s.enabled) return const TargetSwitch();
@@ -411,10 +430,10 @@ class BackupService {
     await _serial(() async {
       final purge = await _pendingPurge();
       if (purge.unreadable) return _purgeRecordUnreadable(from);
-      if (purge.all) return _deleteWholeBackup(from);
+      if (purge.all) return _eraseWholeBackup(from, purge);
       final erasureOwed = purge.accounts.isNotEmpty;
       final removeOld = from != to && (deleteOld || erasureOwed);
-      if (!await _run(to, purge: purge.accounts, clearPurge: false)) return;
+      if (!await _run(to, purge: purge.accounts)) return;
       if (removeOld) {
         try {
           await _engineFor(from).deleteStoredBackup();
@@ -422,7 +441,6 @@ class BackupService {
           return _failed(from, e);
         }
       }
-      if (erasureOwed) await _clearPurged(purge.accounts);
       result = TargetSwitch(switched: true, oldDeleted: removeOld, oldDeletedForErasure: removeOld && !deleteOld);
     });
     return result;
@@ -443,39 +461,46 @@ class BackupService {
     await flush(manual: true);
   }
 
-  /// The backup was purged when deletion was requested; the data is still on
-  /// the phone, so back it up again now.
-  Future<void> onDeletionCancelled() => flush(manual: true);
+  /// [userId]'s deletion was cancelled: it is no longer kept out of the
+  /// backup, which was purged when the deletion was requested. The data is
+  /// still on the phone, so back it up again now.
+  Future<void> onDeletionCancelled(String userId) async {
+    final owed = await _pendingPurge();
+    if (!owed.unreadable) {
+      final left = owed.accounts.difference({userId});
+      if (left.isEmpty) {
+        await _local.deleteToken(_kPendingPurge);
+      } else {
+        final all = owed.all;
+        await _savePendingPurge(all: all, done: all && owed.done, accounts: left);
+      }
+    }
+    await flush(manual: true);
+  }
 
   Future<void> _forgetLastSuccess() async {
     await _local.deleteToken(lastSuccessStorageKey);
     await _local.deleteToken(_kDirty);
   }
 
-  Future<({bool unreadable, bool all, Set<String> accounts})> _pendingPurge() async {
+  Future<({bool unreadable, bool all, bool done, Set<String> accounts})> _pendingPurge() async {
     final raw = await _local.readToken(_kPendingPurge);
-    if (raw == null) return (unreadable: false, all: false, accounts: <String>{});
+    if (raw == null) return (unreadable: false, all: false, done: false, accounts: <String>{});
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
       return (
         unreadable: false,
         all: json['all'] == true,
+        done: json['done'] == true,
         accounts: ((json['accounts'] as List<dynamic>?) ?? const []).whereType<String>().toSet(),
       );
     } on Object {
-      return (unreadable: true, all: false, accounts: <String>{});
+      return (unreadable: true, all: false, done: false, accounts: <String>{});
     }
   }
 
-  Future<void> _savePendingPurge({required bool all, required Set<String> accounts}) =>
-      _local.writeToken(_kPendingPurge, jsonEncode({'all': all, 'accounts': accounts.toList()}));
-
-  Future<void> _clearPurged(Set<String> done) async {
-    final owed = await _pendingPurge();
-    final left = owed.accounts.difference(done);
-    if (!owed.all && left.isEmpty) return _local.deleteToken(_kPendingPurge);
-    return _savePendingPurge(all: owed.all, accounts: left);
-  }
+  Future<void> _savePendingPurge({required bool all, required bool done, required Set<String> accounts}) =>
+      _local.writeToken(_kPendingPurge, jsonEncode({'all': all, 'done': done, 'accounts': accounts.toList()}));
 
   /// Runs [op] after every previously queued engine operation has settled.
   Future<T> _serial<T>(Future<T> Function() op) {

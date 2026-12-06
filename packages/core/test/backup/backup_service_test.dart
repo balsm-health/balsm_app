@@ -383,7 +383,7 @@ void main() {
   test('onDeletionCancelled runs a manual backup', () async {
     wifi = false;
     final svc = build();
-    await svc.onDeletionCancelled();
+    await svc.onDeletionCancelled('u1');
     expect(drive().runs, hasLength(1));
     svc.dispose();
   });
@@ -508,7 +508,7 @@ void main() {
       expect((r.switched, r.oldDeleted, r.oldDeletedForErasure), (true, true, true));
       expect(drive().runs.single.purge, {'u1'});
       expect(engines[BackupTarget.icloud]!.storedDeletes, 1);
-      expect(await local.readToken('balsm.backup.pending_purge'), isNull);
+      expect(await local.readToken('balsm.backup.pending_purge'), contains('u1'));
       svc.dispose();
     });
 
@@ -586,9 +586,51 @@ void main() {
       final svc = build();
       await svc.onAccountDeleted('u1', lastAccount: false);
       expect(drive().runs.single.purge, {'u1'});
-      // Done: later runs purge nothing.
+      // Pending until cancelled: later runs keep the account out too.
       await svc.flush(manual: true);
+      expect(drive().runs.last.purge, {'u1'});
+      expect(await local.readToken('balsm.backup.pending_purge'), contains('u1'));
+      svc.dispose();
+    });
+
+    test('the last account pending: one cloud delete, then no engine run at all', () async {
+      final svc = build();
+      await svc.onAccountDeleted('u1', lastAccount: true);
+      await svc.flush(manual: true);
+      await svc.flush();
+      expect(drive().deleteAlls, 1);
+      expect(drive().runs, isEmpty);
+      expect(status.state.state, SyncState.paused);
+      svc.dispose();
+    });
+
+    test('repeating the trigger is harmless', () async {
+      final svc = build();
+      await svc.onAccountDeleted('u1', lastAccount: false);
+      await svc.onAccountDeleted('u1', lastAccount: false);
+      expect(drive().runs, hasLength(1));
+      svc.dispose();
+    });
+
+    test('cancelled: the account is no longer excluded and the full backup includes it', () async {
+      final svc = build();
+      await svc.onAccountDeleted('u1', lastAccount: false);
+      await svc.onAccountDeleted('u2', lastAccount: false);
+      await svc.onDeletionCancelled('u1');
+      expect(drive().runs.last.purge, {'u2'});
+      await svc.onDeletionCancelled('u2');
       expect(drive().runs.last.purge, isEmpty);
+      expect(await local.readToken('balsm.backup.pending_purge'), isNull);
+      svc.dispose();
+    });
+
+    test('cancelled after the last account was erased: backs up again', () async {
+      final svc = build();
+      await svc.onAccountDeleted('u1', lastAccount: true);
+      await svc.onDeletionCancelled('u1');
+      expect(drive().runs, hasLength(1));
+      expect(drive().runs.single.purge, isEmpty);
+      expect(await local.readToken('balsm.backup.pending_purge'), isNull);
       svc.dispose();
     });
 

@@ -14,8 +14,9 @@ abstract interface class BackupErasurePort {
   /// survives a failure and is retried later by the owner.
   Future<void> eraseAccount(String userId, {required bool lastAccount});
 
-  /// The deletion was cancelled: the data is still here, so back it up again.
-  Future<void> onDeletionCancelled();
+  /// [userId]'s deletion was cancelled: the account is backed up again, and
+  /// the data, still here, is backed up now.
+  Future<void> onDeletionCancelled(String userId);
 }
 
 class _NoBackupErasurePort implements BackupErasurePort {
@@ -28,15 +29,15 @@ class _NoBackupErasurePort implements BackupErasurePort {
   Future<void> eraseAccount(String userId, {required bool lastAccount}) async {}
 
   @override
-  Future<void> onDeletionCancelled() async {}
+  Future<void> onDeletionCancelled(String userId) async {}
 }
 
 /// Overridden by the app shell; the default does nothing (no backup here).
 final backupErasurePortProvider = Provider<BackupErasurePort>((ref) => const _NoBackupErasurePort());
 
 /// Runs [erase] after the server already answered: a backup problem must never
-/// turn an accepted deletion into a failure (the owner keeps owed erasure and
-/// retries it).
+/// turn an accepted deletion into a failure (the owner keeps pending
+/// deletions and retries them).
 Future<void> settleBackupErasure(Future<void> Function() erase) async {
   try {
     await erase();

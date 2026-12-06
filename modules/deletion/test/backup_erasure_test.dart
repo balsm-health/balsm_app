@@ -108,19 +108,46 @@ void main() {
     });
   });
 
+  group('status refresh', () {
+    test('a newly scheduled deletion (link confirmed elsewhere) triggers erasure once', () async {
+      api.statusResponse = DeletionStatusResponse(state: 'scheduled', graceUntil: DateTime.utc(2030));
+
+      final result = await container().read(loadDeletionStatusUseCaseProvider).call();
+
+      expect(result, isA<AppSuccess<DeletionStatus>>());
+      expect(backup.erased, [(userId: 'u1', lastAccount: true)]);
+    });
+
+    test('nothing pending or still awaiting the email erases nothing', () async {
+      await container().read(loadDeletionStatusUseCaseProvider).call();
+      api.statusResponse = const DeletionStatusResponse(state: 'awaiting_email_confirmation');
+      await container().read(loadDeletionStatusUseCaseProvider).call();
+
+      expect(backup.erased, isEmpty);
+    });
+
+    test('a failed status read erases nothing', () async {
+      api.statusError = httpError(500);
+
+      await container().read(loadDeletionStatusUseCaseProvider).call();
+
+      expect(backup.erased, isEmpty);
+    });
+  });
+
   group('cancel deletion', () {
     test('tells the backup once after the server confirms', () async {
       final result = await container().read(cancelDeletionUseCaseProvider).call();
 
       expect(result, isA<AppSuccess<DeletionState>>());
-      expect(backup.cancelled, 1);
+      expect(backup.cancelled, ['u1']);
     });
 
     test('never tells the backup when the cancel fails', () async {
       final result = await container(deletionApi: _CancelFails()).read(cancelDeletionUseCaseProvider).call();
 
       expect(result, isA<AppFailureResult<DeletionState>>());
-      expect(backup.cancelled, 0);
+      expect(backup.cancelled, isEmpty);
     });
 
     test('a backup failure does not fail the cancel', () async {

@@ -10,7 +10,7 @@ class FakeBackupErasure implements BackupErasurePort {
   bool failing;
 
   final erased = <({String userId, bool lastAccount})>[];
-  int cancelled = 0;
+  final cancelled = <String>[];
 
   @override
   Future<bool> isLastAccount(String userId) async => lastAccount;
@@ -22,8 +22,8 @@ class FakeBackupErasure implements BackupErasurePort {
   }
 
   @override
-  Future<void> onDeletionCancelled() async {
+  Future<void> onDeletionCancelled(String userId) async {
     if (failing) throw StateError('backup unreachable');
-    cancelled++;
+    cancelled.add(userId);
   }
 }
