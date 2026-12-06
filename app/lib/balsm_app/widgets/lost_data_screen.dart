@@ -23,6 +23,7 @@ Future<void> recoverLostData({required String lang}) {
       supportedLocales: const [Locale('en'), Locale('ar', 'EG')],
       locale: Locale(lang),
       theme: balsmTheme(),
+      highContrastTheme: balsmTheme(highContrast: true),
       home: LostDataScreen(
         lang: lang,
         onStartFresh: () async {
@@ -102,7 +103,11 @@ class _LostDataScreenState extends State<LostDataScreen> {
                       Text(
                         body,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: FontSizes.bodyLg, height: 1.5, color: AppColors.ink600),
+                        style: TextStyle(
+                          fontSize: FontSizes.bodyLg,
+                          height: 1.5,
+                          color: ContrastPalette.of(context).textTertiary,
+                        ),
                       ),
                       const SizedBox(height: 28),
                       if (!_confirming)

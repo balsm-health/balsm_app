@@ -112,7 +112,8 @@ class LIcon extends StatelessWidget {
   final Color? color;
   final double stroke; // visual hint only
   @override
-  Widget build(BuildContext context) => Icon(icon, size: size, color: color ?? AppColors.textSecondary);
+  Widget build(BuildContext context) =>
+      Icon(icon, size: size, color: color ?? ContrastPalette.of(context).textSecondary);
 }
 
 // ── Window class (app.css `@container app (…)`) ──────────────
@@ -242,9 +243,13 @@ class _RoundBtnState extends State<RoundBtn> {
             decoration: BoxDecoration(
               color: _down ? AppColors.ink100 : rest,
               shape: BoxShape.circle,
-              border: widget.ghost || !widget.outlined ? null : Border.all(color: AppColors.border),
+              border: widget.ghost || !widget.outlined ? null : ContrastPalette.of(context).boxBorder,
             ),
-            child: Icon(widget.icon, size: widget.iconSize, color: widget.fg ?? AppColors.ink700),
+            child: Icon(
+              widget.icon,
+              size: widget.iconSize,
+              color: ContrastPalette.of(context).ink(widget.fg ?? AppColors.ink700),
+            ),
           ),
         ),
       ),
@@ -357,13 +362,18 @@ class PCard extends StatelessWidget {
   final bool? selected;
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final card = Container(
       margin: margin,
       padding: padding,
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: border ?? AppColors.border, width: border == null ? 1 : 1.5),
+        border: switch (border) {
+          // A caller's ring marks selection: the focus width under Increase Contrast.
+          final ring? => Border.all(color: palette.ink(ring), width: palette.outline(1.5, focused: true)),
+          null => palette.boxBorder,
+        },
         boxShadow: flat ? null : AppShadows.sm,
       ),
       child: child,
@@ -470,6 +480,8 @@ class Pill extends StatelessWidget {
     // The DS defines no dot for `--brand`; it reads as a solid tag, not a
     // state. An icon replaces the dot rather than joining it.
     final showDot = dot && icon == null && kind != PillKind.brand;
+    final palette = ContrastPalette.of(context);
+    final fg = palette.ink(c.fg);
     return Container(
       padding: padding ??
           (small
@@ -478,7 +490,10 @@ class Pill extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.bg,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: switch (c.border) { final border? => Border.all(color: border), _ => null },
+        border: switch (c.border) {
+          final border? => Border.all(color: palette.ink(border), width: palette.borderWidth),
+          _ => null,
+        },
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -488,7 +503,7 @@ class Pill extends StatelessWidget {
             SizedBox(width: small ? 4 : 6),
           ],
           if (icon != null) ...[
-            Icon(icon, size: small ? 11 : 12, color: c.fg),
+            Icon(icon, size: small ? 11 : 12, color: fg),
             SizedBox(width: small ? 4 : 5),
           ],
           // See PButton: a status label that cannot shrink overflows its parent
@@ -500,7 +515,7 @@ class Pill extends StatelessWidget {
               style: Typo.bodyFace(ar).copyWith(
                 fontSize: small ? FontSizes.eyebrow : FontSizes.meta,
                 fontWeight: FontWeight.w600,
-                color: c.fg,
+                color: fg,
               ),
             ),
           ),
@@ -530,6 +545,7 @@ class BChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     // Selected is spoken, not only filled in (the tick is drawn, not read).
     return Pressable(
       onTap: onTap,
@@ -540,9 +556,12 @@ class BChip extends StatelessWidget {
         curve: Motion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? accent : AppColors.white,
+          color: active ? palette.ink(accent) : AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(color: active ? accent : AppColors.border, width: 1.5),
+          border: Border.all(
+            color: active ? palette.ink(accent) : palette.border,
+            width: palette.outline(1.5, focused: active),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -559,7 +578,7 @@ class BChip extends StatelessWidget {
                 style: Typo.bodyFace(ar).copyWith(
                   fontSize: FontSizes.bodySm,
                   fontWeight: FontWeight.w600,
-                  color: active ? AppColors.white : AppColors.textSecondary,
+                  color: active ? AppColors.white : palette.textSecondary,
                 ),
               ),
             ),
@@ -590,14 +609,17 @@ class RowHead extends StatelessWidget {
   final double fontSize;
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     // The title is a heading — unless the caller already wrapped the whole
     // row in `Semantics(header: true)`: two header flags do not merge, and the
     // pair read as an empty heading plus the real one.
     final wrapped = context.findAncestorWidgetOfExactType<Semantics>()?.properties.header ?? false;
     final titleText = Text(
       title,
-      style:
-          Typo.displayFace(ar).copyWith(fontWeight: FontWeight.w700, fontSize: fontSize, color: AppColors.textPrimary),
+      style: Typo.adapt(
+        context,
+        Typo.displayFace(ar).copyWith(fontWeight: FontWeight.w700, fontSize: fontSize, color: AppColors.textPrimary),
+      ),
     );
     return Padding(
       padding: margin ?? const EdgeInsetsDirectional.fromSTEB(20, 24, 20, 12),
@@ -609,7 +631,7 @@ class RowHead extends StatelessWidget {
         textBaseline: TextBaseline.alphabetic,
         children: [
           if (leadingIcon != null) ...[
-            Icon(leadingIcon, size: 18, color: AppColors.textTertiary),
+            Icon(leadingIcon, size: 18, color: palette.textTertiary),
             const SizedBox(width: 8),
           ],
           Expanded(
@@ -679,9 +701,12 @@ class RingProgress extends StatelessWidget {
             // `.b-progress-ring__center` is mono; the app's streak ring is not.)
             Text(
               label,
-              style: labelStyle ??
-                  Typo.displayFace(false)
-                      .copyWith(fontWeight: FontWeight.w800, fontSize: FontSizes.body, color: AppColors.textPrimary),
+              style: Typo.adapt(
+                context,
+                labelStyle ??
+                    Typo.displayFace(false)
+                        .copyWith(fontWeight: FontWeight.w800, fontSize: FontSizes.body, color: AppColors.textPrimary),
+              ),
             ),
         ],
       ),
@@ -769,7 +794,7 @@ class PSwitch extends StatelessWidget {
               height: 28,
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: on ? accent : AppColors.ink300,
+                color: ContrastPalette.of(context).ink(on ? accent : AppColors.ink300),
                 borderRadius: BorderRadius.circular(AppRadii.pill),
               ),
               alignment: on ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
@@ -792,7 +817,8 @@ class Chevron extends StatelessWidget {
   final double size;
   final Color? color;
   @override
-  Widget build(BuildContext context) => Icon(forwardChevron(context), size: size, color: color ?? AppColors.textHint);
+  Widget build(BuildContext context) =>
+      Icon(forwardChevron(context), size: size, color: color ?? ContrastPalette.of(context).textHint);
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -1181,8 +1207,11 @@ class LoadingOverlay extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: Typo.subhead(ar: ar)
-                .copyWith(color: scrim ? AppColors.white : AppColors.textPrimary, fontSize: FontSizes.subheadSm),
+            style: Typo.adapt(
+              context,
+              Typo.subhead(ar: ar)
+                  .copyWith(color: scrim ? AppColors.white : AppColors.textPrimary, fontSize: FontSizes.subheadSm),
+            ),
           ),
         ],
       ],
@@ -1326,10 +1355,15 @@ class BCheck extends StatelessWidget {
                       height: 18,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: checked ? accent.main : AppColors.white,
+                        color: checked ? ContrastPalette.of(context).accent(accent).main : AppColors.white,
                         shape: radio ? BoxShape.circle : BoxShape.rectangle,
                         borderRadius: radio ? null : BorderRadius.circular(AppRadii.checkbox),
-                        border: Border.all(color: checked ? accent.main : AppColors.ink300, width: 1.5),
+                        border: Border.all(
+                          color: checked
+                              ? ContrastPalette.of(context).accent(accent).main
+                              : ContrastPalette.of(context).borderStrong,
+                          width: ContrastPalette.of(context).outline(1.5),
+                        ),
                       ),
                       child: radio
                           ? AnimatedScale(

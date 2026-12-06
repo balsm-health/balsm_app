@@ -109,7 +109,7 @@ class _BalsmRoundButtonState extends State<BalsmRoundButton> with SingleTickerPr
               decoration: BoxDecoration(
                 color: isGhost ? Colors.transparent : (_pressed ? AppColors.ink100 : AppColors.ink50),
                 borderRadius: BorderRadius.circular(AppRadii.pill),
-                border: isGhost ? null : Border.all(color: AppColors.border),
+                border: isGhost ? null : ContrastPalette.of(context).boxBorder,
               ),
               child: widget.icon,
             ),

@@ -139,6 +139,7 @@ class BalsmCountryPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final selectedCountry = selected != null
         ? countries.firstWhere((c) => c.code == selected, orElse: () => (code: '', name: 'Select country'))
         : null;
@@ -154,7 +155,7 @@ class BalsmCountryPicker extends StatelessWidget {
           height: 56,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.ink200),
+            border: palette.boxBorder,
             borderRadius: BorderRadius.circular(AppRadii.control),
           ),
           child: Row(
@@ -163,12 +164,12 @@ class BalsmCountryPicker extends StatelessWidget {
                 child: Text(
                   selectedCountry?.name ?? 'Select country',
                   style: TextStyle(
-                    color: selected == null ? AppColors.ink400 : AppColors.ink900,
+                    color: selected == null ? palette.textHint : AppColors.ink900,
                     fontSize: FontSizes.bodyLg,
                   ),
                 ),
               ),
-              const Icon(Icons.keyboard_arrow_down, color: AppColors.ink600),
+              Icon(Icons.keyboard_arrow_down, color: palette.textTertiary),
             ],
           ),
         ),

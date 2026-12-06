@@ -511,6 +511,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
           ],
           locale: Locale(state.lang.value),
           theme: balsmTheme(),
+          highContrastTheme: balsmTheme(highContrast: true),
           // Clamp Dynamic Type so large system text never breaks layouts.
           builder: (context, child) {
             final mq = MediaQuery.of(context);

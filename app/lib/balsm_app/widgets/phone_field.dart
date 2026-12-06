@@ -134,6 +134,7 @@ class _PhoneFieldState extends State<PhoneField> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     // `.phone-field { align-items: stretch }`. Stretch needs a bounded height,
     // which a form column does not give it, so the row takes its height from
@@ -158,7 +159,10 @@ class _PhoneFieldState extends State<PhoneField> {
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -172,7 +176,7 @@ class _PhoneFieldState extends State<PhoneField> {
                       style: Typo.num(size: FontSizes.subhead),
                     ),
                     const SizedBox(width: 1),
-                    const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+                    Icon(LucideIcons.chevronDown, size: 15, color: palette.textTertiary),
                   ],
                 ),
               ),
@@ -201,18 +205,24 @@ class _PhoneFieldState extends State<PhoneField> {
               style: Typo.num(size: FontSizes.subhead),
               decoration: InputDecoration(
                 hintText: widget.hint,
-                hintStyle: Typo.num(size: FontSizes.subhead, color: AppColors.textHint),
+                hintStyle: Typo.num(size: FontSizes.subhead, color: palette.textHint),
                 isDense: true,
                 filled: true,
                 fillColor: AppColors.white,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                  borderSide: BorderSide(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                  borderSide: BorderSide(
+                    color: ContrastPalette.of(context).ink(s.accent.main),
+                    width: ContrastPalette.of(context).outline(1.5, focused: true),
+                  ),
                 ),
               ),
             ),
@@ -259,6 +269,7 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final locale = s.lang.value;
     final c = s.strings.common;
     final q = _fold(_search.text.trim());
@@ -317,20 +328,26 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
                 style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
                 decoration: InputDecoration(
                   hintText: c.ph_country_search,
-                  hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textHint),
+                  hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: palette.textHint),
                   isDense: true,
                   filled: true,
                   fillColor: AppColors.white,
                   contentPadding: const EdgeInsets.symmetric(vertical: 13),
-                  prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textTertiary),
+                  prefixIcon: Icon(LucideIcons.search, size: 17, color: palette.textTertiary),
                   prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                    borderSide: BorderSide(
+                      color: ContrastPalette.of(context).border,
+                      width: ContrastPalette.of(context).outline(1.5),
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                    borderSide: BorderSide(
+                      color: ContrastPalette.of(context).ink(s.accent.main),
+                      width: ContrastPalette.of(context).outline(1.5, focused: true),
+                    ),
                   ),
                 ),
               ),
@@ -382,12 +399,18 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
                                       textDirection: TextDirection.ltr,
                                       style: Typo.num(
                                         size: FontSizes.bodySm,
-                                        color: active ? s.accent.main : AppColors.textTertiary,
+                                        color: active
+                                            ? ContrastPalette.of(context).ink(s.accent.main)
+                                            : palette.textTertiary,
                                       ),
                                     ),
                                     if (active) ...[
                                       const SizedBox(width: 8),
-                                      Icon(LucideIcons.check, size: 18, color: s.accent.main),
+                                      Icon(
+                                        LucideIcons.check,
+                                        size: 18,
+                                        color: ContrastPalette.of(context).ink(s.accent.main),
+                                      ),
                                     ],
                                   ],
                                 ),

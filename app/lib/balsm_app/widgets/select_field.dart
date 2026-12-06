@@ -46,10 +46,11 @@ class SelectField<V> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadii.md),
-      borderSide: BorderSide(color: AppColors.border, width: dense ? 1 : 1.5),
+      borderSide: BorderSide(color: palette.border, width: palette.outline(dense ? 1 : 1.5)),
     );
     final field = InputDecorator(
       decoration: InputDecoration(
@@ -67,8 +68,8 @@ class SelectField<V> extends StatelessWidget {
         child: DropdownButton<V>(
           value: value,
           isExpanded: true,
-          icon: Icon(LucideIcons.chevronDown, size: 15, color: enabled ? AppColors.textTertiary : AppColors.textHint),
-          style: Typo.body(ar: s.rtl).copyWith(color: enabled ? AppColors.textPrimary : AppColors.textHint),
+          icon: Icon(LucideIcons.chevronDown, size: 15, color: enabled ? palette.textTertiary : palette.textHint),
+          style: Typo.body(ar: s.rtl).copyWith(color: enabled ? AppColors.textPrimary : palette.textHint),
           items: [
             ...items.map((e) {
               final (v, label) = e;

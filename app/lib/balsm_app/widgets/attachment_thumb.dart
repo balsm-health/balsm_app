@@ -64,7 +64,7 @@ class VaultAttachmentThumb extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isPdf ? AppColors.cream50 : AppColors.ink800,
               borderRadius: BorderRadius.circular(AppRadii.lg),
-              border: Border.all(color: AppColors.border),
+              border: ContrastPalette.of(context).boxBorder,
             ),
             clipBehavior: Clip.antiAlias,
             alignment: Alignment.center,
@@ -81,7 +81,7 @@ class VaultAttachmentThumb extends ConsumerWidget {
                           style: Typo.bodySm(ar: s.rtl).copyWith(
                             fontSize: FontSizes.meta,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+                            color: ContrastPalette.of(context).textSecondary,
                           ),
                         ),
                       ],
@@ -163,7 +163,7 @@ class VaultAttachmentThumb extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.lg),
-              border: Border.all(color: AppColors.border),
+              border: ContrastPalette.of(context).boxBorder,
             ),
             child: Row(
               children: [
@@ -189,12 +189,13 @@ class VaultAttachmentThumb extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         'PDF',
-                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, fontSize: FontSizes.meta),
+                        style: Typo.bodySm(ar: s.rtl)
+                            .copyWith(color: ContrastPalette.of(context).textTertiary, fontSize: FontSizes.meta),
                       ),
                     ],
                   ),
                 ),
-                const Icon(LucideIcons.eye, size: 18, color: AppColors.textHint),
+                Icon(LucideIcons.eye, size: 18, color: ContrastPalette.of(context).textHint),
               ],
             ),
           ),
@@ -270,6 +271,7 @@ class VaultAttachmentGallery extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     if (paths.isEmpty && onAdd == null) return const SizedBox.shrink();
 
@@ -338,7 +340,7 @@ class VaultAttachmentGallery extends StatelessWidget {
                         onTap: onAdd,
                         button: true,
                         child: DashedBorder(
-                          color: AppColors.borderStrong,
+                          color: palette.borderStrong,
                           radius: AppRadii.lg,
                           child: Container(
                             alignment: Alignment.center,
@@ -349,7 +351,7 @@ class VaultAttachmentGallery extends StatelessWidget {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(LucideIcons.plus, size: 18, color: AppColors.textTertiary),
+                                Icon(LucideIcons.plus, size: 18, color: palette.textTertiary),
                                 const SizedBox(height: 6),
                                 Text(
                                   addLabel ?? s.strings.records.att_add,
@@ -357,7 +359,7 @@ class VaultAttachmentGallery extends StatelessWidget {
                                   style: Typo.bodySm(ar: s.rtl).copyWith(
                                     fontSize: FontSizes.meta,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.textSecondary,
+                                    color: palette.textSecondary,
                                   ),
                                 ),
                               ],
@@ -375,7 +377,7 @@ class VaultAttachmentGallery extends StatelessWidget {
           const SizedBox(height: _gap),
           Row(
             children: [
-              const Icon(LucideIcons.paperclip, size: 12, color: AppColors.textTertiary),
+              Icon(LucideIcons.paperclip, size: 12, color: palette.textTertiary),
               const SizedBox(width: 5),
               Text(
                 // Arabic marks the singular differently, so it gets its own key

@@ -20,6 +20,7 @@ class BalsmSegmented<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Container(
       // 2 + 3: the 3 belongs to each option's hit area, so the 42-tall slot
       // stays as drawn while its target reaches 48 (CODING_STANDARDS §15).
@@ -27,7 +28,7 @@ class BalsmSegmented<T> extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.ink50,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
       ),
       child: Row(
         children: options.map((opt) {
@@ -58,7 +59,7 @@ class BalsmSegmented<T> extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: FontSizes.bodySm,
-                        color: isActive ? AppColors.textPrimary : AppColors.textTertiary,
+                        color: isActive ? AppColors.textPrimary : palette.textTertiary,
                       ),
                     ),
                   ),

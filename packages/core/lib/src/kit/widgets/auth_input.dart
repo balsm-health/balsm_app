@@ -49,6 +49,7 @@ class AuthInput extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final style = mono
         ? Typo.num(size: FontSizes.subhead)
         : Typo.body().copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary);
@@ -67,21 +68,21 @@ class AuthInput extends StatelessWidget {
         prefixText: prefix,
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
-        prefixStyle: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w700, color: AppColors.textTertiary),
+        prefixStyle: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w700, color: palette.textTertiary),
         hintText: hint,
         hintStyle: (mono
-            ? Typo.num(size: FontSizes.subhead, color: AppColors.textHint)
-            : Typo.body().copyWith(fontSize: FontSizes.subhead, color: AppColors.textHint)),
+            ? Typo.num(size: FontSizes.subhead, color: palette.textHint)
+            : Typo.body().copyWith(fontSize: FontSizes.subhead, color: palette.textHint)),
         filled: true,
         fillColor: AppColors.white,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+          borderSide: BorderSide(color: palette.border, width: palette.outline(1.5)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: BorderSide(color: accent.main, width: 1.5),
+          borderSide: BorderSide(color: palette.accent(accent).main, width: palette.outline(1.5, focused: true)),
         ),
       ),
     );

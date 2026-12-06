@@ -79,7 +79,9 @@ class PButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = accent ?? AccentScope.of(context);
+    final palette = ContrastPalette.of(context);
+    // Increase Contrast swaps the accent for its ink shade, whether it came from the scope or the caller.
+    final a = palette.accent(accent ?? AccentScope.of(context));
     // `.b-btn:disabled { opacity: .4; pointer-events: none }`
     final enabled = onTap != null && !loading;
     Color bg;
@@ -95,13 +97,13 @@ class PButton extends StatelessWidget {
         shadow = a.boxShadow;
       case BtnVariant.secondary:
         bg = AppColors.white;
-        fg = color ?? AppColors.textPrimary;
-        border = Border.all(color: AppColors.border);
+        fg = palette.ink(color ?? AppColors.textPrimary);
+        border = Border.all(color: palette.border, width: palette.borderWidth);
       case BtnVariant.ghost:
         bg = Colors.transparent;
         // The darker shade by default: the bright accent is 3.7:1 on white,
         // under the 4.5:1 a label needs.
-        fg = color ?? a.d;
+        fg = palette.ink(color ?? a.d);
       case BtnVariant.soft:
         bg = a.bg;
         fg = a.d;
@@ -110,7 +112,7 @@ class PButton extends StatelessWidget {
         fg = ColorContrast.onFill(AppColors.danger);
       case BtnVariant.link:
         bg = Colors.transparent;
-        fg = color ?? a.d; // as ghost: readable on white
+        fg = palette.ink(color ?? a.d); // as ghost: readable on white
     }
 
     // `.b-btn-link` is text, not a slab: auto height, underlined, 2px inset.
@@ -136,7 +138,8 @@ class PButton extends StatelessWidget {
       );
     }
 
-    final useGrad = gradient && variant == BtnVariant.primary;
+    // The gradient's light end thins the label's contrast, so Increase Contrast draws the solid fill.
+    final useGrad = gradient && variant == BtnVariant.primary && !palette.highContrast;
     final child = Container(
       height: _height,
       width: block ? double.infinity : null,
