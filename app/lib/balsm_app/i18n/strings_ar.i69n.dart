@@ -4197,6 +4197,7 @@ class RestoreStrings_ar extends RestoreStrings {
   String get other_title => "هذا ليس الحساب الموجود في نسختك الاحتياطية";
   String other_body(String email) =>
       "البيانات التي استعدتها تعود إلى $email. احتفظ بها في الحساب الذي سجّلت الدخول إليه، أو احذفها.";
+  String get settle_failed => "تعذّر نقل بياناتك المستعادة. حاول مرة أخرى.";
   String get other_keep => "الاحتفاظ بها في هذا الحساب";
   String guard_title(String date) => "لديك نسخة احتياطية من $date";
   String get guard_title_nodate => "لديك نسخة احتياطية";
@@ -4318,6 +4319,8 @@ class RestoreStrings_ar extends RestoreStrings {
         return other_title;
       case 'other_body':
         return other_body;
+      case 'settle_failed':
+        return settle_failed;
       case 'other_keep':
         return other_keep;
       case 'guard_title':

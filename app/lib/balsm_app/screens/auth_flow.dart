@@ -936,8 +936,36 @@ class _UnlockScreenState extends ConsumerState<_UnlockScreen> {
     if (ref.read(unlockControllerProvider).busy) return;
     final s = AppScope.of(context);
     if (!await confirmRemoveDeviceAccount(context, s, forgotPassword: true) || !mounted) return;
-    if (!await guardRemovalWithBackup(context, ref) || !mounted) return;
+    if (!await guardRemovalWithBackup(context, ref, onLockedRestore: (exit) => _afterRestore(s, exit)) || !mounted) {
+      return;
+    }
     await ref.read(unlockControllerProvider.notifier).startOver(() => removeDeviceAccount(ref, s));
+  }
+
+  /// The restore replaced the locked account (see [RestoreFlow]): enter the
+  /// restored device-only account, sign in to the restored server account,
+  /// or, with the locked account gone and nothing entered, back to Welcome
+  /// (which offers to finish). A restore that never happened stays here.
+  Future<void> _afterRestore(PatientAppState s, RestoreExit? exit) async {
+    if (!mounted) return;
+    switch (exit) {
+      case RestoreExitDeviceOnly():
+        s.setAccountMode(AccountMode.deviceOnly);
+        await enterAfterSignIn(context, ref, s);
+      case RestoreExitSignIn(:final email):
+        s
+          ..resetForSignOut()
+          ..setAccountMode(AccountMode.online)
+          ..setAuthIntent(AuthIntent.signIn)
+          ..setAuthContact(method: AuthMethod.email, email: email)
+          ..go(AppRoutes.phone);
+      case RestoreExitDone() || RestoreExitFresh() || null:
+        if (await ref.read(offlineAccountServiceProvider).mode() == AccountMode.deviceOnly || !mounted) return;
+        s
+          ..resetForSignOut()
+          ..setAccountMode(AccountMode.online)
+          ..go(AppRoutes.welcome);
+    }
   }
 
   @override
@@ -1286,7 +1314,13 @@ const _disclosureReadTimeout = Duration(seconds: 10);
 Future<void> enterAfterSignIn(BuildContext context, WidgetRef ref, PatientAppState s) async {
   // A restored account waiting to be set up: signed in to it, it is done;
   // signed in to another, the patient keeps or discards the restored data.
-  if (!await settleRestoredAccount(context, ref, s) || !context.mounted) return;
+  if (!await settleRestoredAccount(context, ref, s)) {
+    if (context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.strings.restore.settle_failed)));
+    }
+    return;
+  }
+  if (!context.mounted) return;
   final DisclosureAcceptance? accepted;
   try {
     accepted = await ref

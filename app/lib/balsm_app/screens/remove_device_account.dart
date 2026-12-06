@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import '../backup/backup_wiring.dart' show keptBackupIdProvider;
 import '../kit.dart';
 import '../routes.dart';
 import 'backup_host.dart';
+import 'restore_flow.dart';
 
 /// Asks before removing a device-only account from this phone.
 ///
@@ -54,14 +57,37 @@ enum _GuardChoice { restore, remove }
 /// to restore it instead.
 ///
 /// - Restore from backup: opens the restore flow; nothing is removed (false).
+///   With [onLockedRestore] (Unlock's "Start over", whose password is lost)
+///   the flow replaces the locked account: the restored account gets a new
+///   password, and [onLockedRestore] gets how the flow ended.
 /// - Remove anyway: pauses automatic backups first, so the emptied phone
 ///   never overwrites the backup, then lets the removal go ahead (true).
 /// - Cancel: false.
 ///
 /// No backup: true, nothing asked.
-Future<bool> guardRemovalWithBackup(BuildContext context, WidgetRef ref) async {
+Future<bool> guardRemovalWithBackup(
+  BuildContext context,
+  WidgetRef ref, {
+  Future<void> Function(RestoreExit? exit)? onLockedRestore,
+}) async {
   final s = AppScope.of(context);
-  final backup = await _backupOnRecord(ref);
+  final lookup = _backupOnRecord(ref);
+  // Looking can take a few seconds (keychain and cloud): say so.
+  final checking = showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    routeSettings: const RouteSettings(name: 'auth/remove_device_checking_backup'),
+    builder: (ctx) {
+      unawaited(
+        lookup.whenComplete(() {
+          if (ctx.mounted) Navigator.of(ctx).pop();
+        }),
+      );
+      return const PopScope(canPop: false, child: Center(child: CircularProgressIndicator()));
+    },
+  );
+  final backup = await lookup;
+  await checking;
   if (backup == null) return true;
   if (!context.mounted) return false;
   final date = backup.date;
@@ -72,12 +98,18 @@ Future<bool> guardRemovalWithBackup(BuildContext context, WidgetRef ref) async {
       s: s,
       title: date == null
           ? s.strings.restore.guard_title_nodate
-          : s.strings.restore.guard_title(MaterialLocalizations.of(context).formatMediumDate(date.toLocal())),
+          : s.strings.restore.guard_title(MaterialLocalizations.of(context).formatFullDate(date.toLocal())),
     ),
   );
   switch (choice) {
     case _GuardChoice.restore:
-      if (context.mounted) openBackupRestoreFlow(context);
+      if (!context.mounted) return false;
+      if (onLockedRestore == null) {
+        openBackupRestoreFlow(context);
+        return false;
+      }
+      final exit = await openRestoreFlow(context, replaceExisting: true, replaceLockedAccount: true);
+      await onLockedRestore(exit);
       return false;
     case _GuardChoice.remove:
       try {
@@ -96,18 +128,23 @@ Future<bool> guardRemovalWithBackup(BuildContext context, WidgetRef ref) async {
 /// This phone's backup, if any: `date` is when the backup the key vault
 /// names (else the newest listed) was written, null when unknown.
 Future<({DateTime? date})?> _backupOnRecord(WidgetRef ref) async {
-  String? kept;
-  try {
-    kept = await ref.read(keptBackupIdProvider)().timeout(_discoverTimeout);
-  } on Object {
-    kept = null;
+  Future<String?> keptId() async {
+    try {
+      return await ref.read(keptBackupIdProvider)().timeout(_discoverTimeout);
+    } on Object {
+      return null;
+    }
   }
-  var found = const <BackupCandidate>[];
-  try {
-    found = await ref.read(restoreEngineProvider).discover().timeout(_discoverTimeout);
-  } on Object {
-    found = const [];
+
+  Future<List<BackupCandidate>> listed() async {
+    try {
+      return await ref.read(restoreEngineProvider).discover().timeout(_discoverTimeout);
+    } on Object {
+      return const [];
+    }
   }
+
+  final (kept, found) = await (keptId(), listed()).wait;
   if (kept == null && found.isEmpty) return null;
   final match = kept == null ? found.firstOrNull : found.where((c) => c.backupId == kept).firstOrNull;
   return (date: match?.header.createdAt);

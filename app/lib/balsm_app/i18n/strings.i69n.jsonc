@@ -1251,6 +1251,7 @@
     "lock_failed": "Couldn't set up the account on this phone. Try again.",
     "other_title": "This isn't the account in your backup",
     "other_body(String email)": "The data you restored belongs to $email. Keep it in the account you signed in to, or discard it.",
+    "settle_failed": "Couldn't move your restored data. Try again.",
     "other_keep": "Keep it in this account",
     // Before removing a device-only account (remove_device_account.dart).
     "guard_title(String date)": "You have a backup from $date",

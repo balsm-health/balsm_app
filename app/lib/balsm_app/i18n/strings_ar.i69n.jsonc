@@ -1238,6 +1238,7 @@
     "lock_failed": "تعذّر إعداد الحساب على هذا الهاتف. حاول مرة أخرى.",
     "other_title": "هذا ليس الحساب الموجود في نسختك الاحتياطية",
     "other_body(String email)": "البيانات التي استعدتها تعود إلى $email. احتفظ بها في الحساب الذي سجّلت الدخول إليه، أو احذفها.",
+    "settle_failed": "تعذّر نقل بياناتك المستعادة. حاول مرة أخرى.",
     "other_keep": "الاحتفاظ بها في هذا الحساب",
     // Before removing a device-only account (remove_device_account.dart).
     "guard_title(String date)": "لديك نسخة احتياطية من $date",

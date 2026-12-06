@@ -14,6 +14,11 @@ import 'package:app/balsm_app/screens/remove_device_account.dart';
 import 'package:app/balsm_app/screens/restore_flow.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
+import 'package:disclosure/disclosure.dart'
+    show DisclosureAcceptance, DisclosureDao, DisclosureId, disclosureDaoProvider;
+import 'package:drift/drift.dart' as drift show Table;
+import 'package:drift/drift.dart' show GeneratedDatabase, TableInfo;
+import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -46,6 +51,18 @@ class _Offline extends Mock implements OfflineAccountService {}
 class _Service extends Mock implements BackupService {}
 
 class _Remover extends Mock implements DeviceAccountRemover {}
+
+class _Files extends Mock implements UserFileStore {}
+
+class _Dao extends Mock implements DisclosureDao {}
+
+/// Fast stand-in for Argon2id.
+class _PlainHasher implements OfflinePasswordHasher {
+  @override
+  Future<String> hash(String pw) async => 'h:$pw';
+  @override
+  Future<bool> verify(String pw, String encoded) async => encoded == 'h:$pw';
+}
 
 /// Records what the flow asks of the restored rows and files.
 class _Data implements RestoredData {
@@ -85,6 +102,10 @@ class _Engine implements RestoreEngine {
   final resolved = <String?>[];
   final restored = <String>[];
 
+  /// Holds resolveKey / the restore (after its first step) until completed.
+  Completer<void>? resolveGate;
+  Completer<void>? restoreGate;
+
   @override
   Future<List<BackupCandidate>> discover() async {
     if (discoverError != null) throw discoverError!;
@@ -94,6 +115,7 @@ class _Engine implements RestoreEngine {
   @override
   Future<KeyResolution> resolveKey(BackupCandidate c, {String? password}) async {
     resolved.add(password);
+    await resolveGate?.future;
     return resolve(password);
   }
 
@@ -106,6 +128,7 @@ class _Engine implements RestoreEngine {
   Stream<RestoreProgress> restore(BackupCandidate c, BackupKeys keys) async* {
     restored.add(c.backupId);
     yield const RestoreStep('manifest', 0);
+    await restoreGate?.future;
     final error = restoreError;
     if (error is Exception) throw error;
     if (error is Error) throw error;
@@ -177,7 +200,7 @@ void main() {
     state = PatientAppState()..attachFlags(flagsWith({AppFlags.cloudBackup: true}));
   });
 
-  List<Override> overrides({UserId? current}) => [
+  List<Override> overrides({UserId? current, OfflineAccountService? offlineService}) => [
         restoreEngineProvider.overrideWithValue(engine),
         restoreEngineForProvider.overrideWithValue((t) {
           targets.add(t);
@@ -188,7 +211,7 @@ void main() {
         backupPrefsProvider.overrideWith((_) => state.backup),
         currentUserIdProvider.overrideWithValue(current),
         restoredDataProvider.overrideWithValue(data),
-        offlineAccountServiceProvider.overrideWithValue(offline),
+        offlineAccountServiceProvider.overrideWithValue(offlineService ?? offline),
         appDatabaseProvider.overrideWith((ref) {
           dbBuilds++;
           return _NoDb();
@@ -430,6 +453,63 @@ void main() {
       container.read(appDatabaseProvider);
 
       expect(dbBuilds, 3);
+    });
+  });
+
+  group('leaving the flow', () {
+    testWidgets('a search that fails is not "no backup": Try again searches again', (tester) async {
+      engine.discoverError = const BackupUnavailableException('picker cancelled');
+
+      await openFlow(tester);
+
+      expect(find.text(r().failed), findsOneWidget);
+      expect(find.text(r().none(state.strings.storage.store_gdrive)), findsNothing);
+      engine
+        ..discoverError = null
+        ..candidates = [_candidate('b1')];
+      await tester.tap(find.text(r().try_again));
+      await frames(tester);
+
+      expect(targets, [BackupTarget.drive, BackupTarget.drive]);
+      expect(engine.restored, ['b1']);
+    });
+
+    testWidgets('Back is ignored once a backup is chosen; a screen gone before the restore starts restores nothing',
+        (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..resolveGate = Completer<void>();
+
+      await openFlow(tester);
+      await tester.binding.handlePopRoute();
+      await frames(tester);
+      expect(find.byType(RestoreFlow), findsOneWidget);
+
+      // The screen goes anyway (the whole app rebuilt).
+      await tester.pumpWidget(const SizedBox());
+      engine.resolveGate!.complete();
+      await frames(tester);
+
+      expect(engine.restored, isEmpty);
+      expect(analytics.names, isEmpty);
+    });
+
+    testWidgets('a restore under way finishes its bookkeeping without the screen', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..accounts = const [_server]
+        ..restoreGate = Completer<void>();
+
+      final container = await openFlow(tester);
+      expect(engine.restored, ['b1']);
+      await tester.pumpWidget(const SizedBox());
+      engine.restoreGate!.complete();
+      await frames(tester);
+
+      container.read(appDatabaseProvider);
+      expect(dbBuilds, 2, reason: 'the database is reopened');
+      expect(analytics.names.last, 'restore_completed');
+      expect((await RestoredAccountRecord(keychain, state.backup).read())?.id, 'srv-1');
     });
   });
 
@@ -726,6 +806,39 @@ void main() {
       expect(state.backup.restoredAccountPending, isFalse);
     });
 
+    testWidgets('entering after sign-in: a failed move says so and does not enter', (tester) async {
+      await RestoredAccountRecord(keychain, state.backup).write(_server);
+      data.failNext = true;
+      useScreen(tester, TargetPlatform.android);
+      state.route = AppRoutes.phone;
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          overrides: overrides(current: const UserId.value('srv-2')),
+          child: AppScope(
+            state: state,
+            child: MaterialApp(
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => TextButton(
+                    onPressed: () => enterAfterSignIn(context, ref, state),
+                    child: const Text('enter'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('enter'));
+      await frames(tester);
+      await tester.tap(find.text(r().other_keep));
+      await frames(tester);
+
+      expect(find.text(r().settle_failed), findsOneWidget);
+      expect(state.route, AppRoutes.phone);
+    });
+
     testWidgets('a different account: keep moves the data into it', (tester) async {
       await RestoredAccountRecord(keychain, state.backup).write(_server);
 
@@ -878,7 +991,7 @@ void main() {
       engine.candidates = [_candidate('b1', at: DateTime.utc(2026, 11, 20, 12))];
       await pumpRemove(tester, kept: 'b1');
 
-      expect(find.text(r().guard_title('Fri, Nov 20')), findsOneWidget);
+      expect(find.text(r().guard_title('Friday, November 20, 2026')), findsOneWidget);
       await tester.tap(find.text(r().guard_remove));
       await frames(tester);
 
@@ -914,6 +1027,151 @@ void main() {
       expect(order, isEmpty);
     });
   });
+
+  group('Unlock "Start over" with a backup', () {
+    setUpAll(() => registerFallbackValue(const DisclosureId.value('consolidated')));
+
+    testWidgets('restoring replaces the locked account: new device-only account, new password, restored data',
+        (tester) async {
+      useScreen(tester, TargetPlatform.android);
+      FlavorConfig.init(
+        brand: AppBrand.balsm,
+        flavor: Flavor.dev,
+        servers: const [ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5050')],
+      );
+      final offlineService = OfflineAccountService(storage: keychain, hasher: _PlainHasher(), eventBus: EventBus());
+      final lockedId = await offlineService.create(email: 'old@example.test', password: 'forgotten-pass');
+      final files = _Files();
+      when(() => files.deleteOwnerFiles(owner: any(named: 'owner'))).thenAnswer((_) async {});
+      final dao = _Dao();
+      when(() => dao.watchAcceptance(any(), any())).thenAnswer(
+        (_) => Stream.value(
+          DisclosureAcceptance(
+            disclosureId: const DisclosureId.value('consolidated'),
+            version: '1',
+            countryCodeAtAccept: 'EG',
+            supervisoryAuthorityNameAtAccept: 'x',
+            preferredLanguageAtAccept: 'en',
+            acceptedAt: DateTime.utc(2026),
+          ),
+        ),
+      );
+      final remover = _Remover();
+      engine
+        ..candidates = [_candidate('b1')]
+        ..accounts = const [_deviceOnly];
+      state
+        ..setAccountMode(AccountMode.deviceOnly)
+        ..route = AppRoutes.unlock;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          overrides: [
+            ...overrides(current: UserId.value(lockedId), offlineService: offlineService),
+            userFileStoreProvider.overrideWithValue(files),
+            disclosureDaoProvider.overrideWithValue(dao),
+            deviceAccountRemoverProvider.overrideWithValue(remover),
+            keptBackupIdProvider.overrideWithValue(() async => 'b1'),
+            backupServiceProvider.overrideWithValue(_Service()),
+          ],
+          child: AppScope(
+            state: state,
+            child: const MaterialApp(home: Material(type: MaterialType.transparency, child: AuthRouter())),
+          ),
+        ),
+      );
+      await frames(tester);
+      final a = state.strings.auth;
+      await tester.tap(find.text(a.unlock_forgot));
+      await frames(tester);
+      await tester.tap(find.text(a.remove_device_confirm_btn));
+      await frames(tester);
+      await tester.tap(find.text(a.remove_device_confirm_btn));
+      await frames(tester);
+      await tester.tap(find.text(r().entry_restore));
+      await frames(tester);
+      await tester.tap(find.text(r().replace_confirm));
+      await frames(tester);
+
+      expect(find.text(r().lock_title), findsOneWidget);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(1), 'a-new-password');
+      await tester.enterText(fields.at(2), 'a-new-password');
+      await tester.tap(find.text(r().go_on));
+      await frames(tester);
+      await frames(tester);
+
+      final newId = keychain.data[OfflineAccountService.kUserId];
+      expect(newId, isNot(lockedId));
+      expect(data.calls, ['keep dev-1->$newId']);
+      verify(() => files.deleteOwnerFiles(owner: lockedId)).called(1);
+      verifyNever(remover.remove);
+      expect(state.route, AppRoutes.app);
+      expect(state.accountMode, AccountMode.deviceOnly);
+      expect(await offlineService.unlock('a-new-password'), isA<Unlocked>());
+      expect(await offlineService.unlock('forgotten-pass'), isA<WrongPassword>());
+    });
+  });
+
+  group('RestoredData on a real database', () {
+    late _Db db;
+    late _Files files;
+    late RestoredData restored;
+
+    Future<List<String?>> owners(String table) async =>
+        (await db.customSelect('SELECT user_id FROM $table ORDER BY rowid').get())
+            .map((r) => r.read<String?>('user_id'))
+            .toList();
+
+    setUp(() async {
+      db = _Db();
+      await db.customStatement('CREATE TABLE prescription (id TEXT, user_id TEXT)');
+      await db.customStatement('CREATE TABLE sync_outbox (id INTEGER PRIMARY KEY, user_id TEXT)');
+      await db.customStatement("INSERT INTO prescription VALUES ('r1','restored'), ('r2','other')");
+      await db.customStatement("INSERT INTO sync_outbox (user_id) VALUES ('restored'), ('other')");
+      files = _Files();
+      when(() => files.rekeyOwnerFiles(from: any(named: 'from'), to: any(named: 'to'))).thenAnswer((_) async {});
+      when(() => files.mergeOwnerFiles(from: any(named: 'from'), to: any(named: 'to'))).thenAnswer((_) async {});
+      when(() => files.deleteOwnerFiles(owner: any(named: 'owner'))).thenAnswer((_) async {});
+      restored = RestoredData(db: () => db, files: () => files);
+    });
+
+    tearDown(() => db.close());
+
+    test('keep moves the rows to the new owner, drops its outbox and re-keys its files', () async {
+      await restored.keep(from: 'restored', to: 'local');
+
+      expect(await owners('prescription'), ['local', 'other']);
+      expect(await owners('sync_outbox'), ['other']);
+      verify(() => files.rekeyOwnerFiles(from: 'restored', to: 'local')).called(1);
+      verifyNever(() => files.mergeOwnerFiles(from: any(named: 'from'), to: any(named: 'to')));
+    });
+
+    test('keep into an account already on the phone merges the files', () async {
+      await restored.keep(from: 'restored', to: 'srv', intoExisting: true);
+
+      expect(await owners('prescription'), ['srv', 'other']);
+      verify(() => files.mergeOwnerFiles(from: 'restored', to: 'srv')).called(1);
+      verifyNever(() => files.rekeyOwnerFiles(from: any(named: 'from'), to: any(named: 'to')));
+    });
+
+    test("discard deletes the owner's rows and files only", () async {
+      await restored.discard('restored');
+
+      expect(await owners('prescription'), ['other']);
+      expect(await owners('sync_outbox'), ['other']);
+      verify(() => files.deleteOwnerFiles(owner: 'restored')).called(1);
+    });
+  });
+}
+
+class _Db extends GeneratedDatabase {
+  _Db() : super(NativeDatabase.memory());
+  @override
+  Iterable<TableInfo<drift.Table, dynamic>> get allTables => const [];
+  @override
+  int get schemaVersion => 1;
 }
 
 /// Never opened: the flow only invalidates the database.

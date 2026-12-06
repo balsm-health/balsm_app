@@ -3984,6 +3984,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get other_title => "This isn't the account in your backup";
   String other_body(String email) =>
       "The data you restored belongs to $email. Keep it in the account you signed in to, or discard it.";
+  String get settle_failed => "Couldn't move your restored data. Try again.";
   String get other_keep => "Keep it in this account";
   String guard_title(String date) => "You have a backup from $date";
   String get guard_title_nodate => "You have a backup";
@@ -4105,6 +4106,8 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return other_title;
       case 'other_body':
         return other_body;
+      case 'settle_failed':
+        return settle_failed;
       case 'other_keep':
         return other_keep;
       case 'guard_title':

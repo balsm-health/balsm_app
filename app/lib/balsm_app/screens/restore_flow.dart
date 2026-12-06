@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io' show SocketException;
 
 import 'package:account/account.dart' show formatBackupBytes;
-import 'package:auth/auth.dart' show OfflineAccountService, offlineAccountServiceProvider;
+import 'package:auth/auth.dart' show OfflineAccountService, UserSignedOut, offlineAccountServiceProvider;
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +11,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../auth/device_account_remover.dart' show kDeviceAccountFlowKeys;
+import '../auth/go_online_controller.dart' show GoOnlineController;
 import '../backup/app_backup_prefs.dart';
 import '../prefs.dart';
 
@@ -202,11 +204,15 @@ class RestoreExitSignIn extends RestoreExit {
 }
 
 /// Opens the restore flow over [context]; the result says what to do next.
-Future<RestoreExit?> openRestoreFlow(BuildContext context, {bool replaceExisting = false}) =>
+Future<RestoreExit?> openRestoreFlow(
+  BuildContext context, {
+  bool replaceExisting = false,
+  bool replaceLockedAccount = false,
+}) =>
     Navigator.of(context).push<RestoreExit>(
       MaterialPageRoute<RestoreExit>(
         settings: const RouteSettings(name: 'backup/restore'),
-        builder: (_) => RestoreFlow(replaceExisting: replaceExisting),
+        builder: (_) => RestoreFlow(replaceExisting: replaceExisting, replaceLockedAccount: replaceLockedAccount),
       ),
     );
 
@@ -293,19 +299,29 @@ class _Lock extends _RestoreView {
 
 enum _LockError { short, mismatch, failed }
 
-/// The flow's logic. Lives as long as the screen; never throws.
+/// The flow's logic. Never throws. Nothing new starts once the screen is
+/// gone ([dispose]), but a restore already under way runs to its end.
 class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   _RestoreFlowController({
-    required this.ref,
+    required this.container,
     required this.prefs,
     required this.replaceExisting,
+    required this.replaceLockedAccount,
     required this.confirmReplace,
     required this.exit,
   }) : super(const _Loading());
 
-  final WidgetRef ref;
+  /// The app's container, not the screen's `ref`: once the database swap has
+  /// begun, invalidating the database and recording the restored account
+  /// must happen even if the screen is gone.
+  final ProviderContainer container;
   final AppBackupPrefs prefs;
   final bool replaceExisting;
+
+  /// The phone's locked device-only account (Unlock's "Start over") is
+  /// replaced: its credentials go once the backup is in place, and the
+  /// restored account is set up as on a new phone.
+  final bool replaceLockedAccount;
   final Future<bool> Function() confirmReplace;
   final void Function(RestoreExit) exit;
 
@@ -338,13 +354,13 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     super.dispose();
   }
 
-  RestoredAccountRecord get _record => RestoredAccountRecord(ref.read(secureStorageProvider), prefs);
+  RestoredAccountRecord get _record => RestoredAccountRecord(container.read(secureStorageProvider), prefs);
 
   Future<void> start() async {
     ManifestAccount? pending;
     try {
       pending = await _record.read();
-      if (pending == null) _finishing = await ref.read(restoreEngineProvider).incompleteRestore();
+      if (pending == null) _finishing = await container.read(restoreEngineProvider).incompleteRestore();
     } on Object {
       _finishing = null;
     }
@@ -359,10 +375,11 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     _show(_Loading(target));
     final List<BackupCandidate> found;
     try {
-      _engine = ref.read(restoreEngineForProvider)(target);
+      _engine = container.read(restoreEngineForProvider)(target);
       found = await _engine!.discover();
     } on Object {
-      return _show(_NoBackup(target));
+      // Offline, or the Google account picker was cancelled: not "no backup".
+      return _show(const _Failed());
     }
     final finishing = found.where((c) => c.backupId == _finishing).toList();
     final candidates = finishing.isNotEmpty ? finishing : found;
@@ -386,7 +403,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   Future<void> _resolve(String? password) async {
     final engine = _engine;
     final c = _candidate;
-    if (engine == null || c == null) return;
+    if (engine == null || c == null || _disposed) return;
     final KeyResolution resolution;
     try {
       resolution = await engine.resolveKey(c, password: password);
@@ -416,12 +433,16 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     if (engine == null || c == null || keys == null) return;
     final finishing = c.backupId == _finishing;
     if (replaceExisting && !finishing && !await confirmReplace()) return exit(const RestoreExitFresh());
+    // The screen closed while the key was resolved or the dialog was up:
+    // stop before anything is written.
+    if (_disposed) return;
     _log('restore_started', {'target': _target.name});
     try {
       await engine.preflight(c, keys);
     } on Object catch (e) {
       return _failed(e);
     }
+    if (_disposed) return;
     await _run(engine, c, keys);
   }
 
@@ -452,9 +473,17 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       // The engine closed the database (if it got that far) and moved a
       // file into its place, or put the old one back: every provider
       // reopens whichever is there now.
-      ref.invalidate(appDatabaseProvider);
+      container.invalidate(appDatabaseProvider);
     }
     _log('restore_completed', {'target': _target.name, 'key_source': _keySource});
+    if (replaceLockedAccount) {
+      try {
+        await _dropLockedAccount(accounts ?? const []);
+      } on Object {
+        // The restored data is in place; dropping the locked account's keys
+        // is retried when the restored account is set up.
+      }
+    }
     if (_keySource == 'password') {
       try {
         await prefs.setPasswordSet(true);
@@ -465,13 +494,14 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     await _accounts(accounts ?? const []);
   }
 
-  /// Sets up the restored account(s). The app keeps one account per phone,
-  /// so the first is the one to set up.
+  /// Sets up the restored account. A manifest holds the one account the
+  /// phone had (the app keeps one account per phone, see
+  /// `AppBackupAccountsReader`), so the first is the one to set up.
   Future<void> _accounts(List<ManifestAccount> accounts) async {
     _restoredAccounts = accounts;
     final account = accounts.firstOrNull;
     if (account == null) return exit(const RestoreExitDone());
-    final current = ref.read(currentUserIdProvider)?.value;
+    final current = _current;
     if (current != null && accounts.any((a) => a.id == current)) {
       await _record.clear();
       return exit(const RestoreExitDone());
@@ -491,11 +521,11 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   void keepOnDevice(ManifestAccount account) => _show(_Lock(account));
 
   Future<void> keepInCurrent(ManifestAccount account) async {
-    final current = ref.read(currentUserIdProvider)?.value;
+    final current = _current;
     if (current == null) return _show(_Lock(account));
     _show(const _Loading());
     try {
-      await ref.read(restoredDataProvider).keep(from: account.id, to: current, intoExisting: true);
+      await container.read(restoredDataProvider).keep(from: account.id, to: current, intoExisting: true);
       await _record.clear();
     } on Object {
       return _show(const _Failed());
@@ -506,12 +536,38 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   Future<void> discard(ManifestAccount account) async {
     _show(const _Loading());
     try {
-      await ref.read(restoredDataProvider).discard(account.id);
+      await container.read(restoredDataProvider).discard(account.id);
       await _record.clear();
     } on Object {
       return _show(const _Failed());
     }
     exit(const RestoreExitFresh());
+  }
+
+  /// The account already on this phone, if the restored data may go into
+  /// it. A locked account being replaced never counts.
+  String? get _current => replaceLockedAccount ? null : container.read(currentUserIdProvider)?.value;
+
+  bool _lockedDropped = false;
+
+  /// Removes the locked device-only account the patient could not open: its
+  /// credentials and flow keys, and its files unless the backup restored the
+  /// same account (they are the restored ones then). Its rows went with the
+  /// replaced database. Signed out, so nothing reads as that account.
+  Future<void> _dropLockedAccount(List<ManifestAccount> restored) async {
+    if (_lockedDropped) return;
+    final keychain = container.read(secureStorageProvider);
+    final pinned = await keychain.readToken(GoOnlineController.kLocalId);
+    final locked =
+        (pinned != null && pinned.isNotEmpty) ? pinned : await keychain.readToken(OfflineAccountService.kUserId);
+    final hasLocked = locked != null && locked.isNotEmpty;
+    if (hasLocked && !restored.any((a) => a.id == locked)) {
+      await container.read(userFileStoreProvider).deleteOwnerFiles(owner: locked);
+    }
+    await Future.forEach(kDeviceAccountFlowKeys, keychain.deleteToken);
+    await container.read(offlineAccountServiceProvider).wipe();
+    _lockedDropped = true;
+    if (hasLocked) container.read(eventBusProvider).publish(UserSignedOut(userId: UserId.value(locked)));
   }
 
   /// Creates the device-only account that keeps [account]'s data (a new
@@ -528,9 +584,10 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     if (password != confirm) return _show(_Lock(account, error: _LockError.mismatch));
     _show(const _Loading());
     try {
-      final id =
-          _deviceOnlyId ??= await ref.read(offlineAccountServiceProvider).create(email: email, password: password);
-      await ref.read(restoredDataProvider).keep(from: account.id, to: id);
+      if (replaceLockedAccount && _deviceOnlyId == null) await _dropLockedAccount(_restoredAccounts ?? const []);
+      final id = _deviceOnlyId ??=
+          await container.read(offlineAccountServiceProvider).create(email: email, password: password);
+      await container.read(restoredDataProvider).keep(from: account.id, to: id);
       await _record.clear();
     } on Object {
       return _show(_Lock(account, error: _LockError.failed));
@@ -554,7 +611,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
 
   void _log(String name, Map<String, Object?> props) {
     try {
-      ref.read(analyticsLoggerProvider).logEvent(name, props: props, key: true);
+      container.read(analyticsLoggerProvider).logEvent(name, props: props, key: true);
     } on Object {
       // Telemetry never stops a restore.
     }
@@ -571,9 +628,13 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
 /// removing an account), so the patient confirms the replacement first. A
 /// restore cut short is finished without asking again.
 class RestoreFlow extends ConsumerStatefulWidget {
-  const RestoreFlow({this.replaceExisting = false, super.key});
+  const RestoreFlow({this.replaceExisting = false, this.replaceLockedAccount = false, super.key});
 
   final bool replaceExisting;
+
+  /// Opened from Unlock's "Start over": the locked account is replaced by
+  /// the restored one, which gets a new password.
+  final bool replaceLockedAccount;
 
   @override
   ConsumerState<RestoreFlow> createState() => _RestoreFlowState();
@@ -596,9 +657,10 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
     if (_started) return;
     _started = true;
     _c = _RestoreFlowController(
-      ref: ref,
+      container: ProviderScope.containerOf(context, listen: false),
       prefs: AppScope.of(context).backup,
       replaceExisting: widget.replaceExisting,
+      replaceLockedAccount: widget.replaceLockedAccount,
       confirmReplace: _confirmReplace,
       exit: _exit,
     );
@@ -658,8 +720,10 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
     return ValueListenableBuilder<_RestoreView>(
       valueListenable: _c,
       builder: (context, view, _) => PopScope(
-        // Never leave while the database is being swapped.
-        canPop: view is! _Progress,
+        // Never leave once a backup is chosen until the restore has ended
+        // (key, checks, swap), nor while restored data is being moved.
+        // Searching can be left.
+        canPop: view is! _Progress && !(view is _Loading && view.target == null),
         child: Scaffold(
           backgroundColor: AppColors.cream50,
           body: SafeArea(
@@ -715,7 +779,7 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
                 s,
                 r.candidate(
                   c.header.deviceModel,
-                  MaterialLocalizations.of(context).formatMediumDate(c.header.createdAt.toLocal()),
+                  MaterialLocalizations.of(context).formatFullDate(c.header.createdAt.toLocal()),
                 ),
                 () => unawaited(_c.choose(c)),
               ),
