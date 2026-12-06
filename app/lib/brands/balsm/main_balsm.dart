@@ -412,6 +412,7 @@ Future<void> bootstrap({
           local: keychain,
           localOwners: () => localBackupOwners(ref.read(appDatabaseProvider), fileStore),
           hasCloudCopy: () => hasKeptBackup(keychain),
+          driveQuota: () => DriveBackupStore(clientFactory: driveAppDataClient).quota(),
           onlineStream: connectivityOnlineStream(),
           onProgress: progress,
         );
@@ -424,6 +425,16 @@ Future<void> bootstrap({
       // picker). Closing the database goes through the handle, so the flow
       // can reopen the restored file.
       if (backupLocations != null) ...[
+        // What the Storage sheet's breakdown measures; the database is read
+        // per use, so a restore's swapped file is never a stale handle.
+        storageUsageProvider.overrideWith(
+          (ref) => StorageUsageService(
+            db: ref.read(appDatabaseProvider),
+            dbFile: backupLocations.dbFile,
+            vaultRoot: backupLocations.vaultRoot,
+            vault: fileStore,
+          ).compute(),
+        ),
         restoreEngineForProvider.overrideWith(
           (ref) {
             final db = ref.watch(appDatabaseProvider);

@@ -134,6 +134,21 @@ void main() {
     await temp.delete(recursive: true);
   });
 
+  test('storedBytes is null before a backup, then the newest generation: db plus its files', () async {
+    final e = engine();
+    expect(await e.storedBytes(), isNull);
+    await e.run(passwordRequired: false);
+    final g = (await manifest()).generations.first;
+    expect(await e.storedBytes(), g.dbBytes + 'alpha'.length + 'bravo'.length + 'charlie'.length);
+  });
+
+  test('storedBytes is null, never thrown, when the manifest cannot be read', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    store.objects[BackupPaths.manifest(await backupId())] = Uint8List.fromList([1, 2, 3]);
+    expect(await e.storedBytes(), isNull);
+  });
+
   test('first run uploads files, one db, then a manifest that decodes with the BMK', () async {
     final at = DateTime.utc(2026, 12, 6, 10);
     final result = await engine(at: at).run(passwordRequired: false);

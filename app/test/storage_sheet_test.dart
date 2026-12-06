@@ -6,6 +6,7 @@ import 'package:app/balsm_app/kit.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:app/balsm_app/widgets/data_loc_pill.dart';
+import 'package:app/balsm_app/widgets/storage_breakdown.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +38,12 @@ void main() {
   late _Service service;
   late _Analytics analytics;
 
+  /// What the breakdown reads; unset, the sheet has no breakdown (as when the
+  /// phone cannot be measured).
+  StorageUsage? usage;
+  int? backupBytes;
+  CloudQuota? quota;
+
   setUpAll(() {
     registerFallbackValue(BackupTarget.drive);
   });
@@ -44,6 +51,11 @@ void main() {
   setUp(() {
     service = _Service();
     analytics = _Analytics();
+    usage = null;
+    backupBytes = null;
+    quota = null;
+    when(() => service.lastBackupBytes()).thenAnswer((_) async => backupBytes);
+    when(() => service.quota()).thenAnswer((_) async => quota);
     when(() => service.passwordRequiredFor(any())).thenAnswer(
       (i) => defaultTargetPlatform == TargetPlatform.android || i.positionalArguments.first == BackupTarget.drive,
     );
@@ -89,6 +101,7 @@ void main() {
         backupPrefsProvider.overrideWith((_) => state.backup),
         backupServiceProvider.overrideWithValue(service),
         analyticsLoggerProvider.overrideWithValue(analytics),
+        if (usage != null) storageUsageProvider.overrideWith((_) async => usage!),
       ],
     );
     addTearDown(container.dispose);
@@ -561,10 +574,137 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('has a Backup settings row and a slot for the breakdown', (tester) async {
+  testWidgets('has a Backup settings row', (tester) async {
     final s = stateWith();
     await openSheet(tester, s);
     expect(find.text(st(s).store_settings_row), findsOneWidget);
-    expect(storageBreakdownSlot(tester.element(find.byType(MaterialApp))), isA<SizedBox>());
+  });
+
+  group('storage breakdown', () {
+    const kb = 1024;
+    const mb = 1024 * kb;
+    const gb = 1024 * mb;
+
+    StorageUsage measured(Map<UsageCategory, int> some) =>
+        StorageUsage({for (final c in UsageCategory.values) c: some[c] ?? 0});
+
+    Future<void> backedUp(PatientAppState s, BackupTarget target) async {
+      await s.backup.setTarget(target);
+      await s.backup.setEnabled(true);
+    }
+
+    testWidgets('lists only the kinds with data, largest first, with the phone total', (tester) async {
+      usage = measured({
+        UsageCategory.labTests: 3 * mb,
+        UsageCategory.checkInPhotos: (12.4 * mb).round(),
+        UsageCategory.healthData: 900 * kb,
+      });
+      final s = stateWith();
+      await openSheet(tester, s);
+      final t = st(s);
+
+      expect(find.text(t.store_breakdown), findsOneWidget);
+      expect(find.text('12.4 MB'), findsOneWidget);
+      expect(find.text('3.0 MB'), findsOneWidget);
+      expect(find.text('900.0 KB'), findsOneWidget);
+      expect(find.text(t.usage_scans), findsNothing, reason: 'zero-byte rows are hidden');
+      expect(find.text(t.usage_other), findsNothing);
+      final photos = tester.getTopLeft(find.text(t.usage_checkin)).dy;
+      final labs = tester.getTopLeft(find.text(t.usage_lab)).dy;
+      final health = tester.getTopLeft(find.text(t.usage_health)).dy;
+      expect(photos, lessThan(labs));
+      expect(labs, lessThan(health));
+      expect(find.text(t.usage_on_phone('16.3 MB')), findsOneWidget);
+      expect(find.byType(FractionallySizedBox), findsNWidgets(3));
+    });
+
+    testWidgets('gigabytes read in GB', (tester) async {
+      usage = measured({UsageCategory.other: (1.5 * gb).round()});
+      final s = stateWith();
+      await openSheet(tester, s);
+      expect(find.text('1.5 GB'), findsWidgets);
+    });
+
+    testWidgets('with backup off there is no backup line and no quota', (tester) async {
+      usage = measured({UsageCategory.scans: mb});
+      backupBytes = 5 * mb;
+      final s = stateWith();
+      await openSheet(tester, s);
+      expect(find.textContaining(st(s).usage_backup('').trim()), findsNothing);
+      verifyNever(() => service.quota());
+    });
+
+    testWidgets('Drive shows the backup size and the real quota', (tester) async {
+      usage = measured({UsageCategory.scans: mb});
+      backupBytes = (2.5 * mb).round();
+      quota = const CloudQuota(usedBytes: 3 * gb, limitBytes: 15 * gb);
+      final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
+      await openSheet(tester, s);
+      final line = '${st(s).usage_backup('2.5 MB')} · ${st(s).usage_quota_of('3.0 GB', '15.0 GB')}';
+      expect(find.text(line), findsOneWidget);
+      expect(find.textContaining('5 GB'), findsNothing, reason: 'never a fixed allowance');
+    });
+
+    testWidgets('an unlimited Drive account says only what is used', (tester) async {
+      usage = measured({UsageCategory.scans: mb});
+      backupBytes = mb;
+      quota = const CloudQuota(usedBytes: 3 * gb);
+      final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
+      await openSheet(tester, s);
+      expect(find.text('${st(s).usage_backup('1.0 MB')} · ${st(s).usage_quota_used('3.0 GB')}'), findsOneWidget);
+    });
+
+    testWidgets('iCloud shows the backup size and no quota', (tester) async {
+      usage = measured({UsageCategory.scans: mb});
+      backupBytes = 2 * mb;
+      final s = stateWith();
+      await backedUp(s, BackupTarget.icloud);
+      await openSheet(tester, s, platform: TargetPlatform.iOS);
+      expect(find.text(st(s).usage_backup('2.0 MB')), findsOneWidget);
+      expect(find.textContaining(' · '), findsNothing);
+      expect(find.textContaining('5 GB'), findsNothing);
+    });
+
+    testWidgets('no backup yet: the phone total only', (tester) async {
+      usage = measured({UsageCategory.scans: mb});
+      final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
+      await openSheet(tester, s);
+      expect(find.text(st(s).usage_on_phone('1.0 MB')), findsOneWidget);
+      expect(find.textContaining(st(s).usage_backup('').trim()), findsNothing);
+    });
+
+    testWidgets('a figure that cannot be read hides itself, never errors', (tester) async {
+      usage = measured({UsageCategory.scans: mb});
+      when(() => service.lastBackupBytes()).thenThrow(StateError('boom'));
+      final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
+      await openSheet(tester, s);
+      expect(find.text(st(s).usage_on_phone('1.0 MB')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('lays out in Arabic with Arabic digits', (tester) async {
+      usage = measured({UsageCategory.checkInPhotos: (12.4 * mb).round(), UsageCategory.scans: 2 * mb});
+      final s = stateWith()..setLang(LanguageCode.ar);
+      await openSheet(tester, s);
+      final t = st(s);
+      expect(find.text(t.usage_checkin), findsOneWidget);
+      expect(find.text('١٢٫٤ م.ب'), findsOneWidget);
+      expect(find.text(t.usage_on_phone('١٤٫٤ م.ب')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('sizes: KB under a megabyte, MB under a gigabyte, else GB', () {
+      final t = PatientAppState().strings.storage;
+      expect(formatBytes(t, 0, ar: false), '0.0 KB');
+      expect(formatBytes(t, 1536, ar: false), '1.5 KB');
+      expect(formatBytes(t, mb - 1, ar: false), '1.0 MB');
+      expect(formatBytes(t, mb, ar: false), '1.0 MB');
+      expect(formatBytes(t, gb - 1, ar: false), '1.0 GB');
+      expect(formatBytes(t, gb, ar: false), '1.0 GB');
+    });
   });
 }

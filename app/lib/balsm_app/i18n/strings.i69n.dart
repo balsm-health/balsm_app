@@ -3688,6 +3688,22 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_loc_label => "Stored on";
   String get store_encrypted_note =>
       "Anything that leaves this phone is encrypted here first, and you choose where it goes.";
+  String get store_breakdown => "Breakdown";
+  String get usage_lab => "Lab tests";
+  String get usage_scans => "Scans";
+  String get usage_reports => "Reports";
+  String get usage_rx => "Prescriptions";
+  String get usage_care => "Care team files";
+  String get usage_checkin => "Check-in photos";
+  String get usage_health => "Health data";
+  String get usage_other => "Other";
+  String usage_kb(String n) => "$n KB";
+  String usage_mb(String n) => "$n MB";
+  String usage_gb(String n) => "$n GB";
+  String usage_on_phone(String size) => "On this phone: $size";
+  String usage_backup(String size) => "Backup: $size";
+  String usage_quota_of(String used, String limit) => "$used of $limit used";
+  String usage_quota_used(String used) => "$used used";
   String get store_whole_journal =>
       "Backup copies your whole journal as one encrypted file, so a cloud is on or off for everything, not per category.";
   String get store_not_synced => "Not synced yet";
@@ -3816,6 +3832,38 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_loc_label;
       case 'store_encrypted_note':
         return store_encrypted_note;
+      case 'store_breakdown':
+        return store_breakdown;
+      case 'usage_lab':
+        return usage_lab;
+      case 'usage_scans':
+        return usage_scans;
+      case 'usage_reports':
+        return usage_reports;
+      case 'usage_rx':
+        return usage_rx;
+      case 'usage_care':
+        return usage_care;
+      case 'usage_checkin':
+        return usage_checkin;
+      case 'usage_health':
+        return usage_health;
+      case 'usage_other':
+        return usage_other;
+      case 'usage_kb':
+        return usage_kb;
+      case 'usage_mb':
+        return usage_mb;
+      case 'usage_gb':
+        return usage_gb;
+      case 'usage_on_phone':
+        return usage_on_phone;
+      case 'usage_backup':
+        return usage_backup;
+      case 'usage_quota_of':
+        return usage_quota_of;
+      case 'usage_quota_used':
+        return usage_quota_used;
       case 'store_whole_journal':
         return store_whole_journal;
       case 'store_not_synced':

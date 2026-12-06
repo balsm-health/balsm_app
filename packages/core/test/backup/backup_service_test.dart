@@ -18,6 +18,8 @@ class _FakeEngine implements BackupEngine {
   int storedDeletes = 0;
   int separates = 0;
   final passwords = <String?>[];
+  int? stored = 4096;
+  bool storedThrows = false;
   bool _running = false;
 
   @override
@@ -38,6 +40,12 @@ class _FakeEngine implements BackupEngine {
     } finally {
       _running = false;
     }
+  }
+
+  @override
+  Future<int?> storedBytes() async {
+    if (storedThrows) throw const SocketException('down');
+    return stored;
   }
 
   @override
@@ -76,6 +84,8 @@ void main() {
   /// Accounts with data on the phone, and whether a cloud copy was kept.
   late Set<String> owners;
   late bool hasCopy;
+  late CloudQuota? driveQuota;
+  late bool quotaFails;
 
   BackupService build() => BackupService(
         bus: bus,
@@ -87,6 +97,7 @@ void main() {
         local: local,
         localOwners: () async => owners,
         hasCloudCopy: () async => hasCopy,
+        driveQuota: () async => quotaFails ? throw const SocketException('down') : driveQuota,
         onlineStream: online.stream,
         onProgress: progress.add,
       );
@@ -103,6 +114,8 @@ void main() {
     progress = [];
     owners = {'u1', 'u2'};
     hasCopy = false;
+    driveQuota = const CloudQuota(usedBytes: 100, limitBytes: 1000);
+    quotaFails = false;
   });
 
   tearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -905,6 +918,34 @@ void main() {
       await pumpEventQueue();
       expect(status.state.state, SyncState.error);
       expect(status.state.message, 'platform');
+      svc.dispose();
+    });
+  });
+
+  group('storage figures', () {
+    test("lastBackupBytes is the current target's stored backup size", () async {
+      final svc = build();
+      expect(await svc.lastBackupBytes(), 4096);
+      svc.dispose();
+    });
+
+    test('lastBackupBytes is null with no backup, or when the engine throws', () async {
+      drive().stored = null;
+      final svc = build();
+      expect(await svc.lastBackupBytes(), isNull);
+      drive().storedThrows = true;
+      expect(await svc.lastBackupBytes(), isNull);
+      svc.dispose();
+    });
+
+    test("quota is Drive's; null on iCloud, and null when Drive fails", () async {
+      final svc = build();
+      expect((await svc.quota())!.limitBytes, 1000);
+      quotaFails = true;
+      expect(await svc.quota(), isNull);
+      quotaFails = false;
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      expect(await svc.quota(), isNull);
       svc.dispose();
     });
   });

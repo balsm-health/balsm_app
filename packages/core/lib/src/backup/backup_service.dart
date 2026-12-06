@@ -13,6 +13,7 @@ import '../secure_storage/secure_storage_wrapper.dart';
 import '../telemetry/analytics_logger.dart';
 import 'engine/backup_engine.dart';
 import 'engine/restore_engine.dart';
+import 'storage_usage.dart';
 import 'store/backup_store.dart';
 import 'sync_status.dart';
 
@@ -79,6 +80,7 @@ class BackupService {
     required SecureStorageWrapper local,
     required Future<Set<String>> Function() localOwners,
     Future<bool> Function()? hasCloudCopy,
+    Future<CloudQuota?> Function()? driveQuota,
     Stream<bool>? onlineStream,
     void Function(BackupProgress? progress)? onProgress,
   })  : _engineFor = engineFor,
@@ -89,6 +91,7 @@ class BackupService {
         _local = local,
         _localOwners = localOwners,
         _hasCloudCopy = hasCloudCopy ?? (() async => false),
+        _driveQuota = driveQuota,
         _onProgress = onProgress {
     _flushSub = bus.events.where((e) => e.eventName == 'backup_flush_requested').listen((_) => _inBackground(flush()));
     _onlineSub = onlineStream?.listen((online) {
@@ -135,6 +138,7 @@ class BackupService {
   /// Whether a cloud copy made or restored by this phone exists, even while
   /// backup is off (the user kept it when turning backup off).
   final Future<bool> Function() _hasCloudCopy;
+  final Future<CloudQuota?> Function()? _driveQuota;
   final void Function(BackupProgress?)? _onProgress;
 
   StreamSubscription<void>? _flushSub;
@@ -436,6 +440,27 @@ class BackupService {
     final target = (await _settings()).target;
     await _serial(() => _engineFor(target).setPassword(password));
     if (password != null) await flush(manual: true);
+  }
+
+  /// Size of the backup in the current target (the newest generation's
+  /// database and files, from its manifest); null when there is none or it
+  /// cannot be read. Never throws: it feeds a display.
+  Future<int?> lastBackupBytes() async {
+    try {
+      return await _engineFor((await _settings()).target).storedBytes();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// The account's storage when the target is Google Drive; null for iCloud
+  /// (which reports none) or when Drive cannot be asked. Never throws.
+  Future<CloudQuota?> quota() async {
+    try {
+      return (await _settings()).target == BackupTarget.drive ? await _driveQuota?.call() : null;
+    } on Object {
+      return null;
+    }
   }
 
   /// Deletes the whole backup from the current target. Accounts whose

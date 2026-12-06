@@ -3902,6 +3902,22 @@ class StorageStrings_ar extends StorageStrings {
   String get store_loc_label => "مكان الحفظ";
   String get store_encrypted_note =>
       "أي شيء يغادر هذا الهاتف يُشفَر هنا أولاً، وأنت من يختار مكانه.";
+  String get store_breakdown => "التفاصيل";
+  String get usage_lab => "تحاليل";
+  String get usage_scans => "أشعة";
+  String get usage_reports => "تقارير";
+  String get usage_rx => "الروشتات";
+  String get usage_care => "ملفات فريق الرعاية";
+  String get usage_checkin => "صور المتابعة";
+  String get usage_health => "البيانات الصحية";
+  String get usage_other => "أخرى";
+  String usage_kb(String n) => "$n ك.ب";
+  String usage_mb(String n) => "$n م.ب";
+  String usage_gb(String n) => "$n ج.ب";
+  String usage_on_phone(String size) => "على هذا الهاتف: $size";
+  String usage_backup(String size) => "النسخة الاحتياطية: $size";
+  String usage_quota_of(String used, String limit) => "استُخدم $used من $limit";
+  String usage_quota_used(String used) => "استُخدم $used";
   String get store_whole_journal =>
       "ينسخ النسخ الاحتياطي سجلك كله كملف مشفّر واحد، فتكون السحابة مُفعّلة أو متوقفة لكل شيء، لا لكل فئة.";
   String get store_not_synced => "لم تتم المزامنة بعد";
@@ -4029,6 +4045,38 @@ class StorageStrings_ar extends StorageStrings {
         return store_loc_label;
       case 'store_encrypted_note':
         return store_encrypted_note;
+      case 'store_breakdown':
+        return store_breakdown;
+      case 'usage_lab':
+        return usage_lab;
+      case 'usage_scans':
+        return usage_scans;
+      case 'usage_reports':
+        return usage_reports;
+      case 'usage_rx':
+        return usage_rx;
+      case 'usage_care':
+        return usage_care;
+      case 'usage_checkin':
+        return usage_checkin;
+      case 'usage_health':
+        return usage_health;
+      case 'usage_other':
+        return usage_other;
+      case 'usage_kb':
+        return usage_kb;
+      case 'usage_mb':
+        return usage_mb;
+      case 'usage_gb':
+        return usage_gb;
+      case 'usage_on_phone':
+        return usage_on_phone;
+      case 'usage_backup':
+        return usage_backup;
+      case 'usage_quota_of':
+        return usage_quota_of;
+      case 'usage_quota_used':
+        return usage_quota_used;
       case 'store_whole_journal':
         return store_whole_journal;
       case 'store_not_synced':

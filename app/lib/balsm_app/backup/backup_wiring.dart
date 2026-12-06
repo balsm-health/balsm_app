@@ -169,9 +169,14 @@ class BackupLocations {
     required this.tempDir,
     required this.restoreWorkDir,
     required this.lockFile,
+    required this.vaultRoot,
   });
 
   final File dbFile;
+
+  /// The encrypted file vault (see `createUserFileStore`, which roots it at
+  /// the same place); its files' sizes are read for the Storage breakdown.
+  final Directory vaultRoot;
 
   /// The cross-isolate backup lock, shared by the app and the background task
   /// (see `BackupRunLock`).
@@ -192,6 +197,7 @@ class BackupLocations {
       tempDir: Directory('${temp.path}/backup'),
       restoreWorkDir: Directory('${support.path}/restore_work'),
       lockFile: File('${support.path}/backup/run.lock'),
+      vaultRoot: Directory('${docs.path}/vault'),
     );
   }
 }

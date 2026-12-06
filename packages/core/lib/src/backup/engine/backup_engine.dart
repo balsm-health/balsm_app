@@ -214,6 +214,23 @@ class BackupEngine {
         await _store.put(path, encoded);
       });
 
+  /// Size of the backup in the store: the newest generation's database plus
+  /// its files, from the manifest. Null when there is no backup, no key, or
+  /// the manifest cannot be read; never throws. Read-only: takes no lock.
+  Future<int?> storedBytes() async {
+    try {
+      final vaulted = await _keyVault.read();
+      if (vaulted == null) return null;
+      final bytes = await _store.get(BackupPaths.manifest(vaulted.backupId));
+      if (bytes == null) return null;
+      final manifest = await ManifestCodec.decode(bytes, await BackupKeys(vaulted.master).manifestKey());
+      final latest = manifest.generations.firstOrNull;
+      return latest == null ? null : latest.dbBytes + latest.files.values.fold<int>(0, (a, f) => a + f.bytes);
+    } on Object {
+      return null;
+    }
+  }
+
   /// Deletes this backup's objects, legacy objects and every local copy of
   /// the key material (vault, wrapped key, pending takeover).
   Future<void> deleteAll() => _exclusiveLocked(() async {

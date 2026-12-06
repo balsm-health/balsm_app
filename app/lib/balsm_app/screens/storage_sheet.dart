@@ -14,6 +14,7 @@ import '../i18n/strings.i69n.dart';
 import '../kit.dart';
 import '../storage_target.dart';
 import '../widgets/badges.dart';
+import '../widgets/storage_breakdown.dart';
 import 'backup_host.dart';
 
 /// Storage & backup (design: `storage.jsx` `StorageSyncSheet`).
@@ -49,9 +50,8 @@ Future<void> _open(BuildContext context) async {
   );
 }
 
-/// Where the Breakdown section (what each kind of data takes up) goes. Empty
-/// until it is built.
-Widget storageBreakdownSlot(BuildContext context) => const SizedBox.shrink();
+/// The Breakdown section: what each kind of data takes up on this phone.
+Widget storageBreakdownSlot(BuildContext context) => StorageBreakdown(s: AppScope.of(context));
 
 /// Where a category's data is: the active backup target when backup is on
 /// (the same for every category: the whole journal goes together), plus

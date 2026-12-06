@@ -5,6 +5,7 @@ import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 
 import '../google_sign_in_gate.dart';
+import '../storage_usage.dart';
 import 'backup_store.dart';
 
 /// [BackupStore] in the user's private Google Drive `appDataFolder`. The path
@@ -69,6 +70,16 @@ class DriveBackupStore implements BackupStore {
     final api = await _api();
     final files = await _listFiles(api, prefix);
     await Future.wait(files.values.map(api.files.delete));
+  }
+
+  /// The Google account's storage (shared by Drive, Photos and Gmail); null
+  /// when Drive does not report it. A missing `limit` means unlimited.
+  Future<CloudQuota?> quota() async {
+    final about = await (await _api()).about.get($fields: 'storageQuota');
+    final q = about.storageQuota;
+    final used = int.tryParse(q?.usage ?? '');
+    if (used == null) return null;
+    return CloudQuota(usedBytes: used, limitBytes: int.tryParse(q?.limit ?? ''));
   }
 
   Future<String?> _findId(drive.DriveApi api, String path) async {

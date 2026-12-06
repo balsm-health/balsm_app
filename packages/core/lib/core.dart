@@ -33,6 +33,7 @@ export 'src/backup/manifest/backup_manifest.dart';
 export 'src/backup/store/backup_store.dart';
 export 'src/backup/store/cloudkit_backup_store.dart';
 export 'src/backup/store/drive_backup_store.dart';
+export 'src/backup/storage_usage.dart';
 export 'src/backup/sync_status.dart';
 export 'src/backup/sync_status_badge.dart';
 export 'src/cache/cache_row.dart';

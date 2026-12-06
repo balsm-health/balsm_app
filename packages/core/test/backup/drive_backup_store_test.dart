@@ -15,6 +15,7 @@ class _FakeDrive {
   int creates = 0;
   int updates = 0;
   http.Response? failUpload;
+  Map<String, Object?>? storageQuota;
   int _next = 0;
 
   http.Client client() => MockClient(_handle);
@@ -42,6 +43,9 @@ class _FakeDrive {
     if (r.method == 'DELETE') {
       files.remove(path.split('/').last);
       return http.Response('', 204);
+    }
+    if (path.endsWith('/about')) {
+      return http.Response(jsonEncode({if (storageQuota != null) 'storageQuota': storageQuota}), 200, headers: json);
     }
     if (path.endsWith('/files')) {
       final q = r.url.queryParameters['q']!;
@@ -87,6 +91,24 @@ void main() {
     expect(fake.updates, 1);
     expect(fake.files.values.single.name, 'backup/a/manifest');
     expect(utf8.decode((await store.get('backup/a/manifest'))!), 'two');
+  });
+
+  test('quota maps the Drive usage and limit', () async {
+    fake.storageQuota = {'usage': '1500', 'limit': '16106127360'};
+    final q = (await store.quota())!;
+    expect(q.usedBytes, 1500);
+    expect(q.limitBytes, 16106127360);
+  });
+
+  test('quota without a limit is unlimited', () async {
+    fake.storageQuota = {'usage': '42'};
+    final q = (await store.quota())!;
+    expect(q.usedBytes, 42);
+    expect(q.limitBytes, isNull);
+  });
+
+  test('quota is null when Drive reports none', () async {
+    expect(await store.quota(), isNull);
   });
 
   test('get returns null for a missing path', () async {
