@@ -21,6 +21,7 @@ export 'src/backup/backup_service.dart';
 export 'src/backup/blob_codec.dart';
 export 'src/backup/concurrent_conflict_resolver.dart';
 export 'src/backup/drive_backup_adapter.dart';
+export 'src/backup/engine/db_snapshotter.dart';
 export 'src/backup/google_sign_in_gate.dart';
 export 'src/backup/icloud_backup_adapter.dart';
 export 'src/backup/keys/backup_key_vault.dart';
