@@ -10,29 +10,38 @@ import 'package:profile/profile.dart';
 
 import '../app_state.dart';
 import '../flags.dart';
-import '../i18n/strings.i69n.dart';
 import '../kit.dart';
 import '../storage_target.dart';
 import '../widgets/badges.dart';
-import '../widgets/storage_breakdown.dart';
+import '../widgets/storage_overview.dart';
 import 'backup_host.dart';
 
-/// Storage & backup (design: `storage.jsx` `StorageSyncSheet`).
+/// Storage & sync as a sheet (design: `storage.jsx` StorageSyncSheet, the
+/// same body as the Storage & sync screen: `backup.jsx` BkStorageOverview in
+/// the sheet's eyebrow style, then the cloud accounts and what syncs where).
 ///
-/// The design's provider cards: This device (always on), iCloud, Google Drive
-/// and Balsm Cloud. The whole journal is backed up, end-to-end encrypted, to
-/// the one card that is active, so a cloud is on or off for everything, never
-/// per category. Picking a card turns backup on (from "This device"), moves it
-/// (from another cloud) or, picking This device, stops it; the flows live in
-/// the account module's `BackupActions`, shared with the backup settings.
+/// The cloud accounts are the backup targets: the whole journal is backed up,
+/// end-to-end encrypted, to the one cloud that is connected, so a cloud is on
+/// or off for everything, never per category. Connecting a cloud turns
+/// backup on (or moves it from the other cloud); Disconnect stops it. The
+/// flows live in the account module's `BackupActions`, shared with the
+/// Storage & sync screen.
 ///
-/// Every claim here is real: a card is selectable only when its target can
-/// receive a backup on this phone ([StorageTargetAvailability.isAvailable]),
-/// and the active card's status line is the backup service's own state.
+/// Every claim here is real: a cloud can be connected only when its target
+/// can receive a backup on this phone ([StorageTargetAvailability.isAvailable]),
+/// and the connected cloud's status line is the backup service's own state.
 /// Balsm Cloud has no backup adapter yet and reads "Coming soon". The care
 /// team, which mirrors to Balsm Cloud row by row outside the backup, keeps its
-/// own switch ([careSyncsToCloud]).
+/// own switch (`careSyncsToCloud`).
 void showStorageSync(BuildContext context) => unawaited(_open(context));
+
+/// Profile's "Storage & sync": the design moved the backup into one screen
+/// (Profile › Storage & sync), so with backup available it opens that screen;
+/// without it, only this phone's storage is left to show, in the sheet.
+void openStorageAndSync(BuildContext context) {
+  if (AppScope.of(context).backup.featureOn) return openBackupSettings(context);
+  showStorageSync(context);
+}
 
 Future<void> _open(BuildContext context) async {
   final s = AppScope.of(context);
@@ -49,31 +58,6 @@ Future<void> _open(BuildContext context) async {
     ),
   );
 }
-
-/// The Breakdown section: what each kind of data takes up on this phone.
-Widget storageBreakdownSlot(BuildContext context) => StorageBreakdown(s: AppScope.of(context));
-
-/// Where a category's data is: the active backup target when backup is on
-/// (the same for every category: the whole journal goes together), plus
-/// Balsm Cloud for the care team while its mirror is on. A list because the
-/// pill, the summary line and the stacked icons all read from it.
-List<StorageTarget> syncTargetsFor(DataCategory category, PatientAppState s) => [
-      if (s.backup.active) storageTargetFor(s.backup.target),
-      if (category == DataCategory.care && careSyncsToCloud(s)) StorageTarget.balsmCloud,
-    ];
-
-/// Whether the care team is being mirrored to Balsm Cloud: the sync flags are
-/// on, the account has a server side at all, and the patient has not switched
-/// the mirror off.
-bool careSyncsToCloud(PatientAppState s) =>
-    cloudSyncOn(DataCategory.care, s.flags) && s.accountMode == AccountMode.online && s.careCloudSync;
-
-/// "This device only" / "Device + iCloud" / "Device + 2 clouds".
-String locSummary(StorageStrings s, List<StorageTarget> targets) => switch (targets.length) {
-      0 => s.store_device_only_sum,
-      1 => s.store_device_plus(targets.first.label(s)),
-      _ => s.store_device_plus_n('${targets.length}'),
-    };
 
 /// What a patient sees while a backup is moving or starting.
 enum _Busy { none, connecting, migrating }
@@ -110,13 +94,10 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         },
       );
 
-  /// A card was tapped.
-  Future<void> _select(StorageTarget t) async {
+  /// Connect was tapped on a cloud: turns backup on with it, or moves the
+  /// backup there from the other cloud.
+  Future<void> _connect(StorageTarget t) async {
     final prefs = s.backup;
-    if (t.isLocal) {
-      if (prefs.enabled) await _actions(t).turnOff();
-      return;
-    }
     final target = t.toBackupTarget();
     if (target == null || (prefs.enabled && prefs.target == target)) return;
     final actions = _actions(t);
@@ -129,6 +110,12 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
     } finally {
       if (mounted) setState(() => _busy = _Busy.none);
     }
+  }
+
+  /// Disconnect on the connected cloud: confirms, stops backing up and offers
+  /// to delete the copy there.
+  Future<void> _disconnect() async {
+    if (s.backup.enabled) await _actions(StorageTarget.local).turnOff();
   }
 
   @override
@@ -158,7 +145,10 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
                         const Icon(LucideIcons.hardDrive, size: 20, color: AppColors.textTertiary),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(st.storage, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
+                          child: Semantics(
+                            header: true,
+                            child: Text(st.storage, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
+                          ),
                         ),
                         RoundBtn(
                           icon: LucideIcons.x,
@@ -187,67 +177,79 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
     );
   }
 
-  Widget _content(SyncStatus status, BackupProgress? progress) =>
-      _busy == _Busy.none ? _picker(status, progress) : _working(progress);
+  Widget _content(SyncStatus status, BackupProgress? progress) => _busy == _Busy.none
+      ? _picker(status, progress)
+      : _Working(
+          s: s,
+          target: _busyTarget ?? StorageTarget.local,
+          migrating: _busy == _Busy.migrating,
+          m: _m,
+          progress: progress,
+        );
 
-  /// The provider cards, then what sits under them.
+  /// The overview, the cloud accounts, then what sits under them.
   Widget _picker(SyncStatus status, BackupProgress? progress) {
     final st = s.strings.storage;
     final prefs = s.backup;
     final flagsOn = prefs.featureOn;
-    final active = prefs.active ? storageTargetFor(prefs.target) : StorageTarget.local;
+    final connected = prefs.active ? storageTargetFor(prefs.target) : null;
     final careSwitch = cloudSyncOn(DataCategory.care, s.flags) && s.accountMode == AccountMode.online;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 0, 16),
+          padding: const EdgeInsetsDirectional.only(top: 12),
           child: Text(flagsOn ? st.store_backup_intro : st.store_intro, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
         ),
-        ...StorageTarget.picker.where((t) => _visible(t, flagsOn)).map(
-              (t) => Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 10),
-                child: _ProviderCard(
-                  s: s,
-                  target: t,
-                  active: t == active,
-                  available: t.isAvailable(s.flags),
-                  subtitle: _subtitle(t, t == active, status, progress),
-                  warn: t == active && !t.isLocal && _needsAttention(status),
-                  onTap: () => unawaited(_select(t)),
-                ),
-              ),
-            ),
+        StorageOverview(s: s, inSheet: true),
+        if (flagsOn) ...[
+          _Eyebrow(s: s, text: st.store_accounts),
+          _AccountsCard(
+            rows: StorageTarget.picker.where(_visible).map((t) {
+              final active = t == connected;
+              return _AccountRow(
+                s: s,
+                target: t,
+                active: active,
+                available: t.isAvailable(s.flags),
+                subtitle: _subtitle(t, active, status, progress),
+                warn: active && _needsAttention(status),
+                onConnect: () => unawaited(_connect(t)),
+                onDisconnect: () => unawaited(_disconnect()),
+              );
+            }).toList(),
+          ),
+        ],
         if (prefs.active && status.state == SyncState.ownedElsewhere)
           Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: 10),
-            child: PButton(
-              _m.backUpSeparately,
-              variant: BtnVariant.secondary,
-              accent: s.accent,
-              ar: ar,
-              block: true,
+            padding: const EdgeInsetsDirectional.only(top: 10),
+            child: _SheetButton(
+              s: s,
+              id: 'backup.backUpSeparately',
+              label: _m.backUpSeparately,
               onTap: () => unawaited(ref.read(backupServiceProvider).backUpSeparately()),
             ),
           ),
         if (prefs.active && BackupService.needsDriveConnect(status, prefs.target))
           Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: 10),
-            child: PButton(
-              _m.connectDrive,
-              variant: BtnVariant.secondary,
-              accent: s.accent,
-              ar: ar,
-              block: true,
+            padding: const EdgeInsetsDirectional.only(top: 10),
+            child: _SheetButton(
+              s: s,
+              id: 'backup.connectDrive',
+              label: _m.connectDrive,
               onTap: () => unawaited(_actions(StorageTarget.gdrive).connectDrive()),
             ),
           ),
-        if (!flagsOn && prefs.hasKeptBackup) _KeptRow(s: s, onRestore: () => openBackupRestoreFlow(context)),
+        if (!flagsOn && prefs.hasKeptBackup) ...[
+          const SizedBox(height: 14),
+          _KeptRow(s: s, onRestore: () => openBackupRestoreFlow(context)),
+        ],
         if (careSwitch) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 14),
           _CareCloudRow(s: s, ref: ref),
         ],
+        StorageSyncList(s: s, inSheet: true),
         if (flagsOn) ...[
           const SizedBox(height: 4),
           _LinkRow(
@@ -257,8 +259,6 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
             onTap: () => openBackupSettings(context),
           ),
         ],
-        const SizedBox(height: 18),
-        storageBreakdownSlot(context),
         const SizedBox(height: 14),
         Text(
           careSwitch ? st.store_care_cloud_note : st.store_whole_journal,
@@ -272,10 +272,9 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
     );
   }
 
-  /// With the backup flag off only This device shows: no cloud can be chosen.
-  /// iCloud is an iPhone thing.
-  bool _visible(StorageTarget t, bool flagsOn) =>
-      t.isLocal || (flagsOn && (t != StorageTarget.icloud || defaultTargetPlatform == TargetPlatform.iOS));
+  /// The clouds: iCloud is an iPhone thing; the device is not a cloud account.
+  bool _visible(StorageTarget t) =>
+      !t.isLocal && (t != StorageTarget.icloud || defaultTargetPlatform == TargetPlatform.iOS);
 
   bool _needsAttention(SyncStatus status) => switch (status.state) {
         SyncState.quotaFull ||
@@ -287,24 +286,232 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         _ => status.stale,
       };
 
-  /// The line under a card's name. The active cloud reports the backup's real
-  /// state (the account module's wording, in the app's language); the status
-  /// message (an error class) is never shown.
+  /// The line under a cloud's name. The connected cloud reports the backup's
+  /// real state (the account module's wording, in the app's language); the
+  /// status message (an error class) is never shown.
   String _subtitle(StorageTarget t, bool active, SyncStatus status, BackupProgress? progress) {
     final st = s.strings.storage;
-    if (t == StorageTarget.balsmCloud) return st.store_available_soon;
-    if (t.isLocal) return active ? st.store_active_local : st.store_local_always;
-    if (!active) return t.isAvailable(s.flags) ? st.store_connect : st.store_available_soon;
+    if (!t.isAvailable(s.flags)) return st.store_available_soon;
+    if (!active) return st.store_not_connected;
     final target = backupTargetName(_m, s.backup.target);
     return backupStatusText(_m, status, targetName: target, progress: progress);
   }
+}
 
-  /// "Connecting to Google Drive…" (turning on) or "Migrating" (moving).
-  Widget _working(BackupProgress? progress) {
+/// The sheet's section eyebrow ("CLOUD ACCOUNTS").
+class _Eyebrow extends StatelessWidget {
+  const _Eyebrow({required this.s, required this.text});
+  final PatientAppState s;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
+        child: Semantics(
+          header: true,
+          child: Text(s.rtl ? text : text.toUpperCase(), style: Typo.eyebrow(AppColors.textTertiary, ar: s.rtl)),
+        ),
+      );
+}
+
+/// The bordered list the cloud rows sit in.
+class _AccountsCard extends StatelessWidget {
+  const _AccountsCard({required this.rows});
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          border: Border.all(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: rows.indexed
+              .map(
+                (e) => DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: e.$1 == 0 ? null : const Border(top: BorderSide(color: AppColors.ink100)),
+                  ),
+                  child: e.$2,
+                ),
+              )
+              .toList(),
+        ),
+      );
+}
+
+/// One cloud account (`StorageSyncBody`'s `CLOUDS.map`): its mark, name and
+/// status, and Connect, Disconnect or "Coming soon".
+class _AccountRow extends StatelessWidget {
+  const _AccountRow({
+    required this.s,
+    required this.target,
+    required this.active,
+    required this.available,
+    required this.subtitle,
+    required this.warn,
+    required this.onConnect,
+    required this.onDisconnect,
+  });
+
+  final PatientAppState s;
+  final StorageTarget target;
+  final bool active;
+  final bool available;
+  final String subtitle;
+  final bool warn;
+  final VoidCallback onConnect;
+  final VoidCallback onDisconnect;
+
+  @override
+  Widget build(BuildContext context) {
     final st = s.strings.storage;
-    final target = _busyTarget ?? StorageTarget.local;
     final cfg = storageCfg(target);
-    final migrating = _busy == _Busy.migrating;
+    final comingSoon = !available;
+    return Opacity(
+      opacity: comingSoon ? 0.6 : 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: active ? AppColors.white : AppColors.ink100,
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  border: active ? Border.all(color: AppColors.ink200) : null,
+                ),
+                child: StorageIcon(target, size: 20, muted: !active),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            target.label(st),
+                            style: Typo.bodySm(ar: s.rtl)
+                                .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                          ),
+                          if (comingSoon) Pill(st.store_coming_soon, dot: false, small: true, ar: s.rtl),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 1),
+                        child: Text(
+                          subtitle,
+                          style: Typo.meta(ar: s.rtl).copyWith(
+                            color: warn
+                                ? AppColors.danger
+                                : active
+                                    ? cfg.color
+                                    : AppColors.textTertiary,
+                            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (active)
+                _RowButton(
+                  s: s,
+                  id: 'storage.disconnect',
+                  label: st.store_disconnect,
+                  variant: BtnVariant.ghost,
+                  onTap: onDisconnect,
+                )
+              else if (available)
+                _RowButton(
+                  s: s,
+                  id: 'storage.connect.${target.id}',
+                  label: st.store_connect,
+                  variant: BtnVariant.secondary,
+                  onTap: onConnect,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small row button (`b-btn-sm`) under a Semantics identifier.
+class _RowButton extends StatelessWidget {
+  const _RowButton({
+    required this.s,
+    required this.id,
+    required this.label,
+    required this.variant,
+    required this.onTap,
+  });
+  final PatientAppState s;
+  final String id;
+  final String label;
+  final BtnVariant variant;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        identifier: id,
+        container: true,
+        child: PButton(
+          label,
+          size: BtnSize.sm,
+          variant: variant,
+          accent: s.accent,
+          ar: s.rtl,
+          color: variant == BtnVariant.ghost ? AppColors.textTertiary : null,
+          onTap: onTap,
+        ),
+      );
+}
+
+/// A full-width secondary button under the accounts ("Connect Google Drive").
+class _SheetButton extends StatelessWidget {
+  const _SheetButton({required this.s, required this.id, required this.label, required this.onTap});
+  final PatientAppState s;
+  final String id;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        identifier: id,
+        container: true,
+        child: PButton(label, variant: BtnVariant.secondary, accent: s.accent, ar: s.rtl, block: true, onTap: onTap),
+      );
+}
+
+/// "Connecting to Google Drive…" (turning on) or "Migrating" (moving).
+class _Working extends StatelessWidget {
+  const _Working({required this.s, required this.target, required this.migrating, required this.m, this.progress});
+  final PatientAppState s;
+  final StorageTarget target;
+  final bool migrating;
+  final Messages m;
+  final BackupProgress? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = s.strings.storage;
+    final cfg = storageCfg(target);
+    final p = progress;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(0, 32, 0, 8),
       child: Column(
@@ -324,215 +531,20 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
           Text(
             migrating ? st.store_migrating : st.store_connecting(target.label(st)),
             textAlign: TextAlign.center,
-            style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700),
+            style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
-            progress != null && progress.filesTotal > 0
-                ? _m.statusProgress('${progress.filesDone}', '${progress.filesTotal}')
+            p != null && p.filesTotal > 0
+                ? m.statusProgress(formatBackupCount(m, p.filesDone), formatBackupCount(m, p.filesTotal))
                 : migrating
                     ? target.label(st)
                     : st.store_connecting_sub,
             textAlign: TextAlign.center,
-            style: Typo.meta(ar: ar),
+            style: Typo.meta(ar: s.rtl),
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Where a category — or its pill — is kept, read-only: backup moves the whole
-/// journal together, so there is nothing to choose per category. "Open
-/// storage" goes to where it is chosen.
-class CategorySyncBody extends StatelessWidget {
-  const CategorySyncBody({required this.s, required this.category, super.key});
-  final PatientAppState s;
-  final DataCategory category;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: s, builder: (context, _) => _body(context));
-
-  Widget _body(BuildContext context) {
-    final st = s.strings.storage;
-    final ar = s.rtl;
-    final targets = syncTargetsFor(category, s);
-    final backup = s.backup.active ? storageTargetFor(s.backup.target) : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Icon(categoryIcon(category), size: 20, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    category.label(st),
-                    style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(top: 2),
-                    child: Text(locSummary(st, targets), style: Typo.meta(ar: ar)),
-                  ),
-                ],
-              ),
-            ),
-            LocIcons(targets: targets),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text(
-          backup == null ? st.store_cat_local : st.store_cat_backed(backup.label(st)),
-          style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.5),
-        ),
-        const SizedBox(height: 16),
-        PButton(
-          st.store_open_storage,
-          variant: BtnVariant.secondary,
-          accent: s.accent,
-          ar: ar,
-          block: true,
-          onTap: () => showStorageSync(context),
-        ),
-      ],
-    );
-  }
-}
-
-/// Glyph per data category, matching `DATA_CATS`.
-IconData categoryIcon(DataCategory c) => switch (c) {
-      DataCategory.records => LucideIcons.folder,
-      DataCategory.rx => LucideIcons.fileText,
-      DataCategory.meds => LucideIcons.pill,
-      DataCategory.checkins => LucideIcons.clipboardCheck,
-      DataCategory.symptoms => LucideIcons.activity,
-      DataCategory.vitals => LucideIcons.heartPulse,
-      DataCategory.medical => LucideIcons.clipboardList,
-      DataCategory.care => LucideIcons.users,
-      DataCategory.appts => LucideIcons.calendar,
-    };
-
-/// One provider card (`providers.map` in `StorageSyncSheet`): mark, name,
-/// status line and a check when active or a chevron when it can be chosen.
-class _ProviderCard extends StatelessWidget {
-  const _ProviderCard({
-    required this.s,
-    required this.target,
-    required this.active,
-    required this.available,
-    required this.subtitle,
-    required this.warn,
-    required this.onTap,
-  });
-
-  final PatientAppState s;
-  final StorageTarget target;
-  final bool active;
-  final bool available;
-  final String subtitle;
-  final bool warn;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final st = s.strings.storage;
-    final cfg = storageCfg(target);
-    final brand = StorageIcon.isBrand(target);
-    final comingSoon = !available && !target.isLocal;
-    final tappable = available && !active;
-    final card = Opacity(
-      opacity: comingSoon ? 0.55 : 1,
-      child: Container(
-        padding: const EdgeInsetsDirectional.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadii.xl),
-          border: Border.all(color: active ? cfg.color : AppColors.border, width: 1.5),
-          color: active ? cfg.bg : AppColors.white,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: !active
-                    ? AppColors.ink100
-                    : brand
-                        ? AppColors.white
-                        : cfg.color,
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                border: brand && active ? Border.all(color: AppColors.ink200) : null,
-              ),
-              child: StorageIcon(
-                target,
-                size: brand ? 24 : 22,
-                color: active ? AppColors.white : AppColors.textTertiary,
-                muted: !active,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        target.label(st),
-                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                      ),
-                      if (target.isLocal) Pill(st.store_always_on, dot: false, small: true, ar: s.rtl),
-                      if (comingSoon) Pill(st.store_coming_soon, dot: false, small: true, ar: s.rtl),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(top: 3),
-                    child: Text(
-                      subtitle,
-                      style: Typo.meta(ar: s.rtl).copyWith(
-                        color: warn
-                            ? AppColors.danger
-                            : active
-                                ? cfg.color
-                                : AppColors.textTertiary,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (active)
-              Icon(LucideIcons.circleCheck, size: 22, color: cfg.color)
-            else if (tappable)
-              Chevron(rtl: s.rtl, color: AppColors.textTertiary),
-          ],
-        ),
-      ),
-    );
-    return Semantics(
-      button: tappable,
-      selected: active,
-      enabled: tappable || active,
-      label: '${target.label(st)}, $subtitle',
-      excludeSemantics: true,
-      child: tappable ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: card) : card,
     );
   }
 }
@@ -678,43 +690,4 @@ class _LinkRow extends StatelessWidget {
           ),
         ),
       );
-}
-
-/// Overlapping location glyphs: the device, then each cloud the category syncs
-/// to (`LocIcons` in `storage.jsx`).
-class LocIcons extends StatelessWidget {
-  const LocIcons({required this.targets, super.key, this.size = 22});
-  final List<StorageTarget> targets;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final all = [StorageTarget.local, ...targets];
-    return SizedBox(
-      width: size + (all.length - 1) * (size - 6),
-      height: size,
-      child: Stack(
-        children: [
-          ...List.generate(
-            all.length,
-            (i) => PositionedDirectional(
-              // Stacked start-to-end, so the order survives in Arabic.
-              start: i * (size - 6),
-              child: Container(
-                width: size,
-                height: size,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: storageCfg(all[i]).bg,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.white, width: 1.5),
-                ),
-                child: StorageIcon(all[i], size: size * 0.55, color: storageCfg(all[i]).color),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

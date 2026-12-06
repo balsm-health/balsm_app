@@ -3678,7 +3678,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_connect => "Connect";
   String get store_disconnect => "Disconnect";
   String get store_not_connected => "Not connected";
-  String get store_local_always => "Always kept here — works offline";
   String get store_device => "Device";
   String get store_device_only_sum => "This device only";
   String store_device_plus(String target) => "Device + $target";
@@ -3688,7 +3687,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_loc_label => "Stored on";
   String get store_encrypted_note =>
       "Anything that leaves this phone is encrypted here first, and you choose where it goes.";
-  String get store_breakdown => "Breakdown";
   String get usage_lab => "Lab tests";
   String get usage_scans => "Scans";
   String get usage_reports => "Reports";
@@ -3700,10 +3698,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String usage_kb(String n) => "$n KB";
   String usage_mb(String n) => "$n MB";
   String usage_gb(String n) => "$n GB";
-  String usage_on_phone(String size) => "On this phone: $size";
-  String usage_backup(String size) => "Backup: $size";
-  String usage_quota_of(String used, String limit) => "$used of $limit used";
-  String usage_quota_used(String used) => "$used used";
   String get store_whole_journal =>
       "Backup copies your whole journal as one encrypted file, so a cloud is on or off for everything, not per category.";
   String get store_not_synced => "Not synced yet";
@@ -3728,7 +3722,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
       "Off — your care team stays on this device";
   String get store_care_cloud_note =>
       "Your care team syncs to Balsm Cloud so it survives a lost phone. Turn it off and new changes stay on this device; what is already in Balsm Cloud is kept.";
-  String get store_always_on => "Always on";
   String get store_no_backup => "No backup";
   String store_connecting(String target) => "Connecting to $target…";
   String get store_auto_start => "Backup will start automatically.";
@@ -3749,7 +3742,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String store_sync_d(String n) => "${n}d ago";
   String get store_backup_intro =>
       "Your journal is backed up as one end-to-end encrypted copy in your own cloud. Balsm can never read it.";
-  String get store_active_local => "Only on this phone";
   String get store_connecting_sub => "Backup will start automatically.";
   String get store_restore => "Restore";
   String store_kept(String target) => "Your backup in $target is kept";
@@ -3759,6 +3751,24 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_cat_local => "Only on this phone";
   String get store_open_storage => "Open storage";
   String get store_care_cloud_title => "Care team in Balsm Cloud";
+  String get ov_phone => "Space on this phone";
+  String get ov_used_by_balsm => "used by Balsm";
+  String ov_in(String cloud) => "In $cloud";
+  String get ov_backup_caption => "Balsm backup";
+  String ov_backup_note(String date) =>
+      "Last backup: $date. Packed and locked, so a little smaller than on the phone.";
+  String get ov_backup_note_nodate =>
+      "Packed and locked, so a little smaller than on the phone.";
+  String get ov_icloud_note =>
+      "iCloud manages its own space. To see how much is left, open Settings › your name › iCloud on your iPhone.";
+  String ov_quota_of(String cloud, String used, String total) =>
+      "$cloud space: $used of $total used";
+  String ov_quota_used(String cloud, String used) => "$cloud space: $used used";
+  String ov_legend_backup(String size) => "Balsm backup · $size";
+  String get ov_legend_other => "Other files in Drive";
+  String ov_legend_free(String size) => "Free · $size";
+  String get ov_from_google => "Space numbers come straight from Google.";
+  String get sync_what => "What syncs, and where";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -3814,8 +3824,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_disconnect;
       case 'store_not_connected':
         return store_not_connected;
-      case 'store_local_always':
-        return store_local_always;
       case 'store_device':
         return store_device;
       case 'store_device_only_sum':
@@ -3832,8 +3840,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_loc_label;
       case 'store_encrypted_note':
         return store_encrypted_note;
-      case 'store_breakdown':
-        return store_breakdown;
       case 'usage_lab':
         return usage_lab;
       case 'usage_scans':
@@ -3856,14 +3862,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return usage_mb;
       case 'usage_gb':
         return usage_gb;
-      case 'usage_on_phone':
-        return usage_on_phone;
-      case 'usage_backup':
-        return usage_backup;
-      case 'usage_quota_of':
-        return usage_quota_of;
-      case 'usage_quota_used':
-        return usage_quota_used;
       case 'store_whole_journal':
         return store_whole_journal;
       case 'store_not_synced':
@@ -3902,8 +3900,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_care_cloud_off;
       case 'store_care_cloud_note':
         return store_care_cloud_note;
-      case 'store_always_on':
-        return store_always_on;
       case 'store_no_backup':
         return store_no_backup;
       case 'store_connecting':
@@ -3940,8 +3936,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_sync_d;
       case 'store_backup_intro':
         return store_backup_intro;
-      case 'store_active_local':
-        return store_active_local;
       case 'store_connecting_sub':
         return store_connecting_sub;
       case 'store_restore':
@@ -3958,6 +3952,34 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_open_storage;
       case 'store_care_cloud_title':
         return store_care_cloud_title;
+      case 'ov_phone':
+        return ov_phone;
+      case 'ov_used_by_balsm':
+        return ov_used_by_balsm;
+      case 'ov_in':
+        return ov_in;
+      case 'ov_backup_caption':
+        return ov_backup_caption;
+      case 'ov_backup_note':
+        return ov_backup_note;
+      case 'ov_backup_note_nodate':
+        return ov_backup_note_nodate;
+      case 'ov_icloud_note':
+        return ov_icloud_note;
+      case 'ov_quota_of':
+        return ov_quota_of;
+      case 'ov_quota_used':
+        return ov_quota_used;
+      case 'ov_legend_backup':
+        return ov_legend_backup;
+      case 'ov_legend_other':
+        return ov_legend_other;
+      case 'ov_legend_free':
+        return ov_legend_free;
+      case 'ov_from_google':
+        return ov_from_google;
+      case 'sync_what':
+        return sync_what;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -3967,23 +3989,19 @@ class StorageStrings implements i69n.I69nMessageBundle {
 class RestoreStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const RestoreStrings(this._parent);
-  String get consent_title_icloud => "Back up to iCloud?";
-  String get consent_title_drive => "Back up to Google Drive?";
   String get consent_body =>
-      "Keep an end-to-end encrypted copy of your journal in your own cloud, so a new phone can pick up where this one left off. Balsm can never read it.";
-  String get consent_accept => "Back up";
+      "Balsm keeps everything on this phone only. If the phone is lost or replaced, your records go with it, unless you have a backup.";
+  String get consent_accept => "Turn on backup";
   String get consent_decline => "Not now";
   String get entry_restore => "Restore from backup";
-  String get entry_finish => "Finish restore";
+  String get entry_finish => "Finish restoring";
   String get title => "Restore from backup";
-  String searching(String target) => "Looking for a backup in $target…";
-  String none(String target) => "No backup found in $target.";
   String get from_drive => "Restore from Google Drive";
-  String get choose => "Choose a backup";
-  String candidate(String device, String date) => "$device · $date";
+  String get choose =>
+      "We found more than one backup. Choose the one to bring back.";
   String get pw_title => "Enter your backup password";
   String get pw_body =>
-      "This backup is protected with a password. Balsm can't reset it.";
+      "It’s the one you chose when you turned on backup, not your account password.";
   String get pw_label => "Backup password";
   String get pw_wrong => "That password isn't right. Try again.";
   String get go_on => "Continue";
@@ -3991,9 +4009,11 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get unrecoverable_body =>
       "Its key isn't in this phone's keychain and it has no password, so nobody can open it, not even Balsm.";
   String get start_fresh => "Start fresh";
-  String get newer_title => "Update Balsm to restore this backup";
-  String get newer_body => "This backup was made by a newer version of Balsm.";
-  String space(String size) => "Free up $size on this phone, then try again";
+  String get newer_title => "Update Balsm first";
+  String get newer_body =>
+      "This backup was made by a newer version of Balsm. Update the app, then come back to restore it. Nothing will be lost.";
+  String space(String size) =>
+      "Free up $size on this phone, then try again. Nothing on this phone was lost.";
   String get busy => "A backup is running — try again in a minute";
   String get blocked_title => "Restore can't continue — please contact support";
   String get blocked_body =>
@@ -4008,10 +4028,10 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get stage_manifest => "Opening the backup…";
   String get stage_database => "Restoring your journal…";
   String get stage_files => "Restoring your files…";
-  String get done_title => "Your journal is back";
-  String get signin_title => "Sign in to continue";
+  String get done_title => "Everything’s back";
+  String get signin_title => "One last step: sign back in";
   String signin_body(String email) =>
-      "This backup belongs to $email. Sign in to it to keep your account and care team in sync.";
+      "This backup belongs to $email. Sign in the same way you did before, so your data stays linked to you and backup can start again.";
   String get signin => "Sign in";
   String get cant_signin => "I can't sign in";
   String get keep_title => "Keep your restored data?";
@@ -4034,11 +4054,91 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "The data you restored belongs to $email. Keep it in the account you signed in to, or discard it.";
   String get settle_failed => "Couldn't move your restored data. Try again.";
   String get other_keep => "Keep it in this account";
-  String guard_title(String date) => "You have a backup from $date";
-  String get guard_title_nodate => "You have a backup";
   String get guard_body =>
-      "Restore it instead, or remove this account anyway. Automatic backups stop until you turn them back on.";
-  String get guard_remove => "Remove anyway";
+      "Its records and files will be deleted from this phone. You have a backup, but changes made since it aren’t in it.";
+  String get guard_remove => "Remove without backing up";
+  String get consent_title => "Keep a safe copy of your health records";
+  String get consent_p1_t => "Everything, in one place";
+  String get consent_p1_b =>
+      "Your records, lab tests, scans and prescriptions, with every file you’ve attached.";
+  String get consent_p2_t => "Only you can open it";
+  String get consent_p2_b => "Not even Apple, Google or Balsm can read it.";
+  String get consent_p3_t => "New phone? It all comes back";
+  String get consent_p3_b => "Sign in and restore your backup in minutes.";
+  String get consent_foot =>
+      "You can turn it off or delete the backup any time.";
+  String get where_title => "Where should your backup go?";
+  String get where_body =>
+      "It goes into your own account, one place at a time.";
+  String get where_label => "Where to back up";
+  String get where_icloud =>
+      "In your own Apple account. A password is optional.";
+  String get where_drive =>
+      "In your own Google account. Needs a backup password.";
+  String get where_balsm =>
+      "Coming soon: a copy on Balsm’s servers, locked the same way.";
+  String get where_android => "On Android, backups go to Google Drive.";
+  String get offer_title => "Welcome back";
+  String get offer_fresh => "Start fresh without it";
+  String get offer_note =>
+      "If you start fresh, the backup stays in your account and you can restore it later from Profile › Storage & sync.";
+  String get card_title => "Your backup";
+  String card_from(String device) => "From $device";
+  String get card_locked => "Password-locked";
+  String get search_title => "Looking for your backup…";
+  String search_in(String target) => "In $target";
+  String get pw_hint =>
+      "Try the passwords you usually use, and check capital letters. You can keep trying; nothing is lost.";
+  String get unlock => "Unlock backup";
+  String get forgot => "Forgot the password?";
+  String get wrongpw_title => "That password doesn’t open this backup";
+  String wrongpw_body(String n) =>
+      "You’ve tried $n times. You can keep trying, or start fresh and the backup stays in your account untouched.";
+  String get wrongpw_forgot_body =>
+      "Balsm never sees it, so it can’t be reset. You can keep trying, or start fresh and the backup stays in your account untouched.";
+  String get progress_title => "Bringing your data back…";
+  String get progress_body =>
+      "Keep Balsm open and your phone connected. If anything interrupts, we’ll pick up where we left off.";
+  String get progress_records => "Records and health data";
+  String get progress_files => "Lab tests, scans and other files";
+  String get stop => "Stop";
+  String get stop_title => "Stop restoring?";
+  String get stop_body =>
+      "Restoring can’t stop halfway: your data is being put in place, and it finishes on its own. If anything interrupts, we’ll pick up where we left off.";
+  String get stop_note => "We never delete anything without asking you.";
+  String get stop_keep => "Keep restoring";
+  String done_body(String date) => "We restored your backup from $date.";
+  String get none_title => "No backup found";
+  String none_body(String target) =>
+      "We searched $target and found no Balsm backup. It may be in another account.";
+  String get none_note =>
+      "“No backup found” means we looked and there really isn’t one here.";
+  String get search_other => "Search another account";
+  String get nosearch_title => "We couldn’t look for your backup";
+  String get nosearch_body =>
+      "We couldn’t reach your cloud, so we can’t tell yet whether you have a backup. Check your connection and try again before starting fresh.";
+  String get nosearch_note =>
+      "This is different from “no backup found”: we weren’t able to look at all.";
+  String get fresh_anyway => "Start fresh anyway";
+  String get later => "Later";
+  String get space_title => "Not enough space on this phone";
+  String get resume_title => "Your restore isn’t finished";
+  String get resume_body =>
+      "What came back so far is safe. Let’s bring back the rest.";
+  String get signin_note =>
+      "If you sign in with a different account, we’ll ask before putting the data there.";
+  String get guard_title => "Before you remove this account from this phone";
+  String get guard_backup_first => "Back up now, then remove";
+  String get guard_backing_up => "Backing up…";
+  String guard_stays(String target) =>
+      "The backup stays in $target after removing, and can be restored later.";
+  String get guard_backup_failed =>
+      "The backup didn’t finish, so nothing was removed. Try again.";
+  String get forgot_title => "Forgot your Balsm password?";
+  String get forgot_body =>
+      "To protect your data, Balsm has to be erased from this phone to reset it. But you have a backup: restore it right after, and you’ll lose nothing up to your last backup.";
+  String get forgot_restore => "Erase Balsm, then restore from backup";
+  String get forgot_erase => "Erase this phone and start fresh";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4046,10 +4146,6 @@ class RestoreStrings implements i69n.I69nMessageBundle {
           as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
-      case 'consent_title_icloud':
-        return consent_title_icloud;
-      case 'consent_title_drive':
-        return consent_title_drive;
       case 'consent_body':
         return consent_body;
       case 'consent_accept':
@@ -4062,16 +4158,10 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return entry_finish;
       case 'title':
         return title;
-      case 'searching':
-        return searching;
-      case 'none':
-        return none;
       case 'from_drive':
         return from_drive;
       case 'choose':
         return choose;
-      case 'candidate':
-        return candidate;
       case 'pw_title':
         return pw_title;
       case 'pw_body':
@@ -4158,14 +4248,132 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return settle_failed;
       case 'other_keep':
         return other_keep;
-      case 'guard_title':
-        return guard_title;
-      case 'guard_title_nodate':
-        return guard_title_nodate;
       case 'guard_body':
         return guard_body;
       case 'guard_remove':
         return guard_remove;
+      case 'consent_title':
+        return consent_title;
+      case 'consent_p1_t':
+        return consent_p1_t;
+      case 'consent_p1_b':
+        return consent_p1_b;
+      case 'consent_p2_t':
+        return consent_p2_t;
+      case 'consent_p2_b':
+        return consent_p2_b;
+      case 'consent_p3_t':
+        return consent_p3_t;
+      case 'consent_p3_b':
+        return consent_p3_b;
+      case 'consent_foot':
+        return consent_foot;
+      case 'where_title':
+        return where_title;
+      case 'where_body':
+        return where_body;
+      case 'where_label':
+        return where_label;
+      case 'where_icloud':
+        return where_icloud;
+      case 'where_drive':
+        return where_drive;
+      case 'where_balsm':
+        return where_balsm;
+      case 'where_android':
+        return where_android;
+      case 'offer_title':
+        return offer_title;
+      case 'offer_fresh':
+        return offer_fresh;
+      case 'offer_note':
+        return offer_note;
+      case 'card_title':
+        return card_title;
+      case 'card_from':
+        return card_from;
+      case 'card_locked':
+        return card_locked;
+      case 'search_title':
+        return search_title;
+      case 'search_in':
+        return search_in;
+      case 'pw_hint':
+        return pw_hint;
+      case 'unlock':
+        return unlock;
+      case 'forgot':
+        return forgot;
+      case 'wrongpw_title':
+        return wrongpw_title;
+      case 'wrongpw_body':
+        return wrongpw_body;
+      case 'wrongpw_forgot_body':
+        return wrongpw_forgot_body;
+      case 'progress_title':
+        return progress_title;
+      case 'progress_body':
+        return progress_body;
+      case 'progress_records':
+        return progress_records;
+      case 'progress_files':
+        return progress_files;
+      case 'stop':
+        return stop;
+      case 'stop_title':
+        return stop_title;
+      case 'stop_body':
+        return stop_body;
+      case 'stop_note':
+        return stop_note;
+      case 'stop_keep':
+        return stop_keep;
+      case 'done_body':
+        return done_body;
+      case 'none_title':
+        return none_title;
+      case 'none_body':
+        return none_body;
+      case 'none_note':
+        return none_note;
+      case 'search_other':
+        return search_other;
+      case 'nosearch_title':
+        return nosearch_title;
+      case 'nosearch_body':
+        return nosearch_body;
+      case 'nosearch_note':
+        return nosearch_note;
+      case 'fresh_anyway':
+        return fresh_anyway;
+      case 'later':
+        return later;
+      case 'space_title':
+        return space_title;
+      case 'resume_title':
+        return resume_title;
+      case 'resume_body':
+        return resume_body;
+      case 'signin_note':
+        return signin_note;
+      case 'guard_title':
+        return guard_title;
+      case 'guard_backup_first':
+        return guard_backup_first;
+      case 'guard_backing_up':
+        return guard_backing_up;
+      case 'guard_stays':
+        return guard_stays;
+      case 'guard_backup_failed':
+        return guard_backup_failed;
+      case 'forgot_title':
+        return forgot_title;
+      case 'forgot_body':
+        return forgot_body;
+      case 'forgot_restore':
+        return forgot_restore;
+      case 'forgot_erase':
+        return forgot_erase;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

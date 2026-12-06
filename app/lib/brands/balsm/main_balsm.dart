@@ -42,6 +42,7 @@ import '../../balsm_app/shell.dart';
 import '../../balsm_app/storage_target.dart';
 import '../../balsm_app/vault/bind_file_store.dart';
 import '../../balsm_app/widgets/lost_data_screen.dart';
+import '../../balsm_app/widgets/storage_overview.dart' show StorageSyncSection;
 import 'install_source.dart';
 
 /// In-session holder for the signed-in user id. `currentUserIdProvider` reads
@@ -292,6 +293,9 @@ Future<void> bootstrap({
       patientAppStateProvider.overrideWith((ref) => state),
       featureFlagsProvider.overrideWithValue(flags),
       backupPrefsProvider.overrideWith((ref) => state.backup),
+      // Profile › Storage & sync (the account module's screen) shows the
+      // app's storage overview and what syncs where in its storage slot.
+      backupStorageSectionProvider.overrideWithValue((_) => const StorageSyncSection()),
       // Fan out telemetry to a list of providers: Sentry (crash/diagnostics) and
       // PostHog (product analytics, consent-gated) always, plus a console sink
       // (scrubbed) added only in debug builds, and the Dev Config log buffer in

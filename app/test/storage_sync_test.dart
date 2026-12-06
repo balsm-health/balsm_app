@@ -4,6 +4,7 @@ import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:app/balsm_app/widgets/badges.dart';
 import 'package:app/balsm_app/widgets/data_loc_pill.dart';
+import 'package:app/balsm_app/widgets/storage_locations.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';

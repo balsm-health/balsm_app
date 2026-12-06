@@ -420,7 +420,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
         case 'ecosystem':
           unawaited(showEcosystemSheet(next));
         case 'storage':
-          showStorageSync(next);
+          openStorageAndSync(next);
         case 'quicklog':
           showQuickLog(next, source: ProductSource.menu);
         case 'checkin':

@@ -6,7 +6,8 @@ import 'package:app/balsm_app/kit.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:app/balsm_app/widgets/data_loc_pill.dart';
-import 'package:app/balsm_app/widgets/storage_breakdown.dart';
+import 'package:app/balsm_app/widgets/storage_locations.dart';
+import 'package:app/balsm_app/widgets/storage_overview.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -136,6 +137,24 @@ void main() {
   }
 
   StorageStrings st(PatientAppState s) => s.strings.storage;
+  final m = accountMessagesOf('en');
+
+  /// Taps a cloud's Connect.
+  Future<void> connect(WidgetTester tester, StorageTarget t) async {
+    await tester.tap(find.bySemanticsIdentifier('storage.connect.${t.id}'));
+    await frames(tester);
+  }
+
+  /// Types a password twice, ticks that it is saved, and saves it.
+  Future<void> savePassword(WidgetTester tester, String password) async {
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), password);
+    await tester.enterText(fields.at(1), password);
+    await tester.tap(find.bySemanticsIdentifier('backup.passwordSaved'));
+    await frames(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.passwordSave'));
+    await frames(tester);
+  }
 
   group('availability', () {
     test('the device always can; iCloud needs the flag and an iPhone; Drive needs the flag', () {
@@ -215,7 +234,7 @@ void main() {
     });
   });
 
-  group('provider cards', () {
+  group('cloud accounts', () {
     testWidgets('Android has no iCloud card; Balsm Cloud is Coming soon and not tappable', (tester) async {
       final s = stateWith();
       await openSheet(tester, s);
@@ -236,7 +255,8 @@ void main() {
       final s = stateWith(backupFlag: false);
       await openSheet(tester, s);
 
-      expect(find.text(st(s).store_local), findsOneWidget);
+      expect(find.text(st(s).store_device_only_sum), findsWidgets, reason: 'every category is on this phone only');
+      expect(find.text(st(s).store_accounts.toUpperCase()), findsNothing);
       expect(find.text(st(s).store_gdrive), findsNothing);
       expect(find.text(st(s).store_icloud), findsNothing);
       expect(find.text(st(s).store_balsm_cloud), findsNothing);
@@ -257,16 +277,15 @@ void main() {
       final s = stateWith();
       await openSheet(tester, s);
 
-      await tester.tap(find.text(st(s).store_gdrive));
-      await frames(tester);
-      expect(find.text('Backup password'), findsOneWidget);
-      expect(find.text('Skip'), findsNothing, reason: 'a required password cannot be skipped');
+      await connect(tester, StorageTarget.gdrive);
+      expect(find.text(m.passwordSheetTitle), findsOneWidget);
+      expect(find.text(m.passwordSkip), findsNothing, reason: 'a required password cannot be skipped');
 
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordCancel'));
       await frames(tester);
 
       expect(s.backup.enabled, isFalse);
-      expect(find.text(st(s).store_active_local), findsOneWidget);
+      expect(find.bySemanticsIdentifier('storage.connect.gdrive'), findsOneWidget, reason: 'still not connected');
       verifyNever(() => service.flush(manual: any(named: 'manual')));
       expect(analytics.events, isEmpty);
     });
@@ -275,12 +294,17 @@ void main() {
       final s = stateWith();
       await openSheet(tester, s);
 
-      await tester.tap(find.text(st(s).store_gdrive));
-      await frames(tester);
-      final fields = find.byType(TextFormField);
+      await connect(tester, StorageTarget.gdrive);
+      // Save waits for the "I've saved my password" tick.
+      final fields = find.byType(TextField);
       await tester.enterText(fields.at(0), 'correct horse');
       await tester.enterText(fields.at(1), 'correct horse');
-      await tester.tap(find.text('Save password'));
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordSave'));
+      await frames(tester);
+      expect(s.backup.enabled, isFalse, reason: 'not saved without the tick');
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordSaved'));
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordSave'));
       await frames(tester);
 
       expect(s.backup.enabled, isTrue);
@@ -294,12 +318,11 @@ void main() {
       final s = stateWith();
       await openSheet(tester, s, platform: TargetPlatform.iOS);
 
-      await tester.tap(find.text(st(s).store_icloud));
-      await frames(tester);
-      expect(find.text('Backup password'), findsOneWidget);
-      expect(find.text('Skip'), findsOneWidget);
+      await connect(tester, StorageTarget.icloud);
+      expect(find.text(m.passwordSheetTitle), findsOneWidget);
+      expect(find.text(m.passwordSkip), findsOneWidget);
 
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.bySemanticsIdentifier('backup.passwordSkip'));
       await frames(tester);
 
       expect(s.backup.enabled, isTrue);
@@ -310,18 +333,17 @@ void main() {
       expect(analytics.events.single.$2, {'target': 'icloud'});
     });
 
-    testWidgets('switching iCloud to Drive asks to delete the old backup and moves it', (tester) async {
+    testWidgets('moving iCloud to Drive asks first, then moves and deletes the old backup', (tester) async {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.icloud);
       await s.backup.setEnabled(true);
       await s.backup.setPasswordSet(true);
       await openSheet(tester, s, platform: TargetPlatform.iOS);
 
-      await tester.tap(find.text(st(s).store_gdrive));
-      await frames(tester);
-      expect(find.text('Delete the backup in iCloud?'), findsOneWidget);
+      await connect(tester, StorageTarget.gdrive);
+      expect(find.text(m.moveTitle(m.targetDrive)), findsOneWidget);
 
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.bySemanticsIdentifier('backup.moveConfirm'));
       await frames(tester);
 
       verify(() => service.switchTarget(BackupTarget.drive, deleteOld: true)).called(1);
@@ -335,9 +357,8 @@ void main() {
       await s.backup.setPasswordSet(true);
       await openSheet(tester, s, platform: TargetPlatform.iOS);
 
-      await tester.tap(find.text(st(s).store_gdrive));
-      await frames(tester);
-      await tester.tap(find.text('Keep'));
+      await connect(tester, StorageTarget.gdrive);
+      await tester.tap(find.bySemanticsIdentifier('backup.moveKeepOld'));
       await frames(tester);
 
       verify(() => service.switchTarget(BackupTarget.drive, deleteOld: false)).called(1);
@@ -352,27 +373,26 @@ void main() {
       await s.backup.setPasswordSet(true);
       await openSheet(tester, s, platform: TargetPlatform.iOS);
 
-      await tester.tap(find.text(st(s).store_gdrive));
-      await frames(tester);
-      await tester.tap(find.text('Keep'));
+      await connect(tester, StorageTarget.gdrive);
+      await tester.tap(find.bySemanticsIdentifier('backup.moveKeepOld'));
       await frames(tester);
 
       expect(s.backup.target, BackupTarget.icloud);
     });
 
-    testWidgets('picking This device while on confirms, stops backup and offers to delete', (tester) async {
+    testWidgets('Disconnect confirms, stops backup and offers to delete', (tester) async {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.drive);
       await s.backup.setEnabled(true);
       await openSheet(tester, s);
 
-      await tester.tap(find.text(st(s).store_local));
+      await tester.tap(find.bySemanticsIdentifier('storage.disconnect'));
       await frames(tester);
-      expect(find.text('Stop backing up?'), findsOneWidget);
-      await tester.tap(find.text('Stop backing up'));
+      expect(find.text(m.stopTitle), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('backup.stopConfirm'));
       await frames(tester);
-      expect(find.text('Delete the backup in Google Drive?'), findsOneWidget);
-      await tester.tap(find.text('Delete'));
+      expect(find.text(m.deleteBackupTitle(m.targetDrive)), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('backup.stopDeleteConfirm'));
       await frames(tester);
 
       expect(s.backup.enabled, isFalse);
@@ -384,12 +404,11 @@ void main() {
       final s = stateWith();
       await openSheet(tester, s);
 
-      await tester.tap(find.text(st(s).store_gdrive));
-      await frames(tester);
+      await connect(tester, StorageTarget.gdrive);
 
-      expect(find.text('Replace your backup?'), findsOneWidget);
-      expect(find.text('Restore'), findsOneWidget);
-      expect(find.text('Replace'), findsOneWidget);
+      expect(find.text(m.replaceTitle), findsOneWidget);
+      expect(find.bySemanticsIdentifier('backup.replaceRestore'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('backup.replaceConfirm'), findsOneWidget);
       expect(s.backup.enabled, isFalse, reason: 'nothing changes until the user chooses');
     });
 
@@ -398,15 +417,10 @@ void main() {
       final s = stateWith();
       await openSheet(tester, s);
 
-      await tester.tap(find.text(st(s).store_gdrive));
+      await connect(tester, StorageTarget.gdrive);
+      await tester.tap(find.bySemanticsIdentifier('backup.replaceConfirm'));
       await frames(tester);
-      await tester.tap(find.text('Replace'));
-      await frames(tester);
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'correct horse');
-      await tester.enterText(fields.at(1), 'correct horse');
-      await tester.tap(find.text('Save password'));
-      await frames(tester);
+      await savePassword(tester, 'correct horse');
 
       verify(() => service.resume()).called(1);
     });
@@ -417,23 +431,21 @@ void main() {
       final s = stateWith()..setLang(LanguageCode.ar);
       await openSheet(tester, s);
 
-      await tester.tap(find.text(st(s).store_gdrive));
-      await frames(tester);
+      await connect(tester, StorageTarget.gdrive);
 
       final ar = accountMessagesOf('ar');
       expect(find.text(ar.passwordSheetTitle), findsOneWidget);
       expect(find.text(ar.passwordRequiredBody), findsOneWidget);
-      expect(find.text('Backup password'), findsNothing);
+      expect(find.text(m.passwordSheetTitle), findsNothing);
     });
 
     testWidgets('the busy view waits until the password sheet is answered', (tester) async {
       final s = stateWith();
       await openSheet(tester, s);
 
-      await tester.tap(find.text(st(s).store_gdrive));
-      await frames(tester);
+      await connect(tester, StorageTarget.gdrive);
 
-      expect(find.text('Backup password'), findsOneWidget);
+      expect(find.text(m.passwordSheetTitle), findsOneWidget);
       expect(find.text(st(s).store_connecting(st(s).store_gdrive)), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });
@@ -448,19 +460,15 @@ void main() {
     await s.backup.setPasswordSet(true);
     await openSheet(tester, s, platform: TargetPlatform.iOS);
 
-    await tester.tap(find.text(st(s).store_gdrive));
-    await frames(tester);
-    await tester.tap(find.text('Keep'));
+    await connect(tester, StorageTarget.gdrive);
+    await tester.tap(find.bySemanticsIdentifier('backup.moveKeepOld'));
     await frames(tester);
 
-    final m = accountMessagesOf('en');
     expect(find.text(m.erasedOld(m.targetIcloud)), findsOneWidget);
     expect(s.backup.target, BackupTarget.drive);
   });
 
   group('status on the active card', () {
-    final m = accountMessagesOf('en');
-
     Future<(PatientAppState, ProviderContainer)> onDrive(WidgetTester tester) async {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.drive);
@@ -593,7 +601,7 @@ void main() {
     expect(find.text(st(s).store_settings_row), findsOneWidget);
   });
 
-  group('storage breakdown', () {
+  group('storage overview', () {
     const kb = 1024;
     const mb = 1024 * kb;
     const gb = 1024 * mb;
@@ -606,7 +614,7 @@ void main() {
       await s.backup.setEnabled(true);
     }
 
-    testWidgets('lists only the kinds with data, largest first, with the phone total', (tester) async {
+    testWidgets('space on this phone: only the kinds with data, largest first, under the total', (tester) async {
       usage = measured({
         UsageCategory.labTests: 3 * mb,
         UsageCategory.checkInPhotos: (12.4 * mb).round(),
@@ -616,7 +624,9 @@ void main() {
       await openSheet(tester, s);
       final t = st(s);
 
-      expect(find.text(t.store_breakdown), findsOneWidget);
+      expect(find.text(t.ov_phone.toUpperCase()), findsOneWidget);
+      expect(find.text(t.ov_used_by_balsm), findsOneWidget);
+      expect(find.text('16.3 MB'), findsOneWidget, reason: 'the total');
       expect(find.text('12.4 MB'), findsOneWidget);
       expect(find.text('3.0 MB'), findsOneWidget);
       expect(find.text('900.0 KB'), findsOneWidget);
@@ -627,8 +637,6 @@ void main() {
       final health = tester.getTopLeft(find.text(t.usage_health)).dy;
       expect(photos, lessThan(labs));
       expect(labs, lessThan(health));
-      expect(find.text(t.usage_on_phone('16.3 MB')), findsOneWidget);
-      expect(find.byType(FractionallySizedBox), findsNWidgets(3));
     });
 
     testWidgets('gigabytes read in GB', (tester) async {
@@ -638,55 +646,80 @@ void main() {
       expect(find.text('1.5 GB'), findsWidgets);
     });
 
-    testWidgets('with backup off there is no backup line and no quota', (tester) async {
+    testWidgets('with backup off there is no cloud part and no quota', (tester) async {
       usage = measured({UsageCategory.scans: mb});
       backupBytes = 5 * mb;
       final s = stateWith();
       await openSheet(tester, s);
-      expect(find.textContaining(st(s).usage_backup('').trim()), findsNothing);
+      expect(find.text(st(s).ov_backup_caption), findsNothing);
+      expect(find.text(st(s).ov_in(st(s).store_gdrive).toUpperCase()), findsNothing);
       verifyNever(() => service.quota());
     });
 
-    testWidgets('Drive shows the backup size and the real quota', (tester) async {
+    testWidgets('Google Drive: the backup, then the real quota split into backup, other and free', (tester) async {
       usage = measured({UsageCategory.scans: mb});
       backupBytes = (2.5 * mb).round();
       quota = const CloudQuota(usedBytes: 3 * gb, limitBytes: 15 * gb);
       final s = stateWith();
       await backedUp(s, BackupTarget.drive);
       await openSheet(tester, s);
-      final line = '${st(s).usage_backup('2.5 MB')} · ${st(s).usage_quota_of('3.0 GB', '15.0 GB')}';
-      expect(find.text(line), findsOneWidget);
+      final t = st(s);
+
+      expect(find.text(t.ov_in(t.store_gdrive).toUpperCase()), findsOneWidget);
+      expect(find.text(t.ov_backup_caption), findsOneWidget);
+      expect(find.text('2.5 MB'), findsOneWidget, reason: "the backup's own size");
+      expect(find.text(t.ov_quota_of(t.store_gdrive, '3.0 GB', '15.0 GB')), findsOneWidget);
+      expect(find.text(t.ov_legend_backup('2.5 MB')), findsOneWidget);
+      expect(find.text(t.ov_legend_other), findsOneWidget);
+      expect(find.text(t.ov_legend_free('12.0 GB')), findsOneWidget);
+      expect(find.text(t.ov_from_google), findsOneWidget);
       expect(find.textContaining('5 GB'), findsNothing, reason: 'never a fixed allowance');
     });
 
-    testWidgets('an unlimited Drive account says only what is used', (tester) async {
+    testWidgets('an unlimited Drive account says only what is used, with no free share', (tester) async {
       usage = measured({UsageCategory.scans: mb});
       backupBytes = mb;
       quota = const CloudQuota(usedBytes: 3 * gb);
       final s = stateWith();
       await backedUp(s, BackupTarget.drive);
       await openSheet(tester, s);
-      expect(find.text('${st(s).usage_backup('1.0 MB')} · ${st(s).usage_quota_used('3.0 GB')}'), findsOneWidget);
+      final t = st(s);
+      expect(find.text(t.ov_quota_used(t.store_gdrive, '3.0 GB')), findsOneWidget);
+      expect(find.textContaining(t.ov_legend_free('').trim()), findsNothing);
     });
 
-    testWidgets('iCloud shows the backup size and no quota', (tester) async {
+    testWidgets('iCloud: the backup size and a note, never a quota number', (tester) async {
       usage = measured({UsageCategory.scans: mb});
       backupBytes = 2 * mb;
       final s = stateWith();
       await backedUp(s, BackupTarget.icloud);
       await openSheet(tester, s, platform: TargetPlatform.iOS);
-      expect(find.text(st(s).usage_backup('2.0 MB')), findsOneWidget);
-      expect(find.textContaining(' · '), findsNothing);
-      expect(find.textContaining('5 GB'), findsNothing);
+      final t = st(s);
+      expect(find.text('2.0 MB'), findsOneWidget);
+      expect(find.text(t.ov_icloud_note), findsOneWidget);
+      expect(find.text(t.ov_from_google), findsNothing);
+      expect(find.textContaining(' GB'), findsNothing);
     });
 
-    testWidgets('no backup yet: the phone total only', (tester) async {
+    testWidgets('the backup card says when the last backup ran, in a full date', (tester) async {
+      usage = measured({UsageCategory.scans: mb});
+      backupBytes = mb;
+      final s = stateWith();
+      await backedUp(s, BackupTarget.icloud);
+      final c = await openSheet(tester, s, platform: TargetPlatform.iOS);
+      final at = DateTime(2026, 11, 29, 23, 40);
+      c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: at);
+      await frames(tester);
+      expect(find.textContaining('Nov 29, 2026'), findsOneWidget);
+    });
+
+    testWidgets('no backup yet: the phone only', (tester) async {
       usage = measured({UsageCategory.scans: mb});
       final s = stateWith();
       await backedUp(s, BackupTarget.drive);
       await openSheet(tester, s);
-      expect(find.text(st(s).usage_on_phone('1.0 MB')), findsOneWidget);
-      expect(find.textContaining(st(s).usage_backup('').trim()), findsNothing);
+      expect(find.text(st(s).ov_used_by_balsm), findsOneWidget);
+      expect(find.text(st(s).ov_backup_caption), findsNothing);
     });
 
     testWidgets('a figure that cannot be read hides itself, never errors', (tester) async {
@@ -695,7 +728,7 @@ void main() {
       final s = stateWith();
       await backedUp(s, BackupTarget.drive);
       await openSheet(tester, s);
-      expect(find.text(st(s).usage_on_phone('1.0 MB')), findsOneWidget);
+      expect(find.text(st(s).ov_used_by_balsm), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -705,9 +738,33 @@ void main() {
       await openSheet(tester, s);
       final t = st(s);
       expect(find.text(t.usage_checkin), findsOneWidget);
+      expect(find.text(t.ov_phone), findsOneWidget, reason: 'Arabic eyebrows are not upper-cased');
       expect(find.text('١٢٫٤ م.ب'), findsOneWidget);
-      expect(find.text(t.usage_on_phone('١٤٫٤ م.ب')), findsOneWidget);
+      expect(find.text('١٤٫٤ م.ب'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('What syncs, and where: every category, and its own sheet on tap', (tester) async {
+      final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
+      await openSheet(tester, s);
+      for (final c in DataCategory.values) {
+        expect(find.bySemanticsIdentifier('storage.category.${c.id}'), findsOneWidget, reason: c.id);
+      }
+      await tester.ensureVisible(find.bySemanticsIdentifier('storage.category.meds'));
+      await tester.tap(find.bySemanticsIdentifier('storage.category.meds'));
+      await frames(tester);
+      expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsOneWidget);
+    });
+
+    testWidgets('fills the Storage & sync screen slot with the overview and the category list', (tester) async {
+      usage = measured({UsageCategory.scans: mb});
+      final s = stateWith();
+      await pumpApp(tester, s, const Scaffold(body: SingleChildScrollView(child: StorageSyncSection())));
+      await frames(tester);
+      expect(find.text(st(s).ov_phone), findsOneWidget, reason: 'a settings section header, not an eyebrow');
+      expect(find.text(st(s).sync_what), findsOneWidget);
+      expect(find.bySemanticsIdentifier('storage.connect.gdrive'), findsNothing, reason: 'the screen moves the cloud');
     });
 
     test('sizes: KB under a megabyte, MB under a gigabyte, else GB', () {

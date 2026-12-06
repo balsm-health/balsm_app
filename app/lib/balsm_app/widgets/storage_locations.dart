@@ -1,0 +1,85 @@
+import 'package:core/core.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../app_state.dart';
+import '../flags.dart';
+import '../i18n/strings.i69n.dart';
+import '../storage_target.dart';
+import 'badges.dart';
+
+/// Where a category's data is: the active backup target when backup is on
+/// (the same for every category: the whole journal goes together), plus
+/// Balsm Cloud for the care team while its mirror is on. A list because the
+/// pill, the summary line and the stacked icons all read from it.
+List<StorageTarget> syncTargetsFor(DataCategory category, PatientAppState s) => [
+      if (s.backup.active) storageTargetFor(s.backup.target),
+      if (category == DataCategory.care && careSyncsToCloud(s)) StorageTarget.balsmCloud,
+    ];
+
+/// Whether the care team is being mirrored to Balsm Cloud: the sync flags are
+/// on, the account has a server side at all, and the patient has not switched
+/// the mirror off.
+bool careSyncsToCloud(PatientAppState s) =>
+    cloudSyncOn(DataCategory.care, s.flags) && s.accountMode == AccountMode.online && s.careCloudSync;
+
+/// "This device only" / "Device + iCloud" / "Device + 2 clouds".
+String locSummary(StorageStrings s, List<StorageTarget> targets) => switch (targets.length) {
+      0 => s.store_device_only_sum,
+      1 => s.store_device_plus(targets.first.label(s)),
+      _ => s.store_device_plus_n('${targets.length}'),
+    };
+
+/// Glyph per data category, matching `DATA_CATS`.
+IconData categoryIcon(DataCategory c) => switch (c) {
+      DataCategory.records => LucideIcons.folder,
+      DataCategory.rx => LucideIcons.fileText,
+      DataCategory.meds => LucideIcons.pill,
+      DataCategory.checkins => LucideIcons.clipboardCheck,
+      DataCategory.symptoms => LucideIcons.activity,
+      DataCategory.vitals => LucideIcons.heartPulse,
+      DataCategory.medical => LucideIcons.clipboardList,
+      DataCategory.care => LucideIcons.users,
+      DataCategory.appts => LucideIcons.calendar,
+    };
+
+/// Overlapping location glyphs: the device, then each cloud the category syncs
+/// to (`LocIcons` in `storage.jsx`).
+class LocIcons extends StatelessWidget {
+  const LocIcons({required this.targets, super.key, this.size = 22});
+  final List<StorageTarget> targets;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = [StorageTarget.local, ...targets];
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: size + (all.length - 1) * (size - 6),
+        height: size,
+        child: Stack(
+          children: [
+            ...List.generate(
+              all.length,
+              (i) => PositionedDirectional(
+                // Stacked start-to-end, so the order survives in Arabic.
+                start: i * (size - 6),
+                child: Container(
+                  width: size,
+                  height: size,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: storageCfg(all[i]).bg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.white, width: 1.5),
+                  ),
+                  child: StorageIcon(all[i], size: size * 0.55, color: storageCfg(all[i]).color),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

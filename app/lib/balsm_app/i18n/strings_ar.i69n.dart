@@ -3892,7 +3892,6 @@ class StorageStrings_ar extends StorageStrings {
   String get store_connect => "ربط";
   String get store_disconnect => "فصل";
   String get store_not_connected => "غير مربوط";
-  String get store_local_always => "نسخة دائمة، تعمل دون إنترنت";
   String get store_device => "الجهاز";
   String get store_device_only_sum => "على هذا الجهاز فقط";
   String store_device_plus(String target) => "الجهاز و$target";
@@ -3902,7 +3901,6 @@ class StorageStrings_ar extends StorageStrings {
   String get store_loc_label => "مكان الحفظ";
   String get store_encrypted_note =>
       "أي شيء يغادر هذا الهاتف يُشفَر هنا أولاً، وأنت من يختار مكانه.";
-  String get store_breakdown => "التفاصيل";
   String get usage_lab => "تحاليل";
   String get usage_scans => "أشعة";
   String get usage_reports => "تقارير";
@@ -3914,17 +3912,13 @@ class StorageStrings_ar extends StorageStrings {
   String usage_kb(String n) => "$n ك.ب";
   String usage_mb(String n) => "$n م.ب";
   String usage_gb(String n) => "$n ج.ب";
-  String usage_on_phone(String size) => "على هذا الهاتف: $size";
-  String usage_backup(String size) => "النسخة الاحتياطية: $size";
-  String usage_quota_of(String used, String limit) => "استُخدم $used من $limit";
-  String usage_quota_used(String used) => "استُخدم $used";
   String get store_whole_journal =>
       "ينسخ النسخ الاحتياطي سجلك كله كملف مشفّر واحد، فتكون السحابة مُفعّلة أو متوقفة لكل شيء، لا لكل فئة.";
   String get store_not_synced => "لم تتم المزامنة بعد";
   String get store_local => "على هذا الجهاز";
   String get store_icloud => "آي كلاود";
   String get store_gdrive => "جوجل درايف";
-  String get store_balsm_cloud => "سحابة بلسم";
+  String get store_balsm_cloud => "بلسم كلاود";
   String get store_local_only => "محلي فقط";
   String get store_backed => "محفوظ احتياطياً";
   String get store_step_prepare => "جارٍ التحضير…";
@@ -3941,7 +3935,6 @@ class StorageStrings_ar extends StorageStrings {
   String get store_care_cloud_off => "متوقفة — فريق رعايتك يبقى على هذا الجهاز";
   String get store_care_cloud_note =>
       "يُزامَن فريق رعايتك مع سحابة بلسم حتى لا تفقده إن ضاع هاتفك. عند إيقافها تبقى التغييرات الجديدة على هذا الجهاز، وما سبق حفظه في سحابة بلسم يبقى كما هو.";
-  String get store_always_on => "دائمًا";
   String get store_no_backup => "لا نسخة احتياطية";
   String store_connecting(String target) => "جارٍ الربط بـ $target…";
   String get store_auto_start => "سيبدأ النسخ الاحتياطي تلقائياً.";
@@ -3962,7 +3955,6 @@ class StorageStrings_ar extends StorageStrings {
   String store_sync_d(String n) => "قبل $n ي";
   String get store_backup_intro =>
       "تُنسخ يومياتك احتياطيًا كنسخة واحدة مشفّرة من طرف إلى طرف في سحابتك الخاصة. لا يمكن لبلسم قراءتها أبدًا.";
-  String get store_active_local => "على هذا الهاتف فقط";
   String get store_connecting_sub => "سيبدأ النسخ الاحتياطي تلقائيًا.";
   String get store_restore => "استعادة";
   String store_kept(String target) => "نسختك الاحتياطية في $target محفوظة";
@@ -3972,6 +3964,25 @@ class StorageStrings_ar extends StorageStrings {
   String get store_cat_local => "على هذا الهاتف فقط";
   String get store_open_storage => "فتح التخزين";
   String get store_care_cloud_title => "فريق الرعاية في سحابة بلسم";
+  String get ov_phone => "المساحة على هذا الهاتف";
+  String get ov_used_by_balsm => "يستخدمها بلسم";
+  String ov_in(String cloud) => "في $cloud";
+  String get ov_backup_caption => "نسخة بلسم الاحتياطية";
+  String ov_backup_note(String date) =>
+      "آخر نسخة: $date. مضغوطة ومقفلة، لذا أصغر قليلاً مما على الهاتف.";
+  String get ov_backup_note_nodate =>
+      "مضغوطة ومقفلة، لذا أصغر قليلاً مما على الهاتف.";
+  String get ov_icloud_note =>
+      "يدير آي كلاود مساحته بنفسه. لمعرفة المساحة المتبقية، افتح الإعدادات › اسمك › آي كلاود على الآيفون.";
+  String ov_quota_of(String cloud, String used, String total) =>
+      "مساحة $cloud: $used من $total مستخدمة";
+  String ov_quota_used(String cloud, String used) =>
+      "مساحة $cloud: $used مستخدمة";
+  String ov_legend_backup(String size) => "نسخة بلسم · $size";
+  String get ov_legend_other => "ملفات أخرى في Drive";
+  String ov_legend_free(String size) => "متاح · $size";
+  String get ov_from_google => "أرقام المساحة من Google مباشرة.";
+  String get sync_what => "ما يُزامَن وإلى أين";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4027,8 +4038,6 @@ class StorageStrings_ar extends StorageStrings {
         return store_disconnect;
       case 'store_not_connected':
         return store_not_connected;
-      case 'store_local_always':
-        return store_local_always;
       case 'store_device':
         return store_device;
       case 'store_device_only_sum':
@@ -4045,8 +4054,6 @@ class StorageStrings_ar extends StorageStrings {
         return store_loc_label;
       case 'store_encrypted_note':
         return store_encrypted_note;
-      case 'store_breakdown':
-        return store_breakdown;
       case 'usage_lab':
         return usage_lab;
       case 'usage_scans':
@@ -4069,14 +4076,6 @@ class StorageStrings_ar extends StorageStrings {
         return usage_mb;
       case 'usage_gb':
         return usage_gb;
-      case 'usage_on_phone':
-        return usage_on_phone;
-      case 'usage_backup':
-        return usage_backup;
-      case 'usage_quota_of':
-        return usage_quota_of;
-      case 'usage_quota_used':
-        return usage_quota_used;
       case 'store_whole_journal':
         return store_whole_journal;
       case 'store_not_synced':
@@ -4115,8 +4114,6 @@ class StorageStrings_ar extends StorageStrings {
         return store_care_cloud_off;
       case 'store_care_cloud_note':
         return store_care_cloud_note;
-      case 'store_always_on':
-        return store_always_on;
       case 'store_no_backup':
         return store_no_backup;
       case 'store_connecting':
@@ -4153,8 +4150,6 @@ class StorageStrings_ar extends StorageStrings {
         return store_sync_d;
       case 'store_backup_intro':
         return store_backup_intro;
-      case 'store_active_local':
-        return store_active_local;
       case 'store_connecting_sub':
         return store_connecting_sub;
       case 'store_restore':
@@ -4171,6 +4166,34 @@ class StorageStrings_ar extends StorageStrings {
         return store_open_storage;
       case 'store_care_cloud_title':
         return store_care_cloud_title;
+      case 'ov_phone':
+        return ov_phone;
+      case 'ov_used_by_balsm':
+        return ov_used_by_balsm;
+      case 'ov_in':
+        return ov_in;
+      case 'ov_backup_caption':
+        return ov_backup_caption;
+      case 'ov_backup_note':
+        return ov_backup_note;
+      case 'ov_backup_note_nodate':
+        return ov_backup_note_nodate;
+      case 'ov_icloud_note':
+        return ov_icloud_note;
+      case 'ov_quota_of':
+        return ov_quota_of;
+      case 'ov_quota_used':
+        return ov_quota_used;
+      case 'ov_legend_backup':
+        return ov_legend_backup;
+      case 'ov_legend_other':
+        return ov_legend_other;
+      case 'ov_legend_free':
+        return ov_legend_free;
+      case 'ov_from_google':
+        return ov_from_google;
+      case 'sync_what':
+        return sync_what;
       default:
         return super[key];
     }
@@ -4180,23 +4203,19 @@ class StorageStrings_ar extends StorageStrings {
 class RestoreStrings_ar extends RestoreStrings {
   final Strings_ar _parent;
   const RestoreStrings_ar(this._parent) : super(_parent);
-  String get consent_title_icloud => "النسخ الاحتياطي إلى iCloud؟";
-  String get consent_title_drive => "النسخ الاحتياطي إلى Google Drive؟";
   String get consent_body =>
-      "احتفظ بنسخة مشفّرة بالكامل من يومياتك في سحابتك الخاصة، ليكمل هاتف جديد من حيث توقّف هذا الهاتف. لا يستطيع بلسم قراءتها أبداً.";
-  String get consent_accept => "نسخ احتياطي";
+      "بلسم يحفظ كل شيء على هذا الهاتف فقط. إن ضاع الهاتف أو تغيّر، تضيع معه سجلاتك، إلا إن كانت لديك نسخة احتياطية.";
+  String get consent_accept => "تشغيل النسخ الاحتياطي";
   String get consent_decline => "ليس الآن";
   String get entry_restore => "الاستعادة من نسخة احتياطية";
-  String get entry_finish => "إكمال الاستعادة";
+  String get entry_finish => "إكمال الاسترجاع";
   String get title => "الاستعادة من نسخة احتياطية";
-  String searching(String target) => "جارٍ البحث عن نسخة احتياطية في $target…";
-  String none(String target) => "لا توجد نسخة احتياطية في $target.";
   String get from_drive => "الاستعادة من Google Drive";
-  String get choose => "اختر نسخة احتياطية";
-  String candidate(String device, String date) => "$device · $date";
-  String get pw_title => "أدخل كلمة مرور النسخة الاحتياطية";
+  String get choose =>
+      "وجدنا أكثر من نسخة احتياطية. اختر النسخة التي تريد استرجاعها.";
+  String get pw_title => "أدخل كلمة مرور النسخة";
   String get pw_body =>
-      "هذه النسخة محمية بكلمة مرور. لا يستطيع بلسم إعادة تعيينها.";
+      "هي الكلمة التي اخترتها عند تشغيل النسخ الاحتياطي، وليست كلمة مرور حسابك.";
   String get pw_label => "كلمة مرور النسخة الاحتياطية";
   String get pw_wrong => "كلمة المرور غير صحيحة. حاول مرة أخرى.";
   String get go_on => "متابعة";
@@ -4204,9 +4223,11 @@ class RestoreStrings_ar extends RestoreStrings {
   String get unrecoverable_body =>
       "مفتاحها ليس في سلسلة مفاتيح هذا الهاتف وليست لها كلمة مرور، لذا لا يستطيع أحد فتحها، ولا حتى بلسم.";
   String get start_fresh => "البدء من جديد";
-  String get newer_title => "حدّث بلسم لاستعادة هذه النسخة";
-  String get newer_body => "أُنشئت هذه النسخة بإصدار أحدث من بلسم.";
-  String space(String size) => "أفرغ $size على هذا الهاتف، ثم حاول مرة أخرى";
+  String get newer_title => "حدّث بلسم أولاً";
+  String get newer_body =>
+      "هذه النسخة من إصدار أحدث من بلسم. حدّث التطبيق ثم عد لاسترجاعها. لن يضيع شيء.";
+  String space(String size) =>
+      "أفرغ $size على هذا الهاتف ثم حاول مجدداً. لم يضع شيء من هذا الهاتف.";
   String get busy => "يجري نسخ احتياطي الآن — حاول مرة أخرى بعد دقيقة";
   String get blocked_title =>
       "لا يمكن متابعة الاستعادة — يُرجى التواصل مع الدعم";
@@ -4222,10 +4243,10 @@ class RestoreStrings_ar extends RestoreStrings {
   String get stage_manifest => "جارٍ فتح النسخة الاحتياطية…";
   String get stage_database => "جارٍ استعادة يومياتك…";
   String get stage_files => "جارٍ استعادة ملفاتك…";
-  String get done_title => "عادت يومياتك";
-  String get signin_title => "سجّل الدخول للمتابعة";
+  String get done_title => "عاد كل شيء";
+  String get signin_title => "خطوة أخيرة: ادخل إلى حسابك";
   String signin_body(String email) =>
-      "تعود هذه النسخة إلى $email. سجّل الدخول إليه لتبقى بيانات حسابك وفريق رعايتك متزامنة.";
+      "هذه النسخة لحساب $email. سجّل الدخول بالطريقة نفسها التي استخدمتها من قبل، حتى تبقى بياناتك مربوطة بك ويعمل النسخ الاحتياطي من جديد.";
   String get signin => "تسجيل الدخول";
   String get cant_signin => "لا أستطيع تسجيل الدخول";
   String get keep_title => "الاحتفاظ بالبيانات المستعادة؟";
@@ -4247,11 +4268,84 @@ class RestoreStrings_ar extends RestoreStrings {
       "البيانات التي استعدتها تعود إلى $email. احتفظ بها في الحساب الذي سجّلت الدخول إليه، أو احذفها.";
   String get settle_failed => "تعذّر نقل بياناتك المستعادة. حاول مرة أخرى.";
   String get other_keep => "الاحتفاظ بها في هذا الحساب";
-  String guard_title(String date) => "لديك نسخة احتياطية من $date";
-  String get guard_title_nodate => "لديك نسخة احتياطية";
   String get guard_body =>
-      "استعدها بدلاً من ذلك، أو احذف هذا الحساب على أي حال. يتوقف النسخ الاحتياطي التلقائي حتى تعيد تشغيله.";
-  String get guard_remove => "الحذف على أي حال";
+      "ستُحذف سجلاته وملفاته من هذا الهاتف. لديك نسخة احتياطية، لكن ما تغيّر بعدها ليس فيها.";
+  String get guard_remove => "الإزالة دون نسخ";
+  String get consent_title => "احتفظ بنسخة آمنة من ملفك الصحي";
+  String get consent_p1_t => "كل شيء في مكان واحد";
+  String get consent_p1_b => "سجلاتك وتحاليلك وأشعتك ووصفاتك، وكل ملف أرفقته.";
+  String get consent_p2_t => "لا يفتحها أحد غيرك";
+  String get consent_p2_b => "حتى Apple وGoogle وبلسم لا يستطيعون قراءتها.";
+  String get consent_p3_t => "هاتف جديد؟ كل شيء يعود";
+  String get consent_p3_b => "سجّل الدخول واسترجع النسخة في دقائق.";
+  String get consent_foot => "يمكنك إيقافه أو حذف النسخة في أي وقت.";
+  String get where_title => "أين نحفظ النسخة؟";
+  String get where_body => "تُحفظ في حسابك أنت، ومكان واحد فقط في كل مرة.";
+  String get where_label => "مكان النسخة الاحتياطية";
+  String get where_icloud => "في حساب Apple الخاص بك. كلمة المرور اختيارية.";
+  String get where_drive => "في حساب Google الخاص بك. تحتاج كلمة مرور للنسخة.";
+  String get where_balsm =>
+      "قريباً: نسخة على خوادم بلسم، مقفلة بالطريقة نفسها.";
+  String get where_android => "على أندرويد تُحفظ النسخة في Google Drive.";
+  String get offer_title => "أهلاً بعودتك";
+  String get offer_fresh => "البدء من جديد بدونها";
+  String get offer_note =>
+      "إن بدأت من جديد، تبقى النسخة في حسابك ويمكنك استرجاعها لاحقاً من الملف الشخصي › التخزين والمزامنة.";
+  String get card_title => "نسختك الاحتياطية";
+  String card_from(String device) => "من $device";
+  String get card_locked => "مقفلة بكلمة مرور";
+  String get search_title => "نبحث عن نسختك…";
+  String search_in(String target) => "في $target";
+  String get pw_hint =>
+      "جرّب كلمات المرور التي تستخدمها عادة، وانتبه للأحرف الكبيرة. يمكنك المحاولة بلا حد، ولا يضيع شيء.";
+  String get unlock => "فتح النسخة";
+  String get forgot => "نسيت كلمة المرور؟";
+  String get wrongpw_title => "كلمة المرور لا تفتح هذه النسخة";
+  String wrongpw_body(String n) =>
+      "جرّبت $n مرات. يمكنك المحاولة مجدداً، أو البدء من جديد وتبقى النسخة في حسابك كما هي.";
+  String get wrongpw_forgot_body =>
+      "بلسم لا يرى كلمة المرور، لذا لا يمكن إعادة ضبطها. يمكنك المحاولة مجدداً، أو البدء من جديد وتبقى النسخة في حسابك كما هي.";
+  String get progress_title => "نسترجع بياناتك…";
+  String get progress_body =>
+      "أبقِ بلسم مفتوحاً والهاتف متصلاً. إن انقطع شيء، نكمل من حيث توقفنا.";
+  String get progress_records => "السجلات والبيانات الصحية";
+  String get progress_files => "التحاليل والأشعة والملفات الأخرى";
+  String get stop => "إيقاف";
+  String get stop_title => "إيقاف الاسترجاع؟";
+  String get stop_body =>
+      "لا يمكن إيقاف الاسترجاع في منتصفه: نضع بياناتك في مكانها، وسيكتمل وحده. إن انقطع شيء، نكمل من حيث توقفنا.";
+  String get stop_note => "لن نحذف شيئاً دون أن نسألك.";
+  String get stop_keep => "متابعة الاسترجاع";
+  String done_body(String date) => "استرجعنا نسختك من $date.";
+  String get none_title => "لا توجد نسخة احتياطية";
+  String none_body(String target) =>
+      "بحثنا في $target ولم نجد نسخة لبلسم. ربما حُفظت في حساب آخر.";
+  String get none_note => "«لا توجد نسخة» تعني أننا بحثنا فعلاً ولم نجد شيئاً.";
+  String get search_other => "البحث في حساب آخر";
+  String get nosearch_title => "تعذّر البحث عن نسختك";
+  String get nosearch_body =>
+      "تعذّر الوصول إلى سحابتك، لذا لا نعرف بعد إن كانت لديك نسخة. تحقّق من اتصالك وحاول مجدداً قبل أن تبدأ من جديد.";
+  String get nosearch_note =>
+      "هذا يختلف عن «لا توجد نسخة»: لم نتمكن من البحث أصلاً.";
+  String get fresh_anyway => "البدء من جديد على أي حال";
+  String get later => "لاحقاً";
+  String get space_title => "لا توجد مساحة كافية على هذا الهاتف";
+  String get resume_title => "لم يكتمل الاسترجاع";
+  String get resume_body => "ما عاد حتى الآن محفوظ؛ لنكمل الباقي.";
+  String get signin_note =>
+      "إن دخلت بحساب مختلف، نسألك قبل أن نضع البيانات فيه.";
+  String get guard_title => "قبل إزالة هذا الحساب من هذا الهاتف";
+  String get guard_backup_first => "نسخ احتياطي الآن، ثم الإزالة";
+  String get guard_backing_up => "جارٍ النسخ…";
+  String guard_stays(String target) =>
+      "النسخة تبقى في $target بعد الإزالة، ويمكن استرجاعها لاحقاً.";
+  String get guard_backup_failed =>
+      "لم يكتمل النسخ، لذا لم نُزل شيئاً. حاول مجدداً.";
+  String get forgot_title => "نسيت كلمة مرور بلسم؟";
+  String get forgot_body =>
+      "لحماية بياناتك، يجب مسح بلسم من هذا الهاتف لإعادة ضبطها. لكن لديك نسخة احتياطية: استرجعها بعد المسح ولن تفقد شيئاً حتى آخر نسخة.";
+  String get forgot_restore => "مسح بلسم ثم الاسترجاع من النسخة";
+  String get forgot_erase => "مسح الهاتف والبدء من جديد";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4259,10 +4353,6 @@ class RestoreStrings_ar extends RestoreStrings {
           as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
-      case 'consent_title_icloud':
-        return consent_title_icloud;
-      case 'consent_title_drive':
-        return consent_title_drive;
       case 'consent_body':
         return consent_body;
       case 'consent_accept':
@@ -4275,16 +4365,10 @@ class RestoreStrings_ar extends RestoreStrings {
         return entry_finish;
       case 'title':
         return title;
-      case 'searching':
-        return searching;
-      case 'none':
-        return none;
       case 'from_drive':
         return from_drive;
       case 'choose':
         return choose;
-      case 'candidate':
-        return candidate;
       case 'pw_title':
         return pw_title;
       case 'pw_body':
@@ -4371,14 +4455,132 @@ class RestoreStrings_ar extends RestoreStrings {
         return settle_failed;
       case 'other_keep':
         return other_keep;
-      case 'guard_title':
-        return guard_title;
-      case 'guard_title_nodate':
-        return guard_title_nodate;
       case 'guard_body':
         return guard_body;
       case 'guard_remove':
         return guard_remove;
+      case 'consent_title':
+        return consent_title;
+      case 'consent_p1_t':
+        return consent_p1_t;
+      case 'consent_p1_b':
+        return consent_p1_b;
+      case 'consent_p2_t':
+        return consent_p2_t;
+      case 'consent_p2_b':
+        return consent_p2_b;
+      case 'consent_p3_t':
+        return consent_p3_t;
+      case 'consent_p3_b':
+        return consent_p3_b;
+      case 'consent_foot':
+        return consent_foot;
+      case 'where_title':
+        return where_title;
+      case 'where_body':
+        return where_body;
+      case 'where_label':
+        return where_label;
+      case 'where_icloud':
+        return where_icloud;
+      case 'where_drive':
+        return where_drive;
+      case 'where_balsm':
+        return where_balsm;
+      case 'where_android':
+        return where_android;
+      case 'offer_title':
+        return offer_title;
+      case 'offer_fresh':
+        return offer_fresh;
+      case 'offer_note':
+        return offer_note;
+      case 'card_title':
+        return card_title;
+      case 'card_from':
+        return card_from;
+      case 'card_locked':
+        return card_locked;
+      case 'search_title':
+        return search_title;
+      case 'search_in':
+        return search_in;
+      case 'pw_hint':
+        return pw_hint;
+      case 'unlock':
+        return unlock;
+      case 'forgot':
+        return forgot;
+      case 'wrongpw_title':
+        return wrongpw_title;
+      case 'wrongpw_body':
+        return wrongpw_body;
+      case 'wrongpw_forgot_body':
+        return wrongpw_forgot_body;
+      case 'progress_title':
+        return progress_title;
+      case 'progress_body':
+        return progress_body;
+      case 'progress_records':
+        return progress_records;
+      case 'progress_files':
+        return progress_files;
+      case 'stop':
+        return stop;
+      case 'stop_title':
+        return stop_title;
+      case 'stop_body':
+        return stop_body;
+      case 'stop_note':
+        return stop_note;
+      case 'stop_keep':
+        return stop_keep;
+      case 'done_body':
+        return done_body;
+      case 'none_title':
+        return none_title;
+      case 'none_body':
+        return none_body;
+      case 'none_note':
+        return none_note;
+      case 'search_other':
+        return search_other;
+      case 'nosearch_title':
+        return nosearch_title;
+      case 'nosearch_body':
+        return nosearch_body;
+      case 'nosearch_note':
+        return nosearch_note;
+      case 'fresh_anyway':
+        return fresh_anyway;
+      case 'later':
+        return later;
+      case 'space_title':
+        return space_title;
+      case 'resume_title':
+        return resume_title;
+      case 'resume_body':
+        return resume_body;
+      case 'signin_note':
+        return signin_note;
+      case 'guard_title':
+        return guard_title;
+      case 'guard_backup_first':
+        return guard_backup_first;
+      case 'guard_backing_up':
+        return guard_backing_up;
+      case 'guard_stays':
+        return guard_stays;
+      case 'guard_backup_failed':
+        return guard_backup_failed;
+      case 'forgot_title':
+        return forgot_title;
+      case 'forgot_body':
+        return forgot_body;
+      case 'forgot_restore':
+        return forgot_restore;
+      case 'forgot_erase':
+        return forgot_erase;
       default:
         return super[key];
     }

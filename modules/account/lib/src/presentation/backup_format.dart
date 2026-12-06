@@ -26,8 +26,16 @@ String backupDigits(Messages m, String text) {
 }
 
 /// The bundle's locale for intl, or English when its date data is not loaded
-/// (the app loads it with `GlobalMaterialLocalizations`).
-String _dateLocale(Messages m) => DateFormat.localeExists(m.localeTag) ? m.localeTag : 'en';
+/// (the app loads it with `GlobalMaterialLocalizations`). Before any date data
+/// is initialized intl throws rather than answering; then only its built-in
+/// `en_US` can format.
+String _dateLocale(Messages m) {
+  try {
+    return DateFormat.localeExists(m.localeTag) ? m.localeTag : 'en';
+  } on Object {
+    return 'en_US';
+  }
+}
 
 /// When a backup was made, for a sentence: "Today, 9:14 AM" or
 /// "2 Dec 2026, 9:14 AM", with Arabic month names and digits in Arabic.
