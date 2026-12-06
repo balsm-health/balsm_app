@@ -17,9 +17,6 @@ enum ProfileKind {
   /// Parses a stored code; unknown or null falls back to [dependent] — the
   /// kind that can never be mistaken for the account holder.
   static ProfileKind fromWire(String? code) {
-    for (final k in values) {
-      if (k.name == code) return k;
-    }
-    return dependent;
+    return values.where((k) => k.name == code).firstOrNull ?? dependent;
   }
 }

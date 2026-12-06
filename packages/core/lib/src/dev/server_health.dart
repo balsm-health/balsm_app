@@ -93,7 +93,7 @@ class ServerHealthProbe {
     if (body is! Map) return const {};
     final inner = body['data'];
     final fields = inner is Map ? inner : body;
-    return {for (final e in fields.entries) '${e.key}': e.value};
+    return fields.map((key, value) => MapEntry('$key', value));
   }
 
   // Short, developer-readable, and never the raw exception — a dio message can

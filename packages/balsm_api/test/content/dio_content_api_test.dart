@@ -13,14 +13,15 @@ Map<String, dynamic> _payload({String version = 'v-test'}) => {
       'source': 'مصدر تجريبي',
       'disclaimer': 'تنبيه تجريبي',
       'multiples_note': 'توائم تجريبي',
-      'weeks': [
-        for (final w in [4, 5])
-          {
-            'week': w,
-            'title': 'عنوان $w',
-            'summary': 'نص $w',
-          },
-      ],
+      'weeks': [4, 5]
+          .map(
+            (w) => {
+              'week': w,
+              'title': 'عنوان $w',
+              'summary': 'نص $w',
+            },
+          )
+          .toList(),
     };
 
 /// [_payload] with the sources, sizes and labels the server added later.
@@ -63,76 +64,78 @@ Map<String, dynamic> _full() => _payload()
       'sources': ['src-1'],
     },
   }
-  ..['weeks'] = [
-    for (final w in (_payload()['weeks'] as List).cast<Map<String, dynamic>>())
-      {
-        ...w,
-        'symptoms': ['nausea'],
-        'feelings': 'مشاعر ${w['week']}',
-        'tips': ['نصيحة ${w['week']}'],
-        'tests_due': ['early_ultrasound'],
-        'danger_signs': ['bleeding'],
-        'topics': ['visits'],
-        'sources': ['src-1'],
-        'baby': {
-          'fact': 'حقيقة ${w['week']}',
-          'fetal_size': {
-            'length_mm': null,
-            'weight_g': w['week'] == 5 ? 45 : null,
-            'comparison': w['week'] == 4 ? 'بذرة' : null,
-          },
-          'media': w['week'] == 5
-              ? {
-                  'kind': 'image',
-                  'alt': 'رسم الأسبوع 5',
-                  'credit': 'art',
-                  'source_url': 'https://example.test/art',
-                  'axes': [
-                    {'id': 'theme', 'source': 'app'},
-                    {
-                      'id': 'gender',
-                      'source': 'user',
-                      'label': 'الطفل',
-                      'options': [
-                        {'value': 'girl', 'label': 'بنت'},
-                        {'value': 'boy', 'label': 'ولد'},
-                      ],
-                      'default': 'girl',
-                    },
-                  ],
-                  'renditions': [
-                    {
-                      'when': {'theme': 'light'},
-                      'url': 'https://cdn.example.test/w5.jpg',
-                      'mime': 'image/jpeg',
-                      'width': 679,
-                      'height': 480,
-                      'bytes': 30795,
-                      'thumbnail': {
-                        'url': 'https://cdn.example.test/w5-thumb.jpg',
-                        'mime': 'image/jpeg',
-                        'width': 160,
-                        'height': 113,
-                        'bytes': 4100,
-                      },
-                    },
-                    {
-                      'when': {'theme': 'dark'},
-                      'url': 'https://cdn.example.test/w5-dark.jpg',
-                      'mime': 'image/jpeg',
-                      'width': 679,
-                      'height': 480,
-                      'bytes': 30100,
-                      'thumbnail': null,
-                    },
-                    {'when': <String, String>{}, 'mime': 'image/jpeg'},
-                  ],
-                }
-              : null,
+  ..['weeks'] = (_payload()['weeks'] as List)
+      .cast<Map<String, dynamic>>()
+      .map(
+        (w) => {
+          ...w,
+          'symptoms': ['nausea'],
+          'feelings': 'مشاعر ${w['week']}',
+          'tips': ['نصيحة ${w['week']}'],
+          'tests_due': ['early_ultrasound'],
+          'danger_signs': ['bleeding'],
+          'topics': ['visits'],
           'sources': ['src-1'],
+          'baby': {
+            'fact': 'حقيقة ${w['week']}',
+            'fetal_size': {
+              'length_mm': null,
+              'weight_g': w['week'] == 5 ? 45 : null,
+              'comparison': w['week'] == 4 ? 'بذرة' : null,
+            },
+            'media': w['week'] == 5
+                ? {
+                    'kind': 'image',
+                    'alt': 'رسم الأسبوع 5',
+                    'credit': 'art',
+                    'source_url': 'https://example.test/art',
+                    'axes': [
+                      {'id': 'theme', 'source': 'app'},
+                      {
+                        'id': 'gender',
+                        'source': 'user',
+                        'label': 'الطفل',
+                        'options': [
+                          {'value': 'girl', 'label': 'بنت'},
+                          {'value': 'boy', 'label': 'ولد'},
+                        ],
+                        'default': 'girl',
+                      },
+                    ],
+                    'renditions': [
+                      {
+                        'when': {'theme': 'light'},
+                        'url': 'https://cdn.example.test/w5.jpg',
+                        'mime': 'image/jpeg',
+                        'width': 679,
+                        'height': 480,
+                        'bytes': 30795,
+                        'thumbnail': {
+                          'url': 'https://cdn.example.test/w5-thumb.jpg',
+                          'mime': 'image/jpeg',
+                          'width': 160,
+                          'height': 113,
+                          'bytes': 4100,
+                        },
+                      },
+                      {
+                        'when': {'theme': 'dark'},
+                        'url': 'https://cdn.example.test/w5-dark.jpg',
+                        'mime': 'image/jpeg',
+                        'width': 679,
+                        'height': 480,
+                        'bytes': 30100,
+                        'thumbnail': null,
+                      },
+                      {'when': <String, String>{}, 'mime': 'image/jpeg'},
+                    ],
+                  }
+                : null,
+            'sources': ['src-1'],
+          },
         },
-      },
-  ];
+      )
+      .toList();
 
 void main() {
   group('DioContentApi.pregnancyWeeks', () {
@@ -208,12 +211,12 @@ void main() {
         (art.kind, art.alt, art.credit, art.sourceUrl),
         ('image', 'رسم الأسبوع 5', 'art', 'https://example.test/art'),
       );
-      expect([for (final a in art.axes) (a.id, a.source)], [('theme', 'app'), ('gender', 'user')]);
+      expect(art.axes.map((a) => (a.id, a.source)).toList(), [('theme', 'app'), ('gender', 'user')]);
       final gender = art.axes.last;
       expect((gender.label, gender.defaultValue), ('الطفل', 'girl'));
-      expect([for (final o in gender.options) (o.value, o.label)], [('girl', 'بنت'), ('boy', 'ولد')]);
+      expect(gender.options.map((o) => (o.value, o.label)).toList(), [('girl', 'بنت'), ('boy', 'ولد')]);
       // The rendition without a url is dropped, not a crash.
-      final renditions = [for (final r in art.renditions) (r.when.toString(), r.file.url)];
+      final renditions = art.renditions.map((r) => (r.when.toString(), r.file.url)).toList();
       expect(renditions, [
         ('{theme: light}', 'https://cdn.example.test/w5.jpg'),
         ('{theme: dark}', 'https://cdn.example.test/w5-dark.jpg'),

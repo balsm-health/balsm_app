@@ -109,9 +109,8 @@ class AnalyticsConsent extends ChangeNotifier {
   Future<void> set(bool value) async {
     if (value == _enabled) return;
     _enabled = value;
-    for (final sink in _sinks) {
-      sink.setAnalyticsEnabled(value);
-    }
+    void apply(AnalyticsConsentSink sink) => sink.setAnalyticsEnabled(value);
+    _sinks.forEach(apply);
     notifyListeners();
     await _prefs.setAnalyticsEnabled(value);
   }

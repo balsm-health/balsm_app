@@ -463,9 +463,7 @@ class CountryCode extends ValueObject {
   static const List<CountryCode> supportedNationalities = all;
 
   /// Derived string index for the `CountryCode.new` factory, keyed off [all].
-  static final Map<String, CountryCode> _byCode = {
-    for (final c in all) c.value: c,
-  };
+  static final Map<String, CountryCode> _byCode = Map.fromEntries(all.map((c) => MapEntry(c.value, c)));
 
   static bool _isAlpha(String s) => s.codeUnits.every((u) => u >= 0x41 && u <= 0x5A);
 

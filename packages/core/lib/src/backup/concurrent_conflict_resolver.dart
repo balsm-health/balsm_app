@@ -10,17 +10,16 @@ class ConflictResolver {
     List<DoseEventRecord> existing,
     List<DoseEventRecord> incoming,
   ) {
-    final merged = <DoseEventRecord>[...existing];
-    for (final event in incoming) {
-      final isDuplicate = merged.any(
+    final merged = incoming.fold(<DoseEventRecord>[...existing], (kept, event) {
+      final isDuplicate = kept.any(
         (e) =>
             e.medicationId == event.medicationId &&
             e.outcome == event.outcome &&
             (e.scheduledAt.difference(event.scheduledAt).abs() <= const Duration(minutes: 5)),
       );
-      if (!isDuplicate) merged.add(event);
-    }
-    merged.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+      return isDuplicate ? kept : (kept..add(event));
+    })
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
     return merged;
   }
 }

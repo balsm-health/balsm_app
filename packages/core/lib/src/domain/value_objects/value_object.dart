@@ -23,9 +23,6 @@ abstract class ValueObject {
 
   static bool _propsEqual(List<Object?> a, List<Object?> b) {
     if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
+    return Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
   }
 }

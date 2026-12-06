@@ -124,7 +124,7 @@ class FeatureFlags extends ChangeNotifier {
 
   Future<void> _refresh() async {
     final live = <FeatureFlagSource>[];
-    for (final source in _sources) {
+    Future<void> refreshSource(FeatureFlagSource source) async {
       try {
         await source.refresh();
         live.add(source);
@@ -133,24 +133,26 @@ class FeatureFlags extends ChangeNotifier {
       }
     }
 
+    await Future.forEach(_sources, refreshSource);
+
     final values = Map.of(_values);
     final answeredBy = Map.of(_answeredBy);
-    for (final flag in _flags) {
-      bool? value;
-      String? by;
-      var failed = false;
-      for (final source in live) {
-        try {
-          value = await source.read(flag.key);
-        } on Object catch (_) {
-          failed = true;
-          continue;
-        }
-        if (value != null) {
-          by = source.name;
-          break;
-        }
-      }
+    Future<void> resolve(FeatureFlag flag) async {
+      // Sources are asked one at a time, in order, until one knows the flag;
+      // the rest are not asked.
+      final (:value, :by, :failed) = await live.fold<Future<({bool? value, String? by, bool failed})>>(
+        Future.value((value: null, by: null, failed: false)),
+        (asked, source) async {
+          final sofar = await asked;
+          if (sofar.value != null) return sofar;
+          try {
+            final answer = await source.read(flag.key);
+            return (value: answer, by: answer == null ? null : source.name, failed: sofar.failed);
+          } on Object catch (_) {
+            return (value: null, by: null, failed: true);
+          }
+        },
+      );
       if (value != null) {
         values[flag.key] = value;
         answeredBy[flag.key] = by!;
@@ -161,6 +163,8 @@ class FeatureFlags extends ChangeNotifier {
         answeredBy.remove(flag.key);
       }
     }
+
+    await Future.forEach(_flags, resolve);
 
     _answeredBy = answeredBy;
     if (mapEquals(values, _values)) return;
@@ -203,10 +207,11 @@ class FeatureFlags extends ChangeNotifier {
     try {
       final json = jsonDecode(raw);
       if (json is! Map) return {};
-      return {
-        for (final e in json.entries)
-          if (e.key is String && e.value is bool) e.key as String: e.value as bool,
-      };
+      return Map.fromEntries(
+        json.entries
+            .where((e) => e.key is String && e.value is bool)
+            .map((e) => MapEntry(e.key as String, e.value as bool)),
+      );
     } on Object catch (_) {
       return {};
     }

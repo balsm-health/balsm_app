@@ -141,12 +141,10 @@ class LocalizedStrings<T> {
   T resolveSync(Locale locale) {
     final own = resolveSyncOrNull(locale);
     if (own != null) return own;
-    for (final f in _factories.values) {
-      if (f.isReady) return f.instance as T;
-      if (!f.isDeferred) {
-        f.build();
-        return f.instance as T;
-      }
+    final fallback = _factories.values.where((f) => f.isReady || !f.isDeferred).firstOrNull;
+    if (fallback != null) {
+      if (!fallback.isReady) fallback.build();
+      return fallback.instance as T;
     }
     throw StateError(
       'LocalizedStrings<$T>: no locale is loadable synchronously; '

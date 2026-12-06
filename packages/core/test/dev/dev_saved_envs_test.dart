@@ -10,9 +10,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const key = 'balsm_dev_saved_envs';
-  String envs(List<String> urls) => jsonEncode([
-        for (final (i, u) in urls.indexed) {'id': 'saved_$i', 'name': 'Env $i', 'url': u},
-      ]);
+  String envs(List<String> urls) =>
+      jsonEncode(urls.indexed.map((e) => {'id': 'saved_${e.$1}', 'name': 'Env ${e.$1}', 'url': e.$2}).toList());
 
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 

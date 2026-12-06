@@ -13,19 +13,13 @@ class Media {
   /// Null when [dto] has no rendition to show.
   static Media? fromDto(MediaDto? dto) {
     if (dto == null) return null;
-    final renditions = [
-      for (final r in dto.renditions)
-        if (MediaRendition._fromDto(r) case final rendition?) rendition,
-    ];
+    final renditions = dto.renditions.map(MediaRendition._fromDto).nonNulls.toList();
     if (renditions.isEmpty) return null;
     return Media(
       alt: dto.alt,
       credit: dto.credit,
       sourceUrl: dto.sourceUrl,
-      axes: [
-        for (final a in dto.axes)
-          if (MediaAxis._fromDto(a) case final axis?) axis,
-      ],
+      axes: dto.axes.map(MediaAxis._fromDto).nonNulls.toList(),
       renditions: renditions,
     );
   }
@@ -65,7 +59,7 @@ class MediaAxis {
       _ => null,
     };
     if (source == null) return null;
-    final options = [for (final o in dto.options) MediaOption(value: o.value, label: o.label)];
+    final options = dto.options.map((o) => MediaOption(value: o.value, label: o.label)).toList();
     if (source == MediaAxisSource.user && options.isEmpty) return null;
     return MediaAxis(id: dto.id, source: source, label: dto.label, options: options, defaultValue: dto.defaultValue);
   }

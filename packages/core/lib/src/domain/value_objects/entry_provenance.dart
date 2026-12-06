@@ -142,10 +142,7 @@ class EntryHistory {
   /// The latest event by someone other than the patient — who the entry is
   /// shown as coming from. Null when only the patient touched it.
   ProvenanceEvent? get attribution {
-    for (final e in _events.reversed) {
-      if (!e.actor.isSelf) return e;
-    }
-    return null;
+    return _events.reversed.where((e) => !e.actor.isSelf).firstOrNull;
   }
 
   /// Whether someone other than the patient added, edited or shared it.
@@ -175,10 +172,7 @@ class EntryHistory {
   @override
   bool operator ==(Object other) {
     if (other is! EntryHistory || other._events.length != _events.length) return false;
-    for (var i = 0; i < _events.length; i++) {
-      if (other._events[i] != _events[i]) return false;
-    }
-    return true;
+    return Iterable<int>.generate(_events.length).every((i) => other._events[i] == _events[i]);
   }
 
   @override

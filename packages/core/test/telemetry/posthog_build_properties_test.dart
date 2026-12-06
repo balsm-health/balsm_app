@@ -25,13 +25,13 @@ void main() {
   });
 
   test('every brand/flavor combination resolves to a non-empty pair', () {
-    for (final brand in AppBrand.values) {
-      for (final flavor in Flavor.values) {
-        final props = propsFor(brand, flavor);
-        expect(props.keys, unorderedEquals(['brand', 'flavor']));
-        expect(props.values, everyElement(isNot(isEmpty)));
-      }
+    void resolves((AppBrand, Flavor) combo) {
+      final props = propsFor(combo.$1, combo.$2);
+      expect(props.keys, unorderedEquals(['brand', 'flavor']));
+      expect(props.values, everyElement(isNot(isEmpty)));
     }
+
+    AppBrand.values.expand((brand) => Flavor.values.map((flavor) => (brand, flavor))).forEach(resolves);
   });
 
   test('both keys are allowlisted, so an explicit prop is not redacted', () {

@@ -38,10 +38,12 @@ void main() {
   });
 
   test('evictOldest keeps exactly the newest N of its own namespace', () async {
-    for (var i = 0; i < 5; i++) {
+    Future<void> writeOne(int i) async {
       await store.write('care', 'q$i', 'p$i');
       await Future<void>.delayed(const Duration(milliseconds: 2));
     }
+
+    await Future.forEach(Iterable<int>.generate(5), writeOne);
     await store.write('account', 'keepme', 'x');
 
     await store.evictOldest('care', keep: 2);

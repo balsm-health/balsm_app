@@ -5,18 +5,12 @@ library;
 
 String _text(Object? json) => json is String ? json : '';
 
-List<String> _keys(Object? json) => json is List
-    ? [
-        for (final k in json)
-          if (k is String) k,
-      ]
-    : const [];
+List<String> _keys(Object? json) => json is List ? json.whereType<String>().toList() : const [];
 
 Map<String, String> _labels(Object? json) => json is Map<String, dynamic>
-    ? {
-        for (final e in json.entries)
-          if (e.value case final String text) e.key: text,
-      }
+    ? Map.fromEntries(
+        json.entries.where((e) => e.value is String).map((e) => MapEntry(e.key, e.value as String)),
+      )
     : const {};
 
 /// A published source the guidance cites.
@@ -93,14 +87,11 @@ class MediaDto {
       credit: _text(json['credit']),
       sourceUrl: _text(json['source_url']),
       axes: [
-        if (json['axes'] case final List<dynamic> axes)
-          for (final a in axes)
-            if (MediaAxisDto.fromJson(a) case final axis?) axis,
+        if (json['axes'] case final List<dynamic> axes) ...axes.map(MediaAxisDto.fromJson).nonNulls,
       ],
       renditions: [
         if (json['renditions'] case final List<dynamic> renditions)
-          for (final r in renditions)
-            if (MediaRenditionDto.fromJson(r) case final rendition?) rendition,
+          ...renditions.map(MediaRenditionDto.fromJson).nonNulls,
       ],
     );
   }
@@ -125,8 +116,8 @@ class MediaDto {
         'alt': alt,
         'credit': credit,
         'source_url': sourceUrl,
-        'axes': [for (final a in axes) a.toJson()],
-        'renditions': [for (final r in renditions) r.toJson()],
+        'axes': axes.map((a) => a.toJson()).toList(),
+        'renditions': renditions.map((r) => r.toJson()).toList(),
       };
 }
 
@@ -152,9 +143,7 @@ class MediaAxisDto {
       source: _text(json['source']),
       label: _text(json['label']),
       options: [
-        if (json['options'] case final List<dynamic> options)
-          for (final o in options)
-            if (MediaOptionDto.fromJson(o) case final option?) option,
+        if (json['options'] case final List<dynamic> options) ...options.map(MediaOptionDto.fromJson).nonNulls,
       ],
       defaultValue: _text(json['default']),
     );
@@ -172,7 +161,7 @@ class MediaAxisDto {
         'id': id,
         'source': source,
         if (label.isNotEmpty) 'label': label,
-        if (options.isNotEmpty) 'options': [for (final o in options) o.toJson()],
+        if (options.isNotEmpty) 'options': options.map((o) => o.toJson()).toList(),
         if (defaultValue.isNotEmpty) 'default': defaultValue,
       };
 }
@@ -208,8 +197,9 @@ class MediaRenditionDto {
     return MediaRenditionDto(
       when: {
         if (json['when'] case final Map<String, dynamic> conditions)
-          for (final e in conditions.entries)
-            if (e.value case final String v) e.key: v,
+          ...Map.fromEntries(
+            conditions.entries.where((e) => e.value is String).map((e) => MapEntry(e.key, e.value as String)),
+          ),
       },
       file: file,
       thumbnail: MediaFileDto.fromJson(json['thumbnail']),
@@ -440,10 +430,8 @@ class PregnancyWeeksResponse {
     if (version is! String || version.isEmpty || raw is! List) {
       throw const FormatException('pregnancy-weeks: missing version or weeks');
     }
-    final weeks = [
-      for (final w in raw)
-        if (w is Map<String, dynamic> && w['week'] is num) PregnancyWeekDto.fromJson(w),
-    ];
+    final weeks =
+        raw.whereType<Map<String, dynamic>>().where((w) => w['week'] is num).map(PregnancyWeekDto.fromJson).toList();
     if (weeks.isEmpty) throw const FormatException('pregnancy-weeks: no weeks');
     return PregnancyWeeksResponse(
       language: _text(json['language']),
@@ -453,22 +441,28 @@ class PregnancyWeeksResponse {
       multiplesNote: _text(json['multiples_note']),
       weeks: weeks,
       labels: _labels(json['labels']),
-      sources: [
-        for (final x in json['sources'] is List ? json['sources'] as List : const [])
-          if (x is Map<String, dynamic>) ContentSourceDto.fromJson(x),
-      ],
+      sources: (json['sources'] is List ? json['sources'] as List : const <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .map(ContentSourceDto.fromJson)
+          .toList(),
       symptomGuide: {
         if (json['symptom_guide'] case final Map<String, dynamic> guide)
-          for (final e in guide.entries)
-            if (e.value case final Map<String, dynamic> symptom) e.key: SymptomDto.fromJson(symptom),
+          ...Map.fromEntries(
+            guide.entries
+                .where((e) => e.value is Map<String, dynamic>)
+                .map((e) => MapEntry(e.key, SymptomDto.fromJson(e.value as Map<String, dynamic>))),
+          ),
       },
       dangerSignLabels: _labels(json['danger_sign_labels']),
       testLabels: _labels(json['test_labels']),
       topicLabels: _labels(json['topic_labels']),
       illustrationCredits: {
         if (json['illustration_credits'] case final Map<String, dynamic> credits)
-          for (final e in credits.entries)
-            if (e.value case final Map<String, dynamic> credit) e.key: IllustrationCreditDto.fromJson(credit),
+          ...Map.fromEntries(
+            credits.entries
+                .where((e) => e.value is Map<String, dynamic>)
+                .map((e) => MapEntry(e.key, IllustrationCreditDto.fromJson(e.value as Map<String, dynamic>))),
+          ),
       },
     );
   }
@@ -512,14 +506,14 @@ class PregnancyWeeksResponse {
         'source': source,
         'disclaimer': disclaimer,
         'multiples_note': multiplesNote,
-        'weeks': [for (final w in weeks) w.toJson()],
+        'weeks': weeks.map((w) => w.toJson()).toList(),
         'labels': labels,
-        'sources': [for (final x in sources) x.toJson()],
-        'symptom_guide': {for (final e in symptomGuide.entries) e.key: e.value.toJson()},
+        'sources': sources.map((x) => x.toJson()).toList(),
+        'symptom_guide': symptomGuide.map((k, v) => MapEntry(k, v.toJson())),
         'danger_sign_labels': dangerSignLabels,
         'test_labels': testLabels,
         'topic_labels': topicLabels,
-        'illustration_credits': {for (final e in illustrationCredits.entries) e.key: e.value.toJson()},
+        'illustration_credits': illustrationCredits.map((k, v) => MapEntry(k, v.toJson())),
       };
 }
 

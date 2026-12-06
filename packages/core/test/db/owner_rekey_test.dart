@@ -187,7 +187,7 @@ void main2() {
   group('on the real app schema (foreign keys on)', () {
     Future<AppDatabase> seedReal() async {
       final db = AppDatabase(NativeDatabase.memory());
-      for (final u in ['off', 'srv']) {
+      Future<void> seed(String u) async {
         await db.customStatement(
           "INSERT INTO health_profile (id, user_id, is_self, updated_at) VALUES ('p-$u','$u',1,'t')",
         );
@@ -198,6 +198,8 @@ void main2() {
         await db.customStatement('INSERT INTO dose_events (id, medication_id, scheduled_at, recorded_at, outcome) '
             "VALUES ('d-$u','m-$u','t','t','taken')");
       }
+
+      await Future.forEach(['off', 'srv'], seed);
       return db;
     }
 

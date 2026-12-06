@@ -55,15 +55,11 @@ Future<void> initPostHog({
     // support can filter recordings by them.
     if (supportReplay) ...supportRecording,
   };
-  for (final entry in superProperties.entries) {
-    await Posthog().register(entry.key, entry.value);
-  }
+  await Future.forEach(superProperties.entries, (entry) => Posthog().register(entry.key, entry.value));
   // Super properties persist natively across launches: drop a previous
   // recording launch's labels so this launch's events do not carry them.
   if (!supportReplay) {
-    for (final key in kSupportRecordingKeys) {
-      await Posthog().unregister(key);
-    }
+    await Future.forEach(kSupportRecordingKeys, (key) => Posthog().unregister(key));
   }
   // Opted-out launches stay untouched: reloading flags is a network call to
   // PostHog, which a patient who declined analytics must not trigger.
@@ -211,9 +207,7 @@ class PostHogReplayRecorder implements ReplayRecorder {
   @override
   Future<void> stop() async {
     await Posthog().stopSessionRecording();
-    for (final key in kSupportRecordingKeys) {
-      await Posthog().unregister(key);
-    }
+    await Future.forEach(kSupportRecordingKeys, (key) => Posthog().unregister(key));
   }
 }
 

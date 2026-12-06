@@ -69,7 +69,7 @@ void main() {
       ..publish(const _TestEvent('dose.taken', {}));
     await Future<void>.delayed(Duration.zero);
 
-    final byName = {for (final e in logger.events) e.name: e.key};
+    final byName = Map.fromEntries(logger.events.map((e) => MapEntry(e.name, e.key)));
     expect(byName['emergency_qr_token_minted'], isTrue);
     expect(byName['dose.taken'], isFalse);
     bus.dispose();

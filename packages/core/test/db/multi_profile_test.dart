@@ -97,7 +97,7 @@ void main() {
       await addDependent(first, 'hp-kid', u2);
       await first.close();
 
-      for (var i = 0; i < 2; i++) {
+      Future<void> reopen(int _) async {
         final again = AppDatabase(NativeDatabase(file));
         expect(await rows(again, 'SELECT id, is_self, kind FROM health_profile ORDER BY id'), [
           'hp-kid|0|dependent',
@@ -107,6 +107,8 @@ void main() {
         ]);
         await again.close();
       }
+
+      await Future.forEach(Iterable<int>.generate(2), reopen);
     });
   });
 
@@ -145,10 +147,13 @@ void main() {
     });
 
     test('the Mother & Child tables exist and are soft-delete', () async {
-      for (final t in ['member_group', 'vaccination_record', 'growth_entry', 'pregnancy', 'pregnancy_item']) {
+      Future<void> isSoftDelete(String t) async {
         final cols = (await db.customSelect('PRAGMA table_info($t)').get()).map((r) => r.read<String>('name'));
         expect(cols, contains('deleted_at'), reason: t);
       }
+
+      const softDeleted = ['member_group', 'vaccination_record', 'growth_entry', 'pregnancy', 'pregnancy_item'];
+      await Future.forEach(softDeleted, isSoftDelete);
       final link =
           (await db.customSelect('PRAGMA table_info(pregnancy_item_baby)').get()).map((r) => r.read<String>('name'));
       expect(link, containsAll(['item_id', 'health_profile_id', 'deleted_at']));

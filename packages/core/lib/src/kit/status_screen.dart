@@ -120,24 +120,23 @@ class ServiceHealth {
 
   static List<StatusIncident> _incidentsFrom(Object? raw) {
     if (raw is! List) return const [];
-    final out = <StatusIncident>[];
-    for (final item in raw) {
+    StatusIncident? incidentOf(Object? item) {
       if (item is String) {
-        if (item.trim().isNotEmpty) out.add(StatusIncident(title: item.trim()));
+        if (item.trim().isNotEmpty) return StatusIncident(title: item.trim());
       } else if (item is Map) {
         final title = (item['title'] ?? item['name'] ?? item['summary'] ?? item['message'] ?? 'Incident').toString();
         final detailRaw = item['description'] ?? item['detail'] ?? item['body'];
         final sevRaw = item['severity'] ?? item['status'] ?? item['impact'];
-        out.add(
-          StatusIncident(
-            title: title,
-            detail: detailRaw?.toString(),
-            severity: sevRaw?.toString(),
-          ),
+        return StatusIncident(
+          title: title,
+          detail: detailRaw?.toString(),
+          severity: sevRaw?.toString(),
         );
       }
+      return null;
     }
-    return out;
+
+    return raw.map(incidentOf).nonNulls.toList();
   }
 }
 
@@ -277,10 +276,12 @@ class _HealthView extends StatelessWidget {
             style: const TextStyle(fontSize: FontSizes.bodyLg, color: AppColors.textSecondary),
           )
         else
-          for (final incident in health.incidents) ...[
-            _IncidentTile(incident: incident),
-            const SizedBox(height: 10),
-          ],
+          ...health.incidents.expand(
+            (incident) => [
+              _IncidentTile(incident: incident),
+              const SizedBox(height: 10),
+            ],
+          ),
       ],
     );
   }

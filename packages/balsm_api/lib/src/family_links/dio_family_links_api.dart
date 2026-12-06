@@ -91,9 +91,9 @@ class DioFamilyLinksApi implements FamilyLinksApi {
     final data = body is Map<String, dynamic> ? body['data'] : null;
     final rows = data is Map<String, dynamic> ? data['items'] : null;
     final list = rows is List ? rows : unwrapEnvelopeList(res);
-    return [
-      for (final row in list) FamilyLinkResponse.fromJson(row as Map<String, dynamic>, fallbackDirection: direction),
-    ];
+    return list
+        .map((row) => FamilyLinkResponse.fromJson(row as Map<String, dynamic>, fallbackDirection: direction))
+        .toList();
   }
 
   /// A delete whose target is already gone reached the outcome the caller wanted.
