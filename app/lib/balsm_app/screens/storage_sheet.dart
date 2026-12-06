@@ -162,7 +162,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         const SizedBox(height: 10),
         _Grouped(
           children: [
-            for (final t in StorageTarget.picker.where((t) => !t.isLocal)) _CloudAccountRow(s: s, target: t),
+            ...StorageTarget.picker.where((t) => !t.isLocal).map((t) => _CloudAccountRow(s: s, target: t)),
           ],
         ),
         const SizedBox(height: 18),
@@ -185,8 +185,9 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         const SizedBox(height: 10),
         _Grouped(
           children: [
-            for (final cat in DataCategory.values)
-              _CategoryRow(s: s, category: cat, onTap: () => setState(() => _view = cat)),
+            ...DataCategory.values.map(
+              (cat) => _CategoryRow(s: s, category: cat, onTap: () => setState(() => _view = cat)),
+            ),
           ],
         ),
         const SizedBox(height: 14),
@@ -288,16 +289,19 @@ class CategorySyncBody extends ConsumerWidget {
         _Grouped(
           children: [
             _StoredInRow(s: s, target: StorageTarget.local, on: true),
-            for (final t in StorageTarget.picker.where((t) => !t.isLocal))
-              if (careSwitch && t == StorageTarget.balsmCloud)
-                _StoredInRow(
-                  s: s,
-                  target: t,
-                  on: s.careCloudSync,
-                  onChanged: (on) => _setCareCloudSync(ref, on),
-                )
-              else
-                _StoredInRow(s: s, target: t, on: targets.contains(t)),
+            ...StorageTarget.picker.where((t) => !t.isLocal).expand(
+                  (t) => [
+                    if (careSwitch && t == StorageTarget.balsmCloud)
+                      _StoredInRow(
+                        s: s,
+                        target: t,
+                        on: s.careCloudSync,
+                        onChanged: (on) => _setCareCloudSync(ref, on),
+                      )
+                    else
+                      _StoredInRow(s: s, target: t, on: targets.contains(t)),
+                  ],
+                ),
           ],
         ),
         const SizedBox(height: 14),
@@ -362,10 +366,12 @@ class _Grouped extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const Divider(height: 1, color: AppColors.ink100),
-              children[i],
-            ],
+            ...Iterable<int>.generate(children.length).expand(
+              (i) => [
+                if (i > 0) const Divider(height: 1, color: AppColors.ink100),
+                children[i],
+              ],
+            ),
           ],
         ),
       );
@@ -628,8 +634,9 @@ class LocIcons extends StatelessWidget {
       height: size,
       child: Stack(
         children: [
-          for (var i = 0; i < all.length; i++)
-            PositionedDirectional(
+          ...List.generate(
+            all.length,
+            (i) => PositionedDirectional(
               // Stacked start-to-end, so the order survives in Arabic.
               start: i * (size - 6),
               child: Container(
@@ -644,6 +651,7 @@ class LocIcons extends StatelessWidget {
                 child: StorageIcon(all[i], size: size * 0.55, color: storageCfg(all[i]).color),
               ),
             ),
+          ),
         ],
       ),
     );

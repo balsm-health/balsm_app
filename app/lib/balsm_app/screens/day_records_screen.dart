@@ -156,13 +156,13 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
         onConfirmed: () {
           if (!mounted) return;
           // One store per check-in touched, however many of its readings went.
-          final gone = <CheckInId, List<CheckInMetric>>{};
-          for (final r in readings) {
-            (gone[r.checkIn.id] ??= []).add(r.metric);
-          }
+          final gone = readings.fold(<CheckInId, List<CheckInMetric>>{}, (acc, r) {
+            (acc[r.checkIn.id] ??= []).add(r.metric);
+            return acc;
+          });
           // From the check-ins as stored now, or as an earlier delete is still
           // storing them, so that delete holds.
-          for (final ci in _dayOf(ref.read(profileCheckInsProvider(_owner)))) {
+          void edit(CheckIn ci) {
             if (gone[ci.id] case final metrics?) {
               final edited = metrics.fold(_inFlight[ci.id] ?? ci, (x, m) => x.without(m));
               _inFlight[ci.id] = edited;
@@ -171,6 +171,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
               });
             }
           }
+
+          _dayOf(ref.read(profileCheckInsProvider(_owner))).forEach(edit);
         },
       ),
     );
@@ -266,26 +268,29 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
     final localizations = MaterialLocalizations.of(context);
     String timeOf(CheckIn ci) => localizations.formatTimeOfDay(TimeOfDay.fromDateTime(ci.recordedAt.toLocal()));
 
-    final moods = [
-      for (final ci in shown)
-        if (ci.mood case final mood?)
-          _Reading(
-            checkIn: ci,
-            time: timeOf(ci),
-            metric: CheckInMetric.mood,
-            icon: LucideIcons.smile,
-            label: s.strings.profile.m_mood,
-            value: moodLabel(s, mood.score),
-            unit: '',
-            color: AppColors.textPrimary,
-            bg: AppColors.ink50,
-          ),
-    ];
-    final rows = [for (final ci in shown) ..._metricRows(s, ci, timeOf(ci))];
-    final symptoms = [
-      for (final ci in shown)
-        if (ci.symptoms.isNotEmpty)
-          _Reading(
+    final moods = shown
+        .expand(
+          (ci) => [
+            if (ci.mood case final mood?)
+              _Reading(
+                checkIn: ci,
+                time: timeOf(ci),
+                metric: CheckInMetric.mood,
+                icon: LucideIcons.smile,
+                label: s.strings.profile.m_mood,
+                value: moodLabel(s, mood.score),
+                unit: '',
+                color: AppColors.textPrimary,
+                bg: AppColors.ink50,
+              ),
+          ],
+        )
+        .toList();
+    final rows = shown.expand((ci) => _metricRows(s, ci, timeOf(ci))).toList();
+    final symptoms = shown
+        .where((ci) => ci.symptoms.isNotEmpty)
+        .map(
+          (ci) => _Reading(
             checkIn: ci,
             time: timeOf(ci),
             metric: CheckInMetric.symptoms,
@@ -296,7 +301,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
             color: AppColors.warningInk,
             bg: AppColors.warningBackground,
           ),
-    ];
+        )
+        .toList();
     final all = [...moods, ...rows, ...symptoms];
     final empty = shown.every((ci) => ci.isEmpty);
 
@@ -360,8 +366,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                     child: ListView(
                       padding: EdgeInsets.zero,
                       children: [
-                        for (final m in moods)
-                          Padding(
+                        ...moods.map(
+                          (m) => Padding(
                             padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 12),
                             child: swipe(
                               m,
@@ -410,6 +416,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                               ),
                             ),
                           ),
+                        ),
                         if (moods.isNotEmpty) const SizedBox(height: 4),
                         if (rows.isNotEmpty)
                           PCard(
@@ -437,8 +444,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                               ),
                             ),
                           ),
-                        for (final sym in symptoms)
-                          Padding(
+                        ...symptoms.map(
+                          (sym) => Padding(
                             padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
                             child: swipe(
                               sym,
@@ -496,40 +503,43 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                               ),
                             ),
                           ),
-                        for (final ci in shown) ...[
-                          // Where it hurt — the body map as the patient marked it.
-                          if (ci.painSites.isNotEmpty)
-                            PCard(
-                              margin: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          c.body_marked,
-                                          style: Typo.body(ar: s.rtl)
-                                              .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                        ...shown.expand(
+                          (ci) => [
+                            // Where it hurt — the body map as the patient marked it.
+                            if (ci.painSites.isNotEmpty)
+                              PCard(
+                                margin: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            c.body_marked,
+                                            style: Typo.body(ar: s.rtl)
+                                                .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                                          ),
                                         ),
-                                      ),
-                                      _TimeMeta(time: timeOf(ci)),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  BodyMapPreview(sites: ci.painSites),
-                                ],
+                                        _TimeMeta(time: timeOf(ci)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    BodyMapPreview(sites: ci.painSites),
+                                  ],
+                                ),
                               ),
-                            ),
-                          // The check-in's photo (records-vault back-reference) — design
-                          // DayRecordsScreen renders attachments inline with the readings.
-                          if (ci.photoRecordId case final photoRecordId? when !ci.isEmpty)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
-                              child: RecordAttachmentThumb(recordId: photoRecordId, height: 160),
-                            ),
-                        ],
+                            // The check-in's photo (records-vault back-reference) — design
+                            // DayRecordsScreen renders attachments inline with the readings.
+                            if (ci.photoRecordId case final photoRecordId? when !ci.isEmpty)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
+                                child: RecordAttachmentThumb(recordId: photoRecordId, height: 160),
+                              ),
+                          ],
+                        ),
                         if (empty) _EmptyDay(text: c.day_empty),
                         // Room for the notice and the selection bar over the last row.
                         const SizedBox(height: 112),

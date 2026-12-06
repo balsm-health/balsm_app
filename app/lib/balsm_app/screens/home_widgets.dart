@@ -13,11 +13,10 @@ import '../routes.dart';
 /// Today's check-in, if one has been recorded. Drives the hero's two states.
 CheckIn? todayCheckIn(List<CheckIn> history) {
   final now = DateTime.now();
-  for (final c in history) {
+  return history.firstWhereOrNull((c) {
     final d = c.recordedAt.toLocal();
-    if (d.year == now.year && d.month == now.month && d.day == now.day) return c;
-  }
-  return null;
+    return d.year == now.year && d.month == now.month && d.day == now.day;
+  });
 }
 
 /// One flag per day for the last [n] calendar days, oldest first and today
@@ -345,6 +344,7 @@ class _DashedRulePainter extends CustomPainter {
     final paint = Paint()
       ..color = AppColors.hairline
       ..strokeWidth = 1;
+    // Kept as a for loop: a paint hot path stepping a double offset; a collection would allocate per frame.
     for (var x = 0.0; x < size.width; x += 7) {
       canvas.drawLine(Offset(x, 0.5), Offset(math.min(x + 4, size.width), 0.5), paint);
     }
@@ -729,10 +729,10 @@ class MetricGrid extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: gap,
                     children: [
-                      for (final tile in row) Expanded(child: tile),
+                      ...row.map((tile) => Expanded(child: tile)),
                       // A short final row keeps its columns rather than stretching
                       // the tiles it does have across the full width.
-                      for (var i = row.length; i < columns; i++) const Expanded(child: SizedBox.shrink()),
+                      ...List.generate(columns - row.length, (_) => const Expanded(child: SizedBox.shrink())),
                     ],
                   ),
                 ),

@@ -99,9 +99,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
     // Riverpod 3 throws on a disposed ConsumerState's ref.
     if (!confirmed || !mounted) return;
     final deleteRecord = ref.read(deleteRecordDocumentUseCaseProvider);
-    for (final r in doomed) {
-      await deleteRecord.call(r, scope: userId);
-    }
+    await Future.forEach(doomed, (r) => deleteRecord.call(r, scope: userId));
     if (!mounted) return;
     ref.invalidate(recordListProvider);
     _exitSelection();
@@ -342,7 +340,7 @@ class _FilterChips extends StatelessWidget {
     final s = AppScope.of(context);
     final entries = <(RecordType?, String)>[
       (null, s.strings.records.all_records),
-      for (final t in RecordType.values) (t, recordTypeLabel(s, t)),
+      ...RecordType.values.map((t) => (t, recordTypeLabel(s, t))),
     ];
     return SizedBox(
       height: 36,

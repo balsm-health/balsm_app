@@ -150,7 +150,7 @@ class _SharedCard extends ConsumerWidget {
           bloodType: card.bloodType,
           allergies: card.allergies,
           conditions: card.conditions,
-          contacts: [for (final c in card.contacts) (name: c.name, phone: c.phone, relation: c.relation)],
+          contacts: card.contacts.map((c) => (name: c.name, phone: c.phone, relation: c.relation)).toList(),
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 0),

@@ -550,18 +550,20 @@ class _MoodLogState extends ConsumerState<_MoodLog> with _MetricLogState {
       // side left the first four 10dp narrower than the last.
       child: Row(
         children: [
-          for (var i = 0; i < 5; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(
-              child: MoodCell(
-                lv: i + 1,
-                selected: score == i + 1,
-                s: s,
-                subject: widget.subject,
-                onTap: () => ref.read(moodDraftProvider(captureKey).notifier).pick(i + 1),
+          ...Iterable<int>.generate(5).expand(
+            (i) => [
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(
+                child: MoodCell(
+                  lv: i + 1,
+                  selected: score == i + 1,
+                  s: s,
+                  subject: widget.subject,
+                  onTap: () => ref.read(moodDraftProvider(captureKey).notifier).pick(i + 1),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ],
       ),
     );
@@ -1641,8 +1643,9 @@ class PainSlider extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (final n in const [0, 5, 10])
-                Text('$n', style: Typo.num(size: FontSizes.eyebrow, color: AppColors.textHint)),
+              ...const [0, 5, 10].map(
+                (n) => Text('$n', style: Typo.num(size: FontSizes.eyebrow, color: AppColors.textHint)),
+              ),
             ],
           ),
         ],
@@ -1686,8 +1689,8 @@ class _SymptomDetailCard extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                for (final colour in UrineColor.values)
-                  Expanded(
+                ...UrineColor.values.map(
+                  (colour) => Expanded(
                     child: _Swatch(
                       s: s,
                       colour: colour,
@@ -1700,6 +1703,7 @@ class _SymptomDetailCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
               ],
             ),
             const SizedBox(height: 20),

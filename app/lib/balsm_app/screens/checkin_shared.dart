@@ -175,18 +175,16 @@ PillKind painBadgeKind(int pain) {
 /// newest first, each day's check-ins oldest first (the order the day screen
 /// lists them).
 List<List<CheckIn>> groupCheckInsByDay(Iterable<CheckIn> history) {
-  final days = <List<CheckIn>>[];
-  DateTime? current;
-  for (final c in history) {
+  DateTime dayOf(CheckIn c) {
     final d = c.recordedAt.toLocal();
-    final day = DateTime(d.year, d.month, d.day);
-    if (day != current) {
-      days.add([]);
-      current = day;
-    }
-    days.last.insert(0, c);
+    return DateTime(d.year, d.month, d.day);
   }
-  return days;
+
+  return history.fold(<List<CheckIn>>[], (days, c) {
+    if (days.isEmpty || dayOf(days.last.first) != dayOf(c)) days.add([]);
+    days.last.insert(0, c);
+    return days;
+  });
 }
 
 /// `.history-row` for one day — day chip, then the day's newest blood
@@ -204,13 +202,7 @@ class CheckInDayRow extends StatelessWidget {
     final s = AppScope.of(context);
     final d = day.first.recordedAt.toLocal();
     final newestFirst = day.reversed;
-    R? newest<R>(R? Function(CheckIn c) pick) {
-      for (final c in newestFirst) {
-        final x = pick(c);
-        if (x != null) return x;
-      }
-      return null;
-    }
+    R? newest<R>(R? Function(CheckIn c) pick) => newestFirst.map(pick).firstWhere((x) => x != null, orElse: () => null);
 
     final bp = newest((c) => c.vitals.systolic != null && c.vitals.diastolic != null ? c.vitals : null);
     final glucose = newest((c) => c.vitals.glucoseFasting ?? c.vitals.glucosePostMeal ?? c.vitals.glucoseRandom);
@@ -315,63 +307,66 @@ class CheckInSteps extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (i, id) in steps.indexed) ...[
-          if (i > 0)
+        ...steps.indexed.expand((e) {
+          final (i, id) = e;
+          return [
+            if (i > 0)
+              Expanded(
+                child: Padding(
+                  // Sits against the discs, not the captions under them.
+                  padding: EdgeInsets.only(top: 12, bottom: showCaptions ? 20 : 0),
+                  child: Container(height: 2, color: i <= current ? accent : AppColors.ink100),
+                ),
+              ),
+            // Both the step and the rule are `flex: 1` in the design, so discs
+            // land at even intervals whatever their captions measure.
             Expanded(
-              child: Padding(
-                // Sits against the discs, not the captions under them.
-                padding: EdgeInsets.only(top: 12, bottom: showCaptions ? 20 : 0),
-                child: Container(height: 2, color: i <= current ? accent : AppColors.ink100),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i <= current ? accent : AppColors.ink100,
+                      shape: BoxShape.circle,
+                    ),
+                    child: i < current
+                        ? const Icon(LucideIcons.check, size: 14, color: AppColors.white)
+                        : Text(
+                            '${i + 1}',
+                            textDirection: TextDirection.ltr,
+                            style: Typo.num(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              color: i <= current ? AppColors.white : AppColors.textHint,
+                            ),
+                          ),
+                  ),
+                  if (showCaptions) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      checkInStepLabel(s, id),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Typo.bodySm(ar: s.rtl).copyWith(
+                        fontSize: FontSizes.micro,
+                        fontWeight: i == current ? FontWeight.w700 : FontWeight.w600,
+                        color: i == current
+                            ? AppColors.textPrimary
+                            : i < current
+                                ? AppColors.textTertiary
+                                : AppColors.textHint,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-          // Both the step and the rule are `flex: 1` in the design, so discs
-          // land at even intervals whatever their captions measure.
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: i <= current ? accent : AppColors.ink100,
-                    shape: BoxShape.circle,
-                  ),
-                  child: i < current
-                      ? const Icon(LucideIcons.check, size: 14, color: AppColors.white)
-                      : Text(
-                          '${i + 1}',
-                          textDirection: TextDirection.ltr,
-                          style: Typo.num(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: i <= current ? AppColors.white : AppColors.textHint,
-                          ),
-                        ),
-                ),
-                if (showCaptions) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    checkInStepLabel(s, id),
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(
-                      fontSize: FontSizes.micro,
-                      fontWeight: i == current ? FontWeight.w700 : FontWeight.w600,
-                      color: i == current
-                          ? AppColors.textPrimary
-                          : i < current
-                              ? AppColors.textTertiary
-                              : AppColors.textHint,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+          ];
+        }),
       ],
     );
   }

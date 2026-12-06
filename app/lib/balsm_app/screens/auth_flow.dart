@@ -313,8 +313,9 @@ class _AuthHeader extends StatelessWidget {
           if (step case final step?)
             Row(
               children: [
-                for (var i = 0; i < total; i++)
-                  AnimatedContainer(
+                ...List.generate(
+                  total,
+                  (i) => AnimatedContainer(
                     duration: _stepDotAnimation,
                     margin: const EdgeInsetsDirectional.only(start: 4),
                     width: i == step - 1 ? 22 : 7,
@@ -324,6 +325,7 @@ class _AuthHeader extends StatelessWidget {
                       borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                   ),
+                ),
               ],
             ),
         ],

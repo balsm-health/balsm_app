@@ -204,20 +204,22 @@ class ProfileScreen extends ConsumerWidget {
           // Menu
           _ListCard(
             children: [
-              for (final entry in rows.indexed) ...[
-                _ListRow(
-                  icon: entry.$2.$1,
-                  label: s.t(entry.$2.$2),
-                  first: entry.$1 == 0,
-                  onTap: entry.$2.$3,
-                  iconBg: entry.$2.$4 ? AppColors.dangerBackground : null,
-                  iconFg: entry.$2.$4 ? AppColors.danger : null,
-                  labelColor: entry.$2.$4 ? AppColors.danger : null,
-                ),
-                // Mother & Child: pregnancy after the medical profile, as in
-                // the design (home-base-mc.jsx `mc_preg`).
-                if (entry.$2.$2 == 'profile.p_cond' && s.flags.isOn(AppFlags.motherChild)) const _PregnancyRow(),
-              ],
+              ...rows.indexed.expand(
+                (entry) => [
+                  _ListRow(
+                    icon: entry.$2.$1,
+                    label: s.t(entry.$2.$2),
+                    first: entry.$1 == 0,
+                    onTap: entry.$2.$3,
+                    iconBg: entry.$2.$4 ? AppColors.dangerBackground : null,
+                    iconFg: entry.$2.$4 ? AppColors.danger : null,
+                    labelColor: entry.$2.$4 ? AppColors.danger : null,
+                  ),
+                  // Mother & Child: pregnancy after the medical profile, as in
+                  // the design (home-base-mc.jsx `mc_preg`).
+                  if (entry.$2.$2 == 'profile.p_cond' && s.flags.isOn(AppFlags.motherChild)) const _PregnancyRow(),
+                ],
+              ),
             ],
           ),
 
@@ -757,8 +759,8 @@ class _ConditionChips extends ConsumerWidget {
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final c in conditions)
-            Container(
+          ...conditions.map(
+            (c) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(color: AppColors.ink100, borderRadius: BorderRadius.circular(AppRadii.pill)),
               child: Text(
@@ -766,6 +768,7 @@ class _ConditionChips extends ConsumerWidget {
                 style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.ink700),
               ),
             ),
+          ),
         ],
       ),
     );

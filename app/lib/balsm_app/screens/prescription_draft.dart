@@ -152,9 +152,7 @@ class PrescriptionDraftNotifier extends Notifier<PrescriptionDraft> {
       ),
     );
     // Each med also joins the Meds tab's daily list, on its own schedule.
-    for (final p in named) {
-      await addMedication.call(p.toMedication(userId));
-    }
+    await Future.forEach(named, (p) => addMedication.call(p.toMedication(userId)));
     if (!ref.mounted) return true;
     ref
       ..invalidate(todayDosesProvider)

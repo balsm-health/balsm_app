@@ -367,8 +367,8 @@ class _MarkAuraState extends State<_MarkAura> with SingleTickerProviderStateMixi
         height: 240,
         child: Stack(
           children: [
-            for (final b in _blobs)
-              PositionedDirectional(
+            ..._blobs.map(
+              (b) => PositionedDirectional(
                 start: 240 * b.dx - 240 * b.size / 2,
                 top: 240 * b.dy - 240 * b.size / 2,
                 width: 240 * b.size,
@@ -383,6 +383,7 @@ class _MarkAuraState extends State<_MarkAura> with SingleTickerProviderStateMixi
                   ),
                 ),
               ),
+            ),
           ],
         ),
       ),
@@ -463,8 +464,9 @@ class _WtDayDemoState extends State<_WtDayDemo> {
                 child: Row(
                   spacing: 4,
                   children: [
-                    for (final (i, tab) in tabs.indexed)
-                      Expanded(
+                    ...tabs.indexed.map((e) {
+                      final (i, tab) = e;
+                      return Expanded(
                         child: _DemoTab(
                           icon: tab.$1,
                           label: tab.$2,
@@ -473,7 +475,8 @@ class _WtDayDemoState extends State<_WtDayDemo> {
                           ar: widget.ar,
                           onTap: () => _pick(i),
                         ),
-                      ),
+                      );
+                    }),
                   ],
                 ),
               ),
@@ -583,8 +586,9 @@ class _DemoRecords extends StatelessWidget {
     ];
     return Column(
       children: [
-        for (final (i, r) in rows.indexed)
-          Padding(
+        ...rows.indexed.map((e) {
+          final (i, r) = e;
+          return Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -624,7 +628,8 @@ class _DemoRecords extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+          );
+        }),
       ],
     );
   }
@@ -661,8 +666,10 @@ class _DemoCheckin extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 8,
             children: [
-              for (final (i, m) in moods.indexed)
-                _MoodButton(icon: m.$1, label: m.$2, on: i == mood, accent: accent, onTap: () => onMood(i)),
+              ...moods.indexed.map((e) {
+                final (i, m) = e;
+                return _MoodButton(icon: m.$1, label: m.$2, on: i == mood, accent: accent, onTap: () => onMood(i));
+              }),
             ],
           ),
         ],
@@ -728,10 +735,7 @@ class _SparklinePainter extends CustomPainter {
     ];
     final sx = size.width / 200;
     final sy = size.height / 60;
-    final path = Path()..moveTo(pts.first.dx * sx, pts.first.dy * sy);
-    for (final p in pts.skip(1)) {
-      path.lineTo(p.dx * sx, p.dy * sy);
-    }
+    final path = Path()..addPolygon(pts.map((p) => Offset(p.dx * sx, p.dy * sy)).toList(), false);
     canvas.drawPath(
       path,
       Paint()
@@ -782,8 +786,9 @@ class _DemoMap extends StatelessWidget {
             builder: (context, c) {
               return Stack(
                 children: [
-                  for (var i = 0; i < pins.length; i++)
-                    PositionedDirectional(
+                  ...List.generate(
+                    pins.length,
+                    (i) => PositionedDirectional(
                       start: pins[i].$1 * c.maxWidth - 10,
                       top: pins[i].$2 * c.maxHeight - 20,
                       child: Pressable(
@@ -796,6 +801,7 @@ class _DemoMap extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
                   PositionedDirectional(
                     bottom: 8,
                     start: 8,
@@ -856,8 +862,9 @@ class _Dots extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          for (var i = 0; i < total; i++)
-            Padding(
+          ...List.generate(
+            total,
+            (i) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: GestureDetector(
                 onTap: () => onGo(i),
@@ -876,6 +883,7 @@ class _Dots extends StatelessWidget {
                 ),
               ),
             ),
+          ),
         ],
       );
 }

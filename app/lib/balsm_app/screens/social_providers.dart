@@ -55,14 +55,14 @@ List<SocialProvider> offeredSocialProviders({
         final ServerProvidersKnown known => onServer(known) && flag != false,
       };
 
-  final offered = [
-    for (final p in availableSocialProviders(config: config, platform: platform, isWeb: isWeb))
-      if (switch (p) {
-        SocialProvider.apple => allowed(appleFlag, (k) => k.apple),
-        SocialProvider.google => allowed(googleFlag, (k) => k.google),
-      })
-        p,
-  ];
+  final offered = availableSocialProviders(config: config, platform: platform, isWeb: isWeb)
+      .where(
+        (p) => switch (p) {
+          SocialProvider.apple => allowed(appleFlag, (k) => k.apple),
+          SocialProvider.google => allowed(googleFlag, (k) => k.google),
+        },
+      )
+      .toList();
   if (platform == TargetPlatform.iOS && !offered.contains(SocialProvider.apple)) return const [];
   return offered;
 }

@@ -262,15 +262,15 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
       draft.toCheckIn(id: CheckInId.uuid(), profile: profileId, steps: steps, now: now, photoRecordId: photoRecordId),
     );
 
-    for (final med in meds) {
+    await Future.forEach(meds, (med) async {
       final outcome = draft.medMarks[med.id.value];
-      if (outcome == null) continue;
+      if (outcome == null) return;
       await recordDose.call(
         medicationId: med.id,
         scheduledAt: now,
         outcome: outcome,
       );
-    }
+    });
 
     if (!mounted) return;
     ref.invalidate(medicationListProvider);
@@ -393,12 +393,13 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
                 child: IndexedStack(
                   index: _steps.isEmpty ? 0 : step,
                   children: [
-                    for (final id in _steps)
-                      SingleChildScrollView(
+                    ..._steps.map(
+                      (id) => SingleChildScrollView(
                         key: ValueKey(id),
                         padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 16),
                         child: _stepBody(id),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -615,21 +616,24 @@ class _Summary extends StatelessWidget {
     final s = state.s;
     final taken = state._meds.where((m) => draft.medMarks[m.id.value] == DoseOutcome.taken).length;
     final items = <(IconData, PillKind, String, String)>[
-      for (final id in state._steps)
-        if (id == kMedsCheckInStepId)
-          (
-            LucideIcons.pill,
-            PillKind.info,
-            s.strings.meds.meds_today,
-            '$taken/${state._meds.length} ${s.strings.meds.meds_taken}'
-          )
-        else if (draft.captures[id] case final c? when c.summary.isNotEmpty)
-          (
-            _summaryIcon(id).$1,
-            _summaryIcon(id).$2,
-            _summaryLabel(s, id),
-            c.summary,
-          ),
+      ...state._steps.expand(
+        (id) => [
+          if (id == kMedsCheckInStepId)
+            (
+              LucideIcons.pill,
+              PillKind.info,
+              s.strings.meds.meds_today,
+              '$taken/${state._meds.length} ${s.strings.meds.meds_taken}'
+            )
+          else if (draft.captures[id] case final c? when c.summary.isNotEmpty)
+            (
+              _summaryIcon(id).$1,
+              _summaryIcon(id).$2,
+              _summaryLabel(s, id),
+              c.summary,
+            ),
+        ],
+      ),
     ];
     return Scaffold(
       backgroundColor: AppColors.white,

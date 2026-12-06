@@ -229,8 +229,8 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                           ],
                         ),
                       ),
-                      for (final contact in shown)
-                        _ContactRow(
+                      ...shown.map(
+                        (contact) => _ContactRow(
                           s: s,
                           contact: contact,
                           onTeam: contact.isAlreadyOnTeam(team),
@@ -243,6 +243,7 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                           onTypeTap: () => setState(() => _typeOpen = _typeOpen == contact.id ? null : contact.id),
                           onType: (t) => _setType(contact, t),
                         ),
+                      ),
                       if (shown.isEmpty)
                         Padding(
                           padding: const EdgeInsetsDirectional.fromSTEB(0, 24, 0, 8),
@@ -526,14 +527,15 @@ class _ContactRow extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    for (final t in CareProviderType.values)
-                      BChip(
+                    ...CareProviderType.values.map(
+                      (t) => BChip(
                         careTypeLabel(c, t),
                         active: t == contact.type,
                         accent: s.accent.main,
                         ar: s.rtl,
                         onTap: () => onType(t),
                       ),
+                    ),
                   ],
                 ),
               ),

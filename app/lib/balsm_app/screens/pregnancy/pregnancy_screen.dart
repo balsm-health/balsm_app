@@ -101,12 +101,12 @@ class PregnancyScreen extends ConsumerWidget {
         MetricGrid(
           columns: 2,
           tiles: [
-            for (final b in active) _BabyCard(pregnancy: preg, baby: b, babies: babies, items: items, mother: mother),
+            ...active.map((b) => _BabyCard(pregnancy: preg, baby: b, babies: babies, items: items, mother: mother)),
           ],
         ),
         if (born.isNotEmpty) ...[
           const SizedBox(height: 10),
-          RowsCard(children: [for (final b in born) _BornRow(baby: b)]),
+          RowsCard(children: born.map<Widget>((b) => _BornRow(baby: b)).toList()),
         ],
         // The domain refuses a baby past the limit; hiding the button keeps
         // that from ever looking like a failed tap.
@@ -122,7 +122,9 @@ class PregnancyScreen extends ConsumerWidget {
         if (mine.isEmpty)
           Text(owner == null ? p.my_records_empty : p.records_of_empty, style: Typo.bodySm(ar: s.rtl))
         else
-          RowsCard(children: [for (final it in mine) PregnancyItemRow(item: it, pregnancy: preg, babies: babies)]),
+          RowsCard(
+            children: mine.map<Widget>((it) => PregnancyItemRow(item: it, pregnancy: preg, babies: babies)).toList(),
+          ),
         const SizedBox(height: 12),
         RowsCard(
           children: [
@@ -299,43 +301,47 @@ class _Hero extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              for (var i = 0; i < 3; i++) ...[
-                if (i > 0) const SizedBox(width: 4),
-                Expanded(
-                  flex: _flex[i],
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    child: Container(
-                      height: 6,
-                      color: AppColors.white,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: FractionallySizedBox(
-                        widthFactor: fill[i],
-                        child: Container(color: AppColors.hueAqua),
+              ...Iterable<int>.generate(3).expand(
+                (i) => [
+                  if (i > 0) const SizedBox(width: 4),
+                  Expanded(
+                    flex: _flex[i],
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      child: Container(
+                        height: 6,
+                        color: AppColors.white,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FractionallySizedBox(
+                          widthFactor: fill[i],
+                          child: Container(color: AppColors.hueAqua),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 6),
           Row(
             children: [
-              for (var i = 0; i < 3; i++) ...[
-                if (i > 0) const SizedBox(width: 4),
-                Expanded(
-                  flex: _flex[i],
-                  child: Text(
-                    shorts[i],
-                    style: Typo.meta(ar: s.rtl).copyWith(
-                      fontSize: FontSizes.eyebrow,
-                      color: i + 1 == info.trimester ? AppColors.textPrimary : AppColors.textTertiary,
-                      fontWeight: i + 1 == info.trimester ? FontWeight.w700 : FontWeight.w400,
+              ...Iterable<int>.generate(3).expand(
+                (i) => [
+                  if (i > 0) const SizedBox(width: 4),
+                  Expanded(
+                    flex: _flex[i],
+                    child: Text(
+                      shorts[i],
+                      style: Typo.meta(ar: s.rtl).copyWith(
+                        fontSize: FontSizes.eyebrow,
+                        color: i + 1 == info.trimester ? AppColors.textPrimary : AppColors.textTertiary,
+                        fontWeight: i + 1 == info.trimester ? FontWeight.w700 : FontWeight.w400,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -604,11 +610,12 @@ Future<void> _babyMenu(
     builder: (ctx) => FamilySheet(
       title: label,
       children: [
-        for (final (icon, text, action) in [
+        ...[
           (LucideIcons.pencil, p.rename, () => openBaby(context, baby.id, rename: true, mother: mother)),
           (LucideIcons.archive, p.stop_t, () => _stopFollowing(context, ref, preg, baby, mother)),
-        ])
-          ListTile(
+        ].map((e) {
+          final (icon, text, action) = e;
+          return ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(icon, color: AppColors.textSecondary),
             title: Text(text, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary)),
@@ -616,7 +623,8 @@ Future<void> _babyMenu(
               Navigator.pop(ctx);
               unawaited(action());
             },
-          ),
+          );
+        }),
       ],
     ),
   );

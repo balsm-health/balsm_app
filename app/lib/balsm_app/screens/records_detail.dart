@@ -138,7 +138,7 @@ class RecordDetailScreen extends ConsumerWidget {
                       child: Wrap(
                         spacing: 6,
                         runSpacing: 6,
-                        children: [for (final tag in record.tags) _TagChip(tag)],
+                        children: record.tags.map<Widget>(_TagChip.new).toList(),
                       ),
                     ),
                   Padding(
@@ -806,10 +806,12 @@ class _TypePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
         children: [
-          for (final type in RecordType.values) ...[
-            _TypeRow(type: type, onTap: () => onPick(type)),
-            const SizedBox(height: 12),
-          ],
+          ...RecordType.values.expand(
+            (type) => [
+              _TypeRow(type: type, onTap: () => onPick(type)),
+              const SizedBox(height: 12),
+            ],
+          ),
         ],
       );
 }

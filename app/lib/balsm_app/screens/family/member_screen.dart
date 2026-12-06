@@ -71,12 +71,13 @@ Future<void> _showMemberMenu(BuildContext context, WidgetRef ref, FamilyMember m
     builder: (ctx) => FamilySheet(
       title: m.displayName,
       children: [
-        for (final (icon, label, danger, action) in [
+        ...[
           (LucideIcons.pencilLine, f.edit_details, false, () => _editDetails(context, m)),
           (LucideIcons.clipboardList, f.edit_medical, false, () => openMemberMedical(context, m)),
           (LucideIcons.archive, f.close_profile, true, () => _confirmClose(context, ref, m)),
-        ])
-          ListTile(
+        ].map((e) {
+          final (icon, label, danger, action) = e;
+          return ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(icon, color: danger ? AppColors.danger : AppColors.textSecondary),
             title: Text(
@@ -87,7 +88,8 @@ Future<void> _showMemberMenu(BuildContext context, WidgetRef ref, FamilyMember m
               Navigator.pop(ctx);
               unawaited(action());
             },
-          ),
+          );
+        }),
       ],
     ),
   );
@@ -221,7 +223,7 @@ class MemberBody extends ConsumerWidget {
                   runSpacing: 6,
                   children: [
                     if (blood != null) _Badge(blood, ltr: true),
-                    for (final c in health?.conditions ?? const <ChronicCondition>[]) _Badge(c.name),
+                    ...(health?.conditions ?? const <ChronicCondition>[]).map((c) => _Badge(c.name)),
                   ],
                 ),
               ],
@@ -232,7 +234,11 @@ class MemberBody extends ConsumerWidget {
           builder: (context, c) {
             const gap = 10.0;
             final w = (c.maxWidth - gap) / 2;
-            return Wrap(spacing: gap, runSpacing: gap, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: tiles.map<Widget>((t) => SizedBox(width: w, child: t)).toList(),
+            );
           },
         ),
       ],

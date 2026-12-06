@@ -265,7 +265,7 @@ class PregnancyItemRow extends StatelessWidget {
                       spacing: 10,
                       runSpacing: 2,
                       children: [
-                        for (final v in values) Text.rich(v, style: Typo.bodySm(ar: s.rtl)),
+                        ...values.map((v) => Text.rich(v, style: Typo.bodySm(ar: s.rtl))),
                       ],
                     ),
                   ),
@@ -298,10 +298,11 @@ class PregnancyItemRow extends StatelessWidget {
   String _sharedLabel(PatientAppState s, PregnancyItem it) {
     final p = s.strings.pregnancy;
     if (it.babyIds.length == babies.length) return p.shared_all;
-    return [
-      for (final id in it.babyIds)
-        if (babies.where((b) => b.id == id).firstOrNull case final b?) babyLabel(s, b, babies),
-    ].join(p.list_sep);
+    return it.babyIds
+        .map((id) => babies.where((b) => b.id == id).firstOrNull)
+        .nonNulls
+        .map((b) => babyLabel(s, b, babies))
+        .join(p.list_sep);
   }
 }
 
@@ -350,10 +351,13 @@ class RowsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, c) in children.indexed) ...[
-              if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.ink100),
-              c,
-            ],
+            ...children.indexed.expand((e) {
+              final (i, c) = e;
+              return [
+                if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.ink100),
+                c,
+              ];
+            }),
           ],
         ),
       );

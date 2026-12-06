@@ -89,9 +89,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
         done: what,
         onConfirmed: () async {
           final delete = ref.read(deleteMedicationUseCaseProvider(userId));
-          for (final med in meds) {
-            await delete(med.id);
-          }
+          await Future.forEach(meds, (med) => delete(med.id));
           if (!mounted) return;
           ref
             ..invalidate(todayDosesProvider)
@@ -151,7 +149,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
     final medCount =
         (ref.watch(medicationListProvider).value ?? const <Medication>[]).where((m) => !m.isExpired()).length;
     // Each medication once, in schedule order — what Select can tick.
-    final scheduled = {for (final d in doses) d.medication.id: d.medication}.values.toList();
+    final scheduled = Map.fromEntries(doses.map((d) => MapEntry(d.medication.id, d.medication))).values.toList();
     // The prescriptions row counts *prescriptions* still in force — not meds.
     final activeRxCount =
         (ref.watch(prescriptionListProvider).value ?? const <Prescription>[]).where((rx) => rx.isActive()).length;
@@ -321,47 +319,50 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                     text: medCount == 0 ? s.strings.meds.meds_empty_help(s.gender) : s.strings.meds.meds_none_today,
                   )
                 else
-                  for (final (key, icon, list) in groups) ...[
-                    if (list.isNotEmpty) ...[
-                      _GroupHead(
-                        // Doses from noon on: "Evening" put 12:00 there.
-                        label: key == 'morning' ? s.strings.meds.morning : s.strings.meds.sec_pm,
-                        icon: icon,
-                        count: list.length,
-                        ar: s.rtl,
-                      ),
-                      PCard(
-                        margin: const EdgeInsets.symmetric(horizontal: 20),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadii.lg - 1),
-                          child: Column(
-                            children: list.indexed.map((e) {
-                              final med = e.$2.medication;
-                              void ask() => _askDelete(userId, [med]);
-                              return kitSwipe(
-                                item: med.id,
-                                rowKey: (med.id, e.$2.scheduledAt),
-                                label: med.name,
-                                onDelete: ask,
-                                child: _MedDoseRow(
-                                  s: s,
-                                  dose: e.$2,
-                                  first: e.$1 == 0,
-                                  lead: kitCheck(med.id),
-                                  trail: kitMore(label: med.name, onDelete: ask),
-                                  // A pending dose offers taken / snooze / skip and
-                                  // Edit; a logged one opens Edit straight away.
-                                  onTap: e.$2.isPending
-                                      ? () => _openDoseActions(userId, e.$2)
-                                      : () => _openEditMedication(userId, med),
-                                ),
-                              );
-                            }).toList(),
+                  ...groups.expand((e) {
+                    final (key, icon, list) = e;
+                    return [
+                      if (list.isNotEmpty) ...[
+                        _GroupHead(
+                          // Doses from noon on: "Evening" put 12:00 there.
+                          label: key == 'morning' ? s.strings.meds.morning : s.strings.meds.sec_pm,
+                          icon: icon,
+                          count: list.length,
+                          ar: s.rtl,
+                        ),
+                        PCard(
+                          margin: const EdgeInsets.symmetric(horizontal: 20),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadii.lg - 1),
+                            child: Column(
+                              children: list.indexed.map((e) {
+                                final med = e.$2.medication;
+                                void ask() => _askDelete(userId, [med]);
+                                return kitSwipe(
+                                  item: med.id,
+                                  rowKey: (med.id, e.$2.scheduledAt),
+                                  label: med.name,
+                                  onDelete: ask,
+                                  child: _MedDoseRow(
+                                    s: s,
+                                    dose: e.$2,
+                                    first: e.$1 == 0,
+                                    lead: kitCheck(med.id),
+                                    trail: kitMore(label: med.name, onDelete: ask),
+                                    // A pending dose offers taken / snooze / skip and
+                                    // Edit; a logged one opens Edit straight away.
+                                    onTap: e.$2.isPending
+                                        ? () => _openDoseActions(userId, e.$2)
+                                        : () => _openEditMedication(userId, med),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ],
+                      ],
+                    ];
+                  }),
                 // Design: "Tap a medicine to edit it."
                 if (userId != null && doses.isNotEmpty && !selecting)
                   Padding(

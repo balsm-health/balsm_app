@@ -43,9 +43,8 @@ class _PregnancyAddScreenState extends ConsumerState<PregnancyAddScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _hr, _efw, _otherLabel, _otherValue]) {
-      c.dispose();
-    }
+    void disposeOf(TextEditingController c) => c.dispose();
+    [_title, _hr, _efw, _otherLabel, _otherValue].forEach(disposeOf);
     super.dispose();
   }
 

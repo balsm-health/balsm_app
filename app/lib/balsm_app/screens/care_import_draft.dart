@@ -22,14 +22,11 @@ class CareImportDraft {
   /// moment ago. The OS lets the same contact be chosen twice (or under two
   /// ids with one number); the sheet lists it once.
   CareImportDraft add(Iterable<ImportedContact> contacts) {
-    final picked = [...this.picked];
-    final selected = {...this.selected};
-    for (final c in contacts) {
+    final picked = contacts.fold(<ImportedContact>[...this.picked], (acc, c) {
       final key = _phoneKey(c);
-      if (picked.any((p) => p.id == c.id || (key.isNotEmpty && _phoneKey(p) == key))) continue;
-      picked.add(c);
-      selected.add(c.id);
-    }
+      return acc.any((p) => p.id == c.id || (key.isNotEmpty && _phoneKey(p) == key)) ? acc : (acc..add(c));
+    });
+    final selected = {...this.selected, ...picked.skip(this.picked.length).map((c) => c.id)};
     return CareImportDraft(picked: picked, selected: selected);
   }
 
