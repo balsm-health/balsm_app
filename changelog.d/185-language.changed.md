@@ -1,0 +1,1 @@
+The app now sends its language with every request, so emails from Balsm (such as the deletion confirmation) arrive in English or Arabic to match the app. ([#185](https://github.com/balsm-health/balsm_app/pull/185))

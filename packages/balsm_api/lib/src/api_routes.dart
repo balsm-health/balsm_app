@@ -46,6 +46,10 @@ class ApiRoutes {
   // Add email + password: start emails a code, complete redeems it.
   static const account_identities_email_start = '$account_identities/email/start';
   static const account_identities_email_complete = '$account_identities/email/complete';
+  static const account_deletion_status = '$_account/deletion/status';
+  static const account_deletion_resend = '$_account/deletion/resend';
+  static const account_deletion_cancel_pending = '$_account/deletion/cancel-pending';
+  static const account_deletion_reauth_code = '$_account/deletion/reauth-code';
 
   // ── Emergency QR ──────────────────────────────────────────────────────────
   static const _emergency_qr = '/emergency-qr';
@@ -66,6 +70,9 @@ class ApiRoutes {
   static const _deletion = '/deletion';
   static const deletion_intake = '$_deletion/intake';
   static const deletion_cancel = '$_deletion/cancel';
+  static const deletion_immediate = '$_deletion/immediate';
+  // Public: the emailed confirmation link's token is the proof, no session.
+  static const deletion_confirm = '$_deletion/confirm';
 
   // ── Disclosure ────────────────────────────────────────────────────────────
   static const disclosure_accept = '/disclosure/accept';

@@ -82,3 +82,4 @@ Format — one entry per lesson, newest first:
   add new `setState` for data; migrate a screen's state when touching it. Propose enforcement (a lint with a baseline)
   instead of relying on the sentence in the standards.
 
+- **Rule (2026-12-04):** the user corrected new Dart code that used `for` loops. Write collection code declaratively (`map`, `where`, `expand`, `fold`, `any`, `firstWhere`, `List.generate`, `Map.fromEntries`; `Future.forEach` / `Future.wait` for async) — never `for` / `for-in` / collection-`for`. `.forEach` only with a tear-off, because very_good_analysis rejects function literals in `forEach`. See `CODING_STANDARDS.md` §2. Brief every subagent with this rule.

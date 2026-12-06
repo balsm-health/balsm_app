@@ -1,0 +1,1 @@
+Deleting your account now asks you to confirm it's you first when the server requires it, with only the ways your account can use: your password, Continue with Apple or Google, or a 6-digit code sent to your email. ([#185](https://github.com/balsm-health/balsm_app/pull/185))

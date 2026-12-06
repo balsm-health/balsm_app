@@ -18,6 +18,7 @@ dependencies:
       url: https://github.com/balsm-health/i69n
       ref: master
   intl: ^0.20.0
+  lucide_icons_flutter: ^4.0.3
   material_ui: ^1.2.0
   riverpod: any
 dev_dependencies:

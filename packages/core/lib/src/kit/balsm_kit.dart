@@ -1,6 +1,9 @@
 // BalsmKit — shared UI widget library.
 // Import this single barrel: import 'package:core/core.dart'; (re-exported from core.dart)
 export 'tokens.dart';
+export 'widgets/accent_scope.dart';
+export 'widgets/app_sheet.dart';
+export 'widgets/auth_input.dart';
 export 'widgets/balsm_app_bar.dart';
 export 'widgets/balsm_avatar.dart';
 export 'widgets/balsm_bottom_nav.dart';
@@ -22,3 +25,9 @@ export 'widgets/balsm_segmented.dart';
 export 'widgets/balsm_step_dots.dart';
 export 'widgets/balsm_trust_strip.dart';
 export 'widgets/balsm_welcome_background.dart';
+export 'widgets/brand_marks.dart';
+export 'widgets/min_tap_target.dart';
+export 'widgets/or_divider.dart';
+export 'widgets/p_button.dart';
+export 'widgets/pressable.dart';
+export 'widgets/social_button.dart';

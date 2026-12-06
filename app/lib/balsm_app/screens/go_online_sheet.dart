@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../auth/auth_flow_controllers.dart';
-import '../kit.dart';
 import '../maintenance/maintenance_guard.dart';
 import '../routes.dart';
 import '../widgets/auth_fields.dart';

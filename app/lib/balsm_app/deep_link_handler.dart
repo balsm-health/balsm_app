@@ -5,9 +5,10 @@ import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:deletion/deletion.dart';
 import 'package:emergency_card/emergency_card.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'app_state.dart';
 import 'deep_links.dart';
@@ -27,6 +28,32 @@ const kDeepLinkOpened = 'deep_link_opened';
 /// magic-link token is a query param and the emergency-QR AES key is the
 /// fragment, so the URI itself must not reach a prop.
 String deepLinkKind(Uri uri) => parseDeepLink(uri)?.kind ?? 'other';
+
+/// Fallback when the app cannot finish an emailed deletion link: the server's
+/// own web page on the API host the app talks to, in an in-app browser view.
+///
+/// Always the API host: a link on any other host (`balsm://`, the web app's
+/// own domain, a dev server) is rebuilt there. On web, opening the app's own
+/// domain would route straight back into this screen and loop.
+@visibleForTesting
+Uri deletionLinkWebUri(Uri link, String apiBaseUrl, DeletionLinkAction action, String token) {
+  final base = Uri.parse(apiBaseUrl);
+  if (link.scheme == base.scheme && link.host == base.host && link.port == base.port) return link;
+  final prefix = base.path.endsWith('/') ? base.path.substring(0, base.path.length - 1) : base.path;
+  return base.replace(
+    path: '$prefix/deletion/${action == DeletionLinkAction.confirm ? 'confirm' : 'cancel'}',
+    queryParameters: {'token': token},
+  );
+}
+
+Future<void> openDeletionLinkInBrowser(WidgetRef ref, Uri link, DeletionLinkAction action, String token) async {
+  final web = deletionLinkWebUri(link, ref.read(balsmApiClientProvider).baseUrl, action, token);
+  try {
+    await launchUrl(web, mode: LaunchMode.inAppBrowserView);
+  } on Object catch (_) {
+    // No browser view on this platform: nothing more the app can do.
+  }
+}
 
 /// The app's single link subscription, for the life of the process.
 ///
@@ -187,6 +214,22 @@ class _DeepLinkHandlerState extends ConsumerState<DeepLinkHandler> {
       case DeleteAccountCancelTarget():
         _logOpen(uri, kind, 'ok');
         pushSubScreen(context, name: 'public/delete_cancelled', (_) => const PublicDeleteCancelledScreen());
+      case DeletionEmailLinkTarget(:final confirm, :final token):
+        if (token == null) {
+          _logOpen(uri, kind, 'malformed');
+          return;
+        }
+        _logOpen(uri, kind, 'ok');
+        final action = confirm ? DeletionLinkAction.confirm : DeletionLinkAction.cancel;
+        pushSubScreen(
+          context,
+          name: 'public/delete_link',
+          (_) => DeletionLinkScreen(
+            action: action,
+            token: token,
+            onOpenInBrowser: () => unawaited(openDeletionLinkInBrowser(ref, uri, action, token)),
+          ),
+        );
       case TabTarget() || MapTarget() || ScreenTarget():
         if (ref.read(patientAppStateProvider).route == AppRoutes.app) {
           _logOpen(uri, kind, 'ok');

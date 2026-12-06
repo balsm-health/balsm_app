@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../auth/add_email_password_controller.dart';
-import '../kit.dart';
 import '../widgets/auth_fields.dart';
 
 /// Opens the add-email-and-password sheet: address → emailed code → password.

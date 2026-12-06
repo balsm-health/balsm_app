@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -339,5 +340,85 @@ void main() {
       expect(apiException.isOffline, isTrue);
       expect(apiException.isCancelled, isFalse);
     });
+  });
+
+  test('sends the app language as Accept-Language when the controller is given one', () async {
+    final storage = storageWith({});
+    final controller = BalsmApiController.create(storage: storage, bus: EventBus(), language: () => 'ar');
+    final adapter = _FakeAdapter(
+      (_) => ResponseBody.fromString(
+        '{"data":{}}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      ),
+    );
+    controller.client.dio.httpClientAdapter = adapter;
+
+    await controller.client.dio.get<dynamic>('/account/deletion/status');
+
+    expect(adapter.requests.single.headers['Accept-Language'], 'ar');
+  });
+
+  group('public requests (emailed deletion links)', () {
+    final public = Options(extra: {kPublicRequest: true});
+
+    test('carry no bearer token, even when one is stored', () async {
+      final h = harness(storageWith({'balsm.access_token': 'AT1'}), (o) => _json('{"data":{}}'));
+
+      await h.controller.client.dio.post<void>(ApiRoutes.deletion_confirm, data: {'token': 't'}, options: public);
+
+      expect(h.adapter.requests.single.headers.containsKey('Authorization'), isFalse);
+    });
+
+    test('go out in device-only mode', () async {
+      final h = harness(storageWith({'balsm.account_mode': 'deviceOnly'}), (o) => _json('{"data":{}}'));
+
+      await h.controller.client.dio.post<void>(ApiRoutes.deletion_cancel, data: {'token': 't'}, options: public);
+
+      expect(h.adapter.requests, hasLength(1));
+    });
+
+    test('a 401 never refreshes and never signs out', () async {
+      final storage = storageWith({
+        'balsm.access_token': 'AT1',
+        'balsm.refresh_token': 'RT1',
+        'balsm.device_id': 'DEV1',
+        'balsm.user_id': 'u1',
+      });
+      final events = <AppEvent>[];
+      final h = harness(storage, (o) => _json('{"error":"unauthorized"}', status: 401));
+      h.bus.on<SessionExpired>().listen(events.add);
+
+      await expectLater(
+        h.controller.client.dio.post<void>(ApiRoutes.deletion_confirm, data: {'token': 't'}, options: public),
+        throwsA(isA<DioException>()),
+      );
+
+      expect(h.adapter.requests.map((r) => r.path), [ApiRoutes.deletion_confirm]);
+      await Future<void>.delayed(Duration.zero);
+      expect(events, isEmpty);
+      expect(await storage.read(key: 'balsm.user_id'), 'u1');
+    });
+  });
+
+  test('balsmApiControllerFor sends the language apiLanguageProvider reports', () async {
+    var lang = 'ar';
+    final container = ProviderContainer(
+      overrides: [
+        apiLanguageProvider.overrideWithValue(() => lang),
+        balsmApiControllerProvider.overrideWith((ref) => balsmApiControllerFor(ref, storage: storageWith({}))),
+      ],
+    );
+    addTearDown(container.dispose);
+    final adapter = _FakeAdapter((_) => _json('{"data":{}}'));
+    final dio = container.read(balsmApiControllerProvider).client.dio..httpClientAdapter = adapter;
+
+    await dio.get<dynamic>('/account/deletion/status');
+    lang = 'en';
+    await dio.get<dynamic>('/account/deletion/status');
+
+    expect(adapter.requests.map((r) => r.headers['Accept-Language']), ['ar', 'en']);
   });
 }

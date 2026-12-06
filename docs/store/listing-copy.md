@@ -2,6 +2,9 @@
 
 Source of truth for App Store, Google Play and AppGallery text, live since 0.9.0. The
 files under `fastlane/metadata/` hold the same text per store and locale; change both together.
+"What's new" for each release lives in `docs/store/whats-new/<version>.en.txt` and
+`<version>.ar.txt`; a production tag submits it to all three stores and fails without the
+Arabic one (`docs/releasing.md` → Store submission).
 
 Voice: calm, warm, second person, sentence case. No emoji, no exclamation marks, no
 "download now". Don't over-sell features (languages, RTL), and don't mention open source.

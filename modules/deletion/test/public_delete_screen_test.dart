@@ -1,3 +1,4 @@
+import 'package:balsm_api/balsm_api.dart' show DeletionReauth;
 import 'package:core/core.dart';
 import 'package:deletion/deletion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +19,7 @@ class _Reauth implements ReauthPort {
 
 class _Request implements RequestDeletionUseCase {
   @override
-  Future<AppResult<DeletionIntakeResult>> call() async => AppResult.success(
+  Future<AppResult<DeletionIntakeResult>> call({DeletionReauth? reauth}) async => AppResult.success(
         DeletionIntakeResult(graceUntil: DateTime.utc(2030), state: DeletionState.deletionRequested),
       );
 }

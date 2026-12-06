@@ -26,6 +26,7 @@ import '../../balsm_app/auth/server_social_providers.dart';
 import '../../balsm_app/care/map_packs/drift_map_pack_download_store.dart';
 import '../../balsm_app/care/map_packs/map_pack_download_controller.dart';
 import '../../balsm_app/care/map_packs/map_pack_download_store.dart';
+import '../../balsm_app/deletion_reauth.dart';
 import '../../balsm_app/family/profile_family_members.dart';
 import '../../balsm_app/family/profile_own_emergency_card.dart';
 import '../../balsm_app/flags.dart';
@@ -311,11 +312,10 @@ Future<void> bootstrap({
       currentUserIdProvider.overrideWith((ref) => ref.watch(_sessionUserIdProvider)),
       // Flutter-side API controller owns the shared BalsmApiClient; the derived
       // balsmApiClientProvider reads `.client` off it.
+      // Emails the server writes (deletion confirmation, codes) follow the app's
+      // language, read through apiLanguageProvider (overridden below).
       balsmApiControllerProvider.overrideWith(
-        (ref) => BalsmApiController.create(
-          storage: SecureStorageWrapper.storage,
-          bus: ref.watch(eventBusProvider),
-        ),
+        (ref) => balsmApiControllerFor(ref, storage: SecureStorageWrapper.storage),
       ),
       secureStorageProvider.overrideWithValue(keychain),
       userFileStoreProvider.overrideWithValue(fileStore),
@@ -344,6 +344,9 @@ Future<void> bootstrap({
       // Account country-change consults the geofence denied-countries repo.
       apiLanguageProvider.overrideWithValue(() => state.lang.value),
       reauthPortProvider.overrideWith(_AuthReauthPort.new),
+      // Re-auth before a signed-in deletion request: password, or Apple/Google
+      // through the sign-in credential ports.
+      deletionReauthPortProvider.overrideWith(AppDeletionReauthPort.new),
       deniedCountriesPortProvider.overrideWith(
         (ref) => _GeofenceDeniedCountriesPort(
           ref.watch(deniedCountriesRepositoryProvider),

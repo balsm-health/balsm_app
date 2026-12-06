@@ -32,17 +32,23 @@ class SignOutUseCase {
 
   /// Executes sign-out. Always succeeds from the caller's perspective:
   /// even if the server request fails, local tokens are cleared.
-  Future<AppResult<void>> call() async {
+  ///
+  /// [serverSignOut] false clears the local session only: for when the
+  /// account no longer exists on the server (just deleted), where a sign-out
+  /// call can only fail — and a 401 on it would set off a token refresh.
+  Future<AppResult<void>> call({bool serverSignOut = true}) async {
     // Read userId before clearing so we can publish the event.
     final userId = await _storage.readToken(_kUserId) ?? '';
 
     // Best-effort server sign-out; ignore errors (token may already be invalid).
-    try {
-      await _adapter.signOut();
-    } on AuthException {
-      // Swallow — proceed to local cleanup.
-    } on Object catch (_) {
-      // Swallow — network may be unavailable.
+    if (serverSignOut) {
+      try {
+        await _adapter.signOut();
+      } on AuthException {
+        // Swallow — proceed to local cleanup.
+      } on Object catch (_) {
+        // Swallow — network may be unavailable.
+      }
     }
 
     // Always clear local tokens.
