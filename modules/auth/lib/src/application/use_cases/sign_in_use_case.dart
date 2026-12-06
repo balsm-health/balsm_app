@@ -296,7 +296,7 @@ class SignInUseCase {
   /// attached by the auth interceptor).
   Future<AppResult<void>> setPassword({required String password}) async {
     try {
-      await _adapter.setPassword(password);
+      await _adapter.setPassword(password, deviceId: await _ensureDeviceId());
       return AppResult.success(null);
     } on AuthException catch (e) {
       return AppResult.failure(NetworkFailure(e.message));
@@ -415,6 +415,10 @@ class SignInUseCase {
       SignInLockout(session: LockedOut(until: until, identifier: opaqueId)),
     );
   }
+
+  /// The id this device signs in and out with (created on first use). Sent
+  /// with POST /auth/password so the server keeps this device signed in.
+  Future<String> deviceId() => _ensureDeviceId();
 
   Future<String> _ensureDeviceId() async {
     final existing = await _storage.readToken(_kDeviceId);

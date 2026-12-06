@@ -9,6 +9,7 @@ import 'package:profile/profile.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../auth/account_email.dart';
 import '../kit.dart';
 import '../responsive.dart';
 import '../shell.dart';
@@ -22,19 +23,23 @@ import 'family/family_kit.dart' show BloodTypeGrid;
 
 /// Pushes a profile sub-screen as a full-screen route, inside the app's
 /// directionality and the tablet/desktop [AdaptiveFrame].
-void pushSubScreen(BuildContext context, Widget Function(PatientAppState s) build) {
+/// [name] is the screen name product analytics logs, e.g. `profile/medical`.
+void pushSubScreen(BuildContext context, Widget Function(PatientAppState s) build, {required String name}) {
   final s = AppScope.of(context);
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
+      settings: RouteSettings(name: name),
       builder: (_) => Directionality(textDirection: s.dir, child: AdaptiveFrame(child: build(s))),
     ),
   );
 }
 
-void openMedicalProfile(BuildContext context) => pushSubScreen(context, (s) => MedicalProfileScreen(s: s));
+void openMedicalProfile(BuildContext context) =>
+    pushSubScreen(context, name: 'profile/medical', (s) => MedicalProfileScreen(s: s));
 void openPrivacyData(BuildContext context, {VoidCallback? onDeleteAccount}) =>
-    pushSubScreen(context, (s) => PrivacyDataScreen(s: s, onDeleteAccount: onDeleteAccount));
-void openEmergency(BuildContext context) => pushSubScreen(context, (s) => EmergencyScreen(s: s));
+    pushSubScreen(context, name: 'profile/privacy', (s) => PrivacyDataScreen(s: s, onDeleteAccount: onDeleteAccount));
+void openEmergency(BuildContext context) =>
+    pushSubScreen(context, name: 'profile/emergency', (s) => EmergencyScreen(s: s));
 
 /// Shared scaffold: status-bar spacer + back app bar + width-capped scroll
 /// body. Public so `care_team_screen.dart` can wear the same chrome.
@@ -940,6 +945,10 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
     ref.read(analyticsLoggerProvider).logEvent('replay_consent_changed', props: {'enabled': enabled});
   }
 
+  /// The account's email: the server's sign-in identities first (an address
+  /// the user set wins over a provider's), else this session's address.
+  String get _email => ref.watch(accountEmailProvider).value ?? s.authEmail;
+
   @override
   Widget build(BuildContext context) {
     final analytics = ref.watch(analyticsConsentProvider).enabled;
@@ -978,7 +987,7 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
           _action(
             LucideIcons.mail,
             s.strings.emergency.em_label,
-            s.authEmail.isEmpty ? '—' : s.authEmail,
+            _email.isEmpty ? '—' : _email,
             ltrDesc: true,
           ),
           _toggle(

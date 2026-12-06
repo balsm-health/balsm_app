@@ -60,7 +60,12 @@ class ProfileScreen extends ConsumerWidget {
       (LucideIcons.star, 'feedback.fb_row', () => showFeedbackSheet(context), false),
       (LucideIcons.flower2, 'ecosystem.eco_row', () => showEcosystemSheet(context), false),
       // Help opens Service status, which carries the support address.
-      (LucideIcons.lifeBuoy, 'profile.p_help', () => _pushGovernance(context, const StatusScreen()), false),
+      (
+        LucideIcons.lifeBuoy,
+        'profile.p_help',
+        () => _pushGovernance(context, const StatusScreen(), name: 'status'),
+        false
+      ),
     ];
     return ContentColumn(
       maxWidth: 720,
@@ -237,7 +242,7 @@ class ProfileScreen extends ConsumerWidget {
                 icon: LucideIcons.activity,
                 label: s.strings.nav.gov_status,
                 first: true,
-                onTap: () => _pushGovernance(context, const StatusScreen()),
+                onTap: () => _pushGovernance(context, const StatusScreen(), name: 'status'),
               ),
               // Deletion drives declarative go_router nav (goNamed('deletion.confirm'|
               // '.cancelled') + go('/')). It is hosted in a scoped GoRouter whose
@@ -269,6 +274,7 @@ class ProfileScreen extends ConsumerWidget {
                     ServerSelectorScreen(
                       controller: ref.watch(balsmApiControllerProvider),
                     ),
+                    name: 'dev/server_selector',
                   ),
                 ),
             ],
@@ -333,10 +339,12 @@ class ProfileScreen extends ConsumerWidget {
 /// lockout / 404 → [StatusScreen] hop. The pushed screens carry their own
 /// design system (BalsmAppBar / AppColors) and, for deletion, their own
 /// re-auth — none of which is touched here.
-void _pushGovernance(BuildContext context, Widget screen) {
+/// [name] is the screen name product analytics logs.
+void _pushGovernance(BuildContext context, Widget screen, {required String name}) {
   final s = AppScope.of(context);
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
+      settings: RouteSettings(name: name),
       builder: (_) => Directionality(textDirection: s.dir, child: AdaptiveFrame(child: screen)),
     ),
   );
@@ -391,6 +399,7 @@ void _pushSessionsRouted(BuildContext context) {
   );
   rootNav.push(
     MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'profile/sessions'),
       builder: (_) => MaterialApp.router(
         debugShowCheckedModeBanner: false,
         theme: theme,
@@ -447,6 +456,7 @@ void _pushDeletionRouted(BuildContext context) {
   final container = ProviderScope.containerOf(context, listen: false);
   rootNav.push(
     MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'profile/delete_account'),
       builder: (_) => _ScopedDeletionHost(
         dir: s.dir,
         theme: theme,
@@ -781,6 +791,7 @@ void _showLanguageSheet(BuildContext context) {
   unawaited(
     showAppSheet<void>(
       context,
+      name: 'profile/language',
       textDirection: s.dir,
       builder: (ctx) => _SheetShell(
         title: s.strings.settings.choose_lang(s.gender),
@@ -814,6 +825,7 @@ void _showCountrySheet(BuildContext context) {
   unawaited(
     showAppSheet<void>(
       context,
+      name: 'profile/country',
       textDirection: s.dir,
       builder: (ctx) => _SheetShell(
         title: s.strings.settings.choose_country,

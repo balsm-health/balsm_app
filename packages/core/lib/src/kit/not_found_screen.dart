@@ -60,6 +60,7 @@ class NotFoundScreen extends StatelessWidget {
               TextButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: 'status'),
                     builder: (_) => const StatusScreen(),
                   ),
                 ),

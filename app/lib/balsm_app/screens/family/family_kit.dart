@@ -217,8 +217,10 @@ class FamilySheet extends StatelessWidget {
 
 /// Asks [title] / [body] in a [FamilyConfirmSheet] before a delete; true
 /// when the patient confirmed. [confirmLabel] defaults to "Delete".
+/// [name] is the screen name product analytics logs, e.g. `growth/delete`.
 Future<bool> showFamilyConfirmSheet(
   BuildContext context, {
+  required String name,
   required String title,
   required String body,
   String? confirmLabel,
@@ -226,6 +228,7 @@ Future<bool> showFamilyConfirmSheet(
   final s = AppScope.of(context);
   final yes = await showAppSheet<bool>(
     context,
+    name: name,
     textDirection: s.dir,
     builder: (_) => FamilyConfirmSheet(title: title, body: body, confirmLabel: confirmLabel),
   );
@@ -241,6 +244,7 @@ Future<bool> confirmCloseMember(BuildContext context, WidgetRef ref, FamilyMembe
   final f = s.strings.family;
   final yes = await showFamilyConfirmSheet(
     context,
+    name: 'family/close_member',
     title: f.close_confirm_t(m.shortName),
     body: f.close_confirm_b,
     confirmLabel: f.close_profile,
@@ -458,10 +462,16 @@ class StaysLocalNote extends StatelessWidget {
 
 /// Pushes a family screen as a full-screen route inside the app's
 /// directionality and the tablet/desktop frame, like the profile sub-screens.
-Future<R?> pushFamilyScreen<R>(BuildContext context, Widget Function(PatientAppState s) build) {
+/// [name] is the screen name product analytics logs, e.g. `family/growth`.
+Future<R?> pushFamilyScreen<R>(
+  BuildContext context,
+  Widget Function(PatientAppState s) build, {
+  required String name,
+}) {
   final s = AppScope.of(context);
   return Navigator.of(context, rootNavigator: true).push<R>(
     MaterialPageRoute(
+      settings: RouteSettings(name: name),
       builder: (_) => Directionality(textDirection: s.dir, child: AdaptiveFrame(child: build(s))),
     ),
   );

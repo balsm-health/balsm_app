@@ -30,6 +30,7 @@ Future<void> showLegalSheet(BuildContext context, LegalKind kind) async {
   if (!context.mounted) return;
   await showAppSheet<void>(
     context,
+    name: 'legal',
     textDirection: s.dir,
     builder: (_) => _LegalSheet(s: s, kind: kind),
   );

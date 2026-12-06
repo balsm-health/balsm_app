@@ -208,6 +208,47 @@ void main() {
         paths.map((path) => _setStateOffence(path, counts[path] ?? 0, setStateBaseline[path] ?? 0)).nonNulls.toList();
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
+
+  test('every route, sheet and dialog has a screen name', () {
+    // Product analytics names a screen after its route (AnalyticsRouteObserver);
+    // an unnamed route is a screen PostHog cannot see. showAppSheet and
+    // pushFamilyScreen take a required `name`; raw routes pass `settings:` or
+    // `routeSettings:` with RouteSettings(name: …).
+    final opener = RegExp(
+      r'\b(MaterialPageRoute|CupertinoPageRoute|PageRouteBuilder|DialogRoute|ModalBottomSheetRoute|'
+      'showModalBottomSheet|showDialog|showGeneralDialog|showCupertinoModalPopup|showCupertinoDialog|'
+      r'showDatePicker|showTimePicker|showDateRangePicker)\b(<[^(]*>)?\(',
+    );
+    bool unnamed(String text, RegExpMatch m) {
+      final args = _callArguments(text, m.end);
+      return !args.contains('settings:') && !args.contains('routeSettings:');
+    }
+
+    final offenders = [
+      '${root.path}/app/lib',
+      '${root.path}/packages/core/lib',
+      ...modules.map((m) => '${root.path}/modules/$m/lib'),
+    ].expand(_dartFiles).expand((f) {
+      final text = _stripCommentsAndImports(f.text);
+      return opener
+          .allMatches(text)
+          .where((m) => unnamed(text, m))
+          .map((m) => '${f.rel(root)}: ${m.group(1)} without a RouteSettings name');
+    }).toList();
+    expect(offenders, isEmpty, reason: offenders.join('\n'));
+  });
+}
+
+/// The text between the `(` that ends at [start] and its matching `)`.
+String _callArguments(String text, int start) {
+  var depth = 1;
+  // Kept as a for loop: scans characters with a running depth and returns at the matching paren.
+  for (var i = start; i < text.length; i++) {
+    final c = text[i];
+    if (c == '(') depth++;
+    if (c == ')' && --depth == 0) return text.substring(start, i);
+  }
+  return text.substring(start);
 }
 
 /// The message for one file whose `setState` count breaks the ratchet in

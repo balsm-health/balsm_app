@@ -931,6 +931,7 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
   /// open them.
   Future<void> _regenerateKey() async {
     final confirmed = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'dev/regenerate_key'),
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: DevConsoleColors.background,

@@ -410,6 +410,7 @@ Future<void> showManageRecordStorage(
 }) =>
     showAppSheet<void>(
       context,
+      name: 'records/manage_storage',
       builder: (_) => _ManageStorageSheet(record: record),
     );
 
@@ -612,6 +613,7 @@ Future<void> showAddRecord(BuildContext context, {RecordType? initialType, Recor
         ? null
         : showAppSheet<void>(
             context,
+            name: 'records/add',
             size: SheetSize.lg,
             builder: (_) => _AddRecordSheet(initialType: initialType, initial: initial),
           );

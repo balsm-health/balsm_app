@@ -111,6 +111,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
     final s = AppScope.of(context);
     final r = s.strings.records;
     return await showDialog<bool>(
+          routeSettings: const RouteSettings(name: 'records/delete'),
           context: context,
           builder: (ctx) => AlertDialog(
             title: Text(
@@ -269,7 +270,12 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
   }
 
   void _openDetail(BuildContext context, RecordDocument record) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordDetailScreen(record: record)));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'records/detail'),
+        builder: (_) => RecordDetailScreen(record: record),
+      ),
+    );
   }
 
   void _openAdd(BuildContext context) => showAddRecord(context);

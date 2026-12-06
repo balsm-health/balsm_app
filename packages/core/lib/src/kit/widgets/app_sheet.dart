@@ -59,6 +59,7 @@ class SheetGrab extends StatelessWidget {
 /// closes either presentation.
 Future<R?> showAppSheet<R>(
   BuildContext context, {
+  required String name,
   required WidgetBuilder builder,
   SheetSize size = SheetSize.md,
   Color barrierColor = AppColors.scrim,
@@ -73,9 +74,12 @@ Future<R?> showAppSheet<R>(
         textDirection: dir,
         child: SheetPresentation(dialog: dialog, child: child),
       );
+  // The screen name product analytics logs (AnalyticsRouteObserver).
+  final settings = RouteSettings(name: name);
   if (!dialog) {
     return showModalBottomSheet<R>(
       context: context,
+      routeSettings: settings,
       useRootNavigator: useRootNavigator,
       isScrollControlled: true,
       isDismissible: isDismissible,
@@ -112,6 +116,7 @@ Future<R?> showAppSheet<R>(
   final maxWidth = size == SheetSize.lg ? BalsmWindow.modalMaxWLg : BalsmWindow.modalMaxWMd;
   return showDialog<R>(
     context: context,
+    routeSettings: settings,
     useRootNavigator: useRootNavigator,
     barrierDismissible: isDismissible,
     barrierColor: barrierColor,

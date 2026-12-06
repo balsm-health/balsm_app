@@ -16,6 +16,8 @@ class _FakeStart extends Fake implements StartEmailIdentityRequest {}
 
 class _FakeComplete extends Fake implements CompleteEmailIdentityRequest {}
 
+class _FakeSetPassword extends Fake implements SetPasswordRequest {}
+
 const _list = AccountIdentitiesResponse(
   identities: [
     AccountIdentity(provider: 'email', email: 'a@b.c', canDisconnect: true),
@@ -30,6 +32,7 @@ void main() {
     registerFallbackValue(_FakeApple());
     registerFallbackValue(_FakeStart());
     registerFallbackValue(_FakeComplete());
+    registerFallbackValue(_FakeSetPassword());
   });
 
   late _MockAuthApi api;
@@ -147,6 +150,71 @@ void main() {
     when(() => api.getIdentities(cancelToken: any(named: 'cancelToken'))).thenThrow(StateError('boom'));
 
     expect(failureOf(await useCase.list()), isA<NetworkFailure>());
+  });
+
+  test('list carries has_password, null when the server leaves it out', () async {
+    when(() => api.getIdentities(cancelToken: any(named: 'cancelToken'))).thenAnswer(
+      (_) async => const AccountIdentitiesResponse(
+        identities: [
+          AccountIdentity(provider: 'email', canDisconnect: true, hasPassword: false),
+          AccountIdentity(provider: 'google', canDisconnect: true),
+        ],
+      ),
+    );
+
+    final methods = valueOf(await useCase.list());
+
+    expect(methods.first.hasPassword, isFalse);
+    expect(methods.last.hasPassword, isNull);
+  });
+
+  group('set password', () {
+    test('sends the password with this device id and succeeds', () async {
+      when(() => api.setPassword(any(), cancelToken: any(named: 'cancelToken'))).thenAnswer((_) async {});
+      useCase = SignInMethodsUseCase(adapter: BalsmAuthAdapter(api: api), deviceId: () async => 'dev-1');
+
+      final r = await useCase.setPassword('correct-horse');
+
+      expect(r.isSuccess, isTrue);
+      final req = verify(() => api.setPassword(captureAny(), cancelToken: any(named: 'cancelToken'))).captured.single
+          as SetPasswordRequest;
+      expect(req.password, 'correct-horse');
+      expect(req.toJson(), {'password': 'correct-horse', 'device_id': 'dev-1'});
+    });
+
+    test('400 WeakPassword is a ValidationFailure with its own message', () async {
+      when(() => api.setPassword(any(), cancelToken: any(named: 'cancelToken')))
+          .thenThrow(const ApiException(code: 'WeakPassword', statusCode: 400));
+
+      final f = (await useCase.setPassword('short')).fold((_) => fail('expected failure'), (f) => f);
+
+      expect(f, isA<ValidationFailure>().having((v) => v.code, 'code', 'WeakPassword'));
+      expect(f.message, isNotEmpty);
+    });
+
+    test('a bare 400 ProblemDetails is WeakPassword; 404 NotFound; 401 Unauthorized', () async {
+      when(() => api.setPassword(any(), cancelToken: any(named: 'cancelToken')))
+          .thenThrow(const ApiException(code: 'invalid_request', statusCode: 400));
+      final weak = (await useCase.setPassword('x')).fold((_) => fail('expected failure'), (f) => f);
+      expect(weak, isA<ValidationFailure>().having((v) => v.code, 'code', 'WeakPassword'));
+      expect(weak.message, isNotEmpty);
+
+      when(() => api.setPassword(any(), cancelToken: any(named: 'cancelToken')))
+          .thenThrow(const ApiException(code: 'not_found', statusCode: 404));
+      expect((await useCase.setPassword('x')).fold((_) => null, (f) => f), isA<NotFoundFailure>());
+
+      when(() => api.setPassword(any(), cancelToken: any(named: 'cancelToken')))
+          .thenThrow(const ApiException(code: 'unauthorized', statusCode: 401));
+      expect((await useCase.setPassword('x')).fold((_) => null, (f) => f), isA<UnauthorizedFailure>());
+    });
+
+    test('an unexpected error is a NetworkFailure', () async {
+      when(() => api.setPassword(any(), cancelToken: any(named: 'cancelToken'))).thenThrow(StateError('boom'));
+
+      final f = (await useCase.setPassword('correct-horse')).fold((_) => fail('expected failure'), (f) => f);
+
+      expect(f, isA<NetworkFailure>());
+    });
   });
 
   group('add email + password', () {

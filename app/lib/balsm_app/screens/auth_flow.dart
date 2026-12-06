@@ -404,8 +404,12 @@ class _UnderEighteenScreen extends StatelessWidget {
                     // PUBLIC status page (`{BASE_URL}/status`), which carries the
                     // mailto support link — reachable in ≤2 taps, no auth.
                     TextButton.icon(
-                      onPressed: () =>
-                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StatusScreen())),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          settings: const RouteSettings(name: 'status'),
+                          builder: (_) => const StatusScreen(),
+                        ),
+                      ),
                       icon: const Icon(LucideIcons.lifeBuoy, size: 18),
                       label: Text(s.strings.settings.na_status_support),
                     ),
@@ -498,6 +502,7 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
     unawaited(
       showAppSheet<void>(
         context,
+        name: 'auth/forgot_password',
         builder: (_) => _ForgotPasswordSheet(initialEmail: email, s: s),
       ),
     );
@@ -1007,7 +1012,11 @@ class _MergeOrDiscardScreenState extends ConsumerState<_MergeOrDiscardScreen> {
   Future<void> _discard() async {
     if (ref.read(mergeOrDiscardControllerProvider).busy) return;
     final s = AppScope.of(context);
-    final ok = await showAppSheet<bool>(context, builder: (_) => _DiscardConfirmSheet(s: s));
+    final ok = await showAppSheet<bool>(
+      context,
+      name: 'auth/merge_discard_confirm',
+      builder: (_) => _DiscardConfirmSheet(s: s),
+    );
     if (ok != true || !mounted) return;
     await _run(MergeChoice.discard);
   }
@@ -1225,8 +1234,12 @@ Future<void> enterAfterSignIn(BuildContext context, WidgetRef ref, PatientAppSta
   }
   // Not accepted → present the gate. Pushed over the current screen so backing
   // out (without accepting) simply returns here — no 'app' access is granted.
-  final didAccept =
-      await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => _DisclosureGateScreen(state: s)));
+  final didAccept = await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      settings: const RouteSettings(name: 'auth/disclosure'),
+      builder: (_) => _DisclosureGateScreen(state: s),
+    ),
+  );
   if (!context.mounted) return;
   if (didAccept == true) s.go(AppRoutes.app);
 }
@@ -1311,7 +1324,7 @@ class _OtpScreenState extends ConsumerState<_OtpScreen> with WidgetsBindingObser
   /// Asks whether to adopt the password typed before the code was requested.
   /// Null when the sheet is dismissed, which means no.
   Future<bool?> _askAdoptPassword(PatientAppState s) =>
-      showAppSheet<bool>(context, builder: (_) => _AdoptPasswordSheet(s: s));
+      showAppSheet<bool>(context, name: 'auth/adopt_password', builder: (_) => _AdoptPasswordSheet(s: s));
 
   /// For callbacks; the build watches the provider itself.
   bool get _verifying => ref.read(otpControllerProvider).verifying;
@@ -1852,7 +1865,12 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     if (d == null) return;
     final ageResult = ref.read(ageGateUseCaseProvider).validate(d);
     if (ageResult.isFailure) {
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _UnderEighteenScreen()));
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: 'auth/under_eighteen'),
+          builder: (_) => const _UnderEighteenScreen(),
+        ),
+      );
       return;
     }
     // The OTP-verify step already established the session (bearer token

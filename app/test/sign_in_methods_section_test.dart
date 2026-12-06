@@ -5,6 +5,7 @@ import 'package:app/balsm_app/auth/server_social_providers.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/screens/add_email_password_sheet.dart';
 import 'package:app/balsm_app/screens/family/family_kit.dart' show FamilyConfirmSheet;
+import 'package:app/balsm_app/screens/set_password_sheet.dart';
 import 'package:app/balsm_app/screens/sign_in_methods_section.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
@@ -37,6 +38,18 @@ class _StubCredentials implements SocialCredentialsPort {
 
 const _email = SignInMethod(provider: SignInMethodProvider.email, email: 'layla@example.com', canDisconnect: true);
 const _emailOnly = SignInMethod(provider: SignInMethodProvider.email, email: 'layla@example.com', canDisconnect: false);
+const _emailNoPw = SignInMethod(
+  provider: SignInMethodProvider.email,
+  email: 'layla@gmail.com',
+  canDisconnect: true,
+  hasPassword: false,
+);
+const _emailWithPw = SignInMethod(
+  provider: SignInMethodProvider.email,
+  email: 'layla@gmail.com',
+  canDisconnect: true,
+  hasPassword: true,
+);
 const _google = SignInMethod(provider: SignInMethodProvider.google, email: 'layla@gmail.com', canDisconnect: true);
 const _googleLast = SignInMethod(provider: SignInMethodProvider.google, canDisconnect: false);
 const _apple = SignInMethod(provider: SignInMethodProvider.apple, canDisconnect: true);
@@ -242,6 +255,8 @@ void main() {
       await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
       expect(find.text('Disconnect Google account?'), findsOneWidget);
+      expect(find.byType(FamilyConfirmSheet), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       verifyNever(() => useCase.disconnect(any()));
@@ -532,6 +547,128 @@ void main() {
         await tester.tap(find.text('إضافة'));
         await tester.pumpAndSettle();
         expect(find.text('إضافة بريد إلكتروني وكلمة مرور'), findsWidgets);
+      });
+    });
+  });
+
+  group('Set password', () {
+    Future<void> fill(WidgetTester tester, String password, [String? confirm]) async {
+      await tester.enterText(find.byKey(const Key('setPasswordField')), password);
+      await tester.enterText(find.byKey(const Key('setPasswordConfirmField')), confirm ?? password);
+      await tester.pump();
+    }
+
+    PButton saveButton(WidgetTester tester) =>
+        tester.widget<PButton>(find.descendant(of: find.byType(SetPasswordSheet), matching: find.byType(PButton)));
+
+    testWidgets('offered only when email is connected without a password', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        when(() => useCase.list()).thenAnswer((_) async => _ok([_emailNoPw, _google]));
+        await pump(tester);
+        expect(find.text('Set password'), findsOneWidget);
+
+        when(() => useCase.list()).thenAnswer((_) async => _ok([_emailWithPw, _google]));
+        // A fresh section (and a fresh server notifier) reads the list again.
+        await tester.pumpWidget(const SizedBox());
+        server = FixedServerSocialProviders();
+        await pump(tester);
+        expect(find.text('Set password'), findsNothing);
+
+        // An older server leaves has_password out: unknown, today's row.
+        when(() => useCase.list()).thenAnswer((_) async => _ok([_email, _google]));
+        // A fresh section (and a fresh server notifier) reads the list again.
+        await tester.pumpWidget(const SizedBox());
+        server = FixedServerSocialProviders();
+        await pump(tester);
+        expect(find.text('Set password'), findsNothing);
+
+        // No email identity at all: Add, not Set password.
+        when(() => useCase.list()).thenAnswer((_) async => _ok([_googleLast]));
+        // A fresh section (and a fresh server notifier) reads the list again.
+        await tester.pumpWidget(const SizedBox());
+        server = FixedServerSocialProviders();
+        await pump(tester);
+        expect(find.text('Set password'), findsNothing);
+        expect(find.text('Add'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the sheet needs 8 characters and a matching confirmation', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        when(() => useCase.list()).thenAnswer((_) async => _ok([_emailNoPw, _google]));
+        await pump(tester);
+        await tester.tap(find.text('Set password'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SetPasswordSheet), findsOneWidget);
+        expect(find.text('At least 8 characters'), findsOneWidget);
+        expect(saveButton(tester).onTap, isNull);
+
+        await fill(tester, 'short');
+        expect(saveButton(tester).onTap, isNull);
+
+        await fill(tester, 'correct-horse', 'correct-hors');
+        expect(saveButton(tester).onTap, isNull);
+        expect(find.text("The passwords don't match"), findsOneWidget);
+
+        await fill(tester, 'correct-horse');
+        expect(saveButton(tester).onTap, isNotNull);
+        verifyNever(() => useCase.setPassword(any()));
+      });
+    });
+
+    testWidgets('success closes the sheet, confirms and redraws from a fresh list', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        when(() => useCase.list()).thenAnswer((_) async => _ok([_emailNoPw, _google]));
+        when(() => useCase.setPassword(any())).thenAnswer((_) async => AppResult.success(null));
+        await pump(tester);
+        await tester.tap(find.text('Set password'));
+        await tester.pumpAndSettle();
+        await fill(tester, 'correct-horse');
+
+        when(() => useCase.list()).thenAnswer((_) async => _ok([_emailWithPw, _google]));
+        saveButton(tester).onTap!();
+        await tester.pumpAndSettle();
+
+        verify(() => useCase.setPassword('correct-horse')).called(1);
+        verify(() => useCase.list()).called(2);
+        expect(find.byType(SetPasswordSheet), findsNothing);
+        expect(find.text('Password set. You can now sign in with your email.'), findsOneWidget);
+        expect(find.text('Set password'), findsNothing);
+        // Now an ordinary connected email row.
+        expect(find.text('Remove'), findsNWidgets(2));
+      });
+    });
+
+    testWidgets('a refused password stays in the sheet with its message', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        when(() => useCase.list()).thenAnswer((_) async => _ok([_emailNoPw, _google]));
+        when(() => useCase.setPassword(any()))
+            .thenAnswer((_) async => AppResult.failure(const ValidationFailure('Too weak', code: 'WeakPassword')));
+        await pump(tester);
+        await tester.tap(find.text('Set password'));
+        await tester.pumpAndSettle();
+        await fill(tester, 'correct-horse');
+        saveButton(tester).onTap!();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SetPasswordSheet), findsOneWidget);
+        expect(find.text('Too weak'), findsOneWidget);
+
+        when(() => useCase.setPassword(any())).thenAnswer((_) async => AppResult.failure(const NetworkFailure()));
+        saveButton(tester).onTap!();
+        await tester.pumpAndSettle();
+        expect(find.text("Couldn't set your password. Please try again."), findsOneWidget);
+
+        when(() => useCase.setPassword(any())).thenAnswer((_) async => AppResult.failure(const NotFoundFailure()));
+        saveButton(tester).onTap!();
+        await tester.pumpAndSettle();
+        expect(find.textContaining('no email sign-in yet'), findsOneWidget);
+
+        when(() => useCase.setPassword(any())).thenAnswer((_) async => AppResult.failure(const UnauthorizedFailure()));
+        saveButton(tester).onTap!();
+        await tester.pumpAndSettle();
+        expect(find.textContaining('session has ended'), findsOneWidget);
       });
     });
   });

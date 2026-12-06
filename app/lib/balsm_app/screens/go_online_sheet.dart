@@ -18,6 +18,7 @@ Future<void> showGoOnlineSheet(BuildContext context) async {
   final s = AppScope.of(context);
   return showAppSheet<void>(
     context,
+    name: 'profile/go_online',
     textDirection: s.dir,
     builder: (_) => _GoOnlineSheet(s: s),
   );

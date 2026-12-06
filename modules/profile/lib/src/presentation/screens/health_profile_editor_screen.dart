@@ -103,6 +103,7 @@ class _AllergiesSection extends ConsumerWidget {
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final input = await showModalBottomSheet<_AllergyInput>(
+      routeSettings: const RouteSettings(name: 'profile/add_allergy'),
       context: context,
       isScrollControlled: true,
       builder: (_) => const _AddAllergySheet(),
@@ -184,6 +185,7 @@ class _ConditionsSection extends ConsumerWidget {
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final name = await showModalBottomSheet<String>(
+      routeSettings: const RouteSettings(name: 'profile/add_condition'),
       context: context,
       isScrollControlled: true,
       builder: (_) => const _AddConditionSheet(),
@@ -234,6 +236,7 @@ class _ContactsSection extends ConsumerWidget {
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final input = await showModalBottomSheet<_ContactInput>(
+      routeSettings: const RouteSettings(name: 'profile/add_contact'),
       context: context,
       isScrollControlled: true,
       builder: (_) => const _AddContactSheet(),

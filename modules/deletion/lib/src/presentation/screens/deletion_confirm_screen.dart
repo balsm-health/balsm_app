@@ -224,6 +224,7 @@ class _ConfirmActions extends ConsumerWidget {
     final notifier = ref.read(_DeletionConfirmScreenState._provider.notifier);
     final confirmed = await showAppSheet<bool>(
       context,
+      name: 'profile/delete_now',
       builder: (_) => _DeleteNowSheet(
         title: m.deleteNowTitle,
         body: m.deleteNowBody,

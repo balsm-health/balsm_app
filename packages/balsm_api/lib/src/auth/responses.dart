@@ -49,19 +49,30 @@ class RefreshedTokensResponse {
 /// One sign-in method on the account (`provider` is `email`, `apple` or
 /// `google`). [email] may be null (Apple private relay withheld, etc.).
 class AccountIdentity {
-  const AccountIdentity({required this.provider, required this.canDisconnect, this.email, this.linkedAt});
+  const AccountIdentity({
+    required this.provider,
+    required this.canDisconnect,
+    this.email,
+    this.linkedAt,
+    this.hasPassword,
+  });
 
   factory AccountIdentity.fromJson(Map<String, dynamic> json) => AccountIdentity(
         provider: json['provider'] as String,
         email: json['email'] as String?,
         linkedAt: DateTime.tryParse((json['linked_at'] as String?) ?? ''),
         canDisconnect: (json['can_disconnect'] as bool?) ?? false,
+        hasPassword: json['has_password'] as bool?,
       );
 
   final String provider;
   final String? email;
   final DateTime? linkedAt;
   final bool canDisconnect;
+
+  /// Whether this identity signs in with a password: true only for `email`
+  /// with one set. Null when the server is older than the field (unknown).
+  final bool? hasPassword;
 }
 
 /// GET/POST/DELETE /account/identities* — the account's sign-in methods after

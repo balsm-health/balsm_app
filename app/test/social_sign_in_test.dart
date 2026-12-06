@@ -414,6 +414,38 @@ void main() {
       expect(state.socialFamilyName, 'Hassan');
     });
 
+    testWidgets('apple_firstAuthorization_fillsTheEmptyAccountEmailWithTheRelayAddress', (tester) async {
+      stubApple(AppResult.success(const SignInSuccess(isNewUser: true)));
+
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(
+          tester,
+          apple: _StubCredentials(
+            const SocialCredentials(
+              idToken: 'apple-id-token',
+              authorizationCode: 'apple-code',
+              nonce: 'raw-n',
+              email: 'abc123@privaterelay.appleid.com',
+            ),
+          ),
+        );
+        await tapAndSettle(tester, appleButton());
+      });
+
+      expect(state.authEmail, 'abc123@privaterelay.appleid.com');
+    });
+
+    testWidgets('apple_laterAuthorization_withoutEmail_leavesTheEmailEmpty', (tester) async {
+      stubApple(AppResult.success(const SignInSuccess()));
+
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester, apple: _StubCredentials(_appleTokens));
+        await tapAndSettle(tester, appleButton());
+      });
+
+      expect(state.authEmail, isEmpty, reason: 'Apple sends the email on the first authorization only');
+    });
+
     testWidgets('apple_exchange404_showsUnavailable', (tester) async {
       stubApple(AppResult.failure(const NotFoundFailure('x')));
 
@@ -570,6 +602,51 @@ void main() {
         ),
       ).called(1);
       expect(state.socialGivenName, 'Layla');
+    });
+
+    testWidgets('google_newUser_fillsTheEmptyAccountEmailFromGoogle', (tester) async {
+      stubGoogle(AppResult.success(const SignInSuccess(isNewUser: true)));
+
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester, google: _StubCredentials(_googleTokens));
+        await tapAndSettle(tester, googleButton());
+      });
+
+      expect(state.authEmail, 'layla@example.com', reason: 'Google verified this address; the account had none');
+    });
+
+    testWidgets('google_returningUser_fillsTheEmptyAccountEmailToo', (tester) async {
+      stubGoogle(AppResult.success(const SignInSuccess()));
+
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester, google: _StubCredentials(_googleTokens));
+        await tapAndSettle(tester, googleButton());
+      });
+
+      expect(state.authEmail, 'layla@example.com');
+    });
+
+    testWidgets('google_signIn_neverOverwritesAnEmailAlreadySet', (tester) async {
+      stubGoogle(AppResult.success(const SignInSuccess(isNewUser: true)));
+      state.setAuthContact(method: AuthMethod.email, email: 'own@example.com');
+
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester, google: _StubCredentials(_googleTokens));
+        await tapAndSettle(tester, googleButton());
+      });
+
+      expect(state.authEmail, 'own@example.com');
+    });
+
+    testWidgets('google_failedSignIn_leavesTheEmailEmpty', (tester) async {
+      stubGoogle(AppResult.failure(const UnauthorizedFailure('x')));
+
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester, google: _StubCredentials(_googleTokens));
+        await tapAndSettle(tester, googleButton());
+      });
+
+      expect(state.authEmail, isEmpty, reason: 'only a signed-in account takes the provider email');
     });
 
     testWidgets('google_missingToken_showsUnavailable', (tester) async {

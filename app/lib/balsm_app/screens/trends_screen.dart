@@ -42,7 +42,7 @@ extension on TrendRange {
 
 /// Opens family [member]'s Trends (mother-child.jsx `MCTrendsScreen`).
 Future<void> openMemberTrends(BuildContext context, FamilyMember member) =>
-    pushFamilyScreen<void>(context, (_) => TrendsScreen(member: member));
+    pushFamilyScreen<void>(context, name: 'family/trends', (_) => TrendsScreen(member: member));
 
 /// Trends — vitals over time plus the check-in history list.
 ///

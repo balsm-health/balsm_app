@@ -106,6 +106,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
     final s = AppScope.of(context);
     final picked = await showAppSheet<Object>(
       context,
+      name: 'meds/dose_actions',
       textDirection: s.dir,
       builder: (_) => _DoseActionSheet(s: s, dose: dose),
     );
@@ -119,6 +120,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
     final s = AppScope.of(context);
     await showAppSheet<void>(
       context,
+      name: 'meds/edit',
       size: SheetSize.lg,
       textDirection: s.dir,
       builder: (_) =>
@@ -131,6 +133,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
     final s = AppScope.of(context);
     await showAppSheet<void>(
       context,
+      name: 'meds/add',
       size: SheetSize.lg,
       textDirection: s.dir,
       builder: (_) => _AddMedSheet(s: s, userId: userId, onSave: (med) => _addMedication(userId, med)),

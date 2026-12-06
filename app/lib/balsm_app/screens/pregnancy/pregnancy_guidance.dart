@@ -24,7 +24,7 @@ import '../family/family_kit.dart';
 
 /// Opens "Week by week".
 Future<void> openPregnancyWeeks(BuildContext context, {HealthProfileId? mother}) =>
-    pushFamilyScreen<void>(context, (_) => PregnancyWeeksScreen(mother: mother));
+    pushFamilyScreen<void>(context, name: 'pregnancy/weeks', (_) => PregnancyWeeksScreen(mother: mother));
 
 /// "General information, not medical advice. Based on …." — the line under
 /// the guidance.

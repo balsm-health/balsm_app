@@ -39,6 +39,7 @@ import '../../balsm_app/shell.dart';
 import '../../balsm_app/storage_target.dart';
 import '../../balsm_app/vault/bind_file_store.dart';
 import '../../balsm_app/widgets/lost_data_screen.dart';
+import 'install_source.dart';
 
 /// In-session holder for the signed-in user id. `currentUserIdProvider` reads
 /// this, so an in-session sign-in / sign-out is reflected immediately (the
@@ -108,7 +109,17 @@ Future<void> bootstrap({
   // `$application_opened`. Crash reporting (Sentry, above) is deliberately NOT
   // gated by it — see kAnalyticsConsentDefault.
   final analyticsConsent = await AnalyticsConsent.load(globalKV);
-  final postHogAnalytics = PostHogAnalyticsLogger(enabled: analyticsConsent.enabled);
+  // Events come only from a production build installed from a store on a real
+  // phone. Dev and staging builds, simulators, TestFlight, App Review and
+  // Play's pre-launch devices still start the SDK, so PostHog feature flags
+  // work for testers, but send no events.
+  final postHogCapture = await postHogCaptureAllowedHere(FlavorConfig.current.flavor);
+  final postHogAnalytics = PostHogAnalyticsLogger(
+    enabled: analyticsConsent.enabled,
+    captureEvents: postHogCapture,
+    // Remembers which account PostHog last identified, across launches.
+    identityStore: globalKV,
+  );
   analyticsConsent.addSink(postHogAnalytics);
   // First-touch campaign attribution: the utm_* parameters on the link that
   // first opened the app, if any. Read here rather than in DeepLinkHandler
@@ -148,10 +159,12 @@ Future<void> bootstrap({
       !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
   final postHogConfigured = (FlavorConfig.current.posthogApiKey ?? '').isNotEmpty;
   final supportReplay = postHogConfigured &&
+      postHogCapture &&
       replayOnThisPlatform &&
       supportReplayActive(analyticsEnabled: analyticsConsent.enabled, replay: replayConsent);
   await initPostHog(
     analyticsEnabled: analyticsConsent.enabled,
+    captureEvents: postHogCapture,
     supportReplay: supportReplay,
     supportRecording: supportReplay
         ? supportRecordingSuperProperties(until: replayConsent.until!, code: replayConsent.supportCode!)
@@ -415,10 +428,13 @@ Future<void> bootstrap({
   // Which social providers the server accepts (GET /auth/providers): asked at
   // every start; Welcome, the email screen and Account details ask again.
   unawaited(container.read(serverSocialProvidersProvider.notifier).refresh());
-  // Bind telemetry to the restored session (opaque id only). Null when signed
-  // out, which resets the analytics identity — see the sign-out listener —
-  // and null for a device-only account, whose id never leaves the phone.
-  analytics.setUser(telemetryUserId(accountMode, containerUserId));
+  // Bind telemetry to the restored session (opaque id only), on every launch.
+  // Nothing when there is no id — signed out, or a device-only account, whose
+  // id never leaves the phone: only an explicit sign-out resets the analytics
+  // identity (see the sign-out listener), so a launch after a session expired
+  // stays on the same person.
+  final restoredTelemetryId = telemetryUserId(accountMode, containerUserId);
+  if (restoredTelemetryId != null) analytics.setUser(restoredTelemetryId);
 
   // Keep the in-session user id live: sign-in sets it, sign-out clears it, so
   // every PHI reader (profile/meds/emergency/backup) sees the current user
@@ -442,8 +458,9 @@ Future<void> bootstrap({
     // anonymous id and cohort/retention reporting is meaningless. A
     // device-only account (created, or still not online) stays anonymous:
     // the mode is read after the event because go-online flips it to online
-    // before announcing the sign-in.
-    analytics.setUser(null);
+    // before announcing the sign-in. No reset first: PostHogAnalyticsLogger
+    // resets only when a different account was identified, so the anonymous
+    // journey that led to this sign-in stays on the person.
     unawaited(
       telemetryUserIdAfterSignIn(keychain, e).then((id) {
         // Skip if another account took over while the mode was read.
@@ -514,12 +531,21 @@ Future<void> bootstrap({
   container.read(eventBusProvider).on<SessionExpired>().listen((_) {
     containerUserId = null;
     container.read(_sessionUserIdProvider.notifier).state = null;
-    // Same reason as the UserSignedOut sweep: the session is over, so the
-    // analytics identity must not carry into whoever signs in next.
-    analytics.setUser(null);
+    // The analytics identity is kept: the same patient usually signs back in,
+    // and their events must stay on one person. Someone else signing in is
+    // handled by PostHogAnalyticsLogger, which resets for a different account.
     unawaited(paPrefs.setSignedIn(false));
     unawaited(container.read(cacheStoreProvider).clearAll());
     if (state.route == AppRoutes.app) state.go(AppRoutes.welcome);
+  });
+  // The shell's own screens (welcome, sign-in, each tab…) change inside the
+  // root route, which no navigator observer sees.
+  var shownScreen = state.screenName;
+  state.addListener(() {
+    final screen = state.screenName;
+    if (screen == shownScreen) return;
+    shownScreen = screen;
+    logScreenView(analytics, screen, action: 'switch');
   });
   if (onContainerReady != null) await onContainerReady(container);
   runApp(
@@ -529,7 +555,9 @@ Future<void> bootstrap({
         supportReplay,
         PatientApp(
           navObservers: [
-            AnalyticsRouteObserver(analytics),
+            // The root route is the shell, which swaps its screens in place;
+            // the listener below logs those swaps.
+            AnalyticsRouteObserver(analytics, rootScreen: () => state.screenName),
             // Where a survey sheet opens; sends no screen events of its own.
             surveyContextObserver(),
           ],

@@ -10,9 +10,16 @@ class _FakePostHogClient implements PostHogClient {
   int disables = 0;
   int flushes = 0;
   int flagTargetings = 0;
+  final screens = <String>[];
+
+  /// Identity calls in order: `identify:<id>` or `reset`.
+  final identity = <String>[];
 
   @override
   Future<void> applyFlagTargeting() async => flagTargetings++;
+
+  @override
+  Future<void> setScreen(String screen) async => screens.add(screen);
 
   @override
   Future<void> capture(String eventName, Map<String, Object>? properties) async {
@@ -20,10 +27,16 @@ class _FakePostHogClient implements PostHogClient {
   }
 
   @override
-  Future<void> identify(String userId) async => identified.add(userId);
+  Future<void> identify(String userId) async {
+    identified.add(userId);
+    identity.add('identify:$userId');
+  }
 
   @override
-  Future<void> reset() async => resets++;
+  Future<void> reset() async {
+    resets++;
+    identity.add('reset');
+  }
 
   @override
   Future<void> enable() async => enables++;
@@ -59,6 +72,26 @@ class _ThrowingPostHogClient implements PostHogClient {
 
   @override
   Future<void> applyFlagTargeting() async => throw StateError('boom');
+
+  @override
+  Future<void> setScreen(String screen) async => throw StateError('boom');
+}
+
+/// What the app passes as the identity store: survives across loggers, as it
+/// does across launches.
+class _Store implements KeyValueDataSource {
+  final map = <String, Object?>{};
+
+  @override
+  Future<T?> get<T>(String key) async => map[key] as T?;
+  @override
+  Future<bool> exists(String key) async => map.containsKey(key);
+  @override
+  Future<void> put<T>(String key, T value) async => map[key] = value;
+  @override
+  Future<void> delete(String key) async => map.remove(key);
+  @override
+  Future<void> clear() async => map.clear();
 }
 
 void main() {
@@ -152,15 +185,126 @@ void main() {
       expect(props, {'type': 'FormatException', 'level': 'fatal'});
     });
 
-    test('setUser identifies with the opaque id; null resets', () async {
+    test('setUser identifies with the opaque id; null (sign-out) resets', () async {
       final client = _FakePostHogClient();
       PostHogAnalyticsLogger(client: client)
         ..setUser('usr_123')
         ..setUser(null);
       await pumpEventQueue();
 
-      expect(client.identified, ['usr_123']);
-      expect(client.resets, 1);
+      expect(client.identity, ['identify:usr_123', 'reset']);
+    });
+
+    group('identity', () {
+      test('an anonymous device is identified without a reset, keeping its sign-up journey', () async {
+        final client = _FakePostHogClient();
+        PostHogAnalyticsLogger(client: client, identityStore: _Store()).setUser('usr_a');
+        await pumpEventQueue();
+
+        expect(client.identity, ['identify:usr_a']);
+      });
+
+      test('the same account signing in again is not reset', () async {
+        final client = _FakePostHogClient();
+        PostHogAnalyticsLogger(client: client, identityStore: _Store())
+          ..setUser('usr_a')
+          ..setUser('usr_a');
+        await pumpEventQueue();
+
+        expect(client.identity, ['identify:usr_a']);
+      });
+
+      // The native SDK ignores identify() while another id is identified.
+      test('a different account resets first, then identifies', () async {
+        final client = _FakePostHogClient();
+        PostHogAnalyticsLogger(client: client, identityStore: _Store())
+          ..setUser('usr_a')
+          ..setUser('usr_b');
+        await pumpEventQueue();
+
+        expect(client.identity, ['identify:usr_a', 'reset', 'identify:usr_b']);
+      });
+
+      test('a later launch remembers who was identified (session expired, no sign-out)', () async {
+        final store = _Store();
+        PostHogAnalyticsLogger(client: _FakePostHogClient(), identityStore: store).setUser('usr_a');
+        await pumpEventQueue();
+
+        final sameAccount = _FakePostHogClient();
+        PostHogAnalyticsLogger(client: sameAccount, identityStore: store).setUser('usr_a');
+        await pumpEventQueue();
+        expect(sameAccount.identity, isEmpty);
+
+        final otherAccount = _FakePostHogClient();
+        PostHogAnalyticsLogger(client: otherAccount, identityStore: store).setUser('usr_b');
+        await pumpEventQueue();
+        expect(otherAccount.identity, ['reset', 'identify:usr_b']);
+      });
+
+      test('signing out of an anonymous device does not reset it', () async {
+        final client = _FakePostHogClient();
+        PostHogAnalyticsLogger(client: client, identityStore: _Store()).setUser(null);
+        await pumpEventQueue();
+
+        expect(client.identity, isEmpty);
+      });
+
+      test('after a sign-out the next account is identified without another reset', () async {
+        final client = _FakePostHogClient();
+        PostHogAnalyticsLogger(client: client, identityStore: _Store())
+          ..setUser('usr_a')
+          ..setUser(null)
+          ..setUser('usr_b');
+        await pumpEventQueue();
+
+        expect(client.identity, ['identify:usr_a', 'reset', 'identify:usr_b']);
+      });
+
+      test('a sign-in while consent is off is identified when consent comes back', () async {
+        final client = _FakePostHogClient();
+        PostHogAnalyticsLogger(client: client, enabled: false, identityStore: _Store())
+          ..setUser('usr_a')
+          ..setAnalyticsEnabled(true);
+        await pumpEventQueue();
+
+        expect(client.identity, ['identify:usr_a']);
+      });
+    });
+
+    test('a screen_view names the screen on show for later events', () async {
+      final client = _FakePostHogClient();
+      final logger = PostHogAnalyticsLogger(client: client);
+      logScreenView(logger, 'app/meds', action: 'switch');
+      logger.logEvent('dose_taken', props: {'route': 'app/meds'});
+      await pumpEventQueue();
+
+      expect(client.screens, ['app/meds']);
+      expect(client.captures.map((c) => c.event), [kScreenViewEvent, 'dose_taken']);
+    });
+
+    test('captureEvents false: nothing is captured, identified or reset; consent still reaches the SDK', () async {
+      final client = _FakePostHogClient();
+      final logger = PostHogAnalyticsLogger(client: client, captureEvents: false)
+        ..logEvent('dose_taken')
+        ..log('retry exhausted', level: LogLevel.error)
+        ..logError(StateError('x'))
+        ..setUser('usr_123')
+        ..setUser(null);
+      logScreenView(logger, 'app/home', action: 'switch');
+      logger
+        ..setAnalyticsEnabled(false)
+        ..setAnalyticsEnabled(true);
+      await logger.flush();
+      await pumpEventQueue();
+
+      expect(logger.enabled, isFalse);
+      expect(client.captures, isEmpty);
+      expect(client.identity, isEmpty);
+      expect(client.screens, isEmpty);
+      expect(client.flushes, 0);
+      // Flags need the SDK's consent state, so it is still kept in step.
+      expect(client.disables, 1);
+      expect(client.enables, 1);
     });
 
     test('disabled: every call is a no-op AND the SDK is opted out', () async {

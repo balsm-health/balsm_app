@@ -41,7 +41,12 @@ class DayRecordsScreen extends ConsumerStatefulWidget {
   final List<CheckIn> checkIns;
 
   static Future<void> open(BuildContext context, List<CheckIn> day) {
-    return Navigator.of(context).push(MaterialPageRoute(builder: (_) => DayRecordsScreen(checkIns: day)));
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: 'home/day_records'),
+        builder: (_) => DayRecordsScreen(checkIns: day),
+      ),
+    );
   }
 
   @override

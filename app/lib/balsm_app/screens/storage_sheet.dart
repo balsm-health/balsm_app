@@ -43,6 +43,7 @@ void showStorageSync(BuildContext context) {
   unawaited(
     showAppSheet<void>(
       context,
+      name: 'profile/storage',
       textDirection: s.dir,
       builder: (_) => _StorageSyncSheet(s: s),
     ),

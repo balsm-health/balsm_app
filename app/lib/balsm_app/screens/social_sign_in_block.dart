@@ -109,6 +109,9 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
       (signInResult) {
         switch (signInResult) {
           case SignInSuccess(:final isNewUser):
+            // The server keeps no account email for a social sign-up: show the
+            // provider's address unless the account already has one.
+            s.adoptProviderEmail(credentials.email);
             if (isNewUser) {
               // The provider hands the name over now (Apple only on the first
               // authorization) — prefill Personal details.

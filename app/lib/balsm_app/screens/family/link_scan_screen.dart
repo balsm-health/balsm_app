@@ -15,7 +15,8 @@ import 'link_scan_draft.dart';
 
 /// Opens the scan-to-link flow (mother-child.jsx `MCAddMemberScreen`, mode
 /// `scan`).
-Future<void> openLinkScan(BuildContext context) => pushFamilyScreen<void>(context, (_) => const LinkScanScreen());
+Future<void> openLinkScan(BuildContext context) =>
+    pushFamilyScreen<void>(context, name: 'family/link_scan', (_) => const LinkScanScreen());
 
 /// Scan their profile QR → confirm who it is and the relation → send the link
 /// request. The scanned name and date of birth were decrypted on this phone

@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:balsm_api/balsm_api.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 
+import '../data_source/key_value_data_source.dart';
 import 'allowlist.dart';
 import 'analytics_consent.dart';
 import 'analytics_logger.dart';
+import 'analytics_route_observer.dart';
 import 'posthog_init.dart';
 import 'telemetry_scrubber.dart';
 
@@ -33,9 +35,12 @@ abstract class PostHogClient {
   Future<void> disable();
   Future<void> flush();
 
-  /// Sets the build's flag targeting properties without fetching flags (see
-  /// [applyFlagTargetingProperties]).
+  /// Sets the person properties flags are targeted on, without fetching.
   Future<void> applyFlagTargeting();
+
+  /// Records [screen] as the screen on show, so every later event — the
+  /// natively captured `$app_backgrounded` included — carries it.
+  Future<void> setScreen(String screen);
 }
 
 /// [PostHogClient] backed by the real SDK. Requires `initPostHog()` to have run.
@@ -69,7 +74,20 @@ class LivePostHogClient implements PostHogClient {
 
   @override
   Future<void> applyFlagTargeting() => applyFlagTargetingProperties(reloadFeatureFlags: false);
+
+  // A super property, not `Posthog().screen()`: that would add a second event
+  // per screen next to `screen_view`. Super properties are merged natively, so
+  // they also reach the lifecycle events that never pass through Dart.
+  @override
+  Future<void> setScreen(String screen) => Posthog().register(kPostHogScreenProperty, screen);
 }
+
+/// The super property naming the screen on show (see [PostHogClient.setScreen]).
+const kPostHogScreenProperty = 'screen';
+
+/// Where [PostHogAnalyticsLogger] remembers which account PostHog last
+/// identified, across launches. Holds an opaque user id, nothing else.
+const kPostHogIdentifiedUserKey = 'analytics.posthog_identified_user';
 
 /// PostHog-backed [AnalyticsLogger] — the product-analytics backend (which
 /// screens are used, which flows complete, campaign attribution).
@@ -87,18 +105,45 @@ class LivePostHogClient implements PostHogClient {
 /// logger is an [AnalyticsConsentSink] — while disabled every call is a no-op
 /// *and* the SDK is opted out, so nothing the facade does not see (lifecycle
 /// events, rage clicks) escapes either.
+///
+/// `captureEvents` false (a test build or device, see
+/// `postHogCaptureAllowed`): nothing is ever captured, identified or reset;
+/// only the SDK's consent state is kept in step, which flags need.
+///
+/// Identity: [setUser] with an id identifies that account; with null (an
+/// explicit sign-out only) it resets. The native SDK ignores `identify` while
+/// another account is identified, so the last identified id is kept in
+/// `identityStore`: a different account signing in resets first, the same one
+/// does not, and an anonymous device is identified without a reset, which
+/// keeps its sign-up journey on the person.
 class PostHogAnalyticsLogger implements AnalyticsLogger, AnalyticsConsentSink {
   PostHogAnalyticsLogger({
     PostHogClient client = const LivePostHogClient(),
     bool enabled = kAnalyticsConsentDefault,
+    bool captureEvents = true,
+    KeyValueDataSource? identityStore,
   })  : _client = client,
-        _enabled = enabled;
+        _enabled = enabled,
+        _capture = captureEvents,
+        _store = identityStore;
 
   final PostHogClient _client;
+  final bool _capture;
+  final KeyValueDataSource? _store;
   bool _enabled;
 
+  /// The signed-in account, as last given to [setUser]; kept while consent is
+  /// off so turning it back on identifies the right person.
+  String? _userId;
+
+  /// Without a store: the account identified in this process.
+  String? _identifiedInMemory;
+
+  /// Identity changes run one after another, each reading what the last wrote.
+  Future<void> _identity = Future.value();
+
   /// Whether product analytics is currently collecting.
-  bool get enabled => _enabled;
+  bool get enabled => _enabled && _capture;
 
   @override
   void setAnalyticsEnabled(bool enabled) {
@@ -112,17 +157,26 @@ class PostHogAnalyticsLogger implements AnalyticsLogger, AnalyticsConsentSink {
     // fetched: the consent change triggers the app's flag refresh, which
     // makes the one fetch.
     if (enabled) _fire(_client.applyFlagTargeting());
+    final id = _userId;
+    if (enabled && id != null) {
+      _changeIdentity(id);
+    }
   }
 
   @override
   void logEvent(String name, {Map<String, Object?>? props, bool key = false}) {
-    if (!_enabled) return;
-    _fire(_client.capture(name, scrubPostHogProperties(props)));
+    if (!enabled) return;
+    final scrubbed = scrubPostHogProperties(props);
+    final screen = scrubbed['route'];
+    if (name == kScreenViewEvent && screen is String) {
+      _fire(_client.setScreen(screen));
+    }
+    _fire(_client.capture(name, scrubbed));
   }
 
   @override
   void log(String message, {LogLevel level = LogLevel.info, Map<String, Object?>? props}) {
-    if (!_enabled) return;
+    if (!enabled) return;
     if (level == LogLevel.debug || level == LogLevel.info) return;
     _fire(
       _client.capture(kPostHogLogEvent, {
@@ -143,7 +197,7 @@ class PostHogAnalyticsLogger implements AnalyticsLogger, AnalyticsConsentSink {
     Map<String, Object?>? context,
     bool fatal = false,
   }) {
-    if (!_enabled) return;
+    if (!enabled) return;
     _fire(
       _client.capture(kPostHogErrorEvent, {
         ...scrubPostHogProperties(context),
@@ -161,17 +215,40 @@ class PostHogAnalyticsLogger implements AnalyticsLogger, AnalyticsConsentSink {
     );
   }
 
+  /// Opaque id ONLY — never email/handle/DOB. Null means the patient signed
+  /// out: the next account on this device must not inherit this person. A
+  /// session that merely expired, or a launch with no session, does not call
+  /// this with null — the person is still the same until someone else signs in.
   @override
   void setUser(String? id) {
-    if (!_enabled) return;
-    // Opaque id ONLY — never email/handle/DOB. `reset()` on sign-out so the
-    // next account on this device does not inherit the previous person.
-    _fire(id == null ? _client.reset() : _client.identify(id));
+    _userId = id;
+    if (!enabled) return;
+    _changeIdentity(id);
+  }
+
+  void _changeIdentity(String? id) {
+    _identity = _identity.then((_) => _applyIdentity(id)).catchError((_) {});
+  }
+
+  Future<void> _applyIdentity(String? id) async {
+    final store = _store;
+    final last = store == null ? _identifiedInMemory : await store.get<String>(kPostHogIdentifiedUserKey);
+    if (id == last) return;
+    if (last != null) await _client.reset();
+    if (id != null) await _client.identify(id);
+    _identifiedInMemory = id;
+    if (store == null) return;
+    if (id == null) {
+      await store.delete(kPostHogIdentifiedUserKey);
+    } else {
+      await store.put<String>(kPostHogIdentifiedUserKey, id);
+    }
   }
 
   @override
   Future<void> flush() async {
-    if (!_enabled) return;
+    if (!enabled) return;
+    await _identity;
     await _client.flush().catchError((_) {});
   }
 

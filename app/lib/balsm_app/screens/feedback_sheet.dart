@@ -18,6 +18,7 @@ import 'feedback_draft.dart';
 /// kept; the note is not stored after sending.
 Future<void> showFeedbackSheet(BuildContext context) => showAppSheet<void>(
       context,
+      name: 'profile/feedback',
       builder: (_) => const _FeedbackSheet(),
     );
 

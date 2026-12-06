@@ -21,7 +21,8 @@ import 'member_screen.dart';
 import 'profile_bar.dart';
 
 /// Opens the Family screen (mother-child.jsx `MCFamilyScreen`).
-Future<void> openFamily(BuildContext context) => pushFamilyScreen<void>(context, (_) => const FamilyScreen());
+Future<void> openFamily(BuildContext context) =>
+    pushFamilyScreen<void>(context, name: 'family/home', (_) => const FamilyScreen());
 
 /// Family — the member profiles this phone manages, grouped, with each
 /// one's emergency card a tap away. Opening a member makes them the active
@@ -205,6 +206,7 @@ Future<void> showAddMemberSheet(BuildContext context) {
   final s = AppScope.of(context);
   return showAppSheet<void>(
     context,
+    name: 'family/add_member_options',
     textDirection: s.dir,
     builder: (ctx) {
       final f = s.strings.family;

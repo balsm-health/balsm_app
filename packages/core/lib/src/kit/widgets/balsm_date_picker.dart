@@ -31,6 +31,7 @@ Future<DateTime?> showBalsmDatePicker(
   final isRtl = rtl ?? (Directionality.maybeOf(context) == TextDirection.rtl);
   final core = coreMessagesOf(context);
   return showModalBottomSheet<DateTime>(
+    routeSettings: const RouteSettings(name: 'date_picker'),
     context: context,
     backgroundColor: Colors.transparent,
     barrierColor: AppColors.scrim,

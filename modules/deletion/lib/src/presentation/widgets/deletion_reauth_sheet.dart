@@ -32,6 +32,7 @@ Future<void> sendWithReauth(
   final port = ref.read(deletionReauthPortProvider);
   final proof = await showAppSheet<DeletionReauth>(
     context,
+    name: 'profile/delete_reauth',
     builder: (_) => DeletionReauthSheet(port: port, methods: ask.methods),
   );
   if (proof == null) return;

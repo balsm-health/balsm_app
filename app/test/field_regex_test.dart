@@ -41,6 +41,15 @@ void main() {
       expect(f.formatEditUpdate(v('12'), v('12a')).text, '12');
     });
 
+    test('formatter strips spaces and dashes from a typed or pasted code', () {
+      const f = CodeInputFormatter();
+      TextEditingValue v(String t) => TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+      expect(f.formatEditUpdate(v('123'), v('123 ')).text, '123');
+      expect(f.formatEditUpdate(v('123'), v('123-')).text, '123');
+      expect(f.formatEditUpdate(v(''), v('123 456')).text, '123456');
+      expect(f.formatEditUpdate(v(''), v('12-34-56')).text, '123456');
+    });
+
     test('Arabic-Indic digits typed on an Arabic keyboard are read as digits', () {
       expect(codeFromText('١٢٣٤٥٦'), '123456');
       expect(codeFromText('١٢٣ ٤٥٦'), '123456');

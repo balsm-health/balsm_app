@@ -19,6 +19,7 @@ import 'feedback_sheet.dart';
 /// One of the few brand moments where all five hues appear together.
 Future<void> showEcosystemSheet(BuildContext context) => showAppSheet<void>(
       context,
+      name: 'profile/ecosystem',
       builder: (_) => const _EcosystemSheet(),
     );
 

@@ -88,4 +88,34 @@ void main() {
     expect(logger.events.single.name, 'screen_view');
     expect(logger.events.single.props, {'route': '/account/settings', 'action': 'push'});
   });
+
+  test('AnalyticsRouteObserver names the root route after the shell screen on show', () {
+    final logger = FakeAnalyticsLogger();
+    var shell = 'app/home';
+    final observer = AnalyticsRouteObserver(logger, rootScreen: () => shell);
+    final root = PageRouteBuilder<void>(
+      settings: const RouteSettings(name: '/'),
+      pageBuilder: (_, __, ___) => const SizedBox(),
+    );
+    final sheet = PageRouteBuilder<void>(
+      settings: const RouteSettings(name: 'meds/add'),
+      pageBuilder: (_, __, ___) => const SizedBox(),
+    );
+
+    observer.didPush(sheet, root);
+    shell = 'app/meds';
+    observer.didPop(sheet, root);
+
+    expect(logger.events.map((e) => e.props), [
+      {'route': 'meds/add', 'action': 'push'},
+      {'route': 'app/meds', 'action': 'pop'},
+    ]);
+  });
+
+  test('AnalyticsRouteObserver skips a route with no name', () {
+    final logger = FakeAnalyticsLogger();
+    AnalyticsRouteObserver(logger).didPush(PageRouteBuilder<void>(pageBuilder: (_, __, ___) => const SizedBox()), null);
+
+    expect(logger.events, isEmpty);
+  });
 }

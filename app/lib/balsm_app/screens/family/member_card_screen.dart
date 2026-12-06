@@ -19,7 +19,7 @@ import 'profile_bar.dart';
 
 /// Opens member [id]'s emergency card (mother-child.jsx `MCCardScreen`).
 Future<void> openMemberCard(BuildContext context, HealthProfileId id) =>
-    pushFamilyScreen<void>(context, (_) => MemberCardScreen(id: id));
+    pushFamilyScreen<void>(context, name: 'family/member_card', (_) => MemberCardScreen(id: id));
 
 /// A member's emergency card, read from their own health profile, with their
 /// medical details and contacts editable from here.
@@ -93,6 +93,7 @@ class MemberCardScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final yes = await showFamilyConfirmSheet(
       context,
+      name: 'family/remove_contact',
       title: f.contact_remove_t(c.name),
       body: f.contact_remove_b,
       confirmLabel: f.contact_remove,
@@ -111,6 +112,7 @@ class MemberCardScreen extends ConsumerWidget {
     final first = ref.read(memberHealthProfileProvider(m.id)).value?.emergencyContacts.isEmpty ?? true;
     final added = await showAppSheet<bool>(
       context,
+      name: 'family/add_contact',
       textDirection: s.dir,
       builder: (_) => _ContactSheet(member: m, primary: first),
     );

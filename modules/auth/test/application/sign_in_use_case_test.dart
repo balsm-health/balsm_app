@@ -340,17 +340,17 @@ void main() {
   });
 
   group('setPassword', () {
-    test('success forwards the password', () async {
-      when(() => adapter.setPassword('secret123')).thenAnswer((_) async {});
+    test('success forwards the password with this device id', () async {
+      when(() => adapter.setPassword('secret123', deviceId: 'dev-1')).thenAnswer((_) async {});
 
       final r = await usecase.setPassword(password: 'secret123');
 
       expect(r.isSuccess, isTrue);
-      verify(() => adapter.setPassword('secret123')).called(1);
+      verify(() => adapter.setPassword('secret123', deviceId: 'dev-1')).called(1);
     });
 
     test('AuthException maps to NetworkFailure', () async {
-      when(() => adapter.setPassword(any())).thenThrow(
+      when(() => adapter.setPassword(any(), deviceId: any(named: 'deviceId'))).thenThrow(
         const AuthException(code: 'unauthorized', message: 'x'),
       );
 
