@@ -98,8 +98,13 @@ class RestoreInsufficientSpaceException implements Exception {
 /// file next to the database file (a corrupt generation falls back to the previous
 /// one), only then is the live database closed and moved aside as
 /// `<dbFile>.pre-restore`. Any later failure (or cancellation) puts that file
-/// and the previous [kDbKeyStorageKey] back. Never logs keys, file names or
-/// data.
+/// and the previous [kDbKeyStorageKey] back.
+///
+/// The swap survives the app being killed: the new database key is first
+/// written to [stagingDbKeyStorageKey], which marks the restored database as
+/// the one to keep once it is in place. [recoverInterruptedRestore] (run at
+/// boot, before the database opens) finishes or undoes a swap cut short.
+/// Never logs keys, file names or data.
 class RestoreEngine {
   RestoreEngine({
     required BackupStore store,
@@ -131,6 +136,9 @@ class RestoreEngine {
   static const _dbSuffixes = ['', '-wal', '-shm', '-journal'];
   static const _preRestore = '.pre-restore';
   static const _staging = '.restoring';
+
+  /// The restored database's key while the swap is in flight.
+  static const stagingDbKeyStorageKey = '$kDbKeyStorageKey.restoring';
 
   static final _manifestPath = RegExp(r'^backup/([^/]+)/manifest$');
   static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
@@ -190,13 +198,15 @@ class RestoreEngine {
     final fileBytes = latest.files.values.fold<int>(0, (a, f) => a + f.bytes);
     final needed = latest.dbBytes * 2 + fileBytes - await _cachedBytes(work);
     if (await _freeBytes() < needed) throw RestoreInsufficientSpaceException(needed);
+    // Never overwrite what may be the only copy of the user's database.
+    if (await _anyAside()) throw StateError('an interrupted restore must be recovered first');
     yield const RestoreStep('manifest', 1);
 
     yield const RestoreStep('database', 0);
     final staging = File('${_dbFile.path}$_staging');
     final dbKey = generateDbKeyHex();
     final previousDbKey = await _local.readToken(kDbKeyStorageKey);
-    var closed = false;
+    var keyStaged = false;
     var swapped = false;
     var done = false;
     try {
@@ -210,7 +220,8 @@ class RestoreEngine {
       );
       yield const RestoreStep('database', 0.5);
 
-      closed = true;
+      keyStaged = true;
+      await _local.writeToken(stagingDbKeyStorageKey, dbKey);
       await _closeDb();
       await _moveAside();
       await staging.rename(_dbFile.path);
@@ -238,8 +249,8 @@ class RestoreEngine {
       await _local.writeToken(BackupEngine.pendingTakeoverStorageKey, id);
       done = true;
     } finally {
+      if (keyStaged && !done) await _rollBack(previousDbKey, swapped: swapped);
       await _deleteIfExists(staging);
-      if (closed && !done) await _rollBack(previousDbKey, swapped: swapped);
     }
 
     await _cleanUp(work);
@@ -254,6 +265,29 @@ class RestoreEngine {
     } on BackupDecryptException {
       return null;
     }
+  }
+
+  /// Finishes or undoes a restore swap the app was killed in the middle of,
+  /// so the database file and [kDbKeyStorageKey] match again. Call at boot,
+  /// before the database opens.
+  ///
+  /// A restored database in place with its staged key is kept (the staged
+  /// key becomes the database key); otherwise the moved-aside database goes
+  /// back where it was. A file that might be the only copy of the user's
+  /// database is never deleted.
+  Future<void> recoverInterruptedRestore() async {
+    final stagedKey = await _local.readToken(stagingDbKeyStorageKey);
+    // Async on purpose: the sync variant would block the UI isolate.
+    // ignore: avoid_slow_async_io
+    final swapCompleted = stagedKey != null && await _aside('').exists() && await _dbFile.exists();
+    if (swapCompleted) {
+      await _local.writeToken(kDbKeyStorageKey, stagedKey);
+      await _deleteAsides();
+    } else {
+      await _moveAsidesBack();
+    }
+    await _deleteIfExists(File('${_dbFile.path}$_staging'));
+    await _local.deleteToken(stagingDbKeyStorageKey);
   }
 
   /// Platform or format errors reading the keychain count as no copy.
@@ -346,39 +380,52 @@ class RestoreEngine {
     }
   }
 
-  /// Moves the database and its side files to `*.pre-restore`, replacing any
-  /// stale copies left by an earlier restore.
+  File _aside(String suffix) => File('${_dbFile.path}$suffix$_preRestore');
+
+  Future<bool> _anyAside() async =>
+      // Async on purpose: the sync variant would block the UI isolate.
+      // ignore: avoid_slow_async_io
+      (await Future.wait(_dbSuffixes.map((s) => _aside(s).exists()))).any((e) => e);
+
+  Future<void> _deleteAsides() => Future.forEach(_dbSuffixes.map(_aside), _deleteIfExists);
+
+  /// Moves the database and its side files (main file first) to
+  /// `*.pre-restore`. [restore] has checked none of those exist.
   Future<void> _moveAside() => Future.forEach(_dbSuffixes, (suffix) async {
-        final aside = File('${_dbFile.path}$suffix$_preRestore');
-        await _deleteIfExists(aside);
         final current = File('${_dbFile.path}$suffix');
         // Async on purpose: the sync variant would block the UI isolate.
         // ignore: avoid_slow_async_io
-        if (await current.exists()) await current.rename(aside.path);
+        if (await current.exists()) await current.rename(_aside(suffix).path);
       });
 
-  /// Removes the restored database (when [swapped] in) and puts the
-  /// moved-aside files and the previous database key back.
+  /// Puts each moved-aside file back where nothing has taken its place.
+  Future<void> _moveAsidesBack() => Future.forEach(_dbSuffixes, (suffix) async {
+        final aside = _aside(suffix);
+        final current = File('${_dbFile.path}$suffix');
+        // Async on purpose: the sync variant would block the UI isolate.
+        // ignore: avoid_slow_async_io
+        if (await aside.exists() && !await current.exists()) await aside.rename(current.path);
+      });
+
+  /// Undoes the swap, ordered so a kill at any point is still recoverable:
+  /// the previous key first (the staged key still marks a restored database
+  /// in place as the one to keep), then the files, then the staged key.
   Future<void> _rollBack(String? previousDbKey, {required bool swapped}) async {
-    if (swapped) await _deleteIfExists(_dbFile);
-    await Future.forEach(_dbSuffixes, (suffix) async {
-      final aside = File('${_dbFile.path}$suffix$_preRestore');
-      // Async on purpose: the sync variant would block the UI isolate.
-      // ignore: avoid_slow_async_io
-      if (!await aside.exists()) return;
-      final current = File('${_dbFile.path}$suffix');
-      await _deleteIfExists(current);
-      await aside.rename(current.path);
-    });
     await (previousDbKey == null
         ? _local.deleteToken(kDbKeyStorageKey)
         : _local.writeToken(kDbKeyStorageKey, previousDbKey));
+    if (swapped) await _deleteIfExists(_dbFile);
+    await _moveAsidesBack();
+    await _local.deleteToken(stagingDbKeyStorageKey);
   }
 
-  /// Best effort: the restore is complete, leftovers only cost space.
+  /// Best effort: the restore is complete, leftovers only cost space. The
+  /// moved-aside files go before the staged key, so a kill in between still
+  /// recovers forward.
   Future<void> _cleanUp(Directory work) async {
     try {
-      await Future.forEach(_dbSuffixes.map((s) => File('${_dbFile.path}$s$_preRestore')), _deleteIfExists);
+      await _deleteAsides();
+      await _local.deleteToken(stagingDbKeyStorageKey);
       // Async on purpose: the sync variant would block the UI isolate.
       // ignore: avoid_slow_async_io
       if (await work.exists()) await work.delete(recursive: true);

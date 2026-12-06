@@ -124,6 +124,7 @@ void main() {
   late Directory workDir;
   late int free;
   late int closes;
+  String? stagedKeyAtClose;
 
   Future<List<int>> keyFor(UserId u) async => List<int>.generate(32, (i) => (i * 7 + u.value.length) & 0xff);
   Uint8List bytesOf(String s) => Uint8List.fromList(utf8.encode(s));
@@ -155,7 +156,10 @@ void main() {
         db: db,
         workDir: workDir,
         dbFile: dbFile,
-        closeDb: () async => closes++,
+        closeDb: () async {
+          closes++;
+          stagedKeyAtClose = local.data[RestoreEngine.stagingDbKeyStorageKey];
+        },
         appSchemaVersion: appSchemaVersion,
         freeBytes: () async => free,
       );
@@ -181,10 +185,17 @@ void main() {
 
   Map<String, dynamic> restoredTables() => jsonDecode(dbFile.readAsStringSync()) as Map<String, dynamic>;
 
+  void expectNoLeftovers() {
+    expect(File('${dbFile.path}.pre-restore').existsSync(), isFalse);
+    expect(File('${dbFile.path}-wal.pre-restore').existsSync(), isFalse);
+    expect(File('${dbFile.path}.restoring').existsSync(), isFalse);
+    expect(local.data.containsKey(RestoreEngine.stagingDbKeyStorageKey), isFalse);
+  }
+
   void expectOldDbIntact() {
     expect(dbFile.readAsBytesSync(), oldDbBytes);
     expect(local.data[kDbKeyStorageKey], oldDbKey);
-    expect(File('${dbFile.path}.pre-restore').existsSync(), isFalse);
+    expectNoLeftovers();
   }
 
   setUp(() async {
@@ -312,8 +323,9 @@ void main() {
     final newKey = local.data[kDbKeyStorageKey]!;
     expect(isValidDbKeyHex(newKey), isTrue);
     expect(newKey, isNot(oldDbKey));
+    expect(stagedKeyAtClose, newKey, reason: 'the new key is staged before the live db is touched');
     expect(closes, 1);
-    expect(File('${dbFile.path}.pre-restore').existsSync(), isFalse);
+    expectNoLeftovers();
     expect(Directory('${workDir.path}/$id').existsSync(), isFalse);
   });
 
@@ -394,5 +406,110 @@ void main() {
     expect(restoredTables()['records'], ['r1', 'r2']);
     expect(await vaultContents(vault), {'u1/a.pdf': 'alpha', 'u1/b.pdf': 'bravo', 'u2/c.pdf': 'charlie'});
     expect(local.data['balsm.backup.pending_takeover'], id);
+  });
+
+  test('a leftover pre-restore copy blocks restore and is left alone', () async {
+    await backupEngine().run(passwordRequired: false);
+    final aside = File('${dbFile.path}.pre-restore')..writeAsStringSync('maybe the only copy');
+
+    await expectLater(restoreEngine().restore(await candidate(), await keys()).toList(), throwsStateError);
+
+    expect(aside.readAsStringSync(), 'maybe the only copy');
+    expect(dbFile.readAsBytesSync(), oldDbBytes);
+    expect(closes, 0);
+  });
+
+  group('recoverInterruptedRestore after a kill', () {
+    const newDbKey = 'new-db-key';
+    const newDb = 'the restored database';
+    File aside() => File('${dbFile.path}.pre-restore');
+    File staging() => File('${dbFile.path}.restoring');
+
+    /// Builds the on-disk and keychain state the swap reaches at each step.
+    void killedAfter(int step) {
+      // 1: new db imported into .restoring and its key staged.
+      staging().writeAsStringSync(newDb);
+      local.data[RestoreEngine.stagingDbKeyStorageKey] = newDbKey;
+      // 2: live db (and its -wal) moved aside.
+      if (step >= 2) {
+        dbFile.renameSync(aside().path);
+        File('${dbFile.path}-wal.pre-restore').writeAsStringSync('old wal');
+      }
+      // 3: restored db renamed into place.
+      if (step >= 3) staging().renameSync(dbFile.path);
+      // 4: staged key copied into the database key.
+      if (step >= 4) local.data[kDbKeyStorageKey] = newDbKey;
+    }
+
+    void expectNewDb() {
+      expect(dbFile.readAsStringSync(), newDb);
+      expect(local.data[kDbKeyStorageKey], newDbKey);
+      expectNoLeftovers();
+    }
+
+    test('after the key is staged: old db and old key', () async {
+      killedAfter(1);
+      await restoreEngine().recoverInterruptedRestore();
+      expectOldDbIntact();
+    });
+
+    test('after the live db is moved aside: old db, its -wal and old key are back', () async {
+      killedAfter(2);
+      await restoreEngine().recoverInterruptedRestore();
+      expectOldDbIntact();
+      expect(File('${dbFile.path}-wal').readAsStringSync(), 'old wal');
+    });
+
+    test('after the restored db is in place: new db and new key', () async {
+      killedAfter(3);
+      await restoreEngine().recoverInterruptedRestore();
+      expectNewDb();
+    });
+
+    test('after the key is copied: new db and new key', () async {
+      killedAfter(4);
+      await restoreEngine().recoverInterruptedRestore();
+      expectNewDb();
+    });
+
+    test('mid-rollback, old key written back but restored db still in place: new db and new key', () async {
+      killedAfter(3);
+      local.data[kDbKeyStorageKey] = oldDbKey;
+      await restoreEngine().recoverInterruptedRestore();
+      expectNewDb();
+    });
+
+    test('mid-rollback, restored db deleted: old db and old key', () async {
+      killedAfter(3);
+      dbFile.deleteSync();
+      await restoreEngine().recoverInterruptedRestore();
+      expectOldDbIntact();
+    });
+
+    test('nothing interrupted: changes nothing', () async {
+      await restoreEngine().recoverInterruptedRestore();
+      expectOldDbIntact();
+    });
+
+    test('a pre-restore copy without a staged key next to a live db is kept', () async {
+      aside().writeAsStringSync('maybe the only copy');
+      await restoreEngine().recoverInterruptedRestore();
+      expect(aside().readAsStringSync(), 'maybe the only copy');
+      expect(dbFile.readAsBytesSync(), oldDbBytes);
+      expect(local.data[kDbKeyStorageKey], oldDbKey);
+    });
+
+    test('a completed restore needs no recovery', () async {
+      await backupEngine().run(passwordRequired: false);
+      await restoreEngine().restore(await candidate(), await keys()).toList();
+      final key = local.data[kDbKeyStorageKey];
+      final bytes = dbFile.readAsBytesSync();
+
+      await restoreEngine().recoverInterruptedRestore();
+
+      expect(local.data[kDbKeyStorageKey], key);
+      expect(dbFile.readAsBytesSync(), bytes);
+      expectNoLeftovers();
+    });
   });
 }
