@@ -288,6 +288,60 @@ error class), `restore_started` / `restore_completed` / `restore_failed`
 (target, key source: keychain | password). No file names, table names or
 counts of medical items.
 
+## Lifecycle and edge cases (added 2026-12-06)
+
+- **Removing a device-only account / "Forgot password? Start over"**
+  (`remove_device_account.dart`, used by Profile and Unlock): if a backup
+  exists, first offer "Restore from backup" (opens the restore flow). If the
+  user removes anyway, automatic backup is **paused** before the data is
+  deleted, so the next run can't overwrite the cloud copy with an empty
+  phone. Turning backup back on while paused warns "Your backup from <date>
+  will be replaced — restore it instead?".
+- **Account deletion cancelled during the grace period:** the backup was
+  purged at request time; on cancel, a full backup runs immediately (the data
+  is still on the phone).
+- **Existing users:** the consent prompt shows once on next launch for anyone
+  already past onboarding when the flag turns on (not only right after
+  onboarding).
+- **Restore later:** Settings → Backup has "Restore from backup" (same flow,
+  with the replace-my-data confirm), not only the first-launch entry.
+- **Free space:** before restore, and before each backup's DB export, check
+  free space against the manifest sizes (restore: DB × 2 + all files; backup:
+  DB size). Short → "Free up X on this phone" (`lowSpace` status), nothing
+  written.
+- **First-backup progress:** the Storage sheet shows "Backing up N of M
+  files" while a run uploads; runs resume across app sessions because
+  uploaded objects are skipped.
+- **Flag switched off after users enabled backup:** new backups stop and the
+  backup UI hides, but the cloud backup is untouched and Restore (welcome
+  screen + a "Your backup in X is kept · Restore" row in the Storage sheet)
+  stays reachable. Turning the flag off never strands data.
+
+## Release checklist (added 2026-12-06)
+
+- Privacy policy (`website/src/app/[locale]/privacy`, en + ar): backup to the
+  user's own iCloud / Google Drive, E2E encrypted, Balsm can't read it,
+  how to delete it.
+- App Store privacy labels and Google Play Data safety form updated.
+- Google OAuth consent screen covers `drive.appdata` (verification if
+  required).
+- iCloud / CloudKit entitlement in all provisioning profiles; CloudKit
+  `BackupObject` schema deployed to Production.
+- Device test matrix passed (see plan): iPhone → iPhone (iCloud),
+  Android → Android with and without Google device restore, iPhone (Drive)
+  → Android with password, storage full, killed mid-backup, two phones on
+  one backup, Start over with a backup present, deletion cancelled.
+
+## Follow-ups (not in this build)
+
+- Reminder notification when backup is off or older than 7 days.
+- Periodic check that the backup still decrypts.
+- PostHog dashboard + alert on `backup_failed` rate.
+- Cleanup of orphaned uploads from runs that never completed (e.g. under
+  quota).
+- Show backup size before a restore starts downloading.
+- "Also back up to Drive" (dual target), "Export my records".
+
 ## Left to the builder
 
 - CloudKit record types and how the layout above maps onto them (assets vs
