@@ -1,8 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <testsuites>
-  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="1" time="117.481" timestamp="2026-12-07T00:01:56">
-    <testcase id="08b-restore-after-remove" name="08b-restore-after-remove" classname="08b-restore-after-remove" file="app/.maestro/cloud_backup/08b-restore-after-remove.yaml" time="117.466" timestamp="2026-12-07T00:01:56" status="ERROR">
-      <failure>Assertion is false: ".*TestMedAlpha.*" is visible</failure>
-    </testcase>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="104.859" timestamp="2026-12-07T01:53:18">
+    <testcase id="08b-restore-after-remove" name="08b-restore-after-remove" classname="08b-restore-after-remove" file="app/.maestro/cloud_backup/08b-restore-after-remove.yaml" time="104.846" timestamp="2026-12-07T01:53:18" status="SUCCESS"/>
   </testsuite>
 </testsuites>

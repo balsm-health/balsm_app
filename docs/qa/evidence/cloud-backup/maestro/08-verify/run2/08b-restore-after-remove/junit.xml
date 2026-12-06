@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="104.644" timestamp="2026-12-07T01:46:28">
+    <testcase id="08b-restore-after-remove" name="08b-restore-after-remove" classname="08b-restore-after-remove" file="app/.maestro/cloud_backup/08b-restore-after-remove.yaml" time="104.632" timestamp="2026-12-07T01:46:28" status="SUCCESS"/>
+  </testsuite>
+</testsuites>
