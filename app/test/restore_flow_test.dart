@@ -26,6 +26,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:url_launcher_platform_interface/link.dart' show LinkDelegate;
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'support/flag_overrides.dart';
 
@@ -547,10 +549,59 @@ void main() {
       expect(analytics.events.last.$2, {'target': 'drive', 'error_class': 'interrupted'});
     });
 
+    testWidgets('a manifest that does not decrypt with the right key: cannot be opened; Try again or support',
+        (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..preflightError = const BackupDecryptException('bad magic');
+
+      await openFlow(tester);
+
+      expect(find.text(r().damaged_title), findsOneWidget);
+      expect(find.text(r().damaged_body), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.tryAgain'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.support'), findsOneWidget);
+      expect(find.text(r().wrongpw_title), findsNothing);
+      expect(engine.restored, isEmpty);
+      expect(analytics.events.last.$2, {'target': 'drive', 'error_class': 'damaged'});
+    });
+
+    testWidgets('no snapshot in the backup opens: cannot be opened, and Try again restores', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..restoreError = StateError('no usable database snapshot in backup');
+
+      await openFlow(tester);
+      expect(find.text(r().damaged_title), findsOneWidget);
+
+      engine.restoreError = null;
+      await tester.tap(find.bySemanticsIdentifier('restore.tryAgain'));
+      await frames(tester);
+      expect(engine.restored, ['b1', 'b1']);
+    });
+
+    testWidgets('a newer backup offers Update Balsm, which opens the store page', (tester) async {
+      final launcher = _Launcher();
+      final previous = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = previous);
+      engine
+        ..candidates = [_candidate('b1')]
+        ..preflightError = const RestoreNewerVersionException();
+
+      await openFlow(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.update'));
+      await frames(tester);
+
+      expect(launcher.launched, [kAppDownloadUrl]);
+      expect(find.bySemanticsIdentifier('restore.later'), findsOneWidget);
+      expect(engine.restored, isEmpty);
+    });
+
     testWidgets('the database is reopened after a restore, and after a failed one', (tester) async {
       engine
         ..candidates = [_candidate('b1')]
-        ..restoreError = StateError('boom');
+        ..restoreError = const FileSystemException('disk');
 
       final container = await openFlow(tester);
       container.read(appDatabaseProvider);
@@ -1446,3 +1497,20 @@ class _Db extends GeneratedDatabase {
 
 /// Never opened: the flow only invalidates the database.
 class _NoDb extends Fake implements AppDatabase {}
+
+/// Records what the flow asks the platform to open.
+class _Launcher extends UrlLauncherPlatform {
+  final launched = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    return true;
+  }
+}

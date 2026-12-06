@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:account/account.dart'
-    show BackupCloudIcon, BackupNote, accountMessagesOf, accountStrings, showBackupPasswordSheet;
+    show BackupActions, BackupCloudIcon, BackupNote, accountMessagesOf, accountStrings, showBackupPasswordSheet;
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -87,6 +87,29 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   }
 }
 
+/// "Back up to `<cloud>`" on a cloud's screen in Storage & sync (`BkFlow`
+/// `onTurnOn(c)`): the same ask, then Where with [target] already picked.
+/// Leaving it changes nothing (it is not the one-time prompt, so "Not now" is
+/// not recorded). The chosen cloud then goes through the account module's
+/// [BackupActions.turnOn], as the status card's "Turn on backup" does: a
+/// paused backup is offered for restore before it is replaced, Google Drive
+/// asks for its permission, and the password follows (required on Android
+/// and for iPhone + Google Drive).
+Future<void> startBackupConsent(BuildContext context, WidgetRef ref, BackupTarget target) async {
+  final s = AppScope.of(context);
+  if (!s.backup.featureOn || s.backup.enabled) return;
+  final picked = await Navigator.of(context).push<BackupTarget>(
+    MaterialPageRoute<BackupTarget>(
+      settings: const RouteSettings(name: 'backup/consent'),
+      builder: (_) => Directionality(textDirection: s.dir, child: _ConsentFlow(s: s, initial: target)),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  await accountStrings.loadFor(Locale(s.lang.value));
+  if (!context.mounted) return;
+  await BackupActions(context, ref, accountMessagesOf(s.lang.value)).turnOn(picked);
+}
+
 /// Offers the backup prompt on the first frame after [child] mounts (the
 /// signed-in app).
 class BackupConsentOnLaunch extends ConsumerStatefulWidget {
@@ -120,8 +143,11 @@ List<StorageTarget> _clouds() => [
 
 /// Intro, then Where. Pops the chosen cloud, or null for "Not now".
 class _ConsentFlow extends StatefulWidget {
-  const _ConsentFlow({required this.s});
+  const _ConsentFlow({required this.s, this.initial});
   final PatientAppState s;
+
+  /// The cloud Where starts on; else the platform's default.
+  final BackupTarget? initial;
 
   @override
   State<_ConsentFlow> createState() => _ConsentFlowState();
@@ -130,7 +156,7 @@ class _ConsentFlow extends StatefulWidget {
 class _ConsentFlowState extends State<_ConsentFlow> {
   // Not setState: view state lives in listenables (CODING_STANDARDS §7).
   final _where = ValueNotifier<bool>(false);
-  final _pick = ValueNotifier<BackupTarget>(PatientAppPrefs.defaultBackupTarget());
+  late final _pick = ValueNotifier<BackupTarget>(widget.initial ?? PatientAppPrefs.defaultBackupTarget());
 
   @override
   void dispose() {

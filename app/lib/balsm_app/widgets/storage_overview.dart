@@ -60,12 +60,13 @@ final FutureProvider<BackupFootprint> backupFootprintProvider = FutureProvider.a
 });
 
 /// The storage part of Profile › Storage & sync, filled into the account
-/// module's slot (`backupStorageSectionProvider`): the space overview, then
-/// what syncs where (`backup.jsx` BkSettings: BkStorageOverview +
-/// `storage.jsx` StorageSyncBody embedded).
+/// module's slot (`backupStorageSectionProvider`): space on this phone, then
+/// what syncs where (`backup.jsx` BkSettings: BkStorageOverview part="phone"
+/// + `storage.jsx` StorageSyncBody embedded hideAccounts).
 ///
-/// The design's "Sync: cloud accounts" list is not repeated here: the
-/// screen's own "Where it's saved" already shows the one cloud and moves it.
+/// The cloud's own part ("In `<cloud>`") is on that cloud's screen
+/// ([StorageCloudSpace]), and the clouds themselves are the screen's "Your
+/// clouds" rows, so neither is repeated here.
 class StorageSyncSection extends StatelessWidget {
   const StorageSyncSection({super.key});
 
@@ -75,11 +76,32 @@ class StorageSyncSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        StorageOverview(s: s),
+        StorageOverview(s: s, part: StoragePart.phone),
         StorageSyncList(s: s),
       ],
     );
   }
+}
+
+/// "In `<cloud>`" on the backup cloud's own screen (`BkStorageOverview
+/// part="cloud"`), filled into the account module's `BackupCloudSlots.space`.
+class StorageCloudSpace extends StatelessWidget {
+  const StorageCloudSpace({super.key});
+
+  @override
+  Widget build(BuildContext context) => StorageOverview(s: AppScope.of(context), part: StoragePart.cloud);
+}
+
+/// Which part of [StorageOverview] to draw.
+enum StoragePart {
+  /// This phone and, with backup on, the cloud (the storage sheet).
+  all,
+
+  /// Space on this phone only (Storage & sync).
+  phone,
+
+  /// The backup in the cloud only (that cloud's screen).
+  cloud,
 }
 
 /// How much Balsm takes on this phone and, with backup on, in the cloud
@@ -89,21 +111,25 @@ class StorageSyncSection extends StatelessWidget {
 /// category ([storageUsageProvider]); the backup's own size; Google Drive's
 /// real quota, as Google reports it. iCloud shares no quota, so it gets a note
 /// and no number. A part that cannot be read is left out. [inSheet] swaps the
-/// settings section headers for the sheet's eyebrows.
+/// settings section headers for the sheet's eyebrows; [part] picks the phone,
+/// the cloud or both.
 class StorageOverview extends ConsumerWidget {
-  const StorageOverview({required this.s, super.key, this.inSheet = false});
+  const StorageOverview({required this.s, super.key, this.inSheet = false, this.part = StoragePart.all});
 
   final PatientAppState s;
   final bool inSheet;
+  final StoragePart part;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final st = s.strings.storage;
     final ar = s.rtl;
-    final usage = ref.watch(storageUsageProvider).asData?.value;
+    final phone = part != StoragePart.cloud;
     final backup = s.backup;
-    final footprint = backup.active ? ref.watch(backupFootprintProvider).asData?.value : null;
-    final lastAt = backup.active ? ref.watch(syncStatusProvider.select((v) => v.lastSyncedAt)) : null;
+    final cloudPart = part != StoragePart.phone && backup.active;
+    final usage = phone ? ref.watch(storageUsageProvider).asData?.value : null;
+    final footprint = cloudPart ? ref.watch(backupFootprintProvider).asData?.value : null;
+    final lastAt = cloudPart ? ref.watch(syncStatusProvider.select((v) => v.lastSyncedAt)) : null;
     final rows = (usage?.bytes.entries.where((e) => e.value > 0).toList() ?? [])
       ..sort((a, b) => b.value.compareTo(a.value));
     final cloud = backupCloudName(s, backup.target);
@@ -121,7 +147,7 @@ class StorageOverview extends ConsumerWidget {
             rows: rows.map((e) => _UsageRow(e.key, e.value)).toList(),
           ),
         ],
-        if (backup.active) ...[
+        if (cloudPart) ...[
           _Head(
             s: s,
             inSheet: inSheet,

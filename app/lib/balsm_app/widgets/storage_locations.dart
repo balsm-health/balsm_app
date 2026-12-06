@@ -1,3 +1,4 @@
+import 'package:account/account.dart' show BackupSyncedCategory;
 import 'package:core/core.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,18 @@ List<StorageTarget> syncTargetsFor(DataCategory category, PatientAppState s) => 
       if (s.backup.active) storageTargetFor(s.backup.target),
       if (category == DataCategory.care && careSyncsToCloud(s)) StorageTarget.balsmCloud,
     ];
+
+/// The kinds of data that sync to the backup cloud [target] now, for that
+/// cloud's "Syncing here" and its row in "Your clouds" (the account module's
+/// `BackupCloudSlots.syncing`). Every kind while it holds the backup (the
+/// whole journal goes together), none otherwise.
+List<BackupSyncedCategory> syncedTo(BackupTarget target, PatientAppState s) {
+  final cloud = storageTargetFor(target);
+  return DataCategory.values
+      .where((c) => syncTargetsFor(c, s).contains(cloud))
+      .map((c) => (id: c.id, icon: categoryIcon(c), label: c.label(s.strings.storage)))
+      .toList();
+}
 
 /// Whether the care team is being mirrored to Balsm Cloud: the sync flags are
 /// on, the account has a server side at all, and the patient has not switched

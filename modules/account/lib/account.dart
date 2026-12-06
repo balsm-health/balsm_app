@@ -17,9 +17,11 @@ export 'src/i18n/strings.dart' show Messages, accountMessagesOf, accountStrings;
 export 'src/infrastructure/api/balsm_account_adapter.dart' show BalsmAccountAdapter, buildAccountAdapter;
 // Presentation
 export 'src/presentation/backup_actions.dart';
+export 'src/presentation/backup_cloud.dart';
 export 'src/presentation/backup_format.dart';
 export 'src/presentation/backup_storage_slot.dart';
 export 'src/presentation/routes.dart';
+export 'src/presentation/screens/backup_cloud_screen.dart';
 export 'src/presentation/screens/backup_settings_screen.dart';
 export 'src/presentation/screens/country_settings_screen.dart';
 export 'src/presentation/screens/handle_claim_screen.dart';

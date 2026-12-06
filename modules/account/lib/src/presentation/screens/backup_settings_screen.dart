@@ -6,16 +6,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../backup_actions.dart';
+import '../backup_cloud.dart';
 import '../backup_format.dart';
 import '../backup_storage_slot.dart';
 import '../i18n/i18n.dart';
 import '../widgets/backup_status_card.dart';
+import '../widgets/backup_status_section.dart';
 import '../widgets/backup_ui.dart';
+import 'backup_cloud_screen.dart';
 
-/// "Storage & sync" (`backup.jsx` BkSettings): the cloud backup's status and
-/// Back up now, where it is saved (and moving it, on iPhone), when it runs,
-/// its password, the app's storage section ([backupStorageSectionProvider]),
-/// restoring, and stopping or deleting it.
+/// "Storage & sync" (`backup.jsx` BkSettings, frame 2.1 "Clouds are rows you
+/// open"): the cloud backup's status and Back up now, "Your clouds" (one row
+/// per cloud, each opening its own [BackupCloudScreen]), the app's storage
+/// section ([backupStorageSectionProvider]: space on this phone and what
+/// syncs where) and restoring.
+///
+/// Where the backup is saved, moving it, when it runs, its password, its
+/// space in the cloud and stopping or deleting it are on the cloud's own
+/// screen.
 ///
 /// "Restore from a backup" (or "Finish restore", for a restore cut short)
 /// opens the app's restore flow, which asks before replacing this phone's
@@ -36,28 +44,6 @@ final FutureProvider<bool> _incompleteRestore = FutureProvider.autoDispose<bool>
   } on Object {
     return false;
   }
-});
-
-/// The backup's size in the cloud, and Google Drive's space when Drive is
-/// full; both only refine the status card's copy. Refreshed when the target
-/// or the last run changes. Never fails: unknown is null.
-final FutureProvider<({int? bytes, CloudQuota? quota})> _backupSpace =
-    FutureProvider.autoDispose<({int? bytes, CloudQuota? quota})>((ref) async {
-  final (active, target) = ref.watch(backupPrefsProvider.select((p) => (p.active, p.target)));
-  final (state, _) = ref.watch(syncStatusProvider.select((s) => (s.state, s.lastSyncedAt)));
-  if (!active) return (bytes: null, quota: null);
-  final service = ref.watch(backupServiceProvider);
-  Future<T?> quiet<T>(Future<T?> Function() read) async {
-    try {
-      return await read();
-    } on Object {
-      return null;
-    }
-  }
-
-  final bytes = await quiet(service.lastBackupBytes);
-  final quota = state == SyncState.quotaFull && target == BackupTarget.drive ? await quiet(service.quota) : null;
-  return (bytes: bytes, quota: quota);
 });
 
 class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
@@ -90,15 +76,20 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                   if (!prefs.featureOn)
                     _Unavailable(m: m, prefs: prefs)
                   else ...[
-                    _CloudBackupSection(m: m, prefs: prefs, canShowSpace: storage != null, onShowSpace: _showStorage),
-                    if (prefs.enabled) _BackupOptions(m: m, prefs: prefs),
+                    BackupStatusSection(
+                      m: m,
+                      prefs: prefs,
+                      title: m.secCloudBackup,
+                      hub: true,
+                      onShowSpace: storage == null ? null : _showStorage,
+                    ),
+                    _CloudList(m: m, prefs: prefs),
                     if (storage != null) KeyedSubtree(key: _storageKey, child: Builder(builder: storage)),
                   ],
                   // Off with a kept backup, its own "Restore" row already
                   // offers this.
                   if (finish || (prefs.featureOn && !(!prefs.enabled && prefs.hasKeptBackup)))
                     _RestoreSection(m: m, finish: finish),
-                  if (prefs.featureOn && prefs.enabled) _StopSection(m: m, prefs: prefs),
                 ],
               ),
             ),
@@ -156,221 +147,6 @@ class _Unavailable extends StatelessWidget {
       );
 }
 
-/// "Cloud backup": the status card, Back up now, and what protects the copy.
-class _CloudBackupSection extends ConsumerWidget {
-  const _CloudBackupSection({
-    required this.m,
-    required this.prefs,
-    required this.canShowSpace,
-    required this.onShowSpace,
-  });
-
-  final Messages m;
-  final BackupPrefs prefs;
-  final bool canShowSpace;
-  final VoidCallback onShowSpace;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final on = prefs.enabled;
-    final iosIcloud = defaultTargetPlatform == TargetPlatform.iOS && prefs.target == BackupTarget.icloud;
-    final status = ref.watch(syncStatusProvider);
-    final progress = ref.watch(backupProgressProvider);
-    final space = ref.watch(_backupSpace).value;
-    final actions = BackupActions(context, ref, m);
-    final view = backupStatusView(
-      m,
-      enabled: on,
-      status: status,
-      target: prefs.target,
-      progress: progress,
-      backupBytes: space?.bytes,
-      quota: space?.quota,
-      canShowSpace: canShowSpace,
-    );
-    final running = view.kind == 'running';
-    final showBanner = on && iosIcloud && !prefs.passwordSet && !prefs.passwordBannerDismissed;
-
-    void act(BackupStatusAction a) => unawaited(
-          switch (a) {
-            BackupStatusAction.turnOn => actions.turnOn(prefs.target),
-            BackupStatusAction.backUpNow => actions.backUpNow(),
-            BackupStatusAction.connectDrive => actions.connectDrive(),
-            BackupStatusAction.addPassword => actions.setPassword(remove: false),
-            BackupStatusAction.backUpSeparately => actions.backUpSeparately(),
-            BackupStatusAction.seeSpace => Future.sync(onShowSpace),
-            BackupStatusAction.restore => Future.sync(() => openBackupRestore(context)),
-          },
-        );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        BackupSectionHeader(icon: Icons.cloud_upload_outlined, title: m.secCloudBackup),
-        // "Not now" on the one-time prompt: a quiet reminder while backup is off.
-        if (!on && prefs.consentDeclined) ...[BackupNote(body: m.consentDeclinedNote), const SizedBox(height: 10)],
-        if (showBanner) ...[
-          _PasswordBanner(
-            m: m,
-            onAdd: () => actions.setPassword(remove: false),
-            onDismiss: prefs.dismissPasswordBanner,
-          ),
-          const SizedBox(height: 10),
-        ],
-        BackupStatusCard(view: view, onAction: act),
-        if (view.kind == 'ok' || running) ...[
-          const SizedBox(height: 10),
-          Semantics(
-            identifier: 'backup.backUpNow',
-            container: true,
-            child: PButton(
-              running ? m.backingUp : m.backupNow,
-              block: true,
-              variant: BtnVariant.secondary,
-              icon: Icons.sync,
-              loading: running,
-              onTap: actions.backUpNow,
-            ),
-          ),
-        ],
-        if (on) ...[
-          const SizedBox(height: 10),
-          BackupNote(
-            icon: Icons.lock_outline,
-            tone: BackupTone.ok,
-            title: m.privacyTitle,
-            body: iosIcloud && !prefs.passwordSet ? m.privacyKeychain : m.privacyPassword,
-          ),
-        ],
-        if (!on && prefs.hasKeptBackup) ...[
-          const SizedBox(height: 10),
-          BackupRowCard(
-            rows: [
-              BackupRowData(
-                id: 'backup.keptRestore',
-                icon: Icons.cloud_download_outlined,
-                label: m.backupKept(backupTargetName(m, prefs.target)),
-                trailing: Text(m.backupRestore),
-                onTap: () => openBackupRestore(context),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// While backup is on: where it's saved, when it runs, and its password.
-class _BackupOptions extends ConsumerWidget {
-  const _BackupOptions({required this.m, required this.prefs});
-
-  final Messages m;
-  final BackupPrefs prefs;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final android = defaultTargetPlatform == TargetPlatform.android;
-    final ios = defaultTargetPlatform == TargetPlatform.iOS;
-    final target = prefs.target;
-    final where = backupTargetName(m, target);
-    final required = ref.watch(backupServiceProvider).passwordRequiredFor(target);
-    final actions = BackupActions(context, ref, m);
-    // One place at a time: iPhone can move between iCloud and Drive; Android
-    // only has Drive.
-    final other = ios ? (target == BackupTarget.icloud ? BackupTarget.drive : BackupTarget.icloud) : null;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        BackupSectionHeader(icon: Icons.cloud_outlined, title: m.secWhere),
-        BackupRowCard(
-          header: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
-            child: Row(
-              children: [
-                BackupCloudIcon(target: target, size: 38),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    where,
-                    style: const TextStyle(
-                      fontSize: FontSizes.body,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          rows: [
-            if (other != null)
-              BackupRowData(
-                id: 'backup.move',
-                icon: Icons.swap_horiz,
-                label: m.moveTo(backupTargetName(m, other)),
-                sublabel: m.oneAtATime,
-                onTap: () => unawaited(actions.switchTarget(other)),
-              ),
-          ],
-        ),
-        BackupSectionHeader(icon: Icons.event_repeat_outlined, title: m.secWhen),
-        BackupRowCard(
-          rows: [
-            BackupRowData(
-              id: 'backup.cellular',
-              icon: Icons.network_cell,
-              label: m.cellularTitle,
-              sublabel: m.cellularSub(kWifiToken),
-              trailing: Switch(value: prefs.cellular, onChanged: prefs.setCellular),
-            ),
-          ],
-        ),
-        BackupSectionHeader(icon: Icons.key_outlined, title: m.secPassword),
-        BackupRowCard(
-          rows: [
-            if (prefs.passwordSet) ...[
-              BackupRowData(
-                id: 'backup.changePassword',
-                icon: Icons.key_outlined,
-                label: m.passwordChange,
-                sublabel: m.passwordChangeSub,
-                onTap: () => unawaited(actions.setPassword(remove: false)),
-              ),
-              // Only where the key also lives in the synced keychain: on
-              // Android and with Drive the password is what protects the backup.
-              if (!required)
-                BackupRowData(
-                  id: 'backup.removePassword',
-                  icon: Icons.lock_open_outlined,
-                  label: m.passwordRemove,
-                  sublabel: m.passwordRemoveSub,
-                  onTap: () => unawaited(actions.setPassword(remove: true)),
-                ),
-            ] else
-              BackupRowData(
-                id: 'backup.addPassword',
-                icon: Icons.lock_outline,
-                label: m.passwordAdd,
-                sublabel: required ? m.passwordAddRequiredSub(where) : m.passwordAddSub,
-                onTap: () => unawaited(actions.setPassword(remove: false)),
-              ),
-          ],
-        ),
-        if (required)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 0),
-            child: Text(
-              android ? m.pwRequiredAndroid : m.pwRequiredDrive,
-              style: const TextStyle(fontSize: FontSizes.meta, height: 1.5, color: AppColors.textTertiary),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 /// "Restore": "Finish restore" for a restore cut short, else "Restore from a
 /// backup". The flow itself asks before replacing data.
 class _RestoreSection extends StatelessWidget {
@@ -399,84 +175,182 @@ class _RestoreSection extends StatelessWidget {
       );
 }
 
-/// "Stop or delete", while backup is on.
-class _StopSection extends ConsumerWidget {
-  const _StopSection({required this.m, required this.prefs});
+/// "Your clouds" (`BkCloudList`) and its hint: one row per cloud this phone
+/// can use, with a "Backup" badge on the one that holds the backup, what is
+/// there (the backup, how many kinds of data sync to it) or whether it is
+/// connected, and a chevron into its own screen.
+class _CloudList extends ConsumerWidget {
+  const _CloudList({required this.m, required this.prefs});
 
   final Messages m;
   final BackupPrefs prefs;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final actions = BackupActions(context, ref, m);
+    final status = ref.watch(syncStatusProvider);
+    final progress = ref.watch(backupProgressProvider);
+    final space = ref.watch(backupSpaceProvider).value;
+    final syncing = ref.watch(backupCloudSlotsProvider).syncing;
+    final view = backupStatusView(
+      m,
+      enabled: prefs.enabled,
+      status: status,
+      target: prefs.target,
+      progress: progress,
+      backupBytes: space?.bytes,
+      quota: space?.quota,
+    );
+    final clouds = BackupCloud.forThisPhone();
+
+    ({String text, bool alert}) line(BackupCloud c) {
+      final target = c.target;
+      final holds = target != null && prefs.enabled && prefs.target == target;
+      final synced = target == null ? 0 : (syncing?.call(context, target).length ?? 0);
+      final at = status.lastSyncedAt;
+      final parts = [
+        if (holds && view.kind == 'ok')
+          [
+            m.cloudRowBackup,
+            formatBackupBytes(space?.bytes, m: m),
+            if (at != null) formatBackupDate(m, at),
+          ].where((p) => p.isNotEmpty).join(' · ')
+        else if (holds)
+          view.title,
+        if (synced == 1) m.cloudSyncsOne else if (synced > 1) m.cloudSyncsMany(formatBackupCount(m, synced)),
+      ];
+      final fallback = switch (c) {
+        _ when holds => m.cloudConnected,
+        BackupCloud.balsmCloud => m.cloudBalsmSoon,
+        _ => m.cloudNotConnected,
+      };
+      return (
+        text: parts.isEmpty ? fallback : parts.join(' · '),
+        alert: holds && view.kind != 'ok' && view.kind != 'running',
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackupSectionHeader(icon: Icons.warning_amber_rounded, title: m.secStop),
-        BackupRowCard(
-          rows: [
-            BackupRowData(
-              id: 'backup.stop',
-              icon: Icons.pause_circle_outline,
-              label: m.stopConfirm,
-              sublabel: m.stopRowSub,
-              onTap: () => unawaited(actions.turnOff()),
-            ),
-            BackupRowData(
-              id: 'backup.delete',
-              icon: Icons.delete_outline,
-              label: m.deleteBackup,
-              sublabel: m.deleteRowSub(backupTargetName(m, prefs.target)),
-              danger: true,
-              onTap: () => unawaited(actions.deleteBackup()),
-            ),
-          ],
+        BackupSectionHeader(icon: Icons.cloud_outlined, title: m.secClouds),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: clouds.indexed.map((e) {
+              final c = e.$2;
+              final l = line(c);
+              final holds = c.target != null && prefs.enabled && prefs.target == c.target;
+              return _CloudRow(
+                m: m,
+                cloud: c,
+                holds: holds,
+                subtitle: l.text,
+                alert: l.alert,
+                first: e.$1 == 0,
+                onTap: () => unawaited(openBackupCloud(context, c)),
+              );
+            }).toList(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 0),
+          child: Text(
+            m.cloudsHint,
+            style: const TextStyle(fontSize: FontSizes.meta, height: 1.5, color: AppColors.textTertiary),
+          ),
         ),
       ],
     );
   }
 }
 
-/// "Add a password so you can restore even if…": iPhone + iCloud keep the key
-/// in the iCloud Keychain, which the user can lose access to.
-class _PasswordBanner extends StatelessWidget {
-  const _PasswordBanner({required this.m, required this.onAdd, required this.onDismiss});
+/// One cloud in "Your clouds": its mark, name, the "Backup" badge, the line
+/// under it and a chevron.
+class _CloudRow extends StatelessWidget {
+  const _CloudRow({
+    required this.m,
+    required this.cloud,
+    required this.holds,
+    required this.subtitle,
+    required this.alert,
+    required this.first,
+    required this.onTap,
+  });
 
   final Messages m;
-  final VoidCallback onAdd;
-  final VoidCallback onDismiss;
+  final BackupCloud cloud;
+  final bool holds;
+  final String subtitle;
+  final bool alert;
+  final bool first;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 8),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              m.bannerPassword,
-              style: const TextStyle(fontSize: FontSizes.bodySm, height: 1.5, color: AppColors.textPrimary),
+  Widget build(BuildContext context) {
+    final name = backupCloudName(m, cloud);
+    return Semantics(
+      identifier: 'backup.cloud.${cloud.id}',
+      container: true,
+      button: true,
+      label: [name, if (holds) m.cloudBadge, subtitle].join(', '),
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
+            decoration: BoxDecoration(
+              border: first ? null : const Border(top: BorderSide(color: AppColors.ink100)),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Row(
               children: [
-                Semantics(
-                  identifier: 'backup.bannerDismiss',
-                  container: true,
-                  child: TextButton(onPressed: onDismiss, child: Text(m.bannerDismiss)),
+                BackupCloudMark(cloud: cloud, size: 38),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: FontSizes.body,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          if (holds) BackupBadge(text: m.cloudBadge),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: FontSizes.meta,
+                          height: 1.45,
+                          color: alert ? AppColors.danger : AppColors.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Semantics(
-                  identifier: 'backup.bannerAdd',
-                  container: true,
-                  child: TextButton(onPressed: onAdd, child: Text(m.bannerAdd)),
-                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right, size: 18, color: AppColors.textTertiary),
               ],
             ),
-          ],
+          ),
         ),
-      );
+      ),
+    );
+  }
 }

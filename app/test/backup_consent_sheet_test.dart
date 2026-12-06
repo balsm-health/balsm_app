@@ -292,4 +292,80 @@ void main() {
     expect(find.text(r(s).where_title), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  group('Back up to a cloud from its screen in Storage & sync', () {
+    /// Storage & sync's "Back up to Google Drive" while backup is off, on an
+    /// iPhone (whose default pick would be iCloud).
+    Future<PatientAppState> fromSettings(WidgetTester tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      tester.view.physicalSize = const Size(400, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      });
+      when(() => service.isPaused()).thenAnswer((_) async => false);
+      final state = PatientAppState()..attachFlags(flagsWith({AppFlags.cloudBackup: true}));
+      await state.backup.load(prefs);
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          overrides: [
+            backupServiceProvider.overrideWithValue(service),
+            analyticsLoggerProvider.overrideWithValue(analytics),
+            backupPrefsProvider.overrideWith((_) => state.backup),
+          ],
+          child: AppScope(
+            state: state,
+            child: MaterialApp(
+              home: Consumer(
+                builder: (context, ref, _) => Scaffold(
+                  body: TextButton(
+                    onPressed: () => startBackupConsent(context, ref, BackupTarget.drive),
+                    child: const Text('back up to drive'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('back up to drive'));
+      await frames(tester);
+      return state;
+    }
+
+    testWidgets('the ask, then Where with that cloud picked; Drive then needs its password', (tester) async {
+      final s = await fromSettings(tester);
+      expect(find.text(r(s).consent_title), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('backup.consentTurnOn'));
+      await frames(tester);
+      expect(
+        tester.getSemantics(find.bySemanticsIdentifier('backup.where.gdrive')),
+        isSemantics(isChecked: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsIdentifier('backup.where.icloud')),
+        isSemantics(isChecked: false),
+      );
+
+      await tester.tap(find.bySemanticsIdentifier('backup.whereContinue'));
+      await frames(tester);
+
+      verify(() => service.connect(BackupTarget.drive)).called(1);
+      final m = accountMessagesOf('en');
+      expect(find.text(m.passwordSheetTitle), findsOneWidget);
+      expect(find.text(m.passwordSkip), findsNothing, reason: 'iPhone + Google Drive needs a password');
+      expect(s.backup.enabled, isFalse, reason: 'nothing is on before the password');
+    });
+
+    testWidgets('Not now leaves everything as it was and is not a refusal', (tester) async {
+      final s = await fromSettings(tester);
+      await tester.tap(find.bySemanticsIdentifier('backup.consentLater'));
+      await frames(tester);
+      expect(s.backup.enabled, isFalse);
+      expect(s.backup.consentDeclined, isFalse);
+      verifyNever(() => service.connect(any()));
+    });
+  });
 }

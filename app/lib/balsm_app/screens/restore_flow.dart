@@ -10,7 +10,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../update/update_gate_state.dart' show updateGateProvider;
 import '../app_state.dart';
 import '../auth/device_account_remover.dart' show kDeviceAccountFlowKeys, kDeviceAccountSessionTokens;
 import '../auth/go_online_controller.dart' show GoOnlineController;
@@ -288,6 +290,13 @@ class _Unrecoverable extends _RestoreView {
 
 class _Newer extends _RestoreView {
   const _Newer();
+}
+
+/// The backup's key was right but what it opens is not a usable backup: the
+/// manifest or every database snapshot failed to decrypt or parse, or is
+/// missing. Nothing on this phone was changed.
+class _Damaged extends _RestoreView {
+  const _Damaged();
 }
 
 class _Space extends _RestoreView {
@@ -687,12 +696,41 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       RestoreInsufficientSpaceException(:final neededBytes) => (_Space(neededBytes), 'insufficient_space'),
       BackupBusyException() => (const _Busy(), 'busy'),
       RestoreInterruptedException() => (const _Blocked(), 'interrupted'),
+      // Past the key (a wrong password never gets here: [_resolve] reports
+      // it), these are the backup's own content failing: a manifest that does
+      // not decrypt or parse, or a missing manifest or snapshot, or no
+      // snapshot that opens (the engine's StateErrors; [RestoreInterruptedException],
+      // also a StateError, is matched above).
+      BackupDecryptException() || StateError() => (const _Damaged(), 'damaged'),
       BackupUnavailableException() => (const _Failed(), 'unavailable'),
       SocketException() || TimeoutException() => (const _Failed(), 'network'),
       _ => (const _Failed(), 'other'),
     };
     _log('restore_failed', {'target': _target.name, 'error_class': errorClass});
     _show(view);
+  }
+
+  /// "Update Balsm": this platform's store page from the update check, else
+  /// the download page (the update sheet's own fallback).
+  Future<void> openUpdate() async {
+    try {
+      await launchUrl(Uri.parse(container.read(updateGateProvider).info.url), mode: LaunchMode.externalApplication);
+    } on Object {
+      // Nothing to open it with; the screen stays.
+    }
+  }
+
+  /// "Contact support": an email to Balsm support, with nothing about the
+  /// backup in it.
+  Future<void> contactSupport() async {
+    try {
+      await launchUrl(
+        Uri(scheme: 'mailto', path: StatusScreen.supportEmail, query: 'subject=Balsm support'),
+        mode: LaunchMode.externalApplication,
+      );
+    } on Object {
+      // No mail app; the screen stays.
+    }
   }
 
   void _log(String name, Map<String, Object?> props) {
@@ -993,7 +1031,27 @@ class _ViewPage extends StatelessWidget {
           tone: BackupHeroTone.violet,
           title: r.newer_title,
           body: r.newer_body,
-          actions: [button('restore.later', r.later, onFresh, variant: BtnVariant.secondary)],
+          actions: [
+            button('restore.update', r.update_app, () => unawaited(c.openUpdate())),
+            button('restore.later', r.later, onFresh, variant: BtnVariant.ghost),
+          ],
+        ),
+      _Damaged() => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.fileX,
+          tone: BackupHeroTone.danger,
+          title: r.damaged_title,
+          body: r.damaged_body,
+          actions: [
+            tryAgain,
+            button(
+              'restore.support',
+              r.contact_support,
+              () => unawaited(c.contactSupport()),
+              variant: BtnVariant.ghost,
+            ),
+          ],
         ),
       _Space(:final neededBytes) => _ErrorPage(
           s: s,

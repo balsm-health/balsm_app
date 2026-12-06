@@ -1,11 +1,11 @@
+import 'package:core/core.dart' show BackupTarget;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Extension point of the "Storage & sync" screen (`BackupSettingsScreen`):
-/// the storage section the design puts between "Backup password" and
-/// "Restore" (`backup.jsx` BkStorageOverview: space on this phone and in the
-/// cloud by category, Drive's quota; `storage.jsx` StorageSyncBody: what
-/// syncs where). Those widgets live in the app, which this module cannot
+/// the storage section the design puts between "Your clouds" and "Restore"
+/// (`backup.jsx` BkStorageOverview part="phone": space on this phone by
+/// category; `storage.jsx` StorageSyncBody hideAccounts: what syncs where). Those widgets live in the app, which this module cannot
 /// import, so the app supplies them here.
 ///
 /// Null (the default) draws nothing. The app overrides it in its root
@@ -20,3 +20,33 @@ import 'package:material_ui/material_ui.dart';
 /// The status card's "See what's using space" (phone almost full) scrolls to
 /// it, and is only offered when a builder is set.
 final backupStorageSectionProvider = Provider<WidgetBuilder?>((ref) => null);
+
+/// One kind of data that syncs to a cloud, for a cloud's "Syncing here" list:
+/// `id` is the category's stable key (`backup.syncing.<id>`), `label` is in
+/// the app's language.
+typedef BackupSyncedCategory = ({String id, IconData icon, String label});
+
+/// The parts of a cloud's own screen (`backup.jsx` BkSettings `view=<cloud>`)
+/// that only the app can draw, and the app's way to start a backup. Each is
+/// optional: what is missing is left out.
+class BackupCloudSlots {
+  const BackupCloudSlots({this.space, this.syncing, this.startBackup});
+
+  /// "In `<cloud>`" for the cloud that holds the backup (`BkStorageOverview
+  /// part="cloud"`): the backup's size and, for Google Drive, its real quota.
+  /// It brings its own section header.
+  final Widget Function(BuildContext context, BackupTarget target)? space;
+
+  /// The kinds of data that really sync to `target` now (`BkCloudSync`); also
+  /// counted on the cloud's row in "Your clouds".
+  final List<BackupSyncedCategory> Function(BuildContext context, BackupTarget target)? syncing;
+
+  /// "Back up to `<cloud>`" while backup is off: the app's one-time ask with
+  /// `target` already picked (`BkFlow` pick0). Without it the module's own
+  /// `BackupActions.turnOn` runs.
+  final Future<void> Function(BuildContext context, WidgetRef ref, BackupTarget target)? startBackup;
+}
+
+/// The app fills this in its root `ProviderScope`; the default draws none of
+/// the app's parts.
+final backupCloudSlotsProvider = Provider<BackupCloudSlots>((ref) => const BackupCloudSlots());

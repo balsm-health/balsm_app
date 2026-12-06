@@ -37,12 +37,14 @@ import '../../balsm_app/prefs.dart';
 import '../../balsm_app/pregnancy/api_pregnancy_guidance.dart';
 import '../../balsm_app/pregnancy/profile_pregnancy_babies.dart';
 import '../../balsm_app/routes.dart';
+import '../../balsm_app/screens/backup_consent_sheet.dart' show startBackupConsent;
 import '../../balsm_app/screens/care_team_screen.dart';
 import '../../balsm_app/shell.dart';
 import '../../balsm_app/storage_target.dart';
 import '../../balsm_app/vault/bind_file_store.dart';
 import '../../balsm_app/widgets/lost_data_screen.dart';
-import '../../balsm_app/widgets/storage_overview.dart' show StorageSyncSection;
+import '../../balsm_app/widgets/storage_locations.dart' show syncedTo;
+import '../../balsm_app/widgets/storage_overview.dart' show StorageCloudSpace, StorageSyncSection;
 import 'install_source.dart';
 
 /// In-session holder for the signed-in user id. `currentUserIdProvider` reads
@@ -296,6 +298,15 @@ Future<void> bootstrap({
       // Profile › Storage & sync (the account module's screen) shows the
       // app's storage overview and what syncs where in its storage slot.
       backupStorageSectionProvider.overrideWithValue((_) => const StorageSyncSection()),
+      // Each cloud's own screen there: its space ("In <cloud>"), what syncs
+      // to it, and "Back up to <cloud>" through the one-time ask.
+      backupCloudSlotsProvider.overrideWithValue(
+        BackupCloudSlots(
+          space: (_, __) => const StorageCloudSpace(),
+          syncing: (context, target) => syncedTo(target, AppScope.of(context)),
+          startBackup: startBackupConsent,
+        ),
+      ),
       // Fan out telemetry to a list of providers: Sentry (crash/diagnostics) and
       // PostHog (product analytics, consent-gated) always, plus a console sink
       // (scrubbed) added only in debug builds, and the Dev Config log buffer in

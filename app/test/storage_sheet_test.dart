@@ -757,14 +757,59 @@ void main() {
       expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsOneWidget);
     });
 
-    testWidgets('fills the Storage & sync screen slot with the overview and the category list', (tester) async {
+    testWidgets('fills the Storage & sync screen slot with the phone part and the category list', (tester) async {
       usage = measured({UsageCategory.scans: mb});
+      backupBytes = 2 * mb;
       final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
       await pumpApp(tester, s, const Scaffold(body: SingleChildScrollView(child: StorageSyncSection())));
       await frames(tester);
-      expect(find.text(st(s).ov_phone), findsOneWidget, reason: 'a settings section header, not an eyebrow');
-      expect(find.text(st(s).sync_what), findsOneWidget);
-      expect(find.bySemanticsIdentifier('storage.connect.gdrive'), findsNothing, reason: 'the screen moves the cloud');
+      final t = st(s);
+      expect(find.text(t.ov_phone), findsOneWidget, reason: 'a settings section header, not an eyebrow');
+      expect(find.text(t.sync_what), findsOneWidget);
+      expect(find.text(t.ov_in(t.store_gdrive)), findsNothing, reason: "the cloud's part is on its own screen");
+      expect(find.text(t.ov_backup_caption), findsNothing);
+      expect(find.bySemanticsIdentifier('storage.connect.gdrive'), findsNothing, reason: 'clouds are rows there');
+      expect(find.text(t.store_accounts), findsNothing);
+    });
+
+    testWidgets("a cloud's screen gets its own part only: the backup and Drive's real quota", (tester) async {
+      usage = measured({UsageCategory.scans: mb});
+      backupBytes = 2 * mb;
+      quota = const CloudQuota(usedBytes: 3 * gb, limitBytes: 15 * gb);
+      final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
+      await pumpApp(tester, s, const Scaffold(body: SingleChildScrollView(child: StorageCloudSpace())));
+      await frames(tester);
+      final t = st(s);
+      expect(find.text(t.ov_in(t.store_gdrive)), findsOneWidget);
+      expect(find.text(t.ov_backup_caption), findsOneWidget);
+      expect(find.text(t.ov_quota_of(t.store_gdrive, '3.0 GB', '15.0 GB')), findsOneWidget);
+      expect(find.text(t.ov_phone), findsNothing);
+      expect(find.text(t.ov_used_by_balsm), findsNothing);
+    });
+
+    testWidgets("iCloud's screen: the backup's size and the note, no numbers from a quota", (tester) async {
+      backupBytes = 2 * mb;
+      final s = stateWith();
+      await backedUp(s, BackupTarget.icloud);
+      await pumpApp(
+        tester,
+        s,
+        const Scaffold(body: SingleChildScrollView(child: StorageCloudSpace())),
+        platform: TargetPlatform.iOS,
+      );
+      await frames(tester);
+      expect(find.text(st(s).ov_icloud_note), findsOneWidget);
+      expect(find.textContaining(' GB'), findsNothing);
+    });
+
+    test('syncs to the backup cloud: every kind while it holds the backup, none elsewhere', () async {
+      final s = stateWith();
+      expect(syncedTo(BackupTarget.drive, s), isEmpty);
+      await backedUp(s, BackupTarget.drive);
+      expect(syncedTo(BackupTarget.drive, s).map((c) => c.id), DataCategory.values.map((c) => c.id));
+      expect(syncedTo(BackupTarget.icloud, s), isEmpty);
     });
 
     test('sizes: KB under a megabyte, MB under a gigabyte, else GB', () {

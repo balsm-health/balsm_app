@@ -1,8 +1,10 @@
 appId: app.balsm.health
 # Row 23: Storage & sync's "Space on this phone" has a row per category and
-# a total. The OS comparison (within 10%) is done by run.sh row 23 from
-# `dumpsys diskstats` and needs a release build to mean anything (debug ships
-# ~164 MB of assets).
+# a total; "Your clouds" opens Google Drive's own screen, which holds the
+# backup (row 23 runs after _make_backup): "In Google Drive", mobile data,
+# the password, Stop or delete, and the Disconnect sheet (cancelled). The OS
+# comparison (within 10%) is done by run.sh row 23 from `dumpsys diskstats`
+# and needs a release build to mean anything (debug ships ~164 MB of assets).
 ---
 - runFlow: _unlock.yaml
 - runFlow: _open_backup_settings.yaml
@@ -13,8 +15,7 @@ appId: app.balsm.health
     element: "used by Balsm"
     direction: DOWN
 - assertVisible: "Health data"
-# "In Google Drive" and the Drive quota card only show while backup is on;
-# not asserted here.
+- assertNotVisible: "In Google Drive"
 - takeScreenshot: 23-space-on-phone
 - scrollUntilVisible:
     element: "What syncs, and where"
@@ -22,3 +23,50 @@ appId: app.balsm.health
 - assertVisible:
     id: "storage.category.records"
 - takeScreenshot: 23-what-syncs
+# Google Drive's own screen.
+- scrollUntilVisible:
+    element:
+      id: "backup.cloud.gdrive"
+    direction: UP
+- tapOn:
+    id: "backup.cloud.gdrive"
+- extendedWaitUntil:
+    visible:
+      id: "backup.cloudDisconnect"
+    timeout: 10000
+- assertVisible:
+    id: "backup.backUpNow"
+- assertVisible:
+    id: "backup.cellular"
+- assertVisible:
+    id: "backup.changePassword"
+- scrollUntilVisible:
+    element: "In Google Drive"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "backup.stop"
+    direction: DOWN
+- assertVisible:
+    id: "backup.delete"
+- takeScreenshot: 23-drive-screen
+- scrollUntilVisible:
+    element:
+      id: "backup.cloudDisconnect"
+    direction: UP
+- tapOn:
+    id: "backup.cloudDisconnect"
+- extendedWaitUntil:
+    visible:
+      id: "backup.disconnectCancel"
+    timeout: 5000
+- takeScreenshot: 23-disconnect-sheet
+- tapOn:
+    id: "backup.disconnectCancel"
+- assertVisible:
+    id: "backup.cloudDisconnect"
+- back
+- extendedWaitUntil:
+    visible:
+      id: "backup.cloud.gdrive"
+    timeout: 5000

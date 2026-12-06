@@ -113,7 +113,6 @@ class Messages implements i69n.I69nMessageBundle {
   String sizeMb(String n) => "$n MB";
   String todayAt(String time) => "Today, $time";
   String get secCloudBackup => "Cloud backup";
-  String get secWhere => "Where it's saved";
   String get secWhen => "When to back up";
   String get secPassword => "Backup password";
   String get secRestore => "Restore";
@@ -165,8 +164,6 @@ class Messages implements i69n.I69nMessageBundle {
       "It's locked with a key that only your own Apple devices hold. Not Apple, not Google, not Balsm can read it.";
   String get privacyPassword =>
       "It's locked with your password before it leaves your phone. Not Apple, not Google, not Balsm can read it.";
-  String moveTo(String target) => "Move to $target";
-  String get oneAtATime => "One place at a time";
   String cellularSub(String wifi) => "When off, we only back up on $wifi. Mobile data may cost money.";
   String get passwordAddSub => "A second lock on top of iCloud's protection";
   String passwordAddRequiredSub(String target) => "Needed to back up to $target";
@@ -206,6 +203,33 @@ class Messages implements i69n.I69nMessageBundle {
       "Balsm never sees this password. If you forget it, the backup can't be opened. Keep it in a password manager or somewhere safe.";
   String get pwSavedAck => "I've saved my password somewhere safe";
   String get pwSaveNew => "Save new password";
+  String get targetBalsmCloud => "Balsm Cloud";
+  String get secClouds => "Your clouds";
+  String get cloudsHint => "Tap a cloud to see its backup, space and what syncs there, or to disconnect it.";
+  String get cloudBadge => "Backup";
+  String get cloudRowBackup => "Backup";
+  String get cloudSyncsOne => "Syncs 1 category";
+  String cloudSyncsMany(String n) => "Syncs $n categories";
+  String get cloudConnected => "Connected";
+  String get cloudNotConnected => "Not connected";
+  String get cloudBalsmSoon => "Backup coming soon";
+  String get comingSoon => "Coming soon";
+  String get cloudConnect => "Connect";
+  String get cloudDisconnect => "Disconnect";
+  String get secBackupHere => "Backup here";
+  String get secBackup => "Backup";
+  String get moveHere => "Move your backup here";
+  String moveHereSub(String target) => "It's in $target now. One place at a time.";
+  String backUpTo(String target) => "Back up to $target";
+  String get backUpToSub => "A locked copy of everything on this phone";
+  String get balsmSoonNote => "Backing up to Balsm Cloud is coming soon, locked the same way.";
+  String get secSyncingHere => "Syncing here";
+  String get syncingRow => "Syncing";
+  String get syncingNone => "Nothing syncs here yet. See “What syncs, and where” in Storage & sync.";
+  String disconnectTitle(String target) => "Disconnect $target?";
+  String disconnectLineBackup(String target) =>
+      "Backup stops. Your last backup stays in $target, and you can still restore it or delete it later.";
+  String get disconnectLineSync => "Anything syncing to this cloud stops syncing.";
   String get close => "Close";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -411,8 +435,6 @@ class Messages implements i69n.I69nMessageBundle {
         return todayAt;
       case 'secCloudBackup':
         return secCloudBackup;
-      case 'secWhere':
-        return secWhere;
       case 'secWhen':
         return secWhen;
       case 'secPassword':
@@ -497,10 +519,6 @@ class Messages implements i69n.I69nMessageBundle {
         return privacyKeychain;
       case 'privacyPassword':
         return privacyPassword;
-      case 'moveTo':
-        return moveTo;
-      case 'oneAtATime':
-        return oneAtATime;
       case 'cellularSub':
         return cellularSub;
       case 'passwordAddSub':
@@ -569,6 +587,58 @@ class Messages implements i69n.I69nMessageBundle {
         return pwSavedAck;
       case 'pwSaveNew':
         return pwSaveNew;
+      case 'targetBalsmCloud':
+        return targetBalsmCloud;
+      case 'secClouds':
+        return secClouds;
+      case 'cloudsHint':
+        return cloudsHint;
+      case 'cloudBadge':
+        return cloudBadge;
+      case 'cloudRowBackup':
+        return cloudRowBackup;
+      case 'cloudSyncsOne':
+        return cloudSyncsOne;
+      case 'cloudSyncsMany':
+        return cloudSyncsMany;
+      case 'cloudConnected':
+        return cloudConnected;
+      case 'cloudNotConnected':
+        return cloudNotConnected;
+      case 'cloudBalsmSoon':
+        return cloudBalsmSoon;
+      case 'comingSoon':
+        return comingSoon;
+      case 'cloudConnect':
+        return cloudConnect;
+      case 'cloudDisconnect':
+        return cloudDisconnect;
+      case 'secBackupHere':
+        return secBackupHere;
+      case 'secBackup':
+        return secBackup;
+      case 'moveHere':
+        return moveHere;
+      case 'moveHereSub':
+        return moveHereSub;
+      case 'backUpTo':
+        return backUpTo;
+      case 'backUpToSub':
+        return backUpToSub;
+      case 'balsmSoonNote':
+        return balsmSoonNote;
+      case 'secSyncingHere':
+        return secSyncingHere;
+      case 'syncingRow':
+        return syncingRow;
+      case 'syncingNone':
+        return syncingNone;
+      case 'disconnectTitle':
+        return disconnectTitle;
+      case 'disconnectLineBackup':
+        return disconnectLineBackup;
+      case 'disconnectLineSync':
+        return disconnectLineSync;
       case 'close':
         return close;
       default:

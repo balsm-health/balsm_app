@@ -210,6 +210,47 @@ class BackupActions {
     if (deleteToo == true) await _deleteBackup(target);
   }
 
+  /// "Disconnect `<cloud>`?" for the cloud that holds the backup: backup stops,
+  /// the last backup stays there (restorable, deletable later), anything
+  /// syncing to it stops, and this phone keeps everything. The same as
+  /// stopping without deleting: nothing in the cloud is deleted. Returns
+  /// whether it was disconnected.
+  Future<bool> disconnect() async {
+    final prefs = _prefs;
+    final target = prefs.target;
+    final where = targetName(target);
+    final ok = await _sheet<bool>(
+      'backup/disconnect',
+      (ctx) => BackupSheetFrame(
+        title: m.disconnectTitle(where),
+        closeLabel: m.close,
+        icon: BackupCloudIcon(target: target, size: 32),
+        children: [
+          BackupIconLine(icon: Icons.cloud_off_outlined, text: m.disconnectLineBackup(where)),
+          BackupIconLine(icon: Icons.sync, text: m.disconnectLineSync),
+          BackupIconLine(icon: Icons.smartphone, text: m.deleteLinePhone),
+          const SizedBox(height: 6),
+          _Button(
+            id: 'backup.disconnectConfirm',
+            label: m.cloudDisconnect,
+            variant: BtnVariant.danger,
+            onTap: () => Navigator.pop(ctx, true),
+          ),
+          const SizedBox(height: 8),
+          _Button(
+            id: 'backup.disconnectCancel',
+            label: m.cancel,
+            variant: BtnVariant.ghost,
+            onTap: () => Navigator.pop(ctx),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    await prefs.setEnabled(false);
+    return true;
+  }
+
   /// Confirms, then deletes the backup in the current target. The data on the
   /// phone is untouched.
   Future<void> deleteBackup() async {

@@ -111,7 +111,6 @@ class Messages_ar extends Messages {
   String sizeMb(String n) => "$n ميجابايت";
   String todayAt(String time) => "اليوم، $time";
   String get secCloudBackup => "النسخ الاحتياطي";
-  String get secWhere => "مكان النسخة";
   String get secWhen => "متى ننسخ";
   String get secPassword => "كلمة مرور النسخة";
   String get secRestore => "الاسترجاع";
@@ -160,8 +159,6 @@ class Messages_ar extends Messages {
       "تُقفل النسخة بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك. لا تستطيع Apple ولا Google ولا بلسم قراءتها.";
   String get privacyPassword =>
       "تُقفل النسخة بكلمة المرور التي تختارها قبل أن تغادر هاتفك. لا تستطيع Apple ولا Google ولا بلسم قراءتها.";
-  String moveTo(String target) => "النقل إلى $target";
-  String get oneAtATime => "مكان واحد فقط في كل مرة";
   String cellularSub(String wifi) => "عند الإيقاف، ننسخ على $wifi فقط. قد تُحتسب رسوم بيانات.";
   String get passwordAddSub => "قفل ثانٍ فوق حماية آي كلاود";
   String passwordAddRequiredSub(String target) => "مطلوبة للنسخ إلى $target";
@@ -200,6 +197,33 @@ class Messages_ar extends Messages {
       "لا تعرف بلسم كلمة المرور هذه. إن نسيتها، لا يمكن فتح النسخة. احفظها في مدير كلمات المرور أو في مكان آمن.";
   String get pwSavedAck => "حفظت كلمة المرور في مكان آمن";
   String get pwSaveNew => "حفظ كلمة المرور الجديدة";
+  String get targetBalsmCloud => "بلسم كلاود";
+  String get secClouds => "السحابات";
+  String get cloudsHint => "اضغط على سحابة لترى النسخة والمساحة وما يُزامَن، أو لفصلها.";
+  String get cloudBadge => "النسخ الاحتياطي";
+  String get cloudRowBackup => "النسخة";
+  String get cloudSyncsOne => "مزامنة فئة واحدة";
+  String cloudSyncsMany(String n) => "مزامنة $n فئات";
+  String get cloudConnected => "مربوط";
+  String get cloudNotConnected => "غير مربوط";
+  String get cloudBalsmSoon => "النسخ قريباً";
+  String get comingSoon => "قريباً";
+  String get cloudConnect => "ربط";
+  String get cloudDisconnect => "فصل";
+  String get secBackupHere => "النسخة الاحتياطية هنا";
+  String get secBackup => "النسخ الاحتياطي";
+  String get moveHere => "نقل النسخة الاحتياطية إلى هنا";
+  String moveHereSub(String target) => "النسخة الآن في $target. مكان واحد فقط في كل مرة.";
+  String backUpTo(String target) => "النسخ الاحتياطي إلى $target";
+  String get backUpToSub => "نسخة مقفلة من كل شيء على هذا الهاتف";
+  String get balsmSoonNote => "النسخ إلى بلسم كلاود قريباً، مقفل بالطريقة نفسها.";
+  String get secSyncingHere => "ما يُزامَن هنا";
+  String get syncingRow => "يُزامَن";
+  String get syncingNone => "لا يُزامَن شيء هنا بعد. راجع «ما يُزامَن وإلى أين» في التخزين والمزامنة.";
+  String disconnectTitle(String target) => "فصل $target؟";
+  String disconnectLineBackup(String target) =>
+      "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقاً.";
+  String get disconnectLineSync => "تتوقف مزامنة أي بيانات إلى هذه السحابة.";
   String get close => "إغلاق";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -405,8 +429,6 @@ class Messages_ar extends Messages {
         return todayAt;
       case 'secCloudBackup':
         return secCloudBackup;
-      case 'secWhere':
-        return secWhere;
       case 'secWhen':
         return secWhen;
       case 'secPassword':
@@ -491,10 +513,6 @@ class Messages_ar extends Messages {
         return privacyKeychain;
       case 'privacyPassword':
         return privacyPassword;
-      case 'moveTo':
-        return moveTo;
-      case 'oneAtATime':
-        return oneAtATime;
       case 'cellularSub':
         return cellularSub;
       case 'passwordAddSub':
@@ -563,6 +581,58 @@ class Messages_ar extends Messages {
         return pwSavedAck;
       case 'pwSaveNew':
         return pwSaveNew;
+      case 'targetBalsmCloud':
+        return targetBalsmCloud;
+      case 'secClouds':
+        return secClouds;
+      case 'cloudsHint':
+        return cloudsHint;
+      case 'cloudBadge':
+        return cloudBadge;
+      case 'cloudRowBackup':
+        return cloudRowBackup;
+      case 'cloudSyncsOne':
+        return cloudSyncsOne;
+      case 'cloudSyncsMany':
+        return cloudSyncsMany;
+      case 'cloudConnected':
+        return cloudConnected;
+      case 'cloudNotConnected':
+        return cloudNotConnected;
+      case 'cloudBalsmSoon':
+        return cloudBalsmSoon;
+      case 'comingSoon':
+        return comingSoon;
+      case 'cloudConnect':
+        return cloudConnect;
+      case 'cloudDisconnect':
+        return cloudDisconnect;
+      case 'secBackupHere':
+        return secBackupHere;
+      case 'secBackup':
+        return secBackup;
+      case 'moveHere':
+        return moveHere;
+      case 'moveHereSub':
+        return moveHereSub;
+      case 'backUpTo':
+        return backUpTo;
+      case 'backUpToSub':
+        return backUpToSub;
+      case 'balsmSoonNote':
+        return balsmSoonNote;
+      case 'secSyncingHere':
+        return secSyncingHere;
+      case 'syncingRow':
+        return syncingRow;
+      case 'syncingNone':
+        return syncingNone;
+      case 'disconnectTitle':
+        return disconnectTitle;
+      case 'disconnectLineBackup':
+        return disconnectLineBackup;
+      case 'disconnectLineSync':
+        return disconnectLineSync;
       case 'close':
         return close;
       default:
