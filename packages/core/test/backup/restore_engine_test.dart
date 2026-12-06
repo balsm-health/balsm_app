@@ -359,6 +359,58 @@ void main() {
     });
   });
 
+  test('a password set right after restore is kept and the first run takes the backup over', () async {
+    await backupEngine().setPassword('old phone password');
+    await backupEngine().run(passwordRequired: true);
+    final id = (await sourceKey()).backupId;
+    await restoreEngine().restore(await candidate(), await keys()).drain<void>();
+
+    final newPhone = BackupEngine(
+      store: store,
+      keyVault: keyVault,
+      db: db,
+      vault: vault,
+      accounts: _Accounts(),
+      device: const DeviceIdentity(installId: 'new-phone', model: 'Pixel 9', platform: 'android', appVersion: '1.1'),
+      local: local,
+      freeBytes: () async => 1 << 30,
+      schemaVersion: 7,
+      lockFile: lockFile,
+    );
+    // The consent sheet's required password, before any run.
+    await newPhone.setPassword('new phone password');
+
+    final header = ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!);
+    expect(header.deviceInstallId, 'new-phone');
+    expect(await unwrapMaster(header.wrappedKey!, 'new phone password'), (await sourceKey()).master);
+    expect(local.data.containsKey(BackupEngine.pendingTakeoverStorageKey), isFalse);
+
+    expect(await newPhone.run(passwordRequired: true), isA<BackupCompleted>());
+    final after = ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!);
+    expect(after.deviceInstallId, 'new-phone');
+    expect(await unwrapMaster(after.wrappedKey!, 'new phone password'), (await sourceKey()).master);
+    // The old phone now sees the backup as another phone's.
+    expect(await backupEngine().run(passwordRequired: true), isA<BackupOwnedElsewhere>());
+  });
+
+  test("setPassword still refuses a backup another phone owns when no takeover is pending", () async {
+    await backupEngine().run(passwordRequired: false);
+    await keyVault.write(await sourceKey());
+    final other = BackupEngine(
+      store: store,
+      keyVault: keyVault,
+      db: db,
+      vault: vault,
+      accounts: _Accounts(),
+      device: const DeviceIdentity(installId: 'new-phone', model: 'Pixel 9', platform: 'android', appVersion: '1.1'),
+      local: local,
+      freeBytes: () async => 1 << 30,
+      schemaVersion: 7,
+      lockFile: lockFile,
+    );
+    await expectLater(other.setPassword('whatever pw'), throwsStateError);
+  });
+
   test("full restore replaces the db, restores both owners' files and marks a takeover", () async {
     await backupEngine().run(passwordRequired: false);
     final id = (await sourceKey()).backupId;

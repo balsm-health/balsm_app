@@ -184,35 +184,40 @@ class BackupEngine {
   /// stores it locally and, when a manifest exists, re-encodes it with the
   /// new header. DB and file objects are not touched. Throws [StateError]
   /// when the manifest belongs to another install: only the owner may change
-  /// the password.
+  /// the password. A backup this phone has just restored (its takeover is
+  /// pending) counts as its own: the header is adopted, names this install
+  /// from now on, and the pending takeover is done.
   Future<void> setPassword(String? password) => _exclusiveLocked(() async {
         final vaulted = await _ensureKey();
         final path = BackupPaths.manifest(vaulted.backupId);
         final bytes = await _store.get(path);
-        if (bytes != null && ManifestCodec.readHeader(bytes).deviceInstallId != _device.installId) {
+        final takingOver = bytes != null && ManifestCodec.readHeader(bytes).deviceInstallId != _device.installId;
+        if (takingOver && await _local.readToken(pendingTakeoverStorageKey) != vaulted.backupId) {
           throw StateError('backup is owned by another device');
         }
         final wrapped = password == null ? null : await wrapMaster(vaulted.master, password);
-        await _writeLocalWrappedKey(vaulted.backupId, wrapped);
-        if (bytes == null) return;
+        if (bytes == null) return _writeLocalWrappedKey(vaulted.backupId, wrapped);
         final manifestKey = await BackupKeys(vaulted.master).manifestKey();
         final current = await ManifestCodec.decode(bytes, manifestKey);
         final h = current.header;
         final header = ManifestHeader(
           createdAt: h.createdAt,
-          deviceInstallId: h.deviceInstallId,
-          deviceModel: h.deviceModel,
-          platform: h.platform,
-          appVersion: h.appVersion,
+          deviceInstallId: takingOver ? _device.installId : h.deviceInstallId,
+          deviceModel: takingOver ? _device.model : h.deviceModel,
+          platform: takingOver ? _device.platform : h.platform,
+          appVersion: takingOver ? _device.appVersion : h.appVersion,
           wrappedKey: wrapped,
         );
         final encoded = await ManifestCodec.encode(
           BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
           manifestKey,
         );
+        // Authenticated (decoded) before anything local changes.
+        await _writeLocalWrappedKey(vaulted.backupId, wrapped);
         // Lease check; see the note on _ensureHeld.
         await _ensureHeld();
         await _store.put(path, encoded);
+        if (takingOver) await _local.deleteToken(pendingTakeoverStorageKey);
       });
 
   /// Size of the backup in the store: the newest generation's database plus
