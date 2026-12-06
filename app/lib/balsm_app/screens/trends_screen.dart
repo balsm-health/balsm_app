@@ -38,7 +38,21 @@ extension on TrendRange {
         TrendRange.month => s.strings.checkin.range_m,
         TrendRange.quarter => s.strings.checkin.range_3m,
       };
+
+  /// The range as a chart summary says it: "last 7 days".
+  String spoken(PatientAppState s) => switch (this) {
+        TrendRange.week => s.strings.checkin.a11y_range_w,
+        TrendRange.month => s.strings.checkin.a11y_range_m,
+        TrendRange.quarter => s.strings.checkin.a11y_range_3m,
+      };
 }
+
+/// A chart in words, for a screen reader: "Weight, last 7 days: from 71.2 kg
+/// to 70.4 kg". [values] are the readings oldest first, already formatted
+/// with their unit.
+String _trendSummary(PatientAppState s, String metric, TrendRange range, List<String> values) => values.length == 1
+    ? s.strings.checkin.a11y_trend_one(metric, range.spoken(s), values.single)
+    : s.strings.checkin.a11y_trend(metric, range.spoken(s), values.first, values.last);
 
 /// Opens family [member]'s Trends (mother-child.jsx `MCTrendsScreen`).
 Future<void> openMemberTrends(BuildContext context, FamilyMember member) =>
@@ -114,10 +128,20 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
     // holding readings. Spacing between cards is applied where they are laid
     // out, so nothing here depends on how many came before it.
     const chartMargin = EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0);
+    final c = s.strings.checkin;
+    String withUnit(String v, String unit) => unit.isEmpty ? v : '$v $unit';
+    String summary(String metric, List<double> xs, String Function(double) fmt, String unit) =>
+        _trendSummary(s, metric, _range, xs.map((x) => withUnit(fmt(x), unit)).toList());
     final charts = <Widget>[
       if (sys.isNotEmpty)
         _ChartCard(
           title: s.strings.profile.m_bp,
+          summary: _trendSummary(
+            s,
+            s.strings.profile.m_bp,
+            _range,
+            bp.map((p) => withUnit(c.a11y_bp_value('${p.value.round()}', '${p.value2!.round()}'), c.unit_bp)).toList(),
+          ),
           value: '${_avg(sys).round()}/${_avg(dia).round()}',
           unit: s.strings.checkin.unit_bp,
           series: [ChartSeries(sys, AppColors.hueViolet), ChartSeries(dia, AppColors.hueBlue)],
@@ -127,6 +151,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
       if (glucose.isNotEmpty)
         _ChartCard(
           title: s.strings.profile.m_glucose,
+          summary: summary(s.strings.profile.m_glucose, glucose, (x) => '${x.round()}', c.unit_glu),
           value: _avg(glucose).round().toString(),
           unit: s.strings.checkin.unit_glu,
           series: [ChartSeries(glucose, AppColors.hueMint600)],
@@ -135,6 +160,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
       if (pain.isNotEmpty)
         _ChartCard(
           title: s.strings.profile.m_pain,
+          summary: summary(s.strings.profile.m_pain, pain, (x) => painSpoken(s, x.round()), ''),
           // "/10" belongs to the number: as a separate RTL unit its slash
           // flipped to "10/ 6.0".
           value: '${_avg(pain).toStringAsFixed(1)}/10',
@@ -145,6 +171,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
       if (weight.isNotEmpty)
         _ChartCard(
           title: s.strings.profile.m_weight,
+          summary: summary(s.strings.profile.m_weight, weight, _fmtMeasure, c.unit_kg),
           value: _fmtMeasure(weight.last),
           unit: s.strings.checkin.unit_kg,
           series: [ChartSeries(weight, AppColors.hueBlue)],
@@ -154,6 +181,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
       if (height.isNotEmpty)
         _ChartCard(
           title: s.strings.profile.pd_height,
+          summary: summary(s.strings.profile.pd_height, height, _fmtMeasure, s.strings.profile.pd_cm),
           value: _fmtMeasure(height.last),
           unit: s.strings.profile.pd_cm,
           series: [ChartSeries(height, AppColors.hueEmerald)],
@@ -174,7 +202,9 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
               onTap: member == null ? () => s.setTab(AppTab.home) : () => Navigator.maybePop(context),
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text(s.strings.checkin.trends, style: Typo.heading(ar: s.rtl))),
+            Expanded(
+              child: Semantics(header: true, child: Text(s.strings.checkin.trends, style: Typo.heading(ar: s.rtl))),
+            ),
             const DataLocPill(category: DataCategory.vitals),
           ],
         ),
@@ -208,7 +238,7 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
         else
           // Flex.spacing gives the 14pt between cards; the first card gets none.
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: charts),
-        RowHead(s.strings.records.reports, ar: s.rtl),
+        Semantics(header: true, child: RowHead(s.strings.records.reports, ar: s.rtl)),
         if (history.isEmpty)
           PCard(
             margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -268,19 +298,36 @@ class _RangeTabs extends StatelessWidget {
       children: [
         ...TrendRange.values.expand(
           (r) => [
-            GestureDetector(
+            // A 48 target around the 27 pill; to a screen reader, one of three
+            // tabs with the chosen one selected — not only a grey fill.
+            Semantics(
+              button: true,
+              inMutuallyExclusiveGroup: true,
+              selected: r == value,
+              label: r.label(s),
+              excludeSemantics: true,
               onTap: () => onChange(r),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: r == value ? AppColors.ink100 : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                ),
-                child: Text(
-                  r.label(s),
-                  style: Typo.meta(ar: s.rtl).copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: r == value ? AppColors.textPrimary : AppColors.textTertiary,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChange(r),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                  child: Align(
+                    widthFactor: 1,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: r == value ? AppColors.ink100 : Colors.transparent,
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                      ),
+                      child: Text(
+                        r.label(s),
+                        style: Typo.meta(ar: s.rtl).copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: r == value ? AppColors.textPrimary : AppColors.textTertiary,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -297,6 +344,7 @@ class _RangeTabs extends StatelessWidget {
 class _ChartCard extends StatelessWidget {
   const _ChartCard({
     required this.title,
+    required this.summary,
     required this.value,
     required this.unit,
     required this.series,
@@ -305,6 +353,9 @@ class _ChartCard extends StatelessWidget {
     this.showAvg = true,
   });
   final String title;
+
+  /// The plot in words ([_trendSummary]); the plot itself says nothing.
+  final String summary;
   final String value;
   final String unit;
   final List<ChartSeries> series;
@@ -321,43 +372,64 @@ class _ChartCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, fontSize: FontSizes.body),
-              ),
-              Row(
-                children: [
-                  if (showAvg)
+          // "Blood pressure, avg 148/85 mmHg" — one header, not four fragments.
+          MergeSemantics(
+            child: Semantics(
+              header: true,
+              // A Wrap, not a Row: with large text the average drops under the
+              // title instead of running off the card.
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
                     Text(
-                      '${s.strings.checkin.avg} ',
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                      title,
+                      style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, fontSize: FontSizes.body),
                     ),
-                  Text(value, textDirection: TextDirection.ltr, style: Typo.num(size: FontSizes.bodySm)),
-                  if (unit.isNotEmpty)
-                    Text(' $unit', style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                ],
+                    Row(
+                      children: [
+                        if (showAvg)
+                          Text(
+                            '${s.strings.checkin.avg} ',
+                            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                          ),
+                        Text(value, textDirection: TextDirection.ltr, style: Typo.num(size: FontSizes.bodySm)),
+                        if (unit.isNotEmpty)
+                          Text(' $unit', style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 6),
-          LineChartView(series: series, rtl: s.rtl),
+          Semantics(
+            container: true,
+            label: summary,
+            excludeSemantics: true,
+            child: LineChartView(series: series, rtl: s.rtl),
+          ),
           if (legend.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                ...legend.expand((e) {
-                  final (label, color) = e;
-                  return [
-                    Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Text(label, style: Typo.meta(ar: s.rtl)),
-                    const SizedBox(width: 16),
-                  ];
-                }),
-              ],
+            // Colour keys for the drawing; the summary already names the series.
+            ExcludeSemantics(
+              child: Row(
+                children: [
+                  ...legend.expand((e) {
+                    final (label, color) = e;
+                    return [
+                      Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                      const SizedBox(width: 6),
+                      Text(label, style: Typo.meta(ar: s.rtl)),
+                      const SizedBox(width: 16),
+                    ];
+                  }),
+                ],
+              ),
             ),
           ],
         ],
@@ -461,39 +533,59 @@ class _MetricsDropdown extends StatelessWidget {
           ),
         ),
       ),
-      builder: (context, controller, _) => Pressable(
+      builder: (context, controller, _) => Semantics(
+        button: true,
+        expanded: controller.isOpen,
+        label: s.strings.checkin.a11y_metrics_shown(label),
+        excludeSemantics: true,
         onTap: () => controller.isOpen ? controller.close() : controller.open(),
-        scale: 0.99,
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: AppColors.border, width: 1.5),
-          ),
-          // Fills the row (`width: 100%` in the design) rather than shrink-
-          // wrapping, so the tabs beside it keep a stable width.
-          child: Row(
-            children: [
-              const Icon(LucideIcons.slidersHorizontal, size: 15, color: AppColors.textTertiary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+        child: Pressable(
+          onTap: () => controller.isOpen ? controller.close() : controller.open(),
+          scale: 0.99,
+          // The 40 field in a 48 target.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+            child: Center(
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  border: Border.all(color: AppColors.border, width: 1.5),
+                ),
+                // Fills the row (`width: 100%` in the design) rather than shrink-
+                // wrapping, so the tabs beside it keep a stable width.
+                // Large text leaves the field narrow; the leading glyph goes
+                // first so the label and the chevron still fit.
+                child: LayoutBuilder(
+                  builder: (context, box) => Row(
+                    children: [
+                      if (box.maxWidth >= 96) ...[
+                        const Icon(LucideIcons.slidersHorizontal, size: 15, color: AppColors.textTertiary),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Typo.bodySm(ar: s.rtl)
+                              .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedRotation(
+                        turns: controller.isOpen ? 0.5 : 0,
+                        duration: Motion.base,
+                        curve: Motion.easeOut,
+                        child: const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              AnimatedRotation(
-                turns: controller.isOpen ? 0.5 : 0,
-                duration: Motion.base,
-                curve: Motion.easeOut,
-                child: const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -507,28 +599,34 @@ class _MetricsDropdown extends StatelessWidget {
               minimumSize: const WidgetStatePropertyAll(Size(198, 0)),
               shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.sm))),
             ),
-            child: Row(
-              children: [
-                // 18px checkbox: accent fill + white tick when on, else outline.
-                Container(
-                  width: 18,
-                  height: 18,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: !hidden.contains(m) ? s.accent.main : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppRadii.checkbox),
-                    border: !hidden.contains(m) ? null : Border.all(color: AppColors.borderStrong, width: 1.5),
+            // A checkbox to a screen reader, with the metric as its name.
+            child: Semantics(
+              checked: !hidden.contains(m),
+              label: m.label(s),
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  // 18px checkbox: accent fill + white tick when on, else outline.
+                  Container(
+                    width: 18,
+                    height: 18,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: !hidden.contains(m) ? s.accent.main : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadii.checkbox),
+                      border: !hidden.contains(m) ? null : Border.all(color: AppColors.borderStrong, width: 1.5),
+                    ),
+                    child: !hidden.contains(m) ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
                   ),
-                  child: !hidden.contains(m) ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    m.label(s),
-                    style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w500, color: AppColors.textPrimary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      m.label(s),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w500, color: AppColors.textPrimary),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

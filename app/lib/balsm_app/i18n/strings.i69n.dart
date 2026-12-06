@@ -973,6 +973,23 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get st_pain => "Pain";
   String get st_symptoms => "Symptoms";
   String get st_meds => "Meds";
+  String a11y_step(String n, String total, String name) =>
+      "Step $n of $total: $name";
+  String get a11y_empty_field => "Empty";
+  String get a11y_no_reading => "No reading yet";
+  String get a11y_pain_level => "Pain level";
+  String a11y_pain_value(String n, String band) => "$n out of 10, $band";
+  String a11y_bp_value(String sys, String dia) => "$sys over $dia";
+  String get a11y_range_w => "last 7 days";
+  String get a11y_range_m => "last 30 days";
+  String get a11y_range_3m => "last 3 months";
+  String a11y_trend(String metric, String range, String from, String to) =>
+      "$metric, $range: from $from to $to";
+  String a11y_trend_one(String metric, String range, String value) =>
+      "$metric, $range: one reading, $value";
+  String a11y_metrics_shown(String which) => "Metrics shown: $which";
+  String get a11y_qty_less => "Decrease quantity";
+  String get a11y_qty_more => "Increase quantity";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1270,6 +1287,34 @@ class CheckinStrings implements i69n.I69nMessageBundle {
         return st_symptoms;
       case 'st_meds':
         return st_meds;
+      case 'a11y_step':
+        return a11y_step;
+      case 'a11y_empty_field':
+        return a11y_empty_field;
+      case 'a11y_no_reading':
+        return a11y_no_reading;
+      case 'a11y_pain_level':
+        return a11y_pain_level;
+      case 'a11y_pain_value':
+        return a11y_pain_value;
+      case 'a11y_bp_value':
+        return a11y_bp_value;
+      case 'a11y_range_w':
+        return a11y_range_w;
+      case 'a11y_range_m':
+        return a11y_range_m;
+      case 'a11y_range_3m':
+        return a11y_range_3m;
+      case 'a11y_trend':
+        return a11y_trend;
+      case 'a11y_trend_one':
+        return a11y_trend_one;
+      case 'a11y_metrics_shown':
+        return a11y_metrics_shown;
+      case 'a11y_qty_less':
+        return a11y_qty_less;
+      case 'a11y_qty_more':
+        return a11y_qty_more;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

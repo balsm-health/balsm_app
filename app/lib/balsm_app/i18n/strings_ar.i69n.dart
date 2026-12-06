@@ -1084,6 +1084,23 @@ class CheckinStrings_ar extends CheckinStrings {
   String get st_pain => "الألم";
   String get st_symptoms => "الأعراض";
   String get st_meds => "الأدوية";
+  String a11y_step(String n, String total, String name) =>
+      "الخطوة $n من $total: $name";
+  String get a11y_empty_field => "فارغ";
+  String get a11y_no_reading => "لا توجد قراءة بعد";
+  String get a11y_pain_level => "مستوى الألم";
+  String a11y_pain_value(String n, String band) => "$n من 10، $band";
+  String a11y_bp_value(String sys, String dia) => "$sys على $dia";
+  String get a11y_range_w => "آخر 7 أيام";
+  String get a11y_range_m => "آخر 30 يومًا";
+  String get a11y_range_3m => "آخر 3 أشهر";
+  String a11y_trend(String metric, String range, String from, String to) =>
+      "$metric، $range: من $from إلى $to";
+  String a11y_trend_one(String metric, String range, String value) =>
+      "$metric، $range: قراءة واحدة، $value";
+  String a11y_metrics_shown(String which) => "المقاييس المعروضة: $which";
+  String get a11y_qty_less => "تقليل الكمية";
+  String get a11y_qty_more => "زيادة الكمية";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1381,6 +1398,34 @@ class CheckinStrings_ar extends CheckinStrings {
         return st_symptoms;
       case 'st_meds':
         return st_meds;
+      case 'a11y_step':
+        return a11y_step;
+      case 'a11y_empty_field':
+        return a11y_empty_field;
+      case 'a11y_no_reading':
+        return a11y_no_reading;
+      case 'a11y_pain_level':
+        return a11y_pain_level;
+      case 'a11y_pain_value':
+        return a11y_pain_value;
+      case 'a11y_bp_value':
+        return a11y_bp_value;
+      case 'a11y_range_w':
+        return a11y_range_w;
+      case 'a11y_range_m':
+        return a11y_range_m;
+      case 'a11y_range_3m':
+        return a11y_range_3m;
+      case 'a11y_trend':
+        return a11y_trend;
+      case 'a11y_trend_one':
+        return a11y_trend_one;
+      case 'a11y_metrics_shown':
+        return a11y_metrics_shown;
+      case 'a11y_qty_less':
+        return a11y_qty_less;
+      case 'a11y_qty_more':
+        return a11y_qty_more;
       default:
         return super[key];
     }

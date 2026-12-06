@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,11 +39,28 @@ final StreamProvider<List<RecordDocument>> recordListProvider = StreamProvider.a
       .map((rows) => rows.where((r) => !r.source.isCheckIn && !_isLegacyCheckInPhoto(r)).toList());
 });
 
-/// Per-type chrome — `RECORD_TYPES` in the design.
-({IconData icon, Color fg, Color bg}) recordTypeStyle(RecordType type) => switch (type) {
-      RecordType.lab => (icon: LucideIcons.flaskConical, fg: AppColors.hueMint600, bg: AppColors.hueMint50),
-      RecordType.scan => (icon: LucideIcons.scanLine, fg: AppColors.hueBlue, bg: AppColors.hueBlue50),
-      RecordType.report => (icon: LucideIcons.fileText, fg: AppColors.hueViolet, bg: AppColors.hueViolet50),
+/// Per-type chrome — `RECORD_TYPES` in the design. `ink` is the type's colour
+/// for text on its `bg`: `fg` is an icon colour, and as text (mint on mint
+/// wash) it read 2.1:1.
+({IconData icon, Color fg, Color bg, Color ink}) recordTypeStyle(RecordType type) => switch (type) {
+      RecordType.lab => (
+          icon: LucideIcons.flaskConical,
+          fg: AppColors.hueMint600,
+          bg: AppColors.hueMint50,
+          ink: AppColors.hueMintInk,
+        ),
+      RecordType.scan => (
+          icon: LucideIcons.scanLine,
+          fg: AppColors.hueBlue,
+          bg: AppColors.hueBlue50,
+          ink: AppColors.hueBlueInk,
+        ),
+      RecordType.report => (
+          icon: LucideIcons.fileText,
+          fg: AppColors.hueViolet,
+          bg: AppColors.hueViolet50,
+          ink: AppColors.hueVioletInk,
+        ),
     };
 
 String recordTypeLabel(PatientAppState s, RecordType type) => switch (type) {
@@ -105,6 +125,15 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
     if (!mounted) return;
     ref.invalidate(recordListProvider);
     _exitSelection();
+    // The list just shrinks; say what went.
+    final s = AppScope.of(context);
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        s.strings.common.del_done(s.strings.checkin.rec_count(doomed.length)),
+        Directionality.of(context),
+      ),
+    );
   }
 
   /// Deleting PHI in bulk is irreversible, so it asks first — the design's
@@ -182,9 +211,14 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          s.strings.records.rec_n_selected('${_selected!.length}'),
-                          style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: s.accent.d),
+                        // Said again as the count changes.
+                        child: Semantics(
+                          header: true,
+                          liveRegion: true,
+                          child: Text(
+                            s.strings.records.rec_n_selected('${_selected!.length}'),
+                            style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: s.accent.d),
+                          ),
                         ),
                       ),
                       Opacity(
@@ -211,20 +245,26 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
                       ),
                       const SizedBox(width: 12),
                     ],
-                    Expanded(child: Text(s.strings.records.records, style: Typo.heading(ar: s.rtl))),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(s.strings.records.records, style: Typo.heading(ar: s.rtl)),
+                      ),
+                    ),
                   ],
                 ),
               // Mother & Child: whose records these are (records-mc.jsx).
               if (s.flags.isOn(AppFlags.motherChild)) const ProfileBar(family: true),
+              // 12 between the field and the painted chips: 6 here, and 6 of the
+              // chips' 48 target above their 36 pill.
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 12),
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 6),
                 child: _SearchField(controller: _query, onChanged: () => setState(() {})),
               ),
               _FilterChips(selected: _filter, onSelect: (f) => setState(() => _filter = f)),
-              // The chip rail is a fixed 36 with no vertical padding of its own, so
-              // without this the first record sits flush against it. Matches the
-              // 12 under the search field above.
-              const SizedBox(height: 12),
+              // Without this the first record sits flush against the chips. With
+              // the 6 under the pill inside its target, 12 as under the field.
+              const SizedBox(height: 6),
               Expanded(
                 child: async.isLoading
                     ? const _LoadingList()
@@ -308,18 +348,31 @@ class _SearchField extends StatelessWidget {
         suffixIcon: controller.text.isEmpty
             ? null
             : Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: GestureDetector(
+                padding: const EdgeInsetsDirectional.only(end: 4),
+                // The 28 disc in a 48 target, named for a screen reader.
+                child: Semantics(
+                  button: true,
+                  label: s.strings.care.map_clear,
+                  excludeSemantics: true,
                   onTap: () {
                     controller.clear();
                     onChanged();
                   },
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                    child: const Icon(LucideIcons.x, size: 15, color: AppColors.textSecondary),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      controller.clear();
+                      onChanged();
+                    },
+                    child: MinTapTarget(
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
+                        child: const Icon(LucideIcons.x, size: 15, color: AppColors.textSecondary),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -350,8 +403,9 @@ class _FilterChips extends StatelessWidget {
       (null, s.strings.records.all_records),
       ...RecordType.values.map((t) => (t, recordTypeLabel(s, t))),
     ];
+    // 48 high, so each 36 pill sits in a full-size target.
     return SizedBox(
-      height: 36,
+      height: BalsmWindow.touchTarget,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
@@ -360,21 +414,32 @@ class _FilterChips extends StatelessWidget {
         itemBuilder: (_, i) {
           final (type, label) = entries[i];
           final on = selected == type;
-          return GestureDetector(
+          return Semantics(
+            button: true,
+            inMutuallyExclusiveGroup: true,
+            selected: on,
+            label: label,
+            excludeSemantics: true,
             onTap: () => onSelect(type),
-            child: Container(
-              height: 36,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: on ? s.accent.bg : AppColors.white,
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
-              ),
-              child: Text(
-                label,
-                style: Typo.bodySm(ar: s.rtl)
-                    .copyWith(fontWeight: FontWeight.w600, color: on ? s.accent.d : AppColors.textSecondary),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelect(type),
+              child: Center(
+                child: Container(
+                  height: 36,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: on ? s.accent.bg : AppColors.white,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                    border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
+                  ),
+                  child: Text(
+                    label,
+                    style: Typo.bodySm(ar: s.rtl)
+                        .copyWith(fontWeight: FontWeight.w600, color: on ? s.accent.d : AppColors.textSecondary),
+                  ),
+                ),
               ),
             ),
           );
@@ -401,85 +466,92 @@ class _RecordCard extends StatelessWidget {
     final attributed = record.history.isAttributed;
     final source = record.source.isSelf ? (attributed ? null : s.strings.records.rec_self) : record.source.value;
     final isSelected = selected ?? false;
-    return PCard(
-      padding: const EdgeInsets.all(14),
-      onTap: onTap,
-      onLongPress: onLongPress,
-      border: isSelected ? s.accent.main : null,
-      child: Row(
-        children: [
-          if (selected != null) ...[
-            Container(
-              width: 22,
-              height: 22,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isSelected ? s.accent.main : AppColors.white,
-                borderRadius: BorderRadius.circular(AppRadii.sm),
-                border: Border.all(color: isSelected ? s.accent.main : AppColors.ink300, width: 2),
+    // A button that opens the record; while selecting, a checkbox that says
+    // whether it is picked, not only the accent border.
+    return Semantics(
+      button: selected == null,
+      checked: selected,
+      onLongPressHint: onLongPress == null ? null : s.strings.checkin.rec_select_title,
+      child: PCard(
+        padding: const EdgeInsets.all(14),
+        onTap: onTap,
+        onLongPress: onLongPress,
+        border: isSelected ? s.accent.main : null,
+        child: Row(
+          children: [
+            if (selected != null) ...[
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected ? s.accent.main : AppColors.white,
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  border: Border.all(color: isSelected ? s.accent.main : AppColors.ink300, width: 2),
+                ),
+                child: isSelected ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
               ),
-              child: isSelected ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
+              const SizedBox(width: 12),
+            ],
+            Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: style.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
+              child: Icon(style.icon, size: 22, color: style.fg),
             ),
-            const SizedBox(width: 12),
-          ],
-          Container(
-            width: 46,
-            height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: style.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
-            child: Icon(style.icon, size: 22, color: style.fg),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  record.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                ),
-                // records-mc.jsx: the date has its own line, under a calendar,
-                // above who the record came from.
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    const Icon(LucideIcons.calendar, size: 12, color: AppColors.textTertiary),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        formatRecordDate(record.takenAt, s),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                if (source != null)
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    source,
+                    record.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
-                if (attributed)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(top: 4),
-                    child: EntryAttributionChip(history: record.history),
+                  // records-mc.jsx: the date has its own line, under a calendar,
+                  // above who the record came from.
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      const Icon(LucideIcons.calendar, size: 12, color: AppColors.textTertiary),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          formatRecordDate(record.takenAt, s),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
+                        ),
+                      ),
+                    ],
                   ),
-              ],
+                  const SizedBox(height: 2),
+                  if (source != null)
+                    Text(
+                      source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                    ),
+                  if (attributed)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 4),
+                      child: EntryAttributionChip(history: record.history),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          StorageBadge(storage: s.storageProvider),
-          if (selected == null) ...[
-            const SizedBox(width: 6),
-            Chevron(rtl: s.rtl),
+            const SizedBox(width: 8),
+            StorageBadge(storage: s.storageProvider),
+            if (selected == null) ...[
+              const SizedBox(width: 6),
+              Chevron(rtl: s.rtl),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -583,15 +655,21 @@ class _RecordFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Pressable(
+    return Semantics(
+      button: true,
+      label: s.strings.settings.add_record,
+      excludeSemantics: true,
       onTap: onTap,
-      scale: 0.93,
-      child: Container(
-        width: 56,
-        height: 56,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: s.accent.main, shape: BoxShape.circle, boxShadow: s.accent.boxShadow),
-        child: const Icon(LucideIcons.plus, size: 24, color: AppColors.white),
+      child: Pressable(
+        onTap: onTap,
+        scale: 0.93,
+        child: Container(
+          width: 56,
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: s.accent.main, shape: BoxShape.circle, boxShadow: s.accent.boxShadow),
+          child: const Icon(LucideIcons.plus, size: 24, color: AppColors.white),
+        ),
       ),
     );
   }

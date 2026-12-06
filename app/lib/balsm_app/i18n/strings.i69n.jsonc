@@ -372,7 +372,28 @@
     "st_spo2": "Oxygen",
     "st_pain": "Pain",
     "st_symptoms": "Symptoms",
-    "st_meds": "Meds"
+    "st_meds": "Meds",
+    // Screen-reader only (TalkBack / VoiceOver): never painted. The check-in
+    // step row reads as one line, e.g. "Step 2 of 4: BP".
+    "a11y_step(String n, String total, String name)": "Step $n of $total: $name",
+    // A number box with nothing typed in it yet.
+    "a11y_empty_field": "Empty",
+    // A Home reading the patient has not logged.
+    "a11y_no_reading": "No reading yet",
+    "a11y_pain_level": "Pain level",
+    "a11y_pain_value(String n, String band)": "$n out of 10, $band",
+    // "120/80" is read as a date or "slash" by screen readers.
+    "a11y_bp_value(String sys, String dia)": "$sys over $dia",
+    // The chart's range, as it continues "Weight, …: from 71.2 to 70.4 kg".
+    "a11y_range_w": "last 7 days",
+    "a11y_range_m": "last 30 days",
+    "a11y_range_3m": "last 3 months",
+    // A trend chart read aloud instead of drawn: from and to carry their unit.
+    "a11y_trend(String metric, String range, String from, String to)": "$metric, $range: from $from to $to",
+    "a11y_trend_one(String metric, String range, String value)": "$metric, $range: one reading, $value",
+    "a11y_metrics_shown(String which)": "Metrics shown: $which",
+    "a11y_qty_less": "Decrease quantity",
+    "a11y_qty_more": "Increase quantity"
   },
   "common": {
     "continue_": "Continue",

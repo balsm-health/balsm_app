@@ -73,7 +73,7 @@ class RecordDetailScreen extends ConsumerWidget {
                   decoration: BoxDecoration(color: style.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
                   child: Text(
                     recordTypeLabelOne(s, record.type),
-                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: style.fg),
+                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: style.ink),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -94,7 +94,7 @@ class RecordDetailScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(record.title, style: Typo.heading(ar: s.rtl)),
+                        Semantics(header: true, child: Text(record.title, style: Typo.heading(ar: s.rtl))),
                         const SizedBox(height: 6),
                         Row(
                           children: [
@@ -120,11 +120,22 @@ class RecordDetailScreen extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 0),
-                    child: GestureDetector(
+                    // The preview is a picture of the document; to a screen reader it
+                    // is the "View document" action when there is one to open.
+                    child: Semantics(
+                      button: _canViewRecord(record),
+                      image: !_canViewRecord(record),
+                      label: _canViewRecord(record) ? r.rec_view : r.rec_preview,
+                      excludeSemantics: true,
                       onTap: _canViewRecord(record)
                           ? () => VaultFileViewer.open(context, path: record.filePath!, title: record.title)
                           : null,
-                      child: _DocPreview(type: record.type, filePath: record.filePath, isPdf: _isPdfRecord(record)),
+                      child: GestureDetector(
+                        onTap: _canViewRecord(record)
+                            ? () => VaultFileViewer.open(context, path: record.filePath!, title: record.title)
+                            : null,
+                        child: _DocPreview(type: record.type, filePath: record.filePath, isPdf: _isPdfRecord(record)),
+                      ),
                     ),
                   ),
                   if (record.resultNote case final resultNote? when record.resultNote!.isNotEmpty)
@@ -145,7 +156,7 @@ class RecordDetailScreen extends ConsumerWidget {
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 0),
                     child: _StorageRow(s: s, record: record),
                   ),
-                  RowHead(r.rec_source, ar: s.rtl),
+                  Semantics(header: true, child: RowHead(r.rec_source, ar: s.rtl)),
                   PCard(
                     margin: const EdgeInsets.symmetric(horizontal: 20),
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -313,60 +324,63 @@ class _StorageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = s.storageProvider;
     final c = storageCfg(target);
-    return Pressable(
-      // records.jsx opens the per-record manage sheet here, not the global
-      // Storage & sync sheet — this row is about *this* record's copy.
-      onTap: () => showManageRecordStorage(context, record: record),
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: c.bg,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: c.border, width: 1.5),
-        ),
-        child: Row(
-          children: [
-            Icon(c.icon, size: 18, color: c.color),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(
-                    TextSpan(
+    return Semantics(
+      button: true,
+      child: Pressable(
+        // records.jsx opens the per-record manage sheet here, not the global
+        // Storage & sync sheet — this row is about *this* record's copy.
+        onTap: () => showManageRecordStorage(context, record: record),
+        scale: 0.99,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: c.bg,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: c.border, width: 1.5),
+          ),
+          child: Row(
+            children: [
+              Icon(c.icon, size: 18, color: c.color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: target.isLocal ? s.strings.storage.store_local_only : s.strings.storage.store_backed,
+                            style: Typo.bodySm(ar: s.rtl)
+                                .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                          ),
+                          TextSpan(
+                            text: '  · ${target.label(s.strings.storage)}',
+                            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
                       children: [
-                        TextSpan(
-                          text: target.isLocal ? s.strings.storage.store_local_only : s.strings.storage.store_backed,
-                          style: Typo.bodySm(ar: s.rtl)
-                              .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                        ),
-                        TextSpan(
-                          text: '  · ${target.label(s.strings.storage)}',
-                          style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                        const Icon(LucideIcons.settings2, size: 11, color: AppColors.textTertiary),
+                        const SizedBox(width: 5),
+                        Text(
+                          s.strings.storage.store_manage,
+                          style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
                         ),
                       ],
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      const Icon(LucideIcons.settings2, size: 11, color: AppColors.textTertiary),
-                      const SizedBox(width: 5),
-                      Text(
-                        s.strings.storage.store_manage,
-                        style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            StorageBadge(storage: target),
-          ],
+              const SizedBox(width: 8),
+              StorageBadge(storage: target),
+            ],
+          ),
         ),
       ),
     );
@@ -755,14 +769,17 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
                     onTap: () => _drafts.setType(null),
                   ),
                 Expanded(
-                  child: Text(
-                    switch (type) {
-                      _ when _done => '',
-                      null => r.rec_pick_type,
-                      final t when _editing => r.rec_edit_title(recordTypeLabelOne(s, t)),
-                      final t => recordTypeLabelOne(s, t),
-                    },
-                    style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      switch (type) {
+                        _ when _done => '',
+                        null => r.rec_pick_type,
+                        final t when _editing => r.rec_edit_title(recordTypeLabelOne(s, t)),
+                        final t => recordTypeLabelOne(s, t),
+                      },
+                      style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
                 RoundBtn(
@@ -863,7 +880,6 @@ class _RecordForm extends ConsumerWidget {
               if (draft.tags.isNotEmpty) ...[
                 Wrap(
                   spacing: 6,
-                  runSpacing: 6,
                   children: draft.tags
                       .map((tag) => _RemovableTag(label: tag, onRemove: () => drafts.removeTag(tag)))
                       .toList(),
@@ -881,9 +897,9 @@ class _RecordForm extends ConsumerWidget {
                 },
               ),
               const SizedBox(height: 8),
+              // Each 30 tag sits in a 48 target (see _SuggestedTag).
               Wrap(
                 spacing: 6,
-                runSpacing: 6,
                 children: _suggestedTags(s, type)
                     .where((tag) => !draft.tags.contains(tag))
                     .map((tag) => _SuggestedTag(s: s, label: tag, onTap: () => drafts.addTag(tag)))
@@ -925,29 +941,43 @@ class _SuggestedTag extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
         onTap: onTap,
-        child: DashedBorder(
-          color: AppColors.borderStrong,
-          strokeWidth: 1.5,
-          radius: AppRadii.pill,
-          child: Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(LucideIcons.plus, size: 13, color: AppColors.textTertiary),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+            child: Align(
+              widthFactor: 1,
+              child: DashedBorder(
+                color: AppColors.borderStrong,
+                strokeWidth: 1.5,
+                radius: AppRadii.pill,
+                child: Container(
+                  height: 30,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.plus, size: 13, color: AppColors.textTertiary),
+                      const SizedBox(width: 5),
+                      Text(
+                        label,
+                        style: Typo.bodySm(ar: s.rtl)
+                            .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1052,33 +1082,36 @@ class _TypeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final style = recordTypeStyle(type);
-    return Pressable(
-      onTap: onTap,
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border, width: 1.5),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: style.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Icon(style.icon, size: 23, color: style.fg),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                recordTypeLabelOne(s, type),
-                style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+    return Semantics(
+      button: true,
+      child: Pressable(
+        onTap: onTap,
+        scale: 0.99,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: AppColors.border, width: 1.5),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: style.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
+                child: Icon(style.icon, size: 23, color: style.fg),
               ),
-            ),
-            Chevron(rtl: s.rtl),
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  recordTypeLabelOne(s, type),
+                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                ),
+              ),
+              Chevron(rtl: s.rtl),
+            ],
+          ),
         ),
       ),
     );
@@ -1107,9 +1140,14 @@ class _RecordAdded extends StatelessWidget {
             child: const Icon(LucideIcons.check, size: 36, color: AppColors.hueMint600),
           ),
           const SizedBox(height: 14),
-          Text(
-            edited ? r.rec_changes_saved : r.rec_added,
-            style: Typo.heading(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+          // The sheet swaps to this in place: say it.
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(
+              edited ? r.rec_changes_saved : r.rec_added,
+              style: Typo.heading(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           if (!edited) ...[
             const SizedBox(height: 8),
@@ -1132,9 +1170,12 @@ class _Field extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+        Semantics(
+          header: true,
+          child: Text(
+            label,
+            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          ),
         ),
         const SizedBox(height: 8),
         child,
@@ -1151,20 +1192,35 @@ class _RemovableTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Container(
-      height: 30,
-      padding: const EdgeInsetsDirectional.only(start: 12, end: 6),
-      decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
-          const SizedBox(width: 6),
-          GestureDetector(
-            onTap: onRemove,
-            child: Icon(LucideIcons.x, size: 13, color: s.accent.d),
+    // The 13pt × was the only way to remove a tag, too small to hit and
+    // unnamed. The whole tag is now a 48-high "Remove <tag>" button.
+    return Semantics(
+      button: true,
+      label: s.strings.checkin.body_remove(label),
+      excludeSemantics: true,
+      onTap: onRemove,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onRemove,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+          child: Align(
+            widthFactor: 1,
+            child: Container(
+              height: 30,
+              padding: const EdgeInsetsDirectional.only(start: 12, end: 6),
+              decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
+                  const SizedBox(width: 6),
+                  Icon(LucideIcons.x, size: 13, color: s.accent.d),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
