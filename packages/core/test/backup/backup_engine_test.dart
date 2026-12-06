@@ -469,6 +469,27 @@ void main() {
       expect(await engine().run(passwordRequired: false), isA<BackupCompleted>());
     });
 
+    test('a run whose lock was taken over mid-run writes no manifest and returns BackupBusy', () async {
+      await engine().run(passwordRequired: false);
+      final id = await backupId();
+      final manifestBefore = store.objects[BackupPaths.manifest(id)];
+      await vault.save('new.pdf', bytesOf('fresh'), scope: u1);
+
+      final gated = _GatedStore(store);
+      final suspended = engine(backupStore: gated).run(passwordRequired: false);
+      await gated.reached.future;
+      // The app is suspended past the stale age; the background task takes over.
+      lockFile().setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 10)));
+      final other = BackupRunLock(lockFile());
+      expect(await other.tryAcquire(), isTrue);
+
+      gated.gate.complete();
+      expect(await suspended, isA<BackupBusy>());
+      expect(store.objects[BackupPaths.manifest(id)], manifestBefore);
+      expect(await other.stillHeld(), isTrue, reason: 'the resumed run left the new lock alone');
+      await other.release();
+    });
+
     test('the lock is released when a run fails', () async {
       store.failNextPutAt('backup/', const BackupUnavailableException('offline'));
       await expectLater(engine().run(passwordRequired: false), throwsA(isA<BackupUnavailableException>()));

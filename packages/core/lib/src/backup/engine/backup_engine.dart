@@ -169,6 +169,10 @@ class BackupEngine {
       if (!await _lock.tryAcquire()) return const BackupBusy();
       try {
         return await _run(passwordRequired: passwordRequired, purgeAccounts: purgeAccounts, takeOver: takeOver);
+      } on _LockLost {
+        // Taken over mid-run (e.g. this app was suspended): nothing more was
+        // written; the other holder's run stands.
+        return const BackupBusy();
       } finally {
         await _lock.release();
       }
@@ -294,6 +298,7 @@ class BackupEngine {
     try {
       final bytes = await snapshot.readAsBytes();
       dbBytes = bytes.length;
+      await _ensureHeld();
       await _store.put(BackupPaths.db(id, generation), bytes);
     } finally {
       // Async on purpose: the sync variant would block the UI isolate.
@@ -325,12 +330,15 @@ class BackupEngine {
       accounts: (await _accounts.accounts()).where((a) => !purgeAccounts.contains(a.id)).toList(),
       generations: [current, ...keep],
     );
-    await _store.put(BackupPaths.manifest(id), await ManifestCodec.encode(manifest, manifestKey));
+    final encoded = await ManifestCodec.encode(manifest, manifestKey);
+    await _ensureHeld();
+    await _store.put(BackupPaths.manifest(id), encoded);
     await _local.deleteToken(pendingTakeoverStorageKey);
 
-    // 4. GC; failures leave orphans for the next run.
+    // 4. GC; failures leave orphans for the next run. Skipped once the lock
+    // is lost: the new holder's fresh objects must not be collected.
     try {
-      await _collectGarbage(id, manifest);
+      if (await _lock.stillHeld()) await _collectGarbage(id, manifest);
     } on Object {
       // The manifest is written and every object it needs exists.
     }
@@ -386,6 +394,11 @@ class BackupEngine {
 
   static VaultedKey _newKey() => VaultedKey(const Uuid().v4(), BackupKeys.generate().master);
 
+  /// Throws [_LockLost] when another holder has taken the lock over.
+  Future<void> _ensureHeld() async {
+    if (!await _lock.stillHeld()) throw const _LockLost();
+  }
+
   /// [_exclusive], also holding the cross-isolate lock: waits up to
   /// `lockWait` for it, then throws [BackupBusyException].
   Future<void> _exclusiveLocked(Future<void> Function() op) => _exclusive(() async {
@@ -410,4 +423,8 @@ class BackupEngine {
     _tail = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
+}
+
+class _LockLost implements Exception {
+  const _LockLost();
 }

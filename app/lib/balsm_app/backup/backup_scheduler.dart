@@ -20,14 +20,20 @@ const kBackupDailyTask = 'health.balsm.backup.daily';
 /// running beside a foreground run in another isolate.
 const _recentEnough = Duration(hours: 12);
 
-/// Schedules the daily background backup. Safe to call on every launch:
-/// Android keeps existing work, iOS replaces the pending request. Whether a
-/// run actually backs up is decided when it fires ([runBackgroundBackup]).
-Future<void> registerBackupScheduler() async {
+/// Schedules the daily background backup when [enabled] (the flag is on and
+/// the patient turned backup on), and cancels it otherwise, so a phone without
+/// backup is never woken for nothing. Call at launch and whenever the setting
+/// changes. Safe to repeat: Android keeps existing work, iOS replaces the
+/// pending request. A run still re-checks the settings when it fires
+/// ([runBackgroundBackup]).
+Future<void> registerBackupScheduler({required bool enabled}) async {
   if (kIsWeb) return;
+  final mobile = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+  if (!mobile) return;
+  await Workmanager().initialize(backupCallbackDispatcher);
+  if (!enabled) return Workmanager().cancelByUniqueName(kBackupDailyTask);
   switch (defaultTargetPlatform) {
     case TargetPlatform.android:
-      await Workmanager().initialize(backupCallbackDispatcher);
       await Workmanager().registerPeriodicTask(
         kBackupDailyTask,
         kBackupDailyTask,
@@ -36,7 +42,6 @@ Future<void> registerBackupScheduler() async {
         existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
       );
     case TargetPlatform.iOS:
-      await Workmanager().initialize(backupCallbackDispatcher);
       await _scheduleIosRun();
     case TargetPlatform.fuchsia || TargetPlatform.linux || TargetPlatform.macOS || TargetPlatform.windows:
       return;
@@ -59,12 +64,14 @@ Future<void> _scheduleIosRun() => Workmanager().registerProcessingTask(
 void backupCallbackDispatcher() {
   Workmanager().executeTask((task, _) async {
     if (task != kBackupDailyTask) return true;
+    var enabled = true;
     try {
-      await runBackgroundBackup();
+      enabled = await runBackgroundBackup();
     } on Object {
       // Nothing to report from here: the next trigger tries again.
     }
-    if (defaultTargetPlatform == TargetPlatform.iOS) await _scheduleIosRun();
+    // Backup turned off since the task was scheduled: stop waking the phone.
+    await registerBackupScheduler(enabled: enabled);
     return true;
   });
 }
@@ -81,7 +88,9 @@ void backupCallbackDispatcher() {
 /// Android it lacks the app's own channels (`balsm/disk`, Block Store), so
 /// free space is unknown there and a key that exists only in Block Store
 /// cannot be read (the run then fails and the app retries later).
-Future<void> runBackgroundBackup() async {
+///
+/// Returns whether backup is still enabled (so the schedule can be kept).
+Future<bool> runBackgroundBackup() async {
   WidgetsFlutterBinding.ensureInitialized();
   FlavorConfig.initFromEnvironment();
   final kv = await SharedPrefsKVDataSource.create();
@@ -94,13 +103,13 @@ Future<void> runBackgroundBackup() async {
   );
   await flags.load();
   Future<BackupSettings> settings() => loadBackupSettings(flags: flags, prefs: prefs);
-  if (!(await settings()).enabled) return;
+  if (!(await settings()).enabled) return false;
 
   final keychain = SecureStorageWrapper();
-  if (await keychain.readToken(RestoreEngine.stagingDbKeyStorageKey) != null) return;
-  if (await checkDbKey() == DbKeyStatus.lost) return;
+  if (await keychain.readToken(RestoreEngine.stagingDbKeyStorageKey) != null) return true;
+  if (await checkDbKey() == DbKeyStatus.lost) return true;
   final last = DateTime.tryParse(await keychain.readToken(BackupService.lastSuccessStorageKey) ?? '');
-  if (last != null && DateTime.now().difference(last) < _recentEnough) return;
+  if (last != null && DateTime.now().difference(last) < _recentEnough) return true;
 
   final db = await AppDatabase.open();
   try {
@@ -130,4 +139,5 @@ Future<void> runBackgroundBackup() async {
   } finally {
     await db.close();
   }
+  return true;
 }

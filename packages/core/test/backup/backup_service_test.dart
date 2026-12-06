@@ -170,7 +170,7 @@ void main() {
     });
   });
 
-  test('busy (a run in another isolate): skipped, status and dirty unchanged, nothing logged', () async {
+  test('busy (a run in another isolate): status unchanged, nothing logged, still owed', () async {
     final svc = build();
     await svc.flush();
     final before = status.state;
@@ -179,9 +179,78 @@ void main() {
     expect(drive().runs, hasLength(2));
     expect(status.state.state, SyncState.synced);
     expect(status.state.lastSyncedAt, before.lastSyncedAt);
-    expect(await local.readToken('balsm.backup.dirty'), isNull);
+    expect(await local.readToken('balsm.backup.dirty'), '1');
     expect(analytics.events.map((e) => e.$1), ['backup_completed']);
+    online.add(true);
+    await pumpEventQueue();
+    expect(drive().runs, hasLength(3), reason: 'the trigger is not lost');
     svc.dispose();
+  });
+
+  test('an error status carries the error class, never the exception text', () async {
+    drive().results.add(StateError('secret file name.pdf'));
+    final svc = build();
+    await svc.flush();
+    expect(status.state.message, 'other');
+    svc.dispose();
+  });
+
+  test('a launch owing a run does not run it twice back to back', () async {
+    await local.writeToken('balsm.backup.dirty', '1');
+    drive().gate = Completer<void>();
+    final svc = build();
+    unawaited(svc.hydrateStatus());
+    await pumpEventQueue();
+    online.add(true); // connectivity reports the current state on subscribe
+    await pumpEventQueue();
+    drive().gate!.complete();
+    await pumpEventQueue();
+    expect(drive().runs, hasLength(1));
+    svc.dispose();
+  });
+
+  group('outcomes that need the user survive a relaunch', () {
+    Future<SyncStatus> relaunch() async {
+      final fresh = SyncStatusNotifier();
+      final again = BackupService(
+        bus: bus,
+        engineFor: (t) => engines[t]!,
+        status: fresh,
+        analytics: analytics,
+        settings: () async => settings,
+        onWifi: () async => wifi,
+        local: local,
+      );
+      await again.hydrateStatus();
+      again.dispose();
+      return fresh.state;
+    }
+
+    test('needs password, low space (with its message), quota full, owned elsewhere', () async {
+      final cases = <Object, (SyncState, String?)>{
+        const BackupNeedsPassword(): (SyncState.needsPassword, null),
+        const BackupInsufficientSpace(42): (SyncState.lowSpace, '42'),
+        const BackupStoreQuotaException(): (SyncState.quotaFull, null),
+        BackupOwnedElsewhere('Pixel 9', DateTime(2026)): (SyncState.ownedElsewhere, 'Pixel 9'),
+      };
+      await Future.forEach(cases.entries, (e) async {
+        drive().results.add(e.key);
+        final svc = build();
+        await svc.flush();
+        svc.dispose();
+        final s = await relaunch();
+        expect((s.state, s.message), e.value);
+      });
+    });
+
+    test('a later success clears it', () async {
+      drive().results.add(const BackupNeedsPassword());
+      final svc = build();
+      await svc.flush();
+      await svc.flush();
+      svc.dispose();
+      expect((await relaunch()).state, SyncState.synced);
+    });
   });
 
   test('quota full is not retried when the device comes back online', () async {
@@ -401,6 +470,63 @@ void main() {
       expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isFalse);
       expect(engines[BackupTarget.icloud]!.storedDeletes, 0);
       expect(status.state.state, SyncState.needsPassword);
+      svc.dispose();
+    });
+
+    test('disabled: nothing happens', () async {
+      settings = const BackupSettings(enabled: false, target: BackupTarget.icloud);
+      final svc = build();
+      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isFalse);
+      expect(drive().runs, isEmpty);
+      expect(engines[BackupTarget.icloud]!.storedDeletes, 0);
+      svc.dispose();
+    });
+
+    test('an owed account erasure is applied to the new copy, and stays owed while the old one is kept', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      await local.writeToken('balsm.backup.pending_purge', '{"all":false,"accounts":["u1"]}');
+      final svc = build();
+      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: false), isTrue);
+      expect(drive().runs.single.purge, {'u1'});
+      expect(await local.readToken('balsm.backup.pending_purge'), isNotNull);
+
+      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isTrue);
+      expect(await local.readToken('balsm.backup.pending_purge'), isNull);
+      svc.dispose();
+    });
+
+    test("the last account's erasure owed: nothing is written, the backup is deleted", () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      await local.writeToken('balsm.backup.pending_purge', '{"all":true,"accounts":["u1"]}');
+      final svc = build();
+      expect(await svc.switchTarget(BackupTarget.drive, deleteOld: true), isFalse);
+      expect(drive().runs, isEmpty);
+      expect(engines[BackupTarget.icloud]!.deleteAlls, 1);
+      svc.dispose();
+    });
+  });
+
+  group('an unreadable owed-erasure record', () {
+    setUp(() => local.writeToken('balsm.backup.pending_purge', 'not json'));
+
+    test('blocks runs with an error and never deletes the backup; the record is kept', () async {
+      final svc = build();
+      await svc.flush(manual: true);
+      await svc.onAccountDeleted('u2', lastAccount: false);
+      expect(drive().runs, isEmpty);
+      expect(drive().deleteAlls, 0);
+      expect(status.state.state, SyncState.error);
+      expect(status.state.message, 'purge_record');
+      expect(analytics.events.last.$2, {'target': 'drive', 'error_class': 'purge_record'});
+      expect(await local.readToken('balsm.backup.pending_purge'), 'not json');
+      svc.dispose();
+    });
+
+    test('deleting the backup clears it', () async {
+      final svc = build();
+      await svc.deleteBackup();
+      await svc.flush(manual: true);
+      expect(drive().runs, hasLength(1));
       svc.dispose();
     });
   });

@@ -86,6 +86,17 @@ class BackupService {
   /// to the backup (see [onAccountDeleted]).
   static const _kPendingPurge = 'balsm.backup.pending_purge';
 
+  /// JSON `{"state": name, "message": ...}`: the last outcome that needs the
+  /// user (see [_terminalStates]), so a relaunch shows it again.
+  static const _kTerminal = 'balsm.backup.state';
+
+  static const Set<SyncState> _terminalStates = {
+    SyncState.quotaFull,
+    SyncState.ownedElsewhere,
+    SyncState.needsPassword,
+    SyncState.lowSpace,
+  };
+
   final BackupEngine Function(BackupTarget) _engineFor;
   final SyncStatusNotifier _status;
   final AnalyticsLogger _analytics;
@@ -136,6 +147,7 @@ class BackupService {
     final s = await _settings();
     if (!s.enabled) return;
     final purge = await _pendingPurge();
+    if (purge.unreadable) return _purgeRecordUnreadable(s.target);
     // Erasure of the last account is owed: delete, never write a new copy.
     if (purge.all) return _deleteWholeBackup(s.target);
     if (await isPaused()) {
@@ -150,8 +162,9 @@ class BackupService {
     await _run(s.target, purge: purge.accounts);
   }
 
-  /// One engine run against [target]; returns whether it completed.
-  Future<bool> _run(BackupTarget target, {Set<String> purge = const {}}) async {
+  /// One engine run against [target]; returns whether it completed. The owed
+  /// [purge] is cleared on success only when [clearPurge].
+  Future<bool> _run(BackupTarget target, {Set<String> purge = const {}, bool clearPurge = true}) async {
     final before = _status.current;
     _status.set(SyncState.syncing);
     _onProgress?.call(const BackupProgress(0, 0));
@@ -162,8 +175,8 @@ class BackupService {
         case BackupCompleted(:final at, :final totalBytes, :final filesUploaded):
           await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
           await _local.deleteToken(_kDirty);
-          if (purge.isNotEmpty) await _clearPurged(purge);
-          _status.set(SyncState.synced, lastSyncedAt: at);
+          if (purge.isNotEmpty && clearPurge) await _clearPurged(purge);
+          await _setStatus(SyncState.synced, lastSyncedAt: at);
           _analytics.logEvent(
             'backup_completed',
             props: {
@@ -177,35 +190,75 @@ class BackupService {
           return true;
         case BackupOwnedElsewhere(:final deviceModel):
           await _local.deleteToken(_kDirty);
-          _status.set(SyncState.ownedElsewhere, message: deviceModel);
+          await _setStatus(SyncState.ownedElsewhere, message: deviceModel);
         case BackupNeedsPassword():
           await _local.deleteToken(_kDirty);
-          _status.set(SyncState.needsPassword);
+          await _setStatus(SyncState.needsPassword);
         case BackupInsufficientSpace(:final neededBytes):
           await _local.deleteToken(_kDirty);
-          _status.set(SyncState.lowSpace, message: '$neededBytes');
+          await _setStatus(SyncState.lowSpace, message: '$neededBytes');
         case BackupBusy():
           // Another isolate (e.g. the daily background task) is backing up:
-          // skipped, as if never triggered. Dirty stays as it was.
+          // skipped, status as before. Still owed, so the next online event
+          // or launch tries again.
+          await _local.writeToken(_kDirty, '1');
           _status.current = before;
       }
       return false;
     } on BackupStoreQuotaException {
       // Not retried on reconnect: only the user freeing space fixes it.
       await _local.deleteToken(_kDirty);
-      _status.set(SyncState.quotaFull);
+      await _setStatus(SyncState.quotaFull);
       _logFailed(target, 'quota');
       return false;
     } on Object catch (e) {
-      await _local.writeToken(_kDirty, '1');
-      final errorClass = _errorClass(e);
-      _status.set(errorClass == 'network' ? SyncState.offline : SyncState.error, message: e.toString());
-      _logFailed(target, errorClass);
+      await _failed(target, e);
       return false;
     } finally {
       _onProgress?.call(null);
     }
   }
+
+  /// Owed and retried on reconnect. The status message is the error class,
+  /// never the exception text (which may name files or accounts).
+  Future<void> _failed(BackupTarget target, Object e) async {
+    await _local.writeToken(_kDirty, '1');
+    final errorClass = _errorClass(e);
+    await _setStatus(errorClass == 'network' ? SyncState.offline : SyncState.error, message: errorClass);
+    _logFailed(target, errorClass);
+  }
+
+  /// Sets [s], remembering it across launches when it needs the user.
+  Future<void> _setStatus(SyncState s, {DateTime? lastSyncedAt, String? message}) async {
+    await (_terminalStates.contains(s)
+        ? _local.writeToken(_kTerminal, jsonEncode({'state': s.name, 'message': message}))
+        : _local.deleteToken(_kTerminal));
+    _status.set(s, lastSyncedAt: lastSyncedAt, message: message);
+  }
+
+  Future<({SyncState state, String? message})?> _terminal() async {
+    final raw = await _local.readToken(_kTerminal);
+    if (raw == null) return null;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      final state = SyncState.values.asNameMap()[json['state']];
+      if (state == null || !_terminalStates.contains(state)) return null;
+      return (state: state, message: json['message'] as String?);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// The owed-erasure record cannot be read, so which accounts must go is
+  /// unknown: write nothing (a run could keep a deleted account) and delete
+  /// nothing (it may not be the last account). The record stays; deleting
+  /// the backup clears it.
+  Future<void> _purgeRecordUnreadable(BackupTarget target) async {
+    await _setStatus(SyncState.error, message: _purgeRecordError);
+    _logFailed(target, _purgeRecordError);
+  }
+
+  static const _purgeRecordError = 'purge_record';
 
   void _logFailed(BackupTarget target, String errorClass) => _analytics.logEvent(
         'backup_failed',
@@ -221,26 +274,33 @@ class BackupService {
         _ => 'other',
       };
 
+  /// A run in flight already covers what is owed, so no back-to-back re-run.
   Future<void> _retryIfDirty() async {
-    if (await _local.readToken(_kDirty) == '1') await flush();
+    if (await _local.readToken(_kDirty) != '1') return;
+    if (_flushing != null) return;
+    await flush();
   }
 
   /// Restores the last-known status on startup (e.g. "Synced · 2 h ago"),
-  /// then retries a run the last session still owed. Disabled: idle.
+  /// then retries a run the last session still owed. Disabled: idle. An
+  /// outcome that needs the user (quota full, password, space, other phone)
+  /// is shown again until a run clears it.
   Future<void> hydrateStatus() async {
     final last = await _local.readToken(lastSuccessStorageKey);
     final ts = last == null ? null : DateTime.tryParse(last);
     if (!(await _settings()).enabled) return _status.set(SyncState.idle, lastSyncedAt: ts);
     final dirty = await _local.readToken(_kDirty) == '1';
+    final terminal = await _terminal();
     final state = await isPaused()
         ? SyncState.paused
-        : dirty
-            ? SyncState.offline
-            : ts != null
-                ? SyncState.synced
-                : SyncState.idle;
-    _status.set(state, lastSyncedAt: ts);
-    if (dirty) unawaited(flush());
+        : terminal?.state ??
+            (dirty
+                ? SyncState.offline
+                : ts != null
+                    ? SyncState.synced
+                    : SyncState.idle);
+    _status.set(state, lastSyncedAt: ts, message: state == terminal?.state ? terminal?.message : null);
+    if (dirty) unawaited(_retryIfDirty());
   }
 
   /// GDPR erasure of [userId]'s data from the backup. The last account on
@@ -251,7 +311,10 @@ class BackupService {
     final s = await _settings();
     if (!s.enabled) return;
     final owed = await _pendingPurge();
-    await _savePendingPurge(all: owed.all || lastAccount, accounts: {...owed.accounts, userId});
+    // An unreadable record is kept as is (see _purgeRecordUnreadable).
+    if (!owed.unreadable) {
+      await _savePendingPurge(all: owed.all || lastAccount, accounts: {...owed.accounts, userId});
+    }
     await _local.writeToken(_kDirty, '1');
     await flush(manual: true);
   }
@@ -261,11 +324,9 @@ class BackupService {
       await _engineFor(target).deleteAll();
       await _local.deleteToken(_kPendingPurge);
       await _forgetLastSuccess();
-      _status.set(SyncState.idle);
+      await _setStatus(SyncState.idle);
     } on Object catch (e) {
-      await _local.writeToken(_kDirty, '1');
-      final errorClass = _errorClass(e);
-      _status.set(errorClass == 'network' ? SyncState.offline : SyncState.error, message: e.toString());
+      await _failed(target, e);
     }
   }
 
@@ -277,12 +338,14 @@ class BackupService {
     if (password != null) await flush(manual: true);
   }
 
-  /// Deletes the whole backup from the current target.
+  /// Deletes the whole backup from the current target. Any owed erasure is
+  /// then moot, so its record goes too.
   Future<void> deleteBackup() async {
     final target = (await _settings()).target;
     await _serial(() => _engineFor(target).deleteAll());
+    await _local.deleteToken(_kPendingPurge);
     await _forgetLastSuccess();
-    _status.set(SyncState.idle);
+    await _setStatus(SyncState.idle);
   }
 
   /// After [SyncState.ownedElsewhere]: leaves the other phone's backup alone
@@ -297,17 +360,26 @@ class BackupService {
   /// deletes the copy in the previous target (the key is kept: the same
   /// backup carries on in [to]). Returns whether the backup to [to] completed;
   /// the caller then saves [to] as the target.
+  ///
+  /// Like a flush it needs backup enabled and not paused (paused: the phone
+  /// may hold nothing worth keeping), and it honours owed erasure: deleted
+  /// accounts are purged from the new copy, and while the last account's
+  /// erasure is owed nothing is written anywhere (the backup is deleted
+  /// instead). When the old copy is kept, owed erasure stays owed for it.
   Future<bool> switchTarget(BackupTarget to, {required bool deleteOld}) async {
-    final from = (await _settings()).target;
-    // Paused means the phone may hold nothing worth keeping: never write it
-    // over a backup, nor delete the old copy.
+    final s = await _settings();
+    if (!s.enabled) return false;
+    final from = s.target;
     if (await isPaused()) {
       _status.set(SyncState.paused);
       return false;
     }
     var completed = false;
     await _serial(() async {
-      completed = await _run(to);
+      final purge = await _pendingPurge();
+      if (purge.unreadable) return _purgeRecordUnreadable(from);
+      if (purge.all) return _deleteWholeBackup(from);
+      completed = await _run(to, purge: purge.accounts, clearPurge: deleteOld);
       if (completed && deleteOld && from != to) await _engineFor(from).deleteStoredBackup();
     });
     return completed;
@@ -337,18 +409,18 @@ class BackupService {
     await _local.deleteToken(_kDirty);
   }
 
-  Future<({bool all, Set<String> accounts})> _pendingPurge() async {
+  Future<({bool unreadable, bool all, Set<String> accounts})> _pendingPurge() async {
     final raw = await _local.readToken(_kPendingPurge);
-    if (raw == null) return (all: false, accounts: <String>{});
+    if (raw == null) return (unreadable: false, all: false, accounts: <String>{});
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
       return (
+        unreadable: false,
         all: json['all'] == true,
         accounts: ((json['accounts'] as List<dynamic>?) ?? const []).whereType<String>().toSet(),
       );
     } on Object {
-      // Unreadable: erase everything rather than risk keeping an account.
-      return (all: true, accounts: <String>{});
+      return (unreadable: true, all: false, accounts: <String>{});
     }
   }
 

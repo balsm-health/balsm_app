@@ -472,7 +472,9 @@ Future<void> bootstrap({
   // the flag and the patient's settings first.
   container.read(backupDebouncerProvider);
   unawaited(container.read(backupServiceProvider).hydrateStatus());
-  unawaited(registerBackupScheduler());
+  unawaited(
+    loadBackupSettings(flags: flags, prefs: paPrefs).then((s) => registerBackupScheduler(enabled: s.enabled)),
+  );
   // Which social providers the server accepts (GET /auth/providers): asked at
   // every start; Welcome, the email screen and Account details ask again.
   unawaited(container.read(serverSocialProvidersProvider.notifier).refresh());
