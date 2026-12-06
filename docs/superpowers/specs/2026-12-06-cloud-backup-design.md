@@ -243,9 +243,27 @@ backup/<backupId>/
   explaining what is stored and that it is encrypted. Accepting records a
   local consent timestamp (PDPL record); declining leaves backup off with a
   quiet reminder in Settings.
-- Settings → Backup (wire the existing `BackupSettingsScreen` route):
-  on/off, target (iPhone only), last backup + size, Back up now, Use
-  cellular, set / change / remove password, Delete backup.
+- **Storage sheet is the target picker** (decided 2026-12-06, follows the
+  design `storage.jsx` `StorageSyncSheet`): provider cards This device
+  (always on) / iCloud / Google Drive / Balsm Cloud ("Coming soon"); picking
+  one connects and moves the backup there. iCloud card shown on iPhone only.
+  This replaces the current Flutter port's per-category cloud map, which the
+  design no longer has. Status line under the active card (last backup).
+- **Storage breakdown** in the same sheet (design "Breakdown"): one row per
+  category with size + usage bar, then totals. Rows: Lab tests, Scans,
+  Reports (`health_record.type` lab / scan / report, excluding check-in
+  photos; pregnancy scans count as Scans, pregnancy docs as Reports),
+  Prescriptions (`prescription.attachment_path`), Care team files
+  (`care_provider_file.path`), Check-in photos (`health_record.source =
+  'check-in'`), Health data (the database file — vitals, meds, check-ins,
+  symptoms, profile; one row), Other (vault files nothing references), so
+  rows always sum to the total. Sizes come from on-disk file sizes (no
+  decryption). Totals: "On this phone: X MB" and "Backup: X MB"; with Drive,
+  the real account quota ("2.1 GB of 15 GB used", Drive `about.storageQuota`);
+  with iCloud no quota (Apple exposes none) — never a made-up "of 5 GB".
+- Settings → Backup (wire the existing `BackupSettingsScreen` route; also
+  reachable from the Storage sheet): on/off, last backup + size, Back up now,
+  Use cellular, set / change / remove password, Delete backup.
 - **Delete backup** deletes the whole `backupId` from the target.
 - **Account deletion** (GDPR erasure) (my call): if it was the only account
   on the phone, the whole `backupId` is deleted. On a multi-account phone, a

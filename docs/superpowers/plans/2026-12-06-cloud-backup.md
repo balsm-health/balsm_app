@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Every user can back up their whole phone (all DB tables + every vault file) end-to-end encrypted to iCloud (iPhone default) or Google Drive (Android; iPhone option) and restore it on a new phone.
+**Goal:** Every user can back up their whole phone (all DB tables + every vault file) end-to-end encrypted to iCloud (iPhone default) or Google Drive (Android; iPhone option), restore it on a new phone, and see storage used per category in the Storage sheet.
 
 **Architecture:** A random backup master key (BMK) lives in the platform's synced keychain (iCloud Keychain / Google Block Store) and, wrapped by an Argon2id password, in the backup manifest. Each backup uploads changed vault files (content-addressed names), then a SQLCipher export of the whole DB re-keyed with a BMK sub-key, then the manifest last. Targets sit behind one `BackupStore` interface (CloudKit via a Swift channel, Drive `appDataFolder`); `BackupEngine` and `RestoreEngine` in `packages/core` are pure Dart and tested against an in-memory store.
 
@@ -55,6 +55,7 @@
 | `engine/restore_engine.dart` (new) | Discover, resolve key, restore, resumable |
 | `backup_service.dart` (rewrite) | App-facing service: settings, triggers, status, telemetry |
 | `backup_scheduler.dart` (new) | WorkManager / BGProcessingTask registration |
+| `storage_usage.dart` (new) | Per-category on-device storage breakdown |
 
 Deleted at the end (Task 14): `snapshot_service.dart`, `recovery_code.dart`, `backup_adapter.dart`, `drive_backup_adapter.dart`, `icloud_backup_adapter.dart`, `restore_service.dart`, recovery-code parts of `backup_prompts.dart`, their tests.
 
@@ -380,26 +381,35 @@ test('delete clears both copies', () async { expect(await vault.read(), isNull);
 
 ---
 
-### Task 12: Settings screen, password, flag, target picker
+### Task 12: Storage sheet target picker, settings screen, password, flag
 
 **Files:**
 - Modify: `app/lib/balsm_app/flags.dart` — add `AppFlags.cloudBackup` (see Global Constraints) and include in `all`
+- Modify: `app/lib/balsm_app/storage_target.dart` — `isAvailable`: `local` always; `icloud` when flag on and iOS; `gdrive` when flag on; `balsmCloud` false ("Coming soon"). Fix the stale "not wired" note at lines 42-52.
+- Rewrite: `app/lib/balsm_app/screens/storage_sheet.dart` to the design's `storage.jsx` `StorageSyncSheet` provider-card layout (port via the `apply-design` skill, `ds_sync.py map storage.jsx`): cards This device (always on) / iCloud / Google Drive / Balsm Cloud; selecting a card → "Connecting to …" → backup moves there. Remove the per-category cloud map from the sheet (`_CategoryRow` list) but keep the care-team Balsm Cloud switch (`careSyncsToCloud`) as its own row. `syncTargetsFor` / `locSummary` / `CategorySyncBody` are also used by `app/lib/balsm_app/widgets/data_loc_pill.dart` on many screens, so keep them and change their meaning: `syncTargetsFor(category, s)` = `[active backup target]` when backup is on (same for every category) `+ balsmCloud` for care when `careSyncsToCloud`; `CategorySyncBody` becomes a read-only body ("Backed up to iCloud with the rest of your data" / "Only on this phone") with an "Open storage" button → `showStorageSync`. Leave a slot for the Breakdown section (Task 15). "Backup settings" row links to `/account/backup`.
 - Rewrite: `modules/account/lib/src/presentation/screens/backup_settings_screen.dart`
 - Create: `modules/account/lib/src/presentation/widgets/backup_password_sheet.dart`
-- Modify: `modules/account/lib/src/presentation/routes.dart` — `GoRoute(path: '/account/backup', name: 'account.backup', builder: (_, __) => const BackupSettingsScreen())`; mount where `profile_screen.dart` router (~line 384) lists settings routes; link from `storage_sheet.dart` when the flag is on
-- Modify: `modules/account/lib/src/i18n/messages.i69n.jsonc` + `messages_ar.i69n.jsonc`
-- Test: `modules/account/test/backup_settings_screen_test.dart`
+- Modify: `modules/account/lib/src/presentation/routes.dart` — `GoRoute(path: '/account/backup', name: 'account.backup', builder: (_, __) => const BackupSettingsScreen())`; mount where `profile_screen.dart` router (~line 384) lists settings routes
+- Modify: i18n — `modules/account/lib/src/i18n/messages.i69n.jsonc` + `messages_ar.i69n.jsonc`; app storage strings (`app/lib/balsm_app/i18n/`)
+- Test: `modules/account/test/backup_settings_screen_test.dart`, `app/test/storage_sheet_test.dart`
 
 **Interfaces:**
-- Consumes: `backupServiceProvider` (`flush(manual: true)`, `setPassword`, `deleteBackup`, `backUpSeparately`, `switchTarget`, `passwordRequiredFor`), `BackupSettings`, `SyncState` values, `kMinBackupPasswordLength`.
-- Produces: `Future<String?> showBackupPasswordSheet(BuildContext, {required bool required})` (returns password or null if skipped; skip hidden when `required`).
-- Screen rows: on/off switch; target row (iOS only: iCloud / Google Drive); status row (last backup time + size, `stale` warning, `quotaFull` / `ownedElsewhere` / `needsPassword` messages; `ownedElsewhere` shows "Back up this phone separately" → `backUpSeparately`); Back up now; Use cellular; Password (set / change; remove only on iOS+iCloud); Delete backup (confirm dialog). iOS+iCloud with no password → banner "Add a password so you can restore even if…" with dismiss (stored in prefs). Turning on on Android, or choosing Drive on iOS, opens the password sheet with `required: true`; cancel reverts the switch / target. Switching target runs a full backup to the new target, then offers to delete the old target's backup.
+- Consumes: `backupServiceProvider` (`flush(manual: true)`, `setPassword`, `deleteBackup`, `backUpSeparately`, `switchTarget`, `passwordRequiredFor`), `BackupSettings`, `BackupTarget`, `SyncState` values, `kMinBackupPasswordLength`.
+- Produces:
+  - `Future<String?> showBackupPasswordSheet(BuildContext, {required bool required})` (returns password or null if skipped; Skip hidden when `required`).
+  - `StorageTarget.toBackupTarget()` → `BackupTarget?` (`local`/`balsmCloud` → null).
+  - Storage sheet public slot: `Widget storageBreakdownSlot(BuildContext)` defaulting to `SizedBox.shrink()` (filled in Task 15).
+- **Storage sheet behaviour:** active card = `local` when backup is off, else the current target, with status line (last backup, `stale` warning, `quotaFull` / `ownedElsewhere` / `needsPassword` messages; `ownedElsewhere` → "Back up this phone separately" → `backUpSeparately`). Picking iCloud/Drive while off → turn backup on with that target (password sheet `required: passwordRequiredFor(t)`; cancel reverts). Picking another cloud while on → `switchTarget(t, deleteOld: <answer to "Delete the backup in X?">)`. Picking This device while on → confirm "Stop backing up?" → `enabled = false` (offer Delete backup). iCloud card hidden on Android.
+- **Settings screen rows:** on/off; status (last backup + size); Back up now; Use cellular; Password (set / change; remove only on iOS+iCloud); Delete backup (confirm). iOS+iCloud without password → banner "Add a password so you can restore even if…" with dismiss (stored in prefs).
 
-- [ ] **Step 1: Write failing widget tests**: Android platform → enabling opens required sheet, cancel leaves switch off; iOS → enabling with iCloud opens optional sheet with Skip; iOS choose Drive without password → required sheet; password < 8 chars → error text, no save; `quotaFull` state renders storage-full message; banner shown for iOS+iCloud without password and hidden after dismiss; flag off → `/account/backup` link absent from storage sheet.
-- [ ] **Step 2: Run** `cd modules/account && flutter test test/backup_settings_screen_test.dart` — FAIL.
-- [ ] **Step 3: Implement** (`EdgeInsetsDirectional`, i69n strings in en + ar, `backup_enabled {target}` telemetry on enable).
+- [ ] **Step 1: Write failing widget tests**:
+  - data-location pill: backup off → "This device only"; backup on Drive → "Device + Google Drive" for meds and records alike; its sheet shows the read-only body and "Open storage".
+  - storage sheet: Android → no iCloud card; Balsm Cloud card shows "Coming soon" and is not tappable; flag off → only This device enabled; picking Drive on Android opens required password sheet, cancel keeps This device active; iOS picking iCloud opens optional sheet with Skip; switching iCloud → Drive asks "Delete the backup in iCloud?" and calls `switchTarget(drive, deleteOld: true)`; care-team switch still present and toggles `careCloudSync`; `quotaFull` renders storage-full message.
+  - settings: password < 8 chars → error, no save; remove-password hidden on Android; banner shown for iOS+iCloud without password, hidden after dismiss.
+- [ ] **Step 2: Run** `cd modules/account && flutter test test/backup_settings_screen_test.dart` and `cd app && flutter test test/storage_sheet_test.dart` — FAIL.
+- [ ] **Step 3: Implement** (`EdgeInsetsDirectional`, en + ar strings, `backup_enabled {target}` telemetry on enable).
 - [ ] **Step 4: Run** — PASS; `melos run analyze` clean.
-- [ ] **Step 5: Commit** `feat(backup): backup settings, password and target picker`
+- [ ] **Step 5: Commit** `feat(backup): storage sheet target picker, backup settings and password`
 
 ---
 
@@ -446,3 +456,45 @@ test('delete clears both copies', () async { expect(await vault.read(), isNull);
 - [ ] **Step 2: Run** — FAIL. **Step 3: Implement** + deletions.
 - [ ] **Step 4: Run** `melos run analyze && melos run test` — all PASS, no references to deleted files (`grep -rn "RecoveryCode\|SnapshotService\|DriveBackupAdapter\|ICloudBackupAdapter\|RestoreService" packages app/lib modules` → empty).
 - [ ] **Step 5: Commit** `feat(backup): erase account from backup on deletion; remove legacy backup`
+
+---
+
+### Task 15: Storage breakdown
+
+**Files:**
+- Create: `packages/core/lib/src/backup/storage_usage.dart`
+- Modify: `packages/core/lib/src/backup/store/drive_backup_store.dart` — add `Future<CloudQuota?> quota()` (Drive `about.get(fields: 'storageQuota')`)
+- Modify: `packages/core/lib/src/backup/backup_service.dart` — expose `Future<int?> lastBackupBytes()` (from manifest: latest generation `dbBytes` + its files' `bytes`) and `Future<CloudQuota?> quota()` (Drive only, else null)
+- Modify: `app/lib/balsm_app/screens/storage_sheet.dart` — fill `storageBreakdownSlot` with the design's Breakdown section (`storage.jsx` lines ~163-180: row = icon + label + "12.4 MB" + `UsageBar`)
+- Modify: app storage i18n (en + ar) — row labels below
+- Path matching: DB columns hold the vault locator returned by `EncryptedFileStore.save` — `'<userId>/<fileName>.enc'` (`encrypted_file_store.dart:104`); match against `listAll()` entries as `'${owner}/${fileName}.enc'`. If a stored value lacks the `.enc` suffix or owner prefix (older rows), normalize before matching.
+- Test: `packages/core/test/backup/storage_usage_test.dart`, extend `app/test/storage_sheet_test.dart`, extend `drive_backup_store_test.dart`
+
+**Interfaces:**
+- Consumes: `UserFileStore.listAll()` (Task 7), `GeneratedDatabase`, db file path (`kDbFileName` in app documents dir), vault root dir, `DriveBackupStore` (Task 5), `BackupService` (Task 11).
+- Produces:
+  - `enum UsageCategory { labTests, scans, reports, prescriptions, careFiles, checkInPhotos, healthData, other }`
+  - `class StorageUsage { final Map<UsageCategory, int> bytes; int get total; }` (`total` = sum of `bytes.values`)
+  - `class CloudQuota { final int usedBytes; final int? limitBytes; }` (`limitBytes` null = unlimited)
+  - `class StorageUsageService { StorageUsageService({required GeneratedDatabase db, required File dbFile, required Directory vaultRoot, required UserFileStore vault}); Future<StorageUsage> compute(); }`
+  - `final storageUsageProvider = FutureProvider<StorageUsage>(...)` (overridden in bootstrap)
+- **Attribution** (one query per source, paths matched against `listAll()` entries; a file counted once, first match wins in this order):
+  1. Check-in photos: `health_record.file_path` where `source = 'check-in'`
+  2. Lab tests / Scans / Reports: `health_record.file_path` by `type` = `lab` / `scan` / `report`
+  3. Scans / Reports (pregnancy): `pregnancy_item.attachment_ref` where `kind = 'scan'` → scans, `kind = 'doc'` → reports
+  4. Prescriptions: `prescription.attachment_path`
+  5. Care team files: `care_provider_file.path`
+  6. Other: every remaining vault file
+  - Size = `File.stat().size` of `<vaultRoot>/<owner>/<fileName>.enc` (no decryption). Soft-deleted rows (`deleted_at` not null) don't claim files (they fall to Other until purged).
+  - Health data = `dbFile` size + `-wal` file size if present.
+- **UI:** rows with size > 0 only, sorted by size desc; sizes formatted `KB` < 1 MB, `MB` < 1 GB, else `GB` with one decimal (`12.4 MB`), localized digits per locale. Each `UsageBar` is relative to the phone total. Totals: "On this phone: X" and, when backup is on, "Backup: X" (`lastBackupBytes`); Drive adds "· Y of Z used" from `quota()` (or "Y used" when `limitBytes` null); iCloud shows no quota. Never a fixed "of 5 GB".
+- Labels (en / ar): Lab tests / تحاليل, Scans / أشعة, Reports / تقارير, Prescriptions / الروشتات, Care team files / ملفات فريق الرعاية, Check-in photos / صور المتابعة, Health data / البيانات الصحية, Other / أخرى. (Copy may be tuned to match the design's wording.)
+
+- [ ] **Step 1: Write failing tests**:
+  - core: vault with 1 lab, 1 scan, 1 report, 1 check-in photo (record `type = 'scan'`, `source = 'check-in'`), 1 pregnancy scan, 1 prescription attachment, 1 care file, 1 orphan → each category's bytes equal the `.enc` sizes; check-in photo counted under `checkInPhotos` not `scans`; pregnancy scan under `scans`; orphan under `other`; soft-deleted record's file under `other`; `healthData` = db + wal size; `total` = sum and equals (all `.enc` sizes + db + wal).
+  - Drive: `quota()` maps `storageQuota.usage`/`limit`; missing `limit` → `limitBytes` null.
+  - widget: zero-byte rows hidden; rows sorted by size; Drive shows "of" quota text; iCloud shows no quota text; no "5 GB" string anywhere (`find.textContaining('5 GB')` → nothing).
+- [ ] **Step 2: Run** `cd packages/core && flutter test test/backup/storage_usage_test.dart` and `cd app && flutter test test/storage_sheet_test.dart` — FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** — PASS; `melos run analyze` clean.
+- [ ] **Step 5: Commit** `feat(backup): storage breakdown by category`
