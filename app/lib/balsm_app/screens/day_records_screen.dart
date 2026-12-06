@@ -638,6 +638,7 @@ class _SymptomLine extends StatelessWidget {
       label: label,
       onTapHint: editLabel,
       excludeSemantics: true,
+      onTap: onTap,
       child: PressHighlight(
         onTap: onTap,
         child: Container(

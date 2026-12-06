@@ -437,6 +437,7 @@ class _SourceRow extends StatelessWidget {
         button: true,
         label: '$label. $sub',
         excludeSemantics: true,
+        onTap: onTap,
         child: GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,

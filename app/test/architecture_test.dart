@@ -240,6 +240,37 @@ void main() {
     }
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
+
+  test('a Semantics button that excludes its child carries the tap itself', () {
+    // `excludeSemantics: true` drops everything below, including the tap
+    // action a GestureDetector / Pressable / InkWell would have given the node:
+    // TalkBack and VoiceOver then announce a button that a double tap cannot
+    // press. Flutter's labeledTapTargetGuideline only looks at nodes that
+    // already have a tap, so it cannot see this. Found on a device (#200).
+    final semantics = RegExp(r'\bSemantics\(');
+    final tapInChild = RegExp(r'\b(onTap|onPressed|GestureDetector|InkWell|Pressable|PressHighlight)\b');
+    final offenders = <String>[];
+    for (final dir in [
+      '${root.path}/app/lib',
+      '${root.path}/packages/core/lib',
+      for (final m in modules) '${root.path}/modules/$m/lib',
+    ]) {
+      for (final f in _dartFiles(dir)) {
+        final text = _stripCommentsAndImports(f.text);
+        for (final m in semantics.allMatches(text)) {
+          final args = _callArguments(text, m.end);
+          final head = args.split(RegExp(r'\bchild:')).first;
+          final excludes = RegExp(r'excludeSemantics:\s*true').hasMatch(head);
+          final isButton = RegExp(r'\bbutton:\s*true').hasMatch(head);
+          final tapsItself = RegExp(r'\bon(Tap|LongPress):').hasMatch(head);
+          if (excludes && isButton && !tapsItself && tapInChild.hasMatch(args.substring(head.length))) {
+            offenders.add('${f.rel(root)}: Semantics(button, excludeSemantics) without onTap');
+          }
+        }
+      }
+    }
+    expect(offenders, isEmpty, reason: offenders.join('\n'));
+  });
 }
 
 /// The text between the `(` that ends at [start] and its matching `)`.

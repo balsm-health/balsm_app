@@ -483,6 +483,7 @@ class _CategoryRow extends StatelessWidget {
       button: true,
       label: '${category.label(st)}, ${locSummary(st, targets)}',
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,

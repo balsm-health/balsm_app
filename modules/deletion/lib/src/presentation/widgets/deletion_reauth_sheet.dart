@@ -145,6 +145,7 @@ class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
                       button: true,
                       label: show ? m.reauthHidePassword : m.reauthShowPassword,
                       excludeSemantics: true,
+                      onTap: () => _showPassword.value = !show,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => _showPassword.value = !show,

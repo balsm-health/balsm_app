@@ -148,6 +148,7 @@ class _PhoneFieldState extends State<PhoneField> {
             button: true,
             label: s.strings.common.ph_country_of(_country.dialCode),
             excludeSemantics: true,
+            onTap: _pickCountry,
             child: Pressable(
               onTap: _pickCountry,
               child: Container(
@@ -353,6 +354,7 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
                           selected: active,
                           label: '${country.name(kCatalog, locale: locale)} ${country.dialCode}',
                           excludeSemantics: true,
+                          onTap: () => Navigator.pop(context, country),
                           child: GestureDetector(
                             onTap: () => Navigator.pop(context, country),
                             behavior: HitTestBehavior.opaque,

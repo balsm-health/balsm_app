@@ -279,6 +279,7 @@ class _AvatarButton extends StatelessWidget {
       button: true,
       label: s.strings.home.a11y_accounts,
       excludeSemantics: true,
+      onTap: onTap,
       child: Pressable(
         onTap: onTap,
         scale: 0.95,

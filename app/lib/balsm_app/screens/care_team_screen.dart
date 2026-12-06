@@ -1301,6 +1301,7 @@ class _LinkRow extends StatelessWidget {
               button: true,
               label: '${s.strings.care.care_link_opens(s.gender)} $host',
               excludeSemantics: true,
+              onTap: onOpen,
               child: GestureDetector(
                 onTap: onOpen,
                 behavior: HitTestBehavior.opaque,
@@ -1357,6 +1358,7 @@ class _AttachEmpty extends StatelessWidget {
       button: true,
       label: '${c.care_attach_empty}. ${c.care_attach_empty_h}',
       excludeSemantics: true,
+      onTap: onTap,
       child: Pressable(
         onTap: onTap,
         child: DashedBorder(

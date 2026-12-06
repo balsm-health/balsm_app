@@ -603,6 +603,7 @@ class _TypeChip extends StatelessWidget {
       expanded: open,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: MinTapTarget(
         child: Pressable(
           onTap: onTap,

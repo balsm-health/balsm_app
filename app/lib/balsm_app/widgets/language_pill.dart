@@ -19,6 +19,7 @@ class LanguagePill extends StatelessWidget {
       button: true,
       label: toEn ? s.strings.onboarding.lang_to_en : s.strings.onboarding.lang_to_ar,
       excludeSemantics: true,
+      onTap: () => s.setLang(toEn ? LanguageCode.en : LanguageCode.ar),
       child: MinTapTarget(
         child: Pressable(
           onTap: () => s.setLang(toEn ? LanguageCode.en : LanguageCode.ar),
