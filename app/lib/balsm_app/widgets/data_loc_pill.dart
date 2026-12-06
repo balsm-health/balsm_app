@@ -32,6 +32,13 @@ class DataLocPill extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${st.store_loc_label}: ${locSummary(st, targets)}',
+      // The excluded Pressable's tap goes with it; the node carries its own.
+      onTap: () => showAppSheet<void>(
+        context,
+        name: 'data_location',
+        textDirection: s.dir,
+        builder: (_) => _WhereSheet(s: s, category: category),
+      ),
       excludeSemantics: true,
       child: MinTapTarget(
         child: Pressable(

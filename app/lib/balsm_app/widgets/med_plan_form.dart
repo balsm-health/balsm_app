@@ -166,22 +166,25 @@ class _MedPlanCardState extends State<MedPlanCard> {
             ],
           ),
           if (onRemove != null)
+            // A "Remove" button (it was read as "Close", with no role). The hit
+            // area stays the drawn 26: a 48 square here would sit over the name
+            // field's end and turn a stray tap into a removal.
             PositionedDirectional(
               top: 0,
               end: 0,
-              child: Material(
-                color: AppColors.ink50,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
+              child: Semantics(
+                button: true,
+                label: s.strings.common.a11y_remove,
+                onTap: onRemove,
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: onRemove,
-                  child: SizedBox(
+                  child: Container(
                     width: 26,
                     height: 26,
-                    child: Semantics(
-                      label: s.strings.common.a11y_close,
-                      child: const Icon(LucideIcons.x, size: 13, color: AppColors.textTertiary),
-                    ),
+                    decoration: const BoxDecoration(color: AppColors.ink50, shape: BoxShape.circle),
+                    child: const Icon(LucideIcons.x, size: 13, color: AppColors.textTertiary),
                   ),
                 ),
               ),
@@ -290,36 +293,34 @@ class _Choice extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final fg = selected ? s.accent.d : AppColors.textSecondary;
-    return Semantics(
+    return Pressable(
+      onTap: onTap,
+      scale: 0.97,
       button: true,
       selected: selected,
-      child: Pressable(
-        onTap: onTap,
-        scale: 0.97,
-        child: AnimatedContainer(
-          duration: Motion.base,
-          curve: Motion.easeOut,
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: selected ? s.accent.bg : AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 16, color: fg),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: numeric
-                    ? Typo.num(size: FontSizes.bodySm, color: fg)
-                    : Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: fg),
-              ),
-            ],
-          ),
+      child: AnimatedContainer(
+        duration: Motion.base,
+        curve: Motion.easeOut,
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: selected ? s.accent.bg : AppColors.white,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 16, color: fg),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: numeric
+                  ? Typo.num(size: FontSizes.bodySm, color: fg)
+                  : Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: fg),
+            ),
+          ],
         ),
       ),
     );

@@ -1438,6 +1438,9 @@ class CommonStrings_ar extends CommonStrings {
   String get a11y_qr => "رمز QR";
   String get a11y_edit => "تعديل";
   String get a11y_notifications => "الإشعارات";
+  String get a11y_remove => "إزالة";
+  String get a11y_decimal => "فاصلة عشرية";
+  String get a11y_delete_digit => "حذف رقم";
   String get cancel => "إلغاء";
   String get acc_active => "الحساب النشط";
   String get acc_not_signed_in => "لم يتم تسجيل الدخول";
@@ -1607,6 +1610,12 @@ class CommonStrings_ar extends CommonStrings {
         return a11y_edit;
       case 'a11y_notifications':
         return a11y_notifications;
+      case 'a11y_remove':
+        return a11y_remove;
+      case 'a11y_decimal':
+        return a11y_decimal;
+      case 'a11y_delete_digit':
+        return a11y_delete_digit;
       case 'cancel':
         return cancel;
       case 'acc_active':
@@ -3604,6 +3613,12 @@ class RecordsStrings_ar extends RecordsStrings {
   String get att_paste_empty => "لا يوجد ما يُلصق.";
   String get att_one_file => "ملف واحد";
   String att_n_files(String n) => "$n ملفات";
+  String get att_a11y_photo => "مرفق صورة";
+  String get att_a11y_pdf => "مرفق PDF";
+  String att_a11y_of(String n, String total) => "$n من $total";
+  String get att_a11y_remove => "إزالة المرفق";
+  String get att_a11y_prev => "الملف السابق";
+  String get att_a11y_next => "الملف التالي";
   String rec_n_selected(String n) => "$n محدد";
   String rec_delete_n_title(String n) => "حذف $n من السجلات؟";
   String get rec_delete_n_body =>
@@ -3754,6 +3769,18 @@ class RecordsStrings_ar extends RecordsStrings {
         return att_one_file;
       case 'att_n_files':
         return att_n_files;
+      case 'att_a11y_photo':
+        return att_a11y_photo;
+      case 'att_a11y_pdf':
+        return att_a11y_pdf;
+      case 'att_a11y_of':
+        return att_a11y_of;
+      case 'att_a11y_remove':
+        return att_a11y_remove;
+      case 'att_a11y_prev':
+        return att_a11y_prev;
+      case 'att_a11y_next':
+        return att_a11y_next;
       case 'rec_n_selected':
         return rec_n_selected;
       case 'rec_delete_n_title':

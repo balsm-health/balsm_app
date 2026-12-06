@@ -296,6 +296,7 @@ class _SelectedChip extends StatelessWidget {
                 width: 24,
                 height: 24,
                 child: Semantics(
+                  button: true,
                   label: removeLabel,
                   child: Icon(LucideIcons.x, size: 14, color: s.accent.d),
                 ),
@@ -317,19 +318,23 @@ class _ClearAllButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: Typo.meta(ar: s.rtl).copyWith(
-            fontSize: FontSizes.meta,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textTertiary,
-            decoration: TextDecoration.underline,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: Typo.meta(ar: s.rtl).copyWith(
+              fontSize: FontSizes.meta,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textTertiary,
+              decoration: TextDecoration.underline,
+            ),
           ),
         ),
       ),
@@ -468,21 +473,30 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) {
     final on = active;
     final fg = on ? s.accent.d : AppColors.textSecondary;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 13),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? s.accent.bg : AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
-        ),
-        child: Text(
-          label,
-          softWrap: false,
-          style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
+    // Selected is spoken: the accent fill alone is colour.
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        // The 34 pill keeps its look inside a 48 target (CODING_STANDARDS §15).
+        child: MinTapTarget(
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? s.accent.bg : AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
+            ),
+            child: Text(
+              label,
+              softWrap: false,
+              style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ),
         ),
       ),
     );

@@ -49,6 +49,8 @@ class SocialButton extends StatelessWidget {
       enabled: onTap != null,
       label: label,
       value: busy ? loadingLabel : null,
+      // The excluded Pressable's tap goes with it; the node carries its own.
+      onTap: onTap,
       excludeSemantics: true,
       child: Opacity(
         opacity: dimmed ? 0.4 : 1,

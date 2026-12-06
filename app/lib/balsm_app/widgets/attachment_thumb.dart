@@ -23,11 +23,16 @@ class VaultAttachmentThumb extends ConsumerWidget {
     this.height = 140,
     this.compact = false,
     this.onOpen,
+    this.semanticLabel,
   });
 
   final String path;
   final String? title;
   final double height;
+
+  /// What a screen reader says for the thumb. Defaults to its kind and title
+  /// ("Photo attachment, Lab report"); a gallery passes the position too.
+  final String? semanticLabel;
 
   /// Design `AttachmentThumb`'s `compact` prop: a square grid tile rather than
   /// a full-width card. Images still cover the tile; everything else becomes a
@@ -42,142 +47,156 @@ class VaultAttachmentThumb extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     final isPdf = path.toLowerCase().endsWith('.pdf');
+    final r = s.strings.records;
+    final open = onOpen ?? () => VaultFileViewer.open(context, path: path, title: title);
+    // One labelled button per thumb: the picture itself says nothing to a
+    // screen reader, and "PDF" alone does not say it opens.
+    final kind = isPdf ? r.att_a11y_pdf : r.att_a11y_photo;
+    final label = semanticLabel ?? switch (title) { final t? when t.isNotEmpty => '$kind, $t', _ => kind };
+    Widget announce(Widget child) =>
+        Semantics(button: true, image: !isPdf, label: label, onTap: open, excludeSemantics: true, child: child);
     if (compact) {
-      return GestureDetector(
-        onTap: onOpen ?? () => VaultFileViewer.open(context, path: path, title: title),
-        child: Container(
-          height: height,
-          decoration: BoxDecoration(
-            color: isPdf ? AppColors.cream50 : AppColors.ink800,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          alignment: Alignment.center,
-          child: isPdf
-              ? Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.fileText, size: 22, color: AppColors.hueViolet),
-                      const SizedBox(height: 4),
-                      Text(
-                        'PDF',
-                        style: Typo.bodySm(ar: s.rtl).copyWith(
-                          fontSize: FontSizes.meta,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : VaultImage(path: path, height: height),
-        ),
-      );
-    }
-    if (!isPdf) {
-      return GestureDetector(
-        onTap: onOpen ?? () => VaultFileViewer.open(context, path: path, title: title),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          child: Stack(
-            children: [
-              VaultImage(path: path, height: height),
-              Positioned.fill(
-                child: Center(
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(color: AppColors.overPhoto, shape: BoxShape.circle),
-                    child: const Icon(LucideIcons.maximize2, size: 18, color: AppColors.white),
-                  ),
-                ),
-              ),
-              if (title case final titleValue? when title!.isNotEmpty)
-                PositionedDirectional(
-                  start: 0,
-                  end: 0,
-                  bottom: 0,
-                  child: Container(
-                    padding: const EdgeInsetsDirectional.fromSTEB(12, 14, 12, 8),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, AppColors.overPhoto],
-                      ),
-                    ),
-                    child: Row(
+      return announce(
+        GestureDetector(
+          onTap: open,
+          child: Container(
+            height: height,
+            decoration: BoxDecoration(
+              color: isPdf ? AppColors.cream50 : AppColors.ink800,
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: Border.all(color: AppColors.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            alignment: Alignment.center,
+            child: isPdf
+                ? Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.image, size: 13, color: AppColors.white),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            titleValue,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Typo.bodySm(ar: s.rtl).copyWith(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: FontSizes.meta,
-                            ),
+                        const Icon(LucideIcons.fileText, size: 22, color: AppColors.hueViolet),
+                        const SizedBox(height: 4),
+                        Text(
+                          'PDF',
+                          style: Typo.bodySm(ar: s.rtl).copyWith(
+                            fontSize: FontSizes.meta,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
                     ),
+                  )
+                : VaultImage(path: path, height: height),
+          ),
+        ),
+      );
+    }
+    if (!isPdf) {
+      return announce(
+        GestureDetector(
+          onTap: open,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            child: Stack(
+              children: [
+                VaultImage(path: path, height: height),
+                Positioned.fill(
+                  child: Center(
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: const BoxDecoration(color: AppColors.overPhoto, shape: BoxShape.circle),
+                      child: const Icon(LucideIcons.maximize2, size: 18, color: AppColors.white),
+                    ),
                   ),
                 ),
-            ],
+                if (title case final titleValue? when title!.isNotEmpty)
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsetsDirectional.fromSTEB(12, 14, 12, 8),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, AppColors.overPhoto],
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(LucideIcons.image, size: 13, color: AppColors.white),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              titleValue,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Typo.bodySm(ar: s.rtl).copyWith(
+                                color: AppColors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: FontSizes.meta,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       );
     }
     // Non-visual kinds: row card.
-    return Material(
-      color: AppColors.white,
-      borderRadius: BorderRadius.circular(AppRadii.lg),
-      child: InkWell(
+    return announce(
+      Material(
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        onTap: onOpen ?? () => VaultFileViewer.open(context, path: path, title: title),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration:
-                    BoxDecoration(color: AppColors.hueViolet50, borderRadius: BorderRadius.circular(AppRadii.md)),
-                child: const Icon(LucideIcons.fileText, size: 20, color: AppColors.hueViolet),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title ?? path.split('/').last,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.ltr,
-                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'PDF',
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, fontSize: FontSizes.meta),
-                    ),
-                  ],
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          onTap: open,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration:
+                      BoxDecoration(color: AppColors.hueViolet50, borderRadius: BorderRadius.circular(AppRadii.md)),
+                  child: const Icon(LucideIcons.fileText, size: 20, color: AppColors.hueViolet),
                 ),
-              ),
-              const Icon(LucideIcons.eye, size: 18, color: AppColors.textHint),
-            ],
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title ?? path.split('/').last,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: TextDirection.ltr,
+                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'PDF',
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, fontSize: FontSizes.meta),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(LucideIcons.eye, size: 18, color: AppColors.textHint),
+              ],
+            ),
           ),
         ),
       ),
@@ -256,17 +275,35 @@ class VaultAttachmentGallery extends StatelessWidget {
 
     final lead = paths.isEmpty ? null : paths.first;
     final rest = paths.length <= 1 ? const <String>[] : paths.sublist(1);
+    final r = s.strings.records;
+
+    /// "Photo attachment, 2 of 5" — the kind, and where it sits in the set.
+    String tileLabel(int i) {
+      final kind = paths[i].toLowerCase().endsWith('.pdf') ? r.att_a11y_pdf : r.att_a11y_photo;
+      return paths.length == 1 ? kind : '$kind, ${r.att_a11y_of('${i + 1}', '${paths.length}')}';
+    }
+
+    /// The tile opens the viewer on the whole set at [i]; the thumb's own
+    /// single-file action is replaced, for touch and for a screen reader.
+    Widget tile(int i, Widget thumb) {
+      void open() => VaultFileViewer.openAll(context, paths: paths, index: i, title: title);
+      return Semantics(
+        button: true,
+        label: tileLabel(i),
+        onTap: open,
+        excludeSemantics: true,
+        child: GestureDetector(onTap: open, child: AbsorbPointer(child: thumb)),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (lead != null)
           _Removable(
+            label: '${r.att_a11y_remove}, ${tileLabel(0)}',
             onRemove: switch (onRemove) { final onRemove? => () => onRemove(0), _ => null },
-            child: GestureDetector(
-              onTap: () => VaultFileViewer.openAll(context, paths: paths, title: title),
-              child: AbsorbPointer(child: VaultAttachmentThumb(path: lead, title: title, height: height)),
-            ),
+            child: tile(0, VaultAttachmentThumb(path: lead, title: title, height: height)),
           ),
         if (rest.isNotEmpty || onAdd != null) ...[
           if (lead != null) const SizedBox(height: _gap),
@@ -287,11 +324,9 @@ class VaultAttachmentGallery extends StatelessWidget {
                       width: tileW,
                       height: 96,
                       child: _Removable(
+                        label: '${r.att_a11y_remove}, ${tileLabel(i + 1)}',
                         onRemove: switch (onRemove) { final onRemove? => () => onRemove(i + 1), _ => null },
-                        child: GestureDetector(
-                          onTap: () => VaultFileViewer.openAll(context, paths: paths, index: i + 1, title: title),
-                          child: AbsorbPointer(child: VaultAttachmentThumb(path: p, height: 96, compact: true)),
-                        ),
+                        child: tile(i + 1, VaultAttachmentThumb(path: p, height: 96, compact: true)),
                       ),
                     );
                   }),
@@ -301,6 +336,7 @@ class VaultAttachmentGallery extends StatelessWidget {
                       height: tileH,
                       child: Pressable(
                         onTap: onAdd,
+                        button: true,
                         child: DashedBorder(
                           color: AppColors.borderStrong,
                           radius: AppRadii.lg,
@@ -357,8 +393,11 @@ class VaultAttachmentGallery extends StatelessWidget {
 
 /// Overlays the design's remove affordance on a tile.
 class _Removable extends StatelessWidget {
-  const _Removable({required this.child, this.onRemove});
+  const _Removable({required this.child, required this.label, this.onRemove});
   final Widget child;
+
+  /// "Remove attachment, 2 of 5" — the × alone is a glyph.
+  final String label;
   final VoidCallback? onRemove;
 
   @override
@@ -370,17 +409,33 @@ class _Removable extends StatelessWidget {
     return Stack(
       children: [
         child,
+        // The 26 disc is drawn 8 in from the corner, as designed; the hit
+        // area is the 48 square around it (CODING_STANDARDS §15).
         PositionedDirectional(
-          top: 8,
-          end: 8,
-          child: GestureDetector(
+          top: 0,
+          end: 0,
+          child: Semantics(
+            button: true,
+            label: label,
             onTap: onRemove,
-            child: Container(
-              width: 26,
-              height: 26,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(color: AppColors.overPhoto, shape: BoxShape.circle),
-              child: const Icon(LucideIcons.x, size: 14, color: AppColors.white),
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onRemove,
+              child: SizedBox.square(
+                dimension: BalsmWindow.touchTarget,
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    margin: const EdgeInsetsDirectional.only(top: 8, end: 8),
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: AppColors.overPhoto, shape: BoxShape.circle),
+                    child: const Icon(LucideIcons.x, size: 14, color: AppColors.white),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

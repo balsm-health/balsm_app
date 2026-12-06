@@ -99,7 +99,9 @@ class PButton extends StatelessWidget {
         border = Border.all(color: AppColors.border);
       case BtnVariant.ghost:
         bg = Colors.transparent;
-        fg = color ?? a.main;
+        // The darker shade by default: the bright accent is 3.7:1 on white,
+        // under the 4.5:1 a label needs.
+        fg = color ?? a.d;
       case BtnVariant.soft:
         bg = a.bg;
         fg = a.d;
@@ -108,7 +110,7 @@ class PButton extends StatelessWidget {
         fg = ColorContrast.onFill(AppColors.danger);
       case BtnVariant.link:
         bg = Colors.transparent;
-        fg = color ?? a.main;
+        fg = color ?? a.d; // as ghost: readable on white
     }
 
     // `.b-btn-link` is text, not a slab: auto height, underlined, 2px inset.
@@ -190,6 +192,10 @@ class PButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: label,
+      // Excluding the children drops the GestureDetector's tap with them, so
+      // the node carries the action itself — otherwise a screen reader's
+      // double-tap has nothing to invoke.
+      onTap: enabled ? onTap : null,
       excludeSemantics: true,
       child: MinTapTarget(
         child: Opacity(

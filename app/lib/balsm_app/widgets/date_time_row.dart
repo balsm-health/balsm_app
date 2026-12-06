@@ -141,8 +141,10 @@ class _DateTimeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    // One button: "Date, 12 Mar" read together.
     return PressHighlight(
       onTap: onTap,
+      button: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         child: Row(

@@ -114,12 +114,15 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
               end: 64,
               child: Column(
                 children: [
-                  Text(
-                    titleValue,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white, fontWeight: FontWeight.w600),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      titleValue,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white, fontWeight: FontWeight.w600),
+                    ),
                   ),
                   // Kind · size meta (design att-bar) — derived from the decrypted
                   // bytes; nothing else about the file is disclosed.
@@ -145,6 +148,7 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
               child: Center(
                 child: _NavDisc(
                   icon: backChevron(context),
+                  label: s.strings.records.att_a11y_prev,
                   onTap: () => _step(-1),
                 ),
               ),
@@ -156,6 +160,7 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
               child: Center(
                 child: _NavDisc(
                   icon: forwardChevron(context),
+                  label: s.strings.records.att_a11y_next,
                   onTap: () => _step(1),
                 ),
               ),
@@ -193,6 +198,11 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
           child: Center(
             child: Image.memory(
               bytes,
+              // The picture is the record; say what it is, not nothing.
+              semanticLabel: switch (title) {
+                final t? when t.isNotEmpty => t,
+                _ => AppScope.of(context).strings.records.att_a11y_photo,
+              },
               fit: BoxFit.contain,
               width: double.infinity,
               // Decode for the screen, not for the sensor: a full camera frame
@@ -230,22 +240,38 @@ class _CantOpen extends StatelessWidget {
 }
 
 /// `.att-nav` — a 44px translucent disc over the stage.
+///
+/// A chevron says nothing to a screen reader, so the disc carries [label]
+/// ("Next file"); its target is 48 around the drawn 44.
 class _NavDisc extends StatelessWidget {
-  const _NavDisc({required this.icon, required this.onTap});
+  const _NavDisc({required this.icon, required this.label, required this.onTap});
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: AppColors.scrimHeavy,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 24, color: AppColors.white),
+          child: MinTapTarget(
+            child: Material(
+              color: AppColors.scrimHeavy,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onTap,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(icon, size: 24, color: AppColors.white),
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -267,15 +293,26 @@ class _ThumbStrip extends StatelessWidget {
   final double bottomInset;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsetsDirectional.fromSTEB(14, 12, 14, bottomInset + 18),
-        child: Row(
-          children: [
-            ...paths.indexed.map((e) {
-              final (n, p) = e;
-              return Padding(
-                padding: EdgeInsetsDirectional.only(end: n == paths.length - 1 ? 0 : 8),
+  Widget build(BuildContext context) {
+    final r = AppScope.of(context).strings.records;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsetsDirectional.fromSTEB(14, 12, 14, bottomInset + 18),
+      child: Row(
+        children: [
+          ...paths.indexed.map((e) {
+            final (n, p) = e;
+            final kind = p.toLowerCase().endsWith('.pdf') ? r.att_a11y_pdf : r.att_a11y_photo;
+            return Padding(
+              padding: EdgeInsetsDirectional.only(end: n == paths.length - 1 ? 0 : 8),
+              // "Photo attachment, 2 of 5", and which one is on screen — the
+              // white ring is the only other sign.
+              child: Semantics(
+                button: true,
+                selected: n == current,
+                label: '$kind, ${r.att_a11y_of('${n + 1}', '${paths.length}')}',
+                onTap: () => onPick(n),
+                excludeSemantics: true,
                 child: GestureDetector(
                   onTap: () => onPick(n),
                   child: Container(
@@ -292,9 +329,11 @@ class _ThumbStrip extends StatelessWidget {
                         : VaultImage(path: p, height: 54),
                   ),
                 ),
-              );
-            }),
-          ],
-        ),
-      );
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
 }

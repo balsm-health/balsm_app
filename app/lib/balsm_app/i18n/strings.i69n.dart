@@ -1326,6 +1326,9 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get a11y_qr => "QR code";
   String get a11y_edit => "Edit";
   String get a11y_notifications => "Notifications";
+  String get a11y_remove => "Remove";
+  String get a11y_decimal => "Decimal point";
+  String get a11y_delete_digit => "Delete digit";
   String get cancel => "Cancel";
   String get acc_active => "Active account";
   String get acc_not_signed_in => "Not signed in";
@@ -1493,6 +1496,12 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return a11y_edit;
       case 'a11y_notifications':
         return a11y_notifications;
+      case 'a11y_remove':
+        return a11y_remove;
+      case 'a11y_decimal':
+        return a11y_decimal;
+      case 'a11y_delete_digit':
+        return a11y_delete_digit;
       case 'cancel':
         return cancel;
       case 'acc_active':
@@ -3395,6 +3404,12 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String get att_paste_empty => "Nothing to paste.";
   String get att_one_file => "1 file";
   String att_n_files(String n) => "$n files";
+  String get att_a11y_photo => "Photo attachment";
+  String get att_a11y_pdf => "PDF attachment";
+  String att_a11y_of(String n, String total) => "$n of $total";
+  String get att_a11y_remove => "Remove attachment";
+  String get att_a11y_prev => "Previous file";
+  String get att_a11y_next => "Next file";
   String rec_n_selected(String n) => "$n selected";
   String rec_delete_n_title(String n) => "Delete $n records?";
   String get rec_delete_n_body =>
@@ -3542,6 +3557,18 @@ class RecordsStrings implements i69n.I69nMessageBundle {
         return att_one_file;
       case 'att_n_files':
         return att_n_files;
+      case 'att_a11y_photo':
+        return att_a11y_photo;
+      case 'att_a11y_pdf':
+        return att_a11y_pdf;
+      case 'att_a11y_of':
+        return att_a11y_of;
+      case 'att_a11y_remove':
+        return att_a11y_remove;
+      case 'att_a11y_prev':
+        return att_a11y_prev;
+      case 'att_a11y_next':
+        return att_a11y_next;
       case 'rec_n_selected':
         return rec_n_selected;
       case 'rec_delete_n_title':

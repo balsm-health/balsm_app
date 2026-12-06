@@ -290,9 +290,12 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      c.ph_country(s.gender),
-                      style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        c.ph_country(s.gender),
+                        style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                   RoundBtn(

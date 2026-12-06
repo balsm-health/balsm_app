@@ -28,7 +28,8 @@
     "copy": "نسخ",
     "skip": "تخطٍّ",
     "clear": "مسح",
-    "dismiss": "تجاهل"
+    "dismiss": "تجاهل",
+    "loading": "جارٍ التحميل"
   },
   "error": {
     "unknown": "حدث خطأ ما. حاول مرة أخرى."
@@ -139,5 +140,10 @@
   "restore_error": "الرمز غير صحيح أو لا توجد نسخة احتياطية. حاول مجددًا.",
   "restore_action": "استعادة",
   "calendar_months": "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر",
-  "calendar_weekdays": "أحد|إثن|ثلا|أرب|خمي|جمع|سبت"
+  "calendar_weekdays": "أحد|إثن|ثلا|أرب|خمي|جمع|سبت",
+  // Screen-reader labels for the date picker's icon-only controls.
+  "calendar_prev_month": "الشهر السابق",
+  "calendar_next_month": "الشهر التالي",
+  "calendar_choose_year": "اختيار السنة",
+  "step_of(int current, int total)": "الخطوة $current من $total"
 }

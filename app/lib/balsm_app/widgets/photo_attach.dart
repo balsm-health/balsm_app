@@ -238,7 +238,13 @@ class _LinkPromptSheetState extends State<_LinkPromptSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(r.att_url_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        r.att_url_title,
+                        style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
                   RoundBtn(
                     icon: LucideIcons.x,
@@ -348,7 +354,13 @@ class AttachSourceSheet extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(r.att_source_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      r.att_source_title,
+                      style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
                 RoundBtn(
                   icon: LucideIcons.x,
@@ -487,6 +499,7 @@ class NotePhotoAttach extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: PressHighlight(
+        button: true,
         onTap: () async {
           final picked = await pickImageAttach(context, camera: false);
           if (picked != null) onChanged(picked);
@@ -672,12 +685,14 @@ class _ImagePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final r = AppScope.of(context).strings.records;
     return Stack(
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadii.md),
           child: Image.memory(
             bytes,
+            semanticLabel: r.att_a11y_photo,
             width: double.infinity,
             height: height,
             fit: BoxFit.cover,
@@ -687,19 +702,31 @@ class _ImagePreview extends StatelessWidget {
             cacheHeight: (height * MediaQuery.devicePixelRatioOf(context)).round(),
           ),
         ),
+        // The 30 disc is drawn 8 in from the corner; the 48 square around
+        // it is the target (CODING_STANDARDS §15).
         PositionedDirectional(
-          top: 8,
-          end: 8,
-          child: Material(
-            color: AppColors.scrimHeavy,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
+          top: 0,
+          end: 0,
+          child: Semantics(
+            button: true,
+            label: r.att_a11y_remove,
+            onTap: onClear,
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: onClear,
-              child: const SizedBox(
-                width: 30,
-                height: 30,
-                child: Icon(LucideIcons.x, size: 15, color: AppColors.white),
+              child: SizedBox.square(
+                dimension: BalsmWindow.touchTarget,
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    margin: const EdgeInsetsDirectional.only(top: 8, end: 8),
+                    decoration: const BoxDecoration(color: AppColors.scrimHeavy, shape: BoxShape.circle),
+                    child: const Icon(LucideIcons.x, size: 15, color: AppColors.white),
+                  ),
+                ),
               ),
             ),
           ),
@@ -742,7 +769,11 @@ class _FileChip extends StatelessWidget {
               style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
             ),
           ),
-          IconButton(onPressed: onClear, icon: const Icon(LucideIcons.x, size: 16, color: AppColors.textHint)),
+          IconButton(
+            onPressed: onClear,
+            tooltip: s.strings.records.att_a11y_remove,
+            icon: const Icon(LucideIcons.x, size: 16, color: AppColors.textHint),
+          ),
         ],
       ),
     );
