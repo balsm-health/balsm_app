@@ -51,7 +51,7 @@ void main() {
 
   sqlite.Database open(File f, String hex) {
     final raw = sqlite.sqlite3.open(f.path)..execute("PRAGMA key = \"x'$hex'\"");
-    addTearDown(raw.dispose);
+    addTearDown(raw.close);
     return raw;
   }
 
@@ -129,12 +129,12 @@ void main() {
 
   test('a keyed snapshot with no tables is refused and leaves no target', () async {
     final snap = File('${dir.path}/no_tables.db');
-    final raw = sqlite.sqlite3.open(snap.path)
+    sqlite.sqlite3.open(snap.path)
       ..execute("PRAGMA key = \"x'${hexOf(snapshotKey)}'\"")
       ..execute('PRAGMA user_version = 3')
       ..execute('CREATE TABLE t (x)')
       ..execute('DROP TABLE t')
-      ..dispose();
+      ..close();
     expect(snap.lengthSync(), greaterThan(0));
     final target = File('${dir.path}/restored.db');
     await expectLater(

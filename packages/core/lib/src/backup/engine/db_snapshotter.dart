@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -179,9 +178,10 @@ class DbSnapshotter {
     final source = _openSnapshot(snapshot, snapshotHex);
     try {
       final version = _userVersion(source);
-      source.execute("ATTACH DATABASE '${_quote(target.path)}' AS tgt KEY \"x'$targetKeyHex'\"");
-      source.select("SELECT sqlcipher_export('tgt')");
-      source.execute('PRAGMA tgt.user_version = $version');
+      source
+        ..execute("ATTACH DATABASE '${_quote(target.path)}' AS tgt KEY \"x'$targetKeyHex'\"")
+        ..select("SELECT sqlcipher_export('tgt')")
+        ..execute('PRAGMA tgt.user_version = $version');
       final present =
           source.select("SELECT name FROM tgt.sqlite_master WHERE type = 'table'").map((r) => r.values.first).toSet();
       clearTables.where(present.contains).map((t) => 'DELETE FROM tgt.$t').forEach(source.execute);
@@ -206,10 +206,7 @@ class DbSnapshotter {
 
   /// Size in bytes of the live database file plus its `-wal` file, if any.
   Future<int> sourceBytes() async {
-    final sizes = await Future.wait(
-      [_dbFile, File('${_dbFile.path}-wal')].map((f) async => await f.exists() ? await f.length() : 0),
-    );
-    return sizes.fold<int>(0, (a, b) => a + b);
+    return [_dbFile, File('${_dbFile.path}-wal')].fold<int>(0, (a, f) => a + (f.existsSync() ? f.lengthSync() : 0));
   }
 
   Future<void> _detach() => _db.customStatement('DETACH DATABASE bk');

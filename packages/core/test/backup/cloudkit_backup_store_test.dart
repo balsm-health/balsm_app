@@ -30,7 +30,7 @@ void main() {
     expect(calls.single.method, 'put');
     expect(calls.single.arguments, {
       'path': 'backup/a/manifest',
-      'bytes': Uint8List.fromList([1, 2])
+      'bytes': Uint8List.fromList([1, 2]),
     });
   });
 

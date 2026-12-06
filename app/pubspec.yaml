@@ -111,6 +111,8 @@ dev_dependencies:
   # Test-only: analytics_consent_toggle_test seeds the KV store via
   # SharedPreferences.setMockInitialValues.
   shared_preferences: ^2.3.0
+  # Test-only: the SQLCipher snapshot tests open raw databases.
+  sqlite3: any
   # Test-only: the monkey e2e stubs external launches (tel:, mailto:, links) so a random tap cannot leave the app.
   url_launcher_platform_interface: ^2.3.2
   vm_service: ^15.3.0
