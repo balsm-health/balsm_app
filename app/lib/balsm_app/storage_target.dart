@@ -20,9 +20,7 @@ enum StorageTarget {
   /// Picker order: device first, then clouds.
   static const List<StorageTarget> picker = [local, icloud, gdrive, balsmCloud];
 
-  static final Map<String, StorageTarget> _byId = {
-    for (final t in values) t.id: t,
-  };
+  static final Map<String, StorageTarget> _byId = Map.fromEntries(values.map((t) => MapEntry(t.id, t)));
 
   /// Resolve a stored id, or null if unknown / retired.
   static StorageTarget? tryFromId(String id) => _byId[id];
@@ -69,7 +67,7 @@ enum DataCategory {
   /// Stable key, for prefs and for the `cat` a screen's pill names.
   String get id => name;
 
-  static final Map<String, DataCategory> _byId = {for (final c in values) c.id: c};
+  static final Map<String, DataCategory> _byId = Map.fromEntries(values.map((c) => MapEntry(c.id, c)));
 
   static DataCategory? tryFromId(String id) => _byId[id];
 

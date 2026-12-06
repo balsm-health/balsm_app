@@ -45,10 +45,10 @@ List<MapPackListItem> buildMapPackList({
   required Map<String, double> downloading,
   required Set<String> failed,
 }) {
-  final byGovernorate = <String, Map<MapPackKind, MapPackDownloadRow>>{};
-  for (final row in downloaded) {
-    (byGovernorate[row.governorateId] ??= {})[row.kind] = row;
-  }
+  final byGovernorate = downloaded.fold(<String, Map<MapPackKind, MapPackDownloadRow>>{}, (acc, row) {
+    (acc[row.governorateId] ??= {})[row.kind] = row;
+    return acc;
+  });
 
   return catalogue.map((pack) {
     final name = names[pack.id] ?? pack.name;
@@ -102,10 +102,10 @@ List<MapPackListItem> buildOfflineMapPackList({
   required List<MapPackDownloadRow> downloaded,
   required Map<String, String> names,
 }) {
-  final byGovernorate = <String, Map<MapPackKind, MapPackDownloadRow>>{};
-  for (final row in downloaded) {
-    (byGovernorate[row.governorateId] ??= {})[row.kind] = row;
-  }
+  final byGovernorate = downloaded.fold(<String, Map<MapPackKind, MapPackDownloadRow>>{}, (acc, row) {
+    (acc[row.governorateId] ??= {})[row.kind] = row;
+    return acc;
+  });
 
   final items = <MapPackListItem>[];
   byGovernorate.forEach((governorateId, kinds) {

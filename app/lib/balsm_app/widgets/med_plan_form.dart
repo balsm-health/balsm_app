@@ -39,9 +39,8 @@ class _MedPlanCardState extends State<MedPlanCard> {
 
   @override
   void dispose() {
-    for (final c in [_name, _dose, _notes, _freqN, _freqOther, _durN, _durOther]) {
-      c.dispose();
-    }
+    void disposeOf(TextEditingController c) => c.dispose();
+    [_name, _dose, _notes, _freqN, _freqOther, _durN, _durOther].forEach(disposeOf);
     super.dispose();
   }
 
@@ -224,20 +223,23 @@ class _Timing extends StatelessWidget {
             _FieldLabel(m.med_when, strong: true),
             Row(
               children: [
-                for (final (evening, icon, label) in [
+                ...[
                   (false, LucideIcons.sunrise, m.morning),
                   (true, LucideIcons.moon, m.evening),
-                ]) ...[
-                  if (evening) const SizedBox(width: 8),
-                  Expanded(
-                    child: _Choice(
-                      selected: draft.evening == evening,
-                      icon: icon,
-                      label: label,
-                      onTap: () => onChanged(draft.copyWith(evening: evening)),
+                ].expand((e) {
+                  final (evening, icon, label) = e;
+                  return [
+                    if (evening) const SizedBox(width: 8),
+                    Expanded(
+                      child: _Choice(
+                        selected: draft.evening == evening,
+                        icon: icon,
+                        label: label,
+                        onTap: () => onChanged(draft.copyWith(evening: evening)),
+                      ),
                     ),
-                  ),
-                ],
+                  ];
+                }),
               ],
             ),
           ],

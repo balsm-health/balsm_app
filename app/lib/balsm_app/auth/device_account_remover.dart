@@ -67,9 +67,7 @@ class DeviceAccountRemover {
       await discardOwner(_db, owner: owner);
       await _files.deleteOwnerFiles(owner: owner);
     }
-    for (final k in [...kDeviceAccountFlowKeys, ..._kSessionTokens]) {
-      await _storage.deleteToken(k);
-    }
+    await Future.forEach([...kDeviceAccountFlowKeys, ..._kSessionTokens], _storage.deleteToken);
     // Last: until the mode is gone, a crash lands back on Unlock and this
     // can run again.
     await _offline.wipe();

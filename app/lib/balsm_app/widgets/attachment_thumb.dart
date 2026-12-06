@@ -281,8 +281,9 @@ class VaultAttachmentGallery extends StatelessWidget {
                 spacing: _gap,
                 runSpacing: _gap,
                 children: [
-                  for (final (i, p) in rest.indexed)
-                    SizedBox(
+                  ...rest.indexed.map((e) {
+                    final (i, p) = e;
+                    return SizedBox(
                       width: tileW,
                       height: 96,
                       child: _Removable(
@@ -292,7 +293,8 @@ class VaultAttachmentGallery extends StatelessWidget {
                           child: AbsorbPointer(child: VaultAttachmentThumb(path: p, height: 96, compact: true)),
                         ),
                       ),
-                    ),
+                    );
+                  }),
                   if (onAdd case final onAdd?)
                     SizedBox(
                       width: tileW,

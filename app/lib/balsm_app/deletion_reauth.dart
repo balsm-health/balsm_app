@@ -32,17 +32,18 @@ class AppDeletionReauthPort implements DeletionReauthPort {
   bool get isRequired => _state.accountMode != AccountMode.deviceOnly;
 
   @override
-  List<DeletionReauthProvider> get providers => [
-        for (final p in availableSocialProviders(
-          config: FlavorConfig.current,
-          platform: _platform ?? defaultTargetPlatform,
-          isWeb: _isWeb ?? kIsWeb,
-        ))
-          switch (p) {
-            SocialProvider.apple => DeletionReauthProvider.apple,
-            SocialProvider.google => DeletionReauthProvider.google,
-          },
-      ];
+  List<DeletionReauthProvider> get providers => availableSocialProviders(
+        config: FlavorConfig.current,
+        platform: _platform ?? defaultTargetPlatform,
+        isWeb: _isWeb ?? kIsWeb,
+      )
+          .map(
+            (p) => switch (p) {
+              SocialProvider.apple => DeletionReauthProvider.apple,
+              SocialProvider.google => DeletionReauthProvider.google,
+            },
+          )
+          .toList();
 
   @override
   Future<SocialReauthResult> obtain(DeletionReauthProvider provider) async {

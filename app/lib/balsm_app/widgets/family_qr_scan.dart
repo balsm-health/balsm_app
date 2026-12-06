@@ -54,10 +54,9 @@ class _FamilyQrScanViewState extends ConsumerState<FamilyQrScanView> {
     if (segs.length != 2 || (segs[0] != PublicQrPaths.token && segs[0] != PublicQrPaths.legacyEmergency)) {
       return null;
     }
-    var key = '';
-    for (final part in uri.fragment.split('&')) {
-      if (part.startsWith('k=')) key = part.substring(2);
-    }
+    final key =
+        uri.fragment.split('&').where((part) => part.startsWith('k=')).map((part) => part.substring(2)).lastOrNull ??
+            '';
     if (key.isEmpty) return null;
     return (jti: segs[1], key: key);
   }
@@ -157,8 +156,8 @@ class _FamilyQrScanViewState extends ConsumerState<FamilyQrScanView> {
                   ),
                 ),
                 // Corner brackets.
-                for (final c in const ['tl', 'tr', 'bl', 'br'])
-                  PositionedDirectional(
+                ...const ['tl', 'tr', 'bl', 'br'].map(
+                  (c) => PositionedDirectional(
                     top: c[0] == 't' ? 26 : null,
                     bottom: c[0] == 'b' ? 26 : null,
                     start: c[1] == 'l' ? 26 : null,
@@ -178,6 +177,7 @@ class _FamilyQrScanViewState extends ConsumerState<FamilyQrScanView> {
                       ),
                     ),
                   ),
+                ),
                 if (!found) const _ScanLine(),
                 if (found)
                   Center(

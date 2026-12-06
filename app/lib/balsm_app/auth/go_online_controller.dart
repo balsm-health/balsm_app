@@ -87,6 +87,7 @@ class GoOnlineController {
   final AccountProfileUseCase _profile;
 
   static const kUserId = 'balsm.user_id';
+
   /// The existing server account a [GoOnlineOutcome.needsMergeChoice] verify
   /// found. Kept in storage, not in memory, so the choice survives a restart
   /// and the merge step reads one source.
@@ -184,10 +185,7 @@ class GoOnlineController {
   /// screen then offers only that one.
   Future<MergeChoice?> pendingChoice() async {
     final v = await _storage.readToken(kPendingMergeChoice);
-    for (final c in MergeChoice.values) {
-      if (c.name == v) return c;
-    }
-    return null;
+    return MergeChoice.values.where((c) => c.name == v).firstOrNull;
   }
 
   /// Merge-or-discard, choice 1: adds this phone's data to the existing

@@ -129,10 +129,10 @@ class DriftCareDirectoryDataSource extends LocalCareDirectoryDataSource {
   @override
   Future<List<List<CareEntity>>> findMany(Iterable<CareQueryId> keys) async {
     final out = <List<CareEntity>>[];
-    for (final k in keys) {
+    await Future.forEach(keys, (k) async {
       final hit = await find(k);
       if (hit != null) out.add(hit);
-    }
+    });
     return out;
   }
 
@@ -141,9 +141,7 @@ class DriftCareDirectoryDataSource extends LocalCareDirectoryDataSource {
 
   @override
   Future<void> putBulk(Map<CareQueryId, List<CareEntity>> values) async {
-    for (final e in values.entries) {
-      await put(e.key, e.value);
-    }
+    await Future.forEach(values.entries, (e) => put(e.key, e.value));
   }
 
   @override
@@ -155,9 +153,7 @@ class DriftCareDirectoryDataSource extends LocalCareDirectoryDataSource {
 
   @override
   Future<void> deleteMany(Iterable<CareQueryId> keys) async {
-    for (final k in keys) {
-      await delete(k);
-    }
+    await Future.forEach(keys, delete);
   }
 
   @override

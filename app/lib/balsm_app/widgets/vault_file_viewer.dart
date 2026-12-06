@@ -269,8 +269,9 @@ class _ThumbStrip extends StatelessWidget {
         padding: EdgeInsetsDirectional.fromSTEB(14, 12, 14, bottomInset + 18),
         child: Row(
           children: [
-            for (final (n, p) in paths.indexed)
-              Padding(
+            ...paths.indexed.map((e) {
+              final (n, p) = e;
+              return Padding(
                 padding: EdgeInsetsDirectional.only(end: n == paths.length - 1 ? 0 : 8),
                 child: GestureDetector(
                   onTap: () => onPick(n),
@@ -288,7 +289,8 @@ class _ThumbStrip extends StatelessWidget {
                         : VaultImage(path: p, height: 54),
                   ),
                 ),
-              ),
+              );
+            }),
           ],
         ),
       );

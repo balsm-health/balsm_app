@@ -98,7 +98,7 @@ Future<void> main(List<String> args) async {
   // Every supported language, one app run. Arabic is not a translation pass of
   // the English capture — RTL mirrors the whole layout, so each locale needs
   // its own photograph of every screen.
-  for (final lang in const ['en', 'ar']) {
+  await Future.forEach(const ['en', 'ar'], (lang) async {
     await ext('ext.balsm.setLang', {'lang': lang});
 
     await ext('ext.balsm.go', {'route': 'welcome'});
@@ -106,7 +106,7 @@ Future<void> main(List<String> args) async {
 
     await ext('ext.balsm.go', {'route': 'app'});
     await Future<void>.delayed(const Duration(seconds: 3)); // boot splash
-    for (final (tab, name) in const [
+    await Future.forEach(const [
       ('home', '04_home'),
       ('map', '05_care_map'),
       ('meds', '06_medications'),
@@ -114,10 +114,11 @@ Future<void> main(List<String> args) async {
       ('records', '08_records'),
       ('trends', '09_trends'),
       ('profile', '10_profile'),
-    ]) {
+    ], (entry) async {
+      final (tab, name) = entry;
       await ext('ext.balsm.setTab', {'tab': tab});
       await shot(lang, name);
-    }
+    });
 
     // The two things a patient actually DOES in the app, rather than screens
     // they read. Both are modal flows, so each is opened from the shell and
@@ -144,18 +145,19 @@ Future<void> main(List<String> args) async {
     // (docshots_seed.dart) and its guidance is the API's real content
     // (docshots_pregnancy_weeks.dart).
     await ext('ext.balsm.setFlag', {'key': 'mother_child', 'on': 'true'});
-    for (final (screen, name) in const [
+    await Future.forEach(const [
       ('pregnancy', '13_pregnancy'),
       ('pregnancyWeeks', '14_pregnancy_weeks'),
       ('pregnancyCard', '15_pregnancy_card'),
       ('baby', '16_pregnancy_baby'),
-    ]) {
+    ], (entry) async {
+      final (screen, name) = entry;
       await ext('ext.balsm.open', {'screen': screen});
       await shot(lang, name);
-    }
+    });
     await ext('ext.balsm.open', {'screen': 'close'});
     await ext('ext.balsm.setFlag', {'key': 'mother_child'});
-  }
+  });
 
   await vm.dispose();
 }

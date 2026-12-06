@@ -70,8 +70,10 @@ class SelectField<V> extends StatelessWidget {
           icon: Icon(LucideIcons.chevronDown, size: 15, color: enabled ? AppColors.textTertiary : AppColors.textHint),
           style: Typo.body(ar: s.rtl).copyWith(color: enabled ? AppColors.textPrimary : AppColors.textHint),
           items: [
-            for (final (v, label) in items)
-              DropdownMenuItem(value: v, child: Text(label, overflow: TextOverflow.ellipsis)),
+            ...items.map((e) {
+              final (v, label) = e;
+              return DropdownMenuItem(value: v, child: Text(label, overflow: TextOverflow.ellipsis));
+            }),
           ],
           onChanged: enabled
               ? (v) {

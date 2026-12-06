@@ -173,12 +173,13 @@ class DesktopMenuScope extends StatelessWidget {
             PlatformMenu(
               label: s.strings.nav.menu_go,
               menus: [
-                for (final (i, tab) in _tabs.indexed)
-                  PlatformMenuItem(
-                    label: _tabLabel(s, tab),
-                    shortcut: nav(i),
-                    onSelected: () => state.setTab(tab),
+                ..._tabs.indexed.map(
+                  (e) => PlatformMenuItem(
+                    label: _tabLabel(s, e.$2),
+                    shortcut: nav(e.$1),
+                    onSelected: () => state.setTab(e.$2),
                   ),
+                ),
               ],
             ),
         ],
@@ -194,8 +195,7 @@ class DesktopMenuScope extends StatelessWidget {
       shotKey: () => _saveScreenshot(context),
       logsKey: actions.logs,
       devKey: actions.devConfig,
-      if (signedIn)
-        for (final (i, tab) in _tabs.indexed) nav(i): () => state.setTab(tab),
+      if (signedIn) ...Map.fromEntries(_tabs.indexed.map((e) => MapEntry(nav(e.$1), () => state.setTab(e.$2)))),
     };
     return CallbackShortcuts(
       bindings: shortcuts,
@@ -241,12 +241,13 @@ class DesktopMenuScope extends StatelessWidget {
                 if (signedIn)
                   SubmenuButton(
                     menuChildren: [
-                      for (final (i, tab) in _tabs.indexed)
-                        MenuItemButton(
-                          shortcut: nav(i),
-                          onPressed: () => state.setTab(tab),
-                          child: Text(_tabLabel(s, tab)),
+                      ..._tabs.indexed.map(
+                        (e) => MenuItemButton(
+                          shortcut: nav(e.$1),
+                          onPressed: () => state.setTab(e.$2),
+                          child: Text(_tabLabel(s, e.$2)),
                         ),
+                      ),
                     ],
                     child: Text(s.strings.nav.menu_go),
                   ),

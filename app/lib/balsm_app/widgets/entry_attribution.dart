@@ -22,10 +22,7 @@ String attributionName(ProvenanceActor actor, PatientAppState s, List<CareProvid
   final a = s.strings.attribution;
   if (actor.isSelf) return a.you;
   if (actor.displayName case final name?) return name;
-  for (final p in team) {
-    if (p.id.value == actor.careProviderId) return p.name;
-  }
-  return a.someone;
+  return team.where((p) => p.id.value == actor.careProviderId).firstOrNull?.name ?? a.someone;
 }
 
 /// Who an entry is shown as coming from, or null for the patient's own.

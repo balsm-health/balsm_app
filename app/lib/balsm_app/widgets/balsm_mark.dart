@@ -70,7 +70,7 @@ class _MarkSpinnerState extends State<MarkSpinner> with SingleTickerProviderStat
             size: Size.square(widget.size),
             painter: _MarkRingPainter(
               t * 2 * math.pi,
-              [for (var i = 0; i < 5; i++) _pulse(t + i * 0.2)],
+              List.generate(5, (i) => _pulse(t + i * 0.2)),
             ),
           );
         },
@@ -105,6 +105,7 @@ class _MarkRingPainter extends CustomPainter {
     final center = Offset(size.width / 2, s * 0.4984);
     final orbit = 0.3584 * s;
     final pr = 0.14 * s;
+    // Kept as a for loop: hot paint loop, runs every animation frame.
     for (var i = 0; i < 5; i++) {
       final a = -math.pi / 2 + i * 2 * math.pi / 5 + rotation;
       final c = center + Offset(orbit * math.cos(a), orbit * math.sin(a));
