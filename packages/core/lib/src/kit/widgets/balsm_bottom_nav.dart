@@ -68,9 +68,9 @@ class BalsmBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.white94, // 92% white
-        border: Border(top: BorderSide(color: AppColors.border)),
+        border: Border(top: ContrastPalette.of(context).side),
       ),
       child: Padding(
         padding: EdgeInsetsDirectional.only(bottom: bottomPadding > 0 ? bottomPadding : 10),
@@ -106,6 +106,7 @@ class _NavTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     // One node per tab: its name, the button role, and whether it is the
     // current one — the colour and indicator pill alone say nothing to a
     // screen reader.
@@ -131,7 +132,7 @@ class _NavTab extends StatelessWidget {
                 height: 3,
                 width: isActive ? 20 : 0,
                 decoration: BoxDecoration(
-                  color: AppColors.hueBlue,
+                  color: palette.ink(AppColors.hueBlue),
                   borderRadius: BorderRadius.circular(AppRadii.pill),
                 ),
               ),
@@ -139,7 +140,7 @@ class _NavTab extends StatelessWidget {
               Icon(
                 isActive ? tab.activeIcon : tab.icon,
                 size: 22,
-                color: isActive ? AppColors.hueBlue : AppColors.textHint,
+                color: palette.ink(isActive ? AppColors.hueBlue : palette.textHint),
               ),
               const SizedBox(height: 3),
               Text(
@@ -148,7 +149,7 @@ class _NavTab extends StatelessWidget {
                   fontSize: FontSizes.eyebrow,
                   fontWeight: FontWeight.w600,
                   // hueBlue600: 11px hueBlue on the bar is 3.7:1, under 4.5.
-                  color: isActive ? AppColors.hueBlue600 : AppColors.textHint,
+                  color: palette.ink(isActive ? AppColors.hueBlue600 : palette.textHint),
                 ),
               ),
             ],

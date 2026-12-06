@@ -118,6 +118,7 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final core = coreMessagesOf(context);
     final rtl = widget.rtl;
     final firstWeekday = DateTime(_y, _m + 1).weekday % 7; // Sun = 0
@@ -161,7 +162,7 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                     ),
                   ),
                   BalsmRoundButton(
-                    icon: const Icon(Icons.close, size: 18, color: AppColors.textSecondary),
+                    icon: Icon(Icons.close, size: 18, color: palette.textSecondary),
                     size: 36,
                     onTap: () => Navigator.pop(context),
                     semanticLabel: core.common.close,
@@ -179,7 +180,7 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         BalsmRoundButton.ghost(
-                          icon: const Icon(Icons.chevron_left, size: 22, color: AppColors.textSecondary),
+                          icon: Icon(Icons.chevron_left, size: 22, color: palette.textSecondary),
                           size: 36,
                           onTap: _prev,
                           enabled: _canPrev,
@@ -207,14 +208,14 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                                     ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.keyboard_arrow_down, size: 18, color: AppColors.textTertiary),
+                                  Icon(Icons.keyboard_arrow_down, size: 18, color: palette.textTertiary),
                                 ],
                               ),
                             ),
                           ),
                         ),
                         BalsmRoundButton.ghost(
-                          icon: const Icon(Icons.chevron_right, size: 22, color: AppColors.textSecondary),
+                          icon: Icon(Icons.chevron_right, size: 22, color: palette.textSecondary),
                           size: 36,
                           onTap: _next,
                           enabled: _canNext,
@@ -251,7 +252,10 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(AppRadii.control),
-                                      border: Border.all(color: y == _y ? widget.accent : AppColors.border, width: 1.5),
+                                      border: Border.all(
+                                        color: y == _y ? widget.accent : palette.border,
+                                        width: palette.outline(1.5, focused: y == _y),
+                                      ),
                                       color: y == _y ? widget.accent : AppColors.surface,
                                     ),
                                     child: Text(
@@ -276,10 +280,10 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                                 child: Center(
                                   child: Text(
                                     w,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: FontSizes.meta,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.textTertiary,
+                                      color: palette.textTertiary,
                                     ),
                                   ),
                                 ),

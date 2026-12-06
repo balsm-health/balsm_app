@@ -45,7 +45,11 @@ class OtherTabScreen extends StatelessWidget {
                     Text(
                       strings.other_tab_b,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: FontSizes.bodyLg, height: 1.5, color: AppColors.ink600),
+                      style: TextStyle(
+                        fontSize: FontSizes.bodyLg,
+                        height: 1.5,
+                        color: ContrastPalette.of(context).textTertiary,
+                      ),
                     ),
                     const SizedBox(height: 28),
                     PButton(strings.other_tab_retry, block: true, large: true, ar: state.rtl, onTap: reloadPage),

@@ -122,7 +122,7 @@ class _LegalSheet extends ConsumerWidget {
                         TextSpan(text: '${s.strings.auth.legal_updated} '),
                         TextSpan(
                           text: kLegalNoticeVersion,
-                          style: Typo.num(size: FontSizes.eyebrow, color: AppColors.textTertiary),
+                          style: Typo.num(size: FontSizes.eyebrow, color: ContrastPalette.of(context).textTertiary),
                         ),
                       ],
                     ),
@@ -165,10 +165,10 @@ class _TermsLineState extends State<TermsLine> {
     final a = s.strings.auth;
     final base = Typo.meta(ar: s.rtl).copyWith(height: 1.5);
     final link = base.copyWith(
-      color: s.accent.d,
+      color: ContrastPalette.of(context).accent(s.accent).d,
       fontWeight: FontWeight.w600,
       decoration: TextDecoration.underline,
-      decorationColor: s.accent.d,
+      decorationColor: ContrastPalette.of(context).accent(s.accent).d,
     );
     return Text.rich(
       TextSpan(

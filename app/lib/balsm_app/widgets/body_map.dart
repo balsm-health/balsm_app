@@ -97,6 +97,7 @@ class _BodyMapState extends ConsumerState<BodyMap> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final messages = selfReportMessagesOf(s.lang.value);
     // One tissue per record: once ≥1 region is marked, the layer the
@@ -155,7 +156,7 @@ class _BodyMapState extends ConsumerState<BodyMap> {
             c.body_layer_locked(s.gender),
             textAlign: TextAlign.center,
             style: Typo.meta(ar: s.rtl)
-                .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: AppColors.textHint),
+                .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: palette.textHint),
           ),
         ],
         const SizedBox(height: 8),
@@ -170,7 +171,7 @@ class _BodyMapState extends ConsumerState<BodyMap> {
                     fontWeight: FontWeight.w700,
                     height: 1.4,
                     letterSpacing: s.rtl ? 0 : FontSizes.meta * 0.08,
-                    color: AppColors.textHint,
+                    color: palette.textHint,
                   ),
                 )
               : Center(
@@ -225,7 +226,7 @@ class _BodyMapState extends ConsumerState<BodyMap> {
                           asset,
                           colorMapper: _BodyRegionColorMapper(
                             selectedOnTissue,
-                            s.accent.main.withValues(alpha: _selectionAlpha(tissue)),
+                            ContrastPalette.of(context).ink(s.accent.main).withValues(alpha: _selectionAlpha(tissue)),
                           ),
                         ),
                       ),
@@ -301,7 +302,10 @@ class _SelectedChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: s.accent.bg,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: Border.all(color: s.accent.main, width: 1.5),
+        border: Border.all(
+          color: ContrastPalette.of(context).ink(s.accent.main),
+          width: ContrastPalette.of(context).outline(1.5, focused: true),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -309,8 +313,11 @@ class _SelectedChip extends StatelessWidget {
           Text(
             label,
             softWrap: false,
-            style:
-                Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: s.accent.d),
+            style: Typo.meta(ar: s.rtl).copyWith(
+              fontSize: FontSizes.meta,
+              fontWeight: FontWeight.w600,
+              color: ContrastPalette.of(context).accent(s.accent).d,
+            ),
           ),
           const SizedBox(width: 2),
           Material(
@@ -325,7 +332,7 @@ class _SelectedChip extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   label: removeLabel,
-                  child: Icon(LucideIcons.x, size: 14, color: s.accent.d),
+                  child: Icon(LucideIcons.x, size: 14, color: ContrastPalette.of(context).accent(s.accent).d),
                 ),
               ),
             ),
@@ -344,6 +351,7 @@ class _ClearAllButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     return Semantics(
       button: true,
@@ -359,7 +367,7 @@ class _ClearAllButton extends StatelessWidget {
             style: Typo.meta(ar: s.rtl).copyWith(
               fontSize: FontSizes.meta,
               fontWeight: FontWeight.w600,
-              color: AppColors.textTertiary,
+              color: palette.textTertiary,
               decoration: TextDecoration.underline,
             ),
           ),
@@ -415,7 +423,7 @@ class BodyMapPreview extends ConsumerWidget {
                         excludeFromSemantics: true,
                         colorMapper: _BodyRegionColorMapper(
                           sites.where((site) => site.tissue == tissue).map((site) => site.region).toSet(),
-                          s.accent.main.withValues(alpha: _selectionAlpha(tissue)),
+                          ContrastPalette.of(context).ink(s.accent.main).withValues(alpha: _selectionAlpha(tissue)),
                         ),
                       ),
                     ),
@@ -429,7 +437,7 @@ class BodyMapPreview extends ConsumerWidget {
                       style: Typo.meta(ar: s.rtl).copyWith(
                         fontSize: FontSizes.meta,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textTertiary,
+                        color: ContrastPalette.of(context).textTertiary,
                       ),
                     ),
                   ],
@@ -450,12 +458,18 @@ class BodyMapPreview extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: s.accent.bg,
                   borderRadius: BorderRadius.circular(AppRadii.pill),
-                  border: Border.all(color: s.accent.main, width: 1.5),
+                  border: Border.all(
+                    color: ContrastPalette.of(context).ink(s.accent.main),
+                    width: ContrastPalette.of(context).outline(1.5, focused: true),
+                  ),
                 ),
                 child: Text(
                   site.label(messages, mid: c.list_mid),
-                  style: Typo.meta(ar: s.rtl)
-                      .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: s.accent.d),
+                  style: Typo.meta(ar: s.rtl).copyWith(
+                    fontSize: FontSizes.meta,
+                    fontWeight: FontWeight.w600,
+                    color: ContrastPalette.of(context).accent(s.accent).d,
+                  ),
                 ),
               ),
             ),
@@ -498,8 +512,9 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final on = active;
-    final fg = on ? s.accent.d : AppColors.textSecondary;
+    final fg = on ? palette.accent(s.accent).d : palette.textSecondary;
     // Selected is spoken: the accent fill alone is colour.
     return Semantics(
       button: true,
@@ -516,7 +531,10 @@ class _Chip extends StatelessWidget {
             decoration: BoxDecoration(
               color: on ? s.accent.bg : AppColors.white,
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
+              border: Border.all(
+                color: on ? ContrastPalette.of(context).ink(s.accent.main) : ContrastPalette.of(context).border,
+                width: ContrastPalette.of(context).outline(1.5, focused: on),
+              ),
             ),
             child: Text(
               label,

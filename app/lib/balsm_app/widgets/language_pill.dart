@@ -28,7 +28,7 @@ class LanguagePill extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.white85,
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: AppColors.ink200),
+              border: ContrastPalette.of(context).boxBorder,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

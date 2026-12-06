@@ -84,6 +84,7 @@ class _KeyState extends State<_Key> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final pressed = _down && !reduce;
     return Semantics(
@@ -109,13 +110,13 @@ class _KeyState extends State<_Key> {
               borderRadius: BorderRadius.circular(AppRadii.md),
             ),
             child: widget.icon != null
-                ? Icon(widget.icon, size: 22, color: widget.del ? AppColors.textTertiary : AppColors.textPrimary)
+                ? Icon(widget.icon, size: 22, color: widget.del ? palette.textTertiary : AppColors.textPrimary)
                 : Text(
                     widget.label!,
                     style: Typo.num(
                       size: 22,
                       weight: FontWeight.w500,
-                      color: widget.del ? AppColors.textTertiary : AppColors.textPrimary,
+                      color: widget.del ? palette.textTertiary : AppColors.textPrimary,
                     ),
                   ),
           ),

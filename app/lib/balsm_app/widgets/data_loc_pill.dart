@@ -20,6 +20,7 @@ class DataLocPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final st = s.strings.storage;
     final targets = syncTargetsFor(category, s);
@@ -53,7 +54,7 @@ class DataLocPill extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 5, end: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: AppColors.border),
+              border: ContrastPalette.of(context).boxBorder,
               color: AppColors.white,
             ),
             child: Row(
@@ -63,7 +64,7 @@ class DataLocPill extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   label,
-                  style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: palette.textSecondary),
                 ),
               ],
             ),
@@ -98,7 +99,7 @@ class _WhereSheet extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 16, 12),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.hardDrive, size: 19, color: AppColors.textTertiary),
+                    Icon(LucideIcons.hardDrive, size: 19, color: ContrastPalette.of(context).textTertiary),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(

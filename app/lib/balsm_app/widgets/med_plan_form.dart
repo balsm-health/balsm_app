@@ -47,6 +47,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final m = s.strings.meds;
     final d = widget.draft;
@@ -184,7 +185,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                     width: 26,
                     height: 26,
                     decoration: const BoxDecoration(color: AppColors.ink50, shape: BoxShape.circle),
-                    child: const Icon(LucideIcons.x, size: 13, color: AppColors.textTertiary),
+                    child: Icon(LucideIcons.x, size: 13, color: palette.textTertiary),
                   ),
                 ),
               ),
@@ -291,8 +292,9 @@ class _Choice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
-    final fg = selected ? s.accent.d : AppColors.textSecondary;
+    final fg = selected ? palette.accent(s.accent).d : palette.textSecondary;
     return Pressable(
       onTap: onTap,
       scale: 0.97,
@@ -306,7 +308,10 @@ class _Choice extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? s.accent.bg : AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.md),
-          border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
+          border: Border.all(
+            color: selected ? ContrastPalette.of(context).ink(s.accent.main) : ContrastPalette.of(context).border,
+            width: ContrastPalette.of(context).outline(1.5, focused: selected),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -334,22 +339,23 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     return Padding(
       padding: EdgeInsets.only(bottom: strong ? 8 : 6),
       child: Text(
         text,
         style: strong
-            ? Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary)
-            : Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+            ? Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: palette.textSecondary)
+            : Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: palette.textTertiary),
       ),
     );
   }
 }
 
-OutlineInputBorder _border(Color color) => OutlineInputBorder(
+OutlineInputBorder _border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadii.md),
-      borderSide: BorderSide(color: color, width: 1.5),
+      borderSide: BorderSide(color: color, width: width),
     );
 
 class _Input extends StatelessWidget {
@@ -362,6 +368,7 @@ class _Input extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     return TextField(
       controller: controller,
@@ -373,13 +380,13 @@ class _Input extends StatelessWidget {
       style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+        hintStyle: Typo.body(ar: s.rtl).copyWith(color: palette.textHint, fontSize: FontSizes.subhead),
         filled: true,
         fillColor: AppColors.white,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        border: _border(AppColors.border),
-        enabledBorder: _border(AppColors.border),
-        focusedBorder: _border(s.accent.main),
+        border: _border(palette.border, palette.outline(1.5)),
+        enabledBorder: _border(palette.border, palette.outline(1.5)),
+        focusedBorder: _border(palette.ink(s.accent.main), palette.outline(1.5, focused: true)),
       ),
     );
   }
