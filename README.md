@@ -125,7 +125,7 @@ descriptors; see `previews/preview_harness.dart`.) Every preview is also pumped 
 - **Scoped data sources** — PHI persistence goes through `ProfileDataSource` /
   `UserDataSource` ports, never `Drift*` concretes in domain/application layers.
 - **Raw-SQL DAO convention** over drift's generated queries for new tables; new
-  tables are never added to `SnapshotService._tables` without a ruling.
+  tables are never added to the backup table list without a ruling.
 - **Shared date picker** — use the branded picker from core, never raw
   `showDatePicker`.
 

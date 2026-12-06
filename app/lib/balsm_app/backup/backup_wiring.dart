@@ -227,6 +227,28 @@ class AppDatabaseHandle {
   }
 }
 
+/// Ids of the accounts that still have rows (any owned table) or vault files
+/// on this phone.
+Future<Set<String>> localBackupOwners(GeneratedDatabase db, UserFileStore vault) async {
+  final rows = await Future.wait(
+    (await ownedTables(db)).map((t) => db.customSelect('SELECT DISTINCT user_id AS u FROM "$t"').get()),
+  );
+  return {
+    ...rows.expand((r) => r).map((r) => r.read<String?>('u')).whereType<String>().where((id) => id.isNotEmpty),
+    ...(await vault.listAll()).map((f) => f.owner),
+  };
+}
+
+/// Whether the key vault holds a backup id: a cloud copy this phone made or
+/// restored exists (also while backup is off).
+Future<bool> hasKeptBackup(SecureStorageWrapper keychain) async {
+  try {
+    return (await backupKeyVault(keychain).read()) != null;
+  } on Object {
+    return false;
+  }
+}
+
 /// The backup id the key vault holds: a backup this phone made or restored.
 /// Null when there is none (or the keychain cannot be read).
 final keptBackupIdProvider = Provider<Future<String?> Function()>(

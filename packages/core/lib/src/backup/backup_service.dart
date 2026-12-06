@@ -77,6 +77,8 @@ class BackupService {
     required Future<BackupSettings> Function() settings,
     required Future<bool> Function() onWifi,
     required SecureStorageWrapper local,
+    required Future<Set<String>> Function() localOwners,
+    Future<bool> Function()? hasCloudCopy,
     Stream<bool>? onlineStream,
     void Function(BackupProgress? progress)? onProgress,
   })  : _engineFor = engineFor,
@@ -85,6 +87,8 @@ class BackupService {
         _settings = settings,
         _onWifi = onWifi,
         _local = local,
+        _localOwners = localOwners,
+        _hasCloudCopy = hasCloudCopy ?? (() async => false),
         _onProgress = onProgress {
     _flushSub = bus.events.where((e) => e.eventName == 'backup_flush_requested').listen((_) => unawaited(flush()));
     _onlineSub = onlineStream?.listen((online) {
@@ -98,12 +102,13 @@ class BackupService {
   static const lastSuccessStorageKey = 'balsm.backup.last';
   static const _kPaused = 'balsm.backup.paused';
 
-  /// JSON `{"all": bool, "done": bool, "accounts": [id, ...]}`: the accounts
-  /// whose deletion is pending (see [onAccountDeleted]). They stay out of
-  /// every backup until the deletion is cancelled ([onDeletionCancelled]);
-  /// the record is not cleared when a run succeeds. `all`: the last account
-  /// is among them, so nothing is backed up; `done`: the cloud copy of that
-  /// case is already deleted.
+  /// JSON `{"accounts": [id, ...], "erased": [id, ...], "done": bool}`: the
+  /// accounts whose deletion is pending (see [onAccountDeleted]), the ones
+  /// already left out of the cloud copy, and whether the whole copy was
+  /// deleted because every account on the phone is pending. Exclusion is
+  /// derived on each run (see [_resolve]): an account with no data left on
+  /// the phone has been deleted for good and drops out; a new account backs
+  /// up normally. An account stays excluded until [onDeletionCancelled].
   static const _kPendingPurge = 'balsm.backup.pending_purge';
 
   /// JSON `{"state": name, "message": ...}`: the last outcome that needs the
@@ -123,6 +128,13 @@ class BackupService {
   final Future<BackupSettings> Function() _settings;
   final Future<bool> Function() _onWifi;
   final SecureStorageWrapper _local;
+
+  /// Ids of the accounts that still have rows or vault files on this phone.
+  final Future<Set<String>> Function() _localOwners;
+
+  /// Whether a cloud copy made or restored by this phone exists, even while
+  /// backup is off (the user kept it when turning backup off).
+  final Future<bool> Function() _hasCloudCopy;
   final void Function(BackupProgress?)? _onProgress;
 
   StreamSubscription<void>? _flushSub;
@@ -171,11 +183,11 @@ class BackupService {
 
   Future<void> _flushOnce(bool manual) async {
     final s = await _settings();
-    if (!s.enabled) return;
-    final purge = await _pendingPurge();
+    final purge = await _resolve();
+    if (!s.enabled) return _eraseWhileDisabled(s.target, purge);
     if (purge.unreadable) return _purgeRecordUnreadable(s.target);
-    // The last account's deletion is pending: never write a new copy.
-    if (purge.all) return _eraseWholeBackup(s.target, purge);
+    // Every account on the phone is pending deletion: never write a copy.
+    if (purge.wholeErase) return _eraseWholeBackup(s.target, purge);
     if (await isPaused()) {
       _status.set(SyncState.paused);
       return;
@@ -185,7 +197,17 @@ class BackupService {
       await _local.writeToken(_kDirty, '1');
       return;
     }
-    await _run(s.target, purge: purge.accounts);
+    await _run(s.target, purge: purge.excluded);
+  }
+
+  /// Backup is off but the user kept the cloud copy: erasure still goes
+  /// through (a whole delete, or one purge run), once per account; nothing
+  /// else is ever backed up while off.
+  Future<void> _eraseWhileDisabled(BackupTarget target, _Pending purge) async {
+    if (purge.unreadable || purge.excluded.isEmpty || !await _hasCloudCopy()) return;
+    if (purge.wholeErase) return _eraseWholeBackup(target, purge, report: false);
+    if (purge.excluded.difference(purge.erased).isEmpty) return;
+    await _run(target, purge: purge.excluded);
   }
 
   /// One engine run against [target]; returns whether it completed. [purge]
@@ -201,6 +223,7 @@ class BackupService {
         case BackupCompleted(:final at, :final totalBytes, :final filesUploaded):
           await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
           await _local.deleteToken(_kDirty);
+          if (purge.isNotEmpty) await _markErased(purge);
           await _setStatus(SyncState.synced, lastSyncedAt: at);
           _analytics.logEvent(
             'backup_completed',
@@ -319,10 +342,15 @@ class BackupService {
   Future<void> hydrateStatus() async {
     final last = await _local.readToken(lastSuccessStorageKey);
     final ts = last == null ? null : DateTime.tryParse(last);
-    if (!(await _settings()).enabled) return _status.set(SyncState.idle, lastSyncedAt: ts);
+    if (!(await _settings()).enabled) {
+      _status.set(SyncState.idle, lastSyncedAt: ts);
+      // Erasure owed to a kept cloud copy is retried at launch.
+      if (await _local.readToken(_kPendingPurge) != null) unawaited(flush(manual: true));
+      return;
+    }
     final dirty = await _local.readToken(_kDirty) == '1';
     final terminal = await _terminal();
-    final state = await isPaused() || (await _pendingPurge()).all
+    final state = await isPaused() || (await _resolve()).wholeErase
         ? SyncState.paused
         : terminal?.state ??
             (dirty
@@ -336,40 +364,41 @@ class BackupService {
 
   /// GDPR erasure of [userId]'s data from the backup, called when the server
   /// has accepted (or confirmed) the deletion; repeating it is harmless.
-  /// The last account on the phone deletes the whole backup and nothing is
-  /// written again; otherwise a run writes a generation without that account
-  /// and keeps no older one. The account then stays out of every later run
-  /// until [onDeletionCancelled]. Remembered even while backup is off, so
-  /// turning it on later never uploads the account.
-  Future<void> onAccountDeleted(String userId, {required bool lastAccount}) async {
-    final owed = await _pendingPurge();
+  /// Returns once the account is recorded; the run itself (a generation
+  /// without the account, keeping no older one, or deleting the whole copy
+  /// when every account on the phone is pending) starts in the background so
+  /// the caller never waits on the network. The account stays out of every
+  /// later run until [onDeletionCancelled]. Recorded even while backup is
+  /// off: a kept copy is still erased, and turning backup on later never
+  /// uploads the account.
+  Future<void> onAccountDeleted(String userId) async {
+    final owed = await _readRecord();
     // An unreadable record is kept as is (see _purgeRecordUnreadable).
     if (!owed.unreadable) {
-      if (owed.accounts.contains(userId) && (owed.all || !lastAccount)) return;
-      final all = owed.all || lastAccount;
-      await _savePendingPurge(all: all, done: all && owed.done, accounts: {...owed.accounts, userId});
+      if (owed.accounts.contains(userId)) return;
+      await _saveRecord(
+        accounts: {...owed.accounts, userId},
+        erased: owed.erased,
+        done: false,
+      );
     }
-    if (!(await _settings()).enabled) return;
-    await _local.writeToken(_kDirty, '1');
-    await flush(manual: true);
+    if ((await _settings()).enabled) await _local.writeToken(_kDirty, '1');
+    unawaited(flush(manual: true));
   }
 
-  /// Deletes the cloud copy once the last account's deletion is pending, then
-  /// only reports [SyncState.paused] on later runs.
-  Future<void> _eraseWholeBackup(
-    BackupTarget target,
-    ({bool unreadable, bool all, bool done, Set<String> accounts}) purge,
-  ) async {
+  /// Deletes the cloud copy once every account on the phone is pending
+  /// deletion; later runs only report [SyncState.paused].
+  Future<void> _eraseWholeBackup(BackupTarget target, _Pending purge, {bool report = true}) async {
     if (!purge.done) {
       try {
         await _engineFor(target).deleteAll();
-        await _savePendingPurge(all: true, done: true, accounts: purge.accounts);
+        await _saveRecord(accounts: purge.excluded, erased: purge.excluded, done: true);
         await _forgetLastSuccess();
       } on Object catch (e) {
         return _failed(target, e);
       }
     }
-    await _setStatus(SyncState.paused);
+    if (report) await _setStatus(SyncState.paused);
   }
 
   /// Wraps the backup key with [password] (null removes it), then backs up so
@@ -386,10 +415,10 @@ class BackupService {
   Future<void> deleteBackup() async {
     final target = (await _settings()).target;
     await _serial(() => _engineFor(target).deleteAll());
-    final owed = await _pendingPurge();
+    final owed = await _readRecord();
     await (owed.unreadable
         ? _local.deleteToken(_kPendingPurge)
-        : _savePendingPurge(all: owed.all, done: owed.all, accounts: owed.accounts));
+        : _saveRecord(accounts: owed.accounts, erased: owed.accounts, done: owed.done));
     await _forgetLastSuccess();
     await _setStatus(SyncState.idle);
   }
@@ -428,12 +457,12 @@ class BackupService {
     }
     var result = const TargetSwitch();
     await _serial(() async {
-      final purge = await _pendingPurge();
+      final purge = await _resolve();
       if (purge.unreadable) return _purgeRecordUnreadable(from);
-      if (purge.all) return _eraseWholeBackup(from, purge);
-      final erasureOwed = purge.accounts.isNotEmpty;
+      if (purge.wholeErase) return _eraseWholeBackup(from, purge);
+      final erasureOwed = purge.excluded.isNotEmpty;
       final removeOld = from != to && (deleteOld || erasureOwed);
-      if (!await _run(to, purge: purge.accounts)) return;
+      if (!await _run(to, purge: purge.excluded)) return;
       if (removeOld) {
         try {
           await _engineFor(from).deleteStoredBackup();
@@ -463,19 +492,19 @@ class BackupService {
 
   /// [userId]'s deletion was cancelled: it is no longer kept out of the
   /// backup, which was purged when the deletion was requested. The data is
-  /// still on the phone, so back it up again now.
+  /// still on the phone, so back it up again now (in the background). A no-op
+  /// for an account that is not pending.
   Future<void> onDeletionCancelled(String userId) async {
-    final owed = await _pendingPurge();
-    if (!owed.unreadable) {
-      final left = owed.accounts.difference({userId});
-      if (left.isEmpty) {
-        await _local.deleteToken(_kPendingPurge);
-      } else {
-        final all = owed.all;
-        await _savePendingPurge(all: all, done: all && owed.done, accounts: left);
-      }
+    final owed = await _readRecord();
+    // Not pending (e.g. a status read that sees no deletion): nothing to undo.
+    if (owed.unreadable || !owed.accounts.contains(userId)) return;
+    final left = owed.accounts.difference({userId});
+    if (left.isEmpty) {
+      await _local.deleteToken(_kPendingPurge);
+    } else {
+      await _saveRecord(accounts: left, erased: owed.erased.difference({userId}), done: false);
     }
-    await flush(manual: true);
+    if ((await _settings()).enabled) unawaited(flush(manual: true));
   }
 
   Future<void> _forgetLastSuccess() async {
@@ -483,24 +512,63 @@ class BackupService {
     await _local.deleteToken(_kDirty);
   }
 
-  Future<({bool unreadable, bool all, bool done, Set<String> accounts})> _pendingPurge() async {
+  Future<_Pending> _readRecord() async {
     final raw = await _local.readToken(_kPendingPurge);
-    if (raw == null) return (unreadable: false, all: false, done: false, accounts: <String>{});
+    if (raw == null) return _Pending.none;
+    Set<String> ids(Object? v) => ((v as List<dynamic>?) ?? const []).whereType<String>().toSet();
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
-      return (
-        unreadable: false,
-        all: json['all'] == true,
+      return _Pending(
+        accounts: ids(json['accounts']),
+        erased: ids(json['erased']),
         done: json['done'] == true,
-        accounts: ((json['accounts'] as List<dynamic>?) ?? const []).whereType<String>().toSet(),
       );
     } on Object {
-      return (unreadable: true, all: false, done: false, accounts: <String>{});
+      return _Pending.unreadableRecord;
     }
   }
 
-  Future<void> _savePendingPurge({required bool all, required bool done, required Set<String> accounts}) =>
-      _local.writeToken(_kPendingPurge, jsonEncode({'all': all, 'done': done, 'accounts': accounts.toList()}));
+  Future<void> _saveRecord({required Set<String> accounts, required Set<String> erased, required bool done}) =>
+      _local.writeToken(
+        _kPendingPurge,
+        jsonEncode({'accounts': accounts.toList(), 'erased': erased.toList(), 'done': done}),
+      );
+
+  Future<void> _markErased(Set<String> ids) async {
+    final owed = await _readRecord();
+    if (owed.unreadable) return;
+    await _saveRecord(accounts: owed.accounts, erased: {...owed.erased, ...ids}, done: owed.done);
+  }
+
+  /// The pending deletions as they apply now: accounts with no data left on
+  /// the phone have been deleted for good and drop out of the record (the
+  /// record goes when none is left). If every account that still has data is
+  /// pending, the whole copy is to be erased; otherwise those accounts are
+  /// left out of runs. When the phone's owners cannot be read nothing is
+  /// dropped and the accounts stay excluded.
+  Future<_Pending> _resolve() async {
+    final owed = await _readRecord();
+    if (owed.unreadable || owed.accounts.isEmpty) return owed;
+    final Set<String> owners;
+    try {
+      owners = await _localOwners();
+    } on Object {
+      return owed;
+    }
+    final live = owed.accounts.intersection(owners);
+    if (live.isEmpty) {
+      await _local.deleteToken(_kPendingPurge);
+      return _Pending.none;
+    }
+    final whole = owners.difference(live).isEmpty;
+    final erased = owed.erased.intersection(live);
+    // A new account since the whole copy was deleted: the copy is rebuilt.
+    final done = owed.done && whole;
+    if (live.length != owed.accounts.length || done != owed.done) {
+      await _saveRecord(accounts: live, erased: erased, done: done);
+    }
+    return _Pending(accounts: live, erased: erased, done: done, wholeErase: whole);
+  }
 
   /// Runs [op] after every previously queued engine operation has settled.
   Future<T> _serial<T>(Future<T> Function() op) {
@@ -548,3 +616,27 @@ final restoreEngineProvider = Provider<RestoreEngine>(
 final restoreEngineForProvider = Provider<RestoreEngine Function(BackupTarget target)>(
   (ref) => throw UnimplementedError('restoreEngineFor must be initialized in bootstrap()'),
 );
+
+/// The record of pending deletions (see `BackupService._kPendingPurge`) as
+/// resolved against the accounts still on the phone.
+class _Pending {
+  const _Pending({
+    this.accounts = const {},
+    this.erased = const {},
+    this.done = false,
+    this.wholeErase = false,
+    this.unreadable = false,
+  });
+
+  static const none = _Pending();
+  static const unreadableRecord = _Pending(unreadable: true);
+
+  final Set<String> accounts;
+  final Set<String> erased;
+  final bool done;
+  final bool wholeErase;
+  final bool unreadable;
+
+  /// The accounts to leave out of the copy.
+  Set<String> get excluded => accounts;
+}

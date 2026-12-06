@@ -2,23 +2,18 @@ import 'package:deletion/deletion.dart';
 
 /// Records what deletion asked the backup to do.
 class FakeBackupErasure implements BackupErasurePort {
-  FakeBackupErasure({this.lastAccount = true, this.failing = false});
-
-  bool lastAccount;
+  FakeBackupErasure({this.failing = false});
 
   /// Every call throws, like a backup that cannot be reached.
   bool failing;
 
-  final erased = <({String userId, bool lastAccount})>[];
+  final erased = <String>[];
   final cancelled = <String>[];
 
   @override
-  Future<bool> isLastAccount(String userId) async => lastAccount;
-
-  @override
-  Future<void> eraseAccount(String userId, {required bool lastAccount}) async {
+  Future<void> eraseAccount(String userId) async {
     if (failing) throw StateError('backup unreachable');
-    erased.add((userId: userId, lastAccount: lastAccount));
+    erased.add(userId);
   }
 
   @override

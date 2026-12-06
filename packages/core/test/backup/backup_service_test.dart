@@ -72,6 +72,10 @@ void main() {
   late bool wifi;
   late List<BackupProgress?> progress;
 
+  /// Accounts with data on the phone, and whether a cloud copy was kept.
+  late Set<String> owners;
+  late bool hasCopy;
+
   BackupService build() => BackupService(
         bus: bus,
         engineFor: (t) => engines[t]!,
@@ -80,6 +84,8 @@ void main() {
         settings: () async => settings,
         onWifi: () async => wifi,
         local: local,
+        localOwners: () async => owners,
+        hasCloudCopy: () async => hasCopy,
         onlineStream: online.stream,
         onProgress: progress.add,
       );
@@ -94,6 +100,8 @@ void main() {
     settings = const BackupSettings(enabled: true, target: BackupTarget.drive);
     wifi = true;
     progress = [];
+    owners = {'u1', 'u2'};
+    hasCopy = false;
   });
 
   tearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -238,6 +246,7 @@ void main() {
         settings: () async => settings,
         onWifi: () async => wifi,
         local: local,
+        localOwners: () async => owners,
       );
       await again.hydrateStatus();
       again.dispose();
@@ -380,11 +389,11 @@ void main() {
     svc.dispose();
   });
 
-  test('onDeletionCancelled runs a manual backup', () async {
-    wifi = false;
+  test('onDeletionCancelled for an account that is not pending does nothing', () async {
     final svc = build();
     await svc.onDeletionCancelled('u1');
-    expect(drive().runs, hasLength(1));
+    await pumpEventQueue();
+    expect(drive().runs, isEmpty);
     svc.dispose();
   });
 
@@ -401,6 +410,7 @@ void main() {
       settings: () async => settings,
       onWifi: () async => wifi,
       local: local,
+      localOwners: () async => owners,
       onProgress: (p) => container.read(backupProgressProvider.notifier).state = p,
     );
     await svc.flush();
@@ -502,7 +512,7 @@ void main() {
 
     test('an owed erasure: purged from the new copy, the old copy deleted even when kept by choice', () async {
       settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
-      await local.writeToken('balsm.backup.pending_purge', '{"all":false,"accounts":["u1"]}');
+      await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"]}');
       final svc = build();
       final r = await svc.switchTarget(BackupTarget.drive, deleteOld: false);
       expect((r.switched, r.oldDeleted, r.oldDeletedForErasure), (true, true, true));
@@ -523,12 +533,12 @@ void main() {
 
     test('the old copy cannot be deleted: no switch, and the erasure stays owed', () async {
       settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
-      await local.writeToken('balsm.backup.pending_purge', '{"all":false,"accounts":["u1"]}');
+      await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"]}');
       engines[BackupTarget.icloud] = _ThrowingStoredDeleteEngine();
       final svc = build();
       final r = await svc.switchTarget(BackupTarget.drive, deleteOld: true);
       expect(r.switched, isFalse);
-      expect(await local.readToken('balsm.backup.pending_purge'), '{"all":false,"accounts":["u1"]}');
+      expect(await local.readToken('balsm.backup.pending_purge'), contains('"accounts":["u1"]'));
       expect(status.state.state, SyncState.offline);
       // The old target's next run still purges the account.
       await svc.flush(manual: true);
@@ -538,7 +548,8 @@ void main() {
 
     test("the last account's erasure owed: nothing is written, the backup is deleted", () async {
       settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
-      await local.writeToken('balsm.backup.pending_purge', '{"all":true,"accounts":["u1"]}');
+      owners = {'u1'};
+      await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"]}');
       final svc = build();
       expect((await svc.switchTarget(BackupTarget.drive, deleteOld: true)).switched, isFalse);
       expect(drive().runs, isEmpty);
@@ -553,7 +564,7 @@ void main() {
     test('blocks runs with an error and never deletes the backup; the record is kept', () async {
       final svc = build();
       await svc.flush(manual: true);
-      await svc.onAccountDeleted('u2', lastAccount: false);
+      await svc.onAccountDeleted('u2');
       expect(drive().runs, isEmpty);
       expect(drive().deleteAlls, 0);
       expect(status.state.state, SyncState.error);
@@ -573,29 +584,47 @@ void main() {
   });
 
   group('account deletion', () {
-    test('the last account deletes the whole backup', () async {
+    Future<String?> record() => local.readToken('balsm.backup.pending_purge');
+
+    test('returns once recorded: the run is not awaited', () async {
+      drive().gate = Completer<void>();
       final svc = build();
-      await svc.onAccountDeleted('u1', lastAccount: true);
-      expect(drive().deleteAlls, 1);
-      expect(drive().runs, isEmpty);
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
+      expect(drive().runs.single.purge, {'u1'});
+      expect(await record(), contains('u1'));
+      drive().gate!.complete();
+      await pumpEventQueue();
       svc.dispose();
     });
 
     test('another account remains: a purge run without the deleted account', () async {
       wifi = false;
       final svc = build();
-      await svc.onAccountDeleted('u1', lastAccount: false);
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
       expect(drive().runs.single.purge, {'u1'});
-      // Pending until cancelled: later runs keep the account out too.
-      await svc.flush(manual: true);
-      expect(drive().runs.last.purge, {'u1'});
-      expect(await local.readToken('balsm.backup.pending_purge'), contains('u1'));
+      expect(drive().deleteAlls, 0);
       svc.dispose();
     });
 
-    test('the last account pending: one cloud delete, then no engine run at all', () async {
+    test('purge run succeeded: the next normal run still excludes the account', () async {
       final svc = build();
-      await svc.onAccountDeleted('u1', lastAccount: true);
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
+      await svc.flush(manual: true);
+      expect(drive().runs.last.purge, {'u1'});
+      svc.dispose();
+    });
+
+    test('every account on the phone pending: one cloud delete, then no engine run at all', () async {
+      owners = {'u1', 'u2'};
+      final svc = build();
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
+      drive().runs.clear();
+      await svc.onAccountDeleted('u2');
+      await pumpEventQueue();
       await svc.flush(manual: true);
       await svc.flush();
       expect(drive().deleteAlls, 1);
@@ -606,38 +635,71 @@ void main() {
 
     test('repeating the trigger is harmless', () async {
       final svc = build();
-      await svc.onAccountDeleted('u1', lastAccount: false);
-      await svc.onAccountDeleted('u1', lastAccount: false);
+      await svc.onAccountDeleted('u1');
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
       expect(drive().runs, hasLength(1));
       svc.dispose();
     });
 
-    test('cancelled: the account is no longer excluded and the full backup includes it', () async {
+    test('a completed deletion (no data left) drops out, and a new account backs up normally', () async {
+      owners = {'u1'};
       final svc = build();
-      await svc.onAccountDeleted('u1', lastAccount: false);
-      await svc.onAccountDeleted('u2', lastAccount: false);
-      await svc.onDeletionCancelled('u1');
-      expect(drive().runs.last.purge, {'u2'});
-      await svc.onDeletionCancelled('u2');
-      expect(drive().runs.last.purge, isEmpty);
-      expect(await local.readToken('balsm.backup.pending_purge'), isNull);
-      svc.dispose();
-    });
-
-    test('cancelled after the last account was erased: backs up again', () async {
-      final svc = build();
-      await svc.onAccountDeleted('u1', lastAccount: true);
-      await svc.onDeletionCancelled('u1');
-      expect(drive().runs, hasLength(1));
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
+      expect(drive().deleteAlls, 1);
+      owners = {'u3'};
+      await svc.flush(manual: true);
       expect(drive().runs.single.purge, isEmpty);
-      expect(await local.readToken('balsm.backup.pending_purge'), isNull);
+      expect(await record(), isNull);
+      svc.dispose();
+    });
+
+    test('a new account appearing after the whole copy was erased is backed up, the pending one left out', () async {
+      owners = {'u1'};
+      final svc = build();
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
+      owners = {'u1', 'u3'};
+      await svc.flush(manual: true);
+      expect(drive().runs.single.purge, {'u1'});
+      svc.dispose();
+    });
+
+    test('cancelled with another still pending: the cancelled one is included again', () async {
+      owners = {'u1', 'u2', 'u3'};
+      final svc = build();
+      await svc.onAccountDeleted('u1');
+      await svc.onAccountDeleted('u2');
+      await pumpEventQueue();
+      drive().runs.clear();
+      await svc.onDeletionCancelled('u1');
+      await pumpEventQueue();
+      expect(drive().runs.single.purge, {'u2'});
+      await svc.onDeletionCancelled('u2');
+      await pumpEventQueue();
+      expect(drive().runs.last.purge, isEmpty);
+      expect(await record(), isNull);
+      svc.dispose();
+    });
+
+    test('cancelled after the whole copy was erased: backs up again, account included', () async {
+      owners = {'u1'};
+      final svc = build();
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
+      await svc.onDeletionCancelled('u1');
+      await pumpEventQueue();
+      expect(drive().runs.single.purge, isEmpty);
+      expect(await record(), isNull);
       svc.dispose();
     });
 
     test('a failed purge is kept and retried by the next run', () async {
       drive().results.add(const SocketException('down'));
       final svc = build();
-      await svc.onAccountDeleted('u1', lastAccount: false);
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
       online.add(true);
       await pumpEventQueue();
       expect(drive().runs.map((r) => r.purge), [
@@ -648,15 +710,67 @@ void main() {
     });
 
     test('a failed whole-backup delete is retried by the next run', () async {
+      owners = {'u1'};
       final svc = build();
       final failing = _ThrowingDeleteEngine();
       engines[BackupTarget.drive] = failing;
-      await svc.onAccountDeleted('u1', lastAccount: true);
+      await svc.onAccountDeleted('u1');
+      await pumpEventQueue();
       failing.fail = false;
       await svc.flush(manual: true);
       expect(failing.deleteAlls, 1);
       expect(failing.runs, isEmpty);
       svc.dispose();
+    });
+
+    group('backup off', () {
+      setUp(() => settings = const BackupSettings(enabled: false, target: BackupTarget.drive));
+
+      test('recorded, but with no cloud copy nothing runs; turning backup on later never uploads the account',
+          () async {
+        final svc = build();
+        await svc.onAccountDeleted('u1');
+        await pumpEventQueue();
+        expect(drive().runs, isEmpty);
+        expect(drive().deleteAlls, 0);
+        settings = const BackupSettings(enabled: true, target: BackupTarget.drive);
+        await svc.flush(manual: true);
+        expect(drive().runs.single.purge, {'u1'});
+        svc.dispose();
+      });
+
+      test('a kept cloud copy is purged once, and no ordinary backup follows', () async {
+        hasCopy = true;
+        final svc = build();
+        await svc.onAccountDeleted('u1');
+        await pumpEventQueue();
+        expect(drive().runs.single.purge, {'u1'});
+        await svc.flush(manual: true);
+        await svc.flush();
+        expect(drive().runs, hasLength(1));
+        svc.dispose();
+      });
+
+      test('a kept cloud copy is deleted when every account on the phone is pending', () async {
+        hasCopy = true;
+        owners = {'u1'};
+        final svc = build();
+        await svc.onAccountDeleted('u1');
+        await pumpEventQueue();
+        expect(drive().deleteAlls, 1);
+        expect(drive().runs, isEmpty);
+        svc.dispose();
+      });
+
+      test('erasure owed to a kept copy is retried at launch', () async {
+        hasCopy = true;
+        await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"]}');
+        final svc = build();
+        await svc.hydrateStatus();
+        await pumpEventQueue();
+        expect(drive().runs.single.purge, {'u1'});
+        svc.dispose();
+      });
     });
   });
 
@@ -692,6 +806,7 @@ void main() {
       settings: () async => settings,
       onWifi: () async => wifi,
       local: local,
+      localOwners: () async => owners,
     );
     await again.hydrateStatus();
     expect(fresh.state.state, SyncState.synced);

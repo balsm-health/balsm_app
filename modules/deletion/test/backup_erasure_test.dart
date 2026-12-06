@@ -39,15 +39,7 @@ void main() {
       final result = await container().read(requestDeletionUseCaseProvider).call();
 
       expect(result, isA<AppSuccess<DeletionIntakeResult>>());
-      expect(backup.erased, [(userId: 'u1', lastAccount: true)]);
-    });
-
-    test('passes lastAccount false when other accounts have data on the phone', () async {
-      backup.lastAccount = false;
-
-      await container().read(requestDeletionUseCaseProvider).call();
-
-      expect(backup.erased, [(userId: 'u1', lastAccount: false)]);
+      expect(backup.erased, ['u1']);
     });
 
     test('never erases when the request fails', () async {
@@ -87,7 +79,7 @@ void main() {
       final result = await container().read(deleteAccountNowUseCaseProvider).call();
 
       expect(result, isA<AppSuccess<bool>>());
-      expect(backup.erased, [(userId: 'u1', lastAccount: true)]);
+      expect(backup.erased, ['u1']);
     });
 
     test('never erases on failure or when the server does not offer it', () async {
@@ -115,15 +107,23 @@ void main() {
       final result = await container().read(loadDeletionStatusUseCaseProvider).call();
 
       expect(result, isA<AppSuccess<DeletionStatus>>());
-      expect(backup.erased, [(userId: 'u1', lastAccount: true)]);
+      expect(backup.erased, ['u1']);
     });
 
-    test('nothing pending or still awaiting the email erases nothing', () async {
-      await container().read(loadDeletionStatusUseCaseProvider).call();
+    test('no deletion pending (cancelled elsewhere) lets the account back in', () async {
+      final result = await container().read(loadDeletionStatusUseCaseProvider).call();
+
+      expect(result, isA<AppSuccess<DeletionStatus>>());
+      expect(backup.erased, isEmpty);
+      expect(backup.cancelled, ['u1']);
+    });
+
+    test('awaiting the email erases nothing and changes nothing', () async {
       api.statusResponse = const DeletionStatusResponse(state: 'awaiting_email_confirmation');
       await container().read(loadDeletionStatusUseCaseProvider).call();
 
       expect(backup.erased, isEmpty);
+      expect(backup.cancelled, isEmpty);
     });
 
     test('a failed status read erases nothing', () async {

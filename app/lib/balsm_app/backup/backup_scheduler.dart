@@ -133,6 +133,7 @@ Future<bool> runBackgroundBackup() async {
       settings: settings,
       onWifi: onUnmeteredNetwork,
       local: keychain,
+      localOwners: () => localBackupOwners(db, vault),
     );
     await service.flush();
     service.dispose();

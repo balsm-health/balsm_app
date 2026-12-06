@@ -18,8 +18,9 @@ DeletionStatus _statusFrom(DeletionStatusResponse res) => DeletionStatus(
 /// is a failure the screen treats as "nothing known", not as an error.
 ///
 /// A deletion seen as scheduled (e.g. the emailed link was confirmed outside
-/// the app) erases the account from the encrypted cloud backup; the backup
-/// side treats repeats as harmless.
+/// the app) erases the account from the encrypted cloud backup; one seen as
+/// not pending (cancelled elsewhere) lets it back in. The backup side treats
+/// repeats as harmless.
 class LoadDeletionStatusUseCase {
   LoadDeletionStatusUseCase(this._api, this._backup, this._userId);
 
@@ -33,7 +34,16 @@ class LoadDeletionStatusUseCase {
     final userId = _userId();
     try {
       final status = _statusFrom(await _api.status());
-      if (status.state == DeletionStatusState.scheduled) await eraseFromBackup(_backup, userId);
+      switch (status.state) {
+        case DeletionStatusState.scheduled:
+          await eraseFromBackup(_backup, userId);
+        case DeletionStatusState.none:
+          // No deletion pending: one cancelled elsewhere (or while signed out)
+          // lets the account back into the backup. A no-op if not excluded.
+          if (userId case final id? when id.isNotEmpty)
+            await settleBackupErasure(() => _backup.onDeletionCancelled(id));
+        case DeletionStatusState.awaitingEmailConfirmation:
+      }
       return AppResult.success(status);
     } on ApiException catch (e) {
       if (e.statusCode == 404) return AppResult.failure(const NotFoundFailure());

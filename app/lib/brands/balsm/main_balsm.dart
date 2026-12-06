@@ -23,8 +23,8 @@ import '../../balsm_app/app_state.dart';
 import '../../balsm_app/auth/boot_session.dart';
 import '../../balsm_app/auth/go_online_controller.dart';
 import '../../balsm_app/auth/server_social_providers.dart';
-import '../../balsm_app/backup/backup_scheduler.dart';
 import '../../balsm_app/backup/app_backup_erasure_port.dart';
+import '../../balsm_app/backup/backup_scheduler.dart';
 import '../../balsm_app/backup/backup_wiring.dart';
 import '../../balsm_app/care/map_packs/drift_map_pack_download_store.dart';
 import '../../balsm_app/care/map_packs/map_pack_download_controller.dart';
@@ -380,10 +380,7 @@ Future<void> bootstrap({
       // disabled, so nothing runs and nothing is deleted.
       // Account deletion erases the account from the backup (GDPR).
       backupErasurePortProvider.overrideWith(
-        (ref) => AppBackupErasurePort(
-          service: () => ref.read(backupServiceProvider),
-          db: () => ref.read(appDatabaseProvider),
-        ),
+        (ref) => AppBackupErasurePort(service: () => ref.read(backupServiceProvider)),
       ),
       backupServiceProvider.overrideWith((ref) {
         final keychain = ref.watch(secureStorageProvider);
@@ -413,6 +410,8 @@ Future<void> bootstrap({
           settings: () => loadBackupSettings(flags: flags, prefs: paPrefs),
           onWifi: onUnmeteredNetwork,
           local: keychain,
+          localOwners: () => localBackupOwners(ref.read(appDatabaseProvider), fileStore),
+          hasCloudCopy: () => hasKeptBackup(keychain),
           onlineStream: connectivityOnlineStream(),
           onProgress: progress,
         );

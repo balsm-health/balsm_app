@@ -5,14 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// `deletion` cannot depend on the backup's owner, so it states what it needs
 /// here and the app shell binds the real implementation.
 abstract interface class BackupErasurePort {
-  /// Whether [userId] is the only account whose data is on this phone, so
-  /// erasing it means erasing the whole backup.
-  Future<bool> isLastAccount(String userId);
-
-  /// The server accepted [userId]'s deletion: remove that account from the
-  /// backup. [lastAccount] deletes the whole backup instead. Owed erasure
-  /// survives a failure and is retried later by the owner.
-  Future<void> eraseAccount(String userId, {required bool lastAccount});
+  /// The server accepted [userId]'s deletion: keep that account out of the
+  /// backup from now on (and remove it from the cloud copy). Returns once
+  /// recorded, without waiting for the backup run; the owner retries a run
+  /// that fails.
+  Future<void> eraseAccount(String userId);
 
   /// [userId]'s deletion was cancelled: the account is backed up again, and
   /// the data, still here, is backed up now.
@@ -23,10 +20,7 @@ class _NoBackupErasurePort implements BackupErasurePort {
   const _NoBackupErasurePort();
 
   @override
-  Future<bool> isLastAccount(String userId) async => true;
-
-  @override
-  Future<void> eraseAccount(String userId, {required bool lastAccount}) async {}
+  Future<void> eraseAccount(String userId) async {}
 
   @override
   Future<void> onDeletionCancelled(String userId) async {}
@@ -50,5 +44,5 @@ Future<void> settleBackupErasure(Future<void> Function() erase) async {
 /// (the public deletion entries have no account on this phone).
 Future<void> eraseFromBackup(BackupErasurePort port, String? userId) async {
   if (userId == null || userId.isEmpty) return;
-  await settleBackupErasure(() async => port.eraseAccount(userId, lastAccount: await port.isLastAccount(userId)));
+  await settleBackupErasure(() => port.eraseAccount(userId));
 }
