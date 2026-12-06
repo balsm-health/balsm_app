@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import '../blob_codec.dart';
@@ -190,7 +189,6 @@ abstract final class ManifestCodec {
   static const _nonceLength = 12;
   static const _macLength = 16;
   static final _aes = AesGcm.with256bits();
-  static final _rng = Random.secure();
 
   static Future<Uint8List> encode(BackupManifest m, Uint8List manifestKey) async {
     final headerBytes = utf8.encode(jsonEncode(m.header.toJson()));
@@ -198,7 +196,8 @@ abstract final class ManifestCodec {
     final box = await _aes.encrypt(
       body,
       secretKey: SecretKey(manifestKey),
-      nonce: List<int>.generate(_nonceLength, (_) => _rng.nextInt(256)),
+      nonce: _aes.newNonce(),
+      aad: headerBytes,
     );
     final lengthBytes = ByteData(4)..setUint32(0, headerBytes.length);
     return (BytesBuilder()
@@ -212,7 +211,8 @@ abstract final class ManifestCodec {
         .toBytes();
   }
 
-  /// Reads the plaintext header; needs no key.
+  /// Reads the plaintext header; needs no key. Its values are untrusted until
+  /// [decode] succeeds, because only decode authenticates the header.
   static ManifestHeader readHeader(Uint8List bytes) => _parse(bytes).header;
 
   static Future<BackupManifest> decode(Uint8List bytes, Uint8List manifestKey) async {
@@ -227,7 +227,11 @@ abstract final class ManifestCodec {
         nonce: rest.sublist(0, _nonceLength),
         mac: Mac(rest.sublist(_nonceLength, _nonceLength + _macLength)),
       );
-      final clear = await _aes.decrypt(box, secretKey: SecretKey(manifestKey));
+      final clear = await _aes.decrypt(
+        box,
+        secretKey: SecretKey(manifestKey),
+        aad: bytes.sublist(9, parsed.bodyOffset),
+      );
       final body = jsonDecode(utf8.decode(clear)) as Map<String, dynamic>;
       return BackupManifest(
         header: parsed.header,

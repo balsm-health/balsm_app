@@ -116,6 +116,29 @@ void main() {
     );
   });
 
+  test('tampered header throws on decode but readHeader still returns', () async {
+    final bytes = await ManifestCodec.encode(sample(), key);
+    final text = utf8.decode(bytes.sublist(9, 9 + 200), allowMalformed: true);
+    final at = 9 + text.indexOf('Pixel 9');
+    bytes[at] = 'Q'.codeUnitAt(0);
+    expect(ManifestCodec.readHeader(bytes).deviceModel, 'Qixel 9');
+    await expectLater(ManifestCodec.decode(bytes, key), throwsA(isA<BackupDecryptException>()));
+  });
+
+  test('encoded bytes do not leak email or object names', () async {
+    final bytes = await ManifestCodec.encode(sample(), key);
+    final haystack = latin1.decode(bytes);
+    expect(haystack, isNot(contains('h@example.com')));
+    expect(haystack, isNot(contains('obj-x')));
+  });
+
+  test('body shorter than nonce + mac throws', () async {
+    final bytes = await ManifestCodec.encode(sample(), key);
+    final headerLen = ByteData.sublistView(bytes, 5, 9).getUint32(0);
+    final cut = bytes.sublist(0, 9 + headerLen + 10);
+    await expectLater(ManifestCodec.decode(cut, key), throwsA(isA<BackupDecryptException>()));
+  });
+
   test('referencedObjects is the union of file and db objects', () {
     expect(sample().referencedObjects, {'db-1', 'db-2', 'obj-x', 'obj-y', 'obj-z'});
   });
