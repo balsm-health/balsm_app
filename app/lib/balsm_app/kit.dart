@@ -4,9 +4,21 @@ import 'package:core/core.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'tokens.dart';
-
-export 'package:core/core.dart' show Typo;
+// Moved to core (packages/core/lib/src/kit/widgets/) so feature modules can
+// build with the same primitives; re-exported so app imports keep working.
+export 'package:core/core.dart'
+    show
+        AccentScope,
+        BtnSize,
+        BtnVariant,
+        MinTapTarget,
+        PButton,
+        Pressable,
+        SheetGrab,
+        SheetPresentation,
+        SheetSize,
+        Typo,
+        showAppSheet;
 
 // The PSwitch thumb travel.
 const _switchAnimation = Duration(milliseconds: 160);
@@ -18,29 +30,6 @@ const _topBarSweep = Duration(milliseconds: 1150);
 const _checkFill = Duration(milliseconds: 130);
 // The BCheck tick fading in, just ahead of the fill.
 const _checkMarkFade = Duration(milliseconds: 110);
-
-/// Ambient accent — the Flutter analogue of the CSS custom property
-/// `--app-accent`.
-///
-/// The kit is deliberately decoupled from `PatientAppState` (it takes `ar`
-/// explicitly rather than reading a scope), but accent behaves like an
-/// inherited cascade value in the design: `.row-head a`, spinners, progress
-/// fills and the default button tint all resolve `var(--app-accent)` rather
-/// than naming a hue. An [InheritedWidget] is the direct equivalent, so those
-/// widgets follow the app accent without every call site threading it through.
-///
-/// Falls back to [Accent.blue] when no scope is present (bare kit usage/tests).
-class AccentScope extends InheritedWidget {
-  const AccentScope({required this.accent, required super.child, super.key});
-
-  final Accent accent;
-
-  static Accent of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AccentScope>()?.accent ?? Accent.blue;
-
-  @override
-  bool updateShouldNotify(AccentScope oldWidget) => oldWidget.accent != accent;
-}
 
 /// A dashed rounded outline (`border: 1px dashed`). Flutter has no dashed
 /// border, so the stroke is walked along the rounded rect by hand.
@@ -251,20 +240,6 @@ class _RoundBtnState extends State<RoundBtn> {
       ),
     );
   }
-}
-
-/// Grows [child]'s touch target to [BalsmWindow.touchTarget] without resizing [child].
-class MinTapTarget extends StatelessWidget {
-  const MinTapTarget({required this.child, super.key});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
-        // No size factors: those make Center shrink-wrap the child, which
-        // hands back the very size the minimum was meant to raise.
-        child: Center(child: child),
-      );
 }
 
 /// Back-navigation arrow that points the correct way for the ambient text
@@ -565,191 +540,6 @@ class BChip extends StatelessWidget {
   }
 }
 
-enum BtnVariant { primary, secondary, ghost, soft, danger, link }
-
-/// Touch-density sizes — app.css retunes the DS `--btn-h-*` for a thumb-first
-/// surface (DS is 30/38/46; the app is 40/52/56).
-enum BtnSize { sm, md, lg }
-
-/// Button (.b-btn) with variants + sizes.
-class PButton extends StatelessWidget {
-  const PButton(
-    this.label, {
-    super.key,
-    this.icon,
-    this.trailingIcon,
-    this.onTap,
-    this.variant = BtnVariant.primary,
-    this.large = false,
-    this.size,
-    this.block = false,
-    this.accent,
-    this.ar = false,
-    this.color,
-    this.gradient = false,
-    this.animateLabel = false,
-  });
-  final String label;
-  final IconData? icon;
-
-  /// Cross-fade the label when it changes (Next → Get started) instead of
-  /// snapping, while the button itself stays put. Off by default: most labels
-  /// never change, and a change should be seen as the new state, not a fade.
-  final bool animateLabel;
-
-  /// An icon after the label (a "Next" arrow); use [forwardArrow] so it follows reading order.
-  final IconData? trailingIcon;
-  final VoidCallback? onTap;
-  final BtnVariant variant;
-
-  /// Shorthand for `size: BtnSize.lg`, kept for existing call sites.
-  final bool large;
-
-  /// Explicit size; wins over [large].
-  final BtnSize? size;
-  final bool block;
-  final Accent? accent;
-  final bool ar;
-  final Color? color; // text-color override
-  /// Horizontal accent wash on primary (welcome CTA in the live Claude Design).
-  final bool gradient;
-
-  BtnSize get _size => size ?? (large ? BtnSize.lg : BtnSize.md);
-
-  double get _height => switch (_size) { BtnSize.sm => 40, BtnSize.md => 52, BtnSize.lg => 56 };
-  double get _padX => switch (_size) { BtnSize.sm => 14, BtnSize.md => 20, BtnSize.lg => 24 };
-  double get _fontSize =>
-      switch (_size) { BtnSize.sm => FontSizes.bodySm, BtnSize.md => FontSizes.body, BtnSize.lg => FontSizes.subhead };
-  double get _radius =>
-      switch (_size) { BtnSize.sm => AppRadii.sm, BtnSize.md => AppRadii.md, BtnSize.lg => AppRadii.lg };
-  double get _gap => switch (_size) { BtnSize.sm => 6, BtnSize.md => 9, BtnSize.lg => 10 };
-
-  Widget labelText(Color fg) => Text(
-        label,
-        key: ValueKey(label),
-        textAlign: TextAlign.center,
-        overflow: TextOverflow.ellipsis,
-        style: Typo.bodyFace(ar).copyWith(fontSize: _fontSize, fontWeight: FontWeight.w600, color: fg),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final a = accent ?? AccentScope.of(context);
-    // `.b-btn:disabled { opacity: .4; pointer-events: none }`
-    final enabled = onTap != null;
-    Color bg;
-    Color fg;
-    Border? border;
-    List<BoxShadow>? shadow;
-    switch (variant) {
-      case BtnVariant.primary:
-        bg = a.main;
-        // Measured against the fill rather than assumed: white on the mint and
-        // sun accents is 2.28:1 and 1.93:1, which is not readable.
-        fg = ColorContrast.onFill(a.main);
-        shadow = a.boxShadow;
-      case BtnVariant.secondary:
-        bg = AppColors.white;
-        fg = color ?? AppColors.textPrimary;
-        border = Border.all(color: AppColors.border);
-      case BtnVariant.ghost:
-        bg = Colors.transparent;
-        fg = color ?? a.main;
-      case BtnVariant.soft:
-        bg = a.bg;
-        fg = a.d;
-      case BtnVariant.danger:
-        bg = AppColors.danger;
-        fg = ColorContrast.onFill(AppColors.danger);
-      case BtnVariant.link:
-        bg = Colors.transparent;
-        fg = color ?? a.main;
-    }
-
-    // `.b-btn-link` is text, not a slab: auto height, underlined, 2px inset.
-    if (variant == BtnVariant.link) {
-      return Opacity(
-        opacity: enabled ? 1 : 0.4,
-        child: Pressable(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Text(
-              label,
-              style: Typo.bodyFace(ar).copyWith(
-                fontSize: _fontSize,
-                fontWeight: FontWeight.w600,
-                color: fg,
-                decoration: TextDecoration.underline,
-                decorationColor: fg,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    final useGrad = gradient && variant == BtnVariant.primary;
-    final child = Container(
-      height: _height,
-      width: block ? double.infinity : null,
-      padding: EdgeInsets.symmetric(horizontal: _padX),
-      decoration: BoxDecoration(
-        color: useGrad ? null : bg,
-        gradient: useGrad
-            ? LinearGradient(
-                begin: AlignmentDirectional.centerStart,
-                end: AlignmentDirectional.centerEnd,
-                // Live Claude Design: lighter wash on the left, accent on the right.
-                colors: [Color.lerp(a.main, AppColors.white, 0.28)!, a.main],
-              )
-            : null,
-        borderRadius: BorderRadius.circular(_radius),
-        border: border,
-        // A shadow under a faded button reads as an enabled control.
-        boxShadow: enabled ? shadow : null,
-      ),
-      child: Row(
-        mainAxisSize: block ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (icon != null) ...[Icon(icon, size: 20, color: fg), SizedBox(width: _gap)],
-          // Flexible, not a bare Text: inside an Expanded, a `block` button or
-          // a narrow screen the row is width-constrained, and an unyielding
-          // label overflows sideways instead of ellipsizing. Arabic runs longer
-          // than English for the same string, so it hits this first.
-          Flexible(
-            child: animateLabel
-                ? AnimatedSwitcher(
-                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.base,
-                    switchInCurve: Motion.easeOut,
-                    switchOutCurve: Motion.easeOut,
-                    child: labelText(fg),
-                  )
-                : labelText(fg),
-          ),
-          if (trailingIcon != null) ...[SizedBox(width: _gap), Icon(trailingIcon, size: 20, color: fg)],
-        ],
-      ),
-    );
-    // .b-btn:active { transform: scale(0.98) } — press feedback.
-    //
-    // Semantics wrap every button in the app, since Pressable underneath is a
-    // bare GestureDetector and announces nothing on its own. The label is
-    // already on screen, so the children are excluded to stop a screen reader
-    // reading it twice.
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      excludeSemantics: true,
-      child: MinTapTarget(
-        child: Opacity(opacity: enabled ? 1 : 0.4, child: Pressable(onTap: onTap, child: child)),
-      ),
-    );
-  }
-}
-
 /// Section header row (.row-head): bold title + optional trailing action.
 class RowHead extends StatelessWidget {
   const RowHead(this.title, {super.key, this.action, this.onAction, this.ar = false, this.margin})
@@ -947,55 +737,6 @@ class Chevron extends StatelessWidget {
 //  Motion primitives — ported from app.css / ds-loaders.css.
 //  Every one honors MediaQuery.disableAnimations (prefers-reduced-motion).
 // ════════════════════════════════════════════════════════════════
-
-/// Press-to-scale feedback wrapper. Matches `.btn:active { transform:
-/// scale(0.98) }` with `transform var(--dur-fast) var(--ease-out)`.
-/// Pass a smaller [scale] for FABs (0.93) / keypad (0.97).
-class Pressable extends StatefulWidget {
-  const Pressable({
-    required this.child,
-    super.key,
-    this.onTap,
-    this.onLongPress,
-    this.scale = 0.98,
-    this.behavior = HitTestBehavior.opaque,
-  });
-  final Widget child;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-  final double scale;
-  final HitTestBehavior behavior;
-
-  @override
-  State<Pressable> createState() => _PressableState();
-}
-
-class _PressableState extends State<Pressable> {
-  bool _down = false;
-  void _set(bool v) {
-    if ((widget.onTap ?? widget.onLongPress) != null && _down != v) setState(() => _down = v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    final target = (_down && !reduce) ? widget.scale : 1.0;
-    return GestureDetector(
-      behavior: widget.behavior,
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      onTapDown: (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
-      child: AnimatedScale(
-        scale: target,
-        duration: Motion.fast,
-        curve: Motion.easeOut,
-        child: widget.child,
-      ),
-    );
-  }
-}
 
 /// Tap row that flashes a background tint while held (`.list-row:active`,
 /// `.history-row:active` → `background: ink50`) over `--dur-base`. Use for
@@ -1539,139 +1280,4 @@ double sheetBottomInset(BuildContext context, {double base = 38}) {
     return keyboard + math.min(base, 20);
   }
   return keyboard + MediaQuery.paddingOf(context).bottom + base;
-}
-
-// ── App sheet (app.css `.app-sheet`) ─────────────────────────
-
-/// Sheet width at medium and up: `.app-sheet` (Modal md, 460) or
-/// `.app-sheet--lg` (Modal lg, 640) for the forms that need the room —
-/// quick log, add record, add prescription.
-enum SheetSize { md, lg }
-
-/// How the enclosing app sheet is presented. A compact window gets the bottom
-/// sheet; medium and up get a centred dialog, where the design hides the drag
-/// pill (`.app-sheet .sheet-grab { display: none }`). Bodies never branch on
-/// this themselves — [SheetGrab] reads it.
-class SheetPresentation extends InheritedWidget {
-  const SheetPresentation({required this.dialog, required super.child, super.key});
-
-  final bool dialog;
-
-  static bool isDialog(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<SheetPresentation>()?.dialog ?? false;
-
-  @override
-  bool updateShouldNotify(SheetPresentation oldWidget) => oldWidget.dialog != dialog;
-}
-
-/// `.sheet-grab` — the 38×4 drag pill at the top of a bottom sheet. Draws
-/// nothing when the sheet is a dialog, so no body has to know which one it is.
-class SheetGrab extends StatelessWidget {
-  const SheetGrab({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    if (SheetPresentation.isDialog(context)) return const SizedBox.shrink();
-    // Centred and sized by itself, so a parent that stretches its children
-    // (`CrossAxisAlignment.stretch`) can't widen it into a full-width bar.
-    return Center(
-      heightFactor: 1,
-      child: Container(
-        width: 38,
-        height: 4,
-        decoration: BoxDecoration(color: AppColors.ink200, borderRadius: BorderRadius.circular(AppRadii.pill)),
-      ),
-    );
-  }
-}
-
-/// `.app-sheet` — the design's one overlay primitive, in both placements.
-///
-/// Compact (< 600): a bottom sheet capped at 520 wide, as every sheet was
-/// already shown. Medium and up (`@container app (min-width: 600px)`): a
-/// centred dialog `min(460px, 100% − 48px)` wide — 640 for [SheetSize.lg] —
-/// at most `100% − 48px` tall, radius-xl on every corner, the same scrim. The
-/// window class comes from the window rather than a container because a sheet
-/// always overlays the whole app body.
-///
-/// [builder] gets the route's own context, so `Navigator.pop` inside the body
-/// closes either presentation.
-Future<R?> showAppSheet<R>(
-  BuildContext context, {
-  required WidgetBuilder builder,
-  SheetSize size = SheetSize.md,
-  Color barrierColor = AppColors.scrim,
-  bool isDismissible = true,
-  bool enableDrag = true,
-  bool useRootNavigator = false,
-  TextDirection? textDirection,
-}) {
-  final dir = textDirection ?? Directionality.maybeOf(context) ?? TextDirection.ltr;
-  final dialog = MediaQuery.sizeOf(context).width >= BalsmWindow.mediumMin;
-  Widget present(Widget child) => Directionality(
-        textDirection: dir,
-        child: SheetPresentation(dialog: dialog, child: child),
-      );
-  if (!dialog) {
-    return showModalBottomSheet<R>(
-      context: context,
-      useRootNavigator: useRootNavigator,
-      isScrollControlled: true,
-      isDismissible: isDismissible,
-      enableDrag: enableDrag,
-      backgroundColor: Colors.transparent,
-      barrierColor: barrierColor,
-      builder: (ctx) {
-        // The app draws edge to edge under a transparent navigation bar
-        // (main_balsm.dart). A sheet's own body stops above the bar — its
-        // content had scrolled under the ‹ ○ ||| buttons, burying the bottom
-        // button — and the strip under the buttons is filled with the sheet's
-        // white so it still reads as one surface to the screen edge.
-        final navBar = MediaQuery.paddingOf(ctx).bottom;
-        return present(
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: MediaQuery.removePadding(context: ctx, removeBottom: true, child: Builder(builder: builder)),
-                  ),
-                  if (navBar > 0) Container(height: navBar, color: AppColors.white),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-  final maxWidth = size == SheetSize.lg ? BalsmWindow.modalMaxWLg : BalsmWindow.modalMaxWMd;
-  return showDialog<R>(
-    context: context,
-    useRootNavigator: useRootNavigator,
-    barrierDismissible: isDismissible,
-    barrierColor: barrierColor,
-    builder: (ctx) {
-      final window = MediaQuery.sizeOf(ctx);
-      return present(
-        Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: math.min(maxWidth, window.width - 48),
-              maxHeight: window.height - 48,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadii.xl),
-              // The bottom-sheet route supplies a Material; the dialog route
-              // does not, and Text without one loses its default style.
-              child: Material(color: Colors.transparent, child: builder(ctx)),
-            ),
-          ),
-        ),
-      );
-    },
-  );
 }

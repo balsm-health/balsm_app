@@ -7,7 +7,7 @@
 /// button's in-flight flag, animation plumbing.
 const Map<String, int> setStateBaseline = {
   // develop #173, merged in: a busy flag and the confirm toggle, view state only.
-  'app/lib/balsm_app/kit.dart': 3,
+  'app/lib/balsm_app/kit.dart': 2,
   'app/lib/balsm_app/maintenance/maintenance_widgets.dart': 1,
   'app/lib/balsm_app/screens/add_email_password_sheet.dart': 9,
   'app/lib/balsm_app/screens/add_prescription_sheet.dart': 2,
@@ -68,5 +68,7 @@ const Map<String, int> setStateBaseline = {
   'packages/core/lib/src/kit/widgets/balsm_field.dart': 1,
   'packages/core/lib/src/kit/widgets/balsm_otp_row.dart': 4,
   'packages/core/lib/src/kit/widgets/balsm_round_button.dart': 3,
+  // Moved from app/lib/balsm_app/kit.dart (press-scale UI state, not data).
+  'packages/core/lib/src/kit/widgets/pressable.dart': 1,
   'packages/core/lib/src/media/media_view.dart': 1,
 };

@@ -55,6 +55,8 @@
   "reauthTitle": "Confirm it's you",
   "reauthBody": "For your security, sign in again before deleting your account.",
   "reauthPasswordLabel": "Password",
+  "reauthShowPassword": "Show password",
+  "reauthHidePassword": "Hide password",
   "reauthContinue": "Continue",
   "reauthOr": "or",
   "reauthApple": "Continue with Apple",
