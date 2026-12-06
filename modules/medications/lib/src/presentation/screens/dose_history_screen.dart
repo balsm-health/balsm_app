@@ -76,78 +76,84 @@ class _TimelineTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(medicationsStringsProvider);
     final color = _outcomeColor(event.outcome);
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 24,
-            child: Column(
-              children: [
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    color: isFirst ? Colors.transparent : AppColors.ink200,
-                  ),
-                ),
-                Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                ),
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    color: isLast ? Colors.transparent : AppColors.ink200,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      BalsmPill(
-                        label: _outcomeLabel(m, event.outcome),
-                        variant: _outcomeVariant(event.outcome),
-                        showDot: true,
+    // One stop per event: the outcome in words, its time and day; the
+    // coloured dot and line are decoration.
+    return MergeSemantics(
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExcludeSemantics(
+              child: SizedBox(
+                width: 24,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        width: 2,
+                        color: isFirst ? Colors.transparent : AppColors.ink200,
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        DateFormat('HH:mm').format(event.scheduledAt),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
+                    ),
+                    Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    ),
+                    Expanded(
+                      child: Container(
+                        width: 2,
+                        color: isLast ? Colors.transparent : AppColors.ink200,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    DateFormat('EEE, d MMM yyyy').format(event.scheduledAt),
-                    style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textTertiary),
-                  ),
-                  if (event.outcome == DoseOutcome.snoozed && event.snoozeUntil != null)
-                    Text(
-                      m.snoozedUntil(DateFormat('HH:mm').format(event.snoozeUntil!)),
-                      style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textTertiary),
                     ),
-                  if (event.parentEventId != null)
-                    Text(
-                      m.correction,
-                      style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textTertiary),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        BalsmPill(
+                          label: _outcomeLabel(m, event.outcome),
+                          variant: _outcomeVariant(event.outcome),
+                          showDot: true,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          DateFormat('HH:mm').format(event.scheduledAt),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      DateFormat('EEE, d MMM yyyy').format(event.scheduledAt),
+                      style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textTertiary),
+                    ),
+                    if (event.outcome == DoseOutcome.snoozed && event.snoozeUntil != null)
+                      Text(
+                        m.snoozedUntil(DateFormat('HH:mm').format(event.snoozeUntil!)),
+                        style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textTertiary),
+                      ),
+                    if (event.parentEventId != null)
+                      Text(
+                        m.correction,
+                        style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textTertiary),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

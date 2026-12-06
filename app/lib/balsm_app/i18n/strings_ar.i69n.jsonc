@@ -708,6 +708,10 @@
     "med_save_changes": "حفظ التعديلات",
     "med_changes_saved": "تم حفظ التعديلات",
     "med_edit_hint(Gender gender)": "اضغط${_select(gender, female: 'ي', other: '')} على دواء لتعديله.",
+    "controlled": "خاضع للرقابة",
+    "dose_count(int n)": "${_plural(n, one:'جرعة واحدة', two:'جرعتين', few:'$n جرعات', many:'$n جرعة', other:'$n جرعة')}",
+    "adherence_a11y(int taken, String doses)": "أُخذت $taken من $doses خلال آخر 7 أيام",
+    "adherence_none": "لم تكن هناك جرعات مجدولة خلال آخر 7 أيام",
   },
   "nav": {
     "tab_home": "الرئيسية",

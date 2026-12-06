@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,6 +149,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             snoozeUntil: snoozeUntil,
           );
       ref.invalidate(todayDosesProvider);
+      if (!mounted) return;
+      // The row's buttons turn into a pill silently; say what was logged.
+      final m = ref.read(medicationsStringsProvider);
+      unawaited(
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          '${dose.medication.name}, ${_DoseTile._label(m, outcome)}',
+          Directionality.of(context),
+        ),
+      );
     } on Object catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -176,6 +189,16 @@ class _DoseTile extends ConsumerWidget {
     final med = dose.medication;
     final time = DateFormat('HH:mm').format(dose.scheduledAt);
     final outcome = dose.event?.outcome;
+    // The row is read as one stop with its state in words — the pill's colour
+    // and the violet tone say nothing to a screen reader. Take, skip and
+    // snooze stay their own labelled buttons.
+    final spoken = [
+      med.name,
+      if (med.doseAmount case final amount? when amount.isNotEmpty) amount,
+      time,
+      if (outcome == null) m.due else _label(m, outcome),
+      if (med.isControlled) m.controlled,
+    ].join(', ');
 
     return AnimatedContainer(
       duration: Motion.transition,
@@ -185,18 +208,30 @@ class _DoseTile extends ConsumerWidget {
         borderRadius: BorderRadius.circular(AppRadii.lg),
         border: highlighted ? Border.all(color: AppColors.hueBlue) : null,
       ),
-      child: BalsmMedRow(
-        name: med.name,
-        dose: dose.medication.doseAmount == null ? time : '${med.doseAmount} · $time',
-        tone: med.isControlled ? BalsmMedTone.controlled : BalsmMedTone.info,
-        showDivider: false,
-        trailing: dose.isPending
-            ? _Actions(onTake: onTake, onSkip: onSkip, onSnooze: onSnooze)
-            : BalsmPill(
-                label: _label(m, outcome!),
-                variant: _variant(outcome),
-                showDot: true,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              container: true,
+              label: spoken,
+              excludeSemantics: true,
+              child: BalsmMedRow(
+                name: med.name,
+                dose: dose.medication.doseAmount == null ? time : '${med.doseAmount} · $time',
+                tone: med.isControlled ? BalsmMedTone.controlled : BalsmMedTone.info,
+                showDivider: false,
+                trailing: dose.isPending
+                    ? null
+                    : BalsmPill(
+                        label: _label(m, outcome!),
+                        variant: _variant(outcome),
+                        showDot: true,
+                      ),
               ),
+            ),
+          ),
+          if (dose.isPending) _Actions(onTake: onTake, onSkip: onSkip, onSnooze: onSnooze),
+        ],
       ),
     );
   }

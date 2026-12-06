@@ -719,6 +719,11 @@
     "med_save_changes": "Save changes",
     "med_changes_saved": "Changes saved",
     "med_edit_hint(Gender gender)": "Tap a medicine to edit it.",
+    // Screen reader only: what the colours and the ring show, in words.
+    "controlled": "Controlled",
+    "dose_count(int n)": "${_plural(n, one:'1 dose', other:'$n doses')}",
+    "adherence_a11y(int taken, String doses)": "Taken $taken of $doses in the last 7 days",
+    "adherence_none": "No doses were scheduled in the last 7 days",
   },
   "nav": {
     "tab_home": "Home",
