@@ -10,6 +10,7 @@ import 'restore_service.dart';
 Future<void> showRecoveryCodeDialog(BuildContext context, String code) {
   final m = coreMessagesOf(context);
   return showDialog(
+    routeSettings: const RouteSettings(name: 'backup/recovery_code'),
     context: context,
     barrierDismissible: false,
     builder: (ctx) => AlertDialog(
@@ -49,6 +50,7 @@ Future<bool> showRestoreDialog(BuildContext context, RestoreService restore) asy
   final m = coreMessagesOf(context);
   final controller = TextEditingController();
   final result = await showDialog<bool>(
+    routeSettings: const RouteSettings(name: 'backup/restore'),
     context: context,
     builder: (ctx) {
       var busy = false;

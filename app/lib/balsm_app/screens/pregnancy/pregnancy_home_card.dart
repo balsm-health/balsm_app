@@ -102,6 +102,7 @@ Future<void> _askToHide(BuildContext context, WidgetRef ref, PatientAppState s) 
   final p = s.strings.pregnancy;
   return showAppSheet<void>(
     context,
+    name: 'pregnancy/hide_card',
     textDirection: s.dir,
     builder: (sheet) => FamilySheet(
       title: p.hide_title,

@@ -170,6 +170,7 @@ class BalsmCountryPicker extends StatelessWidget {
 
   void _showPicker(BuildContext context) {
     showModalBottomSheet<void>(
+      routeSettings: const RouteSettings(name: 'country_picker'),
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(

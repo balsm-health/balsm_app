@@ -13,16 +13,20 @@ import 'vaccination_draft.dart';
 
 /// Opens person [id]'s vaccinations (mother-child.jsx `MCVaccScreen`).
 Future<void> openVaccinations(BuildContext context, HealthProfileId id) =>
-    pushFamilyScreen<void>(context, (_) => VaccinationsScreen(id: id));
+    pushFamilyScreen<void>(context, name: 'family/vaccinations', (_) => VaccinationsScreen(id: id));
 
 /// Opens the add-vaccination form for [id], optionally prefilled with the
 /// vaccine and dose a past-due row stands for.
 Future<void> openAddVaccination(BuildContext context, HealthProfileId id, {String? vaccine, int? dose}) =>
-    pushFamilyScreen<void>(context, (_) => AddVaccinationScreen(id: id, vaccine: vaccine, dose: dose));
+    pushFamilyScreen<void>(
+      context,
+      name: 'vaccinations/add',
+      (_) => AddVaccinationScreen(id: id, vaccine: vaccine, dose: dose),
+    );
 
 /// Opens the vaccination form on dose [record] of [id], to change or delete it.
 Future<void> openEditVaccination(BuildContext context, HealthProfileId id, VaccinationRecord record) =>
-    pushFamilyScreen<void>(context, (_) => AddVaccinationScreen(id: id, editing: record));
+    pushFamilyScreen<void>(context, name: 'vaccinations/edit', (_) => AddVaccinationScreen(id: id, editing: record));
 
 /// A person's vaccination log: the next dose due, doses past due (each with
 /// a shortcut to record it) and every dose given, newest first.
@@ -349,7 +353,7 @@ class _AddVaccinationScreenState extends ConsumerState<AddVaccinationScreen> {
 
   Future<void> _delete(VaccinationRecord record) async {
     final v = s.strings.vacc;
-    final yes = await showFamilyConfirmSheet(context, title: v.delete_t, body: v.delete_b);
+    final yes = await showFamilyConfirmSheet(context, name: 'vaccinations/delete', title: v.delete_t, body: v.delete_b);
     if (!yes || !mounted) return;
     setState(() => _saving = true);
     final result = await ref.read(deleteVaccinationUseCaseProvider)(record.id, profileId: widget.id);

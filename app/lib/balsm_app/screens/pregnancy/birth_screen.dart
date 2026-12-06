@@ -16,7 +16,7 @@ import 'pregnancy_kit.dart';
 
 /// Opens the birth flow.
 Future<void> openBirth(BuildContext context, {HealthProfileId? mother}) =>
-    pushFamilyScreen<void>(context, (_) => BirthScreen(mother: mother));
+    pushFamilyScreen<void>(context, name: 'pregnancy/birth', (_) => BirthScreen(mother: mother));
 
 /// A baby has arrived (mother-child.jsx `MCBirthScreen`) — one baby at a
 /// time, since births may be minutes or days apart. Sex is first asked here.
@@ -104,6 +104,7 @@ class _BirthScreenState extends ConsumerState<BirthScreen> {
     }
     nav.push(
       MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'family/member'),
         builder: (_) => Directionality(textDirection: dir, child: AdaptiveFrame(child: MemberScreen(id: id))),
       ),
     );

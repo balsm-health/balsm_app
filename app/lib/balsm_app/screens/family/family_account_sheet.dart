@@ -18,7 +18,12 @@ import 'family_screen.dart';
 /// signed in on a device in this release.
 Future<void> showFamilyAccountSheet(BuildContext context) {
   final s = AppScope.of(context);
-  return showAppSheet<void>(context, textDirection: s.dir, builder: (_) => const _AccountSheet());
+  return showAppSheet<void>(
+    context,
+    name: 'family/account',
+    textDirection: s.dir,
+    builder: (_) => const _AccountSheet(),
+  );
 }
 
 class _AccountSheet extends ConsumerWidget {

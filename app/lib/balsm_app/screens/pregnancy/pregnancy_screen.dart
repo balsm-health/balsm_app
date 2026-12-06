@@ -35,6 +35,7 @@ Future<void> openPregnancy(BuildContext context, WidgetRef ref, {HealthProfileId
   final active = all.any((p) => p.isActive);
   await pushFamilyScreen<void>(
     context,
+    name: active ? 'pregnancy/home' : 'pregnancy/start',
     (_) => active ? PregnancyScreen(mother: mother) : PregnancyStartScreen(mother: mother),
   );
 }
@@ -157,7 +158,7 @@ class PregnancyScreen extends ConsumerWidget {
   Future<void> _confirmEnd(BuildContext context, WidgetRef ref, Pregnancy preg) async {
     final s = AppScope.of(context);
     final p = s.strings.pregnancy;
-    final yes = await _confirmSheet(context, title: p.end_t, body: p.end_b, cta: p.end_cta);
+    final yes = await _confirmSheet(context, name: 'pregnancy/end', title: p.end_t, body: p.end_b, cta: p.end_cta);
     if (yes != true || !context.mounted) return;
     final r = await ref.read(endPregnancyUseCaseProvider)(preg.id, motherId: preg.motherId, now: DateTime.now());
     if (!context.mounted) return;
@@ -171,10 +172,17 @@ void _failed(BuildContext context) {
 }
 
 /// A confirmation sheet with a secondary action and "Go back"; pops true.
-Future<bool?> _confirmSheet(BuildContext context, {required String title, required String body, required String cta}) {
+Future<bool?> _confirmSheet(
+  BuildContext context, {
+  required String name,
+  required String title,
+  required String body,
+  required String cta,
+}) {
   final s = AppScope.of(context);
   return showAppSheet<bool>(
     context,
+    name: name,
     textDirection: s.dir,
     builder: (ctx) => FamilySheet(
       title: title,
@@ -363,7 +371,12 @@ class _NextVisitCard extends ConsumerWidget {
     final s = AppScope.of(context);
     final p = s.strings.pregnancy;
     final v = pregnancy.nextVisit;
-    void edit() => showAppSheet<void>(context, textDirection: s.dir, builder: (_) => _VisitSheet(pregnancy: pregnancy));
+    void edit() => showAppSheet<void>(
+          context,
+          name: 'pregnancy/visit',
+          textDirection: s.dir,
+          builder: (_) => _VisitSheet(pregnancy: pregnancy),
+        );
     if (v == null) return RowsCard(children: [ChevronRow(icon: LucideIcons.calendar, label: p.add_visit, onTap: edit)]);
     final when = [formatDay(v.date), if (v.time case final time?) time].join(' · ');
     final who = [if (pregnancy.obName case final obName?) obName, if (v.clinic case final clinic?) clinic].join(' · ');
@@ -600,6 +613,7 @@ Future<void> _babyMenu(
   final p = s.strings.pregnancy;
   return showAppSheet<void>(
     context,
+    name: 'pregnancy/baby_menu',
     textDirection: s.dir,
     builder: (ctx) => FamilySheet(
       title: label,
@@ -631,7 +645,8 @@ Future<void> _stopFollowing(
 ) async {
   final s = AppScope.of(context);
   final p = s.strings.pregnancy;
-  final yes = await _confirmSheet(context, title: p.stop_t, body: p.stop_b, cta: p.stop_cta);
+  final yes =
+      await _confirmSheet(context, name: 'pregnancy/stop_following', title: p.stop_t, body: p.stop_b, cta: p.stop_cta);
   if (yes != true || !context.mounted) return;
   final r = await ref
       .read(pregnancyBabiesUseCaseProvider)

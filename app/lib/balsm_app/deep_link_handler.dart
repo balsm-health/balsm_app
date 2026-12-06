@@ -203,13 +203,17 @@ class _DeepLinkHandlerState extends ConsumerState<DeepLinkHandler> {
         await _redeemMagicLink(uri, kind, token, purpose);
       case EmergencyCardTarget(:final tokenId, :final key):
         _logOpen(uri, kind, 'ok');
-        pushSubScreen(context, (_) => PublicEmergencyResolveScreen(tokenId: tokenId, keyOverride: key));
+        pushSubScreen(
+          context,
+          name: 'public/emergency_card',
+          (_) => PublicEmergencyResolveScreen(tokenId: tokenId, keyOverride: key),
+        );
       case DeleteAccountTarget():
         _logOpen(uri, kind, 'ok');
-        pushSubScreen(context, (_) => const PublicDeleteScreen());
+        pushSubScreen(context, name: 'public/delete_account', (_) => const PublicDeleteScreen());
       case DeleteAccountCancelTarget():
         _logOpen(uri, kind, 'ok');
-        pushSubScreen(context, (_) => const PublicDeleteCancelledScreen());
+        pushSubScreen(context, name: 'public/delete_cancelled', (_) => const PublicDeleteCancelledScreen());
       case DeletionEmailLinkTarget(:final confirm, :final token):
         if (token == null) {
           _logOpen(uri, kind, 'malformed');
@@ -219,6 +223,7 @@ class _DeepLinkHandlerState extends ConsumerState<DeepLinkHandler> {
         final action = confirm ? DeletionLinkAction.confirm : DeletionLinkAction.cancel;
         pushSubScreen(
           context,
+          name: 'public/delete_link',
           (_) => DeletionLinkScreen(
             action: action,
             token: token,
@@ -292,7 +297,7 @@ class _DeepLinkHandlerState extends ConsumerState<DeepLinkHandler> {
       (_) {
         _logOpen(uri, kind, 'ok');
         if (purpose == MagicLinkPurpose.deleteAccount) {
-          pushSubScreen(context, (_) => const PublicDeleteScreen(alreadyVerified: true));
+          pushSubScreen(context, name: 'public/delete_account', (_) => const PublicDeleteScreen(alreadyVerified: true));
         } else {
           unawaited(enterAfterSignIn(context, ref, s));
         }

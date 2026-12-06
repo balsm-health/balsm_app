@@ -16,6 +16,7 @@ Future<void> showAccountSwitcher(BuildContext context) {
   final s = AppScope.of(context);
   return showAppSheet<void>(
     context,
+    name: 'account_switcher',
     textDirection: s.dir,
     builder: (_) => _AccountSwitcherSheet(s),
   );
@@ -754,6 +755,7 @@ class _RelationField extends ConsumerWidget {
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
     final picked = await showAppSheet<String>(
       context,
+      name: 'account_switcher/picker',
       textDirection: s.dir,
       builder: (ctx) => _PickerSheet(
         child: Column(

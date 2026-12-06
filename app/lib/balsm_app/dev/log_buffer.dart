@@ -61,7 +61,9 @@ class LogsScreen extends ConsumerWidget {
   const LogsScreen({super.key});
 
   static void open(BuildContext context) {
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const LogsScreen()));
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(settings: const RouteSettings(name: 'dev/logs'), builder: (_) => const LogsScreen()),
+    );
   }
 
   @override

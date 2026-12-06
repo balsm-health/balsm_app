@@ -11,7 +11,8 @@ import 'pregnancy/pregnancy_card_screen.dart';
 import 'profile_subscreens.dart';
 
 /// Opens the account holder's own emergency card, read from the phone.
-Future<void> openOwnCard(BuildContext context) => pushFamilyScreen<void>(context, (_) => const OwnCardScreen());
+Future<void> openOwnCard(BuildContext context) =>
+    pushFamilyScreen<void>(context, name: 'profile/own_card', (_) => const OwnCardScreen());
 
 /// The account holder's own emergency card (mother-child.jsx `MCCardScreen`
 /// for `self`), drawn from the encrypted on-device profile so it works with

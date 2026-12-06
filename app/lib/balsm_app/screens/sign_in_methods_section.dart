@@ -129,6 +129,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
     // The app's confirm sheet (danger PButton + Cancel), not a stock AlertDialog.
     final confirmed = await showFamilyConfirmSheet(
       context,
+      name: 'profile/sign_in_disconnect',
       title: p.pv_signin_disconnect_title(name),
       body: p.pv_signin_disconnect_body(name),
       confirmLabel: s.strings.profile.conn_remove,

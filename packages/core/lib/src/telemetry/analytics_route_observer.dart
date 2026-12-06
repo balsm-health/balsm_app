@@ -2,21 +2,38 @@ import 'package:flutter/widgets.dart';
 
 import 'analytics_logger.dart';
 
-/// Logs a `screen_view` action on every navigation. Attach to
-/// `MaterialApp.router`'s `observers` (or `Navigator.observers`). Route names
-/// are non-PHI paths (e.g. `/account/settings`).
+/// The event every screen change is logged as, with `route` (the screen's
+/// name) and `action` (how it was reached).
+const kScreenViewEvent = 'screen_view';
+
+/// Logs one [kScreenViewEvent]. [screen] is a fixed, non-PHI name such as
+/// `app/meds` or `family/growth`, never built from data.
+void logScreenView(AnalyticsLogger analytics, String screen, {required String action}) {
+  analytics.logEvent(kScreenViewEvent, props: {'route': screen, 'action': action});
+}
+
+/// Logs a [kScreenViewEvent] on every navigation. Attach to
+/// `MaterialApp.navigatorObservers` (or `Navigator.observers`).
+///
+/// Only named routes are logged: a route's name is its `RouteSettings.name`,
+/// which call sites set to a fixed screen name. The app's root route is always
+/// `/`, because the shell swaps its screens inside it rather than pushing
+/// them; `rootScreen` says which of them is showing, so returning to the root
+/// logs that screen instead of `/`.
 class AnalyticsRouteObserver extends NavigatorObserver {
-  AnalyticsRouteObserver(this._analytics);
+  AnalyticsRouteObserver(this._analytics, {String Function()? rootScreen}) : _rootScreen = rootScreen;
 
   final AnalyticsLogger _analytics;
+  final String Function()? _rootScreen;
 
   void _log(Route<dynamic>? route, String transition) {
-    final name = route?.settings.name;
+    var name = route?.settings.name;
+    final rootScreen = _rootScreen;
+    if (name == Navigator.defaultRouteName && rootScreen != null) {
+      name = rootScreen();
+    }
     if (name == null) return;
-    _analytics.logEvent(
-      'screen_view',
-      props: {'route': name, 'action': transition},
-    );
+    logScreenView(_analytics, name, action: transition);
   }
 
   @override

@@ -28,8 +28,13 @@ import 'session_replay.dart';
 /// [campaign] is the first-touch campaign attribution from
 /// `CampaignAttribution.resolve`, registered as super properties so every event
 /// carries which ad produced the install. Empty for an organic launch.
+///
+/// [captureEvents] is [postHogCaptureAllowed]: false on a test build or device,
+/// where the SDK still starts so feature flags work for testers, but captures
+/// nothing (see [buildPostHogConfig]).
 Future<void> initPostHog({
   required bool analyticsEnabled,
+  bool captureEvents = true,
   bool supportReplay = false,
   Map<String, Object> supportRecording = const {},
   Map<String, String> campaign = const {},
@@ -41,6 +46,7 @@ Future<void> initPostHog({
     token: token,
     host: FlavorConfig.current.posthogHost,
     analyticsEnabled: analyticsEnabled,
+    captureEvents: captureEvents,
     supportReplay: supportReplay,
   );
 
@@ -84,20 +90,28 @@ Future<void> initPostHog({
 /// [supportReplay] is `supportReplayActive(...)`: analytics consent AND an
 /// unexpired "Share screen recordings" yes. Replay is never on without
 /// [analyticsEnabled], whatever [supportReplay] says.
+///
+/// [captureEvents] false is a test build or device ([postHogCaptureAllowed]).
+/// The SDK must stay opted in for flags to load (an opted-out SDK skips the
+/// flag request), so every path that captures is switched off instead: the
+/// native lifecycle events, rage clicks, surveys, replay, and — for anything
+/// sent from Dart — `beforeSend`, which drops the event.
 @visibleForTesting
 PostHogConfig buildPostHogConfig({
   required String token,
   required String host,
   required bool analyticsEnabled,
+  bool captureEvents = true,
   bool supportReplay = false,
 }) {
-  final replay = analyticsEnabled && supportReplay;
+  final replay = captureEvents && analyticsEnabled && supportReplay;
   return PostHogConfig(token)
     ..host = host
     ..optOut = !analyticsEnabled
     // Sessions / DAU / retention come from these; non-PHI and captured
     // natively, which is why the consent flag has to reach the SDK itself.
-    ..captureApplicationLifecycleEvents = true
+    ..captureApplicationLifecycleEvents = captureEvents
+    ..rageClickConfig.enabled = captureEvents
     // Session replay is for support only (see session_replay.dart). The
     // native recorder starts AT setup when this is true, before any Dart code
     // can stop it, so this flag is the gate: false means no recorder exists
@@ -119,7 +133,7 @@ PostHogConfig buildPostHogConfig({
     // answers and any survey while analytics consent is off; PosthogObserver
     // is installed with screen capture switched off, so screen views still
     // go only through the scrubbed AnalyticsRouteObserver.
-    ..surveys = true
+    ..surveys = captureEvents
     // Balsm has no PostHog-delivered push; leaving these on would register the
     // device's notification subscription with PostHog for nothing.
     ..capturePushNotificationSubscriptions = false
@@ -139,6 +153,7 @@ PostHogConfig buildPostHogConfig({
     // Super properties (registered below) are merged natively after this runs.
     ..beforeSend = [
       (event) {
+        if (!captureEvents) return null;
         event.properties = scrubPostHogProperties(event.properties);
         // Person properties are never set from the app. They are attached to
         // the identified patient and outlive the event, so they are dropped
@@ -150,6 +165,17 @@ PostHogConfig buildPostHogConfig({
       },
     ];
 }
+
+/// Whether this build, on this device, may send product-analytics events.
+///
+/// Only a production build installed from a store does. Dev and staging
+/// builds, the simulator or emulator, and test distributions — TestFlight and
+/// App Store review on iOS, Firebase Test Lab (Play's pre-launch report) on
+/// Android — would otherwise fill the project with testers and reviewers.
+/// [testDistribution] comes from the app's native side; Play's internal and
+/// closed testing tracks install like the store and cannot be told apart.
+bool postHogCaptureAllowed({required Flavor flavor, required bool physicalDevice, required bool testDistribution}) =>
+    flavor == Flavor.prod && physicalDevice && !testDistribution;
 
 bool _replaySupportConsent = false;
 

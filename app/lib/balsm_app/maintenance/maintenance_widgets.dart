@@ -180,6 +180,7 @@ Future<void> showMaintenanceSheet(BuildContext context, {required bool paused}) 
   final s = AppScope.of(context);
   return showAppSheet<void>(
     context,
+    name: 'maintenance/info',
     useRootNavigator: true,
     textDirection: s.dir,
     builder: (_) => MaintenanceSheet(s: s, paused: paused),

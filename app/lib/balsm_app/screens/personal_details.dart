@@ -42,6 +42,7 @@ void openPersonalDetails(BuildContext context) {
   final s = AppScope.of(context);
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'profile/personal_details'),
       builder: (_) => Directionality(
         textDirection: s.dir,
         child: AdaptiveFrame(child: PersonalDetailsScreen(s: s)),
@@ -201,6 +202,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
   Future<bool> _confirmHandleChange(String from, String next) async =>
       await showAppSheet<bool>(
         context,
+        name: 'profile/handle_change',
         textDirection: s.dir,
         builder: (_) => _HandleChangeSheet(s: s, from: from, to: next),
       ) ??
@@ -319,6 +321,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
   Future<void> _pickNationality() async {
     final picked = await showAppSheet<CountryCode>(
       context,
+      name: 'profile/nationality',
       textDirection: s.dir,
       builder: (_) => _NationalitySheet(current: ref.read(profileEditDraftProvider(_form)).nationality, s: s),
     );
@@ -328,6 +331,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
   Future<void> _pickRelationship() async {
     final picked = await showAppSheet<Relationship>(
       context,
+      name: 'profile/relationship',
       textDirection: s.dir,
       builder: (_) => _RelationshipSheet(current: ref.read(profileEditDraftProvider(_form)).emRelation, s: s),
     );
@@ -963,7 +967,9 @@ class _Seg extends StatelessWidget {
             child: Text(
               label,
               style: Typo.bodySm(ar: s.rtl).copyWith(
-                  fontWeight: FontWeight.w600, color: active ? AppColors.textPrimary : AppColors.textTertiary),
+                fontWeight: FontWeight.w600,
+                color: active ? AppColors.textPrimary : AppColors.textTertiary,
+              ),
             ),
           ),
         ),
@@ -1197,6 +1203,7 @@ Future<void> openQrShare(BuildContext context, {required PatientAppState s, requ
   if (!context.mounted) return;
   return showAppSheet<void>(
     context,
+    name: 'profile/qr_share',
     textDirection: s.dir,
     builder: (_) => _QrShareSheet(s: s, name: name),
   );
@@ -1292,6 +1299,7 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
   /// photographed code. Old copies stop resolving immediately.
   Future<void> _rotate() async {
     final confirmed = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'profile/qr_rotate'),
       context: context,
       builder: (ctx) => AlertDialog(
         content: Text(s.strings.emergency.eqr_rotate_confirm(s.gender)),
@@ -1323,6 +1331,7 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
     if (!mounted) return;
     final scans = result.fold((v) => v, (_) => null);
     await showModalBottomSheet<void>(
+      routeSettings: const RouteSettings(name: 'profile/qr_scan_history'),
       context: context,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl))),
