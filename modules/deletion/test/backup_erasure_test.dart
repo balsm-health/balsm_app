@@ -110,12 +110,13 @@ void main() {
       expect(backup.erased, ['u1']);
     });
 
-    test('no deletion pending (cancelled elsewhere) lets the account back in', () async {
-      final result = await container().read(loadDeletionStatusUseCaseProvider).call();
+    test('none or an unknown state never lets an account back in (the server answers none after a purge)', () async {
+      await container().read(loadDeletionStatusUseCaseProvider).call();
+      api.statusResponse = const DeletionStatusResponse(state: 'something_new');
+      await container().read(loadDeletionStatusUseCaseProvider).call();
 
-      expect(result, isA<AppSuccess<DeletionStatus>>());
       expect(backup.erased, isEmpty);
-      expect(backup.cancelled, ['u1']);
+      expect(backup.cancelled, isEmpty);
     });
 
     test('awaiting the email erases nothing and changes nothing', () async {

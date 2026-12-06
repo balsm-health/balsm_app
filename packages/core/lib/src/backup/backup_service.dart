@@ -90,7 +90,7 @@ class BackupService {
         _localOwners = localOwners,
         _hasCloudCopy = hasCloudCopy ?? (() async => false),
         _onProgress = onProgress {
-    _flushSub = bus.events.where((e) => e.eventName == 'backup_flush_requested').listen((_) => unawaited(flush()));
+    _flushSub = bus.events.where((e) => e.eventName == 'backup_flush_requested').listen((_) => _inBackground(flush()));
     _onlineSub = onlineStream?.listen((online) {
       if (online) unawaited(_retryIfDirty());
     });
@@ -186,6 +186,9 @@ class BackupService {
     final purge = await _resolve();
     if (!s.enabled) return _eraseWhileDisabled(s.target, purge);
     if (purge.unreadable) return _purgeRecordUnreadable(s.target);
+    // The phone's accounts cannot be told (e.g. a restore has the database
+    // closed): run nothing rather than guess.
+    if (purge.unknown) return;
     // Every account on the phone is pending deletion: never write a copy.
     if (purge.wholeErase) return _eraseWholeBackup(s.target, purge);
     if (await isPaused()) {
@@ -201,14 +204,21 @@ class BackupService {
   }
 
   /// Backup is off but the user kept the cloud copy: erasure still goes
-  /// through (a whole delete, or one purge run), once per account; nothing
-  /// else is ever backed up while off.
+  /// through, by deleting that whole copy once (never a backup run, which
+  /// would upload new data without consent). Status changes only on failure.
   Future<void> _eraseWhileDisabled(BackupTarget target, _Pending purge) async {
-    if (purge.unreadable || purge.excluded.isEmpty || !await _hasCloudCopy()) return;
-    if (purge.wholeErase) return _eraseWholeBackup(target, purge, report: false);
-    if (purge.excluded.difference(purge.erased).isEmpty) return;
-    await _run(target, purge: purge.excluded);
+    if (purge.unreadable || purge.unknown || purge.excluded.isEmpty || !await _hasCloudCopy()) return;
+    if (purge.done || purge.excluded.difference(purge.erased).isEmpty) return;
+    await _eraseWholeBackup(target, purge, report: false);
   }
+
+  /// Runs [work] without being awaited. Its failure becomes
+  /// [SyncState.error] with the error class, never an uncaught async error.
+  void _inBackground(Future<void> work) => unawaited(
+        work.catchError((Object e) {
+          _status.set(SyncState.error, message: _errorClass(e));
+        }),
+      );
 
   /// One engine run against [target]; returns whether it completed. [purge]
   /// are the pending-deletion accounts, left out of the copy.
@@ -345,7 +355,7 @@ class BackupService {
     if (!(await _settings()).enabled) {
       _status.set(SyncState.idle, lastSyncedAt: ts);
       // Erasure owed to a kept cloud copy is retried at launch.
-      if (await _local.readToken(_kPendingPurge) != null) unawaited(flush(manual: true));
+      if (await _local.readToken(_kPendingPurge) != null) _inBackground(flush(manual: true));
       return;
     }
     final dirty = await _local.readToken(_kDirty) == '1';
@@ -383,7 +393,7 @@ class BackupService {
       );
     }
     if ((await _settings()).enabled) await _local.writeToken(_kDirty, '1');
-    unawaited(flush(manual: true));
+    _inBackground(flush(manual: true));
   }
 
   /// Deletes the cloud copy once every account on the phone is pending
@@ -459,6 +469,7 @@ class BackupService {
     await _serial(() async {
       final purge = await _resolve();
       if (purge.unreadable) return _purgeRecordUnreadable(from);
+      if (purge.unknown) return;
       if (purge.wholeErase) return _eraseWholeBackup(from, purge);
       final erasureOwed = purge.excluded.isNotEmpty;
       final removeOld = from != to && (deleteOld || erasureOwed);
@@ -504,7 +515,7 @@ class BackupService {
     } else {
       await _saveRecord(accounts: left, erased: owed.erased.difference({userId}), done: false);
     }
-    if ((await _settings()).enabled) unawaited(flush(manual: true));
+    if ((await _settings()).enabled) _inBackground(flush(manual: true));
   }
 
   Future<void> _forgetLastSuccess() async {
@@ -540,12 +551,15 @@ class BackupService {
     await _saveRecord(accounts: owed.accounts, erased: {...owed.erased, ...ids}, done: owed.done);
   }
 
-  /// The pending deletions as they apply now: accounts with no data left on
-  /// the phone have been deleted for good and drop out of the record (the
-  /// record goes when none is left). If every account that still has data is
-  /// pending, the whole copy is to be erased; otherwise those accounts are
-  /// left out of runs. When the phone's owners cannot be read nothing is
-  /// dropped and the accounts stay excluded.
+  /// The pending deletions as they apply now. An account with no data left
+  /// on the phone has been deleted for good, and drops out of the record (the
+  /// record goes when none is left) only once its erasure from the cloud
+  /// copy is confirmed (`erased` or `done`); until then it stays pending so a
+  /// run still purges it. If every account that still has data is pending,
+  /// the whole copy is to be erased; otherwise the pending accounts are left
+  /// out of runs. When the phone's accounts cannot be read, or none can be
+  /// seen while some stay pending, the result is [_Pending.unknown]: nothing
+  /// is dropped and nothing runs.
   Future<_Pending> _resolve() async {
     final owed = await _readRecord();
     if (owed.unreadable || owed.accounts.isEmpty) return owed;
@@ -553,21 +567,27 @@ class BackupService {
     try {
       owners = await _localOwners();
     } on Object {
-      return owed;
+      return owed.asUnknown();
     }
-    final live = owed.accounts.intersection(owners);
-    if (live.isEmpty) {
+    final confirmed = owed.done ? owed.accounts : owed.erased;
+    final gone = owed.accounts.difference(owners).intersection(confirmed);
+    final left = owed.accounts.difference(gone);
+    if (left.isEmpty) {
       await _local.deleteToken(_kPendingPurge);
       return _Pending.none;
     }
-    final whole = owners.difference(live).isEmpty;
-    final erased = owed.erased.intersection(live);
+    final live = left.intersection(owners);
+    if (owners.isEmpty) {
+      return _Pending(accounts: left, erased: owed.erased, done: owed.done, unknown: true);
+    }
+    final whole = live.isNotEmpty && owners.difference(live).isEmpty;
+    final erased = owed.erased.intersection(left);
     // A new account since the whole copy was deleted: the copy is rebuilt.
     final done = owed.done && whole;
-    if (live.length != owed.accounts.length || done != owed.done) {
-      await _saveRecord(accounts: live, erased: erased, done: done);
+    if (left.length != owed.accounts.length || done != owed.done) {
+      await _saveRecord(accounts: left, erased: erased, done: done);
     }
-    return _Pending(accounts: live, erased: erased, done: done, wholeErase: whole);
+    return _Pending(accounts: left, erased: erased, done: done, wholeErase: whole);
   }
 
   /// Runs [op] after every previously queued engine operation has settled.
@@ -625,6 +645,7 @@ class _Pending {
     this.erased = const {},
     this.done = false,
     this.wholeErase = false,
+    this.unknown = false,
     this.unreadable = false,
   });
 
@@ -635,6 +656,11 @@ class _Pending {
   final Set<String> erased;
   final bool done;
   final bool wholeErase;
+
+  /// The phone's accounts could not be told: run nothing.
+  final bool unknown;
+
+  _Pending asUnknown() => _Pending(accounts: accounts, erased: erased, done: done, unknown: true);
   final bool unreadable;
 
   /// The accounts to leave out of the copy.

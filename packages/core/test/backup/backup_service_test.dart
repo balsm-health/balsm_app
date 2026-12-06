@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -739,26 +740,31 @@ void main() {
         svc.dispose();
       });
 
-      test('a kept cloud copy is purged once, and no ordinary backup follows', () async {
+      test('a kept cloud copy is deleted once: no engine run, no success written', () async {
         hasCopy = true;
         final svc = build();
         await svc.onAccountDeleted('u1');
         await pumpEventQueue();
-        expect(drive().runs.single.purge, {'u1'});
         await svc.flush(manual: true);
         await svc.flush();
-        expect(drive().runs, hasLength(1));
+        expect(drive().deleteAlls, 1);
+        expect(drive().runs, isEmpty);
+        expect(await local.readToken(BackupService.lastSuccessStorageKey), isNull);
+        expect(status.state.state, isNot(SyncState.synced));
         svc.dispose();
       });
 
-      test('a kept cloud copy is deleted when every account on the phone is pending', () async {
+      test('a failed delete of the kept copy shows an error and is retried', () async {
         hasCopy = true;
-        owners = {'u1'};
+        final failing = _ThrowingDeleteEngine();
+        engines[BackupTarget.drive] = failing;
         final svc = build();
         await svc.onAccountDeleted('u1');
         await pumpEventQueue();
-        expect(drive().deleteAlls, 1);
-        expect(drive().runs, isEmpty);
+        expect(status.state.state, SyncState.offline);
+        failing.fail = false;
+        await svc.flush(manual: true);
+        expect(failing.deleteAlls, 1);
         svc.dispose();
       });
 
@@ -768,9 +774,77 @@ void main() {
         final svc = build();
         await svc.hydrateStatus();
         await pumpEventQueue();
-        expect(drive().runs.single.purge, {'u1'});
+        expect(drive().deleteAlls, 1);
+        expect(drive().runs, isEmpty);
         svc.dispose();
       });
+    });
+
+    group('ids drop only once their erasure is confirmed', () {
+      Future<String?> record() => local.readToken('balsm.backup.pending_purge');
+
+      test('no data left but not yet erased from the cloud: stays pending and is still purged', () async {
+        owners = {'u3'};
+        await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"]}');
+        final svc = build();
+        await svc.flush(manual: true);
+        expect(drive().runs.single.purge, {'u1'});
+        // Now confirmed: the next run drops it.
+        await svc.flush(manual: true);
+        expect(drive().runs.last.purge, isEmpty);
+        expect(await record(), isNull);
+        svc.dispose();
+      });
+
+      test('no data seen at all (e.g. database closed for a restore): nothing is dropped, nothing runs', () async {
+        owners = {};
+        await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"],"erased":["u2"]}');
+        final svc = build();
+        await svc.flush(manual: true);
+        expect(drive().runs, isEmpty);
+        expect(drive().deleteAlls, 0);
+        expect(await record(), contains('u1'));
+        svc.dispose();
+      });
+
+      test('owners that cannot be read: nothing is dropped, nothing runs', () async {
+        await local.writeToken('balsm.backup.pending_purge', '{"accounts":["u1"],"erased":["u1"]}');
+        final failing = BackupService(
+          bus: bus,
+          engineFor: (t) => engines[t]!,
+          status: status,
+          analytics: analytics,
+          settings: () async => settings,
+          onWifi: () async => wifi,
+          local: local,
+          localOwners: () async => throw StateError('db closed'),
+        );
+        await failing.flush(manual: true);
+        expect(drive().runs, isEmpty);
+        expect(await record(), contains('u1'));
+        failing.dispose();
+      });
+    });
+
+    test('a failure in the background run becomes an error status, not an uncaught error', () async {
+      final broken = _BrokenStorage();
+      final svc = BackupService(
+        bus: bus,
+        engineFor: (t) => engines[t]!,
+        status: status,
+        analytics: analytics,
+        settings: () async => settings,
+        onWifi: () async => wifi,
+        local: broken,
+        localOwners: () async => owners,
+      );
+      await svc.onAccountDeleted('u1');
+      broken.failReads = true;
+      await svc.onDeletionCancelled('u1');
+      await pumpEventQueue();
+      expect(status.state.state, SyncState.error);
+      expect(status.state.message, 'platform');
+      svc.dispose();
     });
   });
 
@@ -817,6 +891,19 @@ void main() {
     svc.dispose();
     again.dispose();
   });
+}
+
+class _BrokenStorage extends FakeSecureStorage {
+  bool failReads = false;
+  int reads = 0;
+
+  /// Fails the reads of the background run (the flush after the record
+  /// write), not the record write itself.
+  @override
+  Future<String?> readToken(String key) async {
+    if (failReads && ++reads > 2) throw PlatformException(code: 'keychain');
+    return super.readToken(key);
+  }
 }
 
 class _ThrowingStoredDeleteEngine extends _FakeEngine {
