@@ -5,11 +5,13 @@ import 'package:deletion/deletion.dart' show BackupErasurePort;
 ///
 /// The deleted account's rows and files stay on the phone while the deletion
 /// can still be cancelled, so nothing is removed locally here: the service
-/// leaves a pending-deletion account out of every backup
-/// (`BackupEngine.run(purgeAccounts:)` excludes its rows and files, keeping
-/// no older copy) until the deletion is cancelled or the account's data is
-/// gone from the phone. Both calls return once recorded; the backup run
-/// happens in the background.
+/// leaves a pending-deletion account out of every backup until the deletion
+/// is cancelled or the account's data is gone from the phone:
+/// `BackupEngine.run(purgeAccounts:)` uploads none of its vault files, and
+/// `DbSnapshotter.export(excludeOwners:)` erases its rows (and every row
+/// keyed to its profiles) from the uploaded database snapshot, keeping no
+/// older generation. Both calls return once recorded; the backup run happens
+/// in the background.
 class AppBackupErasurePort implements BackupErasurePort {
   AppBackupErasurePort({required BackupService Function() service}) : _service = service;
 

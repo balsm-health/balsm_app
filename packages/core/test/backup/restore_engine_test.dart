@@ -77,7 +77,7 @@ class _FakeSnapshotter implements DbSnapshotter {
   int imports = 0;
 
   @override
-  Future<File> export(Uint8List snapshotKey) async {
+  Future<File> export(Uint8List snapshotKey, {Set<String> excludeOwners = const {}}) async {
     final f = File('${tempDir.path}/snap.db');
     await f.writeAsString(jsonEncode(tables));
     return f;

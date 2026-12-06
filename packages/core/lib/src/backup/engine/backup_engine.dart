@@ -311,7 +311,7 @@ class BackupEngine {
 
     // 2. DB snapshot.
     final generation = (previous?.generations.firstOrNull?.generation ?? 0) + 1;
-    final snapshot = await _db.export(await keys.snapshotKey());
+    final snapshot = await _db.export(await keys.snapshotKey(), excludeOwners: purgeAccounts);
     final int dbBytes;
     try {
       final bytes = await snapshot.readAsBytes();

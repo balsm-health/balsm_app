@@ -25,10 +25,12 @@ class _FakeSnapshotter implements DbSnapshotter {
   final Directory dir;
   int bytes = 100;
   int exports = 0;
+  Set<String> excluded = const {};
 
   @override
-  Future<File> export(Uint8List snapshotKey) async {
+  Future<File> export(Uint8List snapshotKey, {Set<String> excludeOwners = const {}}) async {
     exports++;
+    excluded = excludeOwners;
     final f = File('${dir.path}/snap.db');
     await f.writeAsBytes(List<int>.generate(64, (i) => (i + exports) & 0xff));
     return f;
@@ -279,6 +281,13 @@ void main() {
     final m = await manifest();
     expect(m.accounts.map((a) => a.id), ['u1']);
     expect(m.generations.first.files.keys, isNot(contains('u2/c.pdf')));
+  });
+
+  test("purge leaves the account's rows out of the database snapshot", () async {
+    await engine().run(passwordRequired: false);
+    expect(db.excluded, isEmpty);
+    await engine().run(passwordRequired: false, purgeAccounts: {'u2'});
+    expect(db.excluded, {'u2'});
   });
 
   test('legacy balsm-backup objects are deleted after success', () async {
