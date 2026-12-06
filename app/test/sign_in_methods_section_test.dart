@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/auth/server_social_providers.dart';
 import 'package:app/balsm_app/flags.dart';
-import 'package:app/balsm_app/kit.dart' show PButton;
 import 'package:app/balsm_app/screens/add_email_password_sheet.dart';
 import 'package:app/balsm_app/screens/family/family_kit.dart' show FamilyConfirmSheet;
 import 'package:app/balsm_app/screens/set_password_sheet.dart';
@@ -101,16 +100,14 @@ void main() {
           if (apple != null) appleCredentialsPortProvider.overrideWithValue(apple),
           if (google != null) googleCredentialsPortProvider.overrideWithValue(google),
         ],
-        // The scope is also above the Navigator, as in the app, so pushed sheets can read it.
+        // AppScope above the navigator, as in the app: the disconnect
+        // confirm is a sheet route and reads it too.
         child: AppScope(
           state: state,
+          // Not const: each pump must rebuild the section for its platform.
+          // ignore: prefer_const_constructors
           child: MaterialApp(
-            home: Scaffold(
-              body: AppScope(
-                state: state,
-                child: const SignInMethodsSection(title: Text('Sign-in methods')),
-              ),
-            ),
+            home: const Scaffold(body: SignInMethodsSection(title: Text('Sign-in methods'))),
           ),
         ),
       ),

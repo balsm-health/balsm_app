@@ -87,6 +87,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get reauthBody =>
       "For your security, sign in again before deleting your account.";
   String get reauthPasswordLabel => "Password";
+  String get reauthShowPassword => "Show password";
+  String get reauthHidePassword => "Hide password";
   String get reauthContinue => "Continue";
   String get reauthOr => "or";
   String get reauthApple => "Continue with Apple";
@@ -252,6 +254,10 @@ class Messages implements i69n.I69nMessageBundle {
         return reauthBody;
       case 'reauthPasswordLabel':
         return reauthPasswordLabel;
+      case 'reauthShowPassword':
+        return reauthShowPassword;
+      case 'reauthHidePassword':
+        return reauthHidePassword;
       case 'reauthContinue':
         return reauthContinue;
       case 'reauthOr':

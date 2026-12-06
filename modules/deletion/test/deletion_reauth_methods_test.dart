@@ -98,8 +98,8 @@ void main() {
 
       await tester.enterText(find.byKey(codeField), '12345');
       await tester.pump();
-      final continueButton = find.widgetWithText(BalsmButton, 'Continue');
-      expect(tester.widget<BalsmButton>(continueButton).onPressed, isNull);
+      final continueButton = find.widgetWithText(PButton, 'Continue');
+      expect(tester.widget<PButton>(continueButton).onTap, isNull);
 
       await tester.enterText(find.byKey(codeField), '123456');
       await tester.pump();
@@ -192,5 +192,51 @@ void main() {
       expect(a, isNot(e));
       expect(a, matches(RegExp('[؀-ۿ]')));
     }
+  });
+
+  group('design system', () {
+    testWidgets('the sheet is drawn with the sign-in parts, not stock Material', (tester) async {
+      await pump(
+        tester,
+        FakeDeletion(reauthMethods: ['password', 'apple', 'google', 'email_code']),
+        FakeReauthPort(providers: both),
+      );
+
+      // Fields: the sign-in AuthInput, with a show/hide toggle on the password.
+      expect(find.ancestor(of: find.byKey(passwordField), matching: find.byType(AuthInput)), findsOneWidget);
+      expect(find.bySemanticsLabel('Show password'), findsOneWidget);
+      // Buttons: PButton for actions, the shared SocialButton (real marks) for providers.
+      expect(find.widgetWithText(PButton, 'Continue'), findsOneWidget);
+      expect(find.widgetWithText(PButton, 'Email me a code'), findsOneWidget);
+      expect(find.byType(SocialButton), findsNWidgets(2));
+      expect(
+        tester.widgetList<SocialButton>(find.byType(SocialButton)).map((b) => b.brand),
+        [SocialBrand.apple, SocialBrand.google],
+      );
+      expect(find.byType(OrDivider), findsOneWidget);
+      expect(find.byType(SheetGrab), findsOneWidget);
+
+      // None of the stock Material controls the sheet used to show.
+      expect(find.byType(BalsmButton), findsNothing);
+      expect(find.byType(BalsmTextField), findsNothing);
+      expect(find.byType(ElevatedButton), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.byType(Divider), findsNothing);
+      expect(find.byIcon(Icons.account_circle_outlined), findsNothing);
+    });
+
+    testWidgets('the password toggle shows and hides the password', (tester) async {
+      await pump(tester, FakeDeletion(reauthMethods: ['password']), FakeReauthPort(providers: both));
+
+      bool obscured() => tester.widget<TextField>(find.byKey(passwordField)).obscureText;
+      expect(obscured(), isTrue);
+      await tester.tap(find.bySemanticsLabel('Show password'));
+      await tester.pump();
+      expect(obscured(), isFalse);
+      await tester.tap(find.bySemanticsLabel('Hide password'));
+      await tester.pump();
+      expect(obscured(), isTrue);
+    });
   });
 }

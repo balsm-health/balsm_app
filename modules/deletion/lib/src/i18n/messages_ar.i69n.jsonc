@@ -55,6 +55,8 @@
   "reauthTitle": "تأكيد هويتك",
   "reauthBody": "لحمايتك، سجّل الدخول مرة أخرى قبل حذف حسابك.",
   "reauthPasswordLabel": "كلمة المرور",
+  "reauthShowPassword": "إظهار كلمة المرور",
+  "reauthHidePassword": "إخفاء كلمة المرور",
   "reauthContinue": "متابعة",
   "reauthOr": "أو",
   "reauthApple": "المتابعة باستخدام Apple",

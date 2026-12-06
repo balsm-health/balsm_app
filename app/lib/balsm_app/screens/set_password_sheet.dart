@@ -9,8 +9,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../auth/set_password_controller.dart';
-import '../kit.dart';
-import '../widgets/auth_fields.dart';
 
 /// Opens the Set password sheet. Answers true once the password is set, or
 /// null when the sheet closes first.

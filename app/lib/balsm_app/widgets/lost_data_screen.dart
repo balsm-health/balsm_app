@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../kit.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'balsm_mark.dart';
