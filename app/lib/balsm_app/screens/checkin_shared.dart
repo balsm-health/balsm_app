@@ -334,80 +334,100 @@ class CheckInSteps extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = s.accent.main;
-    final showCaptions = steps.length <= _captionsUpTo;
+    // Large text leaves each caption a few letters: the discs stay, and the
+    // step is named once, in full, under them.
+    final large = BalsmWindow.isLargeText(context);
+    final showCaptions = steps.length <= _captionsUpTo && !large;
     // Discs, ticks and rules are one fact for a screen reader: where you are.
     final spoken = steps.isEmpty
         ? ''
         : s.strings.checkin.a11y_step('${current + 1}', '${steps.length}', checkInStepLabel(s, steps[current]));
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ...steps.indexed.expand((e) {
+          final (i, id) = e;
+          return [
+            if (i > 0)
+              Expanded(
+                child: Padding(
+                  // Sits against the discs, not the captions under them.
+                  padding: EdgeInsets.only(top: 12, bottom: showCaptions ? 20 : 0),
+                  child: Container(height: 2, color: i <= current ? accent : AppColors.ink100),
+                ),
+              ),
+            // Both the step and the rule are `flex: 1` in the design, so discs
+            // land at even intervals whatever their captions measure.
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i <= current ? accent : AppColors.ink100,
+                      shape: BoxShape.circle,
+                    ),
+                    child: i < current
+                        ? const Icon(LucideIcons.check, size: 14, color: AppColors.white)
+                        : Text(
+                            '${i + 1}',
+                            // A step number inside a fixed 26px disc; the
+                            // step is named in scaled text under the row.
+                            textScaler: TextScaler.noScaling,
+                            textDirection: TextDirection.ltr,
+                            style: Typo.num(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              // textHint on ink100 measured 4.16:1, under the 4.5 floor.
+                              color: i <= current ? AppColors.white : AppColors.textTertiary,
+                            ),
+                          ),
+                  ),
+                  if (showCaptions) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      checkInStepLabel(s, id),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Typo.bodySm(ar: s.rtl).copyWith(
+                        fontSize: FontSizes.micro,
+                        fontWeight: i == current ? FontWeight.w700 : FontWeight.w600,
+                        color: i == current
+                            ? AppColors.textPrimary
+                            : i < current
+                                ? AppColors.textTertiary
+                                : AppColors.textHint,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ];
+        }),
+      ],
+    );
     return Semantics(
       label: spoken,
       excludeSemantics: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ...steps.indexed.expand((e) {
-            final (i, id) = e;
-            return [
-              if (i > 0)
-                Expanded(
-                  child: Padding(
-                    // Sits against the discs, not the captions under them.
-                    padding: EdgeInsets.only(top: 12, bottom: showCaptions ? 20 : 0),
-                    child: Container(height: 2, color: i <= current ? accent : AppColors.ink100),
-                  ),
+      child: large && spoken.isNotEmpty
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                const SizedBox(height: 6),
+                Text(
+                  spoken,
+                  textAlign: TextAlign.center,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 ),
-              // Both the step and the rule are `flex: 1` in the design, so discs
-              // land at even intervals whatever their captions measure.
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 26,
-                      height: 26,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: i <= current ? accent : AppColors.ink100,
-                        shape: BoxShape.circle,
-                      ),
-                      child: i < current
-                          ? const Icon(LucideIcons.check, size: 14, color: AppColors.white)
-                          : Text(
-                              '${i + 1}',
-                              textDirection: TextDirection.ltr,
-                              style: Typo.num(
-                                size: 12,
-                                weight: FontWeight.w700,
-                                // textHint on ink100 measured 4.16:1, under the 4.5 floor.
-                                color: i <= current ? AppColors.white : AppColors.textTertiary,
-                              ),
-                            ),
-                    ),
-                    if (showCaptions) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        checkInStepLabel(s, id),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Typo.bodySm(ar: s.rtl).copyWith(
-                          fontSize: FontSizes.micro,
-                          fontWeight: i == current ? FontWeight.w700 : FontWeight.w600,
-                          color: i == current
-                              ? AppColors.textPrimary
-                              : i < current
-                                  ? AppColors.textTertiary
-                                  : AppColors.textHint,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ];
-          }),
-        ],
-      ),
+              ],
+            )
+          : row,
     );
   }
 }

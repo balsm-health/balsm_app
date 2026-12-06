@@ -419,8 +419,11 @@ class _Shortcuts extends ConsumerWidget {
         row: row,
       ),
     ];
-    if (row) {
+    // Large text: three tiles across leave each label a few characters, so
+    // they stack full width instead.
+    if (row || BalsmWindow.isLargeText(context)) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ...tiles.indexed.expand((e) => [if (e.$1 > 0) const SizedBox(height: 8), e.$2]),
         ],

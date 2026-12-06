@@ -856,8 +856,6 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                             const SizedBox(height: 1),
                             Text(
                               s.strings.checkin.ql_full_sub,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: Typo.bodySm(ar: ar).copyWith(color: AppColors.white85),
                             ),
                           ],
@@ -922,6 +920,16 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
   }
 
   Widget _recordRow(List<RecordType> types) {
+    // Two across at large text: four in a row leave a label a few letters.
+    if (BalsmWindow.isLargeText(context)) {
+      return LayoutBuilder(
+        builder: (context, c) => Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: types.map((t) => SizedBox(width: (c.maxWidth - 8) / 2, child: _recordShortcut(t))).toList(),
+        ),
+      );
+    }
     return Row(
       children: types.indexed.expand((e) {
         final tile = Expanded(child: _recordShortcut(e.$2));

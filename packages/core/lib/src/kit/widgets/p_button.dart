@@ -77,11 +77,12 @@ class PButton extends StatelessWidget {
       switch (_size) { BtnSize.sm => AppRadii.sm, BtnSize.md => AppRadii.md, BtnSize.lg => AppRadii.lg };
   double get _gap => switch (_size) { BtnSize.sm => 6, BtnSize.md => 9, BtnSize.lg => 10 };
 
+  // Wraps rather than ellipsising: at large system text a button's label is
+  // read in full on two lines, and the button grows to hold it.
   Widget labelText(Color fg) => Text(
         label,
         key: ValueKey(label),
         textAlign: TextAlign.center,
-        overflow: TextOverflow.ellipsis,
         style: Typo.bodyFace(ar).copyWith(fontSize: _fontSize, fontWeight: FontWeight.w600, color: fg),
       );
 
@@ -149,9 +150,12 @@ class PButton extends StatelessWidget {
     // The gradient's light end thins the label's contrast, so Increase Contrast draws the solid fill.
     final useGrad = gradient && variant == BtnVariant.primary && !palette.highContrast;
     final child = Container(
-      height: _height,
+      // A floor, not a fixed height: a label that wraps at large text makes
+      // the button taller instead of being cut off. One line still sits at
+      // exactly [_height].
+      constraints: BoxConstraints(minHeight: _height),
       width: block ? double.infinity : null,
-      padding: EdgeInsets.symmetric(horizontal: _padX),
+      padding: EdgeInsets.symmetric(horizontal: _padX, vertical: 8),
       decoration: BoxDecoration(
         color: useGrad ? null : bg,
         gradient: useGrad
@@ -174,7 +178,7 @@ class PButton extends StatelessWidget {
           if (icon != null && !loading) ...[Icon(icon, size: 20, color: fg), SizedBox(width: _gap)],
           // Flexible, not a bare Text: inside an Expanded, a `block` button or
           // a narrow screen the row is width-constrained, and an unyielding
-          // label overflows sideways instead of ellipsizing. Arabic runs longer
+          // label overflows sideways instead of wrapping. Arabic runs longer
           // than English for the same string, so it hits this first.
           if (loading)
             SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: fg))

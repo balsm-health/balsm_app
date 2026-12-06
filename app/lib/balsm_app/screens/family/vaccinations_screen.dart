@@ -204,6 +204,8 @@ class _PastDueRow extends StatelessWidget {
     final v = s.strings.vacc;
     final due = record.nextDueOn!;
     final ago = VaccinationStatus.daysBetween(due, today);
+    final large = BalsmWindow.isLargeText(context);
+    final recordButton = PButton(v.record, variant: BtnVariant.secondary, size: BtnSize.sm, ar: s.rtl, onTap: onRecord);
     return PCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -224,12 +226,13 @@ class _PastDueRow extends StatelessWidget {
                     '${v.was_due(formatDay(due))} · ${ago == 0 ? v.due_today : v.days_ago(ago)}',
                     style: Typo.meta(ar: s.rtl),
                   ),
+                  // Large text: the button under the words, which keep the width.
+                  if (large) ...[const SizedBox(height: 8), recordButton],
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          PButton(v.record, variant: BtnVariant.secondary, size: BtnSize.sm, ar: s.rtl, onTap: onRecord),
+          if (!large) ...[const SizedBox(width: 8), recordButton],
         ],
       ),
     );

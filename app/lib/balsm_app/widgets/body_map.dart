@@ -125,6 +125,17 @@ class _BodyMapState extends ConsumerState<BodyMap> {
       if (canToggleSite(widget.selected, site)) widget.onToggle(site);
     }
 
+    final large = BalsmWindow.isLargeText(context);
+    final layers = BodyTissue.values.length > 1
+        ? SelectField<BodyTissue>(
+            dense: true,
+            value: tissue,
+            enabled: !locked,
+            semanticsLabel: c.body_layer,
+            items: BodyTissue.values.map((t) => (t, t.label(messages))).toList(),
+            onChanged: (t) => setState(() => _tissue = t),
+          )
+        : null;
     return Column(
       children: [
         // `display:flex; gap:5; align-items:center` — chips keep their natural
@@ -137,19 +148,12 @@ class _BodyMapState extends ConsumerState<BodyMap> {
           children: [
             _Chip(s, c.body_view_front, view == BodyView.front, () => setState(() => view = BodyView.front)),
             _Chip(s, c.body_view_back, view == BodyView.back, () => setState(() => view = BodyView.back)),
-            if (BodyTissue.values.length > 1)
-              Expanded(
-                child: SelectField<BodyTissue>(
-                  dense: true,
-                  value: tissue,
-                  enabled: !locked,
-                  semanticsLabel: c.body_layer,
-                  items: BodyTissue.values.map((t) => (t, t.label(messages))).toList(),
-                  onChanged: (t) => setState(() => _tissue = t),
-                ),
-              ),
+            if (layers != null && !large) Expanded(child: layers),
           ],
         ),
+        // Large text: the layer select gets its own full-width line, so the
+        // layer name is read whole rather than squeezed beside the chips.
+        if (layers != null && large) ...[const SizedBox(height: 8), layers],
         if (locked) ...[
           const SizedBox(height: 4),
           Text(
@@ -525,8 +529,9 @@ class _Chip extends StatelessWidget {
         // The 34 pill keeps its look inside a 48 target (CODING_STANDARDS §15).
         child: MinTapTarget(
           child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 13),
+            // 34 tall as designed; taller when large system text needs it.
+            constraints: const BoxConstraints(minHeight: 34),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: on ? s.accent.bg : AppColors.white,

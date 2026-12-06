@@ -72,6 +72,15 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
     final mine = all.where((r) => r.isSelf && r.isActive(now)).toList();
     final expired = all.where((r) => !r.isActive(now)).toList();
     final deletable = all.where((r) => r.isSelf).toList();
+    final large = BalsmWindow.isLargeText(context);
+    final actions = [
+      if (deletable.isNotEmpty) kitSelectButton(),
+      RoundBtn(
+        icon: LucideIcons.plus,
+        semanticLabel: s.strings.common.a11y_add,
+        onTap: () => showAddPrescription(context),
+      ),
+    ];
 
     Widget card(Prescription rx, {required bool dim}) {
       final plain = _RxCard(
@@ -119,16 +128,22 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: RouteTitle(
-                          child: Text(s.strings.records.prescriptions, style: Typo.heading(ar: s.rtl)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            RouteTitle(
+                              child: Text(s.strings.records.prescriptions, style: Typo.heading(ar: s.rtl)),
+                            ),
+                            // Large text: the actions under the title, which
+                            // keeps the row's width.
+                            if (large) ...[
+                              const SizedBox(height: 6),
+                              Wrap(spacing: 8, runSpacing: 8, children: actions),
+                            ],
+                          ],
                         ),
                       ),
-                      if (deletable.isNotEmpty) ...[kitSelectButton(), const SizedBox(width: 8)],
-                      RoundBtn(
-                        icon: LucideIcons.plus,
-                        semanticLabel: s.strings.common.a11y_add,
-                        onTap: () => showAddPrescription(context),
-                      ),
+                      if (!large) ...actions.indexed.expand((e) => [if (e.$1 > 0) const SizedBox(width: 8), e.$2]),
                     ],
                   ),
                 if (all.isEmpty)
@@ -209,6 +224,14 @@ class _RxCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final active = !dim;
+    // Large text: the status pill moves under the name, which then has the
+    // card's width to wrap in rather than a few letters.
+    final large = BalsmWindow.isLargeText(context);
+    final status = Pill(
+      rx.isSelf ? s.strings.meds.rx_self_added : (active ? s.strings.meds.rx_active : s.strings.meds.rx_expired),
+      kind: !rx.isSelf && active ? PillKind.success : PillKind.neutral,
+      ar: s.rtl,
+    );
     return Opacity(
       opacity: dim ? 0.7 : 1,
       child: Semantics(
@@ -251,8 +274,8 @@ class _RxCard extends StatelessWidget {
                   children: [
                     Text(
                       rx.isSelf ? (rx.title ?? rx.clinician) : rx.clinician,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: large ? null : 1,
+                      overflow: large ? null : TextOverflow.ellipsis,
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
                     const SizedBox(height: 2),
@@ -260,17 +283,11 @@ class _RxCard extends StatelessWidget {
                       '${_itemCount(s, rx.items.length)} · ${_formatShortDate(rx.issuedAt, s)}',
                       style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
                     ),
+                    if (large) ...[const SizedBox(height: 6), status],
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Pill(
-                rx.isSelf
-                    ? s.strings.meds.rx_self_added
-                    : (active ? s.strings.meds.rx_active : s.strings.meds.rx_expired),
-                kind: !rx.isSelf && active ? PillKind.success : PillKind.neutral,
-                ar: s.rtl,
-              ),
+              if (!large) ...[const SizedBox(width: 8), status],
               const SizedBox(width: 6),
               trail ?? Chevron(rtl: s.rtl),
             ],

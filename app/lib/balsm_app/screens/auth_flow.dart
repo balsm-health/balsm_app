@@ -168,16 +168,17 @@ class _WelcomeScreen extends ConsumerWidget {
                     ),
                     Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 22),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      // A Wrap, not a Row: on a small phone or at large text
+                      // the three go onto as many lines as they need.
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
                         // Labels are translated and wrap to different line counts;
                         // top alignment keeps the three icons on one baseline.
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 22,
+                        runSpacing: 12,
                         children: [
                           _Trust(s, LucideIcons.smartphone, s.strings.settings.trust_device),
-                          const SizedBox(width: 22),
                           _Trust(s, LucideIcons.lock, s.strings.settings.trust_private),
-                          const SizedBox(width: 22),
                           _Trust(s, LucideIcons.cloudOff, s.strings.settings.trust_offline),
                         ],
                       ),
@@ -622,6 +623,57 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
       AuthIntent.signIn => (a.signin_title, a.signin_help, busy ? a.pw_signing_in : a.pw_signin),
       AuthIntent.deviceOnly => (a.device_title, a.device_help, a.device_create),
     };
+    // Pinned under the form as designed; at large text it scrolls with the
+    // form instead, or it would cover most of a small phone's screen.
+    final large = BalsmWindow.isLargeText(context);
+    final actions = Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(large ? 0 : 24, 14, large ? 0 : 24, 24),
+      child: Column(
+        children: [
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: LiveMessage(
+                message: error,
+                assertive: true,
+                child: Text(
+                  error,
+                  textAlign: TextAlign.center,
+                  style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          Opacity(
+            opacity: ok && !busy ? 1 : 0.4,
+            child: PButton(
+              cta,
+              large: true,
+              block: true,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: ok && !busy ? () => _submit(s) : null,
+              // A screen reader hears what the button waits for.
+              blockedReason: busy ? null : _blockedReason(s),
+            ),
+          ),
+          const SizedBox(height: 8),
+          switch (s.authIntent) {
+            AuthIntent.signUp => _SwitchLine(
+                prompt: a.have_account,
+                action: a.pw_signin,
+                onTap: busy ? null : () => _switchTo(s, AuthIntent.signIn),
+              ),
+            AuthIntent.signIn => _SwitchLine(
+                prompt: a.new_here,
+                action: a.create_account,
+                onTap: busy ? null : () => _switchTo(s, AuthIntent.signUp),
+              ),
+            AuthIntent.deviceOnly => const SizedBox.shrink(),
+          },
+          if (s.authIntent != AuthIntent.signIn) ...[const SizedBox(height: 8), TermsLine(s: s)],
+        ],
+      ),
+    );
     return ColoredBox(
       color: AppColors.cream50,
       // Groups the email and password fields into one credential set, so the
@@ -662,28 +714,34 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                           onChanged: (_) => setState(() {}),
                         ),
                         const SizedBox(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _Label(_device ? a.device_pw_label : a.pw_label, ar: s.rtl),
-                            // Sign in only: a new account has no password to forget yet,
-                            // and a device-only account has no server-side record to
-                            // recover one from (see the warning card below).
-                            if (s.authIntent == AuthIntent.signIn)
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: busy ? null : () => _showForgotPassword(ctrl.text.trim()),
-                                // 48pt target around 13pt text: the label row grows, the
-                                // link does not look any bigger.
-                                child: MinTapTarget(
-                                  child: Text(
-                                    a.forgot_pw,
-                                    style: Typo.meta(ar: s.rtl)
-                                        .copyWith(color: s.accent.main, fontWeight: FontWeight.w700),
+                        // The label and the link share a line while they fit,
+                        // and take one each when large text makes them wide.
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              _Label(_device ? a.device_pw_label : a.pw_label, ar: s.rtl),
+                              // Sign in only: a new account has no password to forget yet,
+                              // and a device-only account has no server-side record to
+                              // recover one from (see the warning card below).
+                              if (s.authIntent == AuthIntent.signIn)
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: busy ? null : () => _showForgotPassword(ctrl.text.trim()),
+                                  // 48pt target around 13pt text: the label row grows, the
+                                  // link does not look any bigger.
+                                  child: MinTapTarget(
+                                    child: Text(
+                                      a.forgot_pw,
+                                      style: Typo.meta(ar: s.rtl)
+                                          .copyWith(color: s.accent.main, fontWeight: FontWeight.w700),
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 8),
                         AuthInput(
@@ -726,59 +784,12 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                           const SizedBox(height: 12),
                           _DeviceOnlyWarning(text: a.device_warning, ar: s.rtl),
                         ],
+                        if (large) actions,
                       ],
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(24, 14, 24, 24),
-                  child: Column(
-                    children: [
-                      if (error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: LiveMessage(
-                            message: error,
-                            assertive: true,
-                            child: Text(
-                              error,
-                              textAlign: TextAlign.center,
-                              style:
-                                  Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ),
-                      Opacity(
-                        opacity: ok && !busy ? 1 : 0.4,
-                        child: PButton(
-                          cta,
-                          large: true,
-                          block: true,
-                          accent: s.accent,
-                          ar: s.rtl,
-                          onTap: ok && !busy ? () => _submit(s) : null,
-                          // A screen reader hears what the button waits for.
-                          blockedReason: busy ? null : _blockedReason(s),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      switch (s.authIntent) {
-                        AuthIntent.signUp => _SwitchLine(
-                            prompt: a.have_account,
-                            action: a.pw_signin,
-                            onTap: busy ? null : () => _switchTo(s, AuthIntent.signIn),
-                          ),
-                        AuthIntent.signIn => _SwitchLine(
-                            prompt: a.new_here,
-                            action: a.create_account,
-                            onTap: busy ? null : () => _switchTo(s, AuthIntent.signUp),
-                          ),
-                        AuthIntent.deviceOnly => const SizedBox.shrink(),
-                      },
-                      if (s.authIntent != AuthIntent.signIn) ...[const SizedBox(height: 8), TermsLine(s: s)],
-                    ],
-                  ),
-                ),
+                if (!large) actions,
               ],
             ),
           ),
@@ -801,10 +812,13 @@ class _SwitchLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final style = Typo.meta(ar: s.rtl);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    // A Wrap: at large text the link goes under the prompt rather than
+    // squeezing it.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Flexible(child: Text('$prompt ', style: style)),
+        Text('$prompt ', style: style),
         Semantics(
           button: true,
           child: GestureDetector(
@@ -2518,7 +2532,9 @@ class _Trust extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 84,
+        // 84 at the designed text size, wider with large system text so a
+        // word is not split across lines.
+        width: MediaQuery.textScalerOf(context).scale(84),
         child: Column(
           children: [
             Icon(icon, size: 22, color: s.accent.main),

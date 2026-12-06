@@ -890,30 +890,33 @@ class _EmptyOverlay extends ConsumerWidget {
         borderRadius: BorderRadius.circular(AppRadii.lg),
         boxShadow: AppShadows.sm,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(zoomedOut ? LucideIcons.zoomIn : LucideIcons.mapPinOff, size: 40, color: AppColors.textHint),
-          const SizedBox(height: 12),
-          Text(
-            zoomedOut ? s.strings.care.map_zoomed_out : s.strings.care.map_no_results,
-            style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: 200,
-            child: Text(
-              zoomedOut ? s.strings.care.map_zoomed_out_h : s.strings.care.map_no_res_h,
-              textAlign: TextAlign.center,
-              style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+      // Scrolls when large system text makes it taller than the map.
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(zoomedOut ? LucideIcons.zoomIn : LucideIcons.mapPinOff, size: 40, color: AppColors.textHint),
+            const SizedBox(height: 12),
+            Text(
+              zoomedOut ? s.strings.care.map_zoomed_out : s.strings.care.map_no_results,
+              style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
             ),
-          ),
-          // Clearing filters cannot fix being zoomed out, so do not offer it there.
-          if (!zoomedOut) ...[
-            const SizedBox(height: 16),
-            _SoftButton(label: s.strings.care.map_clear, onTap: onClear),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: 200,
+              child: Text(
+                zoomedOut ? s.strings.care.map_zoomed_out_h : s.strings.care.map_no_res_h,
+                textAlign: TextAlign.center,
+                style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+              ),
+            ),
+            // Clearing filters cannot fix being zoomed out, so do not offer it there.
+            if (!zoomedOut) ...[
+              const SizedBox(height: 16),
+              _SoftButton(label: s.strings.care.map_clear, onTap: onClear),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1315,13 +1318,15 @@ class _TypeDropdown extends StatelessWidget {
         child: Pressable(
           onTap: () => controller.isOpen ? controller.close() : controller.open(),
           scale: 0.99,
-          child: SizedBox(
-            height: BalsmWindow.touchTarget,
+          // Floors, not fixed heights: at large system text the trigger grows
+          // with its label instead of clipping it.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
             child: Center(
               widthFactor: 1,
               child: Container(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                constraints: const BoxConstraints(minHeight: 40),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   borderRadius: BorderRadius.circular(AppRadii.md),

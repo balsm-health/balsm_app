@@ -60,6 +60,7 @@ class WalkthroughScreen extends StatefulWidget {
 class _Slide {
   const _Slide({
     required this.accent,
+    required this.ink,
     required this.eyebrow,
     required this.title,
     required this.body,
@@ -67,6 +68,10 @@ class _Slide {
     this.note,
   });
   final Accent accent;
+
+  /// The accent's ink, for the eyebrow: the bright hue and its darker shade
+  /// are both under 4.5:1 on the cream ground.
+  final Color ink;
   final String eyebrow;
   final String title;
   final String body;
@@ -87,10 +92,24 @@ class _WalkthroughScreenState extends State<WalkthroughScreen> {
   List<_Slide> _slides(PatientAppState s) {
     final wt = s.strings.walkthrough;
     return [
-      _Slide(accent: Accent.emerald, eyebrow: wt.wt_eyebrow_1, title: wt.wt_title_1, body: wt.wt_body_1),
-      _Slide(accent: Accent.blue, eyebrow: wt.wt_eyebrow_2, title: wt.wt_title_2, body: wt.wt_body_2, demo: true),
+      _Slide(
+        accent: Accent.emerald,
+        ink: AppColors.hueEmeraldInk,
+        eyebrow: wt.wt_eyebrow_1,
+        title: wt.wt_title_1,
+        body: wt.wt_body_1,
+      ),
+      _Slide(
+        accent: Accent.blue,
+        ink: AppColors.hueBlueInk,
+        eyebrow: wt.wt_eyebrow_2,
+        title: wt.wt_title_2,
+        body: wt.wt_body_2,
+        demo: true,
+      ),
       _Slide(
         accent: Accent.aqua,
+        ink: AppColors.hueAquaInk,
         eyebrow: wt.wt_eyebrow_3,
         title: wt.wt_title_3,
         body: wt.wt_body_3,
@@ -256,47 +275,57 @@ class _MarkSlide extends StatelessWidget {
   final WalkthroughStrings strings;
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // The mark and its aura are illustration; the copy below says it all.
-        if (slide.demo)
-          _WtDayDemo(accent: slide.accent, ar: ar, strings: strings)
-        else
-          ExcludeSemantics(child: _MarkStage(slide: slide)),
-        const SizedBox(height: 34),
-        // `.wt-mark-copy { max-width: 332px }` constrains the whole copy
-        // block, not just the body line — eyebrow and title share the cap too.
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 332),
+    // Centred in the space the slide has, and scrolling when large system
+    // text makes the copy taller than that space.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // `.eyebrow-l { text-transform: uppercase }` — a no-op on Arabic.
-              Text(
-                slide.eyebrow.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: Typo.eyebrow(slide.accent.main, ar: ar),
-              ),
-              const SizedBox(height: 13),
-              Semantics(
-                container: true,
-                header: true,
-                child: Text(
-                  slide.title,
-                  textAlign: TextAlign.center,
-                  style: Typo.display(ar: ar).copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: -0.52),
+              // The mark and its aura are illustration; the copy below says it all.
+              if (slide.demo)
+                _WtDayDemo(accent: slide.accent, ar: ar, strings: strings)
+              else
+                ExcludeSemantics(child: _MarkStage(slide: slide)),
+              const SizedBox(height: 34),
+              // `.wt-mark-copy { max-width: 332px }` constrains the whole copy
+              // block, not just the body line — eyebrow and title share the cap too.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 332),
+                child: Column(
+                  children: [
+                    // `.eyebrow-l { text-transform: uppercase }` — a no-op on Arabic.
+                    Text(
+                      slide.eyebrow.toUpperCase(),
+                      textAlign: TextAlign.center,
+                      style: Typo.eyebrow(slide.ink, ar: ar),
+                    ),
+                    const SizedBox(height: 13),
+                    Semantics(
+                      container: true,
+                      header: true,
+                      child: Text(
+                        slide.title,
+                        textAlign: TextAlign.center,
+                        style: Typo.display(ar: ar)
+                            .copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: -0.52),
+                      ),
+                    ),
+                    const SizedBox(height: 13),
+                    Text(slide.body, textAlign: TextAlign.center, style: Typo.body(ar: ar)),
+                    if (slide.note case final note?) ...[
+                      const SizedBox(height: 12),
+                      Text(note, textAlign: TextAlign.center, style: Typo.meta(ar: ar)),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(height: 13),
-              Text(slide.body, textAlign: TextAlign.center, style: Typo.body(ar: ar)),
-              if (slide.note case final note?) ...[
-                const SizedBox(height: 12),
-                Text(note, textAlign: TextAlign.center, style: Typo.meta(ar: ar)),
-              ],
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

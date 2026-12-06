@@ -402,16 +402,15 @@ class _FilterChips extends StatelessWidget {
       (null, s.strings.records.all_records),
       ...RecordType.values.map((t) => (t, recordTypeLabel(s, t))),
     ];
-    // 48 high, so each 36 pill sits in a full-size target.
-    return SizedBox(
-      height: BalsmWindow.touchTarget,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
-        itemCount: entries.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final (type, label) = entries[i];
+    // At least 48 high, so each 36 pill sits in a full-size target; as tall as
+    // the pills when large system text makes them taller.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
+      child: Row(
+        spacing: 8,
+        children: entries.map((entry) {
+          final (type, label) = entry;
           final on = selected == type;
           return Semantics(
             button: true,
@@ -423,26 +422,30 @@ class _FilterChips extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => onSelect(type),
-              child: Center(
-                child: Container(
-                  height: 36,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: on ? s.accent.bg : AppColors.white,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
-                  ),
-                  child: Text(
-                    label,
-                    style: Typo.bodySm(ar: s.rtl)
-                        .copyWith(fontWeight: FontWeight.w600, color: on ? s.accent.d : AppColors.textSecondary),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                child: Center(
+                  widthFactor: 1,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 36),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: on ? s.accent.bg : AppColors.white,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
+                    ),
+                    child: Text(
+                      label,
+                      style: Typo.bodySm(ar: s.rtl)
+                          .copyWith(fontWeight: FontWeight.w600, color: on ? s.accent.d : AppColors.textSecondary),
+                    ),
                   ),
                 ),
               ),
             ),
           );
-        },
+        }).toList(),
       ),
     );
   }
@@ -465,6 +468,9 @@ class _RecordCard extends StatelessWidget {
     final attributed = record.history.isAttributed;
     final source = record.source.isSelf ? (attributed ? null : s.strings.records.rec_self) : record.source.value;
     final isSelected = selected ?? false;
+    // One line each in the designed card; whole, on as many lines as they
+    // need, at large text.
+    final large = BalsmWindow.isLargeText(context);
     // A button that opens the record; while selecting, a checkbox that says
     // whether it is picked, not only the accent border.
     return Semantics(
@@ -506,8 +512,8 @@ class _RecordCard extends StatelessWidget {
                 children: [
                   Text(
                     record.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: large ? null : 1,
+                    overflow: large ? null : TextOverflow.ellipsis,
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
                   // records-mc.jsx: the date has its own line, under a calendar,
@@ -520,8 +526,6 @@ class _RecordCard extends StatelessWidget {
                       Flexible(
                         child: Text(
                           formatRecordDate(record.takenAt, s),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
                         ),
                       ),
@@ -531,8 +535,8 @@ class _RecordCard extends StatelessWidget {
                   if (source != null)
                     Text(
                       source,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: large ? null : 1,
+                      overflow: large ? null : TextOverflow.ellipsis,
                       style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
                     ),
                   if (attributed)
@@ -540,11 +544,15 @@ class _RecordCard extends StatelessWidget {
                       padding: const EdgeInsetsDirectional.only(top: 4),
                       child: EntryAttributionChip(history: record.history),
                     ),
+                  if (large)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 6),
+                      child: StorageBadge(storage: s.storageProvider),
+                    ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            StorageBadge(storage: s.storageProvider),
+            if (!large) ...[const SizedBox(width: 8), StorageBadge(storage: s.storageProvider)],
             if (selected == null) ...[
               const SizedBox(width: 6),
               Chevron(rtl: s.rtl),

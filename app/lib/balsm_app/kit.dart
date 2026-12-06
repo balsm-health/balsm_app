@@ -315,6 +315,10 @@ class Avatar extends StatelessWidget {
             ? Icon(LucideIcons.userRound, size: size * 0.45, color: AppColors.white)
             : Text(
                 initials,
+                // Decorative initials inside a fixed circle: scaled with the
+                // system text they would spill out of the shape. The name is
+                // the readable text beside it, and that scales.
+                textScaler: TextScaler.noScaling,
                 style: Typo.displayFace(ar)
                     .copyWith(fontWeight: FontWeight.w700, fontSize: fontSize ?? size * 0.36, color: AppColors.white),
               ));
@@ -514,7 +518,8 @@ class Pill extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              overflow: TextOverflow.ellipsis,
+              // At large text a status wraps rather than being cut to "On th…".
+              overflow: BalsmWindow.isLargeText(context) ? null : TextOverflow.ellipsis,
               style: Typo.bodyFace(ar).copyWith(
                 fontSize: small ? FontSizes.eyebrow : FontSizes.meta,
                 fontWeight: FontWeight.w600,
@@ -577,7 +582,8 @@ class BChip extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                overflow: TextOverflow.ellipsis,
+                // At large text a choice wraps rather than being cut short.
+                overflow: BalsmWindow.isLargeText(context) ? null : TextOverflow.ellipsis,
                 style: Typo.bodyFace(ar).copyWith(
                   fontSize: FontSizes.bodySm,
                   fontWeight: FontWeight.w600,

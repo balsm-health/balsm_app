@@ -1,0 +1,1 @@
+Large system text is honoured up to 200% (was capped at 130%) for low-vision readers: every screen wraps its words, stacks side-by-side pieces and grows its buttons, chips and tab bar instead of cutting text short ([#200](https://github.com/balsm-health/balsm_app/pull/200))

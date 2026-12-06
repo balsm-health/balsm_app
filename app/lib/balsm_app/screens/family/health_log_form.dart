@@ -116,8 +116,11 @@ class LogDateField extends StatelessWidget {
           decoration: logInputDecoration(s, null),
           child: Row(
             children: [
-              const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
-              const SizedBox(width: 10),
+              // The glyph goes first at large text, so the date is not split.
+              if (!BalsmWindow.isLargeText(context)) ...[
+                const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Text(
                   day == null ? s.strings.family.f_dob_ph : formatDay(day),

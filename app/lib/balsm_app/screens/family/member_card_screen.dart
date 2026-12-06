@@ -210,6 +210,18 @@ class EmergencyCardBody extends StatelessWidget {
     final blood = bloodType?.replaceAll('-', '−');
     final sep = s.lang.listSeparator;
     const line = BorderSide(color: AppColors.ink100);
+    final allergiesCell = _Cell(
+      s,
+      f.card_allergies,
+      allergies.isEmpty ? f.card_none : allergies.join(sep),
+      spoken: allergiesSentence(e, allergies, sep),
+    );
+    final conditionsCell = _Cell(
+      s,
+      f.card_conditions,
+      conditions.isEmpty ? f.card_none : conditions.join(sep),
+      spoken: conditionsSentence(e, conditions, sep),
+    );
     return PCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -224,7 +236,9 @@ class EmergencyCardBody extends StatelessWidget {
                   children: [
                     SvgPicture.asset(Assets.brand_icon, width: 16, height: 16),
                     const SizedBox(width: 6),
-                    Text(f.card_brand, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600)),
+                    Flexible(
+                      child: Text(f.card_brand, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -260,30 +274,27 @@ class EmergencyCardBody extends StatelessWidget {
           ...extraRows,
           Container(
             decoration: const BoxDecoration(border: Border(top: line)),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _Cell(
-                      s,
-                      f.card_allergies,
-                      allergies.isEmpty ? f.card_none : allergies.join(sep),
-                      spoken: allergiesSentence(e, allergies, sep),
+            // Allergies beside conditions; one above the other at large text,
+            // so an allergy is never split mid-word.
+            child: BalsmWindow.isLargeText(context)
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      allergiesCell,
+                      const Divider(height: 1, thickness: 1, color: AppColors.ink100),
+                      conditionsCell,
+                    ],
+                  )
+                : IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: allergiesCell),
+                        const VerticalDivider(width: 1, thickness: 1, color: AppColors.ink100),
+                        Expanded(child: conditionsCell),
+                      ],
                     ),
                   ),
-                  const VerticalDivider(width: 1, thickness: 1, color: AppColors.ink100),
-                  Expanded(
-                    child: _Cell(
-                      s,
-                      f.card_conditions,
-                      conditions.isEmpty ? f.card_none : conditions.join(sep),
-                      spoken: conditionsSentence(e, conditions, sep),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
           Container(
             decoration: const BoxDecoration(border: Border(top: line)),
