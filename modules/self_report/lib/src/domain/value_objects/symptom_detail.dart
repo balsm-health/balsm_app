@@ -67,10 +67,5 @@ enum UrineColor {
   /// The two light swatches need dark ink for the selected check mark.
   bool get isLightSwatch => this == pale || this == yellow;
 
-  static UrineColor? fromId(String? id) {
-    for (final c in values) {
-      if (c.id == id) return c;
-    }
-    return null;
-  }
+  static UrineColor? fromId(String? id) => values.where((c) => c.id == id).firstOrNull;
 }

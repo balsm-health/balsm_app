@@ -67,7 +67,7 @@ class DevConfigStore extends ChangeNotifier {
   static const _kEncKey = 'balsm.dev_log_key';
 
   List<SavedEnv> _savedEnvs = [];
-  final Map<String, bool> _flags = {for (final f in kDevFlags) f.id: false};
+  final Map<String, bool> _flags = Map.fromEntries(kDevFlags.map((f) => MapEntry(f.id, false)));
   String _encKey = '';
 
   List<SavedEnv> get savedEnvs => List.unmodifiable(_savedEnvs);
@@ -85,13 +85,14 @@ class DevConfigStore extends ChangeNotifier {
         // may be stored without its scheme. Repair it the way the active
         // server is repaired on boot, or the entry never matches the server it
         // selects. One that cannot be repaired stays as it is, to edit or delete.
-        _savedEnvs = [
-          for (final e in loaded)
-            switch (normalizeServerUrl(e.url)) {
-              final url? when url != e.url => SavedEnv(id: e.id, name: e.name, url: url),
-              _ => e,
-            },
-        ];
+        _savedEnvs = loaded
+            .map(
+              (e) => switch (normalizeServerUrl(e.url)) {
+                final url? when url != e.url => SavedEnv(id: e.id, name: e.name, url: url),
+                _ => e,
+              },
+            )
+            .toList();
         if (!listEquals(_savedEnvs.map((e) => e.url).toList(), loaded.map((e) => e.url).toList())) {
           await _persistEnvs();
         }

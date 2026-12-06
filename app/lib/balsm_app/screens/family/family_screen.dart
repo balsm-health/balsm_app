@@ -89,27 +89,31 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
         else if (sections.isEmpty)
           const _Empty()
         else
-          for (final section in sections) ...[
-            GroupHead(label: groupLabel(s, section.group), count: section.members.length),
-            PCard(
-              padding: EdgeInsets.zero,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadii.lg),
-                child: Column(
-                  children: [
-                    for (final (i, m) in section.members.indexed)
-                      _MemberRow(
-                        member: m,
-                        sub: memberSubtitle(s, m, now),
-                        divider: i > 0,
-                        onTap: () => _open(context, ref, m),
-                        onCard: () => _open(context, ref, m, card: true),
-                      ),
-                  ],
+          ...sections.expand(
+            (section) => [
+              GroupHead(label: groupLabel(s, section.group), count: section.members.length),
+              PCard(
+                padding: EdgeInsets.zero,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.lg),
+                  child: Column(
+                    children: [
+                      ...section.members.indexed.map((e) {
+                        final (i, m) = e;
+                        return _MemberRow(
+                          member: m,
+                          sub: memberSubtitle(s, m, now),
+                          divider: i > 0,
+                          onTap: () => _open(context, ref, m),
+                          onCard: () => _open(context, ref, m, card: true),
+                        );
+                      }),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         const StaysLocalNote(),
       ],
     );

@@ -87,18 +87,22 @@ class _BabyScreenState extends ConsumerState<BabyScreen> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(p.name_hint, style: Typo.bodySm(ar: s.rtl)),
           ),
-        for (final (kind, title) in sections) ...[
-          FamilySecHead(title),
-          if (items.where((i) => i.kind == kind).isEmpty)
-            Text(p.nothing_yet, style: Typo.meta(ar: s.rtl))
-          else
-            RowsCard(
-              children: [
-                for (final it in items.where((i) => i.kind == kind))
-                  PregnancyItemRow(item: it, pregnancy: preg, babies: babies),
-              ],
-            ),
-        ],
+        ...sections.expand((e) {
+          final (kind, title) = e;
+          return [
+            FamilySecHead(title),
+            if (items.where((i) => i.kind == kind).isEmpty)
+              Text(p.nothing_yet, style: Typo.meta(ar: s.rtl))
+            else
+              RowsCard(
+                children: [
+                  ...items.where((i) => i.kind == kind).map(
+                        (it) => PregnancyItemRow(item: it, pregnancy: preg, babies: babies),
+                      ),
+                ],
+              ),
+          ];
+        }),
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: Text(p.as_entered, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),

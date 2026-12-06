@@ -232,10 +232,12 @@ class _EcosystemSheetState extends State<_EcosystemSheet> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  for (final p in parts) ...[
-                    _PartRow(icon: p.icon, fg: p.fg, bg: p.bg, head: p.head, body: p.body, roadmap: p.roadmap),
-                    const SizedBox(height: 10),
-                  ],
+                  ...parts.expand(
+                    (p) => [
+                      _PartRow(icon: p.icon, fg: p.fg, bg: p.bg, head: p.head, body: p.body, roadmap: p.roadmap),
+                      const SizedBox(height: 10),
+                    ],
+                  ),
                   const SizedBox(height: 14),
                   Text(
                     e.eco_help_t,
@@ -247,8 +249,9 @@ class _EcosystemSheetState extends State<_EcosystemSheet> {
                   PCard(
                     child: Column(
                       children: [
-                        for (final (i, a) in actions.indexed)
-                          _ActionRow(
+                        ...actions.indexed.map((e) {
+                          final (i, a) = e;
+                          return _ActionRow(
                             icon: a.icon,
                             head: a.head,
                             body: a.body,
@@ -256,7 +259,8 @@ class _EcosystemSheetState extends State<_EcosystemSheet> {
                             kind: a.kind,
                             first: i == 0,
                             copied: _copied,
-                          ),
+                          );
+                        }),
                       ],
                     ),
                   ),
@@ -470,10 +474,13 @@ class _SocialGrid extends StatelessWidget {
         final tile = (c.maxWidth - gap * (_kSocial.length - 1)) / _kSocial.length;
         return Row(
           children: [
-            for (final (i, x) in _kSocial.indexed) ...[
-              if (i > 0) const SizedBox(width: gap),
-              SizedBox(width: tile, child: _SocialTile(label: x.label, url: x.url, glyph: x.glyph)),
-            ],
+            ..._kSocial.indexed.expand((e) {
+              final (i, x) = e;
+              return [
+                if (i > 0) const SizedBox(width: gap),
+                SizedBox(width: tile, child: _SocialTile(label: x.label, url: x.url, glyph: x.glyph)),
+              ];
+            }),
           ],
         );
       },

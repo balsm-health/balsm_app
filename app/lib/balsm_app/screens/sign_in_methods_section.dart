@@ -82,10 +82,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
   }
 
   SignInMethod? _find(SignInMethodProvider p) {
-    for (final m in _methods ?? const <SignInMethod>[]) {
-      if (m.provider == p) return m;
-    }
-    return null;
+    return (_methods ?? const <SignInMethod>[]).where((m) => m.provider == p).firstOrNull;
   }
 
   Future<void> _connect(PatientAppState s, SignInMethodProvider provider) async {
@@ -229,10 +226,10 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
 
     // A provider already on the account shows (to disconnect, no SDK needed)
     // even where this build cannot offer it.
-    final connectedSocial = [
-      for (final m in _methods ?? const <SignInMethod>[])
-        if (m.provider != SignInMethodProvider.email) m.provider,
-    ];
+    final connectedSocial = (_methods ?? const <SignInMethod>[])
+        .where((m) => m.provider != SignInMethodProvider.email)
+        .map((m) => m.provider)
+        .toList();
 
     final p = s.strings.privacy;
     final Widget body;
@@ -262,7 +259,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
       ];
       body = Column(
         children: [
-          for (var i = 0; i < rows.length; i++) _row(s, rows[i], offered: offered, last: i == rows.length - 1),
+          ...rows.indexed.map((e) => _row(s, e.$2, offered: offered, last: e.$1 == rows.length - 1)),
         ],
       );
     }

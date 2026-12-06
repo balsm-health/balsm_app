@@ -46,8 +46,8 @@ class RefreshFamilyLinksUseCase {
     final [incoming, outgoing] = lists;
     final states = await _local.readAll();
     final links = FamilyLinks(
-      incoming: [for (final r in incoming) _link(r, states[r.id])],
-      outgoing: [for (final r in outgoing) _link(r, states[r.id])],
+      incoming: incoming.map((r) => _link(r, states[r.id])).toList(),
+      outgoing: outgoing.map((r) => _link(r, states[r.id])).toList(),
     );
     await _forgetEnded(links, states);
     await _keepCurrent(links);

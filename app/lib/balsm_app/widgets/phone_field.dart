@@ -38,11 +38,8 @@ final List<CountryCode> _byDialLength = () {
   final v = (value ?? '').trim();
   final home = fallback ?? kHomeCountry;
   if (!v.startsWith('+')) return (country: home, national: v);
-  for (final c in _byDialLength) {
-    if (v.startsWith(c.dialCode)) {
-      return (country: c, national: v.substring(c.dialCode.length).trim());
-    }
-  }
+  final c = _byDialLength.where((c) => v.startsWith(c.dialCode)).firstOrNull;
+  if (c != null) return (country: c, national: v.substring(c.dialCode.length).trim());
   return (country: home, national: v);
 }
 

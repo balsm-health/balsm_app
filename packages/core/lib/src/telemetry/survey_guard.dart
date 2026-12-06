@@ -33,12 +33,9 @@ const Set<String> kAllowedSurveyQuestionTypes = {'rating', 'single_choice', 'mul
 bool isChoiceOnlySurvey(Map<String, dynamic> survey) {
   final questions = survey['questions'];
   if (questions is! List || questions.isEmpty) return false;
-  for (final q in questions) {
-    if (q is! Map) return false;
-    if (!kAllowedSurveyQuestionTypes.contains(q['type'])) return false;
-    if (q['hasOpenChoice'] == true) return false;
-  }
-  return true;
+  return questions.every(
+    (q) => q is Map && kAllowedSurveyQuestionTypes.contains(q['type']) && q['hasOpenChoice'] != true,
+  );
 }
 
 /// Shows PostHog surveys only when the patient allows analytics and the

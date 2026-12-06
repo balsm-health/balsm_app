@@ -81,10 +81,9 @@ class AccountIdentitiesResponse {
   const AccountIdentitiesResponse({required this.identities});
 
   factory AccountIdentitiesResponse.fromJson(Map<String, dynamic> json) => AccountIdentitiesResponse(
-        identities: [
-          for (final e in (json['identities'] as List<dynamic>? ?? const []))
-            AccountIdentity.fromJson(e as Map<String, dynamic>),
-        ],
+        identities: (json['identities'] as List<dynamic>? ?? const [])
+            .map((e) => AccountIdentity.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   final List<AccountIdentity> identities;

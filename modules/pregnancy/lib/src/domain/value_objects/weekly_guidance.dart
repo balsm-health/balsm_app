@@ -190,28 +190,17 @@ class WeeklyGuidance {
   /// Label [key] with each `{name}` in it replaced by
   /// [args]' value, or null when the content has no such label.
   String? label(String key, [Map<String, Object> args = const {}]) {
-    var text = labels[key];
+    final text = labels[key];
     if (text == null) return null;
-    for (final a in args.entries) {
-      text = text!.replaceAll('{${a.key}}', '${a.value}');
-    }
-    return text;
+    return args.entries.fold<String>(text, (t, a) => t.replaceAll('{${a.key}}', '${a.value}'));
   }
 
   /// [week]'s sources, in the order it cites them; ids the document does not
   /// define are left out.
-  List<GuidanceSource> sourcesOf(GuidanceWeek week) => [
-        for (final id in week.sources)
-          for (final s in sources)
-            if (s.id == id) s,
-      ];
+  List<GuidanceSource> sourcesOf(GuidanceWeek week) =>
+      week.sources.expand((id) => sources.where((s) => s.id == id)).toList();
 
   /// Guidance for [week], or null when the content has none for it (before
   /// week 4, past term).
-  GuidanceWeek? forWeek(int week) {
-    for (final w in weeks) {
-      if (w.week == week) return w;
-    }
-    return null;
-  }
+  GuidanceWeek? forWeek(int week) => weeks.where((w) => w.week == week).firstOrNull;
 }

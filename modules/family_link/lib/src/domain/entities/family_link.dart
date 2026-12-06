@@ -121,27 +121,14 @@ class FamilyLinks {
   final List<FamilyLink> outgoing;
 
   /// Requests waiting for this account's answer — what the avatar dot counts.
-  List<FamilyLink> get awaitingMe => [
-        for (final l in incoming)
-          if (l.canRespond) l,
-      ];
+  List<FamilyLink> get awaitingMe => incoming.where((l) => l.canRespond).toList();
 
   /// Requests this account sent that are still waiting.
-  List<FamilyLink> get waiting => [
-        for (final l in outgoing)
-          if (l.isPending) l,
-      ];
+  List<FamilyLink> get waiting => outgoing.where((l) => l.isPending).toList();
 
   /// Every open link, either direction, oldest first.
-  List<FamilyLink> get linked => [
-        for (final l in [...outgoing, ...incoming])
-          if (l.isLinked) l,
-      ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  List<FamilyLink> get linked =>
+      [...outgoing, ...incoming].where((l) => l.isLinked).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
-  FamilyLink? byId(String id) {
-    for (final l in [...incoming, ...outgoing]) {
-      if (l.id == id) return l;
-    }
-    return null;
-  }
+  FamilyLink? byId(String id) => [...incoming, ...outgoing].where((l) => l.id == id).firstOrNull;
 }

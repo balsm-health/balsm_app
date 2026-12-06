@@ -155,9 +155,7 @@ class DriftCareDirectoryDataSource extends LocalCareDirectoryDataSource {
 
   @override
   Future<void> deleteMany(Iterable<CareQueryId> keys) async {
-    for (final k in keys) {
-      await delete(k);
-    }
+    await Future.forEach(keys, delete);
   }
 
   @override

@@ -96,10 +96,8 @@ class ProfileFamilyMembers implements FamilyMembersPort {
     return closed ? AppResult.success(null) : AppResult.failure(const NotFoundFailure());
   }
 
-  static List<FamilyMember> _members(List<HealthProfile> rows) => [
-        for (final p in rows)
-          if (!p.isSelf && !p.isClosed) familyMemberOf(p),
-      ];
+  static List<FamilyMember> _members(List<HealthProfile> rows) =>
+      rows.where((p) => !p.isSelf && !p.isClosed).map(familyMemberOf).toList();
 }
 
 /// The family read model of a member [profile].

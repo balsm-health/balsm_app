@@ -143,8 +143,8 @@ class _AllergiesSection extends ConsumerWidget {
         else
           BalsmListCard(
             children: [
-              for (final a in allergies)
-                BalsmListRow(
+              ...allergies.map(
+                (a) => BalsmListRow(
                   label: a.name,
                   showChevron: false,
                   trailing: Row(
@@ -170,6 +170,7 @@ class _AllergiesSection extends ConsumerWidget {
                     ],
                   ),
                 ),
+              ),
             ],
           ),
       ],
@@ -209,8 +210,8 @@ class _ConditionsSection extends ConsumerWidget {
         else
           BalsmListCard(
             children: [
-              for (final c in conditions)
-                BalsmListRow(
+              ...conditions.map(
+                (c) => BalsmListRow(
                   label: c.name,
                   showChevron: false,
                   trailing: IconButton(
@@ -219,6 +220,7 @@ class _ConditionsSection extends ConsumerWidget {
                     tooltip: m.remove,
                   ),
                 ),
+              ),
             ],
           ),
       ],
@@ -265,8 +267,8 @@ class _ContactsSection extends ConsumerWidget {
         else
           BalsmListCard(
             children: [
-              for (final c in contacts)
-                BalsmListRow(
+              ...contacts.map(
+                (c) => BalsmListRow(
                   label: c.name,
                   sublabel: c.relation == null ? c.phone : '${c.relation} · ${c.phone}',
                   showChevron: false,
@@ -277,6 +279,7 @@ class _ContactsSection extends ConsumerWidget {
                         )
                       : null,
                 ),
+              ),
             ],
           ),
       ],
@@ -444,12 +447,13 @@ class _AddAllergySheetState extends ConsumerState<_AddAllergySheet> {
         Wrap(
           spacing: 8,
           children: [
-            for (final s in kAllergySeverities)
-              ChoiceChip(
+            ...kAllergySeverities.map(
+              (s) => ChoiceChip(
                 label: Text(AllergySeverity.fromWire(s)?.label(m) ?? s),
                 selected: draft.severity == s,
                 onSelected: (_) => edit.setSeverity(s),
               ),
+            ),
           ],
         ),
         const SizedBox(height: 8),

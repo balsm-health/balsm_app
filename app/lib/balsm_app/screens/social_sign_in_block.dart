@@ -154,23 +154,26 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
     final height = widget.compact ? 48.0 : 52.0;
     return Column(
       children: [
-        for (final (i, provider) in providers.indexed) ...[
-          if (i > 0) const SizedBox(height: 10),
-          SocialButton(
-            brand: switch (provider) {
-              SocialProvider.apple => SocialBrand.apple,
-              SocialProvider.google => SocialBrand.google,
-            },
-            label: switch (provider) {
-              SocialProvider.apple => s.strings.onboarding.w_apple,
-              SocialProvider.google => s.strings.onboarding.w_google,
-            },
-            height: height,
-            busy: _busy == provider,
-            loadingLabel: s.strings.common.loading,
-            onTap: _busy == null ? () => unawaited(_signIn(s, provider)) : null,
-          ),
-        ],
+        ...providers.indexed.expand((e) {
+          final (i, provider) = e;
+          return [
+            if (i > 0) const SizedBox(height: 10),
+            SocialButton(
+              brand: switch (provider) {
+                SocialProvider.apple => SocialBrand.apple,
+                SocialProvider.google => SocialBrand.google,
+              },
+              label: switch (provider) {
+                SocialProvider.apple => s.strings.onboarding.w_apple,
+                SocialProvider.google => s.strings.onboarding.w_google,
+              },
+              height: height,
+              busy: _busy == provider,
+              loadingLabel: s.strings.common.loading,
+              onTap: _busy == null ? () => unawaited(_signIn(s, provider)) : null,
+            ),
+          ];
+        }),
         const SizedBox(height: 14),
         OrDivider(label: s.strings.onboarding.w_or_email),
         if (_error case final error?) ...[

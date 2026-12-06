@@ -83,23 +83,20 @@ class CheckInDraft {
 
   /// Every step's vitals in one, later steps winning a field both carry.
   Vitals mergedVitals(List<String> steps) {
-    var out = Vitals.empty;
-    for (final id in steps) {
-      final v = captures[id]?.vitals;
-      if (v == null || v.isEmpty) continue;
-      out = Vitals(
-        systolic: v.systolic ?? out.systolic,
-        diastolic: v.diastolic ?? out.diastolic,
-        heartRate: v.heartRate ?? out.heartRate,
-        temperature: v.temperature ?? out.temperature,
-        weightKg: v.weightKg ?? out.weightKg,
-        spo2: v.spo2 ?? out.spo2,
-        glucoseFasting: v.glucoseFasting ?? out.glucoseFasting,
-        glucosePostMeal: v.glucosePostMeal ?? out.glucosePostMeal,
-        glucoseRandom: v.glucoseRandom ?? out.glucoseRandom,
-      );
-    }
-    return out;
+    return steps.map((id) => captures[id]?.vitals).whereType<Vitals>().where((v) => !v.isEmpty).fold(
+          Vitals.empty,
+          (out, v) => Vitals(
+            systolic: v.systolic ?? out.systolic,
+            diastolic: v.diastolic ?? out.diastolic,
+            heartRate: v.heartRate ?? out.heartRate,
+            temperature: v.temperature ?? out.temperature,
+            weightKg: v.weightKg ?? out.weightKg,
+            spo2: v.spo2 ?? out.spo2,
+            glucoseFasting: v.glucoseFasting ?? out.glucoseFasting,
+            glucosePostMeal: v.glucosePostMeal ?? out.glucosePostMeal,
+            glucoseRandom: v.glucoseRandom ?? out.glucoseRandom,
+          ),
+        );
   }
 
   /// The first photo any step attached.
@@ -114,24 +111,17 @@ class CheckInDraft {
     required DateTime now,
     String? photoRecordId,
   }) {
-    Mood? mood;
-    var painLevel = PainLevel.none;
-    final painSites = <PainSite>{};
-    final symptoms = <SymptomId>{};
-    final symptomDetails = <SymptomId, SymptomDetail>{};
-    final notes = <String>[];
-    for (final stepId in steps) {
-      if (stepId == kMedsCheckInStepId) continue;
-      final c = captures[stepId];
-      if (c == null) continue;
-      mood ??= c.mood;
-      if (c.painLevel.value > painLevel.value) painLevel = c.painLevel;
-      painSites.addAll(c.painSites);
-      symptoms.addAll(c.symptoms);
-      symptomDetails.addAll(c.symptomDetails);
-      final n = c.note?.trim();
-      if (n != null && n.isNotEmpty) notes.add(n);
-    }
+    final picked = steps
+        .where((stepId) => stepId != kMedsCheckInStepId)
+        .map((stepId) => captures[stepId])
+        .whereType<MetricLogCapture>()
+        .toList();
+    final mood = picked.map((c) => c.mood).whereType<Mood>().firstOrNull;
+    final painLevel = picked.fold(PainLevel.none, (worst, c) => c.painLevel.value > worst.value ? c.painLevel : worst);
+    final painSites = picked.expand((c) => c.painSites).toSet();
+    final symptoms = picked.expand((c) => c.symptoms).toSet();
+    final symptomDetails = Map.fromEntries(picked.expand((c) => c.symptomDetails.entries));
+    final notes = picked.map((c) => c.note?.trim()).whereType<String>().where((n) => n.isNotEmpty).toList();
     return CheckIn(
       id: id,
       healthProfileId: profile,

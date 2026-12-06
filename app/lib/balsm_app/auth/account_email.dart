@@ -9,13 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// The account record itself has no email, so a social sign-up only has the
 /// provider's snapshot — this is what Privacy & data shows for it.
 String? accountEmailFrom(List<SignInMethod> methods) {
-  String? of(SignInMethodProvider p) {
-    for (final m in methods) {
-      final e = m.email?.trim();
-      if (m.provider == p && e != null && e.isNotEmpty) return e;
-    }
-    return null;
-  }
+  String? of(SignInMethodProvider p) => methods
+      .where((m) => m.provider == p)
+      .map((m) => m.email?.trim())
+      .where((e) => e != null && e.isNotEmpty)
+      .firstOrNull;
 
   return of(SignInMethodProvider.email) ?? of(SignInMethodProvider.google) ?? of(SignInMethodProvider.apple);
 }

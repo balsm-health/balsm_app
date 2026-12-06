@@ -266,26 +266,28 @@ class _RangeTabs extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final r in TrendRange.values) ...[
-          GestureDetector(
-            onTap: () => onChange(r),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: r == value ? AppColors.ink100 : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-              ),
-              child: Text(
-                r.label(s),
-                style: Typo.meta(ar: s.rtl).copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: r == value ? AppColors.textPrimary : AppColors.textTertiary,
+        ...TrendRange.values.expand(
+          (r) => [
+            GestureDetector(
+              onTap: () => onChange(r),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: r == value ? AppColors.ink100 : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+                child: Text(
+                  r.label(s),
+                  style: Typo.meta(ar: s.rtl).copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: r == value ? AppColors.textPrimary : AppColors.textTertiary,
+                  ),
                 ),
               ),
             ),
-          ),
-          if (r != TrendRange.values.last) const SizedBox(width: 6),
-        ],
+            if (r != TrendRange.values.last) const SizedBox(width: 6),
+          ],
+        ),
       ],
     );
   }
@@ -346,12 +348,15 @@ class _ChartCard extends StatelessWidget {
             const SizedBox(height: 10),
             Row(
               children: [
-                for (final (label, color) in legend) ...[
-                  Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                  const SizedBox(width: 6),
-                  Text(label, style: Typo.meta(ar: s.rtl)),
-                  const SizedBox(width: 16),
-                ],
+                ...legend.expand((e) {
+                  final (label, color) = e;
+                  return [
+                    Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Text(label, style: Typo.meta(ar: s.rtl)),
+                    const SizedBox(width: 16),
+                  ];
+                }),
               ],
             ),
           ],
@@ -493,8 +498,8 @@ class _MetricsDropdown extends StatelessWidget {
         ),
       ),
       menuChildren: [
-        for (final m in offered)
-          MenuItemButton(
+        ...offered.map(
+          (m) => MenuItemButton(
             closeOnActivate: false,
             onPressed: () => onToggle(m),
             style: ButtonStyle(
@@ -526,6 +531,7 @@ class _MetricsDropdown extends StatelessWidget {
               ],
             ),
           ),
+        ),
       ],
     );
   }

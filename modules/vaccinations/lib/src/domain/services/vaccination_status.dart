@@ -8,11 +8,11 @@ import '../aggregates/vaccination_record.dart';
 /// The day is passed in — the domain never reads the clock.
 class VaccinationStatus {
   factory VaccinationStatus.of(Iterable<VaccinationRecord> records, {required DateTime today}) {
-    final latest = <String, VaccinationRecord>{};
-    for (final r in records) {
-      final seen = latest[r.vaccineKey];
-      if (seen == null || _isLater(r, seen)) latest[r.vaccineKey] = r;
-    }
+    final latest = records.fold(<String, VaccinationRecord>{}, (byVaccine, r) {
+      final seen = byVaccine[r.vaccineKey];
+      if (seen == null || _isLater(r, seen)) byVaccine[r.vaccineKey] = r;
+      return byVaccine;
+    });
     final day = DateTime.utc(today.year, today.month, today.day);
     final due = latest.values.where((r) => r.nextDueOn != null).toList()
       ..sort((a, b) => a.nextDueOn!.compareTo(b.nextDueOn!));

@@ -111,8 +111,9 @@ class ProfileBar extends ConsumerWidget {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          for (final (i, x) in others.indexed)
-                            PositionedDirectional(
+                          ...others.indexed.map((e) {
+                            final (i, x) = e;
+                            return PositionedDirectional(
                               start: _stackStep * i,
                               top: 0,
                               child: DecoratedBox(
@@ -122,7 +123,8 @@ class ProfileBar extends ConsumerWidget {
                                 ),
                                 child: MemberAvatar(x, size: _stackSize),
                               ),
-                            ),
+                            );
+                          }),
                         ],
                       ),
                     ),
@@ -190,19 +192,24 @@ class _PickerSheet extends ConsumerWidget {
             onTap: () => _pick(context, ref, null),
           ),
         ]),
-        for (final section in sections) ...[
-          GroupHead(label: groupLabel(s, section.group), count: section.members.length),
-          _Card([
-            for (final m in section.members)
-              _PickRow(
-                avatar: MemberAvatar(m, size: 40),
-                name: m.displayName,
-                sub: memberSubtitle(s, m, now),
-                on: active?.id == m.id,
-                onTap: () => _pick(context, ref, m.id),
-              ),
-          ]),
-        ],
+        ...sections.expand(
+          (section) => [
+            GroupHead(label: groupLabel(s, section.group), count: section.members.length),
+            _Card(
+              section.members
+                  .map<Widget>(
+                    (m) => _PickRow(
+                      avatar: MemberAvatar(m, size: 40),
+                      name: m.displayName,
+                      sub: memberSubtitle(s, m, now),
+                      on: active?.id == m.id,
+                      onTap: () => _pick(context, ref, m.id),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+        ),
         const SizedBox(height: 14),
         PButton(
           f.manage_family,

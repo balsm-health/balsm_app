@@ -75,7 +75,7 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
 
   @override
   Future<List<Pregnancy>> findMany(Iterable<PregnancyId> keys, {HealthProfileId? scope}) async {
-    final wanted = {for (final k in keys) k};
+    final wanted = keys.toSet();
     return (await findAll(scope: scope)).where((p) => wanted.contains(p.id)).toList();
   }
 
@@ -215,11 +215,11 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
       WHERE i.pregnancy_id = ? AND l.deleted_at IS NULL ORDER BY l.rowid''',
       variables: [Variable.withString(pregnancy.value)],
     ).get();
-    final babies = <String, List<HealthProfileId>>{};
-    for (final l in links) {
-      (babies[l.read<String>('item_id')] ??= []).add(HealthProfileId.value(l.read<String>('health_profile_id')));
-    }
-    return [for (final r in rows) _item(r, babies[r.read<String>('id')] ?? const [])];
+    final babies = links.fold(<String, List<HealthProfileId>>{}, (byItem, l) {
+      (byItem[l.read<String>('item_id')] ??= []).add(HealthProfileId.value(l.read<String>('health_profile_id')));
+      return byItem;
+    });
+    return rows.map((r) => _item(r, babies[r.read<String>('id')] ?? const [])).toList();
   }
 
   @override

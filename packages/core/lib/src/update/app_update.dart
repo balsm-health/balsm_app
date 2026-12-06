@@ -113,16 +113,12 @@ class AppUpdateInfo {
 List<int>? parseVersion(String v) {
   final core = v.trim().split(RegExp(r'[+\-]')).first;
   if (core.isEmpty) return null;
-  final parts = <int>[];
-  for (final p in core.split('.')) {
-    final n = int.tryParse(p);
-    if (n == null || n < 0) return null;
-    parts.add(n);
-  }
-  while (parts.length < 3) {
-    parts.add(0);
-  }
-  return parts;
+  final parsed = core.split('.').map(int.tryParse).toList();
+  if (parsed.any((n) => n == null || n < 0)) return null;
+  return [
+    ...parsed.nonNulls,
+    if (parsed.length < 3) ...List.filled(3 - parsed.length, 0),
+  ];
 }
 
 /// Negative when [a] is older than [b]; null when either is unreadable.
@@ -130,11 +126,10 @@ int? compareVersions(String a, String b) {
   final x = parseVersion(a);
   final y = parseVersion(b);
   if (x == null || y == null) return null;
-  for (var i = 0; i < x.length || i < y.length; i++) {
-    final d = (i < x.length ? x[i] : 0) - (i < y.length ? y[i] : 0);
-    if (d != 0) return d;
-  }
-  return 0;
+  return Iterable.generate(
+    x.length > y.length ? x.length : y.length,
+    (i) => (i < x.length ? x[i] : 0) - (i < y.length ? y[i] : 0),
+  ).firstWhere((d) => d != 0, orElse: () => 0);
 }
 
 /// Decides what [installed] owes the manifest on one [platform]
@@ -196,23 +191,23 @@ AppUpdateInfo evaluateUpdate({
     if (root is! Map<String, dynamic>) return AppUpdateInfo.none;
 
     // Releases for this platform that are newer than the installed build.
-    final newer = <({String version, bool force, ReleaseNote note})>[];
-    final versions = root['versions'];
-    if (versions is Map<String, dynamic>) {
-      for (final e in versions.entries) {
-        final v = e.value;
-        if (v is! Map<String, dynamic>) continue;
-        final cmp = compareVersions(installed, e.key);
-        if (cmp == null || cmp >= 0) continue;
-        final platforms = v['platforms'];
-        // No list means every platform.
-        if (platforms is List && platforms.isNotEmpty && !platforms.contains(platform)) continue;
-        // Pulled from this platform's store: as if it were never listed.
-        if (_covers(v['withdrawn'], platform)) continue;
-        newer.add((version: e.key, force: _covers(v['force'], platform), note: _noteFor(e.key, v, lang)));
-      }
+    ({String version, bool force, ReleaseNote note})? offered(MapEntry<String, dynamic> e) {
+      final v = e.value;
+      if (v is! Map<String, dynamic>) return null;
+      final cmp = compareVersions(installed, e.key);
+      if (cmp == null || cmp >= 0) return null;
+      final platforms = v['platforms'];
+      // No list means every platform.
+      if (platforms is List && platforms.isNotEmpty && !platforms.contains(platform)) return null;
+      // Pulled from this platform's store: as if it were never listed.
+      if (_covers(v['withdrawn'], platform)) return null;
+      return (version: e.key, force: _covers(v['force'], platform), note: _noteFor(e.key, v, lang));
     }
-    newer.sort((a, b) => compareVersions(b.version, a.version)!);
+
+    final versions = root['versions'];
+    final newer = <({String version, bool force, ReleaseNote note})>[
+      if (versions is Map<String, dynamic>) ...versions.entries.map(offered).nonNulls,
+    ]..sort((a, b) => compareVersions(b.version, a.version)!);
 
     // The floor only binds when something on offer clears it; otherwise it
     // would block the app with nothing to install.
@@ -232,10 +227,7 @@ AppUpdateInfo evaluateUpdate({
       installed: shown,
       latest: newer.first.version,
       url: rawUrl.startsWith('https://') ? rawUrl : kAppDownloadUrl,
-      notes: [
-        for (final r in newer)
-          if (!r.note.isEmpty) r.note,
-      ],
+      notes: newer.map((r) => r.note).where((note) => !note.isEmpty).toList(),
       notesUrl: Uri.parse(notesBase).replace(
         queryParameters: {
           ...Uri.parse(notesBase).queryParameters,
@@ -271,23 +263,25 @@ ReleaseNote _noteFor(String version, Map<String, dynamic> release, String lang) 
   final date = when?.date;
   final hasTime = when?.hasTime ?? false;
   final notes = release['notes'];
-  if (notes is Map<String, dynamic>) {
-    for (final candidate in [notes[lang], notes['en'], ...notes.values]) {
-      if (candidate is! List) continue;
-      final items = <ReleaseNoteItem>[];
-      for (final it in candidate) {
-        if (it is String && it.trim().isNotEmpty) {
-          items.add(ReleaseNoteItem(title: it.trim()));
-        } else if (it is Map<String, dynamic>) {
-          final title = it['title'];
-          final body = it['body'];
-          if (title is String && title.trim().isNotEmpty) {
-            items.add(ReleaseNoteItem(title: title.trim(), body: body is String ? body.trim() : ''));
-          }
-        }
+  ReleaseNoteItem? itemOf(Object? it) {
+    if (it is String && it.trim().isNotEmpty) {
+      return ReleaseNoteItem(title: it.trim());
+    } else if (it is Map<String, dynamic>) {
+      final title = it['title'];
+      final body = it['body'];
+      if (title is String && title.trim().isNotEmpty) {
+        return ReleaseNoteItem(title: title.trim(), body: body is String ? body.trim() : '');
       }
-      if (items.isNotEmpty) return ReleaseNote(version: version, date: date, hasTime: hasTime, items: items);
     }
+    return null;
+  }
+
+  if (notes is Map<String, dynamic>) {
+    final items = [notes[lang], notes['en'], ...notes.values]
+        .whereType<List<dynamic>>()
+        .map((candidate) => candidate.map(itemOf).nonNulls.toList())
+        .firstWhere((items) => items.isNotEmpty, orElse: () => const []);
+    if (items.isNotEmpty) return ReleaseNote(version: version, date: date, hasTime: hasTime, items: items);
   }
   return ReleaseNote(version: version, date: date, hasTime: hasTime);
 }

@@ -62,10 +62,7 @@ class LanguageCode extends ValueObject {
   /// `ar_SA` all resolve to [ar].
   static LanguageCode? tryParseUi(String tag) {
     final base = tag.trim().toLowerCase().split(RegExp('[-_]')).first;
-    for (final language in uiSupported) {
-      if (language.value == base) return language;
-    }
-    return null;
+    return uiSupported.where((language) => language.value == base).firstOrNull;
   }
 
   /// What the app shows when neither a saved choice nor the device offers a
@@ -86,16 +83,10 @@ class LanguageCode extends ValueObject {
       final choice = tryParseUi(saved);
       if (choice != null) return choice;
     }
-    for (final tag in deviceTags) {
-      final device = tryParseUi(tag);
-      if (device != null) return device;
-    }
-    return defaultUi;
+    return deviceTags.map(tryParseUi).nonNulls.firstOrNull ?? defaultUi;
   }
 
-  static final Map<String, LanguageCode> _byCode = {
-    for (final l in supported) l.value: l,
-  };
+  static final Map<String, LanguageCode> _byCode = Map.fromEntries(supported.map((l) => MapEntry(l.value, l)));
 
   static const _rtlByDefault = {'ar', 'ur', 'fa', 'he', 'ps', 'sd'};
 

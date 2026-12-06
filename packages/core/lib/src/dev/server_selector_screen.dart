@@ -110,13 +110,12 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
   }
 
   String _activeLabel(FlavorConfig cfg) {
-    for (final p in cfg.servers) {
-      if (p.apiBaseUrl == _selectedBaseUrl) return p.label;
-    }
-    for (final e in _store.savedEnvs) {
-      if (e.url == _selectedBaseUrl) return e.name;
-    }
-    return 'Custom';
+    return cfg.servers
+            .where((p) => p.apiBaseUrl == _selectedBaseUrl)
+            .map((p) => p.label)
+            .followedBy(_store.savedEnvs.where((e) => e.url == _selectedBaseUrl).map((e) => e.name))
+            .firstOrNull ??
+        'Custom';
   }
 
   @override

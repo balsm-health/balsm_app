@@ -62,7 +62,7 @@ class VaccinationsScreen extends ConsumerWidget {
         else ...[
           if (next != null) _NextDose(record: next, today: today),
           if (status.pastDue.isNotEmpty) FamilySecHead(v.past_due),
-          for (final r in status.pastDue) _PastDueRow(record: r, today: today, onRecord: () => _record(context, r)),
+          ...status.pastDue.map((r) => _PastDueRow(record: r, today: today, onRecord: () => _record(context, r))),
           FamilySecHead(v.given),
           PCard(
             padding: EdgeInsets.zero,
@@ -444,7 +444,7 @@ class _DoseField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dose = ref.watch(vaccinationDraftProvider(draftKey).select((d) => d.dose));
-    final doses = [for (var n = 1; n <= (dose > 5 ? dose : 5); n++) n];
+    final doses = List.generate(dose > 5 ? dose : 5, (i) => i + 1);
     return LayoutBuilder(
       builder: (context, c) {
         const gap = 8.0;

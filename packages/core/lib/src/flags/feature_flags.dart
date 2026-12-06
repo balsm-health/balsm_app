@@ -203,10 +203,11 @@ class FeatureFlags extends ChangeNotifier {
     try {
       final json = jsonDecode(raw);
       if (json is! Map) return {};
-      return {
-        for (final e in json.entries)
-          if (e.key is String && e.value is bool) e.key as String: e.value as bool,
-      };
+      return Map.fromEntries(
+        json.entries
+            .where((e) => e.key is String && e.value is bool)
+            .map((e) => MapEntry(e.key as String, e.value as bool)),
+      );
     } on Object catch (_) {
       return {};
     }

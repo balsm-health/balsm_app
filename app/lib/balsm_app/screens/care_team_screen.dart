@@ -238,27 +238,30 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
                   active: _typeFilter == null,
                   onTap: () => setState(() => _typeFilter = null),
                 ),
-                for (final t in present)
-                  _TypeChip(
+                ...present.map(
+                  (t) => _TypeChip(
                     icon: careTypeIcon(t),
                     label: careTypeLabel(c, t),
                     active: _typeFilter == t,
                     onTap: () => setState(() => _typeFilter = t),
                   ),
+                ),
               ],
             ),
           ],
           const SizedBox(height: 16),
         ],
-        for (final p in shown) ...[
-          _ProviderCard(
-            provider: p,
-            onCall: _call,
-            onEdit: () => _edit(p),
-            onDirections: p.hasDirections ? () => _directions(p) : null,
-          ),
-          const SizedBox(height: 12),
-        ],
+        ...shown.expand(
+          (p) => [
+            _ProviderCard(
+              provider: p,
+              onCall: _call,
+              onEdit: () => _edit(p),
+              onDirections: p.hasDirections ? () => _directions(p) : null,
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
         // Two different nothings: an empty care team asks to be filled, a
         // filtered-out one says the search found nothing.
         if (team.isEmpty)
@@ -416,10 +419,7 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
     final s = AppScope.of(context);
     final files = ref.watch(careProviderFilesProvider(provider.id)).value ?? const <CareProviderFile>[];
     // Only vault files have a thumbnail; a link is not something to preview.
-    final thumbs = [
-      for (final f in files)
-        if (!f.isLink) f.locator,
-    ];
+    final thumbs = files.where((f) => !f.isLink).map((f) => f.locator).toList();
     final c = s.strings.care;
     final phone = provider.phone;
     final phones = [provider.phone, provider.phone2].where((p) => p != null && p.isNotEmpty).join(' · ');
@@ -969,10 +969,7 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
     final place = type.isPlace;
     final ready = _name.text.trim().isNotEmpty && !_saving;
     final files = _files();
-    final vaultFiles = [
-      for (final a in files)
-        if (!a.isLink) a.locator,
-    ];
+    final vaultFiles = files.where((a) => !a.isLink).map((a) => a.locator).toList();
 
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
@@ -1021,14 +1018,15 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final t in CareProviderType.values)
-                        _TypeChip(
+                      ...CareProviderType.values.map(
+                        (t) => _TypeChip(
                           icon: careTypeIcon(t),
                           label: careTypeLabel(c, t),
                           active: type == t,
                           tall: true,
                           onTap: () => _draft.setType(t),
                         ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 18),
@@ -1116,15 +1114,17 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
                       ),
                     // Links sit under the gallery as their own rows: there is no
                     // thumbnail to render, and nothing is fetched to make one.
-                    for (final link in files.where((a) => a.isLink)) ...[
-                      const SizedBox(height: 8),
-                      _LinkRow(
-                        s: s,
-                        url: link.locator,
-                        onOpen: () => _openLink(link.locator),
-                        onRemove: _saving ? null : () => _detachFile(link),
-                      ),
-                    ],
+                    ...files.where((a) => a.isLink).expand(
+                          (link) => [
+                            const SizedBox(height: 8),
+                            _LinkRow(
+                              s: s,
+                              url: link.locator,
+                              onOpen: () => _openLink(link.locator),
+                              onRemove: _saving ? null : () => _detachFile(link),
+                            ),
+                          ],
+                        ),
                   ],
                   const SizedBox(height: 16),
                   Row(

@@ -96,8 +96,9 @@ class _LegalSheet extends ConsumerWidget {
             child: ListView(
               padding: EdgeInsetsDirectional.fromSTEB(20, 14, 20, sheetBottomInset(context, base: 34)),
               children: [
-                for (final (i, sec) in sections.indexed)
-                  Padding(
+                ...sections.indexed.map((e) {
+                  final (i, sec) = e;
+                  return Padding(
                     padding: EdgeInsets.only(bottom: i < sections.length - 1 ? 22 : 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,7 +111,8 @@ class _LegalSheet extends ConsumerWidget {
                         Text(sec.$2, style: Typo.bodySm(ar: ar).copyWith(height: 1.65)),
                       ],
                     ),
-                  ),
+                  );
+                }),
                 const Padding(padding: EdgeInsets.only(top: 10), child: Divider(height: 1, color: AppColors.ink100)),
                 Padding(
                   padding: const EdgeInsets.only(top: 14),

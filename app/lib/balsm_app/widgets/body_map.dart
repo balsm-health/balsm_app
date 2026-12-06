@@ -132,7 +132,7 @@ class _BodyMapState extends ConsumerState<BodyMap> {
                   value: tissue,
                   enabled: !locked,
                   semanticsLabel: c.body_layer,
-                  items: [for (final t in BodyTissue.values) (t, t.label(messages))],
+                  items: BodyTissue.values.map((t) => (t, t.label(messages))).toList(),
                   onChanged: (t) => setState(() => _tissue = t),
                 ),
               ),
@@ -168,12 +168,13 @@ class _BodyMapState extends ConsumerState<BodyMap> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final site in widget.selected)
-                        _SelectedChip(
+                      ...widget.selected.map(
+                        (site) => _SelectedChip(
                           label: site.label(messages, mid: c.list_mid),
                           onRemove: () => widget.onToggle(site),
                           removeLabel: c.body_remove(site.label(messages, mid: c.list_mid)),
                         ),
+                      ),
                       if (widget.selected.length > 1)
                         _ClearAllButton(
                           label: c.body_clear_all,
@@ -237,14 +238,9 @@ class _BodyMapState extends ConsumerState<BodyMap> {
     // Assets draw more than a layer exposes — the organ plate paints the whole
     // silhouette, the skeleton plate keeps eyes and abdomen. A shape with no
     // region on this tissue is scenery; keep looking underneath it.
-    for (final id in hits.regionsAt(point)) {
-      final region = BodyRegion.fromId(id, tissue);
-      if (region != null) return region;
-    }
-    for (final id in hits.regionsNear(point)) {
-      final region = BodyRegion.fromId(id, tissue);
-      if (region != null) return region;
-    }
+    final hit = hits.regionsAt(point).map((id) => BodyRegion.fromId(id, tissue)).nonNulls.firstOrNull ??
+        hits.regionsNear(point).map((id) => BodyRegion.fromId(id, tissue)).nonNulls.firstOrNull;
+    if (hit != null) return hit;
     return hits.isEmpty ? _catalogHit(point, regions) : null;
   }
 
@@ -253,14 +249,10 @@ class _BodyMapState extends ConsumerState<BodyMap> {
   /// artwork is the source of truth once it is available.
   BodyRegion? _catalogHit(Offset point, List<BodyRegion> regions) {
     const reach = 16.0;
-    BodyRegion? best;
-    var bestDistance = double.infinity;
-    for (final region in regions) {
+    final (best, _) = regions.fold<(BodyRegion?, double)>((null, double.infinity), (acc, region) {
       final distance = (Offset(region.cx, region.cy) - point).distance;
-      if (distance > reach || distance >= bestDistance) continue;
-      bestDistance = distance;
-      best = region;
-    }
+      return distance > reach || distance >= acc.$2 ? acc : (region, distance);
+    });
     return best;
   }
 }
@@ -361,11 +353,13 @@ class BodyMapPreview extends ConsumerWidget {
     final c = s.strings.checkin;
     // One tissue per record is enforced on input, but older records may mix
     // layers — each tissue/view pair that holds a site gets its own plate.
-    final plates = <(BodyTissue, BodyView)>[
-      for (final tissue in BodyTissue.values)
-        for (final view in BodyView.values)
-          if (sites.any((site) => site.tissue == tissue && site.region.view == view)) (tissue, view),
-    ];
+    final plates = BodyTissue.values
+        .expand(
+          (tissue) => BodyView.values
+              .where((view) => sites.any((site) => site.tissue == tissue && site.region.view == view))
+              .map<(BodyTissue, BodyView)>((view) => (tissue, view)),
+        )
+        .toList();
     final multiTissue = plates.map((p) => p.$1).toSet().length > 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -375,8 +369,9 @@ class BodyMapPreview extends ConsumerWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            for (final (tissue, view) in plates)
-              SizedBox(
+            ...plates.map((e) {
+              final (tissue, view) = e;
+              return SizedBox(
                 width: 120,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -387,10 +382,7 @@ class BodyMapPreview extends ConsumerWidget {
                         _asset(tissue, view, gender),
                         excludeFromSemantics: true,
                         colorMapper: _BodyRegionColorMapper(
-                          {
-                            for (final site in sites)
-                              if (site.tissue == tissue) site.region,
-                          },
+                          sites.where((site) => site.tissue == tissue).map((site) => site.region).toSet(),
                           s.accent.main.withValues(alpha: _selectionAlpha(tissue)),
                         ),
                       ),
@@ -410,7 +402,8 @@ class BodyMapPreview extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
+              );
+            }),
           ],
         ),
         const SizedBox(height: 12),
@@ -419,8 +412,8 @@ class BodyMapPreview extends ConsumerWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final site in sites)
-              Container(
+            ...sites.map(
+              (site) => Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: s.accent.bg,
@@ -433,6 +426,7 @@ class BodyMapPreview extends ConsumerWidget {
                       .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: s.accent.d),
                 ),
               ),
+            ),
           ],
         ),
       ],

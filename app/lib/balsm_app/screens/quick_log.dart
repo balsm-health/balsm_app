@@ -750,10 +750,12 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
         else ...[
           // quicklog.jsx: documents are their own group, right after Vitals —
           // or last, when a search leaves no vitals.
-          for (final g in _groupItems(filtered)) ...[
-            _QlGroupCard(s: s, group: g, onOpen: _openItem),
-            if (g.kind == _QlKind.vital && records.isNotEmpty) _documentsGroup(records),
-          ],
+          ..._groupItems(filtered).expand(
+            (g) => [
+              _QlGroupCard(s: s, group: g, onOpen: _openItem),
+              if (g.kind == _QlKind.vital && records.isNotEmpty) _documentsGroup(records),
+            ],
+          ),
           if (records.isNotEmpty && !filtered.any((it) => it.kind == _QlKind.vital)) _documentsGroup(records),
         ],
       ],

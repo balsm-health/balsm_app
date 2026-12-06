@@ -60,10 +60,8 @@ enum _Rel {
 
   /// The chip showing for a stored relationship and sex.
   static _Rel? of(Relationship? rel, Sex? sex) {
-    for (final r in values) {
-      if (r.relationship == rel && (r.sex == null || r.sex == sex)) return r;
-    }
-    return rel == null ? null : _Rel.other;
+    return values.where((r) => r.relationship == rel && (r.sex == null || r.sex == sex)).firstOrNull ??
+        (rel == null ? null : _Rel.other);
   }
 }
 
@@ -591,18 +589,21 @@ class _Steps extends StatelessWidget {
         children: [
           Row(
             children: [
-              for (final (i, n) in (two ? [1, 2] : [1]).indexed) ...[
-                if (i > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: Container(
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: n <= step ? s.accent.main : AppColors.ink100,
-                      borderRadius: BorderRadius.circular(_stepBarRadius),
+              ...(two ? [1, 2] : [1]).indexed.expand((e) {
+                final (i, n) = e;
+                return [
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: n <= step ? s.accent.main : AppColors.ink100,
+                        borderRadius: BorderRadius.circular(_stepBarRadius),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ];
+              }),
             ],
           ),
           const SizedBox(height: 8),

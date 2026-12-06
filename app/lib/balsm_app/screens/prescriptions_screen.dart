@@ -47,9 +47,7 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
         done: what,
         onConfirmed: () async {
           final delete = ref.read(deletePrescriptionUseCaseProvider);
-          for (final rx in rxs) {
-            await delete(rx);
-          }
+          await Future.forEach(rxs, delete.call);
         },
       ),
     );
@@ -154,15 +152,15 @@ class _PrescriptionsScreenState extends ConsumerState<PrescriptionsScreen>
                   ),
                 if (clinic.isNotEmpty) ...[
                   RowHead(s.strings.meds.rx_active, ar: s.rtl),
-                  for (final rx in clinic) card(rx, dim: false),
+                  ...clinic.map((rx) => card(rx, dim: false)),
                 ],
                 if (mine.isNotEmpty) ...[
                   RowHead(s.strings.meds.rx_my_prescriptions, ar: s.rtl),
-                  for (final rx in mine) card(rx, dim: false),
+                  ...mine.map((rx) => card(rx, dim: false)),
                 ],
                 if (expired.isNotEmpty) ...[
                   RowHead(s.strings.meds.rx_expired, ar: s.rtl),
-                  for (final rx in expired) card(rx, dim: true),
+                  ...expired.map((rx) => card(rx, dim: true)),
                 ],
                 SizedBox(height: kitBottomRoom),
               ],
@@ -438,7 +436,7 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                       margin: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(
                         children: [
-                          for (final (i, item) in rx.items.indexed) _ItemRow(item: item, first: i == 0),
+                          ...rx.items.indexed.map((e) => _ItemRow(item: e.$2, first: e.$1 == 0)),
                         ],
                       ),
                     ),

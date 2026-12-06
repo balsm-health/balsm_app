@@ -38,10 +38,8 @@ class Argon2idOfflinePasswordHasher implements OfflinePasswordHasher {
     final key = await _algo.deriveKeyFromPassword(password: password, nonce: salt);
     final actual = await key.extractBytes();
     if (actual.length != expected.length) return false;
-    var diff = 0;
-    for (var i = 0; i < actual.length; i++) {
-      diff |= actual[i] ^ expected[i];
-    }
+    // Constant time: every byte is compared, no early exit.
+    final diff = Iterable.generate(actual.length, (i) => actual[i] ^ expected[i]).fold(0, (d, x) => d | x);
     return diff == 0;
   }
 }

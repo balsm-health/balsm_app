@@ -125,27 +125,28 @@ class _AccountSwitcherSheetState extends ConsumerState<_AccountSwitcherSheet> {
                 Navigator.pop(context);
               },
             ),
-          for (final (i, member) in extras.indexed)
-            if (member.isPending)
-              _PendingRow(s, member: member, showDivider: i < extras.length)
-            else
-              _AccountRow(
-                s,
-                name: member.name,
-                // Design: "{relation} · {age} yrs" — the age half is dropped when
-                // no birth date was given.
-                handle: switch (member.age) {
-                  final years? => '${member.relation} · $years ${s.strings.common.yrs}',
-                  _ => member.relation,
-                },
-                color: member.color,
-                active: s.activeFamilyId == member.id,
-                showDivider: i < extras.length,
-                onTap: () {
-                  s.selectFamilyMember(member.id);
-                  Navigator.pop(context);
-                },
-              ),
+          ...extras.indexed.map((e) {
+            final (i, member) = e;
+            return member.isPending
+                ? _PendingRow(s, member: member, showDivider: i < extras.length)
+                : _AccountRow(
+                    s,
+                    name: member.name,
+                    // Design: "{relation} · {age} yrs" — the age half is dropped when
+                    // no birth date was given.
+                    handle: switch (member.age) {
+                      final years? => '${member.relation} · $years ${s.strings.common.yrs}',
+                      _ => member.relation,
+                    },
+                    color: member.color,
+                    active: s.activeFamilyId == member.id,
+                    showDivider: i < extras.length,
+                    onTap: () {
+                      s.selectFamilyMember(member.id);
+                      Navigator.pop(context);
+                    },
+                  );
+          }),
           if (s.linkRequests.isNotEmpty) _LinkRequests(s),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 0),
@@ -342,8 +343,8 @@ class _LinkRequests extends StatelessWidget {
             style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, letterSpacing: s.rtl ? 0 : 1.6),
           ),
           const SizedBox(height: 10),
-          for (final r in List.of(s.linkRequests))
-            Container(
+          ...List.of(s.linkRequests).map(
+            (r) => Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -404,6 +405,7 @@ class _LinkRequests extends StatelessWidget {
                 ],
               ),
             ),
+          ),
         ],
       ),
     );

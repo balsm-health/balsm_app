@@ -70,7 +70,7 @@ class _MarkSpinnerState extends State<MarkSpinner> with SingleTickerProviderStat
             size: Size.square(widget.size),
             painter: _MarkRingPainter(
               t * 2 * math.pi,
-              [for (var i = 0; i < 5; i++) _pulse(t + i * 0.2)],
+              List.generate(5, (i) => _pulse(t + i * 0.2)),
             ),
           );
         },

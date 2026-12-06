@@ -96,9 +96,7 @@ Future<void> _forgetPreviousInstall(SecureStorageWrapper storage, OfflineAccount
   for (final id in ids) {
     await storage.deleteToken('balsm.file_key.$id');
   }
-  for (final k in kDeviceAccountFlowKeys) {
-    await storage.deleteToken(k);
-  }
+  await Future.forEach(kDeviceAccountFlowKeys, storage.deleteToken);
   // A device-only account's tokens can only be a go-online that never
   // finished; an online account's are left for its next sign-in to replace.
   if (deviceOnly) {

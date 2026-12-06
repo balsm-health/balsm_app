@@ -135,23 +135,24 @@ class SignInMethodsUseCase {
     }
   }
 
-  static List<SignInMethod> _toMethods(List<AccountIdentity> identities) => [
-        for (final i in identities)
-          if (_provider(i.provider) case final provider?)
-            SignInMethod(
+  static List<SignInMethod> _toMethods(List<AccountIdentity> identities) => identities
+      .map(
+        (i) => switch (_provider(i.provider)) {
+          final provider? => SignInMethod(
               provider: provider,
               email: i.email,
               canDisconnect: i.canDisconnect,
               hasPassword: i.hasPassword,
             ),
-      ];
+          null => null,
+        },
+      )
+      .nonNulls
+      .toList();
 
-  static SignInMethodProvider? _provider(String wire) {
-    for (final p in SignInMethodProvider.values) {
-      if (p.wire == wire) return p;
-    }
-    return null; // A provider this build does not know — skip it.
-  }
+  // Null for a provider this build does not know — skip it.
+  static SignInMethodProvider? _provider(String wire) =>
+      SignInMethodProvider.values.where((p) => p.wire == wire).firstOrNull;
 
   static AppFailure _failure(AuthException e) => authFailureOf(e);
 }

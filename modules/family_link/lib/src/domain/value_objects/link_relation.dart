@@ -18,9 +18,6 @@ enum LinkRelation {
   /// Parses a wire code; anything unknown reads as [other].
   static LinkRelation fromWire(String? code) {
     final c = code?.trim().toLowerCase();
-    for (final r in values) {
-      if (r.name == c) return r;
-    }
-    return other;
+    return values.where((r) => r.name == c).firstOrNull ?? other;
   }
 }

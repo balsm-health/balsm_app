@@ -30,9 +30,6 @@ enum BloodType {
   /// "unknown" rather than crashing a profile load).
   static BloodType? tryParse(String? code) {
     if (code == null) return null;
-    for (final t in values) {
-      if (t.code == code) return t;
-    }
-    return null;
+    return values.where((t) => t.code == code).firstOrNull;
   }
 }

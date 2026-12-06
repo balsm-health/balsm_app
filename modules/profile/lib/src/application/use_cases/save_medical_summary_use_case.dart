@@ -80,7 +80,7 @@ class SaveMedicalSummaryUseCase {
       final r = await _removeAllergy.execute(userId: userId, profileId: profileId, allergyId: a.id);
       if (r.isFailure) return AppResult.failure(r.error);
     }
-    final haveAllergies = {for (final a in current?.allergies ?? const <Allergy>[]) _key(a.name)};
+    final haveAllergies = (current?.allergies ?? const <Allergy>[]).map((a) => _key(a.name)).toSet();
     for (final e in wantAllergies.entries) {
       if (haveAllergies.contains(e.key)) continue;
       final r = await _addAllergy.execute(userId: userId, profileId: profileId, name: e.value, severity: 'mild');
@@ -93,7 +93,7 @@ class SaveMedicalSummaryUseCase {
       final r = await _removeCondition.execute(userId: userId, profileId: profileId, conditionId: c.id);
       if (r.isFailure) return AppResult.failure(r.error);
     }
-    final haveConditions = {for (final c in current?.conditions ?? const <ChronicCondition>[]) _key(c.name)};
+    final haveConditions = (current?.conditions ?? const <ChronicCondition>[]).map((c) => _key(c.name)).toSet();
     for (final e in wantConditions.entries) {
       if (haveConditions.contains(e.key)) continue;
       final r = await _addCondition.execute(userId: userId, profileId: profileId, name: e.value);
@@ -105,14 +105,10 @@ class SaveMedicalSummaryUseCase {
   static String _key(String name) => name.trim().toLowerCase();
 
   /// The listed names by comparison key, first spelling kept, blanks dropped.
-  static Map<String, String> _distinct(List<String> names) {
-    final out = <String, String>{};
-    for (final n in names) {
-      final t = n.trim();
-      if (t.isNotEmpty) out.putIfAbsent(_key(t), () => t);
-    }
-    return out;
-  }
+  static Map<String, String> _distinct(List<String> names) => names
+      .map((n) => n.trim())
+      .where((t) => t.isNotEmpty)
+      .fold(<String, String>{}, (out, t) => out..putIfAbsent(_key(t), () => t));
 }
 
 final saveMedicalSummaryUseCaseProvider = Provider<SaveMedicalSummaryUseCase>((ref) {

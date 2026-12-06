@@ -88,7 +88,7 @@ class DriftGrowthLogDataSource extends ProfileDataSource<GrowthEntryId, GrowthEn
 
   @override
   Future<List<GrowthEntry>> findMany(Iterable<GrowthEntryId> keys, {HealthProfileId? scope}) async {
-    final wanted = {for (final k in keys) k.value};
+    final wanted = keys.map((k) => k.value).toSet();
     return (await findAll(scope: scope)).where((r) => wanted.contains(r.id.value)).toList();
   }
 

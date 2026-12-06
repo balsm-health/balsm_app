@@ -23,15 +23,9 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('PRAGMA foreign_keys = ON');
           // Raw-SQL on-device PHI schema (DAOs use customSelect/Insert; no
           // generated drift tables yet). Idempotent — safe on every open.
-          for (final stmt in _phiSchema) {
-            await customStatement(stmt);
-          }
-          for (final stmt in _cacheSchema) {
-            await customStatement(stmt);
-          }
-          for (final stmt in _mapPacksSchema) {
-            await customStatement(stmt);
-          }
+          await Future.forEach(_phiSchema, customStatement);
+          await Future.forEach(_cacheSchema, customStatement);
+          await Future.forEach(_mapPacksSchema, customStatement);
 
           // Idempotent column patches for PHI tables that gained columns after
           // their initial CREATE. `CREATE TABLE IF NOT EXISTS` above does not

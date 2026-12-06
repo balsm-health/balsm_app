@@ -422,7 +422,7 @@ class _Shortcuts extends ConsumerWidget {
     if (row) {
       return Column(
         children: [
-          for (final (i, t) in tiles.indexed) ...[if (i > 0) const SizedBox(height: 8), t],
+          ...tiles.indexed.expand((e) => [if (e.$1 > 0) const SizedBox(height: 8), e.$2]),
         ],
       );
     }
@@ -430,7 +430,7 @@ class _Shortcuts extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, t) in tiles.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: t)],
+          ...tiles.indexed.expand((e) => [if (e.$1 > 0) const SizedBox(width: 8), Expanded(child: e.$2)]),
         ],
       ),
     );

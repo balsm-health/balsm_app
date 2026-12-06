@@ -56,14 +56,16 @@ class PhoneNumber extends ValueObject {
     if (normalized.isEmpty) return null;
     // Longest dial code first so `+1` doesn't shadow a longer match.
     final known = CountryCode.known.toList()..sort((a, b) => b.dialCode.length.compareTo(a.dialCode.length));
-    for (final country in known) {
+    PhoneNumber? asCountry(CountryCode country) {
       final dial = country.dialCode.replaceAll('+', '');
       if (dial.isNotEmpty && normalized.startsWith(dial)) {
         final national = _stripLeadingZeros(normalized.substring(dial.length));
         if (national.isNotEmpty) return PhoneNumber._(country, national);
       }
+      return null;
     }
-    return null;
+
+    return known.map(asCountry).nonNulls.firstOrNull;
   }
 
   final CountryCode country;

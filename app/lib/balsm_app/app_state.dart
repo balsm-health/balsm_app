@@ -390,10 +390,7 @@ class PatientAppState extends ChangeNotifier {
   FamilyMemberPreview? get activeFamilyMember {
     final id = activeFamilyId;
     if (id == null) return null;
-    for (final m in extraFamily) {
-      if (m.id == id) return m;
-    }
-    return null;
+    return extraFamily.where((m) => m.id == id).firstOrNull;
   }
 }
 

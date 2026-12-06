@@ -164,10 +164,12 @@ class _FeedbackForm extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var n = 1; n <= 5; n++) ...[
-                  _RateMark(lit: n <= rating, label: '$n/5', onTap: () => notifier.rate(n)),
-                  if (n < 5) const SizedBox(width: 8),
-                ],
+                ...List.generate(5, (i) => i + 1).expand(
+                  (n) => [
+                    _RateMark(lit: n <= rating, label: '$n/5', onTap: () => notifier.rate(n)),
+                    if (n < 5) const SizedBox(width: 8),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 8),
