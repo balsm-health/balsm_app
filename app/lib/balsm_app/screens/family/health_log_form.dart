@@ -10,11 +10,23 @@ import 'family_kit.dart';
 
 /// A labelled form field; [trailing] sits at the label's end ("Optional").
 class LogField extends StatelessWidget {
-  const LogField({required this.label, required this.child, super.key, this.trailing, this.hint});
+  const LogField({
+    required this.label,
+    required this.child,
+    super.key,
+    this.trailing,
+    this.hint,
+    this.labelsChild = false,
+  });
   final String label;
   final Widget child;
   final String? trailing;
   final String? hint;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -24,12 +36,15 @@ class LogField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(label, style: labelStyle)),
-              if (trailing case final trailing?)
-                Text(trailing, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-            ],
+          ExcludeSemantics(
+            excluding: labelsChild,
+            child: Row(
+              children: [
+                Expanded(child: Text(label, style: labelStyle)),
+                if (trailing case final trailing?)
+                  Text(trailing, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           child,

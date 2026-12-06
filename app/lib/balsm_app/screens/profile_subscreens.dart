@@ -611,35 +611,40 @@ class _NumField extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label.toUpperCase(),
-              semanticsLabel: label,
-              style: Typo.meta(ar: s.rtl).copyWith(
-                fontSize: FontSizes.eyebrow,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: AppColors.textTertiary,
+            // Spoken as the field's own name (below), not as a second node.
+            ExcludeSemantics(
+              child: Text(
+                label.toUpperCase(),
+                style: Typo.meta(ar: s.rtl).copyWith(
+                  fontSize: FontSizes.eyebrow,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: AppColors.textTertiary,
+                ),
               ),
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: controller,
-              textDirection: TextDirection.ltr,
-              keyboardType: TextInputType.number,
-              onChanged: (_) => onChanged(),
-              style: Typo.num(size: FontSizes.subhead),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: AppColors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: BorderSide(color: s.accent.main, width: 1.5),
+            Semantics(
+              label: label,
+              child: TextField(
+                controller: controller,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => onChanged(),
+                style: Typo.num(size: FontSizes.subhead),
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                  ),
                 ),
               ),
             ),
@@ -723,26 +728,28 @@ class _ChipEditor extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: ctrl,
-                    textDirection: s.dir,
-                    onSubmitted: (_) => _add(),
-                    style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: hint,
-                      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
-                      isDense: true,
-                      filled: true,
-                      fillColor: AppColors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide(color: s.accent.main, width: 1.5),
-                      ),
+                  child: Semantics(
+                    label: hint,
+                    child: TextField(
+                      controller: ctrl,
+                      textDirection: s.dir,
+                      onSubmitted: (_) => _add(),
+                      style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+                      decoration: InputDecoration(
+                        hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
+                        isDense: true,
+                        filled: true,
+                        fillColor: AppColors.white,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                        ),
+                      ).withUnspokenHint(hint),
                     ),
                   ),
                 ),
@@ -861,27 +868,29 @@ class _ConditionEditorState extends State<_ConditionEditor> {
     );
   }
 
-  Widget _field(TextEditingController c, String hint, TextDirection dir, {bool number = false}) => TextField(
-        controller: c,
-        textDirection: dir,
-        onSubmitted: (_) => _add(),
-        keyboardType: number ? TextInputType.number : TextInputType.text,
-        style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
-          isDense: true,
-          filled: true,
-          fillColor: AppColors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: BorderSide(color: s.accent.main, width: 1.5),
-          ),
+  Widget _field(TextEditingController c, String hint, TextDirection dir, {bool number = false}) => Semantics(
+        label: hint,
+        child: TextField(
+          controller: c,
+          textDirection: dir,
+          onSubmitted: (_) => _add(),
+          keyboardType: number ? TextInputType.number : TextInputType.text,
+          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+          decoration: InputDecoration(
+            hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
+            isDense: true,
+            filled: true,
+            fillColor: AppColors.white,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(color: s.accent.main, width: 1.5),
+            ),
+          ).withUnspokenHint(hint),
         ),
       );
 }

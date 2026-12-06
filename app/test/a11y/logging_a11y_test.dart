@@ -22,6 +22,8 @@ import 'package:medications/medications.dart';
 import 'package:records/records.dart';
 import 'package:self_report/self_report.dart';
 
+import '../support/named_field.dart';
+
 /// Screen-reader support on the health-logging screens: quick log, the
 /// one-metric forms, the full check-in, Trends, a day's records, the records
 /// vault and the Home check-in and vitals cards.
@@ -154,6 +156,50 @@ void main() {
           body: Center(child: TextButton(onPressed: () => showQuickLog(context), child: const Text('open'))),
         ),
       );
+
+  testWidgets('quick log: the search field is named, empty and typed', (tester) async {
+    final (s, handle) = await pump(tester, opener());
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    expectNamedField(tester, field, s.strings.checkin.ql_search);
+    await tester.enterText(field, 'wei');
+    await tester.pump();
+    expectNamedField(tester, field, s.strings.checkin.ql_search);
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  testWidgets('adding a record: title and tags carry their labels, empty and typed', (tester) async {
+    final (s, handle) = await pump(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showAddRecord(context, initialType: RecordType.lab),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final r = s.strings.records;
+    for (final label in [r.rec_title, r.rec_tags]) {
+      final field = find.descendant(
+        of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label),
+        matching: find.byType(TextField),
+      );
+      expectNamedField(tester, field, label);
+      await tester.enterText(field, 'Sample');
+      await tester.pump();
+      expectNamedField(tester, field, label);
+    }
+    await expectAccessible(tester);
+    handle.dispose();
+  });
 
   testWidgets('quick log: the list', (tester) async {
     final (s, handle) = await pump(tester, opener());

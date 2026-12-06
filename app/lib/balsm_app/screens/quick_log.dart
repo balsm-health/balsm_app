@@ -768,28 +768,30 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
   Widget _searchField() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: TextField(
-        controller: searchCtrl,
-        style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-        decoration: InputDecoration(
-          hintText: s.strings.checkin.ql_search,
-          hintStyle: Typo.body(ar: ar).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
-          filled: true,
-          fillColor: AppColors.white,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          prefixIcon: const Icon(LucideIcons.search, size: 16, color: AppColors.textHint),
-          prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
-          suffixIcon: searchCtrl.text.isEmpty
-              ? null
-              : IconButton(
-                  icon: const Icon(LucideIcons.x, size: 15, color: AppColors.textHint),
-                  tooltip: s.strings.care.map_clear,
-                  onPressed: searchCtrl.clear,
-                ),
-          border: _searchBorder(AppColors.border),
-          enabledBorder: _searchBorder(AppColors.border),
-          focusedBorder: _searchBorder(s.accent.main),
+      child: Semantics(
+        label: s.strings.checkin.ql_search,
+        child: TextField(
+          controller: searchCtrl,
+          style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+          decoration: InputDecoration(
+            hintStyle: Typo.body(ar: ar).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+            filled: true,
+            fillColor: AppColors.white,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            prefixIcon: const Icon(LucideIcons.search, size: 16, color: AppColors.textHint),
+            prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+            suffixIcon: searchCtrl.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(LucideIcons.x, size: 15, color: AppColors.textHint),
+                    tooltip: s.strings.care.map_clear,
+                    onPressed: searchCtrl.clear,
+                  ),
+            border: _searchBorder(AppColors.border),
+            enabledBorder: _searchBorder(AppColors.border),
+            focusedBorder: _searchBorder(s.accent.main),
+          ).withUnspokenHint(s.strings.checkin.ql_search),
         ),
       ),
     );

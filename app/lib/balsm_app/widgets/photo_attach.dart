@@ -262,45 +262,48 @@ class _LinkPromptSheetState extends State<_LinkPromptSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
-                    controller: _url,
-                    autofocus: true,
-                    keyboardType: TextInputType.url,
-                    textDirection: TextDirection.ltr,
-                    onChanged: (_) => setState(() => _touched = true),
-                    style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: r.att_url_hint,
-                      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
-                      isDense: true,
-                      filled: true,
-                      fillColor: AppColors.white,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 15),
-                      prefixIcon: const Icon(LucideIcons.link, size: 16, color: AppColors.textTertiary),
-                      prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: BalsmWindow.touchTarget),
-                      suffixIcon: IntrinsicWidth(
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 6),
-                          child: PButton(
-                            s.strings.care.care_paste,
-                            icon: LucideIcons.clipboardPaste,
-                            variant: BtnVariant.ghost,
-                            size: BtnSize.sm,
-                            accent: s.accent,
-                            ar: s.rtl,
-                            onTap: _paste,
+                  Semantics(
+                    label: r.att_src_url,
+                    child: TextField(
+                      controller: _url,
+                      autofocus: true,
+                      keyboardType: TextInputType.url,
+                      textDirection: TextDirection.ltr,
+                      onChanged: (_) => setState(() => _touched = true),
+                      style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: r.att_url_hint,
+                        hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
+                        isDense: true,
+                        filled: true,
+                        fillColor: AppColors.white,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                        prefixIcon: const Icon(LucideIcons.link, size: 16, color: AppColors.textTertiary),
+                        prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: BalsmWindow.touchTarget),
+                        suffixIcon: IntrinsicWidth(
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 6),
+                            child: PButton(
+                              s.strings.care.care_paste,
+                              icon: LucideIcons.clipboardPaste,
+                              variant: BtnVariant.ghost,
+                              size: BtnSize.sm,
+                              accent: s.accent,
+                              ar: s.rtl,
+                              onTap: _paste,
+                            ),
                           ),
                         ),
-                      ),
-                      suffixIconConstraints:
-                          const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide(color: bad ? AppColors.danger : AppColors.border, width: 1.5),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide(color: bad ? AppColors.danger : s.accent.main, width: 1.5),
+                        suffixIconConstraints:
+                            const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: BorderSide(color: bad ? AppColors.danger : AppColors.border, width: 1.5),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: BorderSide(color: bad ? AppColors.danger : s.accent.main, width: 1.5),
+                        ),
                       ),
                     ),
                   ),
@@ -637,36 +640,42 @@ class UploadDropzone extends StatelessWidget {
                   const Expanded(child: Divider(color: AppColors.ink100)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      orPasteLabel,
-                      style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textHint),
+                    // Spoken as the link field's own name (below), not twice.
+                    child: ExcludeSemantics(
+                      child: Text(
+                        orPasteLabel,
+                        style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textHint),
+                      ),
                     ),
                   ),
                   const Expanded(child: Divider(color: AppColors.ink100)),
                 ],
               ),
               const SizedBox(height: 8),
-              TextField(
-                textDirection: TextDirection.ltr,
-                onChanged: onUrl,
-                style: Typo.body().copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-                decoration: InputDecoration(
-                  hintText: urlHint,
-                  hintStyle: Typo.body().copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
-                  filled: true,
-                  fillColor: AppColors.white,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: BorderSide(color: s.accent.main, width: 1.5),
+              Semantics(
+                label: orPasteLabel,
+                child: TextField(
+                  textDirection: TextDirection.ltr,
+                  onChanged: onUrl,
+                  style: Typo.body().copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+                  decoration: InputDecoration(
+                    hintText: urlHint,
+                    hintStyle: Typo.body().copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+                    filled: true,
+                    fillColor: AppColors.white,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                    ),
                   ),
                 ),
               ),

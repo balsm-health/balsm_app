@@ -155,11 +155,15 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
     final relation = _Labeled(label: f.f_relation, child: _RelationChips(formKey: _key));
     final name = _Labeled(
       label: f.f_name,
-      child: TextField(
-        controller: _name,
-        onChanged: (v) => ref.read(memberFormProvider(_key).notifier).setName(v),
-        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-        decoration: _memberInputDecoration(s, f.f_name_ph(s.gender)),
+      labelsChild: true,
+      child: Semantics(
+        label: f.f_name,
+        child: TextField(
+          controller: _name,
+          onChanged: (v) => ref.read(memberFormProvider(_key).notifier).setName(v),
+          style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+          decoration: _memberInputDecoration(s, f.f_name_ph(s.gender)),
+        ),
       ),
     );
     return FamilyScaffold(
@@ -264,9 +268,13 @@ class _MedicalRow extends StatelessWidget {
 
 /// A form field with its label above.
 class _Labeled extends StatelessWidget {
-  const _Labeled({required this.label, required this.child});
+  const _Labeled({required this.label, required this.child, this.labelsChild = false});
   final String label;
   final Widget child;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
 
   @override
   Widget build(BuildContext context) {
@@ -276,9 +284,12 @@ class _Labeled extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          ExcludeSemantics(
+            excluding: labelsChild,
+            child: Text(
+              label,
+              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            ),
           ),
           const SizedBox(height: 8),
           child,
@@ -350,13 +361,16 @@ class _GroupPicker extends ConsumerWidget {
         ),
         if (newGroup) ...[
           const SizedBox(height: 10),
-          TextField(
-            controller: newGroupName,
-            autofocus: true,
-            maxLength: MemberGroup.maxNameLength,
-            onChanged: (v) => notifier().setNewGroupName(v),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-            decoration: _memberInputDecoration(s, f.new_group_ph).copyWith(counterText: ''),
+          Semantics(
+            label: f.new_group,
+            child: TextField(
+              controller: newGroupName,
+              autofocus: true,
+              maxLength: MemberGroup.maxNameLength,
+              onChanged: (v) => notifier().setNewGroupName(v),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+              decoration: _memberInputDecoration(s, f.new_group_ph).copyWith(counterText: ''),
+            ),
           ),
         ],
       ],

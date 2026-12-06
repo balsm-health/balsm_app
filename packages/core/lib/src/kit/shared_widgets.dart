@@ -5,6 +5,7 @@ import '../domain/western_digits.dart';
 import '../localization/core_messages.dart';
 import 'a11y/screen_reader.dart';
 import 'tokens.dart';
+import 'widgets/balsm_field.dart';
 
 class BalsmButton extends StatelessWidget {
   const BalsmButton({
@@ -234,11 +235,13 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
         children: [
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 8),
-            child: TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: widget.searchHint,
-                prefixIcon: const Icon(Icons.search, size: 20),
+            child: Semantics(
+              label: widget.searchHint,
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search, size: 20),
+                ).withUnspokenHint(widget.searchHint),
               ),
             ),
           ),

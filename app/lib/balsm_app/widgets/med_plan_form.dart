@@ -60,12 +60,23 @@ class _MedPlanCardState extends State<MedPlanCard> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Input(controller: _name, hint: m.rx_med_name_ph, onChanged: (v) => onChanged(d.copyWith(name: v))),
+              _Input(
+                controller: _name,
+                label: m.rx_med_name_ph,
+                hint: m.rx_med_name_ph,
+                onChanged: (v) => onChanged(d.copyWith(name: v)),
+              ),
               const SizedBox(height: 12),
-              _Input(controller: _dose, hint: m.rx_med_dose_ph, onChanged: (v) => onChanged(d.copyWith(dose: v))),
+              _Input(
+                controller: _dose,
+                label: m.rx_med_dose_ph,
+                hint: m.rx_med_dose_ph,
+                onChanged: (v) => onChanged(d.copyWith(dose: v)),
+              ),
               const SizedBox(height: 12),
               _Input(
                 controller: _notes,
+                label: m.rx_med_desc_ph,
                 hint: m.rx_med_desc_ph,
                 onChanged: (v) => onChanged(d.copyWith(notes: v)),
                 lines: 2,
@@ -92,6 +103,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                       width: 64,
                       child: _Input(
                         controller: _freqN,
+                        label: d.freqType == 'per_day' ? m.freq_per_day : m.freq_every,
                         number: true,
                         onChanged: (v) => onChanged(d.copyWith(freqN: v).synced()),
                       ),
@@ -113,6 +125,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                 const SizedBox(height: 8),
                 _Input(
                   controller: _freqOther,
+                  label: m.freq_other_ph(s.gender),
                   hint: m.freq_other_ph(s.gender),
                   onChanged: (v) => onChanged(d.copyWith(freqOther: v)),
                 ),
@@ -137,6 +150,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                       width: 64,
                       child: _Input(
                         controller: _durN,
+                        label: m.rx_duration,
                         hint: '1',
                         number: true,
                         onChanged: (v) => onChanged(d.copyWith(durN: v)),
@@ -157,6 +171,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                 const SizedBox(height: 8),
                 _Input(
                   controller: _durOther,
+                  label: m.dur_other_ph(s.gender),
                   hint: m.dur_other_ph(s.gender),
                   onChanged: (v) => onChanged(d.copyWith(durOther: v)),
                 ),
@@ -353,8 +368,19 @@ OutlineInputBorder _border(Color color) => OutlineInputBorder(
     );
 
 class _Input extends StatelessWidget {
-  const _Input({required this.controller, required this.onChanged, this.hint, this.lines = 1, this.number = false});
+  const _Input({
+    required this.controller,
+    required this.label,
+    required this.onChanged,
+    this.hint,
+    this.lines = 1,
+    this.number = false,
+  });
   final TextEditingController controller;
+
+  /// The field's spoken name. Most of these fields have no label above, so
+  /// it is their hint, kept after typing (and then not read twice).
+  final String label;
   final ValueChanged<String> onChanged;
   final String? hint;
   final int lines;
@@ -363,23 +389,27 @@ class _Input extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return TextField(
-      controller: controller,
-      minLines: lines,
-      maxLines: lines,
-      keyboardType: number ? TextInputType.number : TextInputType.text,
-      textAlign: number ? TextAlign.center : TextAlign.start,
-      onChanged: onChanged,
-      style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
-        filled: true,
-        fillColor: AppColors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        border: _border(AppColors.border),
-        enabledBorder: _border(AppColors.border),
-        focusedBorder: _border(s.accent.main),
+    final decoration = InputDecoration(
+      hintText: label == hint ? null : hint,
+      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+      filled: true,
+      fillColor: AppColors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: _border(AppColors.border),
+      enabledBorder: _border(AppColors.border),
+      focusedBorder: _border(s.accent.main),
+    );
+    return Semantics(
+      label: label,
+      child: TextField(
+        controller: controller,
+        minLines: lines,
+        maxLines: lines,
+        keyboardType: number ? TextInputType.number : TextInputType.text,
+        textAlign: number ? TextAlign.center : TextAlign.start,
+        onChanged: onChanged,
+        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+        decoration: label == hint ? decoration.withUnspokenHint(label) : decoration,
       ),
     );
   }

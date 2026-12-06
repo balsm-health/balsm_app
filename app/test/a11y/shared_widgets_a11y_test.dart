@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/named_field.dart';
+
 /// What a screen reader hears from the shared widgets every screen is built
 /// from: role, label and state. A widget fixed here is fixed on every screen
 /// that uses it, so these pin the contract rather than one screen's layout.
@@ -681,26 +683,6 @@ void main() {
   // ── form fields: the visible label is the text field's own name ─────────
   // "Forms have visible labels (never placeholder-only)": TalkBack says
   // "Email address, edit box", and still names the field once typed in.
-
-  /// The one text-field node under [field], its label, and whether a separate
-  /// node also reads [label].
-  void expectNamedField(WidgetTester tester, Finder field, String label) {
-    final node = tester.getSemantics(field);
-    expect(node.flagsCollection.isTextField, isTrue);
-    expect(node.label, contains(label));
-    List<SemanticsNode> under(SemanticsNode n) {
-      final kids = <SemanticsNode>[];
-      n.visitChildren((c) {
-        kids.add(c);
-        return true;
-      });
-      return [n, ...kids.expand(under)];
-    }
-
-    final root = tester.getSemantics(find.byType(Scaffold));
-    final named = under(root).where((n) => n.label.contains(label));
-    expect(named.length, 1, reason: 'the drawn label must not be a second node');
-  }
 
   testWidgets('AuthInput: the text field carries its label, empty and typed', (tester) async {
     final ctrl = TextEditingController();

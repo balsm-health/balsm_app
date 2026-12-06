@@ -321,28 +321,30 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
             ),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 10),
-              child: TextField(
-                controller: _search,
-                onChanged: (_) => setState(() {}),
-                textDirection: s.dir,
-                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-                decoration: InputDecoration(
-                  hintText: c.ph_country_search,
-                  hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textHint),
-                  isDense: true,
-                  filled: true,
-                  fillColor: AppColors.white,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 13),
-                  prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textTertiary),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: BorderSide(color: s.accent.main, width: 1.5),
-                  ),
+              child: Semantics(
+                label: c.ph_country_search,
+                child: TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  textDirection: s.dir,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+                  decoration: InputDecoration(
+                    hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textHint),
+                    isDense: true,
+                    filled: true,
+                    fillColor: AppColors.white,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                    prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textTertiary),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                    ),
+                  ).withUnspokenHint(c.ph_country_search),
                 ),
               ),
             ),

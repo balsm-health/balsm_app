@@ -41,6 +41,7 @@ import 'package:profile/profile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/flag_overrides.dart';
+import '../support/named_field.dart';
 
 /// A QR sheet already holding [initial]; nothing is minted or restored.
 class _FixedQr extends QrShareController {
@@ -697,6 +698,19 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      handle.dispose();
+    });
+
+    testWidgets('adding a member: the name field carries its label, empty and typed', (tester) async {
+      final handle = tester.ensureSemantics();
+      final s = await pump(tester, const AddMemberScreen(), state: familyState(), overrides: family());
+      final label = s.strings.family.f_name;
+      final field = find.byType(TextField).first;
+      expectNamedField(tester, field, label);
+      await tester.enterText(field, 'Test Child');
+      await tester.pump();
+      expectNamedField(tester, field, label);
+      await expectAccessible(tester);
       handle.dispose();
     });
 

@@ -652,48 +652,53 @@ class _HandleField extends ConsumerWidget {
     return _Labeled(
       label: s.strings.auth.un_label,
       s: s,
+      labelsChild: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
-            controller: controller,
-            textDirection: TextDirection.ltr,
-            onChanged: onChanged,
-            style: Typo.num(size: FontSizes.subhead),
-            decoration: InputDecoration(
-              isDense: true,
-              // `UsernameField` paints the "@" as an always-on glyph inside
-              // the input. `prefixText` only appears once the field is focused
-              // or non-empty, so an empty handle lost the affordance entirely;
-              // prefixIcon renders unconditionally.
-              prefixIcon: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 14, end: 2),
-                child: Text(
-                  '@',
-                  style: Typo.num(size: FontSizes.subhead, weight: FontWeight.w700, color: AppColors.textTertiary),
+          Semantics(
+            label: s.strings.auth.un_label,
+            child: TextField(
+              controller: controller,
+              textDirection: TextDirection.ltr,
+              onChanged: onChanged,
+              style: Typo.num(size: FontSizes.subhead),
+              decoration: InputDecoration(
+                isDense: true,
+                // `UsernameField` paints the "@" as an always-on glyph inside
+                // the input. `prefixText` only appears once the field is focused
+                // or non-empty, so an empty handle lost the affordance entirely;
+                // prefixIcon renders unconditionally.
+                prefixIcon: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 14, end: 2),
+                  child: Text(
+                    '@',
+                    style: Typo.num(size: FontSizes.subhead, weight: FontWeight.w700, color: AppColors.textTertiary),
+                  ),
                 ),
-              ),
-              prefixIconConstraints: const BoxConstraints(),
-              // Status icon: spinner while checking, then check / x / alert.
-              suffixIcon: status == UsernameStatus.checking
-                  ? const Center(widthFactor: 1, child: Spinner(size: 16, stroke: 2, color: AppColors.textTertiary))
-                  : (icon == null ? null : Icon(icon, size: 18, color: statusColor)),
-              suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              filled: true,
-              fillColor: AppColors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              // InputDecorator animates the border colour over ~200ms as the
-              // handle validates (border tints mint / red / amber).
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(
-                  color: status == UsernameStatus.idle ? AppColors.border : statusColor,
-                  width: 1.5,
+                prefixIconConstraints: const BoxConstraints(),
+                // Status icon: spinner while checking, then check / x / alert.
+                suffixIcon: status == UsernameStatus.checking
+                    ? const Center(widthFactor: 1, child: Spinner(size: 16, stroke: 2, color: AppColors.textTertiary))
+                    : (icon == null ? null : Icon(icon, size: 18, color: statusColor)),
+                suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                filled: true,
+                fillColor: AppColors.white,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                // InputDecorator animates the border colour over ~200ms as the
+                // handle validates (border tints mint / red / amber).
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: BorderSide(
+                    color: status == UsernameStatus.idle ? AppColors.border : statusColor,
+                    width: 1.5,
+                  ),
                 ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(color: status == UsernameStatus.idle ? s.accent.main : statusColor, width: 1.5),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide:
+                      BorderSide(color: status == UsernameStatus.idle ? s.accent.main : statusColor, width: 1.5),
+                ),
               ),
             ),
           ),
@@ -821,24 +826,28 @@ class _TextFieldRow extends StatelessWidget {
   Widget build(BuildContext context) => _Labeled(
         label: label,
         s: s,
-        child: TextField(
-          controller: controller,
-          textDirection: mono ? TextDirection.ltr : s.dir,
-          style: mono
-              ? Typo.num(size: FontSizes.subhead)
-              : Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: AppColors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: BorderSide(color: s.accent.main, width: 1.5),
+        labelsChild: true,
+        child: Semantics(
+          label: label,
+          child: TextField(
+            controller: controller,
+            textDirection: mono ? TextDirection.ltr : s.dir,
+            style: mono
+                ? Typo.num(size: FontSizes.subhead)
+                : Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(color: s.accent.main, width: 1.5),
+              ),
             ),
           ),
         ),
@@ -1112,22 +1121,24 @@ class _NationalitySheetState extends State<_NationalitySheet> {
               const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  controller: _search,
-                  onChanged: (_) => setState(() {}),
-                  textDirection: s.dir,
-                  style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.bodyLg),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
-                    hintText: s.strings.profile.pd_nationality,
-                    filled: true,
-                    fillColor: AppColors.ink50,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      borderSide: BorderSide.none,
-                    ),
+                child: Semantics(
+                  label: s.strings.profile.pd_nationality,
+                  child: TextField(
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
+                    textDirection: s.dir,
+                    style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.bodyLg),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
+                      filled: true,
+                      fillColor: AppColors.ink50,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                        borderSide: BorderSide.none,
+                      ),
+                    ).withUnspokenHint(s.strings.profile.pd_nationality),
                   ),
                 ),
               ),

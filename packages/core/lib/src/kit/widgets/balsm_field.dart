@@ -183,3 +183,23 @@ class _BalsmFieldState extends State<BalsmField> {
     );
   }
 }
+
+/// For a text field whose name is its own hint (a search box, "Medication
+/// name" with no label above). The caller names the field with
+/// `Semantics(label: <the hint>)`, so the name survives typing, and draws the
+/// hint with this instead of `hintText`, or an empty field would read it twice.
+extension UnspokenHint on InputDecoration {
+  /// [text] drawn as the hint (in [hintStyle]), left out of the spoken name.
+  /// The decoration has no `hintText` of its own.
+  InputDecoration withUnspokenHint(String text) => copyWith(
+        hint: ExcludeSemantics(
+          child: Text(
+            text,
+            style: hintStyle ?? const TextStyle(color: AppColors.textHint),
+            textDirection: hintTextDirection,
+            maxLines: hintMaxLines,
+            overflow: hintMaxLines == null ? null : TextOverflow.ellipsis,
+          ),
+        ),
+      );
+}

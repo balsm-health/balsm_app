@@ -373,49 +373,51 @@ class _SearchField extends StatelessWidget {
     final s = AppScope.of(context);
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
-      builder: (context, value, _) => TextField(
-        controller: controller,
-        onChanged: onChanged,
-        style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
-        decoration: InputDecoration(
-          isDense: true,
-          filled: true,
-          fillColor: AppColors.white,
-          hintText: s.strings.care.map_search_ph,
-          prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
-          suffixIcon: value.text.isEmpty
-              ? null
-              : Semantics(
-                  container: true,
-                  button: true,
-                  label: s.strings.care.map_clear,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onClear,
-                    // The 20dp circle, centred in a 48dp target.
-                    child: SizedBox.square(
-                      dimension: BalsmWindow.touchTarget,
-                      child: Center(
-                        child: Container(
-                          width: 20,
-                          height: 20,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: AppColors.ink200, shape: BoxShape.circle),
-                          child: const Icon(LucideIcons.x, size: 11, color: AppColors.textSecondary),
+      builder: (context, value, _) => Semantics(
+        label: s.strings.care.map_search_ph,
+        child: TextField(
+          controller: controller,
+          onChanged: onChanged,
+          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: AppColors.white,
+            prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
+            suffixIcon: value.text.isEmpty
+                ? null
+                : Semantics(
+                    container: true,
+                    button: true,
+                    label: s.strings.care.map_clear,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onClear,
+                      // The 20dp circle, centred in a 48dp target.
+                      child: SizedBox.square(
+                        dimension: BalsmWindow.touchTarget,
+                        child: Center(
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: AppColors.ink200, shape: BoxShape.circle),
+                            child: const Icon(LucideIcons.x, size: 11, color: AppColors.textSecondary),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: BorderSide(color: s.accent.main, width: 1.5),
-          ),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(color: s.accent.main, width: 1.5),
+            ),
+          ).withUnspokenHint(s.strings.care.map_search_ph),
         ),
       ),
     );

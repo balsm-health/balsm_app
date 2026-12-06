@@ -418,24 +418,32 @@ class _AddVaccinationScreenState extends ConsumerState<AddVaccinationScreen> {
       children: [
         LogField(
           label: v.f_name,
-          child: TextField(
-            controller: _name,
-            maxLength: VaccinationRecord.maxVaccineLength,
-            onChanged: (_) => setState(() {}),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-            decoration: logInputDecoration(s, v.f_name_ph),
+          labelsChild: true,
+          child: Semantics(
+            label: v.f_name,
+            child: TextField(
+              controller: _name,
+              maxLength: VaccinationRecord.maxVaccineLength,
+              onChanged: (_) => setState(() {}),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+              decoration: logInputDecoration(s, v.f_name_ph),
+            ),
           ),
         ),
         LogField(label: v.f_dose, child: _DoseField(draftKey: _key)),
         LogField(label: v.f_date, child: _GivenField(draftKey: _key)),
         LogField(
           label: v.f_clinic,
-          child: TextField(
-            controller: _clinic,
-            maxLength: VaccinationRecord.maxClinicLength,
-            onChanged: (_) => setState(() {}),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-            decoration: logInputDecoration(s, v.f_clinic_ph),
+          labelsChild: true,
+          child: Semantics(
+            label: v.f_clinic,
+            child: TextField(
+              controller: _clinic,
+              maxLength: VaccinationRecord.maxClinicLength,
+              onChanged: (_) => setState(() {}),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+              decoration: logInputDecoration(s, v.f_clinic_ph),
+            ),
           ),
         ),
         LogField(

@@ -322,30 +322,36 @@ class _NoteField extends StatelessWidget {
         const Padding(padding: EdgeInsets.only(top: 18), child: Divider(height: 1, color: AppColors.ink100)),
         Padding(
           padding: const EdgeInsets.only(top: 18, bottom: 8),
-          child: Text(
-            s.strings.checkin.note_lbl,
-            style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+          // Spoken as the field's own name (below), not as a second node.
+          child: ExcludeSemantics(
+            child: Text(
+              s.strings.checkin.note_lbl,
+              style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+            ),
           ),
         ),
-        TextField(
-          controller: controller,
-          minLines: 2,
-          maxLines: 4,
-          textDirection: s.dir,
-          style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: s.strings.checkin.note_ph(s.gender),
-            hintStyle: Typo.body(ar: ar).copyWith(color: AppColors.textHint),
-            filled: true,
-            fillColor: AppColors.white,
-            contentPadding: const EdgeInsets.all(14),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: BorderSide(color: s.accent.main, width: 1.5),
+        Semantics(
+          label: s.strings.checkin.note_lbl,
+          child: TextField(
+            controller: controller,
+            minLines: 2,
+            maxLines: 4,
+            textDirection: s.dir,
+            style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: s.strings.checkin.note_ph(s.gender),
+              hintStyle: Typo.body(ar: ar).copyWith(color: AppColors.textHint),
+              filled: true,
+              fillColor: AppColors.white,
+              contentPadding: const EdgeInsets.all(14),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(color: s.accent.main, width: 1.5),
+              ),
             ),
           ),
         ),

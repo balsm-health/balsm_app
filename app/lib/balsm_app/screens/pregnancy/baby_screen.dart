@@ -151,11 +151,14 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
       title: s.strings.family.f_name,
       sub: p.name_sub,
       children: [
-        TextField(
-          controller: _name,
-          autofocus: true,
-          maxLength: BirthDetails.maxNameLength,
-          decoration: fieldDecoration(s, p.name_ph).copyWith(counterText: ''),
+        Semantics(
+          label: s.strings.family.f_name,
+          child: TextField(
+            controller: _name,
+            autofocus: true,
+            maxLength: BirthDetails.maxNameLength,
+            decoration: fieldDecoration(s, p.name_ph).copyWith(counterText: ''),
+          ),
         ),
         const SizedBox(height: 14),
         PButton(
