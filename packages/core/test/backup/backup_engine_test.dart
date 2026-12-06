@@ -694,6 +694,54 @@ void main() {
       await other!.release();
     });
 
+    test('a paused phone backs up nothing: no export, no upload', () async {
+      local.data[BackupEngine.pausedStorageKey] = '1';
+      expect(await engine().run(passwordRequired: false), isA<BackupPaused>());
+      expect(db.exports, 0);
+      expect(store.objects, isEmpty);
+      expect(lockFile().existsSync(), isFalse);
+    });
+
+    test('a run that was already going when the phone was paused writes no manifest', () async {
+      await engine().run(passwordRequired: false);
+      final id = await backupId();
+      final manifestBefore = store.objects[BackupPaths.manifest(id)];
+      await vault.save('late.pdf', bytesOf('late'), scope: u1);
+
+      final gated = _GatedStore(store);
+      final going = engine(backupStore: gated).run(passwordRequired: false);
+      await gated.reached.future;
+      // Removal starts: the app pauses backup while this run (e.g. the
+      // background task's) is past its first check.
+      local.data[BackupEngine.pausedStorageKey] = '1';
+      gated.gate.complete();
+
+      expect(await going, isA<BackupPaused>());
+      expect(store.objects[BackupPaths.manifest(id)], manifestBefore);
+      expect(lockFile().existsSync(), isFalse);
+    });
+
+    test('waitUntilIdle waits for a run holding the lock in another isolate', () async {
+      final other = BackupRunLock(lockFile());
+      expect(await other.tryAcquire(), isTrue);
+      var idle = false;
+      final waiting = engine().waitUntilIdle().then((_) => idle = true);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(idle, isFalse, reason: 'the other run still holds the lock');
+
+      await other.release();
+      await waiting;
+      expect(idle, isTrue);
+      expect(lockFile().existsSync(), isFalse);
+    });
+
+    test('waitUntilIdle gives up with BackupBusyException when the lock stays held', () async {
+      final other = BackupRunLock(lockFile());
+      expect(await other.tryAcquire(), isTrue);
+      await expectLater(engine(lockWait: Duration.zero).waitUntilIdle(), throwsA(isA<BackupBusyException>()));
+      await other.release();
+    });
+
     test('the lock is released when a run fails', () async {
       store.failNextPutAt('backup/', const BackupUnavailableException('offline'));
       await expectLater(engine().run(passwordRequired: false), throwsA(isA<BackupUnavailableException>()));

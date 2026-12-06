@@ -107,7 +107,7 @@ class BackupService {
 
   /// ISO-8601 time of the last successful backup.
   static const lastSuccessStorageKey = 'balsm.backup.last';
-  static const _kPaused = 'balsm.backup.paused';
+  static const String _kPaused = BackupEngine.pausedStorageKey;
 
   /// JSON `{"accounts": [id, ...], "erased": [id, ...], "done": bool}`: the
   /// accounts whose deletion is pending (see [onAccountDeleted]), the ones
@@ -338,6 +338,10 @@ class BackupService {
           // or launch tries again.
           await _local.writeToken(_kDirty, '1');
           _status.current = before;
+        case BackupPaused():
+          // Paused while the run was going (see pauseAutomatic): the cloud
+          // copy is unchanged; resume backs up again.
+          _status.set(SyncState.paused);
       }
       return false;
     } on BackupStoreQuotaException {
@@ -634,16 +638,23 @@ class BackupService {
   }
 
   /// Stops every backup, manual included, until [resume]. Returns only once
-  /// a run already in flight (and any engine operation queued) has finished,
-  /// so a caller about to delete the phone's data never has a run upload
-  /// the emptied phone afterwards.
+  /// a run already in flight has finished, in this isolate (any engine
+  /// operation queued too) and in any other (the OS background task, which
+  /// has its own service): it waits for the cross-isolate run lock. Every run
+  /// re-reads the flag under that lock before the export and before the
+  /// manifest write, so once this returns no run, wherever it started, can
+  /// write the emptied phone over the backup. Throws (e.g.
+  /// `BackupBusyException`) when the other run does not let go: the caller
+  /// must not delete the phone's data then. Stays paused either way.
   Future<void> pauseAutomatic() async {
     await _local.writeToken(_kPaused, '1');
     _status.set(SyncState.paused);
     final running = _flushing;
     // Never throws: a flush reports its own failures.
     if (running != null) await running;
-    await _serial(() async {});
+    final target = (await _settings()).target;
+    // Every engine shares one lock file, so the current target's will do.
+    await _serial(() => _engineFor(target).waitUntilIdle());
     _status.set(SyncState.paused);
   }
 

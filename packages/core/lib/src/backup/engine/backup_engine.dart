@@ -89,6 +89,12 @@ class BackupBusy extends BackupRunResult {
   const BackupBusy();
 }
 
+/// Backups are paused on this phone ([BackupEngine.pausedStorageKey], e.g.
+/// its data is being removed); no manifest was written.
+class BackupPaused extends BackupRunResult {
+  const BackupPaused();
+}
+
 /// Performs one backup run against a [BackupStore]: files, then the DB
 /// snapshot, then the manifest (last), then garbage collection.
 ///
@@ -149,6 +155,11 @@ class BackupEngine {
   static const wrappedKeyStorageKey = 'balsm.backup.wrapped_key';
   static const pendingTakeoverStorageKey = 'balsm.backup.pending_takeover';
 
+  /// '1' while backups are paused (`BackupService.pauseAutomatic`). Read by
+  /// every run under the lock, in whichever isolate it runs, right before the
+  /// database export and again right before the manifest write.
+  static const pausedStorageKey = 'balsm.backup.paused';
+
   final BackupRunLock _lock;
   final Duration _lockWait;
   final BackupStore _store;
@@ -181,6 +192,10 @@ class BackupEngine {
         // Taken over mid-run (e.g. this app was suspended): nothing more was
         // written; the other holder's run stands.
         return const BackupBusy();
+      } on _Paused {
+        // Paused (e.g. the phone's data is being removed): the backup in the
+        // cloud stays as it was.
+        return const BackupPaused();
       } finally {
         await _lock.release();
         await _closeStore();
@@ -318,6 +333,7 @@ class BackupEngine {
     required Set<String> purgeAccounts,
     required bool takeOver,
   }) async {
+    await _ensureNotPaused();
     final vaulted = await _ensureKey();
     final id = vaulted.backupId;
     final keys = BackupKeys(vaulted.master);
@@ -363,6 +379,7 @@ class BackupEngine {
 
     // 2. DB snapshot.
     final generation = (previous?.generations.firstOrNull?.generation ?? 0) + 1;
+    await _ensureNotPaused();
     final snapshot = await _db.export(await keys.snapshotKey(), excludeOwners: purgeAccounts);
     final int dbBytes;
     try {
@@ -405,6 +422,9 @@ class BackupEngine {
       generations: [current, ...keep],
     );
     final encoded = await ManifestCodec.encode(manifest, manifestKey);
+    // A pause that came in during the upload (the phone's data may already
+    // be going): the uploaded objects are orphans the next run collects.
+    await _ensureNotPaused();
     // Lease check; see the note on _ensureHeld.
     await _ensureHeld();
     await _store.put(BackupPaths.manifest(id), encoded);
@@ -503,6 +523,18 @@ class BackupEngine {
     if (!await _lock.stillHeld()) throw const _LockLost();
   }
 
+  /// Throws [_Paused] when backups are paused ([pausedStorageKey]). Called
+  /// under the lock, so a pauser that then waits for the lock
+  /// ([waitUntilIdle]) knows no run can write a manifest afterwards.
+  Future<void> _ensureNotPaused() async {
+    if (await _local.readToken(pausedStorageKey) == '1') throw const _Paused();
+  }
+
+  /// Returns once no backup operation holds the cross-isolate lock (in this
+  /// isolate or another, e.g. the OS background task). Waits up to
+  /// `lockWait`, then throws [BackupBusyException].
+  Future<void> waitUntilIdle() => _exclusiveLocked(() async {});
+
   /// [_exclusive], also holding the cross-isolate lock: waits up to
   /// `lockWait` for it, then throws [BackupBusyException].
   Future<void> _exclusiveLocked(Future<void> Function() op) => _exclusive(() async {
@@ -534,4 +566,8 @@ class BackupEngine {
 
 class _LockLost implements Exception {
   const _LockLost();
+}
+
+class _Paused implements Exception {
+  const _Paused();
 }

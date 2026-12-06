@@ -23,6 +23,16 @@ class _FakeEngine implements BackupEngine {
   int storedReads = 0;
   bool _running = false;
 
+  /// Held by a run in another isolate (the daily background task).
+  Completer<void>? otherIsolateRun;
+  Exception? idleError;
+
+  @override
+  Future<void> waitUntilIdle() async {
+    await otherIsolateRun?.future;
+    if (idleError case final e?) throw e;
+  }
+
   @override
   Future<BackupRunResult> run({
     required bool passwordRequired,
@@ -430,6 +440,37 @@ void main() {
     drive().gate!.complete();
     await pausing;
     expect(drive().runs, hasLength(1), reason: 'the queued re-run saw the pause');
+    expect(status.state.state, SyncState.paused);
+    svc.dispose();
+  });
+
+  test('pauseAutomatic waits for a backup run in another isolate (the background task)', () async {
+    final svc = build();
+    drive().otherIsolateRun = Completer<void>();
+    var paused = false;
+    final pausing = svc.pauseAutomatic().then((_) => paused = true);
+    await pumpEventQueue();
+    expect(await svc.isPaused(), isTrue, reason: 'the flag is set first, so the other run stops at its next check');
+    expect(paused, isFalse, reason: 'the background run still holds the lock');
+
+    drive().otherIsolateRun!.complete();
+    await pausing;
+    expect(paused, isTrue);
+    svc.dispose();
+  });
+
+  test('pauseAutomatic throws when the other run never lets go, so nothing is removed', () async {
+    final svc = build();
+    drive().idleError = const BackupBusyException();
+    await expectLater(svc.pauseAutomatic(), throwsA(isA<BackupBusyException>()));
+    expect(await svc.isPaused(), isTrue, reason: 'still paused: no run may start');
+    svc.dispose();
+  });
+
+  test('a run that ends paused leaves the status paused', () async {
+    final svc = build();
+    drive().results.add(const BackupPaused());
+    await svc.flush(manual: true);
     expect(status.state.state, SyncState.paused);
     svc.dispose();
   });
