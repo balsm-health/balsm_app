@@ -8,6 +8,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        BlockStorePlugin(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         // Answers lib/brands/balsm/install_source.dart. Firebase Test Lab, which
         // runs Play's pre-launch report, sets this system setting on its devices.
         // Product analytics skips them.
