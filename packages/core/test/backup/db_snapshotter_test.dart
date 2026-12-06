@@ -66,6 +66,44 @@ void main() {
       expect(target.readAsStringSync(), 'keep');
     });
 
+    test('importInto with a missing snapshot throws and creates neither file', () async {
+      final snap = File('${dir.path}/none.db');
+      final target = File('${dir.path}/target.db');
+      await expectLater(
+        snapshotter().importInto(
+          snapshot: snap,
+          snapshotKey: snapshotKey,
+          target: target,
+          targetKeyHex: generateDbKeyHex(),
+        ),
+        throwsStateError,
+      );
+      expect(snap.existsSync(), isFalse);
+      expect(target.existsSync(), isFalse);
+    });
+
+    test('a 0-byte snapshot is refused by importInto and schemaVersionOf', () async {
+      final snap = File('${dir.path}/empty.db')..writeAsBytesSync([]);
+      final target = File('${dir.path}/target.db');
+      await expectLater(
+        snapshotter().importInto(
+          snapshot: snap,
+          snapshotKey: snapshotKey,
+          target: target,
+          targetKeyHex: generateDbKeyHex(),
+        ),
+        throwsStateError,
+      );
+      expect(target.existsSync(), isFalse);
+      await expectLater(snapshotter().schemaVersionOf(snap, snapshotKey), throwsStateError);
+    });
+
+    test('schemaVersionOf a missing snapshot throws and creates no file', () async {
+      final snap = File('${dir.path}/none.db');
+      await expectLater(snapshotter().schemaVersionOf(snap, snapshotKey), throwsStateError);
+      expect(snap.existsSync(), isFalse);
+    });
+
     test('sourceBytes is the main file plus its -wal', () async {
       final bare =
           DbSnapshotter(db, dbFile: File('${dir.path}/x.db')..writeAsBytesSync(Uint8List(100)), tempDir: tempDir);

@@ -100,10 +100,17 @@ class DbSnapshotter {
   /// Opens [snapshot] with its key and proves the key is right (a wrong key
   /// only surfaces on the first read).
   sqlite.Database _openSnapshot(File snapshot, String hex) {
+    // A missing or page-less file would otherwise open as an empty database
+    // and "restore" nothing over the user's data.
+    // Default (create) mode on purpose: ATTACH inherits the main connection's
+    // open flags, so read-only or no-create would stop it creating the target.
+    if (!snapshot.existsSync() || snapshot.lengthSync() == 0) throw StateError('snapshot missing or empty');
     final db = sqlite.sqlite3.open(snapshot.path);
     try {
       db.execute("PRAGMA key = \"x'$hex'\"");
-      db.select('SELECT count(*) FROM sqlite_master');
+      if (db.select('SELECT count(*) FROM sqlite_master').first.values.first == 0) {
+        throw StateError('snapshot has no tables');
+      }
       return db;
     } on Object {
       db.dispose();

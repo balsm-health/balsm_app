@@ -108,6 +108,28 @@ void main() {
     expect(column(raw, 'PRAGMA user_version'), [7]);
   });
 
+  test('a keyed snapshot with no tables is refused and leaves no target', () async {
+    final snap = File('${dir.path}/no_tables.db');
+    final raw = sqlite.sqlite3.open(snap.path)
+      ..execute("PRAGMA key = \"x'${hexOf(snapshotKey)}'\"")
+      ..execute('PRAGMA user_version = 3')
+      ..execute('CREATE TABLE t (x)')
+      ..execute('DROP TABLE t')
+      ..dispose();
+    expect(snap.lengthSync(), greaterThan(0));
+    final target = File('${dir.path}/restored.db');
+    await expectLater(
+      snapshotter().importInto(
+        snapshot: snap,
+        snapshotKey: snapshotKey,
+        target: target,
+        targetKeyHex: generateDbKeyHex(),
+      ),
+      throwsStateError,
+    );
+    expect(target.existsSync(), isFalse);
+  });
+
   test('importInto with the wrong snapshot key leaves no target behind', () async {
     final snap = await snapshotter().export(snapshotKey);
     final target = File('${dir.path}/restored.db');
