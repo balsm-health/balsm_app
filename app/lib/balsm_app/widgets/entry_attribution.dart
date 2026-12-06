@@ -73,6 +73,7 @@ class EntryAttributionChip extends ConsumerWidget {
       button: true,
       label: a.chip_a11y(label),
       excludeSemantics: true,
+      onTap: () => showEntryHistorySheet(context, history),
       child: Pressable(
         onTap: () => showEntryHistorySheet(context, history),
         child: Container(

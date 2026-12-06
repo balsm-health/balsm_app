@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:core/core.dart';
 import 'package:family/family.dart';
+import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -205,22 +206,36 @@ class FamilySheet extends StatelessWidget {
               crossAxisAlignment: sub == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        container: true,
-                        header: true,
-                        child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
-                      ),
-                      if (sub case final sub?) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          sub,
-                          style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                  // Title and subtitle in one group, in an explicit order: left
+                  // to geometry, a short Arabic subtitle sorted before the title
+                  // and the exit sheet read its body first.
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          container: true,
+                          header: true,
+                          sortKey: const OrdinalSortKey(0),
+                          child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
                         ),
+                        if (sub case final sub?) ...[
+                          const SizedBox(height: 4),
+                          // Its own node, read after the title: on its own it
+                          // merged into the sheet and was read before it.
+                          Semantics(
+                            container: true,
+                            sortKey: const OrdinalSortKey(1),
+                            child: Text(
+                              sub,
+                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),

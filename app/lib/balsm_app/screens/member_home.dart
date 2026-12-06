@@ -298,7 +298,7 @@ class _MemberShortcuts extends ConsumerWidget {
         AppColors.hueViolet,
         h.sc_records,
         records,
-        s.strings.records.rec_documents,
+        h.sc_documents_n(records),
         () => s.setTab(AppTab.records),
       ),
       tile(

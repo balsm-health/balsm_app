@@ -649,54 +649,56 @@ class _CareSearchField extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadii.md),
           borderSide: BorderSide(color: color, width: 1.5),
         );
-    return TextField(
-      controller: controller,
-      onChanged: (_) => onChanged(),
-      style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.body),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle:
-            Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
-        filled: true,
-        fillColor: AppColors.white,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 13),
-        prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textHint),
-        prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 40),
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: Semantics(
-                  container: true,
-                  button: true,
-                  label: s.strings.care.map_clear,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      controller.clear();
-                      onChanged();
-                    },
-                    // The 24dp circle, centred in a 48dp target.
-                    child: SizedBox.square(
-                      dimension: BalsmWindow.touchTarget,
-                      child: Center(
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                          child: Icon(LucideIcons.x, size: 13, color: ContrastPalette.of(context).textTertiary),
+    return Semantics(
+      label: hint,
+      child: TextField(
+        controller: controller,
+        onChanged: (_) => onChanged(),
+        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.body),
+        decoration: InputDecoration(
+          hintStyle:
+              Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
+          filled: true,
+          fillColor: AppColors.white,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 13),
+          prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textHint),
+          prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 40),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: Semantics(
+                    container: true,
+                    button: true,
+                    label: s.strings.care.map_clear,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        controller.clear();
+                        onChanged();
+                      },
+                      // The 24dp circle, centred in a 48dp target.
+                      child: SizedBox.square(
+                        dimension: BalsmWindow.touchTarget,
+                        child: Center(
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
+                            child: Icon(LucideIcons.x, size: 13, color: ContrastPalette.of(context).textTertiary),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-        suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-        border: border(ContrastPalette.of(context).border),
-        enabledBorder: border(ContrastPalette.of(context).border),
-        focusedBorder: border(s.accent.main),
+          suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+          border: border(ContrastPalette.of(context).border),
+          enabledBorder: border(ContrastPalette.of(context).border),
+          focusedBorder: border(s.accent.main),
+        ).withUnspokenHint(hint),
       ),
     );
   }
@@ -1339,6 +1341,7 @@ class _LinkRow extends StatelessWidget {
               button: true,
               label: '${s.strings.care.care_link_opens(s.gender)} $host',
               excludeSemantics: true,
+              onTap: onOpen,
               child: GestureDetector(
                 onTap: onOpen,
                 behavior: HitTestBehavior.opaque,
@@ -1395,6 +1398,7 @@ class _AttachEmpty extends StatelessWidget {
       button: true,
       label: '${c.care_attach_empty}. ${c.care_attach_empty_h}',
       excludeSemantics: true,
+      onTap: onTap,
       child: Pressable(
         onTap: onTap,
         child: DashedBorder(
@@ -1444,13 +1448,16 @@ class _LabelledPhone extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.bodySm(ar: s.rtl)
-                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+          // The number field carries this as its own name: drawn, read once.
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: Typo.bodySm(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+            ),
           ),
           const SizedBox(height: 6),
-          PhoneField(controller: controller, hint: hint ?? kPhoneHintExample),
+          PhoneField(controller: controller, hint: hint ?? kPhoneHintExample, semanticsLabel: label),
         ],
       );
 }
@@ -1497,32 +1504,38 @@ class _Field extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: Typo.bodySm(ar: s.rtl)
-              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+        // Spoken as the field's own name (below), not as a second node.
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: Typo.bodySm(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+          ),
         ),
         const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          autofocus: autofocus,
-          maxLines: lines,
-          minLines: lines,
-          onChanged: switch (onChanged) { final onChanged? => (_) => onChanged(), _ => null },
-          textDirection: ltr ? TextDirection.ltr : null,
-          keyboardType: keyboard ?? TextInputType.text,
-          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle:
-                Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
-            isDense: true,
-            filled: true,
-            fillColor: AppColors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            border: border(ContrastPalette.of(context).border),
-            enabledBorder: border(ContrastPalette.of(context).border),
-            focusedBorder: border(s.accent.main),
+        Semantics(
+          label: label,
+          child: TextField(
+            controller: controller,
+            autofocus: autofocus,
+            maxLines: lines,
+            minLines: lines,
+            onChanged: switch (onChanged) { final onChanged? => (_) => onChanged(), _ => null },
+            textDirection: ltr ? TextDirection.ltr : null,
+            keyboardType: keyboard ?? TextInputType.text,
+            style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: Typo.body(ar: s.rtl)
+                  .copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: border(ContrastPalette.of(context).border),
+              enabledBorder: border(ContrastPalette.of(context).border),
+              focusedBorder: border(s.accent.main),
+            ),
           ),
         ),
       ],
@@ -1551,66 +1564,72 @@ class _MapLinkField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          c.care_f_map,
-          style: Typo.bodySm(ar: s.rtl)
-              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+        // Spoken as the field's own name (below), not as a second node.
+        ExcludeSemantics(
+          child: Text(
+            c.care_f_map,
+            style: Typo.bodySm(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+          ),
         ),
         const SizedBox(height: 6),
         // Paste rides in the decoration, not in a Stack over it. A Stack sizes to
         // its children, and a TextField given loose constraints shrink-wraps to
         // its hint — which put the button in the middle of the field, on top of
         // the text. As a suffix the field also reserves the room itself.
-        TextField(
-          controller: controller,
-          onChanged: (_) => onChanged(),
-          keyboardType: TextInputType.url,
-          textDirection: TextDirection.ltr,
-          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: c.care_ph_map,
-            hintStyle:
-                Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
-            isDense: true,
-            filled: true,
-            fillColor: AppColors.white,
-            contentPadding: const EdgeInsets.symmetric(vertical: 15),
-            prefixIcon: Icon(LucideIcons.mapPinned, size: 16, color: ContrastPalette.of(context).textTertiary),
-            prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: BalsmWindow.touchTarget),
-            // IntrinsicWidth, not a bare Padding: [MinTapTarget] centres its
-            // child, and a Center under loose constraints expands to fill them —
-            // so the suffix took the whole field, the button floated to the
-            // middle of it and the content area collapsed to nothing. Sizing the
-            // suffix to the button's own width pins it back to the edge.
-            suffixIcon: IntrinsicWidth(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 6),
-                child: PButton(
-                  c.care_paste,
-                  icon: LucideIcons.clipboardPaste,
-                  variant: BtnVariant.ghost,
-                  size: BtnSize.sm,
-                  accent: s.accent,
-                  ar: s.rtl,
-                  onTap: onPaste,
+        Semantics(
+          label: c.care_f_map,
+          child: TextField(
+            controller: controller,
+            onChanged: (_) => onChanged(),
+            keyboardType: TextInputType.url,
+            textDirection: TextDirection.ltr,
+            style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: c.care_ph_map,
+              hintStyle: Typo.body(ar: s.rtl)
+                  .copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 15),
+              prefixIcon: Icon(LucideIcons.mapPinned, size: 16, color: ContrastPalette.of(context).textTertiary),
+              prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: BalsmWindow.touchTarget),
+              // IntrinsicWidth, not a bare Padding: [MinTapTarget] centres its
+              // child, and a Center under loose constraints expands to fill them —
+              // so the suffix took the whole field, the button floated to the
+              // middle of it and the content area collapsed to nothing. Sizing the
+              // suffix to the button's own width pins it back to the edge.
+              suffixIcon: IntrinsicWidth(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: PButton(
+                    c.care_paste,
+                    icon: LucideIcons.clipboardPaste,
+                    variant: BtnVariant.ghost,
+                    size: BtnSize.sm,
+                    accent: s.accent,
+                    ar: s.rtl,
+                    onTap: onPaste,
+                  ),
                 ),
               ),
-            ),
-            suffixIconConstraints:
-                const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
-            // The same outline every other field in this form carries; without
-            // it Material falls back to an underline and the prefix icon sits
-            // outside the box.
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: BorderSide(
-                color: ContrastPalette.of(context).border,
-                width: ContrastPalette.of(context).outline(1.5),
+              suffixIconConstraints:
+                  const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
+              // The same outline every other field in this form carries; without
+              // it Material falls back to an underline and the prefix icon sits
+              // outside the box.
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(
+                  color: ContrastPalette.of(context).border,
+                  width: ContrastPalette.of(context).outline(1.5),
+                ),
               ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+              ),
             ),
           ),
         ),

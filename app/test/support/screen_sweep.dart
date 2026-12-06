@@ -40,7 +40,7 @@ import 'package:app/balsm_app/screens/records_screen.dart';
 import 'package:app/balsm_app/screens/report_flow.dart';
 import 'package:app/balsm_app/screens/trends_screen.dart';
 import 'package:app/balsm_app/screens/walkthrough_screen.dart';
-import 'package:app/balsm_app/shell.dart' show PhoneTabBar;
+import 'package:app/balsm_app/shell.dart' show ShellTabBar;
 import 'package:app/balsm_app/theme.dart';
 import 'package:app/balsm_app/vault/memory_file_store.dart';
 import 'package:auth/auth.dart';
@@ -564,7 +564,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
         ),
   ),
   // MASTER.md Q5: at 200% the labels wrap to two lines and the bar grows.
-  ('bottom tab bar', (h) => h.pump(const Column(children: [Spacer(), PhoneTabBar()]))),
+  ('bottom tab bar', (h) => h.pump(const Column(children: [Spacer(), ShellTabBar()]))),
   ('quick log', (h) => h.pumpSheet(showQuickLog)),
   for (final metric in [
     CheckInMetric.mood,
@@ -645,7 +645,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
     'meds tab: add medication',
     (h) async {
       await h.pump(const MedsScreen(), overrides: _medsOverrides(data: false));
-      await h.tap(find.bySemanticsLabel(h.state.strings.common.a11y_add));
+      await h.tap(find.bySemanticsLabel(h.state.strings.meds.med_add_title));
     },
   ),
   (

@@ -304,22 +304,24 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return TextField(
-      controller: controller,
-      onChanged: (_) => onChanged(),
-      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-      decoration: InputDecoration(
-        hintText: s.strings.care.care_import_search,
-        hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
-        filled: true,
-        fillColor: AppColors.white,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 13),
-        prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textTertiary),
-        prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
-        border: _border(ContrastPalette.of(context).border),
-        enabledBorder: _border(ContrastPalette.of(context).border),
-        focusedBorder: _border(s.accent.main),
+    return Semantics(
+      label: s.strings.care.care_import_search,
+      child: TextField(
+        controller: controller,
+        onChanged: (_) => onChanged(),
+        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+        decoration: InputDecoration(
+          hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
+          filled: true,
+          fillColor: AppColors.white,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 13),
+          prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textTertiary),
+          prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
+          border: _border(ContrastPalette.of(context).border),
+          enabledBorder: _border(ContrastPalette.of(context).border),
+          focusedBorder: _border(s.accent.main),
+        ).withUnspokenHint(s.strings.care.care_import_search),
       ),
     );
   }
@@ -615,6 +617,7 @@ class _TypeChip extends StatelessWidget {
       expanded: open,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: MinTapTarget(
         child: Pressable(
           onTap: onTap,

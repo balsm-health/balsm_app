@@ -750,7 +750,7 @@ class _MainAppState extends ConsumerState<_MainApp> {
             Expanded(child: _navLoading ? const _ScreenSkeleton() : screen),
             // Read-only maintenance: the strip sits right above the tab bar.
             const MaintenanceStrip(),
-            if (!hideTabBar) const PhoneTabBar(),
+            if (!hideTabBar) const ShellTabBar(),
           ],
         );
       },
@@ -894,10 +894,11 @@ double tabBarBottomPadding(double inset) => math.max(22 + inset.clamp(0, 12), in
 /// and 2pt either side.
 const _fabSlot = 56;
 
-/// The phone's bottom tab bar. Public only so layout tests can pump it alone.
+/// The phone's bottom tab bar. Public only so layout tests and its
+/// screen-reader contract can pump it alone.
 @visibleForTesting
-class PhoneTabBar extends StatelessWidget {
-  const PhoneTabBar({super.key});
+class ShellTabBar extends StatelessWidget {
+  const ShellTabBar({super.key});
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -976,19 +977,26 @@ class _Tab extends StatelessWidget {
     final color = active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).textHint;
     return Expanded(
       flex: flex,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => s.setTab(id),
-        child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(padX, 10, padX, 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 24, color: color),
-              const SizedBox(height: 3),
-              // Centred, so a label that wraps at large text stays under its icon.
-              Text(label, textAlign: TextAlign.center, style: labelStyle(context, s).copyWith(color: color)),
-            ],
+      // A tab reads as a button that says whether it is the current one; the
+      // accent colour alone said nothing.
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: active,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => s.setTab(id),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(padX, 10, padX, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 24, color: color),
+                const SizedBox(height: 3),
+                // Centred, so a label that wraps at large text stays under its icon.
+                Text(label, textAlign: TextAlign.center, style: labelStyle(context, s).copyWith(color: color)),
+              ],
+            ),
           ),
         ),
       ),
@@ -1249,18 +1257,25 @@ class _RailItem extends StatelessWidget {
               ),
             ],
           );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => s.setTab(id),
-      child: Container(
-        constraints: BoxConstraints(minHeight: wide ? 44 : 60),
-        padding: wide ? const EdgeInsets.symmetric(horizontal: 12) : const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 8),
-        alignment: wide ? AlignmentDirectional.centerStart : Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? s.accent.bg : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadii.md),
+    // As the bottom tabs: a button that says whether it is the current one.
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => s.setTab(id),
+        child: Container(
+          constraints: BoxConstraints(minHeight: wide ? 44 : 60),
+          padding:
+              wide ? const EdgeInsets.symmetric(horizontal: 12) : const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 8),
+          alignment: wide ? AlignmentDirectional.centerStart : Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? s.accent.bg : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+          child: child,
         ),
-        child: child,
       ),
     );
   }

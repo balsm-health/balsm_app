@@ -729,12 +729,16 @@ class _ManualBody extends ConsumerWidget {
         _Labeled(
           s: s,
           label: c.member_name,
-          child: TextField(
-            controller: name,
-            autofocus: true,
-            onChanged: (v) => ref.read(addFamilyMemberDraftProvider(sheet).notifier).setName(v),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-            decoration: _sheetInputDecoration(context, s, c.member_name_ph),
+          labelsChild: true,
+          child: Semantics(
+            label: c.member_name,
+            child: TextField(
+              controller: name,
+              autofocus: true,
+              onChanged: (v) => ref.read(addFamilyMemberDraftProvider(sheet).notifier).setName(v),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+              decoration: _sheetInputDecoration(context, s, c.member_name_ph),
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -815,12 +819,12 @@ class _RelationField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = s.strings.common;
     final relation = ref.watch(addFamilyMemberDraftProvider(sheet).select((d) => d.relation));
-    // Read as a button named for the field, with the choice (or the prompt)
-    // as its value — the label above it is a separate text node.
+    // Read as a button named for the field, then the choice (or the prompt),
+    // in one label: Android reads a `value:` before the label. The label
+    // above it is a separate text node.
     return Semantics(
       button: true,
-      label: c.relation,
-      value: relation.isEmpty ? c.select_relation(s.gender) : relation,
+      label: c.a11y_named(c.relation, relation.isEmpty ? c.select_relation(s.gender) : relation),
       onTap: () => _pick(context, ref),
       excludeSemantics: true,
       child: GestureDetector(
@@ -873,11 +877,13 @@ class _DobField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dob = ref.watch(addFamilyMemberDraftProvider(sheet).select((d) => d.dob));
-    // See _RelationField: one button, the field's name, the date as its value.
+    // See _RelationField: one button, the field's name, then the date.
     return Semantics(
       button: true,
-      label: s.strings.common.member_dob,
-      value: switch (dob) { final dob? => _format(dob), _ => s.strings.common.member_dob_ph },
+      label: s.strings.common.a11y_named(
+        s.strings.common.member_dob,
+        switch (dob) { final dob? => _format(dob), _ => s.strings.common.member_dob_ph },
+      ),
       onTap: () => _pick(context, ref, dob),
       excludeSemantics: true,
       child: GestureDetector(
@@ -913,19 +919,26 @@ class _DobField extends ConsumerWidget {
 
 /// A form field with its label above.
 class _Labeled extends StatelessWidget {
-  const _Labeled({required this.s, required this.label, required this.child});
+  const _Labeled({required this.s, required this.label, required this.child, this.labelsChild = false});
   final PatientAppState s;
   final String label;
   final Widget child;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
 
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.meta(ar: s.rtl)
-                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+          ExcludeSemantics(
+            excluding: labelsChild,
+            child: Text(
+              label,
+              style: Typo.meta(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+            ),
           ),
           const SizedBox(height: 6),
           child,

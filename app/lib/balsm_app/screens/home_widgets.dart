@@ -97,142 +97,151 @@ class HomeCheckInCard extends StatelessWidget {
     final ar = s.rtl;
     final eyebrow = done ? s.strings.common.done_lbl : s.strings.common.today_lbl;
     final large = BalsmWindow.isLargeText(context);
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.hero),
-        border: Border.all(color: AppColors.hairlineSoft),
-        boxShadow: AppShadows.card,
-      ),
-      child: Stack(
-        children: [
-          // `.h2-checkin::before` — the accent wash in the top end corner.
-          PositionedDirectional(
-            top: -60,
-            end: -60,
-            child: IgnorePointer(
-              child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: [s.accent.bg, s.accent.bg.withValues(alpha: 0)]),
+    // A node of its own, with its parts as children: without it the card took
+    // the bounds of the whole list and a screen reader's focus box covered the
+    // screen.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.hero),
+          border: Border.all(color: AppColors.hairlineSoft),
+          boxShadow: AppShadows.card,
+        ),
+        child: Stack(
+          children: [
+            // `.h2-checkin::before` — the accent wash in the top end corner.
+            PositionedDirectional(
+              top: -60,
+              end: -60,
+              child: IgnorePointer(
+                child: Container(
+                  width: 200,
+                  height: 200,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: [s.accent.bg, s.accent.bg.withValues(alpha: 0)]),
+                  ),
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsetsDirectional.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // The streak pill sits at the end of the eyebrow's line, and
-                // under it at large text.
-                Flex(
-                  direction: large ? Axis.vertical : Axis.horizontal,
-                  crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-                  spacing: large ? 6 : 0,
-                  children: [
-                    Flexible(
-                      flex: large ? 0 : 1,
-                      fit: FlexFit.tight,
-                      // Read in sentence case: capitals can be spelt out letter by letter.
-                      child: Semantics(
-                        label: eyebrow,
-                        excludeSemantics: true,
-                        child: Text(
-                          ar ? eyebrow : eyebrow.toUpperCase(),
-                          // hueMint600 read 2.3:1 on the card; the ink shade of the same hue.
-                          style: Typo.eyebrow(done ? AppColors.hueMintInk : s.accent.d, ar: ar)
-                              .copyWith(fontSize: ar ? FontSizes.meta : FontSizes.eyebrow),
-                        ),
-                      ),
-                    ),
-                    // A streak of zero is not an achievement worth a pill.
-                    if (streak > 0) _StreakPill(days: streak),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (done)
-                  Semantics(
-                    button: true,
-                    child: Pressable(
-                      onTap: onReview,
-                      child: ConstrainedBox(
-                        // A 48 target even with the tick hidden at large text.
-                        constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
-                        child: Row(
-                          children: [
-                            // The tick repeats the words beside it; at large text
-                            // the words get its room.
-                            if (!large) ...[
-                              Container(
-                                width: 42,
-                                height: 42,
-                                alignment: Alignment.center,
-                                decoration: const BoxDecoration(color: AppColors.hueMint50, shape: BoxShape.circle),
-                                child: const Icon(LucideIcons.check, size: 22, color: AppColors.hueMint600),
-                              ),
-                              const SizedBox(width: 12),
-                            ],
-                            Expanded(child: Text(doneLabel ?? s.strings.common.done_q, style: _cardTitle(ar))),
-                            Chevron(rtl: ar, color: ContrastPalette.of(context).textHint),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                else ...[
-                  Semantics(
-                    header: true,
-                    child: Text(question ?? s.strings.home.hero_q(s.gender), style: _cardTitle(ar)),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    note ?? s.strings.home.hero_disclaimer,
-                    style: Typo.metaOf(context, ar: ar).copyWith(height: 1.45),
-                  ),
-                  const SizedBox(height: 12),
-                  // `.h2-ci-actions` — the button at the start, the time beside it,
-                  // wrapping under it when the row runs out (long Arabic copy, large
-                  // text). IntrinsicWidth keeps the button's tap-target wrapper from
-                  // taking the whole line.
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+            Padding(
+              padding: const EdgeInsetsDirectional.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // The streak pill sits at the end of the eyebrow's line, and
+                  // under it at large text.
+                  Flex(
+                    direction: large ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                    spacing: large ? 6 : 0,
                     children: [
-                      IntrinsicWidth(
-                        child: PButton(
-                          cta ?? s.strings.home.hero_cta(s.gender),
-                          icon: LucideIcons.plus,
-                          accent: s.accent,
-                          ar: ar,
-                          onTap: onStart,
+                      Flexible(
+                        flex: large ? 0 : 1,
+                        fit: FlexFit.tight,
+                        // Read in sentence case: capitals can be spelt out letter by letter.
+                        child: Semantics(
+                          label: eyebrow,
+                          excludeSemantics: true,
+                          child: Text(
+                            ar ? eyebrow : eyebrow.toUpperCase(),
+                            // hueMint600 read 2.3:1 on the card; the ink shade of the same hue.
+                            style: Typo.eyebrow(done ? AppColors.hueMintInk : s.accent.d, ar: ar)
+                                .copyWith(fontSize: ar ? FontSizes.meta : FontSizes.eyebrow),
+                          ),
                         ),
                       ),
-                      if (showTime)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(LucideIcons.clock, size: 14, color: ContrastPalette.of(context).textTertiary),
-                            const SizedBox(width: 6),
-                            Text(
-                              s.strings.home.hero_time,
-                              style: Typo.metaOf(context, ar: ar).copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
+                      // A streak of zero is not an achievement worth a pill.
+                      if (streak > 0) _StreakPill(days: streak),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  if (done)
+                    Semantics(
+                      container: true,
+                      button: true,
+                      child: Pressable(
+                        onTap: onReview,
+                        child: ConstrainedBox(
+                          // A 48 target even with the tick hidden at large text.
+                          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                          child: Row(
+                            children: [
+                              // The tick repeats the words beside it; at large text
+                              // the words get its room.
+                              if (!large) ...[
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(color: AppColors.hueMint50, shape: BoxShape.circle),
+                                  child: const Icon(LucideIcons.check, size: 22, color: AppColors.hueMint600),
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(child: Text(doneLabel ?? s.strings.common.done_q, style: _cardTitle(ar))),
+                              Chevron(rtl: ar, color: ContrastPalette.of(context).textHint),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    Semantics(
+                      container: true,
+                      header: true,
+                      child: Text(question ?? s.strings.home.hero_q(s.gender), style: _cardTitle(ar)),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      note ?? s.strings.home.hero_disclaimer,
+                      style: Typo.metaOf(context, ar: ar).copyWith(height: 1.45),
+                    ),
+                    const SizedBox(height: 12),
+                    // `.h2-ci-actions` — the button at the start, the time beside it,
+                    // wrapping under it when the row runs out (long Arabic copy, large
+                    // text). IntrinsicWidth keeps the button's tap-target wrapper from
+                    // taking the whole line.
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        IntrinsicWidth(
+                          child: PButton(
+                            cta ?? s.strings.home.hero_cta(s.gender),
+                            icon: LucideIcons.plus,
+                            accent: s.accent,
+                            ar: ar,
+                            onTap: onStart,
+                          ),
+                        ),
+                        if (showTime)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(LucideIcons.clock, size: 14, color: ContrastPalette.of(context).textTertiary),
+                              const SizedBox(width: 6),
+                              Text(
+                                s.strings.home.hero_time,
+                                style: Typo.metaOf(context, ar: ar).copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  _WeekStrip(week: week),
                 ],
-                const SizedBox(height: 14),
-                _WeekStrip(week: week),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

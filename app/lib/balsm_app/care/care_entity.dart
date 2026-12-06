@@ -82,6 +82,13 @@ enum CareEntityType {
         CareEntityType.store => c.type_store,
       };
 
+  /// [label] as a screen reader says it: the visible label may be shortened
+  /// ("Med. stores"), and an abbreviation is read letter by letter.
+  String spokenLabel(CareStrings c) => switch (this) {
+        CareEntityType.store => c.type_store_a11y,
+        _ => label(c),
+      };
+
   /// Maps the API `type` string to a type; unknown values fall back to clinic.
   static CareEntityType fromWire(String value) =>
       values.firstWhere((t) => t.wire == value, orElse: () => CareEntityType.clinic);

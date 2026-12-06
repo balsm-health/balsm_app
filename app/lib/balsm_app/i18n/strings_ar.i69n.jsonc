@@ -107,6 +107,10 @@
     "map_nearby": "رعاية قريبة",
     "map_search_ph": "ابحث عن عيادة أو صيدلية…",
     "map_all": "الكل",
+    // Screen reader: the map's type filter, offline-map button and credits.
+    "map_type_a11y": "نوع المكان",
+    "map_download_a11y": "تنزيل الخريطة للاستخدام دون اتصال",
+    "map_credits_a11y": "مصادر الخريطة",
     "map_distance": "بُعد",
     // Screen reader: what is said when a map pin opens its place card.
     "map_a11y_place(String name, String type)": "$name، $type",
@@ -220,6 +224,8 @@
     "type_lab": "مختبرات",
     "type_scan": "مراكز أشعة",
     "type_store": "أدوات طبية",
+    // type_store as spoken: no abbreviation.
+    "type_store_a11y": "متاجر الأدوات الطبية",
     "map_a11y_cluster(int n)": "${_plural(n, one:'مكان واحد هنا', two:'مكانان هنا', few:'$n أماكن هنا', many:'$n مكانًا هنا', other:'$n مكان هنا')}",
     "map_a11y_zoom": "التكبير",
     "map_a11y_pin(String type)": "علامة على الخريطة: $type",
@@ -281,6 +287,8 @@
     "ql_add_document(Gender gender)": "${_select(gender, female: 'أضيفي', other: 'أضف')} مستندًا",
     "full_checkin": "المتابعة الكاملة",
     "ql_full_sub": "المزاج · ضغط الدم · السكر · الأدوية",
+    // ql_full_sub as spoken: no "·" separators.
+    "a11y_ql_full_sub": "المزاج وضغط الدم والسكر والأدوية",
     "quick_log_or(Gender gender)": "أو سجّل${_select(gender, female: 'ي', other: '')} قراءة واحدة",
     "ql_save": "حفظ",
     "ql_saved": "تم الحفظ",
@@ -438,6 +446,9 @@
     "del_title(String what)": "حذف $what؟",
     "del_done(String what)": "تم حذف $what",
     "a11y_add": "إضافة",
+    "a11y_named(String name, String value)": "$name، $value",
+    // Screen reader: a field or setting with no value yet.
+    "a11y_not_set": "غير محدد",
     "a11y_locate": "تحديد موقعي",
     "a11y_download": "تنزيل",
     "a11y_qr": "رمز QR",
@@ -620,6 +631,11 @@
     "sc_providers": "مقدّمو رعاية",
     "sc_places": "مكان قريب",
     "sc_records": "السجلات",
+    // The unit after a shortcut tile's count, agreeing with it (Arabic
+    // "0 مكان" read wrong).
+    "sc_providers_n(int n)": "${_plural(n, zero:'مقدّمي رعاية', one:'مقدّم رعاية', two:'مقدّما رعاية', few:'مقدّمي رعاية', many:'مقدّم رعاية', other:'مقدّم رعاية')}",
+    "sc_places_n(int n)": "${_plural(n, zero:'أماكن قريبة', one:'مكان قريب', two:'مكانان قريبان', few:'أماكن قريبة', many:'مكانًا قريبًا', other:'مكان قريب')}",
+    "sc_documents_n(int n)": "${_plural(n, zero:'مستندات', one:'مستند', two:'مستندان', few:'مستندات', many:'مستندًا', other:'مستند')}",
     "viewing_member(String name)": "$name محدد",
     // Member Home: the verbs speak to the account holder (سجّل / سجّلي); the
     // member is named, never referred to by a gendered pronoun.
@@ -1511,6 +1527,8 @@
     "picker_title(Gender gender)": "ملف من ${_select(gender, female: 'تعرضين', other: 'تعرض')}؟",
     "picker_sub(Gender gender)": "اختار${_select(gender, female: 'ي', other: '')} صاحب البيانات التي تظهر في التطبيق.",
     "picker_you(Gender gender)": "${_select(gender, female: 'أنتِ', other: 'أنت')} · ${_select(gender, female: 'صاحبة الحساب', other: 'صاحب الحساب')}",
+    // picker_you as spoken: no "·" read as "dot".
+    "picker_you_a11y(Gender gender)": "${_select(gender, female: 'أنتِ', other: 'أنت')}، ${_select(gender, female: 'صاحبة الحساب', other: 'صاحب الحساب')}",
     "manage_family": "إدارة العائلة",
     "picker_note(Gender gender)": "هذه ملفات عائلتك على هذا الجهاز. لتبديل حساب بلسم نفسه، اضغط${_select(gender, female: 'ي', other: '')} صورتك أعلى الشاشة الرئيسية.",
     "acc_sub": "حسابات بلسم المسجّلة على هذا الجهاز. لكل حساب تسجيل دخول خاص به.",

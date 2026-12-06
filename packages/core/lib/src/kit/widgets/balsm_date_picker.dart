@@ -36,6 +36,8 @@ Future<DateTime?> showBalsmDatePicker(
     context: context,
     backgroundColor: Colors.transparent,
     barrierColor: AppColors.scrim,
+    // Flutter's default reads the untranslated word "Scrim".
+    barrierLabel: core.sheet_scrim,
     isScrollControlled: true,
     builder: (_) => _BalsmDatePickerSheet(
       firstDate: _dateOnly(firstDate),
@@ -46,6 +48,7 @@ Future<DateTime?> showBalsmDatePicker(
       accent: accent,
       months: months ?? core.calendar_months.split('|'),
       weekdays: weekdays ?? core.calendar_weekdays.split('|'),
+      spokenWeekdays: core.calendar_weekdays_full.split('|'),
       rtl: isRtl,
     ),
   );
@@ -61,6 +64,7 @@ class _BalsmDatePickerSheet extends StatefulWidget {
     required this.accent,
     required this.months,
     required this.weekdays,
+    required this.spokenWeekdays,
     required this.rtl,
   });
 
@@ -72,6 +76,10 @@ class _BalsmDatePickerSheet extends StatefulWidget {
   final Color accent;
   final List<String> months;
   final List<String> weekdays;
+
+  /// [weekdays] in full, as a screen reader says them ("Su" was read as a
+  /// syllable).
+  final List<String> spokenWeekdays;
   final bool rtl;
 
   @override
@@ -274,12 +282,13 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                       )
                     else ...[
                       Row(
-                        children: widget.weekdays
+                        children: widget.weekdays.indexed
                             .map(
-                              (w) => Expanded(
+                              (e) => Expanded(
                                 child: Center(
                                   child: Text(
-                                    w,
+                                    e.$2,
+                                    semanticsLabel: widget.spokenWeekdays.elementAtOrNull(e.$1),
                                     style: TextStyle(
                                       fontSize: FontSizes.meta,
                                       fontWeight: FontWeight.w700,

@@ -710,6 +710,7 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                         const SizedBox(height: 8),
                         AuthInput(
                           controller: ctrl,
+                          semanticsLabel: s.strings.emergency.em_label,
                           id: 'emailField',
                           hint: s.strings.emergency.em_ph,
                           keyboard: TextInputType.emailAddress,
@@ -751,6 +752,7 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                         const SizedBox(height: 8),
                         AuthInput(
                           controller: pwCtrl,
+                          semanticsLabel: _device ? a.device_pw_label : a.pw_label,
                           id: 'passwordField',
                           // D5: 8 characters minimum in every mode — shown as the
                           // hint instead of a generic placeholder.
@@ -936,6 +938,7 @@ class _UnlockScreenState extends ConsumerState<_UnlockScreen> {
                       const SizedBox(height: 8),
                       AuthInput(
                         controller: _pwCtrl,
+                        semanticsLabel: s.strings.auth.pw_label,
                         id: 'unlockPasswordField',
                         hint: s.strings.auth.pw_ph,
                         obscure: !_showPw,
@@ -1996,6 +1999,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                               ar: s.rtl,
                               child: AuthInput(
                                 controller: first,
+                                semanticsLabel: s.strings.onboarding.pf_fname,
                                 hint: s.strings.onboarding.pf_fname_ph,
                                 accent: s.accent,
                                 onChanged: (_) => setState(() {}),
@@ -2009,6 +2013,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                               ar: s.rtl,
                               child: AuthInput(
                                 controller: last,
+                                semanticsLabel: s.strings.onboarding.pf_lname,
                                 hint: s.strings.onboarding.pf_lname_ph,
                                 accent: s.accent,
                                 onChanged: (_) => setState(() {}),
@@ -2028,6 +2033,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                           child: AbsorbPointer(
                             child: AuthInput(
                               controller: dob,
+                              semanticsLabel: s.strings.onboarding.pf_dob,
                               hint: 'DD / MM / YYYY',
                               mono: true,
                               forceLtr: true,
@@ -2044,6 +2050,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                       _Field(
                         label: s.strings.onboarding.pf_gender,
                         ar: s.rtl,
+                        labelsChild: false,
                         child: _Segmented<Gender>(
                           left: s.strings.onboarding.pf_female,
                           right: s.strings.onboarding.pf_male,
@@ -2136,6 +2143,7 @@ class _UsernameField extends ConsumerWidget {
               AuthInput(
                 controller: controller,
                 hint: s.strings.auth.un_ph,
+                semanticsLabel: s.strings.auth.un_label,
                 mono: true,
                 forceLtr: true,
                 accent: s.accent,
@@ -2285,27 +2293,40 @@ class _Segmented<V> extends StatelessWidget {
 }
 
 class _Label extends StatelessWidget {
-  const _Label(this.text, {required this.ar});
+  const _Label(this.text, {required this.ar, this.excludeSemantics = true});
   final String text;
   final bool ar;
+
+  /// False when the control below does not carry this text as its own name
+  /// (the gender segments), so the label stays a node of its own.
+  final bool excludeSemantics;
   @override
-  Widget build(BuildContext context) => Text(
-        text,
-        style:
-            Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+  // Every label here names the field under it, which carries the same words
+  // as its own semantics label: drawn, not read a second time.
+  Widget build(BuildContext context) => ExcludeSemantics(
+        excluding: excludeSemantics,
+        child: Text(
+          text,
+          style: Typo.bodySm(ar: ar)
+              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+        ),
       );
 }
 
 class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.child, required this.ar});
+  const _Field({required this.label, required this.child, required this.ar, this.labelsChild = true});
   final String label;
   final Widget child;
   final bool ar;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Label(label, ar: ar),
+          _Label(label, ar: ar, excludeSemantics: labelsChild),
           const SizedBox(height: 8),
           child,
         ],
@@ -2421,6 +2442,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
                 const SizedBox(height: 16),
                 AuthInput(
                   controller: _email,
+                  semanticsLabel: s.strings.emergency.em_label,
                   hint: s.strings.emergency.em_ph,
                   keyboard: TextInputType.emailAddress,
                   forceLtr: true,
@@ -2445,6 +2467,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
                 const SizedBox(height: 8),
                 AuthInput(
                   controller: _code,
+                  semanticsLabel: s.strings.auth.fp_code_label,
                   hint: '••••••',
                   keyboard: TextInputType.number,
                   mono: true,
@@ -2457,6 +2480,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
                 const SizedBox(height: 8),
                 AuthInput(
                   controller: _newPw,
+                  semanticsLabel: s.strings.auth.fp_new_pw,
                   hint: s.strings.auth.pw_ph,
                   obscure: !_showPw,
                   forceLtr: true,

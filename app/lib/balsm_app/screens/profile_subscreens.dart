@@ -622,38 +622,43 @@ class _NumField extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label.toUpperCase(),
-              semanticsLabel: label,
-              style: Typo.meta(ar: s.rtl).copyWith(
-                fontSize: FontSizes.eyebrow,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: ContrastPalette.of(context).textTertiary,
+            // Spoken as the field's own name (below), not as a second node.
+            ExcludeSemantics(
+              child: Text(
+                label.toUpperCase(),
+                style: Typo.meta(ar: s.rtl).copyWith(
+                  fontSize: FontSizes.eyebrow,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: ContrastPalette.of(context).textTertiary,
+                ),
               ),
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: controller,
-              textDirection: TextDirection.ltr,
-              keyboardType: TextInputType.number,
-              onChanged: (_) => onChanged(),
-              style: Typo.num(size: FontSizes.subhead),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: AppColors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: BorderSide(
-                    color: ContrastPalette.of(context).border,
-                    width: ContrastPalette.of(context).outline(1.5),
+            Semantics(
+              label: label,
+              child: TextField(
+                controller: controller,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => onChanged(),
+                style: Typo.num(size: FontSizes.subhead),
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide: BorderSide(
+                      color: ContrastPalette.of(context).border,
+                      width: ContrastPalette.of(context).outline(1.5),
+                    ),
                   ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+                  ),
                 ),
               ),
             ),
@@ -737,29 +742,31 @@ class _ChipEditor extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: ctrl,
-                    textDirection: s.dir,
-                    onSubmitted: (_) => _add(),
-                    style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: hint,
-                      hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
-                      isDense: true,
-                      filled: true,
-                      fillColor: AppColors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide(
-                          color: ContrastPalette.of(context).border,
-                          width: ContrastPalette.of(context).outline(1.5),
+                  child: Semantics(
+                    label: hint,
+                    child: TextField(
+                      controller: ctrl,
+                      textDirection: s.dir,
+                      onSubmitted: (_) => _add(),
+                      style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+                      decoration: InputDecoration(
+                        hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
+                        isDense: true,
+                        filled: true,
+                        fillColor: AppColors.white,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: BorderSide(
+                            color: ContrastPalette.of(context).border,
+                            width: ContrastPalette.of(context).outline(1.5),
+                          ),
                         ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
-                      ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+                        ),
+                      ).withUnspokenHint(hint),
                     ),
                   ),
                 ),
@@ -833,19 +840,36 @@ class _ConditionEditorState extends State<_ConditionEditor> {
               ),
             _field(_name, s.strings.profile.pd_add_cond(s.gender), s.dir),
             const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _field(_icd10, s.strings.checkin.cond_icd10_hint, TextDirection.ltr)),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 92,
-                  child: _field(_year, s.strings.checkin.cond_onset_hint, TextDirection.ltr, number: true),
-                ),
-                const SizedBox(width: 8),
-                _AddButton(s: s, onTap: _add),
-              ],
-            ),
+            // Each hint is its field's only name: at large text the ICD-10
+            // field takes its own line and the year field the rest of the
+            // next, so neither placeholder is split mid-word.
+            if (BalsmWindow.isLargeText(context)) ...[
+              _field(_icd10, s.strings.checkin.cond_icd10_hint, TextDirection.ltr),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _field(_year, s.strings.checkin.cond_onset_hint, TextDirection.ltr, number: true),
+                  ),
+                  const SizedBox(width: 8),
+                  _AddButton(s: s, onTap: _add),
+                ],
+              ),
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _field(_icd10, s.strings.checkin.cond_icd10_hint, TextDirection.ltr)),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 92,
+                    child: _field(_year, s.strings.checkin.cond_onset_hint, TextDirection.ltr, number: true),
+                  ),
+                  const SizedBox(width: 8),
+                  _AddButton(s: s, onTap: _add),
+                ],
+              ),
           ],
         ),
       );
@@ -878,29 +902,33 @@ class _ConditionEditorState extends State<_ConditionEditor> {
     );
   }
 
-  Widget _field(TextEditingController c, String hint, TextDirection dir, {bool number = false}) => TextField(
-        controller: c,
-        textDirection: dir,
-        onSubmitted: (_) => _add(),
-        keyboardType: number ? TextInputType.number : TextInputType.text,
-        style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle:
-              Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
-          isDense: true,
-          filled: true,
-          fillColor: AppColors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide:
-                BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
-          ),
+  Widget _field(TextEditingController c, String hint, TextDirection dir, {bool number = false}) => Semantics(
+        label: hint,
+        child: TextField(
+          controller: c,
+          textDirection: dir,
+          onSubmitted: (_) => _add(),
+          keyboardType: number ? TextInputType.number : TextInputType.text,
+          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+          decoration: InputDecoration(
+            hintStyle:
+                Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
+            isDense: true,
+            filled: true,
+            fillColor: AppColors.white,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(
+                color: ContrastPalette.of(context).border,
+                width: ContrastPalette.of(context).outline(1.5),
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+            ),
+          ).withUnspokenHint(hint),
         ),
       );
 }
@@ -1075,6 +1103,8 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
             LucideIcons.mail,
             s.strings.emergency.em_label,
             _email.isEmpty ? '—' : _email,
+            // "—" was read as "em dash".
+            descLabel: _email.isEmpty ? s.strings.common.a11y_not_set : null,
             ltrDesc: true,
           ),
           _toggle(
@@ -1093,9 +1123,21 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
         ]),
         _SectionHead(LucideIcons.database, s.strings.privacy.pv_yourdata, s: s),
         _ListCard([
-          _action(LucideIcons.download, s.strings.privacy.pv_export, s.strings.privacy.pv_export_h),
-          _action(LucideIcons.folderHeart, s.strings.privacy.pv_download, s.strings.privacy.pv_download_h),
-          _action(LucideIcons.appWindow, s.strings.privacy.pv_connected, s.strings.privacy.pv_connected_h, last: true),
+          // Not built yet: rows that look tappable say so in words.
+          _action(LucideIcons.download, s.strings.privacy.pv_export, s.strings.privacy.pv_export_h, soon: true),
+          _action(
+            LucideIcons.folderHeart,
+            s.strings.privacy.pv_download,
+            s.strings.privacy.pv_download_h,
+            soon: true,
+          ),
+          _action(
+            LucideIcons.appWindow,
+            s.strings.privacy.pv_connected,
+            s.strings.privacy.pv_connected_h,
+            soon: true,
+            last: true,
+          ),
         ]),
         _SectionHead(LucideIcons.alertTriangle, s.strings.privacy.pv_danger, s: s),
         _ListCard([
@@ -1213,6 +1255,8 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
     bool danger = false,
     bool last = false,
     bool ltrDesc = false,
+    String? descLabel,
+    bool soon = false,
     VoidCallback? onTap,
   }) {
     final row = _Row(
@@ -1238,7 +1282,12 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
                     .copyWith(fontWeight: FontWeight.w600, color: danger ? AppColors.danger : AppColors.textPrimary),
               ),
               const SizedBox(height: 2),
-              Text(desc, textDirection: ltrDesc ? TextDirection.ltr : null, style: Typo.metaOf(context, ar: s.rtl)),
+              Text(
+                desc,
+                semanticsLabel: descLabel,
+                textDirection: ltrDesc ? TextDirection.ltr : null,
+                style: Typo.metaOf(context, ar: s.rtl),
+              ),
             ],
           ),
         ),
@@ -1246,7 +1295,16 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
       ],
       last,
     );
-    if (onTap == null) return MergeSemantics(child: row);
+    if (onTap == null) {
+      // [soon]: a feature still to come reads as unavailable, in words.
+      return MergeSemantics(
+        child: Semantics(
+          enabled: soon ? false : null,
+          value: soon ? s.strings.storage.store_coming_soon : null,
+          child: row,
+        ),
+      );
+    }
     return MergeSemantics(child: Semantics(button: true, child: Pressable(onTap: onTap, scale: 0.99, child: row)));
   }
 }
@@ -1288,13 +1346,21 @@ class EmergencyScreen extends StatelessWidget {
     return SubScreen(
       s: s,
       title: s.strings.profile.p_emergency,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(LucideIcons.mapPin, size: 12, color: ContrastPalette.of(context).textTertiary),
-          const SizedBox(width: 4),
-          Text(country, style: Typo.metaOf(context, ar: s.rtl)),
-        ],
+      // "Country, Egypt": the name alone, beside the title, said nothing of
+      // what it was.
+      trailing: Semantics(
+        container: true,
+        // Name first, in one label: Android reads a `value:` before the label.
+        label: s.strings.common.a11y_named(s.strings.profile.p_country, country),
+        excludeSemantics: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.mapPin, size: 12, color: ContrastPalette.of(context).textTertiary),
+            const SizedBox(width: 4),
+            Text(country, style: Typo.metaOf(context, ar: s.rtl)),
+          ],
+        ),
       ),
       children: [
         Padding(

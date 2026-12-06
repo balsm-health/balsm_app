@@ -513,16 +513,24 @@ class _VisitSheetState extends ConsumerState<_VisitSheet> {
         ),
         LabelledField(
           label: p.visit_time,
-          child: TextField(
-            controller: _time,
-            keyboardType: TextInputType.datetime,
-            textDirection: TextDirection.ltr,
-            decoration: fieldDecoration(context, s, p.visit_time_ph),
+          labelsChild: true,
+          child: Semantics(
+            label: p.visit_time,
+            child: TextField(
+              controller: _time,
+              keyboardType: TextInputType.datetime,
+              textDirection: TextDirection.ltr,
+              decoration: fieldDecoration(context, s, p.visit_time_ph),
+            ),
           ),
         ),
         LabelledField(
           label: p.visit_clinic,
-          child: TextField(controller: _clinic, decoration: fieldDecoration(context, s, null)),
+          labelsChild: true,
+          child: Semantics(
+            label: p.visit_clinic,
+            child: TextField(controller: _clinic, decoration: fieldDecoration(context, s, null)),
+          ),
         ),
         PButton(
           s.strings.family.save,

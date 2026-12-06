@@ -179,11 +179,15 @@ class _BirthScreenState extends ConsumerState<BirthScreen> {
         if (b != null) ...[
           LabelledField(
             label: f.f_name,
-            child: TextField(
-              controller: _name,
-              maxLength: BirthDetails.maxNameLength,
-              onChanged: (v) => draft().setName(v),
-              decoration: fieldDecoration(context, s, null).copyWith(counterText: ''),
+            labelsChild: true,
+            child: Semantics(
+              label: f.f_name,
+              child: TextField(
+                controller: _name,
+                maxLength: BirthDetails.maxNameLength,
+                onChanged: (v) => draft().setName(v),
+                decoration: fieldDecoration(context, s, null).copyWith(counterText: ''),
+              ),
             ),
           ),
           LabelledField(label: f.f_sex, child: _BirthSexField(draftKey: _key)),

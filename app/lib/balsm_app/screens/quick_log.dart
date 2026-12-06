@@ -514,6 +514,9 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                 children: [
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
+                    // Dragging the sheet down is a touch gesture only; a screen
+                    // reader closes it with the Close button or Back.
+                    excludeFromSemantics: true,
                     onVerticalDragStart: (_) => setState(() => _dragging = true),
                     onVerticalDragUpdate: (d) => setState(() => _dragDy = math.max(0, _dragDy + d.delta.dy)),
                     onVerticalDragEnd: _dragEnd,
@@ -544,6 +547,7 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                                 ],
                                 Expanded(
                                   child: Semantics(
+                                    container: true,
                                     header: true,
                                     child: Text(
                                       _headerTitle(),
@@ -768,29 +772,31 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
   Widget _searchField() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: TextField(
-        controller: searchCtrl,
-        style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-        decoration: InputDecoration(
-          hintText: s.strings.checkin.ql_search,
-          hintStyle:
-              Typo.body(ar: ar).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
-          filled: true,
-          fillColor: AppColors.white,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          prefixIcon: Icon(LucideIcons.search, size: 16, color: ContrastPalette.of(context).textHint),
-          prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
-          suffixIcon: searchCtrl.text.isEmpty
-              ? null
-              : IconButton(
-                  icon: Icon(LucideIcons.x, size: 15, color: ContrastPalette.of(context).textHint),
-                  tooltip: s.strings.care.map_clear,
-                  onPressed: searchCtrl.clear,
-                ),
-          border: _searchBorder(ContrastPalette.of(context).border),
-          enabledBorder: _searchBorder(ContrastPalette.of(context).border),
-          focusedBorder: _searchBorder(s.accent.main),
+      child: Semantics(
+        label: s.strings.checkin.ql_search,
+        child: TextField(
+          controller: searchCtrl,
+          style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+          decoration: InputDecoration(
+            hintStyle:
+                Typo.body(ar: ar).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
+            filled: true,
+            fillColor: AppColors.white,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            prefixIcon: Icon(LucideIcons.search, size: 16, color: ContrastPalette.of(context).textHint),
+            prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+            suffixIcon: searchCtrl.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: Icon(LucideIcons.x, size: 15, color: ContrastPalette.of(context).textHint),
+                    tooltip: s.strings.care.map_clear,
+                    onPressed: searchCtrl.clear,
+                  ),
+            border: _searchBorder(ContrastPalette.of(context).border),
+            enabledBorder: _searchBorder(ContrastPalette.of(context).border),
+            focusedBorder: _searchBorder(s.accent.main),
+          ).withUnspokenHint(s.strings.checkin.ql_search),
         ),
       ),
     );
@@ -857,6 +863,8 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                             const SizedBox(height: 1),
                             Text(
                               s.strings.checkin.ql_full_sub,
+                              // The "·" separators are read aloud as "dot".
+                              semanticsLabel: s.strings.checkin.a11y_ql_full_sub,
                               style: Typo.bodySm(ar: ar).copyWith(color: AppColors.white85),
                             ),
                           ],

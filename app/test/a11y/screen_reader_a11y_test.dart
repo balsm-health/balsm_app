@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/named_field.dart';
+
 /// What a blind patient gets beyond labels (MASTER §7.3): focus that lands on
 /// the title when a screen, sheet or tab opens; reading order that follows
 /// what is seen; errors and blocked Saves that are spoken; a QR scanner that
@@ -352,6 +354,29 @@ void main() {
         (n) => n.label == s.strings.meds.rx_add && n.getSemanticsData().flagsCollection.isButton,
       );
       expect(add.evaluate().single, isSemantics(isEnabled: false, hint: s.strings.meds.rx_a11y_need_content));
+      handle.dispose();
+    });
+  });
+
+  group('form fields carry their visible label', () {
+    testWidgets('a prescription draft: name, doctor and medication, empty and typed', (tester) async {
+      final handle = tester.ensureSemantics();
+      final s = await pump(tester, const SingleChildScrollView(child: AddPrescriptionSheet()));
+      await tester.pumpAndSettle();
+      final m = s.strings.meds;
+      // The medication name has no label above: its hint is its name, kept
+      // once typed in and not read twice while empty.
+      for (final label in [m.rx_name, m.rx_doctor_name, m.rx_med_name_ph]) {
+        final field = find.descendant(
+          of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label),
+          matching: find.byType(TextField),
+        );
+        expectNamedField(tester, field, label);
+        await tester.enterText(field, 'Sample');
+        await tester.pump();
+        expectNamedField(tester, field, label);
+      }
+      await expectAccessible(tester);
       handle.dispose();
     });
   });

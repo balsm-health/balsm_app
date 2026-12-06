@@ -103,12 +103,16 @@ class _BalsmFieldState extends State<BalsmField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          widget.label,
-          style: TextStyle(
-            fontSize: FontSizes.bodySm,
-            fontWeight: FontWeight.w600,
-            color: palette.textSecondary,
+        // The label is spoken as the text field's own name (below), so the
+        // drawn line is not a second node read before it.
+        ExcludeSemantics(
+          child: Text(
+            widget.label,
+            style: TextStyle(
+              fontSize: FontSizes.bodySm,
+              fontWeight: FontWeight.w600,
+              color: palette.textSecondary,
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -131,26 +135,31 @@ class _BalsmFieldState extends State<BalsmField> {
                     ]
                   : null,
             ),
-            child: TextField(
-              controller: widget.controller,
-              keyboardType: _keyboardType,
-              inputFormatters: _formatters,
-              maxLines: widget.maxLines,
-              enabled: widget.enabled,
-              autofocus: widget.autofocus,
-              style: const TextStyle(
-                fontSize: FontSizes.subhead,
-                color: AppColors.textPrimary,
+            // Merges into the text field's node: "Name, edit box", kept after
+            // typing, where a hint alone would vanish.
+            child: Semantics(
+              label: widget.label,
+              child: TextField(
+                controller: widget.controller,
+                keyboardType: _keyboardType,
+                inputFormatters: _formatters,
+                maxLines: widget.maxLines,
+                enabled: widget.enabled,
+                autofocus: widget.autofocus,
+                style: const TextStyle(
+                  fontSize: FontSizes.subhead,
+                  color: AppColors.textPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: TextStyle(color: palette.textHint),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  border: InputBorder.none,
+                  isDense: true,
+                ),
+                onChanged: widget.onChanged,
+                onSubmitted: widget.onSubmitted,
               ),
-              decoration: InputDecoration(
-                hintText: widget.hint,
-                hintStyle: TextStyle(color: palette.textHint),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-              onChanged: widget.onChanged,
-              onSubmitted: widget.onSubmitted,
             ),
           ),
         ),
@@ -174,4 +183,27 @@ class _BalsmFieldState extends State<BalsmField> {
       ],
     );
   }
+}
+
+/// For a text field whose name is its own hint (a search box, "Medication
+/// name" with no label above). The caller names the field with
+/// `Semantics(label: <the hint>)`, so the name survives typing, and draws the
+/// hint with this instead of `hintText`, or an empty field would read it twice.
+extension UnspokenHint on InputDecoration {
+  /// [text] drawn as the hint (in [hintStyle], else the placeholder ink of
+  /// the current [ContrastPalette]), left out of the spoken name. The
+  /// decoration has no `hintText` of its own.
+  InputDecoration withUnspokenHint(String text) => copyWith(
+        hint: ExcludeSemantics(
+          child: Builder(
+            builder: (context) => Text(
+              text,
+              style: hintStyle ?? TextStyle(color: ContrastPalette.of(context).textHint),
+              textDirection: hintTextDirection,
+              maxLines: hintMaxLines,
+              overflow: hintMaxLines == null ? null : TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
 }

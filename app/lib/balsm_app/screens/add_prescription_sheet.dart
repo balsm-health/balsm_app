@@ -310,48 +310,54 @@ class _LabeledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 13, color: ContrastPalette.of(context).textHint),
-                const SizedBox(width: 6),
+          // Spoken as the field's own name (below), not as a second node.
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 13, color: ContrastPalette.of(context).textHint),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: Typo.meta(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+                ),
               ],
-              Text(
-                label,
-                style: Typo.meta(ar: s.rtl)
-                    .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 6),
-          TextField(
-            controller: controller,
-            onChanged: (_) => (context as Element).markNeedsBuild(),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: Typo.body(ar: s.rtl)
-                  .copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
-              filled: true,
-              fillColor: AppColors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(
-                  color: ContrastPalette.of(context).border,
-                  width: ContrastPalette.of(context).outline(1.5),
+          Semantics(
+            label: label,
+            child: TextField(
+              controller: controller,
+              onChanged: (_) => (context as Element).markNeedsBuild(),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: Typo.body(ar: s.rtl)
+                    .copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
+                filled: true,
+                fillColor: AppColors.white,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: BorderSide(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(
-                  color: ContrastPalette.of(context).border,
-                  width: ContrastPalette.of(context).outline(1.5),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: BorderSide(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+                ),
               ),
             ),
           ),

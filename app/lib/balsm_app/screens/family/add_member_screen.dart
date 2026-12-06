@@ -155,11 +155,15 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
     final relation = _Labeled(label: f.f_relation, child: _RelationChips(formKey: _key));
     final name = _Labeled(
       label: f.f_name,
-      child: TextField(
-        controller: _name,
-        onChanged: (v) => ref.read(memberFormProvider(_key).notifier).setName(v),
-        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-        decoration: _memberInputDecoration(context, s, f.f_name_ph(s.gender)),
+      labelsChild: true,
+      child: Semantics(
+        label: f.f_name,
+        child: TextField(
+          controller: _name,
+          onChanged: (v) => ref.read(memberFormProvider(_key).notifier).setName(v),
+          style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+          decoration: _memberInputDecoration(context, s, f.f_name_ph(s.gender)),
+        ),
       ),
     );
     return FamilyScaffold(
@@ -179,7 +183,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
       children: [
         if (editing == null) ...[_Steps(step: 1, two: adult), relation, name] else ...[name, relation],
         _Labeled(label: f.f_group, child: _GroupPicker(formKey: _key, newGroupName: _newGroupName)),
-        _Labeled(label: f.f_dob, child: _DobField(formKey: _key)),
+        _Labeled(label: f.f_dob, labelsChild: true, child: _DobField(formKey: _key)),
         _Labeled(label: f.f_sex, child: _SexField(formKey: _key)),
         if (editing == null)
           _Labeled(label: '${f.f_blood} · ${f.optional}', child: _BloodField(formKey: _key))
@@ -264,9 +268,13 @@ class _MedicalRow extends StatelessWidget {
 
 /// A form field with its label above.
 class _Labeled extends StatelessWidget {
-  const _Labeled({required this.label, required this.child});
+  const _Labeled({required this.label, required this.child, this.labelsChild = false});
   final String label;
   final Widget child;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
 
   @override
   Widget build(BuildContext context) {
@@ -276,10 +284,13 @@ class _Labeled extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.meta(ar: s.rtl)
-                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+          ExcludeSemantics(
+            excluding: labelsChild,
+            child: Text(
+              label,
+              style: Typo.meta(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+            ),
           ),
           const SizedBox(height: 8),
           child,
@@ -351,13 +362,16 @@ class _GroupPicker extends ConsumerWidget {
         ),
         if (newGroup) ...[
           const SizedBox(height: 10),
-          TextField(
-            controller: newGroupName,
-            autofocus: true,
-            maxLength: MemberGroup.maxNameLength,
-            onChanged: (v) => notifier().setNewGroupName(v),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-            decoration: _memberInputDecoration(context, s, f.new_group_ph).copyWith(counterText: ''),
+          Semantics(
+            label: f.new_group,
+            child: TextField(
+              controller: newGroupName,
+              autofocus: true,
+              maxLength: MemberGroup.maxNameLength,
+              onChanged: (v) => notifier().setNewGroupName(v),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+              decoration: _memberInputDecoration(context, s, f.new_group_ph).copyWith(counterText: ''),
+            ),
           ),
         ],
       ],
@@ -402,9 +416,15 @@ class _DobField extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // "Date of birth, not set" or with the date: the placeholder
+        // "DD / MM / YYYY" alone said neither what nor whether. One label,
+        // name first: Android reads a `value:` before the label.
         Semantics(
           container: true,
           button: true,
+          label: s.strings.common.a11y_named(f.f_dob, dob == null ? s.strings.common.a11y_not_set : formatDay(dob)),
+          excludeSemantics: true,
+          onTap: () => _pick(context, ref, dob),
           child: GestureDetector(
             onTap: () => _pick(context, ref, dob),
             child: InputDecorator(

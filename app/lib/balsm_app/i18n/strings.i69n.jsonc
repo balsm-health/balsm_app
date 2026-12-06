@@ -109,6 +109,10 @@
     "map_nearby": "Nearby care",
     "map_search_ph": "Search clinics, pharmacies…",
     "map_all": "All",
+    // Screen reader: the map's type filter, offline-map button and credits.
+    "map_type_a11y": "Place type",
+    "map_download_a11y": "Download offline map",
+    "map_credits_a11y": "Map credits",
     "map_distance": "away",
     // Screen reader: what is said when a map pin opens its place card.
     "map_a11y_place(String name, String type)": "$name, $type",
@@ -222,6 +226,8 @@
     "type_lab": "Labs",
     "type_scan": "Scan centers",
     "type_store": "Med. stores",
+    // type_store as spoken: no abbreviation.
+    "type_store_a11y": "Medical supply stores",
     "map_a11y_cluster(int n)": "${_plural(n, one:'1 place here', other:'$n places here')}",
     "map_a11y_zoom": "zoom in",
     "map_a11y_pin(String type)": "Map pin: $type",
@@ -284,6 +290,8 @@
     "ql_add_document(Gender gender)": "Add a document",
     "full_checkin": "Full check-in",
     "ql_full_sub": "Mood · BP · glucose · meds",
+    // ql_full_sub as spoken: no "·" separators.
+    "a11y_ql_full_sub": "Mood, blood pressure, glucose and medicines",
     "quick_log_or(Gender gender)": "or log just one",
     "ql_save": "Save",
     "ql_saved": "Saved",
@@ -450,6 +458,11 @@
     "del_title(String what)": "Delete $what?",
     "del_done(String what)": "$what deleted",
     "a11y_add": "Add",
+    // Screen reader: a control named first, then its value ("Date of birth, Not set").
+    // Android reads a node's value before its label, so the two are joined in the label.
+    "a11y_named(String name, String value)": "$name, $value",
+    // Screen reader: a field or setting with no value yet.
+    "a11y_not_set": "Not set",
     "a11y_locate": "Find my location",
     "a11y_download": "Download",
     "a11y_qr": "QR code",
@@ -634,6 +647,11 @@
     "sc_providers": "providers",
     "sc_places": "places nearby",
     "sc_records": "Records",
+    // The unit after a shortcut tile's count, agreeing with it (Arabic
+    // "0 مكان" read wrong).
+    "sc_providers_n(int n)": "${_plural(n, one:'provider', other:'providers')}",
+    "sc_places_n(int n)": "${_plural(n, one:'place nearby', other:'places nearby')}",
+    "sc_documents_n(int n)": "${_plural(n, one:'document', other:'documents')}",
     "viewing_member(String name)": "$name is selected",
     // Member Home (Mother & Child, home-mc.jsx HomeMemberV2): Home while a family
     // member is the active profile. $name is the member's short name. Copy about
@@ -923,7 +941,7 @@
     "pv_set_pw_signed_out": "Your session has ended. Sign in again, then set your password.",
     "pv_security": "Security",
     "pv_bio": "Biometric app lock",
-    "pv_bio_h(Gender gender)": "Unlock with Face ID / fingerprint",
+    "pv_bio_h(Gender gender)": "Unlock with your face or fingerprint",
     "pv_pin": "Require PIN on open",
     "pv_pin_h": "An extra layer of protection",
     "pv_yourdata": "Your data",
@@ -1530,6 +1548,8 @@
     "picker_title(Gender gender)": "Whose profile?",
     "picker_sub(Gender gender)": "Choose whose health information the app shows.",
     "picker_you(Gender gender)": "You · account holder",
+    // picker_you as spoken: no "·" read as "dot".
+    "picker_you_a11y(Gender gender)": "You, the account holder",
     "manage_family": "Manage family",
     "picker_note(Gender gender)": "These are your family's profiles on this phone. To switch Balsm accounts, tap your photo at the top of Home.",
     "acc_sub": "Balsm accounts signed in on this phone. Each one has its own sign-in.",

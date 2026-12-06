@@ -196,7 +196,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
       if (userId != null)
         RoundBtn(
           icon: LucideIcons.plus,
-          semanticLabel: s.strings.common.a11y_add,
+          semanticLabel: s.strings.meds.med_add_title,
           iconSize: 20,
           onTap: () => _openAddMedication(userId),
         ),
@@ -232,9 +232,14 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              member == null ? s.strings.meds.regimen : s.strings.meds.regimen_of(member.shortName),
-                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                            // A node of its own, read after the title: on its
+                            // own it merged into the row and was read first.
+                            Semantics(
+                              container: true,
+                              child: Text(
+                                member == null ? s.strings.meds.regimen : s.strings.meds.regimen_of(member.shortName),
+                                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                              ),
                             ),
                             // Large text: the storage pill and the actions go
                             // under the title, which keeps the row's width.

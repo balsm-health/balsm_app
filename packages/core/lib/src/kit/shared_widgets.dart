@@ -5,6 +5,7 @@ import '../domain/western_digits.dart';
 import '../localization/core_messages.dart';
 import 'a11y/screen_reader.dart';
 import 'tokens.dart';
+import 'widgets/balsm_field.dart';
 
 class BalsmButton extends StatelessWidget {
   const BalsmButton({
@@ -103,20 +104,26 @@ class BalsmTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: FontSizes.bodySm, fontWeight: FontWeight.w600, color: AppColors.ink700),
+        // Spoken as the text field's own name (below), not as a second node.
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: FontSizes.bodySm, fontWeight: FontWeight.w600, color: AppColors.ink700),
+          ),
         ),
         const SizedBox(height: 6),
-        TextFormField(
-          controller: controller,
-          keyboardType: keyboardType,
-          onChanged: switch (onChanged) { final onChanged? => (v) => onChanged(toWesternDigits(v)), _ => null },
-          obscureText: obscureText,
-          inputFormatters: inputFormatters,
-          decoration: InputDecoration(
-            hintText: hint,
-            errorText: errorText,
+        Semantics(
+          label: label,
+          child: TextFormField(
+            controller: controller,
+            keyboardType: keyboardType,
+            onChanged: switch (onChanged) { final onChanged? => (v) => onChanged(toWesternDigits(v)), _ => null },
+            obscureText: obscureText,
+            inputFormatters: inputFormatters,
+            decoration: InputDecoration(
+              hintText: hint,
+              errorText: errorText,
+            ),
           ),
         ),
       ],
@@ -229,11 +236,13 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
         children: [
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 8),
-            child: TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: widget.searchHint,
-                prefixIcon: const Icon(Icons.search, size: 20),
+            child: Semantics(
+              label: widget.searchHint,
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search, size: 20),
+                ).withUnspokenHint(widget.searchHint),
               ),
             ),
           ),

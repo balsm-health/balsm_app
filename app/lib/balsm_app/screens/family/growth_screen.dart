@@ -144,14 +144,16 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                   Expanded(
                     child: LogField(
                       label: g.weight,
-                      child: _MeasureField(controller: _weight),
+                      labelsChild: true,
+                      child: _MeasureField(controller: _weight, label: g.weight),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: LogField(
                       label: g.height,
-                      child: _MeasureField(controller: _height),
+                      labelsChild: true,
+                      child: _MeasureField(controller: _height, label: g.height),
                     ),
                   ),
                 ],
@@ -218,20 +220,26 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
 
 /// A weight or height: digits (Western or Arabic-Indic) and one separator.
 class _MeasureField extends StatelessWidget {
-  const _MeasureField({required this.controller});
+  const _MeasureField({required this.controller, required this.label});
   final TextEditingController controller;
 
+  /// The visible label above, spoken as this field's own name.
+  final String label;
+
   @override
-  Widget build(BuildContext context) => TextField(
-        controller: controller,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹.,٫]')),
-          LengthLimitingTextInputFormatter(6),
-        ],
-        textDirection: TextDirection.ltr,
-        style: Typo.num(weight: FontWeight.w500),
-        decoration: logInputDecoration(context, AppScope.of(context), null),
+  Widget build(BuildContext context) => Semantics(
+        label: label,
+        child: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹.,٫]')),
+            LengthLimitingTextInputFormatter(6),
+          ],
+          textDirection: TextDirection.ltr,
+          style: Typo.num(weight: FontWeight.w500),
+          decoration: logInputDecoration(context, AppScope.of(context), null),
+        ),
       );
 }
 

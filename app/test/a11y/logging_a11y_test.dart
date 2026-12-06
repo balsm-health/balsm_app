@@ -22,6 +22,8 @@ import 'package:medications/medications.dart';
 import 'package:records/records.dart';
 import 'package:self_report/self_report.dart';
 
+import '../support/named_field.dart';
+
 /// Screen-reader support on the health-logging screens: quick log, the
 /// one-metric forms, the full check-in, Trends, a day's records, the records
 /// vault and the Home check-in and vitals cards.
@@ -155,13 +157,69 @@ void main() {
         ),
       );
 
+  testWidgets('quick log: the search field is named, empty and typed', (tester) async {
+    final (s, handle) = await pump(tester, opener());
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    expectNamedField(tester, field, s.strings.checkin.ql_search);
+    await tester.enterText(field, 'wei');
+    await tester.pump();
+    expectNamedField(tester, field, s.strings.checkin.ql_search);
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  testWidgets('adding a record: title and tags carry their labels, empty and typed', (tester) async {
+    final (s, handle) = await pump(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showAddRecord(context, initialType: RecordType.lab),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final r = s.strings.records;
+    for (final label in [r.rec_title, r.rec_tags]) {
+      final field = find.descendant(
+        of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label),
+        matching: find.byType(TextField),
+      );
+      expectNamedField(tester, field, label);
+      await tester.enterText(field, 'Sample');
+      await tester.pump();
+      expectNamedField(tester, field, label);
+    }
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
   testWidgets('quick log: the list', (tester) async {
     final (s, handle) = await pump(tester, opener());
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await expectAccessible(tester);
 
-    expect(tester.getSemantics(find.text(s.strings.checkin.ql_title)), isSemantics(isHeader: true));
+    final title = tester.getSemantics(find.text(s.strings.checkin.ql_title));
+    expect(title, isSemantics(isHeader: true, label: s.strings.checkin.ql_title));
+    // The title and Close are two nodes, and dragging the sheet is not offered
+    // as scrolling.
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(s.strings.common.a11y_close)),
+      isSemantics(isButton: true, hasTapAction: true, label: s.strings.common.a11y_close),
+    );
+    expect(title.getSemanticsData().hasAction(SemanticsAction.scrollUp), isFalse);
+    expect(title.getSemanticsData().hasAction(SemanticsAction.scrollDown), isFalse);
+    // "Mood · BP · …" is read without "dot".
+    expect(find.bySemanticsLabel(RegExp(RegExp.escape(s.strings.checkin.a11y_ql_full_sub))), findsOne);
+    expect(find.bySemanticsLabel(RegExp('·')), findsNothing);
     // The group captions are drawn in capitals but read in sentence case.
     expect(find.bySemanticsLabel(s.strings.checkin.ql_vitals), findsOne);
     expect(
@@ -274,11 +332,9 @@ void main() {
     // The +/− discs are named; the amount reads with its unit.
     await tester.tap(find.bySemanticsLabel(c.a11y_qty_more));
     await tester.pumpAndSettle();
-    // The amount itself (the heading above it reads "Quantity" too).
-    final amount = find.byWidgetPredicate(
-      (w) => w is Semantics && w.properties.label == c.sd_quantity && (w.properties.liveRegion ?? false),
-    );
-    expect(tester.getSemantics(amount).value, '50 ${c.sd_ml}');
+    // The amount itself, name first in one label: Android reads a `value:`
+    // before the label.
+    expect(find.bySemanticsLabel(s.strings.common.a11y_named(c.sd_quantity, '50 ${c.sd_ml}')), findsOne);
     expect(
       tester.getSemantics(find.bySemanticsLabel(c.sd_blood)),
       isSemantics(hasCheckedState: true, isChecked: false),
@@ -302,12 +358,17 @@ void main() {
   testWidgets('blood pressure: each box names itself and reads what was typed', (tester) async {
     final (s, handle) = await pump(tester, form(CheckInMetric.bloodPressure));
     final c = s.strings.checkin;
-    final systolic = find.bySemanticsLabel(c.sys);
-    expect(tester.getSemantics(systolic), isSemantics(isSelected: true, value: c.a11y_empty_field));
+    // Name first, then what it holds, in one label ("Systolic, Empty"):
+    // Android reads a `value:` before the label ("Empty, Systolic").
+    final named = s.strings.common.a11y_named;
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(named(c.sys, c.a11y_empty_field))),
+      isSemantics(isSelected: true, value: ''),
+    );
     await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text('1')));
     await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text('2')));
     await tester.pump();
-    expect(tester.getSemantics(systolic).value, '12 ${c.unit_bp}');
+    expect(find.bySemanticsLabel(named(c.sys, '12 ${c.unit_bp}')), findsOne);
     handle.dispose();
   });
 
@@ -499,6 +560,13 @@ void main() {
     final spoken = '${s.strings.profile.m_bp}${c.list_sep}${c.a11y_bp_value('150', '85')} ${c.unit_bp}';
     final bp = find.bySemanticsLabel(RegExp('^${RegExp.escape(spoken)}'));
     expect(tester.getSemantics(bp), isSemantics(isButton: true, hasTapAction: true));
+
+    // The title shows "6 DEC"; a screen reader hears the month's full name
+    // instead of spelling the capitals.
+    final when = day.first.recordedAt.toLocal();
+    final title = '${when.day} ${s.strings.settings.cal_months.split('|')[when.month - 1]}';
+    expect(tester.getSemantics(find.bySemanticsLabel(title)), isSemantics(isHeader: true, label: title));
+    expect(find.bySemanticsLabel(RegExp(r'^\d+ [A-Z]{3}$')), findsNothing);
     handle.dispose();
   });
 

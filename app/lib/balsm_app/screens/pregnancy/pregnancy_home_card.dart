@@ -47,28 +47,35 @@ class PregnancyHomeCards extends ConsumerWidget {
     } else if (mother == null && all.isEmpty && dismissed == false && s.gender != Gender.male) {
       child = Stack(
         children: [
-          PCard(
-            onTap: () => openPregnancy(context, ref),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                const IconSquare(LucideIcons.sprout, bg: babyWash, fg: babyInk, size: 44, iconSize: 20),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p.title,
-                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                      ),
-                      Text(p.prompt_b, style: Typo.metaOf(context, ar: s.rtl)),
-                    ],
+          // One button, the card's size: [PCard] adds no role without a
+          // label, so TalkBack read a plain clickable view.
+          Semantics(
+            container: true,
+            button: true,
+            child: PCard(
+              onTap: () => openPregnancy(context, ref),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  const IconSquare(LucideIcons.sprout, bg: babyWash, fg: babyInk, size: 44, iconSize: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.title,
+                          style:
+                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                        ),
+                        Text(p.prompt_b, style: Typo.metaOf(context, ar: s.rtl)),
+                      ],
+                    ),
                   ),
-                ),
-                // Room for the ✕, which sits over the card's end.
-                const SizedBox(width: 28),
-              ],
+                  // Room for the ✕, which sits over the card's end.
+                  const SizedBox(width: 28),
+                ],
+              ),
             ),
           ),
           PositionedDirectional(
@@ -163,7 +170,10 @@ class _TrackerCard extends ConsumerWidget {
     final p = s.strings.pregnancy;
     final info = pregnancy.infoOn(DateTime.now());
     final visit = pregnancy.nextVisit;
+    // `container:` keeps the role on the card's own node: without it the
+    // flag merged upward and TalkBack read a plain clickable view.
     return Semantics(
+      container: true,
       button: true,
       child: Pressable(
         onTap: () => openPregnancy(context, ref, mother: mother),

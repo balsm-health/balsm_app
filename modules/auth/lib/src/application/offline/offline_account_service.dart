@@ -141,6 +141,13 @@ class OfflineAccountService {
     return (email: await _s.readToken(kEmail) ?? '', password: pw);
   }
 
+  /// The device-only account's email (lower-cased as entered), or null when
+  /// there is none — an online or signed-out install. PHI: never log it.
+  Future<String?> localEmail() async {
+    final email = (await _s.readToken(kEmail))?.trim();
+    return email == null || email.isEmpty ? null : email;
+  }
+
   Future<void> clearPlainPassword() => _s.deleteToken(kPlain);
 
   Future<void> markOnline() async {

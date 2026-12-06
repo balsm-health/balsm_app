@@ -248,20 +248,23 @@ class _HandleField extends ConsumerWidget {
                 ),
               ),
               Expanded(
-                child: TextField(
-                  controller: controller,
-                  autofocus: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  style: const TextStyle(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
-                  decoration: const InputDecoration(
-                    hintText: 'yourhandle',
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 4),
+                child: Semantics(
+                  label: m.handle.title,
+                  child: TextField(
+                    controller: controller,
+                    autofocus: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: const TextStyle(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
+                    decoration: const InputDecoration(
+                      hintText: 'yourhandle',
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    onChanged: onChanged,
+                    onSubmitted: onSubmitted,
                   ),
-                  onChanged: onChanged,
-                  onSubmitted: onSubmitted,
                 ),
               ),
               _StatusIcon(status: status),

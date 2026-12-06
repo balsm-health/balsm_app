@@ -170,14 +170,20 @@ class _TermsLineState extends State<TermsLine> {
       decoration: TextDecoration.underline,
       decorationColor: ContrastPalette.of(context).accent(s.accent).d,
     );
+    // A screen reader gets the whole sentence first, then the two links, each
+    // activatable. The "and" between them and the closing "." would be read
+    // as fragments of their own; their empty labels leave nothing to focus.
     return Text.rich(
       TextSpan(
         children: [
-          TextSpan(text: '${a.ph_terms_pre} '),
+          TextSpan(
+            text: '${a.ph_terms_pre} ',
+            semanticsLabel: '${a.ph_terms_pre} ${a.ph_terms_link} ${a.ph_terms_and} ${a.ph_priv_link}.',
+          ),
           TextSpan(text: a.ph_terms_link, style: link, recognizer: _terms),
-          TextSpan(text: ' ${a.ph_terms_and} '),
+          TextSpan(text: ' ${a.ph_terms_and} ', semanticsLabel: ''),
           TextSpan(text: a.ph_priv_link, style: link, recognizer: _privacy),
-          const TextSpan(text: '.'),
+          const TextSpan(text: '.', semanticsLabel: ''),
         ],
       ),
       textAlign: TextAlign.center,

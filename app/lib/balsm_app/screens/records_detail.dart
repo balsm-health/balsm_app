@@ -887,12 +887,17 @@ class _RecordForm extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Field(label: r.rec_title, child: _RecordInput(controller: title, hint: r.rec_title_ph)),
+        _Field(
+          label: r.rec_title,
+          labelsChild: true,
+          child: _RecordInput(controller: title, label: r.rec_title, hint: r.rec_title_ph),
+        ),
         const SizedBox(height: 18),
         DateTimeWhen(when: draft.takenAt, onChanged: drafts.setDate),
         const SizedBox(height: 18),
         _Field(
           label: r.rec_tags,
+          labelsChild: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -907,6 +912,7 @@ class _RecordForm extends ConsumerWidget {
               ],
               _RecordInput(
                 controller: tagDraft,
+                label: r.rec_tags,
                 hint: r.rec_tags_ph(s.gender),
                 onSubmitted: (v) {
                   final t = v.trim();
@@ -1062,8 +1068,11 @@ List<String> _suggestedTags(PatientAppState s, RecordType type) {
 
 /// `.b-input` as the record sheets draw it — add record and edit record.
 class _RecordInput extends StatelessWidget {
-  const _RecordInput({required this.controller, this.hint, this.onSubmitted});
+  const _RecordInput({required this.controller, required this.label, this.hint, this.onSubmitted});
   final TextEditingController controller;
+
+  /// The visible label above, spoken as this field's own name.
+  final String label;
   final String? hint;
   final ValueChanged<String>? onSubmitted;
 
@@ -1074,21 +1083,24 @@ class _RecordInput extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadii.md),
           borderSide: BorderSide(color: c, width: 1.5),
         );
-    return TextField(
-      controller: controller,
-      onSubmitted: onSubmitted,
-      textInputAction: onSubmitted == null ? TextInputAction.next : TextInputAction.done,
-      style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle:
-            Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
-        filled: true,
-        fillColor: AppColors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        border: b(ContrastPalette.of(context).border),
-        enabledBorder: b(ContrastPalette.of(context).border),
-        focusedBorder: b(s.accent.main),
+    return Semantics(
+      label: label,
+      child: TextField(
+        controller: controller,
+        onSubmitted: onSubmitted,
+        textInputAction: onSubmitted == null ? TextInputAction.next : TextInputAction.done,
+        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle:
+              Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
+          filled: true,
+          fillColor: AppColors.white,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          border: b(ContrastPalette.of(context).border),
+          enabledBorder: b(ContrastPalette.of(context).border),
+          focusedBorder: b(s.accent.main),
+        ),
       ),
     );
   }
@@ -1182,9 +1194,13 @@ class _RecordAdded extends StatelessWidget {
 }
 
 class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.child});
+  const _Field({required this.label, required this.child, this.labelsChild = false});
   final String label;
   final Widget child;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
 
   @override
   Widget build(BuildContext context) {
@@ -1192,12 +1208,15 @@ class _Field extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            label,
-            style: Typo.bodySm(ar: s.rtl)
-                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+        ExcludeSemantics(
+          excluding: labelsChild,
+          child: Semantics(
+            header: true,
+            child: Text(
+              label,
+              style: Typo.bodySm(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+            ),
           ),
         ),
         const SizedBox(height: 8),
