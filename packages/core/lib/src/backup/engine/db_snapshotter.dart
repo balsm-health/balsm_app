@@ -22,6 +22,7 @@ class DbSnapshotter {
   final Directory _tempDir;
 
   static const _snapshotName = 'snap.db';
+  static final _tableName = RegExp(r'^[a-z_]+$');
 
   /// Exports the live database into `<tempDir>/snap.db`, encrypted with
   /// [snapshotKey] (32 bytes). The caller deletes the returned file.
@@ -50,14 +51,21 @@ class DbSnapshotter {
   /// Re-keys [snapshot] (opened with [snapshotKey]) into a new database at
   /// [target] encrypted with [targetKeyHex], keeping `user_version`. [target]
   /// must not exist; it is removed again if the import fails.
+  ///
+  /// Every row of the tables named in [clearTables] is then deleted from
+  /// [target] (e.g. sync state that belongs to the old installation); a
+  /// named table the snapshot does not have is skipped. Names must match
+  /// `^[a-z_]+$`.
   Future<void> importInto({
     required File snapshot,
     required Uint8List snapshotKey,
     required File target,
     required String targetKeyHex,
+    List<String> clearTables = const [],
   }) async {
     final snapshotHex = _rawKeyHex(snapshotKey);
     if (!isValidDbKeyHex(targetKeyHex)) throw ArgumentError('target database key is malformed');
+    if (!clearTables.every(_tableName.hasMatch)) throw ArgumentError('table name is malformed');
     if (target.existsSync()) throw StateError('import target already exists');
 
     final source = _openSnapshot(snapshot, snapshotHex);
@@ -66,6 +74,9 @@ class DbSnapshotter {
       source.execute("ATTACH DATABASE '${_quote(target.path)}' AS tgt KEY \"x'$targetKeyHex'\"");
       source.select("SELECT sqlcipher_export('tgt')");
       source.execute('PRAGMA tgt.user_version = $version');
+      final present =
+          source.select("SELECT name FROM tgt.sqlite_master WHERE type = 'table'").map((r) => r.values.first).toSet();
+      clearTables.where(present.contains).map((t) => 'DELETE FROM tgt.$t').forEach(source.execute);
       source.execute('DETACH DATABASE tgt');
     } on Object {
       source.dispose();

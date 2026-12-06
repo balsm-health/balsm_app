@@ -108,6 +108,25 @@ void main() {
     expect(column(raw, 'PRAGMA user_version'), [7]);
   });
 
+  test('importInto empties clearTables in the target only, skipping absent ones', () async {
+    final s = snapshotter();
+    final snap = await s.export(snapshotKey);
+    final target = File('${dir.path}/restored.db');
+    final targetKey = generateDbKeyHex();
+    await s.importInto(
+      snapshot: snap,
+      snapshotKey: snapshotKey,
+      target: target,
+      targetKeyHex: targetKey,
+      clearTables: ['snap_b', 'not_a_table'],
+    );
+
+    final raw = open(target, targetKey);
+    expect(column(raw, 'SELECT v FROM snap_a ORDER BY id'), ['a1', 'a2']);
+    expect(column(raw, 'SELECT count(*) FROM snap_b'), [0]);
+    expect(column(open(snap, hexOf(snapshotKey)), 'SELECT count(*) FROM snap_b'), [1]);
+  });
+
   test('a keyed snapshot with no tables is refused and leaves no target', () async {
     final snap = File('${dir.path}/no_tables.db');
     final raw = sqlite.sqlite3.open(snap.path)

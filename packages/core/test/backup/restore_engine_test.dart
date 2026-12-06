@@ -1,0 +1,398 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:core/core.dart';
+import 'package:core/src/db/db_key.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes/in_memory_backup_store.dart';
+
+class _MemKeychain extends SecureStorageWrapper {
+  final Map<String, String> data = {};
+  @override
+  Future<String?> readToken(String key) async => data[key];
+  @override
+  Future<void> writeToken(String key, String value) async => data[key] = value;
+  @override
+  Future<void> deleteToken(String key) async => data.remove(key);
+}
+
+/// A keychain whose every read fails (a platform/format error).
+class _BrokenKeychain extends _MemKeychain {
+  @override
+  Future<String?> readToken(String key) async => throw const FormatException('keychain unreadable');
+}
+
+/// Records every `get` and can fail the n-th one under a prefix.
+class _CountingStore extends InMemoryBackupStore {
+  final List<String> gets = [];
+  String? failPrefix;
+  int failOnNth = 0;
+  int _seen = 0;
+
+  @override
+  Future<Uint8List?> get(String path) {
+    gets.add(path);
+    final prefix = failPrefix;
+    if (prefix != null && path.startsWith(prefix) && ++_seen == failOnNth) {
+      failPrefix = null;
+      throw const BackupUnavailableException('connection lost');
+    }
+    return super.get(path);
+  }
+}
+
+/// Core host tests have no SQLCipher: the "database" is a JSON map of
+/// table -> rows, exported to and imported from plain files.
+class _FakeSnapshotter implements DbSnapshotter {
+  _FakeSnapshotter(this.tempDir, [Map<String, List<String>>? tables]) : tables = tables ?? {};
+
+  final Directory tempDir;
+  Map<String, List<String>> tables;
+  final List<List<String>> clearTablesCalls = [];
+
+  @override
+  Future<File> export(Uint8List snapshotKey) async {
+    final f = File('${tempDir.path}/snap.db');
+    await f.writeAsString(jsonEncode(tables));
+    return f;
+  }
+
+  @override
+  Future<int> sourceBytes() async => 10;
+
+  @override
+  Future<void> importInto({
+    required File snapshot,
+    required Uint8List snapshotKey,
+    required File target,
+    required String targetKeyHex,
+    List<String> clearTables = const [],
+  }) async {
+    if (!isValidDbKeyHex(targetKeyHex)) throw ArgumentError('bad key');
+    if (target.existsSync()) throw StateError('import target already exists');
+    final Map<String, dynamic> json;
+    try {
+      json = jsonDecode(await snapshot.readAsString()) as Map<String, dynamic>;
+    } on Object {
+      throw StateError('snapshot corrupt');
+    }
+    clearTablesCalls.add(clearTables);
+    await target.writeAsString(
+      jsonEncode(json.map((k, v) => MapEntry(k, clearTables.contains(k) ? const <String>[] : v))),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Accounts implements BackupAccountsReader {
+  @override
+  Future<List<ManifestAccount>> accounts() async => const [
+        ManifestAccount(id: 'u1', type: 'server', displayName: 'One'),
+        ManifestAccount(id: 'u2', type: 'device_only', displayName: 'Two'),
+      ];
+}
+
+void main() {
+  const u1 = UserId.value('u1');
+  const u2 = UserId.value('u2');
+  const oldDbKey = 'old-db-key';
+  final oldDbBytes = utf8.encode('the old phone database');
+  final sourceTables = {
+    'records': ['r1', 'r2'],
+    'sync_outbox': ['pending-1'],
+    'sync_cursor': ['cursor-1'],
+  };
+
+  late Directory sourceRoot;
+  late Directory sourceTemp;
+  late _MemKeychain sourceLocal;
+  late BackupKeyVault sourceKeyVault;
+  late EncryptedFileStore sourceVault;
+  late _FakeSnapshotter sourceDb;
+  late _CountingStore store;
+
+  late Directory phone;
+  late _MemKeychain local;
+  late BackupKeyVault keyVault;
+  late EncryptedFileStore vault;
+  late _FakeSnapshotter db;
+  late File dbFile;
+  late Directory workDir;
+  late int free;
+  late int closes;
+
+  Future<List<int>> keyFor(UserId u) async => List<int>.generate(32, (i) => (i * 7 + u.value.length) & 0xff);
+  Uint8List bytesOf(String s) => Uint8List.fromList(utf8.encode(s));
+
+  BackupEngine backupEngine({
+    BackupKeyVault? kv,
+    _MemKeychain? localStore,
+    DateTime? at,
+    int schemaVersion = 7,
+  }) =>
+      BackupEngine(
+        store: store,
+        keyVault: kv ?? sourceKeyVault,
+        db: sourceDb,
+        vault: sourceVault,
+        accounts: _Accounts(),
+        device: const DeviceIdentity(installId: 'old-phone', model: 'Pixel 7', platform: 'android', appVersion: '1.0'),
+        local: localStore ?? sourceLocal,
+        freeBytes: () async => 1 << 30,
+        schemaVersion: schemaVersion,
+        now: at == null ? null : () => at,
+      );
+
+  RestoreEngine restoreEngine({int appSchemaVersion = 7, BackupKeyVault? kv}) => RestoreEngine(
+        store: store,
+        keyVault: kv ?? keyVault,
+        local: local,
+        vault: vault,
+        db: db,
+        workDir: workDir,
+        dbFile: dbFile,
+        closeDb: () async => closes++,
+        appSchemaVersion: appSchemaVersion,
+        freeBytes: () async => free,
+      );
+
+  Future<VaultedKey> sourceKey() async => (await sourceKeyVault.read())!;
+  Future<BackupKeys> keys() async => BackupKeys((await sourceKey()).master);
+  Future<BackupManifest> manifest() async => ManifestCodec.decode(
+        store.objects[BackupPaths.manifest((await sourceKey()).backupId)]!,
+        await (await keys()).manifestKey(),
+      );
+  Future<BackupCandidate> candidate() async => (await restoreEngine().discover()).single;
+
+  Future<Map<String, String>> vaultContents(UserFileStore v) async {
+    final files = await v.listAll();
+    final entries = await Future.wait(
+      files.map((f) async {
+        final plain = await v.read(f.path, scope: UserId.value(f.owner));
+        return MapEntry('${f.owner}/${f.fileName}', utf8.decode(plain!));
+      }),
+    );
+    return Map.fromEntries(entries);
+  }
+
+  Map<String, dynamic> restoredTables() => jsonDecode(dbFile.readAsStringSync()) as Map<String, dynamic>;
+
+  void expectOldDbIntact() {
+    expect(dbFile.readAsBytesSync(), oldDbBytes);
+    expect(local.data[kDbKeyStorageKey], oldDbKey);
+    expect(File('${dbFile.path}.pre-restore').existsSync(), isFalse);
+  }
+
+  setUp(() async {
+    sourceRoot = await Directory.systemTemp.createTemp('restore_src_vault');
+    sourceTemp = await Directory.systemTemp.createTemp('restore_src_tmp');
+    sourceLocal = _MemKeychain();
+    sourceKeyVault = BackupKeyVault(local: sourceLocal);
+    sourceVault = EncryptedFileStore(root: sourceRoot, activeUser: () => u1, keyFor: keyFor);
+    sourceDb = _FakeSnapshotter(sourceTemp, {...sourceTables});
+    store = _CountingStore();
+    await sourceVault.save('a.pdf', bytesOf('alpha'), scope: u1);
+    await sourceVault.save('b.pdf', bytesOf('bravo'), scope: u1);
+    await sourceVault.save('c.pdf', bytesOf('charlie'), scope: u2);
+
+    phone = await Directory.systemTemp.createTemp('restore_phone');
+    local = _MemKeychain()..data[kDbKeyStorageKey] = oldDbKey;
+    keyVault = BackupKeyVault(local: local);
+    // A fresh phone: per-owner file keys are minted on first save.
+    vault = EncryptedFileStore.withKeychainKey(
+      root: Directory('${phone.path}/vault'),
+      activeUser: () => null,
+      keychain: local,
+    );
+    db = _FakeSnapshotter(phone);
+    dbFile = File('${phone.path}/balsm.db')..writeAsBytesSync(oldDbBytes);
+    workDir = Directory('${phone.path}/restore_work');
+    free = 1 << 30;
+    closes = 0;
+  });
+
+  tearDown(() async {
+    await sourceRoot.delete(recursive: true);
+    await sourceTemp.delete(recursive: true);
+    await phone.delete(recursive: true);
+  });
+
+  test('discover lists every backup newest first', () async {
+    await backupEngine(at: DateTime.utc(2026, 11)).run(passwordRequired: false);
+    final otherLocal = _MemKeychain();
+    final otherVault = BackupKeyVault(local: otherLocal);
+    await backupEngine(kv: otherVault, localStore: otherLocal, at: DateTime.utc(2026, 12)).run(passwordRequired: false);
+
+    final found = await restoreEngine().discover();
+
+    expect(found.map((c) => c.backupId), [(await otherVault.read())!.backupId, (await sourceKey()).backupId]);
+    expect(found.map((c) => c.header.createdAt), [DateTime.utc(2026, 12), DateTime.utc(2026, 11)]);
+  });
+
+  group('resolveKey', () {
+    test('a keychain copy for this backup resolves without a password', () async {
+      await backupEngine().run(passwordRequired: false);
+      await keyVault.write(await sourceKey());
+
+      final r = await restoreEngine().resolveKey(await candidate());
+
+      expect(r, isA<KeyResolved>());
+      expect((r as KeyResolved).keys.master, (await sourceKey()).master);
+    });
+
+    test('no keychain copy but a wrapped key asks for the password', () async {
+      await backupEngine().setPassword('correct horse');
+      await backupEngine().run(passwordRequired: true);
+
+      expect(await restoreEngine().resolveKey(await candidate()), isA<PasswordNeeded>());
+    });
+
+    test('a keychain copy for another backup is ignored', () async {
+      await backupEngine().setPassword('correct horse');
+      await backupEngine().run(passwordRequired: true);
+      await keyVault.write(VaultedKey('another-backup', BackupKeys.generate().master));
+
+      expect(await restoreEngine().resolveKey(await candidate()), isA<PasswordNeeded>());
+    });
+
+    test('an unreadable keychain counts as no keychain copy', () async {
+      await backupEngine().setPassword('correct horse');
+      await backupEngine().run(passwordRequired: true);
+      final broken = BackupKeyVault(local: _BrokenKeychain());
+
+      expect(await restoreEngine(kv: broken).resolveKey(await candidate()), isA<PasswordNeeded>());
+    });
+
+    test('a stale password is rejected; the current one resolves', () async {
+      await backupEngine().setPassword('old password');
+      await backupEngine().run(passwordRequired: true);
+      await backupEngine().setPassword('new password');
+      final c = await candidate();
+
+      await expectLater(
+        restoreEngine().resolveKey(c, password: 'old password'),
+        throwsA(isA<RestoreWrongPasswordException>()),
+      );
+      final r = await restoreEngine().resolveKey(c, password: 'new password');
+      expect((r as KeyResolved).keys.master, (await sourceKey()).master);
+    });
+
+    test('no keychain copy and no wrapped key is unrecoverable', () async {
+      await backupEngine().run(passwordRequired: false);
+
+      expect(await restoreEngine().resolveKey(await candidate()), isA<Unrecoverable>());
+    });
+  });
+
+  test("full restore replaces the db, restores both owners' files and marks a takeover", () async {
+    await backupEngine().run(passwordRequired: false);
+    final id = (await sourceKey()).backupId;
+
+    final events = await restoreEngine().restore(await candidate(), await keys()).toList();
+
+    expect(events.last, isA<RestoreDone>());
+    expect((events.last as RestoreDone).accounts.map((a) => a.id), ['u1', 'u2']);
+    expect(events.whereType<RestoreStep>().map((s) => s.stage).toSet(), {'manifest', 'database', 'files'});
+    expect(restoredTables(), {
+      'records': ['r1', 'r2'],
+      'sync_outbox': <String>[],
+      'sync_cursor': <String>[],
+    });
+    expect(db.clearTablesCalls.single, ['sync_outbox', 'sync_cursor']);
+    expect(await vaultContents(vault), {'u1/a.pdf': 'alpha', 'u1/b.pdf': 'bravo', 'u2/c.pdf': 'charlie'});
+    expect(local.data['balsm.backup.pending_takeover'], id);
+    expect(local.data.containsKey(BackupEngine.wrappedKeyStorageKey), isFalse);
+    final vaulted = (await keyVault.read())!;
+    expect(vaulted.backupId, id);
+    expect(vaulted.master, (await sourceKey()).master);
+    final newKey = local.data[kDbKeyStorageKey]!;
+    expect(isValidDbKeyHex(newKey), isTrue);
+    expect(newKey, isNot(oldDbKey));
+    expect(closes, 1);
+    expect(File('${dbFile.path}.pre-restore').existsSync(), isFalse);
+    expect(Directory('${workDir.path}/$id').existsSync(), isFalse);
+  });
+
+  test('a backup from a newer app version is refused before any local write', () async {
+    await backupEngine(schemaVersion: 8).run(passwordRequired: false);
+
+    await expectLater(
+      restoreEngine().restore(await candidate(), await keys()).toList(),
+      throwsA(isA<RestoreNewerVersionException>()),
+    );
+
+    expectOldDbIntact();
+    expect(closes, 0);
+    expect(workDir.existsSync(), isFalse);
+  });
+
+  test('a corrupt latest db object falls back to the previous generation', () async {
+    await backupEngine().run(passwordRequired: false);
+    sourceDb.tables = {
+      ...sourceTables,
+      'records': ['r1', 'r2', 'r3'],
+    };
+    await sourceVault.save('d.pdf', bytesOf('delta'), scope: u2);
+    await backupEngine().run(passwordRequired: false);
+    final id = (await sourceKey()).backupId;
+    expect((await manifest()).generations.map((g) => g.generation), [2, 1]);
+    store.objects[BackupPaths.db(id, 2)] = Uint8List.fromList(utf8.encode('garbage, not a database'));
+
+    final events = await restoreEngine().restore(await candidate(), await keys()).toList();
+
+    expect(events.last, isA<RestoreDone>());
+    expect(restoredTables()['records'], ['r1', 'r2']);
+    expect(await vaultContents(vault), {'u1/a.pdf': 'alpha', 'u1/b.pdf': 'bravo', 'u2/c.pdf': 'charlie'});
+  });
+
+  test('too little free space is refused before any download or local write', () async {
+    await backupEngine().run(passwordRequired: false);
+    final gen = (await manifest()).generations.first;
+    final needed = gen.dbBytes * 2 + 'alpha'.length + 'bravo'.length + 'charlie'.length;
+    free = needed - 1;
+    final c = await candidate();
+    store.gets.clear();
+
+    await expectLater(
+      restoreEngine().restore(c, await keys()).toList(),
+      throwsA(isA<RestoreInsufficientSpaceException>().having((e) => e.neededBytes, 'neededBytes', needed)),
+    );
+
+    expect(store.gets.where((p) => p.contains('/db/') || p.contains('/files/')), isEmpty);
+    expectOldDbIntact();
+    expect(closes, 0);
+    expect(workDir.existsSync(), isFalse);
+  });
+
+  test('an interrupted restore rolls back, then resumes without re-downloading', () async {
+    await backupEngine().run(passwordRequired: false);
+    final id = (await sourceKey()).backupId;
+    final c = await candidate();
+    final k = await keys();
+    store
+      ..gets.clear()
+      ..failPrefix = BackupPaths.file(id, '')
+      ..failOnNth = 2;
+
+    await expectLater(restoreEngine().restore(c, k).toList(), throwsA(isA<BackupUnavailableException>()));
+
+    expectOldDbIntact();
+    expect(local.data.containsKey('balsm.backup.pending_takeover'), isFalse);
+    final dbPath = BackupPaths.db(id, 1);
+    final firstFile = store.gets.firstWhere((p) => p.startsWith(BackupPaths.file(id, '')));
+    store.gets.clear();
+
+    final events = await restoreEngine().restore(c, k).toList();
+
+    expect(events.last, isA<RestoreDone>());
+    expect(store.gets, isNot(contains(dbPath)));
+    expect(store.gets, isNot(contains(firstFile)));
+    expect(restoredTables()['records'], ['r1', 'r2']);
+    expect(await vaultContents(vault), {'u1/a.pdf': 'alpha', 'u1/b.pdf': 'bravo', 'u2/c.pdf': 'charlie'});
+    expect(local.data['balsm.backup.pending_takeover'], id);
+  });
+}

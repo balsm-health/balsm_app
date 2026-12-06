@@ -52,6 +52,21 @@ void main() {
       );
     });
 
+    test('importInto rejects a malformed clearTables name and creates no target', () async {
+      final target = File('${dir.path}/target.db');
+      await expectLater(
+        snapshotter().importInto(
+          snapshot: File('${dir.path}/none.db'),
+          snapshotKey: snapshotKey,
+          target: target,
+          targetKeyHex: generateDbKeyHex(),
+          clearTables: ['sync_outbox', 'x; DROP TABLE snap_a'],
+        ),
+        throwsArgumentError,
+      );
+      expect(target.existsSync(), isFalse);
+    });
+
     test('importInto refuses an existing target and leaves it alone', () async {
       final target = File('${dir.path}/target.db')..writeAsStringSync('keep');
       await expectLater(
