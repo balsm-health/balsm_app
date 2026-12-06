@@ -497,6 +497,16 @@ Future<void> bootstrap({
     }
     containerUserId = e.userId;
     container.read(_sessionUserIdProvider.notifier).state = e.userId;
+    // The backup manifest names the account's email and provider so restore
+    // can ask for the right sign-in; nothing else keeps them on the phone.
+    unawaited(
+      AppBackupAccountsReader.rememberSignIn(
+        container.read(secureStorageProvider),
+        userId: e.userId.value,
+        email: e.email,
+        provider: e.provider,
+      ),
+    );
     // Also on sign-IN, not just sign-out: a crash mid-session leaves rows
     // behind, and the next account to sign in would inherit them. Re-fetching
     // a summary on sign-in is correct anyway.

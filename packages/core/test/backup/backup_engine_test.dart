@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -71,9 +72,12 @@ void main() {
     DateTime? at,
     _MemKeychain? localStore,
     BackupKeyVault? kv,
+    BackupStore? backupStore,
+    Duration lockWait = const Duration(minutes: 2),
   }) =>
       BackupEngine(
-        store: store,
+        store: backupStore ?? store,
+        lockWait: lockWait,
         keyVault: kv ?? keyVault,
         db: db,
         vault: vault,
@@ -82,6 +86,7 @@ void main() {
         local: localStore ?? local,
         freeBytes: () async => free,
         schemaVersion: 7,
+        lockFile: File('${temp.path}/run.lock'),
         onProgress: (d, t) => progress.add((d, t)),
         now: at == null ? null : () => at,
       );
@@ -446,6 +451,83 @@ void main() {
     expect(store.objects.containsKey(BackupPaths.manifest(oldId)), isTrue);
     expect(store.objects.containsKey(BackupPaths.manifest(newId)), isTrue);
   });
+
+  group('cross-isolate run lock', () {
+    File lockFile() => File('${temp.path}/run.lock');
+
+    test('a second engine gets BackupBusy while another holds the lock; after release a run proceeds', () async {
+      final gated = _GatedStore(store);
+      final first = engine(backupStore: gated).run(passwordRequired: false);
+      await gated.reached.future;
+      expect(lockFile().existsSync(), isTrue);
+
+      expect(await engine().run(passwordRequired: false), isA<BackupBusy>());
+
+      gated.gate.complete();
+      expect(await first, isA<BackupCompleted>());
+      expect(lockFile().existsSync(), isFalse);
+      expect(await engine().run(passwordRequired: false), isA<BackupCompleted>());
+    });
+
+    test('the lock is released when a run fails', () async {
+      store.failNextPutAt('backup/', const BackupUnavailableException('offline'));
+      await expectLater(engine().run(passwordRequired: false), throwsA(isA<BackupUnavailableException>()));
+      expect(lockFile().existsSync(), isFalse);
+      expect(await engine().run(passwordRequired: false), isA<BackupCompleted>());
+    });
+
+    test('other operations wait for the lock, then give up with BackupBusyException', () async {
+      final gated = _GatedStore(store);
+      final first = engine(backupStore: gated).run(passwordRequired: false);
+      await gated.reached.future;
+
+      await expectLater(
+        engine(lockWait: const Duration(milliseconds: 300)).deleteStoredBackup(),
+        throwsA(isA<BackupBusyException>()),
+      );
+      final waiting = engine().setPassword('pw12345678');
+      gated.gate.complete();
+      await first;
+      await waiting;
+      expect(local.data.containsKey('balsm.backup.wrapped_key'), isTrue);
+    });
+
+    test('a stale lock left by a killed holder is taken over', () async {
+      lockFile()
+        ..createSync(recursive: true)
+        ..setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 10)));
+      expect(await engine().run(passwordRequired: false), isA<BackupCompleted>());
+      expect(lockFile().existsSync(), isFalse);
+    });
+  });
+}
+
+/// Holds the first `put` open until [gate] completes.
+class _GatedStore extends InMemoryBackupStore {
+  _GatedStore(this._inner);
+
+  final InMemoryBackupStore _inner;
+  final reached = Completer<void>();
+  final gate = Completer<void>();
+
+  @override
+  Future<void> put(String path, Uint8List bytes) async {
+    if (!reached.isCompleted) reached.complete();
+    await gate.future;
+    return _inner.put(path, bytes);
+  }
+
+  @override
+  Future<Uint8List?> get(String path) => _inner.get(path);
+
+  @override
+  Future<Set<String>> list(String prefix) => _inner.list(prefix);
+
+  @override
+  Future<void> delete(String path) => _inner.delete(path);
+
+  @override
+  Future<void> deletePrefix(String prefix) => _inner.deletePrefix(prefix);
 }
 
 class _FailingDeleteStore extends InMemoryBackupStore {

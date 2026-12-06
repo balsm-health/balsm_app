@@ -174,6 +174,7 @@ void main() {
         local: localStore ?? sourceLocal,
         freeBytes: () async => 1 << 30,
         schemaVersion: schemaVersion,
+        lockFile: File('${sourceTemp.path}/run.lock'),
         now: at == null ? null : () => at,
       );
 

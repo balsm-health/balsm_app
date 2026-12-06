@@ -61,6 +61,10 @@ class SyncStatusNotifier extends StateNotifier<SyncStatus> {
 
   void set(SyncState s, {DateTime? lastSyncedAt, String? message}) =>
       state = state.copyWith(state: s, lastSyncedAt: lastSyncedAt, message: message);
+
+  /// The status right now; set it back after a run that did nothing.
+  SyncStatus get current => state;
+  set current(SyncStatus s) => state = s;
 }
 
 final syncStatusProvider = StateNotifierProvider<SyncStatusNotifier, SyncStatus>((ref) => SyncStatusNotifier());

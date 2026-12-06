@@ -125,6 +125,24 @@ void main() {
       expect((await AppBackupAccountsReader(keychain: keychain).accounts()).single.displayName, 'Omar');
     });
 
+    test('a server account carries the email and provider it signed in with', () async {
+      await keychain.writeToken('balsm.user_id', 'u2');
+      await keychain.writeToken(kAccountModeKey, AccountMode.online.wire);
+      await AppBackupAccountsReader.rememberSignIn(keychain, userId: 'u2', email: 'o@b.c', provider: 'google');
+      final a = (await AppBackupAccountsReader(keychain: keychain).accounts()).single;
+      expect(a.email, 'o@b.c');
+      expect(a.provider, 'google');
+      expect(a.displayName, 'o@b.c', reason: 'no name known yet: the email stands in');
+    });
+
+    test("another account's sign-in details are never used", () async {
+      await keychain.writeToken('balsm.user_id', 'u3');
+      await AppBackupAccountsReader.rememberSignIn(keychain, userId: 'u2', email: 'o@b.c', provider: 'google');
+      final a = (await AppBackupAccountsReader(keychain: keychain).accounts()).single;
+      expect(a.email, isNull);
+      expect(a.provider, isNull);
+    });
+
     test("another account's cached name is never used", () async {
       await keychain.writeToken('balsm.user_id', 'u2');
       await AppBackupAccountsReader(keychain: keychain, displayName: (_) async => 'Omar').accounts();

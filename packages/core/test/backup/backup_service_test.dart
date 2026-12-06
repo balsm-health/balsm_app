@@ -170,6 +170,20 @@ void main() {
     });
   });
 
+  test('busy (a run in another isolate): skipped, status and dirty unchanged, nothing logged', () async {
+    final svc = build();
+    await svc.flush();
+    final before = status.state;
+    drive().results.add(const BackupBusy());
+    await svc.flush();
+    expect(drive().runs, hasLength(2));
+    expect(status.state.state, SyncState.synced);
+    expect(status.state.lastSyncedAt, before.lastSyncedAt);
+    expect(await local.readToken('balsm.backup.dirty'), isNull);
+    expect(analytics.events.map((e) => e.$1), ['backup_completed']);
+    svc.dispose();
+  });
+
   test('quota full is not retried when the device comes back online', () async {
     drive().results.add(const BackupStoreQuotaException());
     final svc = build();

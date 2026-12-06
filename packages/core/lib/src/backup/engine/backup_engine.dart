@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 
 import 'package:uuid/uuid.dart';
 
@@ -9,6 +10,7 @@ import '../keys/backup_key_vault.dart';
 import '../keys/backup_keys.dart';
 import '../manifest/backup_manifest.dart';
 import '../store/backup_store.dart';
+import 'backup_run_lock.dart';
 import 'db_snapshotter.dart';
 import 'vault_backup.dart';
 
@@ -73,6 +75,12 @@ class BackupInsufficientSpace extends BackupRunResult {
   final int neededBytes;
 }
 
+/// Another isolate or process (e.g. the OS background task) is running a
+/// backup operation; nothing was done.
+class BackupBusy extends BackupRunResult {
+  const BackupBusy();
+}
+
 /// Performs one backup run against a [BackupStore]: files, then the DB
 /// snapshot, then the manifest (last), then garbage collection.
 ///
@@ -83,6 +91,12 @@ class BackupInsufficientSpace extends BackupRunResult {
 /// Only one [run] may be in flight; a second concurrent call throws
 /// [StateError]. [setPassword], [deleteAll] and [startSeparateBackup] queue
 /// behind any operation in progress.
+///
+/// Across isolates and processes every operation holds a [BackupRunLock] on
+/// `lockFile` (shared by all engines of the app): two overlapping runs would
+/// each garbage-collect the other's fresh objects. [run] returns [BackupBusy]
+/// when the lock is held elsewhere; the other operations wait up to
+/// `lockWait` for it, then throw [BackupBusyException].
 ///
 /// `schemaVersion` is the app's DB schema version (drift `schemaVersion`),
 /// recorded per generation so restore can refuse newer backups.
@@ -106,9 +120,13 @@ class BackupEngine {
     required SecureStorageWrapper local,
     required Future<int> Function() freeBytes,
     required int schemaVersion,
+    required File lockFile,
+    Duration lockWait = const Duration(minutes: 2),
     void Function(int done, int total)? onProgress,
     DateTime Function()? now,
-  })  : _store = store,
+  })  : _lock = BackupRunLock(lockFile),
+        _lockWait = lockWait,
+        _store = store,
         _keyVault = keyVault,
         _db = db,
         _vault = vault,
@@ -123,6 +141,8 @@ class BackupEngine {
   static const wrappedKeyStorageKey = 'balsm.backup.wrapped_key';
   static const pendingTakeoverStorageKey = 'balsm.backup.pending_takeover';
 
+  final BackupRunLock _lock;
+  final Duration _lockWait;
   final BackupStore _store;
   final BackupKeyVault _keyVault;
   final DbSnapshotter _db;
@@ -145,9 +165,14 @@ class BackupEngine {
   }) {
     if (_running) return Future.error(StateError('backup already running'));
     _running = true;
-    return _exclusive(
-      () => _run(passwordRequired: passwordRequired, purgeAccounts: purgeAccounts, takeOver: takeOver),
-    ).whenComplete(() => _running = false);
+    return _exclusive(() async {
+      if (!await _lock.tryAcquire()) return const BackupBusy();
+      try {
+        return await _run(passwordRequired: passwordRequired, purgeAccounts: purgeAccounts, takeOver: takeOver);
+      } finally {
+        await _lock.release();
+      }
+    }).whenComplete(() => _running = false);
   }
 
   /// Wraps the master key with [password] (null removes the wrapped key),
@@ -155,7 +180,7 @@ class BackupEngine {
   /// new header. DB and file objects are not touched. Throws [StateError]
   /// when the manifest belongs to another install: only the owner may change
   /// the password.
-  Future<void> setPassword(String? password) => _exclusive(() async {
+  Future<void> setPassword(String? password) => _exclusiveLocked(() async {
         final vaulted = await _ensureKey();
         final path = BackupPaths.manifest(vaulted.backupId);
         final bytes = await _store.get(path);
@@ -187,7 +212,7 @@ class BackupEngine {
 
   /// Deletes this backup's objects, legacy objects and every local copy of
   /// the key material (vault, wrapped key, pending takeover).
-  Future<void> deleteAll() => _exclusive(() async {
+  Future<void> deleteAll() => _exclusiveLocked(() async {
         await _deleteStored();
         await _keyVault.delete();
         await _local.deleteToken(wrappedKeyStorageKey);
@@ -197,7 +222,7 @@ class BackupEngine {
   /// Deletes this backup's objects and legacy objects from this store only.
   /// The key material is kept, so the same backup can carry on in another
   /// store (e.g. after switching target, the old target's copy goes).
-  Future<void> deleteStoredBackup() => _exclusive(_deleteStored);
+  Future<void> deleteStoredBackup() => _exclusiveLocked(_deleteStored);
 
   Future<void> _deleteStored() async {
     final vaulted = await _keyVault.read();
@@ -208,7 +233,7 @@ class BackupEngine {
   /// Starts a fresh backup under a new master key and id; the old backup is
   /// left to its owner. The local wrapped key wrapped the old master, so it
   /// is dropped (a password must be set again).
-  Future<void> startSeparateBackup() => _exclusive(() async {
+  Future<void> startSeparateBackup() => _exclusiveLocked(() async {
         await _keyVault.write(_newKey());
         await _local.deleteToken(wrappedKeyStorageKey);
         await _local.deleteToken(pendingTakeoverStorageKey);
@@ -360,6 +385,24 @@ class BackupEngine {
   }
 
   static VaultedKey _newKey() => VaultedKey(const Uuid().v4(), BackupKeys.generate().master);
+
+  /// [_exclusive], also holding the cross-isolate lock: waits up to
+  /// `lockWait` for it, then throws [BackupBusyException].
+  Future<void> _exclusiveLocked(Future<void> Function() op) => _exclusive(() async {
+        await _acquireWithin(DateTime.now().add(_lockWait));
+        try {
+          await op();
+        } finally {
+          await _lock.release();
+        }
+      });
+
+  Future<void> _acquireWithin(DateTime deadline) async {
+    if (await _lock.tryAcquire()) return;
+    if (DateTime.now().isAfter(deadline)) throw const BackupBusyException();
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    return _acquireWithin(deadline);
+  }
 
   /// Runs [op] after every previously queued operation has settled.
   Future<T> _exclusive<T>(Future<T> Function() op) {

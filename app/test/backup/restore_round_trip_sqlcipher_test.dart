@@ -96,6 +96,7 @@ void main() {
       local: oldKeychain,
       freeBytes: () async => 1 << 30,
       schemaVersion: oldDb.schemaVersion,
+      lockFile: File('${oldDir.path}/run.lock'),
     ).run(passwordRequired: false);
     expect(result, isA<BackupCompleted>());
 

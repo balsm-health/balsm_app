@@ -77,37 +77,69 @@ Future<String> _androidModel(DeviceInfoPlugin info) async {
 /// to ask the user to sign back in).
 ///
 /// The app keeps one account per phone (`balsm.user_id` + account mode), so
-/// the list holds that account or nothing. A server account's email is not
-/// kept on the phone, so only device-only accounts carry one. The display
-/// name comes from `displayName` when it answers, else the last name it
-/// gave (kept in the keychain so the background task, which has no account
-/// repository, still writes it).
+/// the list holds that account or nothing.
+///
+/// Email and provider: a device-only account's email is the offline account's
+/// (`balsm.offline.email`), provider `device`. A server account's are not
+/// stored anywhere else on the phone, so [rememberSignIn] records them from
+/// each `UserSignedIn` (bootstrap); an account signed in before that has none
+/// until its next sign-in. The display name comes from `displayName` when it
+/// answers, else the last name it gave. Both records live in the keychain,
+/// keyed to the account id, so the background task (no account repository,
+/// no event bus) still writes them.
 class AppBackupAccountsReader implements BackupAccountsReader {
-  AppBackupAccountsReader(
-      {required SecureStorageWrapper keychain, Future<String?> Function(String userId)? displayName})
-      : _keychain = keychain,
+  AppBackupAccountsReader({
+    required SecureStorageWrapper keychain,
+    Future<String?> Function(String userId)? displayName,
+  })  : _keychain = keychain,
         _displayName = displayName;
 
   static const _kLastName = 'balsm.backup.display_name';
+  static const _kSignIn = 'balsm.backup.sign_in';
 
   final SecureStorageWrapper _keychain;
   final Future<String?> Function(String userId)? _displayName;
+
+  /// Records the email and provider an account signed in with.
+  static Future<void> rememberSignIn(
+    SecureStorageWrapper keychain, {
+    required String userId,
+    required String email,
+    required String provider,
+  }) =>
+      keychain.writeToken(_kSignIn, jsonEncode({'id': userId, 'email': email, 'provider': provider}));
 
   @override
   Future<List<ManifestAccount>> accounts() async {
     final id = await _keychain.readToken(OfflineAccountService.kUserId);
     if (id == null || id.isEmpty) return const [];
     final deviceOnly = AccountMode.fromWire(await _keychain.readToken(kAccountModeKey)) == AccountMode.deviceOnly;
-    final email = deviceOnly ? await _keychain.readToken(OfflineAccountService.kEmail) : null;
+    final signIn = await _record(_kSignIn, id);
+    final email =
+        deviceOnly ? await _keychain.readToken(OfflineAccountService.kEmail) : _nonEmpty(signIn?['email'] as String?);
     return [
       ManifestAccount(
         id: id,
         type: deviceOnly ? 'device_only' : 'server',
         displayName: await _name(id) ?? email ?? '',
         email: email,
-        provider: deviceOnly ? 'device' : null,
+        provider: deviceOnly ? 'device' : _nonEmpty(signIn?['provider'] as String?),
       ),
     ];
+  }
+
+  static String? _nonEmpty(String? s) => (s == null || s.isEmpty) ? null : s;
+
+  /// The JSON record under [key] if it belongs to account [id].
+  Future<Map<String, dynamic>?> _record(String key, String id) async {
+    final raw = await _keychain.readToken(key);
+    if (raw == null) return null;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return json['id'] == id ? json : null;
+    } on Object {
+      return null;
+    }
   }
 
   Future<String?> _name(String id) async {
@@ -116,14 +148,7 @@ class AppBackupAccountsReader implements BackupAccountsReader {
       await _keychain.writeToken(_kLastName, jsonEncode({'id': id, 'name': fresh}));
       return fresh;
     }
-    final raw = await _keychain.readToken(_kLastName);
-    if (raw == null) return null;
-    try {
-      final json = jsonDecode(raw) as Map<String, dynamic>;
-      return json['id'] == id ? json['name'] as String? : null;
-    } on Object {
-      return null;
-    }
+    return (await _record(_kLastName, id))?['name'] as String?;
   }
 
   Future<String?> _freshName(String id) async {
@@ -138,9 +163,18 @@ class AppBackupAccountsReader implements BackupAccountsReader {
 
 /// Where the backup reads and writes on this phone.
 class BackupLocations {
-  const BackupLocations({required this.dbFile, required this.tempDir, required this.restoreWorkDir});
+  const BackupLocations({
+    required this.dbFile,
+    required this.tempDir,
+    required this.restoreWorkDir,
+    required this.lockFile,
+  });
 
   final File dbFile;
+
+  /// The cross-isolate backup lock, shared by the app and the background task
+  /// (see `BackupRunLock`).
+  final File lockFile;
 
   /// The encrypted DB snapshot is written here before upload.
   final Directory tempDir;
@@ -156,6 +190,7 @@ class BackupLocations {
       dbFile: File('${docs.path}/$kDbFileName'),
       tempDir: Directory('${temp.path}/backup'),
       restoreWorkDir: Directory('${support.path}/restore_work'),
+      lockFile: File('${support.path}/backup/run.lock'),
     );
   }
 }
@@ -192,6 +227,7 @@ BackupEngine buildBackupEngine(
       local: keychain,
       freeBytes: diskFreeBytes,
       schemaVersion: db.schemaVersion,
+      lockFile: locations.lockFile,
       onProgress: onProgress,
     );
 

@@ -152,6 +152,7 @@ class BackupService {
 
   /// One engine run against [target]; returns whether it completed.
   Future<bool> _run(BackupTarget target, {Set<String> purge = const {}}) async {
+    final before = _status.current;
     _status.set(SyncState.syncing);
     _onProgress?.call(const BackupProgress(0, 0));
     final watch = Stopwatch()..start();
@@ -183,6 +184,10 @@ class BackupService {
         case BackupInsufficientSpace(:final neededBytes):
           await _local.deleteToken(_kDirty);
           _status.set(SyncState.lowSpace, message: '$neededBytes');
+        case BackupBusy():
+          // Another isolate (e.g. the daily background task) is backing up:
+          // skipped, as if never triggered. Dirty stays as it was.
+          _status.current = before;
       }
       return false;
     } on BackupStoreQuotaException {
