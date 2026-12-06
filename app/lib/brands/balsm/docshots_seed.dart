@@ -78,8 +78,7 @@ Future<void> seedDocshotsData(ProviderContainer container) async {
     ('Vitamin D3', '1000 IU', ScheduleType.weekly, const ScheduleConfig(times: ['10:00'], days: [1])),
   ];
 
-  await Future.forEach(regimen, (entry) async {
-    final (name, dose, type, config) = entry;
+  for (final (name, dose, type, config) in regimen) {
     final id = MedicationId.uuid();
     await meds.put(
       id,
@@ -98,9 +97,9 @@ Future<void> seedDocshotsData(ProviderContainer container) async {
     // Seven days of history so the adherence ring reads as a real number
     // rather than 0%. One deliberate miss keeps it honest-looking (~93%)
     // instead of a suspicious flat 100%.
-    if (type != ScheduleType.daily) return;
-    await Future.forEach(List.generate(7, (i) => 7 - i), (day) async {
-      await Future.forEach(config.times, (time) async {
+    if (type != ScheduleType.daily) continue;
+    for (var day = 7; day >= 1; day--) {
+      for (final time in config.times) {
         final parts = time.split(':');
         final scheduledAt = midnight
             .subtract(Duration(days: day))
@@ -115,9 +114,9 @@ Future<void> seedDocshotsData(ProviderContainer container) async {
             outcome: missed ? DoseOutcome.missed : DoseOutcome.taken,
           ),
         );
-      });
-    });
-  });
+      }
+    }
+  }
 
   debugPrint('[docshots] seeded ${regimen.length} medications for ${DocshotsPersona.nameEn}');
 }
@@ -179,7 +178,7 @@ Future<void> _seedCareTeam(ProviderContainer container, UserId userId) async {
     ),
   ];
 
-  await Future.forEach(team, (p) async {
+  for (final p in team) {
     await add.execute(
       userId: userId,
       type: p.type,
@@ -189,7 +188,7 @@ Future<void> _seedCareTeam(ProviderContainer container, UserId userId) async {
       clinic: p.clinic,
       mapUrl: p.mapUrl,
     );
-  });
+  }
   debugPrint('[docshots] seeded ${team.length} care providers');
 }
 
@@ -212,19 +211,19 @@ Future<void> _seedHealthProfile(ProviderContainer container, UserId userId) asyn
 
   if (profile.allergies.isEmpty) {
     final add = container.read(addAllergyUseCaseProvider);
-    await Future.forEach(const [
+    for (final (name, severity) in const [
       ('Penicillin', 'severe'),
       ('Dust mites', 'mild'),
-    ], (a) async {
-      await add.execute(userId: userId, name: a.$1, severity: a.$2);
-    });
+    ]) {
+      await add.execute(userId: userId, name: name, severity: severity);
+    }
   }
 
   if (profile.conditions.isEmpty) {
     final add = container.read(addChronicConditionUseCaseProvider);
-    await Future.forEach(const ['Type 2 diabetes', 'Hypertension'], (name) async {
+    for (final name in const ['Type 2 diabetes', 'Hypertension']) {
       await add.execute(userId: userId, name: name);
-    });
+    }
   }
 
   if (profile.emergencyContacts.isEmpty) {
@@ -259,8 +258,7 @@ Future<void> _seedRecords(ProviderContainer container, UserId userId, HealthProf
     (RecordType.report, 'Annual check-up', 'Routine follow-up in 6 months', 150),
   ];
 
-  await Future.forEach(vault, (entry) async {
-    final (type, title, note, daysAgo) = entry;
+  for (final (type, title, note, daysAgo) in vault) {
     final id = RecordDocumentId.uuid();
     final takenAt = today.subtract(Duration(days: daysAgo));
     await records.put(
@@ -276,7 +274,7 @@ Future<void> _seedRecords(ProviderContainer container, UserId userId, HealthProf
       ),
       scope: profileId,
     );
-  });
+  }
 
   debugPrint('[docshots] seeded ${vault.length} records');
 }
@@ -334,8 +332,8 @@ Future<void> _seedCheckIns(ProviderContainer container, HealthProfileId profileI
     (5, 0, [], 120, 77, 69, 124),
   ];
 
-  await Future.forEach(days.indexed, (e) async {
-    final (i, (mood, pain, symptoms, sys, dia, hr, glucoseMgDl)) = e;
+  for (var i = 0; i < days.length; i++) {
+    final (mood, pain, symptoms, sys, dia, hr, glucoseMgDl) = days[i];
     // From YESTERDAY backwards, never today: a check-in recorded today flips
     // the home hero from "How are you feeling today?" to the completed state,
     // and that hero is the whole point of the first store screenshot.
@@ -368,7 +366,7 @@ Future<void> _seedCheckIns(ProviderContainer container, HealthProfileId profileI
       ),
       scope: profileId,
     );
-  });
+  }
 
   debugPrint('[docshots] seeded ${days.length} check-ins');
 }

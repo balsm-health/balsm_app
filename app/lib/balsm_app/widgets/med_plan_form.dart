@@ -39,8 +39,9 @@ class _MedPlanCardState extends State<MedPlanCard> {
 
   @override
   void dispose() {
-    void disposeOf(TextEditingController c) => c.dispose();
-    [_name, _dose, _notes, _freqN, _freqOther, _durN, _durOther].forEach(disposeOf);
+    for (final c in [_name, _dose, _notes, _freqN, _freqOther, _durN, _durOther]) {
+      c.dispose();
+    }
     super.dispose();
   }
 

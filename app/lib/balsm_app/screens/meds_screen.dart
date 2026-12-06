@@ -89,7 +89,9 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
         done: what,
         onConfirmed: () async {
           final delete = ref.read(deleteMedicationUseCaseProvider(userId));
-          await Future.forEach(meds, (med) => delete(med.id));
+          for (final med in meds) {
+            await delete(med.id);
+          }
           if (!mounted) return;
           ref
             ..invalidate(todayDosesProvider)

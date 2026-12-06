@@ -167,7 +167,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
           });
           // From the check-ins as stored now, or as an earlier delete is still
           // storing them, so that delete holds.
-          void edit(CheckIn ci) {
+          for (final ci in _dayOf(ref.read(profileCheckInsProvider(_owner)))) {
             if (gone[ci.id] case final metrics?) {
               final edited = metrics.fold(_inFlight[ci.id] ?? ci, (x, m) => x.without(m));
               _inFlight[ci.id] = edited;
@@ -176,8 +176,6 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
               });
             }
           }
-
-          _dayOf(ref.read(profileCheckInsProvider(_owner))).forEach(edit);
         },
       ),
     );

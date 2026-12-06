@@ -764,8 +764,9 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
 
   @override
   void dispose() {
-    void disposeOf(TextEditingController c) => c.dispose();
-    [_name, _specialty, _phone, _phone2, _email, _clinic, _address, _mapUrl, _notes].forEach(disposeOf);
+    for (final c in [_name, _specialty, _phone, _phone2, _email, _clinic, _address, _mapUrl, _notes]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -939,10 +940,13 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
       // filling the form is filed under it now.
       if (editing == null && draft.staged.isNotEmpty) {
         final dao = ref.read(careProvidersDataSourceProvider);
-        await Future.forEach(
-          draft.staged,
-          (a) => a.isLink ? dao.putLink(result.value.id, a.locator) : dao.putFile(result.value.id, a.locator),
-        );
+        for (final a in draft.staged) {
+          if (a.isLink) {
+            await dao.putLink(result.value.id, a.locator);
+          } else {
+            await dao.putFile(result.value.id, a.locator);
+          }
+        }
         if (!mounted) return;
       }
       Navigator.pop(context, true);

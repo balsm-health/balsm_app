@@ -75,12 +75,11 @@ Future<void> main(List<String> args) async {
     ),
   ];
 
-  await Future.forEach(steps, (step) async {
-    final (label, run) = step;
+  for (final (label, run) in steps) {
     stdout.writeln('· $label');
     await run();
     await shot(label);
-  });
+  }
 
   await vm.dispose();
   stdout.writeln('done -> $outRoot');
