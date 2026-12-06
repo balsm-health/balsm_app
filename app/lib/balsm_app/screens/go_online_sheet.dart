@@ -205,6 +205,7 @@ class _EmailStep extends StatelessWidget {
           const SizedBox(height: 16),
           AuthInput(
             controller: email,
+            semanticsLabel: s.strings.emergency.em_label,
             hint: s.strings.emergency.em_ph,
             keyboard: TextInputType.emailAddress,
             forceLtr: true,

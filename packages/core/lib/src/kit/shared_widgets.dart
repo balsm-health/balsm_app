@@ -103,20 +103,26 @@ class BalsmTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: FontSizes.bodySm, fontWeight: FontWeight.w600, color: AppColors.ink700),
+        // Spoken as the text field's own name (below), not as a second node.
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: FontSizes.bodySm, fontWeight: FontWeight.w600, color: AppColors.ink700),
+          ),
         ),
         const SizedBox(height: 6),
-        TextFormField(
-          controller: controller,
-          keyboardType: keyboardType,
-          onChanged: switch (onChanged) { final onChanged? => (v) => onChanged(toWesternDigits(v)), _ => null },
-          obscureText: obscureText,
-          inputFormatters: inputFormatters,
-          decoration: InputDecoration(
-            hintText: hint,
-            errorText: errorText,
+        Semantics(
+          label: label,
+          child: TextFormField(
+            controller: controller,
+            keyboardType: keyboardType,
+            onChanged: switch (onChanged) { final onChanged? => (v) => onChanged(toWesternDigits(v)), _ => null },
+            obscureText: obscureText,
+            inputFormatters: inputFormatters,
+            decoration: InputDecoration(
+              hintText: hint,
+              errorText: errorText,
+            ),
           ),
         ),
       ],

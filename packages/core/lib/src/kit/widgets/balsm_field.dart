@@ -102,12 +102,16 @@ class _BalsmFieldState extends State<BalsmField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          widget.label,
-          style: const TextStyle(
-            fontSize: FontSizes.bodySm,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+        // The label is spoken as the text field's own name (below), so the
+        // drawn line is not a second node read before it.
+        ExcludeSemantics(
+          child: Text(
+            widget.label,
+            style: const TextStyle(
+              fontSize: FontSizes.bodySm,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -130,26 +134,31 @@ class _BalsmFieldState extends State<BalsmField> {
                     ]
                   : null,
             ),
-            child: TextField(
-              controller: widget.controller,
-              keyboardType: _keyboardType,
-              inputFormatters: _formatters,
-              maxLines: widget.maxLines,
-              enabled: widget.enabled,
-              autofocus: widget.autofocus,
-              style: const TextStyle(
-                fontSize: FontSizes.subhead,
-                color: AppColors.textPrimary,
+            // Merges into the text field's node: "Name, edit box", kept after
+            // typing, where a hint alone would vanish.
+            child: Semantics(
+              label: widget.label,
+              child: TextField(
+                controller: widget.controller,
+                keyboardType: _keyboardType,
+                inputFormatters: _formatters,
+                maxLines: widget.maxLines,
+                enabled: widget.enabled,
+                autofocus: widget.autofocus,
+                style: const TextStyle(
+                  fontSize: FontSizes.subhead,
+                  color: AppColors.textPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: const TextStyle(color: AppColors.textHint),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  border: InputBorder.none,
+                  isDense: true,
+                ),
+                onChanged: widget.onChanged,
+                onSubmitted: widget.onSubmitted,
               ),
-              decoration: InputDecoration(
-                hintText: widget.hint,
-                hintStyle: const TextStyle(color: AppColors.textHint),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-              onChanged: widget.onChanged,
-              onSubmitted: widget.onSubmitted,
             ),
           ),
         ),

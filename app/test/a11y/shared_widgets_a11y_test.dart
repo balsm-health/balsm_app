@@ -6,6 +6,7 @@ import 'package:app/balsm_app/widgets/attachment_thumb.dart';
 import 'package:app/balsm_app/widgets/data_loc_pill.dart';
 import 'package:app/balsm_app/widgets/delete_kit.dart';
 import 'package:app/balsm_app/widgets/num_pad.dart';
+import 'package:app/balsm_app/widgets/phone_field.dart';
 import 'package:app/balsm_app/widgets/photo_attach.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
@@ -673,6 +674,96 @@ void main() {
     final node = find.semantics.byPredicate((n) => n.getSemanticsData().flagsCollection.isButton);
     expect(node, findsOne);
     expect(node.evaluate().single, isSemantics(hasTapAction: true));
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  // ── form fields: the visible label is the text field's own name ─────────
+  // "Forms have visible labels (never placeholder-only)": TalkBack says
+  // "Email address, edit box", and still names the field once typed in.
+
+  /// The one text-field node under [field], its label, and whether a separate
+  /// node also reads [label].
+  void expectNamedField(WidgetTester tester, Finder field, String label) {
+    final node = tester.getSemantics(field);
+    expect(node.flagsCollection.isTextField, isTrue);
+    expect(node.label, contains(label));
+    List<SemanticsNode> under(SemanticsNode n) {
+      final kids = <SemanticsNode>[];
+      n.visitChildren((c) {
+        kids.add(c);
+        return true;
+      });
+      return [n, ...kids.expand(under)];
+    }
+
+    final root = tester.getSemantics(find.byType(Scaffold));
+    final named = under(root).where((n) => n.label.contains(label));
+    expect(named.length, 1, reason: 'the drawn label must not be a second node');
+  }
+
+  testWidgets('AuthInput: the text field carries its label, empty and typed', (tester) async {
+    final ctrl = TextEditingController();
+    addTearDown(ctrl.dispose);
+    final handle = await pump(
+      tester,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const ExcludeSemantics(child: Text('Email address')),
+          AuthInput(
+            id: 'emailField',
+            semanticsLabel: 'Email address',
+            controller: ctrl,
+            hint: 'you@example.com',
+            accent: Accent.blue,
+          ),
+        ],
+      ),
+    );
+    final field = find.byType(TextField);
+    expectNamedField(tester, field, 'Email address');
+    expect(tester.getSemantics(field).identifier, 'emailField');
+    await tester.enterText(field, 'a@b.co');
+    await tester.pump();
+    expectNamedField(tester, field, 'Email address');
+    expect(tester.getSemantics(field).value, 'a@b.co');
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  testWidgets('BalsmField and BalsmTextField: the label names the text field', (tester) async {
+    final handle = await pump(
+      tester,
+      const Column(
+        children: [
+          BalsmField(label: 'Allergen', hint: 'Peanuts'),
+          SizedBox(height: 16),
+          BalsmTextField(label: 'Dose', hint: '500 mg'),
+        ],
+      ),
+    );
+    expectNamedField(tester, find.byType(TextField).first, 'Allergen');
+    expectNamedField(tester, find.byType(TextField).last, 'Dose');
+    await tester.enterText(find.byType(TextField).first, 'Pollen');
+    await tester.pump();
+    expectNamedField(tester, find.byType(TextField).first, 'Allergen');
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  testWidgets('PhoneField: the number field carries its label', (tester) async {
+    final ctrl = TextEditingController();
+    addTearDown(ctrl.dispose);
+    final handle = await pump(
+      tester,
+      PhoneField(controller: ctrl, semanticsLabel: 'Phone number'),
+    );
+    final field = find.byType(TextField);
+    expectNamedField(tester, field, 'Phone number');
+    await tester.enterText(field, '5551234');
+    await tester.pump();
+    expectNamedField(tester, field, 'Phone number');
     await expectAccessible(tester);
     handle.dispose();
   });

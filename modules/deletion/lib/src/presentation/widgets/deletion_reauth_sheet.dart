@@ -135,6 +135,7 @@ class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
                   valueListenable: _showPassword,
                   builder: (_, show, __) => AuthInput(
                     id: 'deletion-reauth-password',
+                    semanticsLabel: m.reauthPasswordLabel,
                     controller: _password,
                     hint: m.reauthPasswordLabel,
                     accent: accent,
@@ -230,6 +231,7 @@ class _DeletionReauthSheetState extends ConsumerState<DeletionReauthSheet> {
       const SizedBox(height: 12),
       AuthInput(
         id: 'deletion-reauth-code',
+        semanticsLabel: m.reauthCodeLabel,
         controller: _code,
         hint: m.reauthCodeLabel,
         accent: accent,

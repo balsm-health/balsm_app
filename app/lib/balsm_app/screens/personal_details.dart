@@ -466,7 +466,8 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                       label: s.strings.profile.pd_phone,
                       s: s,
                       merge: false,
-                      child: PhoneField(controller: _phoneCtrl),
+                      labelsChild: true,
+                      child: PhoneField(controller: _phoneCtrl, semanticsLabel: s.strings.profile.pd_phone),
                     ),
                     const SizedBox(height: 14),
                     _TextFieldRow(label: s.strings.profile.pd_nid, controller: _nidCtrl, mono: true, s: s),
@@ -502,7 +503,8 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                         label: s.strings.profile.pd_em_phone,
                         s: s,
                         merge: false,
-                        child: PhoneField(controller: emPhone),
+                        labelsChild: true,
+                        child: PhoneField(controller: emPhone, semanticsLabel: s.strings.profile.pd_em_phone),
                       ),
                       const SizedBox(height: 14),
                       PButton(
@@ -762,7 +764,13 @@ class _Section extends StatelessWidget {
 }
 
 class _Labeled extends StatelessWidget {
-  const _Labeled({required this.label, required this.child, required this.s, this.merge = true});
+  const _Labeled({
+    required this.label,
+    required this.child,
+    required this.s,
+    this.merge = true,
+    this.labelsChild = false,
+  });
   final String label;
   final Widget child;
   final PatientAppState s;
@@ -773,28 +781,33 @@ class _Labeled extends StatelessWidget {
   /// must stay separate targets.
   final bool merge;
 
+  /// [child] is a field that carries [label] as its own semantics label (the
+  /// phone number), so the drawn label is not read a second time.
+  final bool labelsChild;
+
   @override
   Widget build(BuildContext context) {
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Read in its own case, not spelled out as capitals.
-        Text(
-          label.toUpperCase(),
-          semanticsLabel: label,
-          style: Typo.meta(ar: s.rtl).copyWith(
-            fontSize: FontSizes.meta,
-            fontWeight: FontWeight.w700,
-            letterSpacing: s.rtl ? 0 : FontSizes.meta * 0.08,
-            color: AppColors.textTertiary,
-          ),
-        ),
+        if (labelsChild)
+          ExcludeSemantics(child: Text(label.toUpperCase(), style: _labelStyle))
+        else
+          Text(label.toUpperCase(), semanticsLabel: label, style: _labelStyle),
         const SizedBox(height: 8),
         child,
       ],
     );
     return merge ? MergeSemantics(child: column) : column;
   }
+
+  TextStyle get _labelStyle => Typo.meta(ar: s.rtl).copyWith(
+        fontSize: FontSizes.meta,
+        fontWeight: FontWeight.w700,
+        letterSpacing: s.rtl ? 0 : FontSizes.meta * 0.08,
+        color: AppColors.textTertiary,
+      );
 }
 
 class _TextFieldRow extends StatelessWidget {

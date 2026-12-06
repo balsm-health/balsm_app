@@ -64,8 +64,14 @@ class PhoneField extends StatefulWidget {
     super.key,
     this.hint = kPhoneHintExample,
     this.onChanged,
+    this.semanticsLabel,
     this.autofocus = false,
   });
+
+  /// The visible label above the field ("Phone"), given to the number field's
+  /// own semantics node so a screen reader names it before and after typing.
+  /// The caller excludes its drawn label from semantics so it is read once.
+  final String? semanticsLabel;
 
   /// The full value, dial code included.
   final TextEditingController controller;
@@ -182,38 +188,42 @@ class _PhoneFieldState extends State<PhoneField> {
           // `.phone-field { gap: 10px }`.
           const SizedBox(width: 10),
           Expanded(
-            child: TextField(
-              controller: _national,
-              autofocus: widget.autofocus,
-              textDirection: TextDirection.ltr,
-              keyboardType: TextInputType.phone,
-              // FR-213: Arabic-Indic digits fold on the way in, everywhere a number
-              // is captured.
-              onChanged: (v) {
-                final folded = toWesternDigits(v);
-                if (folded != v) {
-                  _national.value = TextEditingValue(
-                    text: folded,
-                    selection: TextSelection.collapsed(offset: folded.length),
-                  );
-                }
-                _push();
-              },
-              style: Typo.num(size: FontSizes.subhead),
-              decoration: InputDecoration(
-                hintText: widget.hint,
-                hintStyle: Typo.num(size: FontSizes.subhead, color: AppColors.textHint),
-                isDense: true,
-                filled: true,
-                fillColor: AppColors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: BorderSide(color: s.accent.main, width: 1.5),
+            // Merges into the text field's own node.
+            child: Semantics(
+              label: widget.semanticsLabel,
+              child: TextField(
+                controller: _national,
+                autofocus: widget.autofocus,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.phone,
+                // FR-213: Arabic-Indic digits fold on the way in, everywhere a number
+                // is captured.
+                onChanged: (v) {
+                  final folded = toWesternDigits(v);
+                  if (folded != v) {
+                    _national.value = TextEditingValue(
+                      text: folded,
+                      selection: TextSelection.collapsed(offset: folded.length),
+                    );
+                  }
+                  _push();
+                },
+                style: Typo.num(size: FontSizes.subhead),
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: Typo.num(size: FontSizes.subhead, color: AppColors.textHint),
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                  ),
                 ),
               ),
             ),

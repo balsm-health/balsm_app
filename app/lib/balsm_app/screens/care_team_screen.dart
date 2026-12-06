@@ -1408,12 +1408,15 @@ class _LabelledPhone extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          // The number field carries this as its own name: drawn, read once.
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            ),
           ),
           const SizedBox(height: 6),
-          PhoneField(controller: controller, hint: hint ?? kPhoneHintExample),
+          PhoneField(controller: controller, hint: hint ?? kPhoneHintExample, semanticsLabel: label),
         ],
       );
 }

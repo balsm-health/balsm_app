@@ -212,6 +212,29 @@ void main() {
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
 
+  // A text field named only by its hint is placeholder-only to a screen
+  // reader: the hint is gone once the patient types, and the drawn label above
+  // is a separate node. Every shared field carries its label on its own node.
+  test('every AuthInput and PhoneField carries its label', () {
+    final call = RegExp(r'\b(AuthInput|PhoneField)\(');
+    final dirs = [
+      '${root.path}/app/lib',
+      ...modules.map((m) => '${root.path}/modules/$m/lib'),
+    ];
+    final offenders = dirs
+        .expand(_dartFiles)
+        .expand(
+          (f) => call.allMatches(f.text).where((m) {
+            final args = _argsAt(f.text, m.end);
+            // The constructor declaration itself, not a call.
+            if (args.trimLeft().startsWith('{')) return false;
+            return !args.contains('semanticsLabel:');
+          }).map((m) => '${f.path}:${'\n'.allMatches(f.text.substring(0, m.start)).length + 1}'),
+        )
+        .toList();
+    expect(offenders, isEmpty, reason: 'pass semanticsLabel: (the visible label) to these fields');
+  });
+
   test('every route, sheet and dialog has a screen name', () {
     // Product analytics names a screen after its route (AnalyticsRouteObserver);
     // an unnamed route is a screen PostHog cannot see. showAppSheet and
@@ -337,3 +360,16 @@ String _stripCommentsAndImports(String source) => source.split('\n').where((l) {
       final t = l.trimLeft();
       return !t.startsWith('//') && !t.startsWith('import ') && !t.startsWith('export ') && !t.startsWith('show ');
     }).join('\n');
+
+/// The text between the parenthesis opened just before [start] and its match.
+String _argsAt(String source, int start) {
+  var depth = 1;
+  var i = start;
+  while (i < source.length && depth > 0) {
+    final c = source[i];
+    if (c == '(') depth++;
+    if (c == ')') depth--;
+    i++;
+  }
+  return source.substring(start, i - 1);
+}

@@ -112,10 +112,12 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
                   const SizedBox(height: 8),
                   Text(p.pv_set_pw_help, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
                   const SizedBox(height: 16),
-                  Text(p.pv_email_add_pw_label, style: label),
+                  // The field below carries this as its own name.
+                  ExcludeSemantics(child: Text(p.pv_email_add_pw_label, style: label)),
                   const SizedBox(height: 8),
                   AuthInput(
                     id: 'setPasswordField',
+                    semanticsLabel: p.pv_email_add_pw_label,
                     controller: _password,
                     hint: s.strings.auth.pw_ph,
                     obscure: state.obscured,
@@ -127,10 +129,12 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
                   const SizedBox(height: 6),
                   Text(s.strings.auth.pw_min_hint, style: Typo.meta(ar: s.rtl)),
                   const SizedBox(height: 16),
-                  Text(p.pv_set_pw_confirm_label, style: label),
+                  // The field below carries this as its own name.
+                  ExcludeSemantics(child: Text(p.pv_set_pw_confirm_label, style: label)),
                   const SizedBox(height: 8),
                   AuthInput(
                     id: 'setPasswordConfirmField',
+                    semanticsLabel: p.pv_set_pw_confirm_label,
                     controller: _confirm,
                     hint: s.strings.auth.pw_ph,
                     obscure: state.obscured,
