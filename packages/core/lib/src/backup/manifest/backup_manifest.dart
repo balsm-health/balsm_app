@@ -4,8 +4,38 @@ import 'package:cryptography/cryptography.dart';
 import '../backup_exceptions.dart';
 import '../keys/backup_keys.dart';
 
+/// The HMAC key of [backupOwnerTag]. Fixed and public on purpose: the tag
+/// only has to let a signed-in phone recognise its own account's backup, not
+/// keep the id secret from someone who already knows it.
+const kBackupOwnerTagKey = 'balsm.backup.owner.v1';
+
+/// Bytes of HMAC-SHA256 kept in a [backupOwnerTag].
+const _ownerTagBytes = 16;
+
+/// The keyed hash a manifest header records for an account in the backup
+/// ([ManifestHeader.ownerTags]): base64url (unpadded) of HMAC-SHA256 with key
+/// UTF-8 [kBackupOwnerTagKey] over UTF-8 [userId], truncated to 16 bytes.
+/// Never the raw id, email or anything else about the account.
+Future<String> backupOwnerTag(String userId) async {
+  final mac = await Hmac.sha256().calculateMac(
+    utf8.encode(userId),
+    secretKey: SecretKey(utf8.encode(kBackupOwnerTagKey)),
+  );
+  return base64Url.encode(mac.bytes.sublist(0, _ownerTagBytes)).replaceAll('=', '');
+}
+
+/// [backupOwnerTag] of every account in [accounts], in order, without repeats.
+Future<List<String>> backupOwnerTags(Iterable<ManifestAccount> accounts) async =>
+    (await Future.wait(accounts.map((a) => backupOwnerTag(a.id)))).toSet().toList();
+
 /// Plaintext manifest header: lets a new phone discover a backup and read the
 /// wrapped key before it has the key.
+///
+/// Versioning: [formatVersion] is the container's version byte and changes
+/// only when the container layout does. Header fields are added as optional
+/// JSON keys: older readers ignore keys they do not know, a header without a
+/// newer key reads it back as null, and the whole header is the body's AAD,
+/// so a changed (or stripped) key fails [ManifestCodec.decode].
 class ManifestHeader {
   const ManifestHeader({
     required this.createdAt,
@@ -15,6 +45,7 @@ class ManifestHeader {
     required this.appVersion,
     this.wrappedKey,
     this.sizeBytes,
+    this.ownerTags,
   });
 
   factory ManifestHeader.fromJson(Map<String, dynamic> json) {
@@ -27,6 +58,10 @@ class ManifestHeader {
       appVersion: json['appVersion'] as String,
       wrappedKey: wk == null ? null : WrappedKey.fromJson(wk as Map<String, dynamic>),
       sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
+      ownerTags: switch (json['ownerTags']) {
+        final List<dynamic> tags => tags.whereType<String>().toList(),
+        _ => null,
+      },
     );
   }
 
@@ -47,6 +82,12 @@ class ManifestHeader {
   /// for a backup written before it was recorded.
   final int? sizeBytes;
 
+  /// [backupOwnerTag] of each account in the backup, so a signed-in phone can
+  /// tell its own account's backup before any password. Null for a backup
+  /// written before it was recorded: its owner is unknown until unlocked.
+  /// Untrusted until [ManifestCodec.decode] succeeds, like the whole header.
+  final List<String>? ownerTags;
+
   Map<String, dynamic> toJson() => {
         'formatVersion': formatVersion,
         'createdAt': createdAt.toUtc().toIso8601String(),
@@ -56,6 +97,7 @@ class ManifestHeader {
         'appVersion': appVersion,
         if (wrappedKey != null) 'wrappedKey': wrappedKey!.toJson(),
         if (sizeBytes != null) 'sizeBytes': sizeBytes,
+        if (ownerTags != null) 'ownerTags': ownerTags,
       };
 }
 

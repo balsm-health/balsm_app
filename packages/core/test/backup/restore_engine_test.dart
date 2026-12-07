@@ -288,6 +288,55 @@ void main() {
     expect((await restoreEngine().discover()).single.thisDevice, isFalse, reason: 'unknown install: never claimed');
   });
 
+  group('whose backup, before the key', () {
+    test("the header tags the backup's accounts; discover splits yours from others'", () async {
+      await backupEngine(at: DateTime.utc(2026, 11)).run(passwordRequired: false);
+      final found = await restoreEngine().discover();
+      expect(found.single.header.ownerTags, [await backupOwnerTag('u1'), await backupOwnerTag('u2')]);
+
+      final forU1 = await partitionBackupsByOwner(found, 'u1');
+      expect(forU1.yours.map((c) => c.backupId), [found.single.backupId]);
+      expect(forU1.others, isEmpty);
+      expect(found.single.ownershipFor(await backupOwnerTag('u2')), BackupOwnership.yours);
+
+      final forStranger = await partitionBackupsByOwner(found, 'someone-else');
+      expect(forStranger.yours, isEmpty);
+      expect(forStranger.others.map((c) => c.backupId), [found.single.backupId]);
+      expect(found.single.ownershipFor(await backupOwnerTag('someone-else')), BackupOwnership.others);
+    });
+
+    test('a legacy backup (no owner tags) is of unknown owner and listed with the others, order kept', () async {
+      await backupEngine(at: DateTime.utc(2026, 12)).run(passwordRequired: false);
+      // A legacy backup: the same manifest re-encoded without the tags.
+      const legacyId = 'legacy-backup';
+      final m = await manifest();
+      final h = m.header;
+      store.objects[BackupPaths.manifest(legacyId)] = await ManifestCodec.encode(
+        BackupManifest(
+          header: ManifestHeader(
+            createdAt: DateTime.utc(2026, 6),
+            deviceInstallId: h.deviceInstallId,
+            deviceModel: h.deviceModel,
+            platform: h.platform,
+            appVersion: h.appVersion,
+          ),
+          accounts: m.accounts,
+          generations: m.generations,
+        ),
+        await (await keys()).manifestKey(),
+      );
+
+      final found = await restoreEngine().discover();
+      expect(found.map((c) => c.backupId), [(await sourceKey()).backupId, legacyId]);
+      expect(found.last.header.ownerTags, isNull);
+      expect(found.last.ownershipFor(await backupOwnerTag('u1')), BackupOwnership.unknown);
+
+      final split = await partitionBackupsByOwner(found, 'u1');
+      expect(split.yours.map((c) => c.backupId), [(await sourceKey()).backupId]);
+      expect(split.others.map((c) => c.backupId), [legacyId]);
+    });
+  });
+
   test("discover, preflight and restore each release the store's connection", () async {
     await backupEngine().run(passwordRequired: false);
     final before = store.closes;

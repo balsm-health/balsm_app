@@ -30,6 +30,40 @@ class BackupCandidate {
   /// install id). A reinstall gets a new install id, so a backup from before
   /// it is never claimed.
   final bool thisDevice;
+
+  /// Whose backup this is for the account whose [backupOwnerTag] is [tag].
+  BackupOwnership ownershipFor(String tag) => switch (header.ownerTags) {
+        null => BackupOwnership.unknown,
+        final tags when tags.contains(tag) => BackupOwnership.yours,
+        _ => BackupOwnership.others,
+      };
+}
+
+/// Whose backup a [BackupCandidate] is, as far as its header tells before
+/// the key is known.
+enum BackupOwnership {
+  /// The header tags the account asked about.
+  yours,
+
+  /// The header tags other accounts only.
+  others,
+
+  /// A header written before owners were tagged: unknown until unlocked.
+  unknown,
+}
+
+/// The backups found, split by whether they are [userId]'s own
+/// ([BackupOwnership.yours]) or not (`others`: other accounts' and those of
+/// unknown owner). Order is kept. The split is a hint for what to offer: the
+/// header is untrusted until the manifest decodes, so the restore still
+/// checks the decoded owner before anything is written.
+Future<({List<BackupCandidate> yours, List<BackupCandidate> others})> partitionBackupsByOwner(
+  List<BackupCandidate> found,
+  String userId,
+) async {
+  final tag = await backupOwnerTag(userId);
+  final yours = found.where((c) => c.ownershipFor(tag) == BackupOwnership.yours).toList();
+  return (yours: yours, others: found.where((c) => !yours.contains(c)).toList());
 }
 
 /// How the master key of a [BackupCandidate] can be obtained.

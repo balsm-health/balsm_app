@@ -278,10 +278,16 @@ void main() {
     await expectReferencedObjectsExist();
   });
 
+  test("every run tags the header with the included accounts' owner hashes", () async {
+    await engine().run(passwordRequired: false);
+    expect((await manifest()).header.ownerTags, [await backupOwnerTag('u1'), await backupOwnerTag('u2')]);
+  });
+
   test('purge excludes the account even when the reader still lists it', () async {
     await engine().run(passwordRequired: false, purgeAccounts: {'u2'});
     final m = await manifest();
     expect(m.accounts.map((a) => a.id), ['u1']);
+    expect(m.header.ownerTags, [await backupOwnerTag('u1')], reason: 'a pending-deletion owner is never tagged');
     expect(m.generations.first.files.keys, isNot(contains('u2/c.pdf')));
   });
 
@@ -398,6 +404,11 @@ void main() {
     expect(await unwrapMaster(wk, 'pw12345678'), (await keyVault.read())!.master);
     expect((await manifest()).generations, hasLength(1), reason: 're-encoded manifest decodes');
     expect((await manifest()).header.sizeBytes, isNotNull, reason: 'the size is kept');
+    expect(
+      (await manifest()).header.ownerTags,
+      [await backupOwnerTag('u1'), await backupOwnerTag('u2')],
+      reason: 'the owner tags are kept (and added to a header that had none)',
+    );
     expect(Map.of(store.objects)..remove(BackupPaths.manifest(id)), others);
 
     await e.setPassword(null);

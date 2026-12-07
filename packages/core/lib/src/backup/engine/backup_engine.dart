@@ -231,6 +231,7 @@ class BackupEngine {
           appVersion: takingOver ? _device.appVersion : h.appVersion,
           wrappedKey: wrapped,
           sizeBytes: h.sizeBytes,
+          ownerTags: await backupOwnerTags(current.accounts),
         );
         final encoded = await ManifestCodec.encode(
           BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
@@ -408,6 +409,9 @@ class BackupEngine {
         : const <ManifestGeneration>[];
     final distinct = Map.fromEntries(files.values.map((f) => MapEntry(f.objectName, f.bytes)));
     final totalBytes = dbBytes + distinct.values.fold<int>(0, (a, b) => a + b);
+    // The accounts included, never a purged (pending-deletion) one; the
+    // header tags them so a signed-in phone can find its own backup.
+    final accounts = await _manifestAccounts(previous, purgeAccounts);
     final manifest = BackupManifest(
       header: ManifestHeader(
         createdAt: at,
@@ -417,8 +421,9 @@ class BackupEngine {
         appVersion: _device.appVersion,
         wrappedKey: wrappedKey,
         sizeBytes: totalBytes,
+        ownerTags: await backupOwnerTags(accounts),
       ),
-      accounts: await _manifestAccounts(previous, purgeAccounts),
+      accounts: accounts,
       generations: [current, ...keep],
     );
     final encoded = await ManifestCodec.encode(manifest, manifestKey);
