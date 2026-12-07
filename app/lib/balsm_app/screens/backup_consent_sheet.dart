@@ -120,12 +120,45 @@ class BackupConsentOnLaunch extends ConsumerStatefulWidget {
 }
 
 class _BackupConsentOnLaunchState extends ConsumerState<BackupConsentOnLaunch> {
+  // What decides when the ask can be offered: the saved choices and the
+  // flag (which may arrive after launch), and the screen above the app (the
+  // terms page closing after sign-up), which must be gone first.
+  Listenable? _prefs;
+  Animation<double>? _above;
+
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(maybeShowBackupConsent(context, ref));
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final prefs = AppScope.of(context).backup;
+    if (!identical(prefs, _prefs)) {
+      _prefs?.removeListener(_offer);
+      _prefs = prefs..addListener(_offer);
+    }
+    final above = ModalRoute.of(context)?.secondaryAnimation;
+    if (!identical(above, _above)) {
+      _above?.removeStatusListener(_onAbove);
+      _above = above?..addStatusListener(_onAbove);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offer());
+  }
+
+  void _onAbove(AnimationStatus _) => _offer();
+
+  /// Offers the ask once nothing is on top of the app or still animating
+  /// away: pushed earlier, it would open under or over a closing page, and a
+  /// tap meant for that page could land on "Not now".
+  void _offer() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && (!route.isCurrent || route.secondaryAnimation?.status != AnimationStatus.dismissed)) return;
+    unawaited(maybeShowBackupConsent(context, ref));
+  }
+
+  @override
+  void dispose() {
+    _prefs?.removeListener(_offer);
+    _above?.removeStatusListener(_onAbove);
+    super.dispose();
   }
 
   @override

@@ -285,6 +285,58 @@ void main() {
     expect(find.text(r(s).consent_title), findsNothing);
   });
 
+  testWidgets('a flag that arrives after launch still brings the ask in the same run', (tester) async {
+    final s = await launch(tester, flag: false);
+    expect(find.text(r(s).consent_title), findsNothing);
+
+    s.attachFlags(flagsWith({AppFlags.cloudBackup: true}));
+    await frames(tester);
+
+    expect(find.text(r(s).consent_title), findsOneWidget);
+  });
+
+  testWidgets('waits for a screen still on top of the app (the terms page closing) to go first', (tester) async {
+    tester.view.physicalSize = const Size(400, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final s = PatientAppState()..attachFlags(flagsWith({AppFlags.cloudBackup: true}));
+    await s.backup.load(prefs);
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: noProviderRetry,
+        overrides: [
+          backupServiceProvider.overrideWithValue(service),
+          analyticsLoggerProvider.overrideWithValue(analytics),
+        ],
+        child: AppScope(
+          state: s,
+          child: MaterialApp(
+            navigatorKey: nav,
+            onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => const SizedBox()),
+            onGenerateInitialRoutes: (_) => [
+              MaterialPageRoute<void>(builder: (_) => const BackupConsentOnLaunch(child: Scaffold(body: Text('home')))),
+              MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('terms'))),
+            ],
+          ),
+        ),
+      ),
+    );
+    await frames(tester);
+    // Not pushed over (or under) the page still on top.
+    expect(find.text(r(s).consent_title), findsNothing);
+
+    nav.currentState!.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    // Still closing: a tap meant for it must not land on the ask.
+    expect(find.text(r(s).consent_title), findsNothing);
+
+    await frames(tester);
+    expect(find.text('terms'), findsNothing);
+    expect(find.text(r(s).consent_title), findsOneWidget);
+  });
+
   testWidgets('the ask and Where lay out in Arabic on a phone without overflowing', (tester) async {
     final s = await launch(tester, ar: true);
     expect(find.text(r(s).consent_title), findsOneWidget);
