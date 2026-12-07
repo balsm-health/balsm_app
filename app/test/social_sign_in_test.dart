@@ -527,7 +527,8 @@ void main() {
           find.ancestor(of: googleButton(), matching: find.byType(Opacity)).first,
         );
         expect(dimmed.opacity, 0.4);
-        expect(tester.getSemantics(find.bySemanticsLabel('Continue with Apple')).value, 'Loading');
+        // Name first, then the state, in one label (Android reads a value before the label).
+        expect(find.bySemanticsLabel('Continue with Apple, Loading'), findsOneWidget);
 
         apple.completer.complete(const SocialCredentialsCancelled());
         await tester.pumpAndSettle();

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +61,8 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
       _done = saved;
     });
     if (!saved) return;
+    // The form turns into a tick and the sheet closes on its own; say it.
+    unawaited(SemanticsService.sendAnnouncement(View.of(context), m.rx_added, AppScope.of(context).dir));
     await Future<void>.delayed(const Duration(milliseconds: 1400));
     if (mounted) Navigator.of(context).pop();
   }
@@ -87,9 +92,12 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        _done ? '' : m.rx_add,
-                        style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          _done ? '' : m.rx_add,
+                          style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
                     RoundBtn(
@@ -220,6 +228,8 @@ class _PrescriptionForm extends ConsumerWidget {
             accent: s.accent,
             ar: s.rtl,
             onTap: canSave ? onSave : null,
+            // A screen reader hears what Add waits for.
+            blockedReason: draft.ready ? null : m.rx_a11y_need_content,
           ),
         ),
       ],
@@ -294,47 +304,56 @@ class _LabeledField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 13, color: AppColors.textHint),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          onChanged: (_) => (context as Element).markNeedsBuild(),
-          style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
-            filled: true,
-            fillColor: AppColors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: BorderSide(color: s.accent.main, width: 1.5),
+    // The field reads its label, not only its placeholder.
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Spoken as the field's own name (below), not as a second node.
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 13, color: AppColors.textHint),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                ),
+              ],
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 6),
+          Semantics(
+            label: label,
+            child: TextField(
+              controller: controller,
+              onChanged: (_) => (context as Element).markNeedsBuild(),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+                filled: true,
+                fillColor: AppColors.white,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

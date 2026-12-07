@@ -407,6 +407,21 @@ Arabic is a first-class language: layouts are written direction-neutral, never m
 - Custom interactive widgets are wrapped in `Semantics` with a label (and hint/role where useful); decorative
   illustrations, background shapes and icons next to a text label are wrapped in `ExcludeSemantics`.
 - **Never color alone** for selected / error / success / severity: pair it with an icon, text or border change.
+- **One node per control.** Two nested `Semantics` that set the same flag (button, selected, header) do not merge —
+  the label lands on one node and the tap on the other. Shared tappables (`Pressable`, `PressHighlight`, `PCard`,
+  `PSwitch`) add semantics only when asked (`button:` / `semanticLabel:`); either use those parameters or wrap the
+  call site, never both. Label + value rows read as one node, with state in words.
+- **Visual-only input needs a non-visual path.** Charts get a spoken summary (the chart itself excluded); drawings you
+  tap (the body map) list their choices as selectable buttons when `MediaQuery.accessibleNavigationOf(context)` is
+  on; silent state changes (saved, deleted, step changed) are announced.
+- **Focus and speech go through the shared pieces** (`core` `kit/a11y/screen_reader.dart`): a screen's title is a
+  `RouteTitle` (heading that names the route; `RouteHeadingFocus` on the app's navigator moves focus to the first
+  heading of every pushed screen, sheet and dialog); a form error is a `LiveMessage` (polite inline, `assertive:` for a
+  failed action); a Save disabled by validation passes `PButton(blockedReason:)` with the first missing field; one-off
+  messages use `ScreenReader.announce`. Layers stacked out of visual order get `OrdinalSortKey`s.
+- **Every screen has a guideline test** under `app/test/a11y/` (or the module's `test/`): the four Flutter
+  guidelines (`textContrastGuideline`, `androidTapTargetGuideline`, `iOSTapTargetGuideline`,
+  `labeledTapTargetGuideline`) with data and empty, plus checks for the roles and labels the screen promises.
 - Support system text scaling without truncation or `RenderFlex` overflow; test large text on changed screens.
 - Tablets and wide windows: forms, readers and dialogs are constrained to a readable max width (~600–720 dp) and
   centered, not stretched edge to edge; grids add columns as width grows.

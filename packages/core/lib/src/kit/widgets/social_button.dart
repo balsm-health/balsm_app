@@ -47,8 +47,11 @@ class SocialButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: onTap != null,
-      label: label,
-      value: busy ? loadingLabel : null,
+      // "Continue with Google, Loading": name first, in one label. Android
+      // reads a `value:` before the label.
+      label: busy ? '$label${ar ? '، ' : ', '}$loadingLabel' : label,
+      // The excluded Pressable's tap goes with it; the node carries its own.
+      onTap: onTap,
       excludeSemantics: true,
       child: Opacity(
         opacity: dimmed ? 0.4 : 1,

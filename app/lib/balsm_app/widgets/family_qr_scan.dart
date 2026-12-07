@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,10 @@ export 'qr_scan_resolve.dart' show ScannedProfile;
 
 // One pass of the scan line.
 const _scanLineLoop = Duration(milliseconds: 2200);
+
+/// How long a screen reader waits, with nothing read, before suggesting how to
+/// hold the phone — and again after each suggestion.
+const scanHintEvery = Duration(seconds: 10);
 
 /// Design `QRScanView`: live camera viewfinder with corner brackets and a
 /// sweeping scan line. Recognises Balsm profile-QR URLs (`/t/{jti}#k=…`,
@@ -38,8 +43,44 @@ class _FamilyQrScanViewState extends ConsumerState<FamilyQrScanView> {
   String? _flash;
   Timer? _flashTimer;
 
+  /// Spoken guidance for someone who cannot see the viewfinder: what to do
+  /// when the scanner opens, how to hold the phone while nothing is read, and
+  /// a vibration when a code is.
+  Timer? _hintTimer;
+
+  /// Whether a code was seen since the last hint (one that did not resolve):
+  /// its own message said enough, so that hint is skipped.
+  bool _sawCode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!ScreenReader.listening) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final s = AppScope.of(context);
+      ScreenReader.announce(context, s.strings.common.fam_scan_a11y_start(s.gender));
+    });
+    _hintTimer = Timer.periodic(scanHintEvery, (_) => _hint());
+  }
+
+  void _hint() {
+    if (!mounted) return;
+    if (ref.read(qrScanProvider(_view)) is QrScanFound) {
+      _hintTimer?.cancel();
+      return;
+    }
+    if (_sawCode) {
+      _sawCode = false;
+      return;
+    }
+    final s = AppScope.of(context);
+    ScreenReader.announce(context, s.strings.common.fam_scan_a11y_hint(s.gender));
+  }
+
   @override
   void dispose() {
+    _hintTimer?.cancel();
     _flashTimer?.cancel();
     unawaited(_controller.dispose());
     super.dispose();
@@ -62,6 +103,9 @@ class _FamilyQrScanViewState extends ConsumerState<FamilyQrScanView> {
   }
 
   void _note(String msg) {
+    _sawCode = true;
+    // The line over the camera changes silently; say it.
+    ScreenReader.announce(context, msg);
     _flashTimer?.cancel();
     setState(() => _flash = msg);
     _flashTimer = Timer(const Duration(milliseconds: 1600), () {
@@ -89,6 +133,10 @@ class _FamilyQrScanViewState extends ConsumerState<FamilyQrScanView> {
       case QrResolveOutcome.failed:
         _note(s.strings.common.fam_scan_failed(s.gender));
       case QrResolveOutcome.found:
+        _hintTimer?.cancel();
+        // Felt and heard, not only the green check.
+        unawaited(HapticFeedback.mediumImpact());
+        ScreenReader.announce(context, s.strings.common.fam_code_found);
         unawaited(_controller.stop());
         // Design: hold the mint check a beat before handing over.
         Timer(const Duration(milliseconds: 620), () {

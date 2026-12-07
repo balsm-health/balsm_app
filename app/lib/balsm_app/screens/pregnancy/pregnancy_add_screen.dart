@@ -227,12 +227,16 @@ class _PregnancyAddScreenState extends ConsumerState<PregnancyAddScreen> {
           ),
           LabelledField(
             label: kind == ItemKind.measure ? '${p.title_l} · ${s.strings.family.optional}' : p.title_l,
-            child: TextField(
-              controller: _title,
-              maxLength: PregnancyItem.maxTitleLength,
-              onChanged: (_) => setState(() {}),
-              decoration: fieldDecoration(s, kind == ItemKind.measure ? p.title_ph_measure : p.title_ph)
-                  .copyWith(counterText: ''),
+            labelsChild: true,
+            child: Semantics(
+              label: kind == ItemKind.measure ? '${p.title_l}, ${s.strings.family.optional}' : p.title_l,
+              child: TextField(
+                controller: _title,
+                maxLength: PregnancyItem.maxTitleLength,
+                onChanged: (_) => setState(() {}),
+                decoration: fieldDecoration(s, kind == ItemKind.measure ? p.title_ph_measure : p.title_ph)
+                    .copyWith(counterText: ''),
+              ),
             ),
           ),
           LabelledField(
@@ -317,12 +321,16 @@ class _MeasureField extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
         child: LabelledField(
           label: label,
-          child: TextField(
-            controller: controller,
-            keyboardType: number ? TextInputType.number : TextInputType.text,
-            maxLength: PregnancyItem.maxOtherLength,
-            onChanged: (_) => onChanged(),
-            decoration: fieldDecoration(AppScope.of(context), hint).copyWith(counterText: ''),
+          labelsChild: true,
+          child: Semantics(
+            label: label,
+            child: TextField(
+              controller: controller,
+              keyboardType: number ? TextInputType.number : TextInputType.text,
+              maxLength: PregnancyItem.maxOtherLength,
+              onChanged: (_) => onChanged(),
+              decoration: fieldDecoration(AppScope.of(context), hint).copyWith(counterText: ''),
+            ),
           ),
         ),
       );

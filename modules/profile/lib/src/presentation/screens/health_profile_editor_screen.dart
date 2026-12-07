@@ -135,7 +135,7 @@ class _AllergiesSection extends ConsumerWidget {
       children: [
         _SectionHeader(
           title: m.allergies.label,
-          trailing: _AddButton(onTap: () => unawaited(_add(context, ref))),
+          trailing: _AddButton(label: m.allergies.add, onTap: () => unawaited(_add(context, ref))),
         ),
         const SizedBox(height: 8),
         if (allergies.isEmpty)
@@ -165,7 +165,7 @@ class _AllergiesSection extends ConsumerWidget {
                       IconButton(
                         icon: const Icon(Icons.close, size: 18, color: AppColors.textHint),
                         onPressed: () => unawaited(ref.read(profileEditProvider.notifier).removeAllergy(a.id)),
-                        tooltip: m.remove,
+                        tooltip: m.removeNamed(a.name),
                       ),
                     ],
                   ),
@@ -202,7 +202,7 @@ class _ConditionsSection extends ConsumerWidget {
       children: [
         _SectionHeader(
           title: m.chronicConditions,
-          trailing: _AddButton(onTap: () => unawaited(_add(context, ref))),
+          trailing: _AddButton(label: m.addCondition, onTap: () => unawaited(_add(context, ref))),
         ),
         const SizedBox(height: 8),
         if (conditions.isEmpty)
@@ -217,7 +217,7 @@ class _ConditionsSection extends ConsumerWidget {
                   trailing: IconButton(
                     icon: const Icon(Icons.close, size: 18, color: AppColors.textHint),
                     onPressed: () => unawaited(ref.read(profileEditProvider.notifier).removeCondition(c.id)),
-                    tooltip: m.remove,
+                    tooltip: m.removeNamed(c.name),
                   ),
                 ),
               ),
@@ -259,7 +259,7 @@ class _ContactsSection extends ConsumerWidget {
           title: m.contacts,
           trailing: contacts.length >= AddEmergencyContactUseCase.maxContacts
               ? null
-              : _AddButton(onTap: () => unawaited(_add(context, ref))),
+              : _AddButton(label: m.addContact, onTap: () => unawaited(_add(context, ref))),
         ),
         const SizedBox(height: 8),
         if (contacts.isEmpty)
@@ -301,12 +301,16 @@ class _SectionHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              fontSize: FontSizes.body,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+          child: Semantics(
+            container: true,
+            header: true,
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: FontSizes.body,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         ),
@@ -317,7 +321,10 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _AddButton extends ConsumerWidget {
-  const _AddButton({required this.onTap});
+  const _AddButton({required this.label, required this.onTap});
+
+  /// What is added ("Add allergy"): read instead of the bare "Add" shown.
+  final String label;
   final VoidCallback onTap;
 
   @override
@@ -328,6 +335,7 @@ class _AddButton extends ConsumerWidget {
       icon: const Icon(Icons.add, size: 18, color: AppColors.hueBlue),
       label: Text(
         m.addShort,
+        semanticsLabel: label,
         style: const TextStyle(
           color: AppColors.hueBlue,
           fontWeight: FontWeight.w600,

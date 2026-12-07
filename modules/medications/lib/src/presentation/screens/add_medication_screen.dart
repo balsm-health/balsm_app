@@ -297,28 +297,44 @@ class _DayPicker extends ConsumerWidget {
     final m = ref.watch(medicationsStringsProvider);
     // ISO weekdays 1 (Monday) to 7 (Sunday), one initial each.
     final labels = m.dayInitials.split('|').asMap().map((i, label) => MapEntry(i + 1, label));
+    // An initial alone ("T") says nothing read aloud: each day reads its name
+    // and whether it is ticked.
+    final names = m.weekdaysShort.split('|');
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: labels.entries.map((e) {
         final active = selected.contains(e.key);
         return GestureDetector(
           onTap: () => onToggle(e.key),
-          child: Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: active ? AppColors.hueBlue : AppColors.ink50,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: active ? AppColors.hueBlue : AppColors.border,
-              ),
-            ),
-            child: Text(
-              e.value,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: active ? AppColors.white : AppColors.textSecondary,
+          behavior: HitTestBehavior.opaque,
+          child: Semantics(
+            button: true,
+            selected: active,
+            label: names[e.key - 1],
+            excludeSemantics: true,
+            // A 48 target around the 40 circle.
+            child: Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              child: Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: active ? AppColors.hueBlue : AppColors.ink50,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: active ? AppColors.hueBlue : AppColors.border,
+                  ),
+                ),
+                child: Text(
+                  e.value,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: active ? AppColors.white : AppColors.textSecondary,
+                  ),
+                ),
               ),
             ),
           ),
@@ -345,7 +361,7 @@ class _TimeRow extends ConsumerWidget {
             child: OutlinedButton.icon(
               onPressed: onEdit,
               icon: const Icon(Icons.schedule, size: 18),
-              label: Text(time.format(context)),
+              label: Text(time.format(context), semanticsLabel: '${m.reminderTimes}, ${time.format(context)}'),
               style: OutlinedButton.styleFrom(
                 alignment: AlignmentDirectional.centerStart,
                 foregroundColor: AppColors.textPrimary,
@@ -387,10 +403,14 @@ class _DateRow extends ConsumerWidget {
         children: [
           TextButton(
             onPressed: onTap,
-            child: Text(
-              value == null
-                  ? m.dateNotSet
-                  : '${value!.year}-${value!.month.toString().padLeft(2, '0')}-${value!.day.toString().padLeft(2, '0')}',
+            child: Builder(
+              builder: (_) {
+                final shown = value == null
+                    ? m.dateNotSet
+                    : '${value!.year}-${value!.month.toString().padLeft(2, '0')}-${value!.day.toString().padLeft(2, '0')}';
+                // "Start date, 2026-12-06", not a bare "Set" or date.
+                return Text(shown, semanticsLabel: '$label, $shown');
+              },
             ),
           ),
           if (onClear != null)

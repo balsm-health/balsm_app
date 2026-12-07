@@ -11,9 +11,12 @@ export 'package:core/core.dart'
         AccentScope,
         BtnSize,
         BtnVariant,
+        LiveMessage,
         MinTapTarget,
         PButton,
         Pressable,
+        RouteTitle,
+        ScreenReader,
         SheetGrab,
         SheetPresentation,
         SheetSize,
@@ -152,9 +155,18 @@ class PadTop extends StatelessWidget {
 }
 
 // ── App bar row (.appbar) ────────────────────────────────────
+///
+/// Pass the screen's title as [title] — it fills the free width (as an
+/// `Expanded` child would) and is a [RouteTitle]: a heading that names the
+/// route, where screen-reader focus lands when the screen opens. Callers that
+/// still put the title in [children] wrap it in [RouteTitle] themselves.
 class AppBarRow extends StatelessWidget {
-  const AppBarRow({required this.children, super.key, this.leading});
+  const AppBarRow({this.children = const [], super.key, this.leading, this.title});
   final Widget? leading;
+
+  /// The screen title (a `Text`, or a title-over-subtitle `Column`), placed
+  /// after [leading] and before [children].
+  final Widget? title;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => Padding(
@@ -163,6 +175,7 @@ class AppBarRow extends StatelessWidget {
         child: Row(
           children: [
             if (leading case final leading?) ...[leading, const SizedBox(width: 12)],
+            if (title case final title?) Expanded(child: RouteTitle(child: title)),
             ...children,
           ],
         ),
@@ -212,6 +225,9 @@ class _RoundBtnState extends State<RoundBtn> {
   Widget build(BuildContext context) {
     final rest = widget.ghost ? Colors.transparent : (widget.bg ?? AppColors.ink50);
     return Semantics(
+      // A node of its own: without it the label and role merge into whatever
+      // row holds the button, and the title next to it is read as part of it.
+      container: true,
       button: true,
       enabled: widget.onTap != null,
       label: widget.semanticLabel,
@@ -324,6 +340,8 @@ class PCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.border,
+    this.semanticLabel,
+    this.selected,
   });
   final Widget child;
   final EdgeInsetsGeometry? margin;
@@ -336,6 +354,13 @@ class PCard extends StatelessWidget {
 
   /// Overrides the hairline, e.g. a selected row ringed in the accent.
   final Color? border;
+
+  /// Set either and a tappable card reads as one button: [semanticLabel] in
+  /// place of its text's own, [selected] for a card in a selectable list (the
+  /// accent ring alone is colour). Leave both unset when the caller already
+  /// wraps the card in its own `Semantics(button: true)`.
+  final String? semanticLabel;
+  final bool? selected;
   @override
   Widget build(BuildContext context) {
     final card = Container(
@@ -351,7 +376,15 @@ class PCard extends StatelessWidget {
     );
     if (onTap == null && onLongPress == null) return card;
     // Gentle press feedback on tappable cards.
-    return Pressable(onTap: onTap, onLongPress: onLongPress, scale: 0.99, child: card);
+    return Pressable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      scale: 0.99,
+      button: semanticLabel != null || selected != null,
+      semanticLabel: semanticLabel,
+      selected: selected,
+      child: card,
+    );
   }
 }
 
@@ -503,8 +536,11 @@ class BChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Selected is spoken, not only filled in (the tick is drawn, not read).
     return Pressable(
       onTap: onTap,
+      button: true,
+      selected: active,
       child: AnimatedContainer(
         duration: Motion.fast,
         curve: Motion.easeOut,
@@ -559,41 +595,57 @@ class RowHead extends StatelessWidget {
   final IconData? leadingIcon;
   final double fontSize;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: margin ?? const EdgeInsetsDirectional.fromSTEB(20, 24, 20, 12),
-        child: Row(
-          // `.row-head { align-items: baseline }` — the 13px action sits on the
-          // same baseline as the 18px title. The icon variant has no text to
-          // align against, so it centers instead.
-          crossAxisAlignment: leadingIcon == null ? CrossAxisAlignment.baseline : CrossAxisAlignment.center,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            if (leadingIcon != null) ...[
-              Icon(leadingIcon, size: 18, color: AppColors.textTertiary),
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: Text(
-                title,
-                style: Typo.displayFace(ar)
-                    .copyWith(fontWeight: FontWeight.w700, fontSize: fontSize, color: AppColors.textPrimary),
-              ),
-            ),
-            if (action case final action?)
-              GestureDetector(
+  Widget build(BuildContext context) {
+    // The title is a heading — unless the caller already wrapped the whole
+    // row in `Semantics(header: true)`: two header flags do not merge, and the
+    // pair read as an empty heading plus the real one.
+    final wrapped = context.findAncestorWidgetOfExactType<Semantics>()?.properties.header ?? false;
+    final titleText = Text(
+      title,
+      style:
+          Typo.displayFace(ar).copyWith(fontWeight: FontWeight.w700, fontSize: fontSize, color: AppColors.textPrimary),
+    );
+    return Padding(
+      padding: margin ?? const EdgeInsetsDirectional.fromSTEB(20, 24, 20, 12),
+      child: Row(
+        // `.row-head { align-items: baseline }` — the 13px action sits on the
+        // same baseline as the 18px title. The icon variant has no text to
+        // align against, so it centers instead.
+        crossAxisAlignment: leadingIcon == null ? CrossAxisAlignment.baseline : CrossAxisAlignment.center,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          if (leadingIcon != null) ...[
+            Icon(leadingIcon, size: 18, color: AppColors.textTertiary),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            // A section title: a heading a screen reader can jump between.
+            child: wrapped ? titleText : Semantics(header: true, child: titleText),
+          ),
+          if (action case final action?)
+            // Its own node, so it is not folded into the heading.
+            Semantics(
+              container: true,
+              button: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: onAction,
                 child: Text(
                   action,
                   style: Typo.bodyFace(ar).copyWith(
                     fontSize: FontSizes.bodySm,
                     fontWeight: FontWeight.w600,
-                    color: AccentScope.of(context).main,
+                    // The darker shade: 13px text in the bright accent is
+                    // 3.7:1 on white, under 4.5:1.
+                    color: AccentScope.of(context).d,
                   ),
                 ),
               ),
-          ],
-        ),
-      );
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Circular progress ring (streak / adherence).
@@ -698,26 +750,42 @@ class IconSquare extends StatelessWidget {
 }
 
 /// Pill toggle switch.
+///
+/// With [semanticLabel] (the setting's name) it announces itself as a switch
+/// with its on/off state. Without one it adds nothing, for callers that wrap
+/// it in their own `Semantics(toggled: …)` — two `toggled` nodes would split.
+/// The 28-tall pill sits in a 48 target.
 class PSwitch extends StatelessWidget {
-  const PSwitch({required this.on, required this.accent, required this.onTap, super.key});
+  const PSwitch({required this.on, required this.accent, required this.onTap, super.key, this.semanticLabel});
   final bool on;
   final Color accent;
   final VoidCallback onTap;
+  final String? semanticLabel;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: _switchAnimation,
-          width: 46,
-          height: 28,
-          padding: const EdgeInsets.all(3),
-          decoration:
-              BoxDecoration(color: on ? accent : AppColors.ink300, borderRadius: BorderRadius.circular(AppRadii.pill)),
-          alignment: on ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-          child: Container(
-            width: 22,
-            height: 22,
-            decoration: const BoxDecoration(color: AppColors.white, shape: BoxShape.circle, boxShadow: AppShadows.xs),
+  Widget build(BuildContext context) => Semantics(
+        toggled: semanticLabel == null ? null : on,
+        label: semanticLabel,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: MinTapTarget(
+            child: AnimatedContainer(
+              duration: _switchAnimation,
+              width: 46,
+              height: 28,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: on ? accent : AppColors.ink300,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+              ),
+              alignment: on ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration:
+                    const BoxDecoration(color: AppColors.white, shape: BoxShape.circle, boxShadow: AppShadows.xs),
+              ),
+            ),
           ),
         ),
       );
@@ -750,6 +818,11 @@ class PressHighlight extends StatefulWidget {
     this.color,
     this.border,
     this.behavior = HitTestBehavior.opaque,
+    this.button = false,
+    this.semanticLabel,
+    this.selected,
+    this.checked,
+    this.excludeSemantics = false,
   });
   final Widget child;
   final VoidCallback? onTap;
@@ -759,6 +832,17 @@ class PressHighlight extends StatefulWidget {
   /// Outline kept through the press, for tiles that read as cards.
   final BoxBorder? border;
   final HitTestBehavior behavior;
+
+  /// Set [button] and the row reads as one button node whose label is its
+  /// text. Pass [semanticLabel] (with [excludeSemantics]) when that text says
+  /// less than the action or reads in the wrong order, and [selected] /
+  /// [checked] for state that is only drawn. Opt-in, as on [Pressable]: leave
+  /// them unset when the caller already wraps the row in its own `Semantics`.
+  final bool button;
+  final String? semanticLabel;
+  final bool? selected;
+  final bool? checked;
+  final bool excludeSemantics;
   @override
   State<PressHighlight> createState() => _PressHighlightState();
 }
@@ -772,7 +856,12 @@ class _PressHighlightState extends State<PressHighlight> {
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    return GestureDetector(
+    final annotated = widget.button ||
+        widget.semanticLabel != null ||
+        widget.selected != null ||
+        widget.checked != null ||
+        widget.excludeSemantics;
+    final row = GestureDetector(
       behavior: widget.behavior,
       onTap: widget.onTap,
       onTapDown: (_) => _set(true),
@@ -788,6 +877,19 @@ class _PressHighlightState extends State<PressHighlight> {
         ),
         child: widget.child,
       ),
+    );
+    if (!annotated) return row;
+    return Semantics(
+      // One node per row: the row's texts merge into it rather than being
+      // read as loose fragments after an unlabeled tap target.
+      container: true,
+      button: widget.button && widget.onTap != null,
+      selected: widget.selected,
+      checked: widget.checked,
+      label: widget.semanticLabel,
+      excludeSemantics: widget.excludeSemantics,
+      onTap: widget.excludeSemantics ? widget.onTap : null,
+      child: row,
     );
   }
 }
@@ -1201,62 +1303,77 @@ class BCheck extends StatelessWidget {
   final bool radio;
   final bool ar;
 
+  // One node: the label, and checked / unchecked in words — the filled box
+  // is only drawn. Radios also say they are one of a group. The 18px box keeps
+  // its look; the row is at least 48 tall so it is not a 20px target.
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: AnimatedContainer(
-                duration: _checkFill,
-                curve: Motion.easeOut,
-                width: 18,
-                height: 18,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: checked ? accent.main : AppColors.white,
-                  shape: radio ? BoxShape.circle : BoxShape.rectangle,
-                  borderRadius: radio ? null : BorderRadius.circular(AppRadii.checkbox),
-                  border: Border.all(color: checked ? accent.main : AppColors.ink300, width: 1.5),
-                ),
-                child: radio
-                    ? AnimatedScale(
-                        scale: checked ? 1 : 0,
-                        duration: _checkFill,
-                        curve: Motion.easeOut,
-                        child: Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(color: AppColors.white, shape: BoxShape.circle),
-                        ),
-                      )
-                    : AnimatedOpacity(
-                        opacity: checked ? 1 : 0,
-                        duration: _checkMarkFade,
-                        child: const Icon(LucideIcons.check, size: 12, color: AppColors.white),
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        checked: checked,
+        inMutuallyExclusiveGroup: radio,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 1),
+                    child: AnimatedContainer(
+                      duration: _checkFill,
+                      curve: Motion.easeOut,
+                      width: 18,
+                      height: 18,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: checked ? accent.main : AppColors.white,
+                        shape: radio ? BoxShape.circle : BoxShape.rectangle,
+                        borderRadius: radio ? null : BorderRadius.circular(AppRadii.checkbox),
+                        border: Border.all(color: checked ? accent.main : AppColors.ink300, width: 1.5),
                       ),
+                      child: radio
+                          ? AnimatedScale(
+                              scale: checked ? 1 : 0,
+                              duration: _checkFill,
+                              curve: Motion.easeOut,
+                              child: Container(
+                                width: 7,
+                                height: 7,
+                                decoration: const BoxDecoration(color: AppColors.white, shape: BoxShape.circle),
+                              ),
+                            )
+                          : AnimatedOpacity(
+                              opacity: checked ? 1 : 0,
+                              duration: _checkMarkFade,
+                              child: const Icon(LucideIcons.check, size: 12, color: AppColors.white),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  if (icon != null) ...[
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 2),
+                      child: Icon(icon, size: 15, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: Typo.body(ar: ar)
+                          .copyWith(fontSize: FontSizes.description, height: 1.45, color: AppColors.textPrimary),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 9),
-            if (icon != null) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Icon(icon, size: 15, color: AppColors.textPrimary),
-              ),
-              const SizedBox(width: 6),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                style: Typo.body(ar: ar)
-                    .copyWith(fontSize: FontSizes.description, height: 1.45, color: AppColors.textPrimary),
-              ),
-            ),
-          ],
+          ),
         ),
       );
 }

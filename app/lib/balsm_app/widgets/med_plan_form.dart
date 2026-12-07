@@ -60,23 +60,36 @@ class _MedPlanCardState extends State<MedPlanCard> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Input(controller: _name, hint: m.rx_med_name_ph, onChanged: (v) => onChanged(d.copyWith(name: v))),
+              _Input(
+                controller: _name,
+                label: m.rx_med_name_ph,
+                hint: m.rx_med_name_ph,
+                onChanged: (v) => onChanged(d.copyWith(name: v)),
+              ),
               const SizedBox(height: 12),
-              _Input(controller: _dose, hint: m.rx_med_dose_ph, onChanged: (v) => onChanged(d.copyWith(dose: v))),
+              _Input(
+                controller: _dose,
+                label: m.rx_med_dose_ph,
+                hint: m.rx_med_dose_ph,
+                onChanged: (v) => onChanged(d.copyWith(dose: v)),
+              ),
               const SizedBox(height: 12),
               _Input(
                 controller: _notes,
+                label: m.rx_med_desc_ph,
                 hint: m.rx_med_desc_ph,
                 onChanged: (v) => onChanged(d.copyWith(notes: v)),
                 lines: 2,
               ),
               const SizedBox(height: 12),
-              _FieldLabel(m.rx_frequency),
+              // The select below reads its name with its value.
+              ExcludeSemantics(child: _FieldLabel(m.rx_frequency)),
               Row(
                 children: [
                   Expanded(
                     child: SelectField<String>(
                       value: d.freqType,
+                      semanticsLabel: m.rx_frequency,
                       items: [
                         ('once', m.freq_once),
                         ('per_day', m.freq_per_day),
@@ -92,6 +105,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                       width: 64,
                       child: _Input(
                         controller: _freqN,
+                        label: d.freqType == 'per_day' ? m.freq_per_day : m.freq_every,
                         number: true,
                         onChanged: (v) => onChanged(d.copyWith(freqN: v).synced()),
                       ),
@@ -113,14 +127,16 @@ class _MedPlanCardState extends State<MedPlanCard> {
                 const SizedBox(height: 8),
                 _Input(
                   controller: _freqOther,
+                  label: m.freq_other_ph(s.gender),
                   hint: m.freq_other_ph(s.gender),
                   onChanged: (v) => onChanged(d.copyWith(freqOther: v)),
                 ),
               ],
               const SizedBox(height: 12),
-              _FieldLabel(m.rx_duration),
+              ExcludeSemantics(child: _FieldLabel(m.rx_duration)),
               SelectField<String>(
                 value: d.durType,
+                semanticsLabel: m.rx_duration,
                 items: [
                   ('period', m.dur_period),
                   ('until_empty', m.dur_until_empty),
@@ -137,6 +153,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                       width: 64,
                       child: _Input(
                         controller: _durN,
+                        label: m.rx_duration,
                         hint: '1',
                         number: true,
                         onChanged: (v) => onChanged(d.copyWith(durN: v)),
@@ -157,6 +174,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                 const SizedBox(height: 8),
                 _Input(
                   controller: _durOther,
+                  label: m.dur_other_ph(s.gender),
                   hint: m.dur_other_ph(s.gender),
                   onChanged: (v) => onChanged(d.copyWith(durOther: v)),
                 ),
@@ -166,22 +184,25 @@ class _MedPlanCardState extends State<MedPlanCard> {
             ],
           ),
           if (onRemove != null)
+            // A "Remove" button (it was read as "Close", with no role). The hit
+            // area stays the drawn 26: a 48 square here would sit over the name
+            // field's end and turn a stray tap into a removal.
             PositionedDirectional(
               top: 0,
               end: 0,
-              child: Material(
-                color: AppColors.ink50,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
+              child: Semantics(
+                button: true,
+                label: s.strings.common.a11y_remove(d.name).trim(),
+                onTap: onRemove,
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: onRemove,
-                  child: SizedBox(
+                  child: Container(
                     width: 26,
                     height: 26,
-                    child: Semantics(
-                      label: s.strings.common.a11y_close,
-                      child: const Icon(LucideIcons.x, size: 13, color: AppColors.textTertiary),
-                    ),
+                    decoration: const BoxDecoration(color: AppColors.ink50, shape: BoxShape.circle),
+                    child: const Icon(LucideIcons.x, size: 13, color: AppColors.textTertiary),
                   ),
                 ),
               ),
@@ -271,7 +292,7 @@ class _Timing extends StatelessWidget {
   }
 }
 
-/// A 44px option button, accent-washed when selected (AddMedSheet `seg`).
+/// A 44px option button (in a 48 target), accent-washed when selected (AddMedSheet `seg`).
 class _Choice extends StatelessWidget {
   const _Choice({
     required this.selected,
@@ -290,12 +311,15 @@ class _Choice extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final fg = selected ? s.accent.d : AppColors.textSecondary;
-    return Semantics(
+    return Pressable(
+      onTap: onTap,
+      scale: 0.97,
       button: true,
       selected: selected,
-      child: Pressable(
-        onTap: onTap,
-        scale: 0.97,
+      // Drawn 44 high, tapped in 48 (the smallest target Android accepts);
+      // padding, not a centring box, so the width stays the parent's.
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(vertical: 2),
         child: AnimatedContainer(
           duration: Motion.base,
           curve: Motion.easeOut,
@@ -352,8 +376,19 @@ OutlineInputBorder _border(Color color) => OutlineInputBorder(
     );
 
 class _Input extends StatelessWidget {
-  const _Input({required this.controller, required this.onChanged, this.hint, this.lines = 1, this.number = false});
+  const _Input({
+    required this.controller,
+    required this.label,
+    required this.onChanged,
+    this.hint,
+    this.lines = 1,
+    this.number = false,
+  });
   final TextEditingController controller;
+
+  /// The field's spoken name. Most of these fields have no label above, so
+  /// it is their hint, kept after typing (and then not read twice).
+  final String label;
   final ValueChanged<String> onChanged;
   final String? hint;
   final int lines;
@@ -362,23 +397,27 @@ class _Input extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return TextField(
-      controller: controller,
-      minLines: lines,
-      maxLines: lines,
-      keyboardType: number ? TextInputType.number : TextInputType.text,
-      textAlign: number ? TextAlign.center : TextAlign.start,
-      onChanged: onChanged,
-      style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
-        filled: true,
-        fillColor: AppColors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        border: _border(AppColors.border),
-        enabledBorder: _border(AppColors.border),
-        focusedBorder: _border(s.accent.main),
+    final decoration = InputDecoration(
+      hintText: label == hint ? null : hint,
+      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+      filled: true,
+      fillColor: AppColors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: _border(AppColors.border),
+      enabledBorder: _border(AppColors.border),
+      focusedBorder: _border(s.accent.main),
+    );
+    return Semantics(
+      label: label,
+      child: TextField(
+        controller: controller,
+        minLines: lines,
+        maxLines: lines,
+        keyboardType: number ? TextInputType.number : TextInputType.text,
+        textAlign: number ? TextAlign.center : TextAlign.start,
+        onChanged: onChanged,
+        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+        decoration: label == hint ? decoration.withUnspokenHint(label) : decoration,
       ),
     );
   }

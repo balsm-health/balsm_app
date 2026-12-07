@@ -26,6 +26,8 @@ import '../shell.dart';
 import '../widgets/balsm_mark.dart';
 import '../widgets/permission_denied.dart';
 import '../widgets/phone_field.dart';
+import 'a11y_announce.dart';
+import 'emergency_card_speech.dart';
 import 'go_online_sheet.dart';
 import 'profile_edit_draft.dart';
 import 'profile_screen.dart' show ProfileScreen;
@@ -242,7 +244,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
     final newHandle = handle.text.trim();
     // A device-only account has just stored it on the device; nothing to claim.
     if (s.accountMode == AccountMode.deviceOnly) _draft.handleClaimed(newHandle);
-    final available = ref.read(handleCheckProvider(_handleKey)).status == UsernameStatus.available;
+    final available = ref.watch(handleCheckProvider(_handleKey).select((h) => h.status)) == UsernameStatus.available;
     if (newHandle != ref.read(profileEditDraftProvider(_form)).origHandle && available) {
       final claim = await ref.read(claimHandleUseCaseProvider).execute(newHandle);
       if (!mounted) return;
@@ -354,6 +356,16 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
     });
   }
 
+  /// The handle's status line while it holds Save back; null when it does not.
+  String? _handleBlock(PatientAppState s) =>
+      switch (ref.watch(handleCheckProvider(_handleKey).select((h) => h.status))) {
+        UsernameStatus.taken => s.strings.auth.un_taken,
+        UsernameStatus.invalid => s.strings.auth.un_invalid,
+        UsernameStatus.required => s.strings.auth.un_required,
+        UsernameStatus.checking => s.strings.auth.un_checking,
+        _ => null,
+      };
+
   @override
   Widget build(BuildContext context) {
     // Real on-device emergency contacts (PHI). Empty while loading / signed out.
@@ -379,9 +391,11 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
             ),
             children: [
               Expanded(
-                child: Text(
-                  s.strings.profile.p_personal,
-                  style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                child: RouteTitle(
+                  child: Text(
+                    s.strings.profile.p_personal,
+                    style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                  ),
                 ),
               ),
               if (saved) Pill(s.strings.profile.pd_saved, kind: PillKind.success, ar: s.rtl),
@@ -393,15 +407,18 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
               child: ListView(
                 padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 28),
                 children: [
-                  // Avatar (initials from the live name fields).
+                  // Avatar (initials from the live name fields). Decorative: the
+                  // name fields below say the same in full.
                   Center(
                     child: Column(
                       children: [
-                        Avatar(
-                          initials: _initials('${_firstCtrl.text} ${_lastCtrl.text}'.trim()),
-                          color: AppColors.hueAqua,
-                          size: 72,
-                          fontSize: FontSizes.title,
+                        ExcludeSemantics(
+                          child: Avatar(
+                            initials: _initials('${_firstCtrl.text} ${_lastCtrl.text}'.trim()),
+                            color: AppColors.hueAqua,
+                            size: 72,
+                            fontSize: FontSizes.title,
+                          ),
                         ),
                       ],
                     ),
@@ -438,6 +455,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                     _Labeled(
                       label: s.strings.onboarding.pf_gender,
                       s: s,
+                      merge: false,
                       child: _GenderSeg(form: _form, s: s),
                     ),
                   ]),
@@ -447,7 +465,9 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                     _Labeled(
                       label: s.strings.profile.pd_phone,
                       s: s,
-                      child: PhoneField(controller: _phoneCtrl),
+                      merge: false,
+                      labelsChild: true,
+                      child: PhoneField(controller: _phoneCtrl, semanticsLabel: s.strings.profile.pd_phone),
                     ),
                     const SizedBox(height: 14),
                     _TextFieldRow(label: s.strings.profile.pd_nid, controller: _nidCtrl, mono: true, s: s),
@@ -482,7 +502,9 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                       _Labeled(
                         label: s.strings.profile.pd_em_phone,
                         s: s,
-                        child: PhoneField(controller: emPhone),
+                        merge: false,
+                        labelsChild: true,
+                        child: PhoneField(controller: emPhone, semanticsLabel: s.strings.profile.pd_em_phone),
                       ),
                       const SizedBox(height: 14),
                       PButton(
@@ -509,6 +531,8 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                       accent: s.accent,
                       ar: s.rtl,
                       onTap: canSave ? _requestSave : null,
+                      // While the handle holds Save back, a screen reader hears why.
+                      blockedReason: loaded && !_saving ? _handleBlock(s) : null,
                     ),
                   ),
                 ],
@@ -628,48 +652,53 @@ class _HandleField extends ConsumerWidget {
     return _Labeled(
       label: s.strings.auth.un_label,
       s: s,
+      labelsChild: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
-            controller: controller,
-            textDirection: TextDirection.ltr,
-            onChanged: onChanged,
-            style: Typo.num(size: FontSizes.subhead),
-            decoration: InputDecoration(
-              isDense: true,
-              // `UsernameField` paints the "@" as an always-on glyph inside
-              // the input. `prefixText` only appears once the field is focused
-              // or non-empty, so an empty handle lost the affordance entirely;
-              // prefixIcon renders unconditionally.
-              prefixIcon: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 14, end: 2),
-                child: Text(
-                  '@',
-                  style: Typo.num(size: FontSizes.subhead, weight: FontWeight.w700, color: AppColors.textTertiary),
+          Semantics(
+            label: s.strings.auth.un_label,
+            child: TextField(
+              controller: controller,
+              textDirection: TextDirection.ltr,
+              onChanged: onChanged,
+              style: Typo.num(size: FontSizes.subhead),
+              decoration: InputDecoration(
+                isDense: true,
+                // `UsernameField` paints the "@" as an always-on glyph inside
+                // the input. `prefixText` only appears once the field is focused
+                // or non-empty, so an empty handle lost the affordance entirely;
+                // prefixIcon renders unconditionally.
+                prefixIcon: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 14, end: 2),
+                  child: Text(
+                    '@',
+                    style: Typo.num(size: FontSizes.subhead, weight: FontWeight.w700, color: AppColors.textTertiary),
+                  ),
                 ),
-              ),
-              prefixIconConstraints: const BoxConstraints(),
-              // Status icon: spinner while checking, then check / x / alert.
-              suffixIcon: status == UsernameStatus.checking
-                  ? const Center(widthFactor: 1, child: Spinner(size: 16, stroke: 2, color: AppColors.textTertiary))
-                  : (icon == null ? null : Icon(icon, size: 18, color: statusColor)),
-              suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              filled: true,
-              fillColor: AppColors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              // InputDecorator animates the border colour over ~200ms as the
-              // handle validates (border tints mint / red / amber).
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(
-                  color: status == UsernameStatus.idle ? AppColors.border : statusColor,
-                  width: 1.5,
+                prefixIconConstraints: const BoxConstraints(),
+                // Status icon: spinner while checking, then check / x / alert.
+                suffixIcon: status == UsernameStatus.checking
+                    ? const Center(widthFactor: 1, child: Spinner(size: 16, stroke: 2, color: AppColors.textTertiary))
+                    : (icon == null ? null : Icon(icon, size: 18, color: statusColor)),
+                suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                filled: true,
+                fillColor: AppColors.white,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                // InputDecorator animates the border colour over ~200ms as the
+                // handle validates (border tints mint / red / amber).
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide: BorderSide(
+                    color: status == UsernameStatus.idle ? AppColors.border : statusColor,
+                    width: 1.5,
+                  ),
                 ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(color: status == UsernameStatus.idle ? s.accent.main : statusColor, width: 1.5),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderSide:
+                      BorderSide(color: status == UsernameStatus.idle ? s.accent.main : statusColor, width: 1.5),
+                ),
               ),
             ),
           ),
@@ -681,9 +710,14 @@ class _HandleField extends ConsumerWidget {
             child: switch (message) {
               final message? => Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(
+                  // The result of a check is said once as it arrives.
+                  child: handleStatusText(
+                    status,
+                    Text(
+                      message,
+                      style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: statusColor),
+                    ),
                     message,
-                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: statusColor),
                   ),
                 ),
               _ => const SizedBox(width: double.infinity),
@@ -694,9 +728,11 @@ class _HandleField extends ConsumerWidget {
             children: [
               const Icon(LucideIcons.info, size: 12, color: AppColors.textTertiary),
               const SizedBox(width: 5),
-              Text(
-                s.strings.profile.pd_handle_hint,
-                style: Typo.num(size: FontSizes.meta, color: AppColors.textTertiary),
+              Expanded(
+                child: Text(
+                  s.strings.profile.pd_handle_hint,
+                  style: Typo.num(size: FontSizes.meta, color: AppColors.textTertiary),
+                ),
               ),
             ],
           ),
@@ -713,43 +749,69 @@ class _Section extends StatelessWidget {
   final PatientAppState s;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
-        child: Row(
-          children: [
-            Icon(icon, size: 16, color: s.accent.main),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
-            ),
-          ],
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        header: true,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: s.accent.main),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
         ),
       );
 }
 
 class _Labeled extends StatelessWidget {
-  const _Labeled({required this.label, required this.child, required this.s});
+  const _Labeled({
+    required this.label,
+    required this.child,
+    required this.s,
+    this.merge = true,
+    this.labelsChild = false,
+  });
   final String label;
   final Widget child;
   final PatientAppState s;
 
+  /// Read the label and a single [child] control as one node ("Date of birth,
+  /// 01 / 02 / 1990, button"). Off for a child holding several controls (the
+  /// phone field's country picker and number, the two gender segments), which
+  /// must stay separate targets.
+  final bool merge;
+
+  /// [child] is a field that carries [label] as its own semantics label (the
+  /// phone number), so the drawn label is not read a second time.
+  final bool labelsChild;
+
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: Typo.meta(ar: s.rtl).copyWith(
-              fontSize: FontSizes.meta,
-              fontWeight: FontWeight.w700,
-              letterSpacing: s.rtl ? 0 : FontSizes.meta * 0.08,
-              color: AppColors.textTertiary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          child,
-        ],
+  Widget build(BuildContext context) {
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Read in its own case, not spelled out as capitals.
+        if (labelsChild)
+          ExcludeSemantics(child: Text(label.toUpperCase(), style: _labelStyle))
+        else
+          Text(label.toUpperCase(), semanticsLabel: label, style: _labelStyle),
+        const SizedBox(height: 8),
+        child,
+      ],
+    );
+    return merge ? MergeSemantics(child: column) : column;
+  }
+
+  TextStyle get _labelStyle => Typo.meta(ar: s.rtl).copyWith(
+        fontSize: FontSizes.meta,
+        fontWeight: FontWeight.w700,
+        letterSpacing: s.rtl ? 0 : FontSizes.meta * 0.08,
+        color: AppColors.textTertiary,
       );
 }
 
@@ -764,24 +826,28 @@ class _TextFieldRow extends StatelessWidget {
   Widget build(BuildContext context) => _Labeled(
         label: label,
         s: s,
-        child: TextField(
-          controller: controller,
-          textDirection: mono ? TextDirection.ltr : s.dir,
-          style: mono
-              ? Typo.num(size: FontSizes.subhead)
-              : Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: AppColors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: BorderSide(color: s.accent.main, width: 1.5),
+        labelsChild: true,
+        child: Semantics(
+          label: label,
+          child: TextField(
+            controller: controller,
+            textDirection: mono ? TextDirection.ltr : s.dir,
+            style: mono
+                ? Typo.num(size: FontSizes.subhead)
+                : Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(color: s.accent.main, width: 1.5),
+              ),
             ),
           ),
         ),
@@ -797,22 +863,26 @@ class _PickerBox extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 52,
-          padding: const EdgeInsetsDirectional.only(start: 14, end: 12),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: AppColors.border, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              Expanded(child: child),
-              Icon(trailing, size: 18, color: AppColors.textHint),
-            ],
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            height: 52,
+            padding: const EdgeInsetsDirectional.only(start: 14, end: 12),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              border: Border.all(color: AppColors.border, width: 1.5),
+            ),
+            child: Row(
+              children: [
+                Expanded(child: child),
+                Icon(trailing, size: 18, color: AppColors.textHint),
+              ],
+            ),
           ),
         ),
       );
@@ -914,8 +984,9 @@ class _GenderSeg extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gender = ref.watch(profileEditDraftProvider(form).select((d) => d.gender));
     final draft = ref.read(profileEditDraftProvider(form).notifier);
+    // 2dp inset (was 5) so each 48dp segment keeps the control's 52dp height.
     return Container(
-      padding: const EdgeInsets.all(5),
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: AppColors.ink50,
         borderRadius: BorderRadius.circular(AppRadii.md),
@@ -951,24 +1022,30 @@ class _Seg extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedContainer(
-            duration: Motion.base,
-            curve: Motion.easeOut,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: active ? AppColors.white : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppRadii.segment),
-              boxShadow: active ? AppShadows.xs : null,
-            ),
-            child: Text(
-              label,
-              style: Typo.bodySm(ar: s.rtl).copyWith(
-                fontWeight: FontWeight.w600,
-                color: active ? AppColors.textPrimary : AppColors.textTertiary,
+        child: Semantics(
+          container: true,
+          button: true,
+          selected: active,
+          inMutuallyExclusiveGroup: true,
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: AnimatedContainer(
+              duration: Motion.base,
+              curve: Motion.easeOut,
+              height: BalsmWindow.touchTarget,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: active ? AppColors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadii.segment),
+                boxShadow: active ? AppShadows.xs : null,
+              ),
+              child: Text(
+                label,
+                style: Typo.bodySm(ar: s.rtl).copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: active ? AppColors.textPrimary : AppColors.textTertiary,
+                ),
               ),
             ),
           ),
@@ -1044,22 +1121,24 @@ class _NationalitySheetState extends State<_NationalitySheet> {
               const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  controller: _search,
-                  onChanged: (_) => setState(() {}),
-                  textDirection: s.dir,
-                  style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.bodyLg),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
-                    hintText: s.strings.profile.pd_nationality,
-                    filled: true,
-                    fillColor: AppColors.ink50,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      borderSide: BorderSide.none,
-                    ),
+                child: Semantics(
+                  label: s.strings.profile.pd_nationality,
+                  child: TextField(
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
+                    textDirection: s.dir,
+                    style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.bodyLg),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
+                      filled: true,
+                      fillColor: AppColors.ink50,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                        borderSide: BorderSide.none,
+                      ),
+                    ).withUnspokenHint(s.strings.profile.pd_nationality),
                   ),
                 ),
               ),
@@ -1252,6 +1331,9 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
   /// Called after awaits (saving the image), when the sheet may be gone.
   void _showToast(String msg) {
     if (!mounted) return;
+    // The toast is painted, not focused: say it too, or a screen-reader user
+    // never hears that the link was copied or the image saved.
+    announceToScreenReader(context, msg);
     setState(() => toast = msg);
     _toastTimer?.cancel();
     _toastTimer = Timer(const Duration(milliseconds: 1800), () {
@@ -1440,6 +1522,31 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
     return '${minutes}m ${seconds}s';
   }
 
+  /// What a screen reader says for the QR image: what it is and when it
+  /// expires, the countdown in words ("2 hours, 5 minutes", not "2h 5m").
+  String get _qrSpokenLabel {
+    final e = s.strings.emergency;
+    if (_isPermanent) return e.a11y_qr;
+    if (_isExpired) return e.a11y_qr_expired;
+    return e.a11y_qr_expires(spokenDuration(e, _remaining, s.lang.listSeparator));
+  }
+
+  /// The card's facts as sentences, for "read details aloud": the name, then
+  /// blood type, allergies, conditions and the primary contact.
+  String _qrDetailsSpoken() {
+    final e = s.strings.emergency;
+    final sep = s.lang.listSeparator;
+    final snapshot = ref.read(_emergencySnapshotProvider).value;
+    final contact = snapshot?.primaryContact;
+    return [
+      if (widget.name.isNotEmpty) '${widget.name}.',
+      bloodSentence(e, snapshot?.bloodType?.code),
+      allergiesSentence(e, snapshot?.allergyNames ?? const [], sep),
+      conditionsSentence(e, snapshot?.conditionNames ?? const [], sep),
+      contactSentence(e, contact == null ? null : (name: contact.name, phone: contact.phone)),
+    ].join(' ');
+  }
+
   @override
   Widget build(BuildContext context) {
     // Gate: signed-in only. The QR is a stable profile identity token
@@ -1578,40 +1685,49 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
           ),
           child: Column(
             children: [
-              Opacity(
-                opacity: dim ? 0.3 : 1,
-                child: SizedBox(
-                  width: 240,
-                  height: 240,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      QrImageView(
-                        data: data,
-                        size: 240,
-                        padding: EdgeInsets.zero,
-                        backgroundColor: AppColors.white,
-                        // High EC so the centered flower stays scannable.
-                        errorCorrectionLevel: QrErrorCorrectLevel.H,
-                        eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.circle, color: AppColors.ink900),
-                        dataModuleStyle: const QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.circle,
-                          color: AppColors.ink900,
+              // A screen reader cannot read the dots: it hears what the code is,
+              // when it expires, and can have the card's details read out.
+              Semantics(
+                image: true,
+                label: _qrSpokenLabel,
+                hint: s.strings.emergency.a11y_qr_hint,
+                onTap: () => announceToScreenReader(context, _qrDetailsSpoken()),
+                excludeSemantics: true,
+                child: Opacity(
+                  opacity: dim ? 0.3 : 1,
+                  child: SizedBox(
+                    width: 240,
+                    height: 240,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        QrImageView(
+                          data: data,
+                          size: 240,
+                          padding: EdgeInsets.zero,
+                          backgroundColor: AppColors.white,
+                          // High EC so the centered flower stays scannable.
+                          errorCorrectionLevel: QrErrorCorrectLevel.H,
+                          eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.circle, color: AppColors.ink900),
+                          dataModuleStyle: const QrDataModuleStyle(
+                            dataModuleShape: QrDataModuleShape.circle,
+                            color: AppColors.ink900,
+                          ),
                         ),
-                      ),
-                      // Center flower mark with white halo (clears QR dots).
-                      Container(
-                        width: 58,
-                        height: 58,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(AppRadii.lg),
-                          boxShadow: const [BoxShadow(color: AppColors.white, spreadRadius: 5)],
+                        // Center flower mark with white halo (clears QR dots).
+                        Container(
+                          width: 58,
+                          height: 58,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius: BorderRadius.circular(AppRadii.lg),
+                            boxShadow: const [BoxShadow(color: AppColors.white, spreadRadius: 5)],
+                          ),
+                          child: const BalsmFlower(size: 42),
                         ),
-                        child: const BalsmFlower(size: 42),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1624,30 +1740,33 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
               if (_isPermanent)
                 const SizedBox.shrink()
               else
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: _isExpired ? AppColors.dangerBackground : s.accent.bg,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _isExpired ? LucideIcons.timerOff : LucideIcons.timer,
-                        size: 15,
-                        color: _isExpired ? AppColors.danger : s.accent.d,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _isExpired ? _countdownLabel : s.strings.emergency.eqr_expires_in(_countdownLabel),
-                        style: Typo.num(
-                          size: FontSizes.meta,
-                          weight: FontWeight.w700,
+                // Already said by the QR's own label; one announcement is enough.
+                ExcludeSemantics(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _isExpired ? AppColors.dangerBackground : s.accent.bg,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _isExpired ? LucideIcons.timerOff : LucideIcons.timer,
+                          size: 15,
                           color: _isExpired ? AppColors.danger : s.accent.d,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Text(
+                          _isExpired ? _countdownLabel : s.strings.emergency.eqr_expires_in(_countdownLabel),
+                          style: Typo.num(
+                            size: FontSizes.meta,
+                            weight: FontWeight.w700,
+                            color: _isExpired ? AppColors.danger : s.accent.d,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -2012,20 +2131,25 @@ class _ErrorBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ar = Directionality.of(context) == TextDirection.rtl;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: AppColors.dangerBackground, borderRadius: BorderRadius.circular(AppRadii.md)),
-      child: Row(
-        children: [
-          const Icon(LucideIcons.alertCircle, size: 18, color: AppColors.danger),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              msg,
-              style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.danger),
+    // A failed action, so it interrupts: said at once on both platforms.
+    return LiveMessage(
+      message: msg,
+      assertive: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: AppColors.dangerBackground, borderRadius: BorderRadius.circular(AppRadii.md)),
+        child: Row(
+          children: [
+            const Icon(LucideIcons.alertCircle, size: 18, color: AppColors.danger),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                msg,
+                style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.danger),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

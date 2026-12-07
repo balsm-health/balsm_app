@@ -130,7 +130,10 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       child: Column(
         children: [
-          Opacity(opacity: 0.9, child: SvgPicture.asset(Assets.brand_icon, width: 44, height: 44)),
+          // Decorative: its "image" role took over the empty state's text.
+          ExcludeSemantics(
+            child: Opacity(opacity: 0.9, child: SvgPicture.asset(Assets.brand_icon, width: 44, height: 44)),
+          ),
           const SizedBox(height: 10),
           Text(
             f.empty_t,
@@ -168,31 +171,37 @@ class _MemberRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return PressHighlight(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 10, 12),
-        decoration: divider ? const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink100))) : null,
-        child: Row(
-          children: [
-            MemberAvatar(member, size: 46),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    member.displayName,
-                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                  ),
-                  Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                ],
+    // A button reading the member's name and "Daughter · 4 years"; the card
+    // button inside stays its own target.
+    return Semantics(
+      container: true,
+      button: true,
+      child: PressHighlight(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 10, 12),
+          decoration: divider ? const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink100))) : null,
+          child: Row(
+            children: [
+              MemberAvatar(member, size: 46),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.displayName,
+                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                  ],
+                ),
               ),
-            ),
-            RoundBtn(icon: LucideIcons.idCard, semanticLabel: s.strings.family.tile_card, onTap: onCard),
-            const SizedBox(width: 4),
-            Chevron(rtl: s.rtl),
-          ],
+              RoundBtn(icon: LucideIcons.idCard, semanticLabel: s.strings.family.tile_card, onTap: onCard),
+              const SizedBox(width: 4),
+              Chevron(rtl: s.rtl),
+            ],
+          ),
         ),
       ),
     );
@@ -253,39 +262,45 @@ class _AddRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return PressHighlight(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            IconSquare(
-              icon,
-              bg: accent ? s.accent.bg : AppColors.ink50,
-              fg: accent ? s.accent.main : AppColors.textSecondary,
-              size: 44,
-              iconSize: 22,
+    return MergeSemantics(
+      child: Semantics(
+        container: true,
+        button: true,
+        child: PressHighlight(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: Border.all(color: AppColors.border),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+            child: Row(
+              children: [
+                IconSquare(
+                  icon,
+                  bg: accent ? s.accent.bg : AppColors.ink50,
+                  fg: accent ? s.accent.main : AppColors.textSecondary,
+                  size: 44,
+                  iconSize: 22,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                ],
-              ),
+                ),
+                Chevron(rtl: s.rtl),
+              ],
             ),
-            Chevron(rtl: s.rtl),
-          ],
+          ),
         ),
       ),
     );

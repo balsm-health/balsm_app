@@ -172,8 +172,9 @@ class _AddEmailPasswordSheetState extends ConsumerState<AddEmailPasswordSheet> {
               if (state.error case final error?)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(top: 12),
-                  child: Semantics(
-                    liveRegion: true,
+                  child: LiveMessage(
+                    message: _message(error),
+                    assertive: true,
                     child: Text(
                       _message(error),
                       style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
@@ -197,6 +198,7 @@ class _AddEmailPasswordSheetState extends ConsumerState<AddEmailPasswordSheet> {
         const SizedBox(height: 16),
         AuthInput(
           id: 'addEmailField',
+          semanticsLabel: s.strings.emergency.em_label,
           controller: _email,
           hint: s.strings.emergency.em_ph,
           keyboard: TextInputType.emailAddress,
@@ -302,13 +304,17 @@ class _AddEmailPasswordSheetState extends ConsumerState<AddEmailPasswordSheet> {
   List<Widget> _passwordStep(AddEmailState state) => [
         _sentTo(state, s.strings.privacy.pv_email_add_pw_help),
         const SizedBox(height: 16),
-        Text(
-          s.strings.privacy.pv_email_add_pw_label,
-          style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+        // The field below carries this as its own name: drawn, read once.
+        ExcludeSemantics(
+          child: Text(
+            s.strings.privacy.pv_email_add_pw_label,
+            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+          ),
         ),
         const SizedBox(height: 8),
         AuthInput(
           id: 'addEmailPasswordField',
+          semanticsLabel: s.strings.privacy.pv_email_add_pw_label,
           controller: _password,
           hint: s.strings.auth.pw_ph,
           obscure: !_showPw,

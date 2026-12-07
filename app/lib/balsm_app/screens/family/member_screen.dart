@@ -14,6 +14,7 @@ import 'package:vaccinations/vaccinations.dart';
 import '../../app_state.dart';
 import '../../kit.dart';
 import '../../routes.dart';
+import '../emergency_card_speech.dart';
 import '../pregnancy/pregnancy_kit.dart' show dueLine;
 import '../pregnancy/pregnancy_screen.dart';
 import '../profile_subscreens.dart' show memberHealthProfileProvider;
@@ -203,12 +204,18 @@ class MemberBody extends ConsumerWidget {
           padding: const EdgeInsetsDirectional.only(top: 8, bottom: 16),
           child: Column(
             children: [
-              MemberAvatar(m, size: 84),
+              // The face of the screen: read as who they are to you ("Daughter,
+              // 4 years"); the name under it is the screen's heading.
+              MemberAvatar(m, size: 84, semanticLabel: memberRoleLabel(s, m, now)),
               const SizedBox(height: 12),
-              Text(
-                m.displayName,
-                textAlign: TextAlign.center,
-                style: Typo.title(ar: s.rtl).copyWith(fontWeight: FontWeight.w800, height: 1.3),
+              Semantics(
+                container: true,
+                header: true,
+                child: Text(
+                  m.displayName,
+                  textAlign: TextAlign.center,
+                  style: Typo.title(ar: s.rtl).copyWith(fontWeight: FontWeight.w800, height: 1.3),
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -223,7 +230,8 @@ class MemberBody extends ConsumerWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    if (blood != null) _Badge(blood, ltr: true),
+                    if (blood != null)
+                      _Badge(blood, ltr: true, spoken: bloodSentence(s.strings.emergency, blood.replaceAll('−', '-'))),
                     ...(health?.conditions ?? const <ChronicCondition>[]).map((c) => _Badge(c.name)),
                   ],
                 ),
@@ -291,9 +299,12 @@ class MemberBody extends ConsumerWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.label, {this.ltr = false});
+  const _Badge(this.label, {this.ltr = false, this.spoken});
   final String label;
   final bool ltr;
+
+  /// Read instead of [label] ("Blood type O positive." for "O+").
+  final String? spoken;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -306,6 +317,7 @@ class _Badge extends StatelessWidget {
       decoration: BoxDecoration(color: AppColors.neutralBackground, borderRadius: BorderRadius.circular(AppRadii.pill)),
       child: Text(
         label,
+        semanticsLabel: spoken,
         textDirection: ltr ? TextDirection.ltr : null,
         style: ltr
             ? Typo.num(size: FontSizes.meta, weight: FontWeight.w700)

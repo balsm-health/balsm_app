@@ -235,38 +235,45 @@ class _HealthView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Overall status card.
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: p.bg,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-          ),
-          child: Row(
-            children: [
-              Icon(p.icon, color: p.fg, size: 28),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  _levelLabel(coreMessagesOf(context), health.level),
-                  style: TextStyle(
-                    fontSize: FontSizes.subhead,
-                    fontWeight: FontWeight.w700,
-                    color: p.fg,
+        // Overall status card: one node, re-announced when the level changes.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: p.bg,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+            ),
+            child: Row(
+              children: [
+                Icon(p.icon, color: p.fg, size: 28),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    _levelLabel(coreMessagesOf(context), health.level),
+                    style: TextStyle(
+                      fontSize: FontSizes.subhead,
+                      fontWeight: FontWeight.w700,
+                      color: p.fg,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 28),
-        Text(
-          coreMessagesOf(context).status.incidents,
-          style: const TextStyle(
-            fontSize: FontSizes.bodySm,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textTertiary,
-            letterSpacing: 0.4,
+        Semantics(
+          header: true,
+          child: Text(
+            coreMessagesOf(context).status.incidents,
+            style: const TextStyle(
+              fontSize: FontSizes.bodySm,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textTertiary,
+              letterSpacing: 0.4,
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -403,37 +410,46 @@ class _SupportFooter extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          coreMessagesOf(context).status.need_help,
-          style: const TextStyle(
-            fontSize: FontSizes.bodySm,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textTertiary,
-            letterSpacing: 0.4,
+        Semantics(
+          header: true,
+          child: Text(
+            coreMessagesOf(context).status.need_help,
+            style: const TextStyle(
+              fontSize: FontSizes.bodySm,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textTertiary,
+              letterSpacing: 0.4,
+            ),
           ),
         ),
         const SizedBox(height: 4),
-        InkWell(
-          onTap: _emailSupport,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                Icon(Icons.mail_outline, size: 20, color: AppColors.hueBlue),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    StatusScreen.supportEmail,
-                    style: TextStyle(
-                      color: AppColors.hueBlue,
-                      fontSize: FontSizes.bodyLg,
-                      fontWeight: FontWeight.w500,
+        // Opens the mail app: a link, read with its address.
+        Semantics(
+          link: true,
+          container: true,
+          child: InkWell(
+            onTap: _emailSupport,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            child: const Padding(
+              // 12 + 24 + 12: a 48 target (CODING_STANDARDS §15).
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Icon(Icons.mail_outline, size: 20, color: AppColors.hueBlue),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      StatusScreen.supportEmail,
+                      style: TextStyle(
+                        color: AppColors.hueBlue,
+                        fontSize: FontSizes.bodyLg,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-                Icon(Icons.chevron_right, size: 20, color: AppColors.ink300),
-              ],
+                  Icon(Icons.chevron_right, size: 20, color: AppColors.ink300),
+                ],
+              ),
             ),
           ),
         ),

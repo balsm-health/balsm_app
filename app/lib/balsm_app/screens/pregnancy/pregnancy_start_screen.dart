@@ -165,20 +165,28 @@ class _PregnancyStartScreenState extends ConsumerState<PregnancyStartScreen> {
         ),
         LabelledField(
           label: p.ob,
-          child: TextField(
-            controller: _ob,
-            maxLength: Pregnancy.maxTextLength,
-            decoration: fieldDecoration(s, p.ob_name_ph).copyWith(counterText: ''),
+          labelsChild: true,
+          child: Semantics(
+            label: p.ob,
+            child: TextField(
+              controller: _ob,
+              maxLength: Pregnancy.maxTextLength,
+              decoration: fieldDecoration(s, p.ob_name_ph).copyWith(counterText: ''),
+            ),
           ),
         ),
         LabelledField(
           label: p.phone,
-          child: TextField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            textDirection: TextDirection.ltr,
-            maxLength: Pregnancy.maxTextLength,
-            decoration: fieldDecoration(s, '+20').copyWith(counterText: ''),
+          labelsChild: true,
+          child: Semantics(
+            label: p.phone,
+            child: TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              maxLength: Pregnancy.maxTextLength,
+              decoration: fieldDecoration(s, '+20').copyWith(counterText: ''),
+            ),
           ),
         ),
         LabelledField(

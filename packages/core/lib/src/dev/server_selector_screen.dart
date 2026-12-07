@@ -1088,22 +1088,28 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
       ],
       const SizedBox(height: 16),
       const _FieldLabel('Title'),
-      TextField(
-        controller: _bugTitleCtrl,
-        onTapOutside: (_) => FocusScope.of(context).unfocus(),
-        decoration: _inputDeco('Brief description of the bug'),
+      Semantics(
+        label: 'Title',
+        child: TextField(
+          controller: _bugTitleCtrl,
+          onTapOutside: (_) => FocusScope.of(context).unfocus(),
+          decoration: _inputDeco('Brief description of the bug'),
+        ),
       ),
       const SizedBox(height: 12),
       const _FieldLabel('Steps to reproduce'),
-      TextField(
-        controller: _bugStepsCtrl,
-        minLines: 3,
-        maxLines: 6,
-        onTapOutside: (_) => FocusScope.of(context).unfocus(),
-        decoration: _inputDeco('1. Go to…\n2. Tap…\n3. Expected: …\n4. Actual: …'),
+      Semantics(
+        label: 'Steps to reproduce',
+        child: TextField(
+          controller: _bugStepsCtrl,
+          minLines: 3,
+          maxLines: 6,
+          onTapOutside: (_) => FocusScope.of(context).unfocus(),
+          decoration: _inputDeco('1. Go to…\n2. Tap…\n3. Expected: …\n4. Actual: …'),
+        ),
       ),
       const SizedBox(height: 14),
-      const _FieldLabel('Severity'),
+      const _FieldLabel('Severity', labelsField: false),
       Row(
         children: [
           ...const [
@@ -1501,24 +1507,30 @@ class _MonoField extends StatelessWidget {
         children: [
           SizedBox(
             width: 34,
-            child: Text(
-              label,
-              style: const TextStyle(fontFamily: _kMono, fontSize: FontSizes.micro, color: AppColors.textTertiary),
+            // Spoken as the field's own name (beside), not as a second node.
+            child: ExcludeSemantics(
+              child: Text(
+                label,
+                style: const TextStyle(fontFamily: _kMono, fontSize: FontSizes.micro, color: AppColors.textTertiary),
+              ),
             ),
           ),
           Expanded(
-            child: TextField(
-              controller: ctrl,
-              style: const TextStyle(fontFamily: _kMono, fontSize: FontSizes.meta),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: hint,
-                filled: true,
-                fillColor: AppColors.surface,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.sm),
-                  borderSide: const BorderSide(color: AppColors.border),
+            child: Semantics(
+              label: label,
+              child: TextField(
+                controller: ctrl,
+                style: const TextStyle(fontFamily: _kMono, fontSize: FontSizes.meta),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: hint,
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
                 ),
               ),
             ),
@@ -1700,15 +1712,23 @@ class _PrivacyNote extends StatelessWidget {
 }
 
 class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.t);
+  const _FieldLabel(this.t, {this.labelsField = true});
   final String t;
+
+  /// The field below carries [t] as its own semantics label, so the drawn
+  /// label is not read a second time.
+  final bool labelsField;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Text(
-          t,
-          style: const TextStyle(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+        child: ExcludeSemantics(
+          excluding: labelsField,
+          child: Text(
+            t,
+            style:
+                const TextStyle(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          ),
         ),
       );
 }

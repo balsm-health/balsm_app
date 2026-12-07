@@ -186,7 +186,16 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
     final c = s.strings.checkin;
     final v = checkIn.vitals;
     final glucose = v.glucoseFasting ?? v.glucosePostMeal ?? v.glucoseRandom;
-    _Reading row(CheckInMetric metric, IconData icon, String label, String value, String unit, Color color, Color bg) =>
+    _Reading row(
+      CheckInMetric metric,
+      IconData icon,
+      String label,
+      String value,
+      String unit,
+      Color color,
+      Color bg, {
+      String? spoken,
+    }) =>
         _Reading(
           checkIn: checkIn,
           time: time,
@@ -197,6 +206,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
           unit: unit,
           color: color,
           bg: bg,
+          spoken: spoken,
         );
     return [
       if (v.systolic != null && v.diastolic != null)
@@ -208,6 +218,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
           c.unit_bp,
           AppColors.hueViolet,
           AppColors.hueViolet50,
+          spoken: '${c.a11y_bp_value('${v.systolic}', '${v.diastolic}')} ${c.unit_bp}',
         ),
       if (glucose != null)
         row(
@@ -258,6 +269,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
           '',
           AppColors.danger,
           AppColors.dangerBackground,
+          spoken: painSpoken(s, checkIn.painLevel.value),
         ),
     ];
   }
@@ -321,9 +333,12 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
           onEdit: editable ? () => _edit(r) : null,
         );
 
-    /// The reading opens in the edit form when tapped.
+    /// The reading opens in the edit form when tapped. A screen reader hears
+    /// it as one line — "Blood pressure, 118 over 76 mmHg, 9:00 AM" — and the
+    /// select box and ⋮ menu inside it stay their own controls.
     Widget tapToEdit(_Reading r, Widget child) => Semantics(
           button: true,
+          label: [r.label, r.spokenValue, r.time].where((x) => x.isNotEmpty).join(c.list_sep),
           onTapHint: s.strings.common.a11y_edit,
           child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _edit(r), child: child),
         );
@@ -352,12 +367,23 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                           onTap: () => Navigator.of(context).pop(),
                         ),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(day, style: Typo.heading(ar: s.rtl))),
+                        Expanded(
+                          child: RouteTitle(
+                            // Shown "6 DEC"; read "6 December", not spelled out.
+                            child: Text(
+                              day,
+                              semanticsLabel: '${_day.day} ${s.strings.settings.cal_months.split('|')[_day.month - 1]}',
+                              style: Typo.heading(ar: s.rtl),
+                            ),
+                          ),
+                        ),
                         if (all.isNotEmpty)
                           PButton(
                             s.strings.common.del_select,
                             variant: BtnVariant.ghost,
                             size: BtnSize.sm,
+                            // The ghost default, the bright accent, read 3.7:1 on white.
+                            color: s.accent.d,
                             ar: s.rtl,
                             onTap: startSelect,
                           ),
@@ -399,17 +425,22 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                                       ),
                                       const SizedBox(width: 14),
                                       Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              m.value,
-                                              style: Typo.body(ar: s.rtl)
-                                                  .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            _TimeMeta(time: m.time, prefix: '${m.label} · '),
-                                          ],
+                                        // Read by the row's own label (tapToEdit).
+                                        child: ExcludeSemantics(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                m.value,
+                                                style: Typo.body(ar: s.rtl).copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              _TimeMeta(time: m.time, prefix: '${m.label} · '),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                       more(m),
@@ -577,7 +608,8 @@ class _Reading {
     required this.unit,
     required this.color,
     required this.bg,
-  });
+    String? spoken,
+  }) : _spoken = spoken;
 
   /// The check-in it was logged in, and that check-in's clock time.
   final CheckIn checkIn;
@@ -589,6 +621,11 @@ class _Reading {
   final String unit;
   final Color color;
   final Color bg;
+
+  /// The value as a screen reader says it, when the digits read badly
+  /// ("118/76" is not "118 over 76").
+  final String? _spoken;
+  String get spokenValue => _spoken ?? (unit.isEmpty ? value : '$value $unit');
 
   _Key get key => (checkIn.id, metric);
 }
@@ -608,6 +645,7 @@ class _SymptomLine extends StatelessWidget {
       label: label,
       onTapHint: editLabel,
       excludeSemantics: true,
+      onTap: onTap,
       child: PressHighlight(
         onTap: onTap,
         child: Container(
@@ -657,23 +695,26 @@ class _MetricLine extends StatelessWidget {
               lead,
               IconSquare(row.icon, bg: row.bg, fg: row.color, size: 42, iconSize: 20),
               const SizedBox(width: 10),
+              // Read by the row's own label (tapToEdit), value and unit in words.
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      row.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                    ),
-                    const SizedBox(height: 2),
-                    _TimeMeta(time: row.time),
-                  ],
+                child: ExcludeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        row.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      _TimeMeta(time: row.time),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
-              _ValueText(row: row),
+              ExcludeSemantics(child: _ValueText(row: row)),
               trail,
             ],
           ),

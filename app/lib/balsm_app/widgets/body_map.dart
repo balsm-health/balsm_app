@@ -113,6 +113,17 @@ class _BodyMapState extends ConsumerState<BodyMap> {
     final hits = ref.watch(bodyHitMapProvider(asset)).value ?? BodyHitMap.empty;
     final c = s.strings.checkin;
     final selectedOnTissue = widget.selected.where((site) => site.tissue == tissue).map((site) => site.region).toSet();
+    // A screen reader cannot aim at a drawing: with TalkBack / VoiceOver on,
+    // the same regions are listed as selectable buttons under the plate.
+    final screenReader = MediaQuery.accessibleNavigationOf(context);
+    void toggle(BodyRegion region) {
+      final site = PainSite(region);
+      // One tissue per record: a tap that would add a different tissue than
+      // the locked selection is dropped silently — removing an already-marked
+      // site is always allowed.
+      if (canToggleSite(widget.selected, site)) widget.onToggle(site);
+    }
+
     return Column(
       children: [
         // `display:flex; gap:5; align-items:center` — chips keep their natural
@@ -198,22 +209,25 @@ class _BodyMapState extends ConsumerState<BodyMap> {
               aspectRatio: 200 / 384,
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (details) {
-                      final region = _hitRegion(hits, details.localPosition, constraints.biggest, regions, tissue);
-                      if (region == null) return;
-                      final site = PainSite(region);
-                      // One tissue per record: a tap that would add a different
-                      // tissue than the locked selection is dropped silently —
-                      // removing an already-marked site is always allowed.
-                      if (canToggleSite(widget.selected, site)) widget.onToggle(site);
-                    },
-                    child: SvgPicture.asset(
-                      asset,
-                      colorMapper: _BodyRegionColorMapper(
-                        selectedOnTissue,
-                        s.accent.main.withValues(alpha: _selectionAlpha(tissue)),
+                  return Semantics(
+                    image: true,
+                    label: c.body_map_a11y,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      // Screen readers choose from the region list below.
+                      excludeFromSemantics: true,
+                      onTapDown: (details) {
+                        final region = _hitRegion(hits, details.localPosition, constraints.biggest, regions, tissue);
+                        if (region != null) toggle(region);
+                      },
+                      child: ExcludeSemantics(
+                        child: SvgPicture.asset(
+                          asset,
+                          colorMapper: _BodyRegionColorMapper(
+                            selectedOnTissue,
+                            s.accent.main.withValues(alpha: _selectionAlpha(tissue)),
+                          ),
+                        ),
                       ),
                     ),
                   );
@@ -222,6 +236,19 @@ class _BodyMapState extends ConsumerState<BodyMap> {
             ),
           ),
         ),
+        if (screenReader) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ...regions.map(
+                (region) => _Chip(s, regionLabel(s, region), selectedOnTissue.contains(region), () => toggle(region)),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -296,6 +323,7 @@ class _SelectedChip extends StatelessWidget {
                 width: 24,
                 height: 24,
                 child: Semantics(
+                  button: true,
                   label: removeLabel,
                   child: Icon(LucideIcons.x, size: 14, color: s.accent.d),
                 ),
@@ -317,19 +345,23 @@ class _ClearAllButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: Typo.meta(ar: s.rtl).copyWith(
-            fontSize: FontSizes.meta,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textTertiary,
-            decoration: TextDecoration.underline,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: Typo.meta(ar: s.rtl).copyWith(
+              fontSize: FontSizes.meta,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textTertiary,
+              decoration: TextDecoration.underline,
+            ),
           ),
         ),
       ),
@@ -468,21 +500,30 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) {
     final on = active;
     final fg = on ? s.accent.d : AppColors.textSecondary;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 13),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? s.accent.bg : AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
-        ),
-        child: Text(
-          label,
-          softWrap: false,
-          style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
+    // Selected is spoken: the accent fill alone is colour.
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        // The 34 pill keeps its look inside a 48 target (CODING_STANDARDS §15).
+        child: MinTapTarget(
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? s.accent.bg : AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
+            ),
+            child: Text(
+              label,
+              softWrap: false,
+              style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ),
         ),
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:fluster/fluster.dart';
 import 'package:flutter/foundation.dart';
@@ -15,6 +17,7 @@ import '../care/care_clustering.dart';
 import '../care/care_entity.dart';
 import '../kit.dart';
 import '../responsive.dart';
+import '../widgets/exit_confirm_scope.dart' show OpenMenus;
 import 'map_packs_sheet.dart';
 import 'map_view.dart';
 
@@ -255,9 +258,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          s.strings.care.map_nearby,
-                          style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                        child: Semantics(
+                          container: true,
+                          header: true,
+                          child: Text(
+                            s.strings.care.map_nearby,
+                            style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                          ),
                         ),
                       ),
                       // "Offline" badge — the design puts the state in the app bar,
@@ -367,41 +374,51 @@ class _SearchField extends StatelessWidget {
     final s = AppScope.of(context);
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
-      builder: (context, value, _) => TextField(
-        controller: controller,
-        onChanged: onChanged,
-        style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
-        decoration: InputDecoration(
-          isDense: true,
-          filled: true,
-          fillColor: AppColors.white,
-          hintText: s.strings.care.map_search_ph,
-          prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
-          suffixIcon: value.text.isEmpty
-              ? null
-              : Center(
-                  widthFactor: 1,
-                  child: GestureDetector(
-                    onTap: onClear,
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      alignment: Alignment.center,
-                      margin: const EdgeInsetsDirectional.only(end: 10),
-                      decoration: const BoxDecoration(color: AppColors.ink200, shape: BoxShape.circle),
-                      child: const Icon(LucideIcons.x, size: 11, color: AppColors.textSecondary),
+      builder: (context, value, _) => Semantics(
+        label: s.strings.care.map_search_ph,
+        child: TextField(
+          controller: controller,
+          onChanged: onChanged,
+          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: AppColors.white,
+            prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
+            suffixIcon: value.text.isEmpty
+                ? null
+                : Semantics(
+                    container: true,
+                    button: true,
+                    label: s.strings.care.map_clear,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onClear,
+                      // The 20dp circle, centred in a 48dp target.
+                      child: SizedBox.square(
+                        dimension: BalsmWindow.touchTarget,
+                        child: Center(
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: AppColors.ink200, shape: BoxShape.circle),
+                            child: const Icon(LucideIcons.x, size: 11, color: AppColors.textSecondary),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: BorderSide(color: s.accent.main, width: 1.5),
-          ),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(color: s.accent.main, width: 1.5),
+            ),
+          ).withUnspokenHint(s.strings.care.map_search_ph),
         ),
       ),
     );
@@ -516,7 +533,7 @@ class _MapBody extends StatelessWidget {
             end: 14,
             child: RoundBtn(
               icon: LucideIcons.download,
-              semanticLabel: s.strings.common.a11y_download,
+              semanticLabel: s.strings.care.map_download_a11y,
               bg: AppColors.white,
               fg: AppColors.textSecondary,
               onTap: () => showMapPacksSheet(context),
@@ -604,52 +621,57 @@ class _CareListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final e = entity;
-    return Pressable(
-      onTap: onTap,
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: active ? e.type.bg : AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: active ? e.type.color : AppColors.border, width: 1.5),
-          boxShadow: AppShadows.sm,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _TypeIcon(e.type, 46),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    pick(e.name, ar: s.rtl),
-                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    pick(e.addr, ar: s.rtl),
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
-                  ),
-                  const SizedBox(height: 8),
-                  // Directory data has real gaps: no source supplies opening
-                  // hours or ratings, and ~8% of places have no phone. Omit the
-                  // row rather than rendering an empty icon or a bare "/ 5".
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 4,
-                    children: [
-                      if (e.distance.isNotEmpty) _MetaBit(LucideIcons.navigation, _ltr(e.distance), s),
-                      if (e.hours.isNotEmpty) _MetaBit(LucideIcons.clock, e.hours, s),
-                      if (e.rating.isNotEmpty) _MetaBit(LucideIcons.star, e.rating, s, star: true),
-                    ],
-                  ),
-                ],
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      child: Pressable(
+        onTap: onTap,
+        scale: 0.99,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: active ? e.type.bg : AppColors.white,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: active ? e.type.color : AppColors.border, width: 1.5),
+            boxShadow: AppShadows.sm,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _TypeIcon(e.type, 46),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pick(e.name, ar: s.rtl),
+                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      pick(e.addr, ar: s.rtl),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                    ),
+                    const SizedBox(height: 8),
+                    // Directory data has real gaps: no source supplies opening
+                    // hours or ratings, and ~8% of places have no phone. Omit the
+                    // row rather than rendering an empty icon or a bare "/ 5".
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 4,
+                      children: [
+                        if (e.distance.isNotEmpty) _MetaBit(LucideIcons.navigation, _ltr(e.distance), s),
+                        if (e.hours.isNotEmpty) _MetaBit(LucideIcons.clock, e.hours, s),
+                        if (e.rating.isNotEmpty) _MetaBit(LucideIcons.star, e.rating, s, star: true),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -657,19 +679,73 @@ class _CareListRow extends StatelessWidget {
 }
 
 // ── Entity detail card (bottom sheet look) ────────────────
-class _EntityCard extends StatelessWidget {
+/// What a screen reader hears when a pin's card opens: the place, its kind
+/// and, when known, how far it is ("Sample Clinic, Pharmacy, 1.2 km away").
+String mapPlaceSpoken(PatientAppState s, CareEntity e) {
+  final c = s.strings.care;
+  final name = pick(e.name, ar: s.rtl);
+  final type = e.type.spokenLabel(c);
+  return e.distance.isEmpty ? c.map_a11y_place(name, type) : c.map_a11y_place_far(name, type, e.distance);
+}
+
+class _EntityCard extends StatefulWidget {
   const _EntityCard({required this.entity, required this.onDismiss});
   final CareEntity entity;
   final VoidCallback onDismiss;
 
   @override
+  State<_EntityCard> createState() => _EntityCardState();
+}
+
+class _EntityCardState extends State<_EntityCard> {
+  /// The card's title node, where screen-reader focus moves when it opens.
+  final GlobalKey _title = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _speak();
+  }
+
+  @override
+  void didUpdateWidget(_EntityCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entity.id != widget.entity.id) _speak();
+  }
+
+  Timer? _focusTimer;
+
+  @override
+  void dispose() {
+    _focusTimer?.cancel();
+    super.dispose();
+  }
+
+  /// A pin knows only its kind; the card is where the place gets a name. Say
+  /// it, then put the reader on the card's title once the card has risen in —
+  /// while it fades in from nothing, the title is not yet on the reader's map.
+  void _speak() {
+    if (!ScreenReader.listening) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScreenReader.announce(context, mapPlaceSpoken(AppScope.of(context), widget.entity));
+      _focusTimer?.cancel();
+      _focusTimer = Timer(Motion.slow + const Duration(milliseconds: 50), () {
+        if (_title.currentContext case final title?) ScreenReader.focus(title);
+      });
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final e = entity;
+    final e = widget.entity;
+    final onDismiss = widget.onDismiss;
     return Positioned.fill(
       child: Stack(
         children: [
-          GestureDetector(onTap: onDismiss, child: const SizedBox.expand()),
+          // Tap-outside-to-dismiss scrim; a screen reader uses the card's Close.
+          ExcludeSemantics(child: GestureDetector(onTap: onDismiss, child: const SizedBox.expand())),
           Align(
             alignment: Alignment.bottomCenter,
             child: RiseIn(
@@ -695,9 +771,14 @@ class _EntityCard extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                pick(e.name, ar: s.rtl),
-                                style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                              Semantics(
+                                key: _title,
+                                container: true,
+                                header: true,
+                                child: Text(
+                                  pick(e.name, ar: s.rtl),
+                                  style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                                ),
                               ),
                               const SizedBox(height: 5),
                               Container(
@@ -708,6 +789,7 @@ class _EntityCard extends StatelessWidget {
                                 ),
                                 child: Text(
                                   e.type.label(s.strings.care),
+                                  semanticsLabel: e.type.spokenLabel(s.strings.care),
                                   style:
                                       Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: e.type.color),
                                 ),
@@ -932,82 +1014,133 @@ class _TileMapState extends State<_TileMap> {
     // mis-placed every pin (Arabic showed "1500 places" over an empty map),
     // so the map lays out LTR; labels inside pins and the attribution keep
     // their own text direction.
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: FlutterMap(
-        mapController: widget.controller,
-        options: MapOptions(
-          initialCenter: center,
-          initialZoom: widget.initialView?.zoom ?? 13,
-          onMapReady: widget.onReady,
-          minZoom: 3,
-          maxZoom: 18,
-          interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
-          // The directory covers Egypt only, so panning past it can only produce
-          // an empty map. containCenter rather than contain: at a country-wide
-          // zoom the viewport is legitimately wider than the country, and
-          // constraining the EDGES would fight the user at exactly that zoom.
-          cameraConstraint: CameraConstraint.containCenter(bounds: kCareCoverage),
-          onPositionChanged: _handleMove,
-        ),
-        children: [
-          TileLayer(
-            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'health.balsm.app',
+    // The tiles say nothing to a screen reader, so the canvas is one labelled
+    // region pointing to the list (the same places by name); only the pins
+    // and clusters inside it are read, each as a button (nodes of their own).
+    // The map's pan and zoom gestures merge into this node, so they carry its
+    // label; they had taken the flutter_map logo's ("flutter_map, image").
+    final care = AppScope.of(context).strings.care;
+    return Semantics(
+      container: true,
+      label: care.map_a11y_canvas,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: FlutterMap(
+          mapController: widget.controller,
+          options: MapOptions(
+            initialCenter: center,
+            initialZoom: widget.initialView?.zoom ?? 13,
+            onMapReady: widget.onReady,
+            minZoom: 3,
+            maxZoom: 18,
+            interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+            // The directory covers Egypt only, so panning past it can only produce
+            // an empty map. containCenter rather than contain: at a country-wide
+            // zoom the viewport is legitimately wider than the country, and
+            // constraining the EDGES would fight the user at exactly that zoom.
+            cameraConstraint: CameraConstraint.containCenter(bounds: kCareCoverage),
+            onPositionChanged: _handleMove,
           ),
-          // ODbL requires attributing the tile source; place data is Overture's,
-          // under CDLA-Permissive. Both notices are owed wherever the map renders.
-          const RichAttributionWidget(
-            alignment: AttributionAlignment.bottomLeft,
-            attributions: [
-              TextSourceAttribution('OpenStreetMap contributors'),
-              TextSourceAttribution('Overture Maps Foundation'),
-            ],
-          ),
-          // Own-position dot sits under the entity pins, as in the design.
-          if (widget.userLocation case final userLocation?)
-            MarkerLayer(
-              markers: [
-                Marker(
-                  point: userLocation,
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  child: const _UserDot(),
-                ),
+          children: [
+            ExcludeSemantics(
+              child: TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'health.balsm.app',
+              ),
+            ),
+            // ODbL requires attributing the tile source; place data is Overture's,
+            // under CDLA-Permissive. Both notices are owed wherever the map renders.
+            // No flutter_map logo: it was the first thing a screen reader
+            // focused, read as "flutter_map, image". The open/close buttons
+            // are ours so their names are translated (the package's say
+            // "Attributions" in English only).
+            RichAttributionWidget(
+              alignment: AttributionAlignment.bottomLeft,
+              showFlutterMapAttribution: false,
+              openButton: (context, open) => _AttributionButton(
+                icon: LucideIcons.info,
+                label: AppScope.of(context).strings.care.map_credits_a11y,
+                onTap: open,
+              ),
+              closeButton: (context, close) => _AttributionButton(
+                icon: LucideIcons.x,
+                label: AppScope.of(context).strings.common.a11y_close,
+                onTap: close,
+              ),
+              attributions: const [
+                TextSourceAttribution('OpenStreetMap contributors'),
+                TextSourceAttribution('Overture Maps Foundation'),
               ],
             ),
-          MarkerLayer(
-            markers: _visiblePoints.map((point) {
-              if (point.isCluster == true) {
+            // Own-position dot sits under the entity pins, as in the design.
+            if (widget.userLocation case final userLocation?)
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: userLocation,
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    child: const ExcludeSemantics(child: _UserDot()),
+                  ),
+                ],
+              ),
+            MarkerLayer(
+              markers: _visiblePoints.map((point) {
+                if (point.isCluster == true) {
+                  return Marker(
+                    point: point.position,
+                    width: BalsmWindow.touchTarget,
+                    height: BalsmWindow.touchTarget,
+                    alignment: Alignment.center,
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      label: care.map_a11y_cluster(point.count),
+                      onTapHint: care.map_a11y_zoom,
+                      excludeSemantics: true,
+                      onTap: () => _expand(point),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _expand(point),
+                        child: Center(child: _ClusterPin(count: point.count)),
+                      ),
+                    ),
+                  );
+                }
+
+                final e = point.pin!;
+                final sel = e.id == widget.selectedId;
+                final pinW = sel ? 40.0 : 32.0;
+                // A 48dp target around the drawn pin; the tail tip stays at the
+                // bottom centre, on the coordinate. A pin carries no name, so it
+                // is read by its kind ("Map pin: Pharmacies").
                 return Marker(
-                  point: point.position,
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  child: GestureDetector(
-                    onTap: () => _expand(point),
-                    child: _ClusterPin(count: point.count),
+                  point: e.position,
+                  width: BalsmWindow.touchTarget,
+                  height: BalsmWindow.touchTarget,
+                  alignment: Alignment.topCenter, // tail tip sits on the coordinate
+                  child: Semantics(
+                    container: true,
+                    button: true,
+                    selected: sel,
+                    label: care.map_a11y_pin(e.type.spokenLabel(care)),
+                    excludeSemantics: true,
+                    onTap: () => widget.onPin(e),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => widget.onPin(e),
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: _Pin(type: e.type, selected: sel, size: pinW),
+                      ),
+                    ),
                   ),
                 );
-              }
-
-              final e = point.pin!;
-              final sel = e.id == widget.selectedId;
-              final pinW = sel ? 40.0 : 32.0;
-              return Marker(
-                point: e.position,
-                width: pinW,
-                height: pinW + 7,
-                alignment: Alignment.topCenter, // tail tip sits on the coordinate
-                child: GestureDetector(
-                  onTap: () => widget.onPin(e),
-                  child: _Pin(type: e.type, selected: sel, size: pinW),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
+              }).toList(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1155,6 +1288,21 @@ List<CareEntity> filterCareEntities(
   }).toList();
 }
 
+/// The map credits' open / close control: a named icon button in a 48 target.
+class _AttributionButton extends StatelessWidget {
+  const _AttributionButton({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        onPressed: onTap,
+        tooltip: label,
+        icon: Icon(icon, size: 20, color: AppColors.textPrimary),
+      );
+}
+
 class _TypeDropdown extends StatelessWidget {
   const _TypeDropdown({required this.active, required this.onToggle});
 
@@ -1193,36 +1341,56 @@ class _TypeDropdown extends StatelessWidget {
           ),
         ),
       ),
-      builder: (context, controller, _) => Pressable(
-        onTap: () => controller.isOpen ? controller.close() : controller.open(),
-        scale: 0.99,
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: AppColors.border, width: 1.5),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (only != null) ...[
-                Icon(only.icon, size: 13, color: only.color),
-                const SizedBox(width: 8),
-              ],
-              Text(
-                label,
-                style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+      // A button that says which types are shown and whether its menu is open;
+      // the 40dp trigger is centred in a 48dp target.
+      builder: (context, controller, _) => Semantics(
+        container: true,
+        button: true,
+        expanded: controller.isOpen,
+        // "Type, All": the value alone did not say what it filters.
+        label: s.strings.care.map_type_a11y,
+        child: Pressable(
+          onTap: () {
+            if (controller.isOpen) return controller.close();
+            controller.open();
+            OpenMenus.track(controller);
+          },
+          scale: 0.99,
+          child: SizedBox(
+            height: BalsmWindow.touchTarget,
+            child: Center(
+              widthFactor: 1,
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  border: Border.all(color: AppColors.border, width: 1.5),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (only != null) ...[
+                      Icon(only.icon, size: 13, color: only.color),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(
+                      label,
+                      semanticsLabel: only?.spokenLabel(s.strings.care),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedRotation(
+                      turns: controller.isOpen ? 0.5 : 0,
+                      duration: Motion.base,
+                      curve: Motion.easeOut,
+                      child: const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: 8),
-              AnimatedRotation(
-                turns: controller.isOpen ? 0.5 : 0,
-                duration: Motion.base,
-                curve: Motion.easeOut,
-                child: const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1257,34 +1425,39 @@ class _TypeDropdown extends StatelessWidget {
       onPressed: () => onToggle(type),
       style: ButtonStyle(
         padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10, vertical: 10)),
-        minimumSize: const WidgetStatePropertyAll(Size(198, 0)),
+        minimumSize: const WidgetStatePropertyAll(Size(198, BalsmWindow.touchTarget)),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.sm))),
       ),
-      child: Row(
-        children: [
-          // 18px checkbox: accent fill + white tick when on, else outline.
-          Container(
-            width: 18,
-            height: 18,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: checked ? s.accent.main : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppRadii.checkbox),
-              border: checked ? null : Border.all(color: AppColors.borderStrong, width: 1.5),
+      // A checklist: each type says whether it is ticked.
+      child: Semantics(
+        checked: checked,
+        child: Row(
+          children: [
+            // 18px checkbox: accent fill + white tick when on, else outline.
+            Container(
+              width: 18,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: checked ? s.accent.main : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadii.checkbox),
+                border: checked ? null : Border.all(color: AppColors.borderStrong, width: 1.5),
+              ),
+              child: checked ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
             ),
-            child: checked ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
-          ),
-          const SizedBox(width: 10),
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              label,
-              style: Typo.bodySm(ar: s.rtl)
-                  .copyWith(fontWeight: checked ? FontWeight.w700 : FontWeight.w500, color: AppColors.textPrimary),
+            const SizedBox(width: 10),
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                semanticsLabel: type?.spokenLabel(s.strings.care),
+                style: Typo.bodySm(ar: s.rtl)
+                    .copyWith(fontWeight: checked ? FontWeight.w700 : FontWeight.w500, color: AppColors.textPrimary),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1319,6 +1492,7 @@ class _SearchAreaButton extends ConsumerWidget {
                   onTap: () => ref.read(mapPanProvider.notifier).searchArea(),
                   borderRadius: BorderRadius.circular(AppRadii.pill),
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                     decoration: BoxDecoration(
                       color: AppColors.white,
@@ -1387,22 +1561,33 @@ class _SoftButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Pressable(
-      onTap: onTap,
-      scale: 0.97,
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16, color: s.accent.d),
-              const SizedBox(width: 9),
-            ],
-            Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
-          ],
+    // The 40dp button, centred in a 48dp target.
+    return Semantics(
+      container: true,
+      button: true,
+      child: Pressable(
+        onTap: onTap,
+        scale: 0.97,
+        child: SizedBox(
+          height: BalsmWindow.touchTarget,
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 16, color: s.accent.d),
+                    const SizedBox(width: 9),
+                  ],
+                  Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 // BalsmKit — shared UI widget library.
 // Import this single barrel: import 'package:core/core.dart'; (re-exported from core.dart)
+export 'a11y/screen_reader.dart';
 export 'tokens.dart';
 export 'widgets/accent_scope.dart';
 export 'widgets/app_sheet.dart';

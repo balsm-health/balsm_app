@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../../localization/core_messages.dart';
+import '../a11y/screen_reader.dart';
 import '../tokens.dart';
+import 'min_tap_target.dart';
 
 enum BalsmAppBarVariant { withAvatar, titleOnly, withBackButton }
 
@@ -49,17 +53,21 @@ class BalsmAppBar extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: switch (title) {
-                final title? => Text(
-                    title,
-                    style: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontWeight: FontWeight.w700,
-                      fontSize: FontSizes.heading,
-                      letterSpacing: -0.01 * 21,
-                      color: AppColors.textPrimary,
+                // The screen's title is a heading that names the route, so a
+                // screen reader says it on arrival and can jump to it.
+                final title? => RouteTitle(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontWeight: FontWeight.w700,
+                        fontSize: FontSizes.heading,
+                        letterSpacing: -0.01 * 21,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 _ => const SizedBox.shrink()
               },
@@ -92,17 +100,28 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    // The 44 disc sits in a 48 target (CODING_STANDARDS §15); the arrow alone
+    // says nothing to a screen reader, so the button carries "Back".
+    return Semantics(
+      button: true,
+      label: coreMessagesOf(context).common.back,
       onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppColors.ink50,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(color: AppColors.border),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: MinTapTarget(
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: AppColors.ink50,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: const Icon(Icons.arrow_back, size: 20, color: AppColors.textSecondary),
+          ),
         ),
-        child: const Icon(Icons.arrow_back, size: 20, color: AppColors.textSecondary),
       ),
     );
   }

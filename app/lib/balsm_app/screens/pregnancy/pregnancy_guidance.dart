@@ -110,7 +110,10 @@ class _LinkButton extends StatelessWidget {
       button: true,
       child: Pressable(
         onTap: onTap,
-        child: Padding(
+        // At least 48 tall to hit; the row keeps the design's spacing.
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: AlignmentDirectional.centerStart,
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -468,16 +471,20 @@ class _SectionHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(text, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: color)),
-          ),
-        ],
+    return Semantics(
+      header: true,
+      container: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(text, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: color)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -612,7 +619,10 @@ class _DangersToKnow extends StatelessWidget {
             expanded: open,
             child: InkWell(
               onTap: onToggle,
-              child: Padding(
+              // At least 48 tall to hit; the row keeps the design's spacing.
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: AlignmentDirectional.centerStart,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 child: Row(
                   children: [
@@ -748,7 +758,10 @@ class _SymptomList extends StatelessWidget {
                     expanded: open == id,
                     child: InkWell(
                       onTap: () => onToggle(id),
-                      child: Padding(
+                      // At least 48 tall to hit; the row keeps the design's spacing.
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        alignment: AlignmentDirectional.centerStart,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         child: Row(
                           children: [
@@ -903,7 +916,10 @@ class _SourceList extends StatelessWidget {
             expanded: open,
             child: InkWell(
               onTap: onToggle,
-              child: Padding(
+              // At least 48 tall to hit; the row keeps the design's spacing.
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: AlignmentDirectional.centerStart,
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   children: [

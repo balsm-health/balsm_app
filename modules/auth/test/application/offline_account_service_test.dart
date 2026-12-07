@@ -106,6 +106,14 @@ void main() {
     expect(await svc.pendingCredentials(), isNull);
   });
 
+  test("localEmail is the device-only account's address, and none once online", () async {
+    expect(await svc.localEmail(), isNull);
+    await svc.create(email: ' Jane.Doe@Example.test ', password: 'correct-horse');
+    expect(await svc.localEmail(), 'jane.doe@example.test');
+    await svc.markOnline();
+    expect(await svc.localEmail(), isNull);
+  });
+
   test('wipe removes every offline key and the user id', () async {
     await svc.create(email: 'a@b.co', password: 'correct-horse');
     await svc.setPendingMerge(true);

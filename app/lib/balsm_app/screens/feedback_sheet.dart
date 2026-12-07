@@ -213,33 +213,39 @@ class _FeedbackForm extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 20),
-        Row(
-          children: [
-            Text(
-              f.fb_note_lbl,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-            ),
-            Text(' · ${f.fb_optional}', style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-          ],
+        // Spoken as the field's own name (below), not as a second node.
+        ExcludeSemantics(
+          child: Row(
+            children: [
+              Text(
+                f.fb_note_lbl,
+                style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+              ),
+              Text(' · ${f.fb_optional}', style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
-        TextField(
-          controller: note,
-          maxLines: null,
-          // A multi-line field's return key adds a line, so tapping anywhere
-          // else is the only way to put the keyboard away (it covers Send).
-          onTapOutside: (_) => FocusScope.of(context).unfocus(),
-          minLines: 4,
-          style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: f.fb_ph,
-            hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
-            filled: true,
-            fillColor: AppColors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: _b(AppColors.border),
-            enabledBorder: _b(AppColors.border),
-            focusedBorder: _b(s.accent.main),
+        Semantics(
+          label: '${f.fb_note_lbl}, ${f.fb_optional}',
+          child: TextField(
+            controller: note,
+            maxLines: null,
+            // A multi-line field's return key adds a line, so tapping anywhere
+            // else is the only way to put the keyboard away (it covers Send).
+            onTapOutside: (_) => FocusScope.of(context).unfocus(),
+            minLines: 4,
+            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: f.fb_ph,
+              hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
+              filled: true,
+              fillColor: AppColors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              border: _b(AppColors.border),
+              enabledBorder: _b(AppColors.border),
+              focusedBorder: _b(s.accent.main),
+            ),
           ),
         ),
         const SizedBox(height: 14),

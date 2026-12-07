@@ -144,14 +144,16 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                   Expanded(
                     child: LogField(
                       label: g.weight,
-                      child: _MeasureField(controller: _weight),
+                      labelsChild: true,
+                      child: _MeasureField(controller: _weight, label: g.weight),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: LogField(
                       label: g.height,
-                      child: _MeasureField(controller: _height),
+                      labelsChild: true,
+                      child: _MeasureField(controller: _height, label: g.height),
                     ),
                   ),
                 ],
@@ -181,7 +183,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             ],
           ),
         ),
-        FamilySecHead(g.entries),
+        Semantics(header: true, container: true, child: FamilySecHead(g.entries)),
         if (entries == null)
           const SizedBox.shrink()
         else if (entries.isEmpty)
@@ -218,20 +220,26 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
 
 /// A weight or height: digits (Western or Arabic-Indic) and one separator.
 class _MeasureField extends StatelessWidget {
-  const _MeasureField({required this.controller});
+  const _MeasureField({required this.controller, required this.label});
   final TextEditingController controller;
 
+  /// The visible label above, spoken as this field's own name.
+  final String label;
+
   @override
-  Widget build(BuildContext context) => TextField(
-        controller: controller,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹.,٫]')),
-          LengthLimitingTextInputFormatter(6),
-        ],
-        textDirection: TextDirection.ltr,
-        style: Typo.num(weight: FontWeight.w500),
-        decoration: logInputDecoration(AppScope.of(context), null),
+  Widget build(BuildContext context) => Semantics(
+        label: label,
+        child: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹.,٫]')),
+            LengthLimitingTextInputFormatter(6),
+          ],
+          textDirection: TextDirection.ltr,
+          style: Typo.num(weight: FontWeight.w500),
+          decoration: logInputDecoration(AppScope.of(context), null),
+        ),
       );
 }
 
@@ -276,9 +284,16 @@ class _EntryRow extends StatelessWidget {
     final s = AppScope.of(context);
     final g = s.strings.growth;
     final value = Typo.num();
+    // "12 Nov 2026, 12 kg, 88 cm" — the dash of a missing number is not read.
+    final spoken = [
+      formatDay(entry.measuredOn),
+      if (entry.weightKg case final weightKg?) g.kg(formatMeasure(weightKg)),
+      if (entry.heightCm case final heightCm?) g.cm(formatMeasure(heightCm)),
+    ].join(', ');
     return Semantics(
       button: true,
       selected: selected,
+      label: spoken,
       child: Pressable(
         onTap: onTap,
         child: Container(
@@ -290,23 +305,29 @@ class _EntryRow extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  formatDay(entry.measuredOn),
-                  textDirection: TextDirection.ltr,
-                  textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                  style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: AppColors.textTertiary),
+                child: ExcludeSemantics(
+                  child: Text(
+                    formatDay(entry.measuredOn),
+                    textDirection: TextDirection.ltr,
+                    textAlign: s.rtl ? TextAlign.right : TextAlign.left,
+                    style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: AppColors.textTertiary),
+                  ),
                 ),
               ),
-              Text(
-                switch (entry.weightKg) { final weightKg? => g.kg(formatMeasure(weightKg)), _ => '—' },
-                style: value,
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 86),
+              ExcludeSemantics(
                 child: Text(
-                  switch (entry.heightCm) { final heightCm? => g.cm(formatMeasure(heightCm)), _ => '—' },
-                  textAlign: TextAlign.end,
+                  switch (entry.weightKg) { final weightKg? => g.kg(formatMeasure(weightKg)), _ => '—' },
                   style: value,
+                ),
+              ),
+              ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 86),
+                  child: Text(
+                    switch (entry.heightCm) { final heightCm? => g.cm(formatMeasure(heightCm)), _ => '—' },
+                    textAlign: TextAlign.end,
+                    style: value,
+                  ),
                 ),
               ),
               const SizedBox(width: 4),

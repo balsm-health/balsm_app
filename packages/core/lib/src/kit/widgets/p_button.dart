@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../a11y/screen_reader.dart';
 import '../tokens.dart';
 import 'accent_scope.dart';
 import 'min_tap_target.dart';
@@ -29,6 +30,7 @@ class PButton extends StatelessWidget {
     this.gradient = false,
     this.animateLabel = false,
     this.loading = false,
+    this.blockedReason,
   });
   final String label;
   final IconData? icon;
@@ -41,6 +43,12 @@ class PButton extends StatelessWidget {
   /// A spinner in place of the label while the action runs. The button stops
   /// taking taps but keeps full opacity, so it reads as busy, not disabled.
   final bool loading;
+
+  /// Why the button is disabled, in words ("Enter the medication name"), for a
+  /// form whose Save waits on a required field. A screen reader reads it with
+  /// the button and speaks it when the disabled button is activated, so a
+  /// blocked Save is never silent. Ignored while the button is enabled.
+  final String? blockedReason;
 
   /// An icon after the label (a "Next" arrow); use the app kit's `forwardArrow` so it follows reading order.
   final IconData? trailingIcon;
@@ -99,7 +107,9 @@ class PButton extends StatelessWidget {
         border = Border.all(color: AppColors.border);
       case BtnVariant.ghost:
         bg = Colors.transparent;
-        fg = color ?? a.main;
+        // The darker shade by default: the bright accent is 3.7:1 on white,
+        // under the 4.5:1 a label needs.
+        fg = color ?? a.d;
       case BtnVariant.soft:
         bg = a.bg;
         fg = a.d;
@@ -108,7 +118,7 @@ class PButton extends StatelessWidget {
         fg = ColorContrast.onFill(AppColors.danger);
       case BtnVariant.link:
         bg = Colors.transparent;
-        fg = color ?? a.main;
+        fg = color ?? a.d; // as ghost: readable on white
     }
 
     // `.b-btn-link` is text, not a slab: auto height, underlined, 2px inset.
@@ -186,10 +196,19 @@ class PButton extends StatelessWidget {
     // bare GestureDetector and announces nothing on its own. The label is
     // already on screen, so the children are excluded to stop a screen reader
     // reading it twice.
+    final blocked = enabled || loading ? null : blockedReason;
     return Semantics(
       button: true,
       enabled: enabled,
       label: label,
+      hint: blocked,
+      // Excluding the children drops the GestureDetector's tap with them, so
+      // the node carries the action itself — otherwise a screen reader's
+      // double-tap has nothing to invoke. A blocked Save says why instead.
+      onTap: switch (blocked) {
+        final reason? => () => ScreenReader.announce(context, reason, assertive: true),
+        _ => enabled ? onTap : null,
+      },
       excludeSemantics: true,
       child: MinTapTarget(
         child: Opacity(

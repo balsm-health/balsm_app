@@ -11,6 +11,7 @@ class AuthInput extends StatelessWidget {
     required this.accent,
     super.key,
     this.id,
+    this.semanticsLabel,
     this.keyboard,
     this.mono = false,
     this.forceLtr = false,
@@ -30,6 +31,13 @@ class AuthInput extends StatelessWidget {
   /// accessibility identifier the semantics node exposes. Label text is not a
   /// usable selector — it is translated, so an Arabic run would miss it.
   final String? id;
+
+  /// The visible label drawn above the field ("Email address"), given to the
+  /// text field's own semantics node so a screen reader says "Email address,
+  /// edit box" — and still names the field once the hint is gone. The caller
+  /// excludes its visible label from semantics so it is not read twice.
+  /// Null only for a field with no visible label, where [hint] is its name.
+  final String? semanticsLabel;
   final TextInputType? keyboard;
   final bool mono;
   final bool forceLtr;
@@ -85,8 +93,10 @@ class AuthInput extends StatelessWidget {
         ),
       ),
     );
-    // Maestro selects on the platform accessibility identifier, which only
-    // exists if a semantics node carries one; Patrol selects on the Key above.
-    return id == null ? field : Semantics(identifier: id, child: field);
+    // Both merge into the text field's own node (the TextField is not a
+    // boundary of its own): Maestro selects on the platform accessibility
+    // identifier, Patrol on the Key above, and the label names the field.
+    if (id == null && semanticsLabel == null) return field;
+    return Semantics(identifier: id, label: semanticsLabel, child: field);
   }
 }

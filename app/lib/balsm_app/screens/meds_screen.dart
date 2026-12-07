@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:core/core.dart';
 import 'package:family/family.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,7 +58,20 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
     ref
       ..invalidate(todayDosesProvider)
       ..invalidate(medicationListProvider);
+    // The row's pill changes silently; say what was logged.
+    final m = AppScope.of(context).strings.meds;
+    final word = switch (outcome) {
+      DoseOutcome.taken => m.taken,
+      DoseOutcome.skipped => m.dose_skipped,
+      DoseOutcome.snoozed => m.dose_snoozed,
+      DoseOutcome.missed => m.dose_missed,
+      DoseOutcome.correction => null,
+    };
+    if (word != null) _announce('${dose.medication.name}, $word');
   }
+
+  void _announce(String message) =>
+      unawaited(SemanticsService.sendAnnouncement(View.of(context), message, AppScope.of(context).dir));
 
   Future<void> _addMedication(UserId userId, Medication med) async {
     await ref.read(addMedicationUseCaseProvider(userId)).call(med);
@@ -195,14 +209,21 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              s.strings.meds.medications,
-                              style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                            RouteTitle(
+                              child: Text(
+                                s.strings.meds.medications,
+                                style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                              ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              member == null ? s.strings.meds.regimen : s.strings.meds.regimen_of(member.shortName),
-                              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                            // A node of its own, read after the title: on its
+                            // own it merged into the row and was read first.
+                            Semantics(
+                              container: true,
+                              child: Text(
+                                member == null ? s.strings.meds.regimen : s.strings.meds.regimen_of(member.shortName),
+                                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                              ),
                             ),
                           ],
                         ),
@@ -214,7 +235,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                       if (userId != null)
                         RoundBtn(
                           icon: LucideIcons.plus,
-                          semanticLabel: s.strings.common.a11y_add,
+                          semanticLabel: s.strings.meds.med_add_title,
                           iconSize: 20,
                           onTap: () => _openAddMedication(userId),
                         ),
@@ -226,90 +247,99 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                 // Adherence (last 7 days). Gradient card from the Claude Design.
                 // The member's tab shows neither this nor the prescriptions row.
                 if (member == null) ...[
-                  Container(
-                    margin: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 16),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadii.lg),
-                      border: Border.all(color: AppColors.hueMint50),
-                      gradient: const LinearGradient(
-                        begin: AlignmentDirectional.topStart,
-                        end: AlignmentDirectional.bottomEnd,
-                        stops: [0.0, 0.65],
-                        colors: [AppColors.hueMint50, AppColors.white],
+                  _AdherenceSummary(
+                    s: s,
+                    taken: week?.taken ?? 0,
+                    total: total,
+                    onTrack: total > 0 && adherencePct >= 80,
+                    child: Container(
+                      margin: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 16),
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadii.lg),
+                        border: Border.all(color: AppColors.hueMint50),
+                        gradient: const LinearGradient(
+                          begin: AlignmentDirectional.topStart,
+                          end: AlignmentDirectional.bottomEnd,
+                          stops: [0.0, 0.65],
+                          colors: [AppColors.hueMint50, AppColors.white],
+                        ),
+                        boxShadow: AppShadows.sm,
                       ),
-                      boxShadow: AppShadows.sm,
-                    ),
-                    child: Row(
-                      children: [
-                        RingProgress(
-                          progress: adherence,
-                          size: 68,
-                          color: AppColors.hueMint,
-                          label: '$adherencePct%',
-                          labelStyle: Typo.num(size: FontSizes.bodyLg, weight: FontWeight.w700),
-                        ),
-                        const SizedBox(width: 18),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                s.strings.meds.adherence,
-                                style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                s.strings.meds.last_7d,
-                                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
-                              ),
-                              const SizedBox(height: 8),
-                              if (total > 0 && adherencePct >= 80)
-                                Pill(s.strings.home.on_track, kind: PillKind.success, ar: s.rtl),
-                            ],
+                      child: Row(
+                        children: [
+                          RingProgress(
+                            progress: adherence,
+                            size: 68,
+                            color: AppColors.hueMint,
+                            label: '$adherencePct%',
+                            labelStyle: Typo.num(size: FontSizes.bodyLg, weight: FontWeight.w700),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 18),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.strings.meds.adherence,
+                                  style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  s.strings.meds.last_7d,
+                                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                                ),
+                                const SizedBox(height: 8),
+                                if (total > 0 && adherencePct >= 80)
+                                  Pill(s.strings.home.on_track, kind: PillKind.success, ar: s.rtl),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
 
                   // Prescriptions link (navigates to the separate rx tab).
-                  PCard(
-                    margin: const EdgeInsets.symmetric(horizontal: 20),
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-                    onTap: () => s.setTab(AppTab.prescriptions),
-                    child: Row(
-                      children: [
-                        const IconSquare(
-                          LucideIcons.fileText,
-                          bg: AppColors.hueViolet50,
-                          fg: AppColors.hueViolet,
-                          size: 34,
-                          radius: AppRadii.sm,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                s.strings.records.prescriptions,
-                                style: Typo.body(ar: s.rtl)
-                                    .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                              ),
-                              const SizedBox(height: 1),
-                              Text(s.strings.meds.rx_manage, style: Typo.meta(ar: s.rtl)),
-                            ],
+                  Semantics(
+                    button: true,
+                    child: PCard(
+                      margin: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+                      onTap: () => s.setTab(AppTab.prescriptions),
+                      child: Row(
+                        children: [
+                          const IconSquare(
+                            LucideIcons.fileText,
+                            bg: AppColors.hueViolet50,
+                            fg: AppColors.hueViolet,
+                            size: 34,
+                            radius: AppRadii.sm,
                           ),
-                        ),
-                        Pill(
-                          '$activeRxCount ${s.strings.meds.rx_active.toLowerCase()}',
-                          kind: PillKind.success,
-                          ar: s.rtl,
-                        ),
-                        const SizedBox(width: 8),
-                        Chevron(rtl: s.rtl),
-                      ],
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.strings.records.prescriptions,
+                                  style: Typo.body(ar: s.rtl)
+                                      .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(s.strings.meds.rx_manage, style: Typo.meta(ar: s.rtl)),
+                              ],
+                            ),
+                          ),
+                          Pill(
+                            '$activeRxCount ${s.strings.meds.rx_active.toLowerCase()}',
+                            kind: PillKind.success,
+                            ar: s.rtl,
+                          ),
+                          const SizedBox(width: 8),
+                          Chevron(rtl: s.rtl),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -333,6 +363,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                           label: key == 'morning' ? s.strings.meds.morning : s.strings.meds.sec_pm,
                           icon: icon,
                           count: list.length,
+                          countLabel: s.strings.meds.dose_count(list.length),
                           ar: s.rtl,
                         ),
                         PCard(
@@ -398,43 +429,58 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
 
 /// Morning / evening section title with the accent icon square from the design.
 class _GroupHead extends StatelessWidget {
-  const _GroupHead({required this.label, required this.icon, required this.count, required this.ar});
+  const _GroupHead({
+    required this.label,
+    required this.icon,
+    required this.count,
+    required this.countLabel,
+    required this.ar,
+  });
   final String label;
   final IconData icon;
   final int count;
+
+  /// "2 doses" — what the `· 2` reads as.
+  final String countLabel;
   final bool ar;
 
   @override
   Widget build(BuildContext context) {
     final accent = AppScope.of(context).accent;
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 10),
-      // `.row-head` keeps `justify-content: space-between`, so the three items
-      // spread across the row: icon chip at the start, label between, count at
-      // the far end — not clustered together.
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Container(
-            width: 26,
-            height: 26,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: accent.bg, borderRadius: BorderRadius.circular(AppRadii.sm)),
-            child: Icon(icon, size: 15, color: accent.d),
-          ),
-          Flexible(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+    return Semantics(
+      header: true,
+      container: true,
+      label: '$label, $countLabel',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 10),
+        // `.row-head` keeps `justify-content: space-between`, so the three items
+        // spread across the row: icon chip at the start, label between, count at
+        // the far end — not clustered together.
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: accent.bg, borderRadius: BorderRadius.circular(AppRadii.sm)),
+              child: Icon(icon, size: 15, color: accent.d),
+            ),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                ),
               ),
             ),
-          ),
-          Text('· $count', style: Typo.meta(ar: ar)),
-        ],
+            Text('· $count', style: Typo.meta(ar: ar)),
+          ],
+        ),
       ),
     );
   }
@@ -496,50 +542,99 @@ class _MedDoseRow extends StatelessWidget {
       if (med.doseAmount case final doseAmount? when med.doseAmount!.isNotEmpty) doseAmount,
       _hhmm(dose.scheduledAt),
     ].join(' · ');
+    // One node reads the whole row: medication, dose, time and its state in
+    // words (the pill's colour alone says nothing), and "Controlled" where the
+    // icon is the only other cue. The tick box, ⋮ and attribution chip stay
+    // their own controls.
+    final spoken = [
+      med.name,
+      subtitle.replaceAll(' · ', ', '),
+      label,
+      if (med.isControlled) s.strings.meds.controlled,
+    ].join(', ');
 
-    return Pressable(
-      onTap: onTap,
-      scale: onTap == null ? 1.0 : 0.99,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          border: first ? null : const Border(top: BorderSide(color: AppColors.ink100)),
-        ),
-        padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 8, 14),
-        child: Row(
-          children: [
-            lead,
-            Container(
-              width: 42,
-              height: 42,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Icon(med.isControlled ? LucideIcons.heartPulse : LucideIcons.pill, size: 21, color: tone.fg),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    med.name,
-                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                  ),
-                  Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                  if (med.history.isAttributed)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(top: 4),
-                      child: EntryAttributionChip(history: med.history),
-                    ),
-                ],
+    return Semantics(
+      button: onTap != null,
+      label: spoken,
+      child: Pressable(
+        onTap: onTap,
+        scale: onTap == null ? 1.0 : 0.99,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            border: first ? null : const Border(top: BorderSide(color: AppColors.ink100)),
+          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 8, 14),
+          child: Row(
+            children: [
+              lead,
+              ExcludeSemantics(
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
+                  child: Icon(med.isControlled ? LucideIcons.heartPulse : LucideIcons.pill, size: 21, color: tone.fg),
+                ),
               ),
-            ),
-            Pill(label, kind: kind, ar: s.rtl),
-            trail,
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ExcludeSemantics(
+                      child: Text(
+                        med.name,
+                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      ),
+                    ),
+                    ExcludeSemantics(
+                      child: Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                    ),
+                    if (med.history.isAttributed)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 4),
+                        child: EntryAttributionChip(history: med.history),
+                      ),
+                  ],
+                ),
+              ),
+              ExcludeSemantics(child: Pill(label, kind: kind, ar: s.rtl)),
+              trail,
+            ],
+          ),
         ),
       ),
     );
+  }
+}
+
+/// The adherence card read as one sentence — "Adherence, Last 7 days. Taken
+/// 12 of 14 doses in the last 7 days. On track" — instead of a bare "86%"
+/// from the ring.
+class _AdherenceSummary extends StatelessWidget {
+  const _AdherenceSummary({
+    required this.s,
+    required this.taken,
+    required this.total,
+    required this.onTrack,
+    required this.child,
+  });
+  final PatientAppState s;
+  final int taken;
+  final int total;
+  final bool onTrack;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = s.strings.meds;
+    final label = [
+      m.adherence,
+      if (total > 0) m.adherence_a11y(taken, m.dose_count(total)) else m.adherence_none,
+      if (onTrack) s.strings.home.on_track,
+    ].join('. ');
+    return Semantics(container: true, label: label, excludeSemantics: true, child: child);
   }
 }
 
@@ -631,7 +726,10 @@ class _SheetChrome extends StatelessWidget {
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsetsDirectional.only(start: 4),
-                          child: Text(title, style: Typo.subhead(ar: st.rtl).copyWith(fontWeight: FontWeight.w700)),
+                          child: Semantics(
+                            header: true,
+                            child: Text(title, style: Typo.subhead(ar: st.rtl).copyWith(fontWeight: FontWeight.w700)),
+                          ),
                         ),
                       ),
                       RoundBtn(
@@ -803,6 +901,14 @@ class _AddMedSheetState extends ConsumerState<_AddMedSheet> {
     await widget.onSave(draft.toMedication(widget.userId));
     if (!mounted) return;
     setState(() => _done = true);
+    // The sheet shows a tick and closes on its own; say it was saved.
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        _editing ? s.strings.meds.med_changes_saved : s.strings.meds.med_added,
+        s.dir,
+      ),
+    );
     await Future<void>.delayed(const Duration(milliseconds: 1200));
     if (mounted) Navigator.pop(context);
   }
@@ -853,6 +959,8 @@ class _AddMedSheetState extends ConsumerState<_AddMedSheet> {
               accent: s.accent,
               ar: s.rtl,
               onTap: ready ? _submit : null,
+              // A screen reader hears what Add waits for.
+              blockedReason: draft.isNamed ? null : m.med_a11y_need_name,
             ),
           ),
         ],

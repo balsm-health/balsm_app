@@ -18,6 +18,7 @@
   "noAllergies": "لم تُضف أي حساسية",
   "controlled": "خاضع للرقابة",
   "remove": "إزالة",
+  "removeNamed(String name)": "إزالة $name",
   "chronicConditions": "الأمراض المزمنة",
   "noConditions": "لم تُضف أي حالات",
   "noContacts": "لم تُضف جهات اتصال للطوارئ",

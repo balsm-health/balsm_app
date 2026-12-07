@@ -54,26 +54,33 @@ class _AccountSheet extends ConsumerWidget {
                     ),
                   ],
                 )
-              : Row(
-                  children: [
-                    const SelfAvatar(size: 40),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (name.isNotEmpty)
-                            Text(
-                              name,
-                              style: Typo.body(ar: s.rtl)
-                                  .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                            ),
-                          Text(f.acc_signed_in, style: Typo.meta(ar: s.rtl)),
-                        ],
-                      ),
+              // One node that says it is the current account; the avatar
+              // ("Your account", an image) and the check mark said it apart.
+              : MergeSemantics(
+                  child: Semantics(
+                    selected: true,
+                    child: Row(
+                      children: [
+                        const ExcludeSemantics(child: SelfAvatar(size: 40)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (name.isNotEmpty)
+                                Text(
+                                  name,
+                                  style: Typo.body(ar: s.rtl)
+                                      .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                                ),
+                              Text(f.acc_signed_in, style: Typo.meta(ar: s.rtl)),
+                            ],
+                          ),
+                        ),
+                        Icon(LucideIcons.checkCircle2, size: 22, color: s.accent.main),
+                      ],
                     ),
-                    Icon(LucideIcons.checkCircle2, size: 22, color: s.accent.main),
-                  ],
+                  ),
                 ),
         ),
         const SizedBox(height: 14),

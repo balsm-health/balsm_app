@@ -514,6 +514,9 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                 children: [
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
+                    // Dragging the sheet down is a touch gesture only; a screen
+                    // reader closes it with the Close button or Back.
+                    excludeFromSemantics: true,
                     onVerticalDragStart: (_) => setState(() => _dragging = true),
                     onVerticalDragUpdate: (d) => setState(() => _dragDy = math.max(0, _dragDy + d.delta.dy)),
                     onVerticalDragEnd: _dragEnd,
@@ -543,9 +546,13 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
                                   const SizedBox(width: 8),
                                 ],
                                 Expanded(
-                                  child: Text(
-                                    _headerTitle(),
-                                    style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700),
+                                  child: Semantics(
+                                    container: true,
+                                    header: true,
+                                    child: Text(
+                                      _headerTitle(),
+                                      style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700),
+                                    ),
                                   ),
                                 ),
                                 if (inFlow)
@@ -765,27 +772,30 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
   Widget _searchField() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: TextField(
-        controller: searchCtrl,
-        style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-        decoration: InputDecoration(
-          hintText: s.strings.checkin.ql_search,
-          hintStyle: Typo.body(ar: ar).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
-          filled: true,
-          fillColor: AppColors.white,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          prefixIcon: const Icon(LucideIcons.search, size: 16, color: AppColors.textHint),
-          prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
-          suffixIcon: searchCtrl.text.isEmpty
-              ? null
-              : IconButton(
-                  icon: const Icon(LucideIcons.x, size: 15, color: AppColors.textHint),
-                  onPressed: searchCtrl.clear,
-                ),
-          border: _searchBorder(AppColors.border),
-          enabledBorder: _searchBorder(AppColors.border),
-          focusedBorder: _searchBorder(s.accent.main),
+      child: Semantics(
+        label: s.strings.checkin.ql_search,
+        child: TextField(
+          controller: searchCtrl,
+          style: Typo.body(ar: ar).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+          decoration: InputDecoration(
+            hintStyle: Typo.body(ar: ar).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+            filled: true,
+            fillColor: AppColors.white,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            prefixIcon: const Icon(LucideIcons.search, size: 16, color: AppColors.textHint),
+            prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+            suffixIcon: searchCtrl.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(LucideIcons.x, size: 15, color: AppColors.textHint),
+                    tooltip: s.strings.care.map_clear,
+                    onPressed: searchCtrl.clear,
+                  ),
+            border: _searchBorder(AppColors.border),
+            enabledBorder: _searchBorder(AppColors.border),
+            focusedBorder: _searchBorder(s.accent.main),
+          ).withUnspokenHint(s.strings.checkin.ql_search),
         ),
       ),
     );
@@ -799,75 +809,80 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
   Widget _fullCheckinCta() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Pressable(
-        onTap: () {
-          _track(ProductEvent.quickLogFullCheckInTapped);
-          widget.onFullCheckin?.call();
-        },
-        scale: 0.985,
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-              colors: [s.accent.main, s.accent.d],
+      child: Semantics(
+        button: true,
+        child: Pressable(
+          onTap: () {
+            _track(ProductEvent.quickLogFullCheckInTapped);
+            widget.onFullCheckin?.call();
+          },
+          scale: 0.985,
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: [s.accent.main, s.accent.d],
+              ),
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              boxShadow: s.accent.boxShadow,
             ),
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            boxShadow: s.accent.boxShadow,
-          ),
-          child: Stack(
-            children: [
-              PositionedDirectional(
-                top: -14,
-                end: ar ? null : -12,
-                start: ar ? -12 : null,
-                child: Transform.rotate(
-                  angle: 12 * math.pi / 180,
-                  child: Icon(LucideIcons.sparkle, size: 64, color: AppColors.white.withValues(alpha: 0.14)),
+            child: Stack(
+              children: [
+                PositionedDirectional(
+                  top: -14,
+                  end: ar ? null : -12,
+                  start: ar ? -12 : null,
+                  child: Transform.rotate(
+                    angle: 12 * math.pi / 180,
+                    child: Icon(LucideIcons.sparkle, size: 64, color: AppColors.white.withValues(alpha: 0.14)),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                child: Row(
-                  children: [
-                    const IconSquare(
-                      LucideIcons.clipboardList,
-                      bg: AppColors.white20,
-                      fg: AppColors.white,
-                      size: 46,
-                      iconSize: 23,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.strings.checkin.full_checkin,
-                            style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.white),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            s.strings.checkin.ql_full_sub,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Typo.bodySm(ar: ar).copyWith(color: AppColors.white85),
-                          ),
-                        ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                  child: Row(
+                    children: [
+                      const IconSquare(
+                        LucideIcons.clipboardList,
+                        bg: AppColors.white20,
+                        fg: AppColors.white,
+                        size: 46,
+                        iconSize: 23,
                       ),
-                    ),
-                    Container(
-                      width: 30,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(color: AppColors.white20, shape: BoxShape.circle),
-                      child: Chevron(rtl: ar, size: 16, color: AppColors.white),
-                    ),
-                  ],
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.strings.checkin.full_checkin,
+                              style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.white),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              s.strings.checkin.ql_full_sub,
+                              // The "·" separators are read aloud as "dot".
+                              semanticsLabel: s.strings.checkin.a11y_ql_full_sub,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Typo.bodySm(ar: ar).copyWith(color: AppColors.white85),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(color: AppColors.white20, shape: BoxShape.circle),
+                        child: Chevron(rtl: ar, size: 16, color: AppColors.white),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -927,27 +942,30 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
   /// Straight into the add-record sheet with the type already chosen.
   Widget _recordShortcut(RecordType type) {
     final style = recordTypeStyle(type);
-    return PressHighlight(
-      onTap: () {
-        _track(ProductEvent.quickLogDocumentTapped, {'type': type.name});
-        widget.onAddRecord?.call(type);
-      },
-      radius: AppRadii.lg,
-      color: AppColors.white,
-      border: Border.all(color: AppColors.border, width: 1.5),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 6, vertical: 12),
-        child: Column(
-          children: [
-            IconSquare(style.icon, bg: style.bg, fg: style.fg, size: 36, iconSize: 18),
-            const SizedBox(height: 6),
-            Text(
-              recordTypeLabelOne(s, type),
-              textAlign: TextAlign.center,
-              style: Typo.bodySm(ar: ar)
-                  .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary, height: 1.25),
-            ),
-          ],
+    return Semantics(
+      button: true,
+      child: PressHighlight(
+        onTap: () {
+          _track(ProductEvent.quickLogDocumentTapped, {'type': type.name});
+          widget.onAddRecord?.call(type);
+        },
+        radius: AppRadii.lg,
+        color: AppColors.white,
+        border: Border.all(color: AppColors.border, width: 1.5),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 6, vertical: 12),
+          child: Column(
+            children: [
+              IconSquare(style.icon, bg: style.bg, fg: style.fg, size: 36, iconSize: 18),
+              const SizedBox(height: 6),
+              Text(
+                recordTypeLabelOne(s, type),
+                textAlign: TextAlign.center,
+                style: Typo.bodySm(ar: ar)
+                    .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary, height: 1.25),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1141,9 +1159,15 @@ class _GroupLabel extends StatelessWidget {
     final ar = Directionality.of(context) == TextDirection.rtl;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 12, 8),
-      child: Text(
-        label.toUpperCase(),
-        style: Typo.eyebrow(AppColors.textHint, ar: ar).copyWith(letterSpacing: ar ? 0 : 0.88),
+      child: Semantics(
+        header: true,
+        // Read in sentence case: an all-caps word can be spelt out letter by letter.
+        label: label,
+        excludeSemantics: true,
+        child: Text(
+          label.toUpperCase(),
+          style: Typo.eyebrow(AppColors.textHint, ar: ar).copyWith(letterSpacing: ar ? 0 : 0.88),
+        ),
       ),
     );
   }
@@ -1232,26 +1256,29 @@ class _QlItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ar = s.rtl;
-    return PressHighlight(
-      onTap: onTap,
-      radius: last ? AppRadii.lg : 0,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: BoxDecoration(
-          border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink50)),
-        ),
-        child: Row(
-          children: [
-            IconSquare(item.icon, bg: item.bg, fg: item.color, size: 40),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                item.label,
-                style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+    return Semantics(
+      button: true,
+      child: PressHighlight(
+        onTap: onTap,
+        radius: last ? AppRadii.lg : 0,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink50)),
+          ),
+          child: Row(
+            children: [
+              IconSquare(item.icon, bg: item.bg, fg: item.color, size: 40),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  item.label,
+                  style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                ),
               ),
-            ),
-            Chevron(rtl: ar),
-          ],
+              Chevron(rtl: ar),
+            ],
+          ),
         ),
       ),
     );

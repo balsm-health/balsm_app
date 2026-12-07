@@ -73,7 +73,7 @@ class BalsmBottomNav extends StatelessWidget {
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Padding(
-        padding: EdgeInsets.only(bottom: bottomPadding > 0 ? bottomPadding : 10),
+        padding: EdgeInsetsDirectional.only(bottom: bottomPadding > 0 ? bottomPadding : 10),
         child: Row(
           children: tabs.asMap().entries.map((e) {
             final i = e.key;
@@ -106,40 +106,53 @@ class _NavTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: SizedBox(
-        height: 60,
-        child: Column(
-          children: [
-            // 3pt top indicator pill
-            AnimatedContainer(
-              duration: Motion.base,
-              curve: Motion.easeOut,
-              height: 3,
-              width: isActive ? 20 : 0,
-              decoration: BoxDecoration(
-                color: AppColors.hueBlue,
-                borderRadius: BorderRadius.circular(AppRadii.pill),
+    // One node per tab: its name, the button role, and whether it is the
+    // current one — the colour and indicator pill alone say nothing to a
+    // screen reader.
+    return Semantics(
+      container: true,
+      button: true,
+      selected: isActive,
+      inMutuallyExclusiveGroup: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        // 60 is a floor, not a fixed height: Arabic glyphs and large system
+        // text run taller, and a fixed box overflowed by 8px in Arabic.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 3pt top indicator pill
+              AnimatedContainer(
+                duration: Motion.base,
+                curve: Motion.easeOut,
+                height: 3,
+                width: isActive ? 20 : 0,
+                decoration: BoxDecoration(
+                  color: AppColors.hueBlue,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Icon(
-              isActive ? tab.activeIcon : tab.icon,
-              size: 22,
-              color: isActive ? AppColors.hueBlue : AppColors.textHint,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              tab.label,
-              style: TextStyle(
-                fontSize: FontSizes.eyebrow,
-                fontWeight: FontWeight.w600,
+              const SizedBox(height: 8),
+              Icon(
+                isActive ? tab.activeIcon : tab.icon,
+                size: 22,
                 color: isActive ? AppColors.hueBlue : AppColors.textHint,
               ),
-            ),
-          ],
+              const SizedBox(height: 3),
+              Text(
+                tab.label,
+                style: TextStyle(
+                  fontSize: FontSizes.eyebrow,
+                  fontWeight: FontWeight.w600,
+                  // hueBlue600: 11px hueBlue on the bar is 3.7:1, under 4.5.
+                  color: isActive ? AppColors.hueBlue600 : AppColors.textHint,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

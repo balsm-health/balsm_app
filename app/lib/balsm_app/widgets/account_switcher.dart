@@ -95,9 +95,12 @@ class _AccountSwitcherSheetState extends ConsumerState<_AccountSwitcherSheet> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    s.strings.common.your_accounts,
-                    style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      s.strings.common.your_accounts,
+                      style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
                 RoundBtn(
@@ -188,8 +191,14 @@ class _AccountRow extends StatelessWidget {
     final sub = (handle != null && handle!.isNotEmpty)
         ? (handle!.startsWith('@') || active ? (handle!.startsWith('@') ? handle! : '@$handle') : handle!)
         : s.strings.common.acc_active;
+    // One node: who, their handle or relation, and whether this is the
+    // account being shown — the ring and tick alone are only drawn.
     return PressHighlight(
       onTap: onTap,
+      button: true,
+      selected: active,
+      semanticLabel: [if (name.isNotEmpty) name, sub].join(', '),
+      excludeSemantics: true,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 20),
         padding: const EdgeInsets.symmetric(vertical: 13),
@@ -269,9 +278,12 @@ class _PendingRow extends StatelessWidget {
       decoration: showDivider ? const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink50))) : null,
       child: Row(
         children: [
-          Opacity(
-            opacity: 0.72,
-            child: Avatar(initials: accountInitials(member.name), color: member.color, size: 48, ar: s.rtl),
+          // The initials repeat the name beside them.
+          ExcludeSemantics(
+            child: Opacity(
+              opacity: 0.72,
+              child: Avatar(initials: accountInitials(member.name), color: member.color, size: 48, ar: s.rtl),
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -338,14 +350,17 @@ class _LinkRequests extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            s.strings.common.fam_link_requests.toUpperCase(),
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, letterSpacing: s.rtl ? 0 : 1.6),
+          Semantics(
+            header: true,
+            child: Text(
+              s.strings.common.fam_link_requests.toUpperCase(),
+              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, letterSpacing: s.rtl ? 0 : 1.6),
+            ),
           ),
           const SizedBox(height: 10),
           ...List.of(s.linkRequests).map(
             (r) => Container(
-              margin: const EdgeInsets.only(bottom: 8),
+              margin: const EdgeInsetsDirectional.only(bottom: 8),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: s.accent.bg,
@@ -357,7 +372,9 @@ class _LinkRequests extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Avatar(initials: accountInitials(r.name), color: AppColors.hueAqua, size: 42, ar: s.rtl),
+                      ExcludeSemantics(
+                        child: Avatar(initials: accountInitials(r.name), color: AppColors.hueAqua, size: 42, ar: s.rtl),
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -497,7 +514,15 @@ class _AddFamilyMemberSheetState extends ConsumerState<AddFamilyMemberSheet> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700))),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
                     RoundBtn(
                       icon: LucideIcons.x,
                       semanticLabel: s.strings.common.a11y_close,
@@ -582,6 +607,7 @@ class _ChooseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PressHighlight(
         onTap: onTap,
+        button: true,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -697,12 +723,16 @@ class _ManualBody extends ConsumerWidget {
         _Labeled(
           s: s,
           label: c.member_name,
-          child: TextField(
-            controller: name,
-            autofocus: true,
-            onChanged: (v) => ref.read(addFamilyMemberDraftProvider(sheet).notifier).setName(v),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-            decoration: _sheetInputDecoration(s, c.member_name_ph),
+          labelsChild: true,
+          child: Semantics(
+            label: c.member_name,
+            child: TextField(
+              controller: name,
+              autofocus: true,
+              onChanged: (v) => ref.read(addFamilyMemberDraftProvider(sheet).notifier).setName(v),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+              decoration: _sheetInputDecoration(s, c.member_name_ph),
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -783,13 +813,23 @@ class _RelationField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = s.strings.common;
     final relation = ref.watch(addFamilyMemberDraftProvider(sheet).select((d) => d.relation));
-    return GestureDetector(
+    // Read as a button named for the field, then the choice (or the prompt),
+    // in one label: Android reads a `value:` before the label. The label
+    // above it is a separate text node.
+    return Semantics(
+      button: true,
+      label: c.a11y_named(c.relation, relation.isEmpty ? c.select_relation(s.gender) : relation),
       onTap: () => _pick(context, ref),
-      child: InputDecorator(
-        decoration: _sheetInputDecoration(s, null),
-        child: Text(
-          relation.isEmpty ? c.select_relation(s.gender) : relation,
-          style: Typo.body(ar: s.rtl).copyWith(color: relation.isEmpty ? AppColors.textHint : AppColors.textPrimary),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _pick(context, ref),
+        child: InputDecorator(
+          decoration: _sheetInputDecoration(s, null),
+          child: Text(
+            relation.isEmpty ? c.select_relation(s.gender) : relation,
+            style: Typo.body(ar: s.rtl).copyWith(color: relation.isEmpty ? AppColors.textHint : AppColors.textPrimary),
+          ),
         ),
       ),
     );
@@ -830,28 +870,39 @@ class _DobField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dob = ref.watch(addFamilyMemberDraftProvider(sheet).select((d) => d.dob));
-    return GestureDetector(
+    // See _RelationField: one button, the field's name, then the date.
+    return Semantics(
+      button: true,
+      label: s.strings.common.a11y_named(
+        s.strings.common.member_dob,
+        switch (dob) { final dob? => _format(dob), _ => s.strings.common.member_dob_ph },
+      ),
       onTap: () => _pick(context, ref, dob),
-      child: InputDecorator(
-        decoration: _sheetInputDecoration(s, null),
-        child: Row(
-          children: [
-            const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                switch (dob) {
-                  final dob? => _format(dob),
-                  _ => s.strings.common.member_dob_ph,
-                },
-                // Dates read left-to-right even in Arabic.
-                textDirection: TextDirection.ltr,
-                textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                style: Typo.body(ar: s.rtl).copyWith(color: dob == null ? AppColors.textHint : AppColors.textPrimary),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _pick(context, ref, dob),
+        child: InputDecorator(
+          decoration: _sheetInputDecoration(s, null),
+          child: Row(
+            children: [
+              const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  switch (dob) {
+                    final dob? => _format(dob),
+                    _ => s.strings.common.member_dob_ph,
+                  },
+                  // Dates read left-to-right even in Arabic.
+                  textDirection: TextDirection.ltr,
+                  textAlign: s.rtl ? TextAlign.right : TextAlign.left,
+                  style: Typo.body(ar: s.rtl).copyWith(color: dob == null ? AppColors.textHint : AppColors.textPrimary),
+                ),
               ),
-            ),
-            const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
-          ],
+              const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+            ],
+          ),
         ),
       ),
     );
@@ -860,18 +911,25 @@ class _DobField extends ConsumerWidget {
 
 /// A form field with its label above.
 class _Labeled extends StatelessWidget {
-  const _Labeled({required this.s, required this.label, required this.child});
+  const _Labeled({required this.s, required this.label, required this.child, this.labelsChild = false});
   final PatientAppState s;
   final String label;
   final Widget child;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
 
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          ExcludeSemantics(
+            excluding: labelsChild,
+            child: Text(
+              label,
+              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            ),
           ),
           const SizedBox(height: 6),
           child,

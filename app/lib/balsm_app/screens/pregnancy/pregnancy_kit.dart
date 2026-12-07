@@ -163,10 +163,15 @@ InputDecoration fieldDecoration(PatientAppState s, String? hint) => InputDecorat
 
 /// A labelled form field.
 class LabelledField extends StatelessWidget {
-  const LabelledField({required this.label, required this.child, super.key, this.help});
+  const LabelledField({required this.label, required this.child, super.key, this.help, this.labelsChild = false});
   final String label;
   final Widget child;
   final String? help;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -175,9 +180,12 @@ class LabelledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          ExcludeSemantics(
+            excluding: labelsChild,
+            child: Text(
+              label,
+              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            ),
           ),
           const SizedBox(height: 8),
           child,
@@ -282,7 +290,12 @@ class PregnancyItemRow extends StatelessWidget {
                             icon: LucideIcons.paperclip,
                             label: p.file_attached,
                             outlined: true,
-                            onTap: () => VaultFileViewer.open(context, path: ref, title: it.title),
+                            onTap: () => VaultFileViewer.open(
+                              context,
+                              path: ref,
+                              title: it.title ?? itemKindLabel(s, it.kind),
+                              date: it.recordedOn,
+                            ),
                           ),
                       ],
                     ),

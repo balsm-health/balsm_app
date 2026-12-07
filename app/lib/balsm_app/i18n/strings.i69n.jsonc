@@ -31,6 +31,9 @@
     "otp_verifying": "Verifying…",
     "pw_invalid_creds": "Invalid email or password.",
     "pw_min_hint": "At least 8 characters",
+    // Screen reader: why the disabled Continue button is waiting.
+    "a11y_need_email": "Enter a valid email address to continue.",
+    "a11y_need_password(String n)": "The password needs at least $n characters.",
     "mode_online": "Online",
     "mode_device": "Device only",
     "device_title": "Account on this device",
@@ -106,7 +109,14 @@
     "map_nearby": "Nearby care",
     "map_search_ph": "Search clinics, pharmacies…",
     "map_all": "All",
+    // Screen reader: the map's type filter, offline-map button and credits.
+    "map_type_a11y": "Place type",
+    "map_download_a11y": "Download offline map",
+    "map_credits_a11y": "Map credits",
     "map_distance": "away",
+    // Screen reader: what is said when a map pin opens its place card.
+    "map_a11y_place(String name, String type)": "$name, $type",
+    "map_a11y_place_far(String name, String type, String distance)": "$name, $type, $distance away",
     "map_call": "Call",
     "map_directions": "Directions",
     "map_list": "List",
@@ -215,7 +225,13 @@
     "type_pharmacy": "Pharmacies",
     "type_lab": "Labs",
     "type_scan": "Scan centers",
-    "type_store": "Med. stores"
+    "type_store": "Med. stores",
+    // type_store as spoken: no abbreviation.
+    "type_store_a11y": "Medical supply stores",
+    "map_a11y_cluster(int n)": "${_plural(n, one:'1 place here', other:'$n places here')}",
+    "map_a11y_zoom": "zoom in",
+    "map_a11y_pin(String type)": "Map pin: $type",
+    "map_a11y_canvas": "Map of nearby care. The list shows the same places by name."
   },
   "checkin": {
     "latest": "Latest readings",
@@ -274,6 +290,8 @@
     "ql_add_document(Gender gender)": "Add a document",
     "full_checkin": "Full check-in",
     "ql_full_sub": "Mood · BP · glucose · meds",
+    // ql_full_sub as spoken: no "·" separators.
+    "a11y_ql_full_sub": "Mood, blood pressure, glucose and medicines",
     "quick_log_or(Gender gender)": "or log just one",
     "ql_save": "Save",
     "ql_saved": "Saved",
@@ -295,6 +313,7 @@
     "body_layer_locked(Gender gender)": "Clear selection to change body type",
     "body_remove(String label)": "Remove $label",
     "body_clear_all": "Clear all",
+    "body_map_a11y": "Body diagram. Choose areas from the list below it.",
     "body_marked": "Marked areas",
     "rec_delete": "Delete record",
     "rec_del_body_one(String day, String time)": "This record from $day, $time will be removed. This can’t be undone.",
@@ -372,7 +391,28 @@
     "st_spo2": "Oxygen",
     "st_pain": "Pain",
     "st_symptoms": "Symptoms",
-    "st_meds": "Meds"
+    "st_meds": "Meds",
+    // Screen-reader only (TalkBack / VoiceOver): never painted. The check-in
+    // step row reads as one line, e.g. "Step 2 of 4: BP".
+    "a11y_step(String n, String total, String name)": "Step $n of $total: $name",
+    // A number box with nothing typed in it yet.
+    "a11y_empty_field": "Empty",
+    // A Home reading the patient has not logged.
+    "a11y_no_reading": "No reading yet",
+    "a11y_pain_level": "Pain level",
+    "a11y_pain_value(String n, String band)": "$n out of 10, $band",
+    // "120/80" is read as a date or "slash" by screen readers.
+    "a11y_bp_value(String sys, String dia)": "$sys over $dia",
+    // The chart's range, as it continues "Weight, …: from 71.2 to 70.4 kg".
+    "a11y_range_w": "last 7 days",
+    "a11y_range_m": "last 30 days",
+    "a11y_range_3m": "last 3 months",
+    // A trend chart read aloud instead of drawn: from and to carry their unit.
+    "a11y_trend(String metric, String range, String from, String to)": "$metric, $range: from $from to $to",
+    "a11y_trend_one(String metric, String range, String value)": "$metric, $range: one reading, $value",
+    "a11y_metrics_shown(String which)": "Metrics shown: $which",
+    "a11y_qty_less": "Decrease quantity",
+    "a11y_qty_more": "Increase quantity"
   },
   "common": {
     "continue_": "Continue",
@@ -418,11 +458,18 @@
     "del_title(String what)": "Delete $what?",
     "del_done(String what)": "$what deleted",
     "a11y_add": "Add",
+    // Screen reader: a control named first, then its value ("Date of birth, Not set").
+    // Android reads a node's value before its label, so the two are joined in the label.
+    "a11y_named(String name, String value)": "$name, $value",
+    // Screen reader: a field or setting with no value yet.
+    "a11y_not_set": "Not set",
     "a11y_locate": "Find my location",
     "a11y_download": "Download",
     "a11y_qr": "QR code",
     "a11y_edit": "Edit",
     "a11y_notifications": "Notifications",
+    "a11y_decimal": "Decimal point",
+    "a11y_delete_digit": "Delete digit",
     "cancel": "Cancel",
     "acc_active": "Active account",
     "acc_not_signed_in": "Not signed in",
@@ -459,6 +506,9 @@
     "fam_self_add": "You can't add yourself \u2014 this is your own code",
     "fam_self_add_manual": "That's your own name \u2014 family members are other people",
     "fam_scan_invalid": "That isn't a Balsm profile code",
+    // Screen reader: spoken guidance while scanning a family QR code.
+    "fam_scan_a11y_start(Gender gender)": "Point the camera at the QR code. The phone vibrates when the code is read.",
+    "fam_scan_a11y_hint(Gender gender)": "No code read yet. Move the phone slowly away from the code and hold it steady.",
     "fam_scan_failed(Gender gender)": "Couldn't read this code \u2014 try again",
     // The OS refused camera or photo access: say so, and offer the setting that fixes it.
     "perm_camera_denied": "Balsm doesn\u2019t have permission to use the camera.",
@@ -484,7 +534,8 @@
     "offline_sessions": "Sign-in activity needs a connection",
     "offline_write": "You're offline. This needs a connection.",
     "undo": "Undo",
-    "offline_badge": "Offline"
+    "offline_badge": "Offline",
+    "a11y_remove(String what)": "Remove $what"
   },
   "emergency": {
     "em_label": "Email address",
@@ -550,7 +601,26 @@
     "eqr_generate_new": "Generate new code",
     "eqr_valid_for": "Valid for",
     "eqr_signin_required": "Sign in required",
-    "eqr_no_data": "No health data yet"
+    "eqr_no_data": "No health data yet",
+    "a11y_qr": "Emergency QR code.",
+    "a11y_qr_expires(String t)": "Emergency QR code. Token expires in $t.",
+    "a11y_qr_expired": "Emergency QR code. Token expired.",
+    "a11y_qr_hint": "Double tap to read details aloud.",
+    "a11y_days(int n)": "${_plural(n, one:'1 day', other:'$n days')}",
+    "a11y_hours(int n)": "${_plural(n, one:'1 hour', other:'$n hours')}",
+    "a11y_minutes(int n)": "${_plural(n, one:'1 minute', other:'$n minutes')}",
+    "a11y_seconds(int n)": "${_plural(n, one:'1 second', other:'$n seconds')}",
+    "a11y_blood(String type)": "Blood type $type.",
+    "a11y_blood_unknown": "Blood type not recorded.",
+    "a11y_blood_pos(String group)": "$group positive",
+    "a11y_blood_neg(String group)": "$group negative",
+    "a11y_allergies(String list)": "Allergies: $list.",
+    "a11y_no_allergies": "No known allergies.",
+    "a11y_conditions(String list)": "Chronic conditions: $list.",
+    "a11y_no_conditions": "No chronic conditions.",
+    "a11y_contact(String name, String phone)": "Emergency contact: $name, $phone.",
+    "a11y_no_contact": "No emergency contact.",
+    "a11y_number(String service, String number)": "$service, $number"
   },
   "home": {
     "nudge_handle": "Claim your handle",
@@ -577,6 +647,11 @@
     "sc_providers": "providers",
     "sc_places": "places nearby",
     "sc_records": "Records",
+    // The unit after a shortcut tile's count, agreeing with it (Arabic
+    // "0 مكان" read wrong).
+    "sc_providers_n(int n)": "${_plural(n, one:'provider', other:'providers')}",
+    "sc_places_n(int n)": "${_plural(n, one:'place nearby', other:'places nearby')}",
+    "sc_documents_n(int n)": "${_plural(n, one:'document', other:'documents')}",
     "viewing_member(String name)": "$name is selected",
     // Member Home (Mother & Child, home-mc.jsx HomeMemberV2): Home while a family
     // member is the active profile. $name is the member's short name. Copy about
@@ -641,6 +716,8 @@
     "rx_manual": "Type it in",
     "rx_or_paste_url(Gender gender)": "or paste a link",
     "rx_url_ph": "https://…",
+    // Screen reader: why the disabled Add prescription button is waiting.
+    "rx_a11y_need_content": "Add a photo, a link or a medication name to save.",
     "rx_med_name_ph": "Medication name",
     "rx_med_dose_ph": "Dose (e.g. 500 mg)",
     "rx_med_desc_ph": "Notes (optional)",
@@ -694,6 +771,8 @@
     "med_ph_dose": "e.g. 500 mg",
     "med_reminder_time": "Daily reminder time",
     "med_add_btn": "Add medication",
+    // Screen reader: why the disabled Add button is waiting.
+    "med_a11y_need_name": "Enter the medication name to save.",
     "med_time_morning": "Morning",
     "med_time_midday": "Midday",
     "med_time_evening": "Evening",
@@ -719,6 +798,11 @@
     "med_save_changes": "Save changes",
     "med_changes_saved": "Changes saved",
     "med_edit_hint(Gender gender)": "Tap a medicine to edit it.",
+    // Screen reader only: what the colours and the ring show, in words.
+    "controlled": "Controlled",
+    "dose_count(int n)": "${_plural(n, one:'1 dose', other:'$n doses')}",
+    "adherence_a11y(int taken, String doses)": "Taken $taken of $doses in the last 7 days",
+    "adherence_none": "No doses were scheduled in the last 7 days",
   },
   "nav": {
     "tab_home": "Home",
@@ -799,7 +883,8 @@
     "wt_demo_pin3": "City Lab",
     // Analytics is opt-OUT, so the first run is the only honest place to say
     // it is already on. Points at the switch rather than just mentioning it.
-    "wt_analytics_note": "We also collect anonymous usage data to improve Balsm — never your health records. You can turn it off any time in Profile → Privacy & data."
+    "wt_analytics_note": "We also collect anonymous usage data to improve Balsm — never your health records. You can turn it off any time in Profile → Privacy & data.",
+    "a11y_step(int n, int total)": "Step $n of $total"
   },
   "privacy": {
     "pv_sharing": "Data sharing",
@@ -856,7 +941,7 @@
     "pv_set_pw_signed_out": "Your session has ended. Sign in again, then set your password.",
     "pv_security": "Security",
     "pv_bio": "Biometric app lock",
-    "pv_bio_h(Gender gender)": "Unlock with Face ID / fingerprint",
+    "pv_bio_h(Gender gender)": "Unlock with your face or fingerprint",
     "pv_pin": "Require PIN on open",
     "pv_pin_h": "An extra layer of protection",
     "pv_yourdata": "Your data",
@@ -1079,6 +1164,17 @@
     "att_paste_empty": "Nothing to paste.",
     "att_one_file": "1 file",
     "att_n_files(String n)": "$n files",
+    // Screen-reader labels for attachment tiles and the file viewer.
+    "att_a11y_photo": "Photo attachment",
+    "att_a11y_pdf": "PDF attachment",
+    "att_a11y_of(String n, String total)": "$n of $total",
+    "att_a11y_remove": "Remove attachment",
+    "att_a11y_prev": "Previous file",
+    "att_a11y_next": "Next file",
+    // Screen reader: the record an attachment belongs to ("Photo attachment, 2 of 5, from Blood test, 3 December 2026").
+    "att_a11y_from(String title)": "from $title",
+    "att_a11y_from_on(String title, String date)": "from $title, $date",
+    "att_a11y_on(String date)": "dated $date",
     "rec_n_selected(String n)": "$n selected",
     "rec_delete_n_title(String n)": "Delete $n records?",
     "rec_delete_n_body": "The records and their files are removed from this device. This cannot be undone.",
@@ -1452,6 +1548,8 @@
     "picker_title(Gender gender)": "Whose profile?",
     "picker_sub(Gender gender)": "Choose whose health information the app shows.",
     "picker_you(Gender gender)": "You · account holder",
+    // picker_you as spoken: no "·" read as "dot".
+    "picker_you_a11y(Gender gender)": "You, the account holder",
     "manage_family": "Manage family",
     "picker_note(Gender gender)": "These are your family's profiles on this phone. To switch Balsm accounts, tap your photo at the top of Home.",
     "acc_sub": "Balsm accounts signed in on this phone. Each one has its own sign-in.",
@@ -1555,6 +1653,13 @@
     "f_relation": "Relation",
     "f_name": "Name",
     "f_name_ph(Gender gender)": "Name as you want it shown",
+    // Screen reader: why the disabled Save is waiting (first missing field).
+    "f_a11y_need_name": "Enter a name.",
+    "f_a11y_name_long": "The name is too long.",
+    "f_a11y_need_relation": "Choose how you are related.",
+    "f_a11y_need_dob": "Enter the date of birth.",
+    "f_a11y_dob_future": "The date of birth can't be in the future.",
+    "f_a11y_need_sex": "Choose the sex.",
     "f_group": "Group",
     "f_dob": "Date of birth",
     "f_dob_ph": "DD / MM / YYYY",

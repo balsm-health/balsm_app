@@ -282,12 +282,15 @@ class _ChipListCardState extends State<ChipListCard> {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: _input,
-                    maxLength: 100,
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => _add(),
-                    decoration: fieldDecoration(s, widget.addHint).copyWith(counterText: ''),
+                  child: Semantics(
+                    label: widget.addHint,
+                    child: TextField(
+                      controller: _input,
+                      maxLength: 100,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _add(),
+                      decoration: fieldDecoration(s, null).copyWith(counterText: '').withUnspokenHint(widget.addHint),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),

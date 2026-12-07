@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../a11y/screen_reader.dart';
 import '../tokens.dart';
 
 enum BalsmFieldVariant { text, email, numeric, date, dropdown }
@@ -101,12 +102,16 @@ class _BalsmFieldState extends State<BalsmField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          widget.label,
-          style: const TextStyle(
-            fontSize: FontSizes.bodySm,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+        // The label is spoken as the text field's own name (below), so the
+        // drawn line is not a second node read before it.
+        ExcludeSemantics(
+          child: Text(
+            widget.label,
+            style: const TextStyle(
+              fontSize: FontSizes.bodySm,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -129,34 +134,43 @@ class _BalsmFieldState extends State<BalsmField> {
                     ]
                   : null,
             ),
-            child: TextField(
-              controller: widget.controller,
-              keyboardType: _keyboardType,
-              inputFormatters: _formatters,
-              maxLines: widget.maxLines,
-              enabled: widget.enabled,
-              autofocus: widget.autofocus,
-              style: const TextStyle(
-                fontSize: FontSizes.subhead,
-                color: AppColors.textPrimary,
+            // Merges into the text field's node: "Name, edit box", kept after
+            // typing, where a hint alone would vanish.
+            child: Semantics(
+              label: widget.label,
+              child: TextField(
+                controller: widget.controller,
+                keyboardType: _keyboardType,
+                inputFormatters: _formatters,
+                maxLines: widget.maxLines,
+                enabled: widget.enabled,
+                autofocus: widget.autofocus,
+                style: const TextStyle(
+                  fontSize: FontSizes.subhead,
+                  color: AppColors.textPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: const TextStyle(color: AppColors.textHint),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  border: InputBorder.none,
+                  isDense: true,
+                ),
+                onChanged: widget.onChanged,
+                onSubmitted: widget.onSubmitted,
               ),
-              decoration: InputDecoration(
-                hintText: widget.hint,
-                hintStyle: const TextStyle(color: AppColors.textHint),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-              onChanged: widget.onChanged,
-              onSubmitted: widget.onSubmitted,
             ),
           ),
         ),
         if (hasError) ...[
           const SizedBox(height: 6),
-          Text(
-            widget.errorText!,
-            style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.danger),
+          // Spoken as it appears, once, not only drawn in red.
+          LiveMessage(
+            message: widget.errorText!,
+            child: Text(
+              widget.errorText!,
+              style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.danger),
+            ),
           ),
         ] else if (widget.helperText case final helperText?) ...[
           const SizedBox(height: 6),
@@ -168,4 +182,24 @@ class _BalsmFieldState extends State<BalsmField> {
       ],
     );
   }
+}
+
+/// For a text field whose name is its own hint (a search box, "Medication
+/// name" with no label above). The caller names the field with
+/// `Semantics(label: <the hint>)`, so the name survives typing, and draws the
+/// hint with this instead of `hintText`, or an empty field would read it twice.
+extension UnspokenHint on InputDecoration {
+  /// [text] drawn as the hint (in [hintStyle]), left out of the spoken name.
+  /// The decoration has no `hintText` of its own.
+  InputDecoration withUnspokenHint(String text) => copyWith(
+        hint: ExcludeSemantics(
+          child: Text(
+            text,
+            style: hintStyle ?? const TextStyle(color: AppColors.textHint),
+            textDirection: hintTextDirection,
+            maxLines: hintMaxLines,
+            overflow: hintMaxLines == null ? null : TextOverflow.ellipsis,
+          ),
+        ),
+      );
 }
