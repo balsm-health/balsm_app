@@ -60,7 +60,7 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `_unlock.yaml` | relaunch + app-lock password |
 | `_open_backup_settings.yaml` | Profile -> Storage & sync (the screen, flag on) |
 | `_unlock_backup.yaml` | backup password -> Unlock backup (when asked) |
-| `_restore_replace.yaml` | restore over this phone's data -> Replace -> Everything's back -> Continue; fails on "This isn't the account in your backup" |
+| `_restore_replace.yaml` | restore over this phone's data -> Replace -> Everything's back -> Continue; fails on "This backup belongs to someone else" |
 | `_restore_start.yaml` | Welcome -> Restore from backup -> account -> newest backup |
 | `_restore_finish.yaml` | lock password -> finish -> `TestMedAlpha` is back; no backup ask after a restore (backup turns itself on) |
 | `design-check-en.yaml`, `design-check-ar.yaml`, `_design_check.yaml` | fresh install (English / Arabic) -> a screenshot of every new backup screen: backup ask, Where, password sheet, Storage & sync, each cloud's screen, Disconnect sheet, restore list, password, Replace, Everything's back. Copy them to `docs/qa/evidence/cloud-backup/design-check/` |
@@ -69,6 +69,7 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `design-check-restore-password-{en,ar}.yaml` (`_design_check_restore_password.yaml`) | after `run.sh reinstall`: Welcome (Arabic for `-ar`) -> Restore from backup -> a screenshot of the password step; nothing restored |
 | `NN-*.yaml` | one per matrix row (`00` reproduces the Back up now finding) |
 | `18b-after-restore-check.yaml` | row 18's last steps alone (Meds shows the restored data with no relaunch), to re-check without another restore |
+| `24-someone-elses-backup.yaml` | a backup made by `qa.test.user`, restored from Storage & sync while `qa.other.user` is signed in: "This backup belongs to someone else" before anything is restored (no "Sign in as" for a device-only backup), Don't restore, then again as a family profile -> "... is now a family profile" |
 
 ## Selectors
 
@@ -98,6 +99,10 @@ exposes them to Maestro as `id:`), not by position:
 - Restore: `restore.candidate.<n>` (newest first, picked like a radio), `restore.restoreChosen`, `restore.password`,
   `restore.unlock`, `restore.keep`, `restore.lockPassword`,
   `restore.lockConfirm`, `restore.lock`, `restore.done`.
+- Someone else's backup: `restore.mismatch.<signIn|family|cancel>` (radio
+  cards), `restore.mismatchContinue`, then `restore.familyDone` on "... is now
+  a family profile". After signing in to another account the same page opens
+  as route `backup/restored_other_account` (Back stays on it).
 - Removal guard: `backup.guardBackUpFirst`, `backup.guardRemove` (Profile);
   `backup.guardRestore`, `backup.guardErase` (Unlock's Start over).
 

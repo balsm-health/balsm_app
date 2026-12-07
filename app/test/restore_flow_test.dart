@@ -12,6 +12,7 @@ import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
 import 'package:app/balsm_app/screens/remove_device_account.dart';
 import 'package:app/balsm_app/screens/restore_flow.dart';
+import 'package:app/balsm_app/screens/restore_mismatch.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:disclosure/disclosure.dart'
@@ -58,6 +59,8 @@ class _Files extends Mock implements UserFileStore {}
 
 class _Dao extends Mock implements DisclosureDao {}
 
+class _SignOut extends Mock implements SignOutUseCase {}
+
 /// Fast stand-in for Argon2id.
 class _PlainHasher implements OfflinePasswordHasher {
   @override
@@ -80,6 +83,12 @@ class _Data implements RestoredData {
   Future<void> keep({required String from, required String to, bool intoExisting = false}) async {
     _maybeFail();
     calls.add('keep $from->$to${intoExisting ? ' (existing)' : ''}');
+  }
+
+  @override
+  Future<void> adoptAsFamily({required String from, required String to, required String name}) async {
+    _maybeFail();
+    calls.add('family $from->$to ($name)');
   }
 
   @override
@@ -122,8 +131,9 @@ class _Engine implements RestoreEngine {
   }
 
   @override
-  Future<void> preflight(BackupCandidate c, BackupKeys keys) async {
+  Future<List<ManifestAccount>> preflight(BackupCandidate c, BackupKeys keys) async {
     if (preflightError != null) throw preflightError!;
+    return accounts;
   }
 
   @override
@@ -202,6 +212,7 @@ void main() {
   late List<BackupTarget> targets;
   late int dbBuilds;
   late _Service backupService;
+  late _SignOut signOut;
   RestoreExit? exit;
 
   setUpAll(() => registerFallbackValue(BackupTarget.drive));
@@ -216,6 +227,9 @@ void main() {
     dbBuilds = 0;
     backupService = _Service();
     when(() => backupService.onRestored(any(), any())).thenAnswer((_) async {});
+    signOut = _SignOut();
+    when(() => signOut.call(serverSignOut: any(named: 'serverSignOut')))
+        .thenAnswer((_) async => const AppSuccess<void>(null));
     exit = null;
     state = PatientAppState()..attachFlags(flagsWith({AppFlags.cloudBackup: true}));
   });
@@ -233,6 +247,7 @@ void main() {
         currentUserIdProvider.overrideWithValue(current),
         restoredDataProvider.overrideWithValue(data),
         offlineAccountServiceProvider.overrideWithValue(offlineService ?? offline),
+        signOutUseCaseProvider.overrideWithValue(signOut),
         appDatabaseProvider.overrideWith((ref) {
           dbBuilds++;
           return _NoDb();
@@ -1081,7 +1096,7 @@ void main() {
       await tester.tap(find.text(r().replace_confirm));
       await frames(tester);
 
-      expect(find.text(r().other_title), findsNothing);
+      expect(find.text(r().mm_title), findsNothing);
       expect(data.calls, isEmpty);
       await finishDone(tester);
       expect(exit, isA<RestoreExitDone>());
@@ -1098,29 +1113,152 @@ void main() {
       expect(engine.restored, isEmpty);
     });
 
-    testWidgets('a different account already on the phone: keep the data in it', (tester) async {
-      engine
-        ..candidates = [_candidate('b1')]
-        ..accounts = const [_server];
+    group("someone else's backup, another account signed in", () {
+      /// Opens the flow signed in to 'other' over a backup of [owner].
+      Future<void> openMismatch(WidgetTester tester, {ManifestAccount owner = _server}) async {
+        engine
+          ..candidates = [_candidate('b1')]
+          ..accounts = [owner];
+        await openFlow(tester, replaceExisting: true, current: const UserId.value('other'));
+      }
 
-      await openFlow(tester, replaceExisting: true, current: const UserId.value('other'));
-      await tester.tap(find.text(r().replace_confirm));
-      await frames(tester);
-      expect(find.text(r().other_title), findsOneWidget);
+      Future<void> pick(WidgetTester tester, MismatchChoice choice) async {
+        await tester.tap(find.bySemanticsIdentifier('restore.mismatch.${choice.name}'));
+        await frames(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.mismatchContinue'));
+        await frames(tester);
+      }
 
-      await tester.tap(find.text(r().other_keep));
-      await frames(tester);
+      testWidgets('asks before anything is restored, naming whose it is', (tester) async {
+        await openMismatch(tester);
 
-      expect(data.calls, ['keep srv-1->other (existing)']);
-      await finishDone(tester);
-      expect(exit, isA<RestoreExitDone>());
+        expect(find.text(r().mm_title), findsOneWidget);
+        expect(find.text(r().mm_body), findsOneWidget);
+        expect(find.text('Layla'), findsOneWidget);
+        expect(find.text('layla@example.test'), findsOneWidget);
+        expect(find.text(r().mm_owner), findsOneWidget);
+        expect(find.text(r().mm_me), findsOneWidget);
+        expect(find.text(r().replace_title), findsNothing, reason: 'whose it is comes before replacing');
+        expect(engine.restored, isEmpty);
+        // Continue waits for a choice.
+        await tester.tap(find.bySemanticsIdentifier('restore.mismatchContinue'));
+        await frames(tester);
+        expect(find.text(r().mm_title), findsOneWidget);
+        expect(engine.restored, isEmpty);
+      });
+
+      testWidgets("Don't restore: nothing restored, nothing recorded", (tester) async {
+        await openMismatch(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.mismatch.cancel'));
+        await frames(tester);
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('restore.mismatchContinue'),
+            matching: find.text(r().mm_cancel),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.bySemanticsIdentifier('restore.mismatchContinue'));
+        await frames(tester);
+
+        expect(exit, isA<RestoreExitFresh>());
+        expect(engine.restored, isEmpty);
+        expect(data.calls, isEmpty);
+        expect(state.backup.restoredAccountPending, isFalse);
+      });
+
+      testWidgets('as a family profile: restored, then kept apart, never merged', (tester) async {
+        await openMismatch(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.mismatch.family'));
+        await frames(tester);
+        expect(find.text(r().mm_family_warn('Layla')), findsOneWidget);
+        await tester.tap(find.bySemanticsIdentifier('restore.mismatchContinue'));
+        await frames(tester);
+        await tester.tap(find.text(r().replace_confirm));
+        await frames(tester);
+
+        expect(engine.restored, ['b1']);
+        expect(data.calls, ['family srv-1->other (Layla)']);
+        expect(find.text(r().family_done_title('Layla')), findsOneWidget);
+        expect(find.text(r().family_done_note), findsOneWidget);
+        expect(state.backup.restoredAccountPending, isFalse);
+        await tester.tap(find.bySemanticsIdentifier('restore.familyDone'));
+        await frames(tester);
+        expect(exit, isA<RestoreExitDone>());
+      });
+
+      testWidgets('a failed move says so; Try again keeps it apart and never restores twice', (tester) async {
+        await openMismatch(tester);
+        data.failNext = true;
+        await pick(tester, MismatchChoice.family);
+        await tester.tap(find.text(r().replace_confirm));
+        await frames(tester);
+        expect(find.text(r().failed), findsOneWidget);
+
+        await tester.tap(find.text(r().try_again));
+        await frames(tester);
+
+        expect(engine.restored, ['b1']);
+        expect(data.calls, ['family srv-1->other (Layla)']);
+        expect(find.text(r().family_done_title('Layla')), findsOneWidget);
+      });
+
+      testWidgets('sign in as the owner: restored, then signed out to sign in with their email', (tester) async {
+        await openMismatch(tester);
+        await pick(tester, MismatchChoice.signIn);
+        await tester.tap(find.text(r().replace_confirm));
+        await frames(tester);
+
+        expect(engine.restored, ['b1']);
+        expect(find.text(r().signin_body('layla@example.test')), findsOneWidget);
+        await tester.tap(find.text(r().signin));
+        await frames(tester);
+
+        verify(() => signOut.call(serverSignOut: any(named: 'serverSignOut'))).called(1);
+        expect(state.route, AppRoutes.phone);
+        expect(state.authEmail, 'layla@example.test');
+        // The owner's account waits: signing in to it settles it.
+        expect((await RestoredAccountRecord(keychain, state.backup).read())?.id, 'srv-1');
+        expect(data.calls, isEmpty);
+      });
+
+      testWidgets("after the restore, I can't sign in goes back to the choice, not a device-only account",
+          (tester) async {
+        await openMismatch(tester);
+        await pick(tester, MismatchChoice.signIn);
+        await tester.tap(find.text(r().replace_confirm));
+        await frames(tester);
+        await tester.tap(find.text(r().cant_signin));
+        await frames(tester);
+
+        expect(find.text(r().mm_body_restored), findsOneWidget);
+        expect(find.text(r().mm_cancel_body_restored), findsOneWidget);
+        await pick(tester, MismatchChoice.cancel);
+        expect(data.calls, ['discard srv-1']);
+        expect(exit, isA<RestoreExitFresh>());
+      });
+
+      testWidgets('a device-only backup has no account to sign in to', (tester) async {
+        await openMismatch(tester, owner: _deviceOnly);
+
+        expect(find.bySemanticsIdentifier('restore.mismatch.signIn'), findsNothing);
+        expect(find.bySemanticsIdentifier('restore.mismatch.family'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('restore.mismatch.cancel'), findsOneWidget);
+      });
     });
   });
 
   group('signing in afterwards', () {
-    Future<bool?> settle(WidgetTester tester, {required String current, String? tap}) async {
+    Future<void> choose(WidgetTester tester, MismatchChoice choice) async {
+      await tester.tap(find.bySemanticsIdentifier('restore.mismatch.${choice.name}'));
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.mismatchContinue'));
+      await frames(tester);
+    }
+
+    Future<SettleOutcome?> settle(WidgetTester tester, {required String current, MismatchChoice? pick}) async {
       useScreen(tester, TargetPlatform.android);
-      bool? result;
+      SettleOutcome? result;
       await tester.pumpWidget(
         ProviderScope(
           retry: noProviderRetry,
@@ -1140,28 +1278,37 @@ void main() {
       );
       await tester.tap(find.text('settle'));
       await frames(tester);
-      if (tap != null) {
-        await tester.tap(find.text(tap));
-        await frames(tester);
-      }
+      if (pick != null) await choose(tester, pick);
       return result;
     }
 
     testWidgets('the same account: nothing asked, the record goes', (tester) async {
       await RestoredAccountRecord(keychain, state.backup).write(_server);
 
-      expect(await settle(tester, current: 'srv-1'), isTrue);
+      expect(await settle(tester, current: 'srv-1'), SettleOutcome.enter);
 
-      expect(find.text(r().other_title), findsNothing);
+      expect(find.text(r().mm_title), findsNothing);
       expect(keychain.data, isNot(contains(RestoredAccountRecord.storageKey)));
       expect(state.backup.restoredAccountPending, isFalse);
       expect(data.calls, isEmpty);
     });
 
-    testWidgets('a different account: discard drops the restored data', (tester) async {
+    testWidgets("a different account: the design's choice, saying the data isn't in this account yet", (tester) async {
       await RestoredAccountRecord(keychain, state.backup).write(_server);
 
-      expect(await settle(tester, current: 'srv-2', tap: r().discard), isTrue);
+      await settle(tester, current: 'srv-2');
+
+      expect(find.text(r().mm_title), findsOneWidget);
+      expect(find.text(r().mm_body_restored), findsOneWidget);
+      expect(find.text(r().mm_cancel_body_restored), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.mismatch.signIn'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('backup.stepBack'), findsNothing, reason: 'a choice has to be made');
+    });
+
+    testWidgets("a different account: Don't restore drops the restored data", (tester) async {
+      await RestoredAccountRecord(keychain, state.backup).write(_server);
+
+      expect(await settle(tester, current: 'srv-2', pick: MismatchChoice.cancel), SettleOutcome.enter);
 
       expect(data.calls, ['discard srv-1']);
       expect(keychain.data, isNot(contains(RestoredAccountRecord.storageKey)));
@@ -1194,51 +1341,54 @@ void main() {
       );
       await tester.tap(find.text('enter'));
       await frames(tester);
-      await tester.tap(find.text(r().other_keep));
-      await frames(tester);
+      await choose(tester, MismatchChoice.family);
 
       expect(find.text(r().settle_failed), findsOneWidget);
       expect(state.route, AppRoutes.phone);
+      expect(state.backup.restoredAccountPending, isTrue);
     });
 
     testWidgets('a different account: Back on the choice discards nothing and asks again', (tester) async {
       await RestoredAccountRecord(keychain, state.backup).write(_server);
-      useScreen(tester, TargetPlatform.android);
-      await tester.pumpWidget(
-        ProviderScope(
-          retry: noProviderRetry,
-          overrides: overrides(current: const UserId.value('srv-2')),
-          child: AppScope(
-            state: state,
-            child: MaterialApp(
-              home: Consumer(
-                builder: (context, ref, _) => TextButton(
-                  onPressed: () => settleRestoredAccount(context, ref, state),
-                  child: const Text('settle'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('settle'));
-      await frames(tester);
-      expect(find.text(r().other_title), findsOneWidget);
+      await settle(tester, current: 'srv-2');
+      expect(find.text(r().mm_title), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await frames(tester);
 
-      expect(find.text(r().other_title), findsOneWidget);
+      expect(find.text(r().mm_title), findsOneWidget);
       expect(data.calls, isEmpty);
       expect(state.backup.restoredAccountPending, isTrue);
     });
 
-    testWidgets('a different account: keep moves the data into it', (tester) async {
+    testWidgets('a different account: as a family profile, kept apart, then Continue enters', (tester) async {
       await RestoredAccountRecord(keychain, state.backup).write(_server);
 
-      expect(await settle(tester, current: 'srv-2', tap: r().other_keep), isTrue);
+      expect(await settle(tester, current: 'srv-2', pick: MismatchChoice.family), isNull, reason: 'done page up');
 
-      expect(data.calls, ['keep srv-1->srv-2 (existing)']);
+      expect(data.calls, ['family srv-1->srv-2 (Layla)']);
+      expect(find.text(r().family_done_title('Layla')), findsOneWidget);
+      expect(state.backup.restoredAccountPending, isFalse);
+      // The page transition runs longer than [frames]; a route coming in
+      // ignores taps.
+      await tester.pump(const Duration(seconds: 1));
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.familyDone'));
+      await tester.pump(const Duration(seconds: 1));
+      await frames(tester);
+      expect(find.text(r().family_done_title('Layla')), findsNothing);
+    });
+
+    testWidgets('a different account: sign in as the owner signs this one out, the record waits', (tester) async {
+      await RestoredAccountRecord(keychain, state.backup).write(_server);
+
+      expect(await settle(tester, current: 'srv-2', pick: MismatchChoice.signIn), SettleOutcome.switched);
+
+      verify(() => signOut.call(serverSignOut: any(named: 'serverSignOut'))).called(1);
+      expect(state.route, AppRoutes.phone);
+      expect(state.authEmail, 'layla@example.test');
+      expect(data.calls, isEmpty);
+      expect(state.backup.restoredAccountPending, isTrue);
     });
   });
 

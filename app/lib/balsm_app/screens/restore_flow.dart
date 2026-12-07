@@ -11,7 +11,8 @@ import 'package:account/account.dart'
         accountMessagesOf,
         accountStrings,
         formatBackupBytes;
-import 'package:auth/auth.dart' show OfflineAccountService, UserSignedOut, offlineAccountServiceProvider;
+import 'package:auth/auth.dart'
+    show OfflineAccountService, UserSignedOut, offlineAccountServiceProvider, signOutUseCaseProvider;
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +26,9 @@ import '../auth/device_account_remover.dart' show kDeviceAccountFlowKeys, kDevic
 import '../auth/go_online_controller.dart' show GoOnlineController;
 import '../backup/app_backup_prefs.dart';
 import '../prefs.dart';
+import '../routes.dart';
 import '../widgets/backup_step.dart';
+import 'restore_mismatch.dart';
 
 // ── What the welcome screen and Settings offer ─────────────────────────────
 
@@ -154,6 +157,16 @@ class RestoredData {
     await _reopen();
   }
 
+  /// Moves [from]'s rows and files into the signed-in account [to] as a
+  /// separate family profile named [name] (`BkRestoreMismatch` "Add as a
+  /// family profile"): nothing is merged into [to]'s own profile. The
+  /// database is reopened, as for [keep] into an existing account.
+  Future<void> adoptAsFamily({required String from, required String to, required String name}) async {
+    await adoptOwnerAsDependent(_db(), from: from, to: to, displayName: name);
+    await _files().mergeOwnerFiles(from: from, to: to);
+    await _reopen();
+  }
+
   /// Deletes everything [owner] has on this phone.
   Future<void> discard(String owner) async {
     await discardOwner(_db(), owner: owner);
@@ -179,62 +192,126 @@ final reopenAppDatabaseProvider = Provider<Future<void> Function()>(
   (ref) => throw UnimplementedError('reopenAppDatabaseProvider must be overridden in bootstrap()'),
 );
 
+/// What [settleRestoredAccount] left the patient with.
+enum SettleOutcome {
+  /// Nothing waiting, or the choice was carried out: enter the app.
+  enter,
+
+  /// The choice could not be carried out: stay, and say so.
+  failed,
+
+  /// Signed out to sign in as the backup's owner: the sign-in screen is up.
+  switched,
+}
+
 /// Run before entering the app after any sign-in: when a restored account is
 /// waiting and the patient signed in to it, it is simply cleared. Signed in
-/// to a different account, the patient chooses to keep the restored data in
-/// that account or discard it. Returns false only when the choice could not
-/// be carried out (the patient stays where they are and can try again).
-Future<bool> settleRestoredAccount(BuildContext context, WidgetRef ref, PatientAppState s) async {
+/// to a different account, the patient chooses (`BkRestoreMismatch`): sign
+/// in as the backup's owner, keep the data as a separate family profile, or
+/// not restore it (it is removed from this phone; the backup in the cloud is
+/// untouched). Back never discards: the choice stays until one is made.
+Future<SettleOutcome> settleRestoredAccount(BuildContext context, WidgetRef ref, PatientAppState s) async {
   final record = RestoredAccountRecord(ref.read(secureStorageProvider), s.backup);
   final ManifestAccount restored;
   try {
     final pending = await record.read();
-    if (pending == null) return true;
+    if (pending == null) return SettleOutcome.enter;
     restored = pending;
   } on Object {
-    return true;
+    return SettleOutcome.enter;
   }
   final current = ref.read(currentUserIdProvider)?.value;
-  if (current == null) return true;
+  if (current == null) return SettleOutcome.enter;
   if (restored.id == current) {
     await record.clear();
-    return true;
+    return SettleOutcome.enter;
   }
-  if (!context.mounted) return false;
-  final r = s.strings.restore;
-  // Only an explicit choice counts: Back (or anything else that closes the
-  // dialog without one) never discards the restored data, it asks again.
-  bool? keep;
-  while (keep == null) {
-    if (!context.mounted) return false;
-    keep = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      routeSettings: const RouteSettings(name: 'backup/restored_other_account'),
+  if (!context.mounted) return SettleOutcome.failed;
+  final nav = Navigator.of(context);
+  final choice = await nav.push<MismatchChoice>(
+    MaterialPageRoute<MismatchChoice>(
+      settings: const RouteSettings(name: 'backup/restored_other_account'),
       builder: (ctx) => PopScope(
         canPop: false,
-        child: AlertDialog(
-          title: Text(r.other_title),
-          content: Text(r.other_body(restored.email ?? restored.displayName)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              child: Text(r.discard),
-            ),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(r.other_keep)),
-          ],
+        child: RestoreMismatchPage(
+          s: s,
+          owner: restored,
+          restored: true,
+          canSignIn: restored.type == 'server' && s.accountMode != AccountMode.deviceOnly,
+          onChoose: (c) => Navigator.pop(ctx, c),
         ),
       ),
-    );
-  }
+    ),
+  );
+  if (choice == null) return SettleOutcome.failed;
   final data = ref.read(restoredDataProvider);
-  try {
-    await (keep ? data.keep(from: restored.id, to: current, intoExisting: true) : data.discard(restored.id));
-    await record.clear();
-    return true;
-  } on Object {
-    return false;
+  switch (choice) {
+    case MismatchChoice.signIn:
+      try {
+        await ref.read(signOutUseCaseProvider).call();
+      } on Object {
+        // Tokens are cleared locally first; the record stays for the owner.
+      }
+      s
+        ..resetForSignOut()
+        ..setAccountMode(AccountMode.online)
+        ..setAuthIntent(AuthIntent.signIn)
+        ..setAuthContact(method: AuthMethod.email, email: restored.email ?? '')
+        ..go(AppRoutes.phone);
+      return SettleOutcome.switched;
+    case MismatchChoice.family:
+      try {
+        await data.adoptAsFamily(from: restored.id, to: current, name: restoredOwnerName(restored));
+        await record.clear();
+      } on Object {
+        return SettleOutcome.failed;
+      }
+      if (!nav.mounted) return SettleOutcome.enter;
+      await nav.push<void>(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: 'backup/restored_family'),
+          builder: (ctx) => RestoreFamilyDonePage(s: s, owner: restored, onContinue: () => Navigator.pop(ctx)),
+        ),
+      );
+      return SettleOutcome.enter;
+    case MismatchChoice.cancel:
+      try {
+        await data.discard(restored.id);
+        await record.clear();
+      } on Object {
+        return SettleOutcome.failed;
+      }
+      return SettleOutcome.enter;
+  }
+}
+
+/// `BkRestoreDone asFamily`: the backup's owner is now a family profile of
+/// the signed-in account; nothing was merged into its own. Back is Continue
+/// (the flow's own scope, or this page's route popping).
+class RestoreFamilyDonePage extends StatelessWidget {
+  const RestoreFamilyDonePage({required this.s, required this.owner, required this.onContinue, super.key});
+
+  final PatientAppState s;
+  final ManifestAccount owner;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    final name = restoredOwnerName(owner);
+    return BackupStep(
+      s: s,
+      foot: [
+        BackupStepButton(s: s, id: 'restore.familyDone', label: s.strings.common.continue_, onTap: onContinue),
+      ],
+      children: [
+        const RestoreSuccessMark(),
+        BackupStepHeading(s: s, title: r.family_done_title(name), body: r.family_done_body),
+        RestoreWhoCard(s: s, name: name, detail: owner.email, color: AppColors.hueAqua),
+        const SizedBox(height: 14),
+        BackupNote(body: r.family_done_note),
+      ],
+    );
   }
 }
 
@@ -375,13 +452,26 @@ class _SignIn extends _RestoreView {
   final ManifestAccount account;
 }
 
-/// Keep or discard [account]'s restored data. [intoCurrent]: keep moves it
-/// into the account already on this phone; otherwise into a new device-only
-/// account.
+/// Keep [account]'s restored data in a new device-only account, or discard
+/// it (no account is signed in on this phone).
 class _KeepOrDiscard extends _RestoreView {
-  const _KeepOrDiscard(this.account, {required this.intoCurrent});
+  const _KeepOrDiscard(this.account);
   final ManifestAccount account;
-  final bool intoCurrent;
+}
+
+/// The backup is [account]'s, and another account is signed in
+/// (`BkRestoreMismatch`). [restored]: its data is already on this phone.
+class _Mismatch extends _RestoreView {
+  const _Mismatch(this.account, {required this.restored});
+  final ManifestAccount account;
+  final bool restored;
+}
+
+/// [account]'s data is now a family profile of the signed-in account
+/// (`BkRestoreDone asFamily`).
+class _FamilyDone extends _RestoreView {
+  const _FamilyDone(this.account);
+  final ManifestAccount account;
 }
 
 /// Set a password for the device-only account that keeps [account]'s data.
@@ -436,6 +526,10 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// The backupId of a restore cut short: picked without asking, and not
   /// confirmed again (the phone already holds its database).
   String? _finishing;
+
+  /// What the patient chose for another account's backup, once asked
+  /// (`BkRestoreMismatch`); null until then.
+  MismatchChoice? _choice;
 
   /// Wrong passwords typed for the chosen backup.
   int _wrongTries = 0;
@@ -539,9 +633,32 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     }
   }
 
-  /// Asks before replacing this phone's data, checks the backup fits, then
-  /// restores.
+  /// Checks the backup fits and whose it is (another account's asks first,
+  /// before anything is written), asks before replacing this phone's data,
+  /// then restores.
   Future<void> _begin() async {
+    final engine = _engine;
+    final c = _candidate;
+    final keys = _keys;
+    if (engine == null || c == null || keys == null) return;
+    final List<ManifestAccount> owners;
+    try {
+      owners = await engine.preflight(c, keys);
+    } on Object catch (e) {
+      return _failed(e);
+    }
+    if (_disposed) return;
+    final current = _current;
+    final owner = owners.firstOrNull;
+    final finishing = c.backupId == _finishing;
+    if (!finishing && _choice == null && current != null && owner != null && !owners.any((a) => a.id == current)) {
+      return _show(_Mismatch(owner, restored: false));
+    }
+    await _proceed();
+  }
+
+  /// Asks before replacing this phone's data, then restores.
+  Future<void> _proceed() async {
     final engine = _engine;
     final c = _candidate;
     final keys = _keys;
@@ -552,13 +669,46 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     // stop before anything is written.
     if (_disposed) return;
     _log('restore_started', {'target': _target.name});
-    try {
-      await engine.preflight(c, keys);
-    } on Object catch (e) {
-      return _failed(e);
-    }
-    if (_disposed) return;
     await _run(engine, c, keys);
+  }
+
+  /// The answer on "This backup belongs to someone else". Before the
+  /// restore: Don't restore leaves (nothing was written); the others
+  /// restore, then sign in as the owner or keep it as a family profile.
+  /// After it: Don't restore removes the restored data from this phone.
+  Future<void> mismatch(ManifestAccount account, MismatchChoice choice, {required bool restored}) async {
+    _choice = choice;
+    if (!restored) {
+      if (choice == MismatchChoice.cancel) return exit(const RestoreExitFresh());
+      _show(const _Loading());
+      return _proceed();
+    }
+    switch (choice) {
+      case MismatchChoice.signIn:
+        _show(_SignIn(account));
+      case MismatchChoice.family:
+        await _adopt(account);
+      case MismatchChoice.cancel:
+        await discard(account);
+    }
+  }
+
+  /// Keeps [account]'s restored data in the signed-in account as a family
+  /// profile.
+  Future<void> _adopt(ManifestAccount account) async {
+    final current = _current;
+    if (current == null) return _show(_Mismatch(account, restored: true));
+    _show(const _Loading());
+    try {
+      await container
+          .read(restoredDataProvider)
+          .adoptAsFamily(from: account.id, to: current, name: restoredOwnerName(account));
+      await _record.clear();
+    } on Object {
+      return _show(const _Failed());
+    }
+    _log('restore_kept_as_family', {'target': _target.name});
+    _show(_FamilyDone(account));
   }
 
   /// Retries the last step that failed.
@@ -657,31 +807,31 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       return _finished();
     }
     await _record.write(account);
-    if (current != null) return _show(_KeepOrDiscard(account, intoCurrent: true));
+    if (current != null) {
+      return switch (_choice) {
+        MismatchChoice.family => _adopt(account),
+        MismatchChoice.signIn when account.type == 'server' => _show(_SignIn(account)),
+        _ => _show(_Mismatch(account, restored: true)),
+      };
+    }
     _show(account.type == 'server' ? _SignIn(account) : _Lock(account));
   }
+
+  /// A signed-in account is on this phone: signing in to the restored one
+  /// means signing out of it first.
+  bool get hasCurrentAccount => _current != null;
 
   /// The patient signs in to the restored server account; the check that it
   /// is the same account runs after sign-in ([settleRestoredAccount]).
   void signIn(ManifestAccount account) =>
       exit(RestoreExitSignIn(email: account.email ?? '', provider: account.provider));
 
-  void cantSignIn(ManifestAccount account) => _show(_KeepOrDiscard(account, intoCurrent: false));
+  /// With an account signed in here, back to the choice (keeping the data
+  /// on this phone as a device-only account is only for a phone with none).
+  void cantSignIn(ManifestAccount account) =>
+      _show(_current != null ? _Mismatch(account, restored: true) : _KeepOrDiscard(account));
 
   void keepOnDevice(ManifestAccount account) => _show(_Lock(account));
-
-  Future<void> keepInCurrent(ManifestAccount account) async {
-    final current = _current;
-    if (current == null) return _show(_Lock(account));
-    _show(const _Loading());
-    try {
-      await container.read(restoredDataProvider).keep(from: account.id, to: current, intoExisting: true);
-      await _record.clear();
-    } on Object {
-      return _show(const _Failed());
-    }
-    _finished();
-  }
 
   Future<void> discard(ManifestAccount account) async {
     _show(const _Loading());
@@ -874,7 +1024,33 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
   }
 
   void _exit(RestoreExit result) {
-    if (mounted) Navigator.of(context).pop(result);
+    if (!mounted) return;
+    // Signed in to another account (Settings): "Sign in as <owner>" signs
+    // that one out here, then opens sign-in with the owner's email. The
+    // restored account waits in its record; signing in to it settles it.
+    if (result is RestoreExitSignIn && _c.hasCurrentAccount) {
+      unawaited(_switchAccount(result));
+      return;
+    }
+    Navigator.of(context).pop(result);
+  }
+
+  Future<void> _switchAccount(RestoreExitSignIn to) async {
+    final s = AppScope.of(context);
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    try {
+      await ref.read(signOutUseCaseProvider).call();
+    } on Object {
+      // Tokens are cleared locally first; a failed server sign-out does not
+      // keep the patient here.
+    }
+    s
+      ..resetForSignOut()
+      ..setAccountMode(AccountMode.online)
+      ..setAuthIntent(AuthIntent.signIn)
+      ..setAuthContact(method: AuthMethod.email, email: to.email)
+      ..go(AppRoutes.phone);
+    rootNav.popUntil((route) => route.isFirst);
   }
 
   /// "Replace the data on this phone?", in the backup sheets' language (the
@@ -926,11 +1102,12 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
         // (key, checks, swap), nor while restored data is being moved.
         // Searching can be left. Back while restoring asks "Stop restoring?",
         // which never discards; Back on the done screen is Continue.
-        canPop: view is! _Progress && view is! _Done && !(view is _Loading && view.target == null),
+        canPop:
+            view is! _Progress && view is! _Done && view is! _FamilyDone && !(view is _Loading && view.target == null),
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
           if (view is _Progress) unawaited(_askStop(s));
-          if (view is _Done) _c.done();
+          if (view is _Done || view is _FamilyDone) _c.done();
         },
         child: _ViewPage(
           s: s,
@@ -1162,7 +1339,7 @@ class _ViewPage extends StatelessWidget {
           s: s,
           foot: [button('restore.done', s.strings.common.continue_, c.done)],
           children: [
-            const _SuccessMark(),
+            const RestoreSuccessMark(),
             BackupStepHeading(s: s, title: r.done_title, body: at == null ? null : r.done_body(backupWhen(s, at))),
           ],
         ),
@@ -1178,14 +1355,20 @@ class _ViewPage extends StatelessWidget {
             BackupNote(body: r.signin_note),
           ],
         ),
-      _KeepOrDiscard(:final account, :final intoCurrent) => BackupStep(
+      _Mismatch(:final account, :final restored) => RestoreMismatchPage(
+          key: ValueKey('mismatch-$restored'),
+          s: s,
+          owner: account,
+          restored: restored,
+          canSignIn: account.type == 'server' && s.accountMode != AccountMode.deviceOnly,
+          onBack: back,
+          onChoose: (choice) => unawaited(c.mismatch(account, choice, restored: restored)),
+        ),
+      _FamilyDone(:final account) => RestoreFamilyDonePage(s: s, owner: account, onContinue: c.done),
+      _KeepOrDiscard(:final account) => BackupStep(
           s: s,
           foot: [
-            button(
-              'restore.keep',
-              intoCurrent ? r.other_keep : r.keep_device,
-              () => intoCurrent ? unawaited(c.keepInCurrent(account)) : c.keepOnDevice(account),
-            ),
+            button('restore.keep', r.keep_device, () => c.keepOnDevice(account)),
             BackupStepButton(
               s: s,
               id: 'restore.discard',
@@ -1197,11 +1380,7 @@ class _ViewPage extends StatelessWidget {
           ],
           children: [
             const BackupHero(icon: LucideIcons.archive),
-            BackupStepHeading(
-              s: s,
-              title: intoCurrent ? r.other_title : r.keep_title,
-              body: intoCurrent ? r.other_body(account.email ?? account.displayName) : r.keep_body,
-            ),
+            BackupStepHeading(s: s, title: r.keep_title, body: r.keep_body),
           ],
         ),
       _Lock(:final account, :final error) => BackupStep(
@@ -1497,14 +1676,14 @@ const _kSuccessMarkMs = 1150;
 /// `.success-mark`: a 64 px mint circle whose check draws itself in, with a
 /// ring that pulses out once. Still (the check drawn) when the system asks
 /// for less motion.
-class _SuccessMark extends StatefulWidget {
-  const _SuccessMark();
+class RestoreSuccessMark extends StatefulWidget {
+  const RestoreSuccessMark({super.key});
 
   @override
-  State<_SuccessMark> createState() => _SuccessMarkState();
+  State<RestoreSuccessMark> createState() => _SuccessMarkState();
 }
 
-class _SuccessMarkState extends State<_SuccessMark> with SingleTickerProviderStateMixin {
+class _SuccessMarkState extends State<RestoreSuccessMark> with SingleTickerProviderStateMixin {
   late final _t = AnimationController(vsync: this, duration: const Duration(milliseconds: _kSuccessMarkMs));
   bool _started = false;
 

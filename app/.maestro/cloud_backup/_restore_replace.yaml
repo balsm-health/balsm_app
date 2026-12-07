@@ -27,12 +27,12 @@ env:
     timeout: 60000
 - tapOn: "Replace"
 - extendedWaitUntil:
-    visible: "Everything.s back|This isn't the account in your backup"
+    visible: "Everything.s back|This backup belongs to someone else"
     timeout: 120000
 - takeScreenshot: restore-result
 # The same device-only account keeps the backup's account id, so the restore
-# must not ask "This isn't the account in your backup".
-- assertNotVisible: "This isn't the account in your backup"
+# must not ask "This backup belongs to someone else".
+- assertNotVisible: "This backup belongs to someone else"
 - assertVisible: "Everything.s back"
 - takeScreenshot: restore-done
 - tapOn:

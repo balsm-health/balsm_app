@@ -124,6 +124,8 @@ row() {
     18) row 03; flow 18-restore-while-in-use.yaml ;;
     20) reinstall; flow _make_backup.yaml; flow 20-start-over-restore.yaml ;;
     23) reinstall; flow _make_backup.yaml; flow 23-storage-breakdown.yaml ;;
+    # 24: a backup made by one device-only account, restored while another is signed in.
+    24) reinstall; flow _make_backup.yaml; reinstall; flow 24-someone-elses-backup.yaml ;;
     *) echo "no flow for row $1 (see README: N/A or not automatable)"; return 2 ;;
   esac
 }
@@ -136,7 +138,7 @@ case "${1:-}" in
   logcat) logcat "$2" ;;
   all)
     rc=0
-    for r in 00 03 13 18 20 08 11 23 12; do row "$r" || rc=1; done
+    for r in 00 03 13 18 20 08 11 23 24 12; do row "$r" || rc=1; done
     uninstall
     exit $rc ;;
   *) sed -n '2,14p' "$0"; exit 2 ;;

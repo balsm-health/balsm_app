@@ -1324,11 +1324,16 @@ const _disclosureReadTimeout = Duration(seconds: 10);
 Future<void> enterAfterSignIn(BuildContext context, WidgetRef ref, PatientAppState s) async {
   // A restored account waiting to be set up: signed in to it, it is done;
   // signed in to another, the patient keeps or discards the restored data.
-  if (!await settleRestoredAccount(context, ref, s)) {
-    if (context.mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.strings.restore.settle_failed)));
-    }
-    return;
+  switch (await settleRestoredAccount(context, ref, s)) {
+    case SettleOutcome.enter:
+      break;
+    case SettleOutcome.switched:
+      return;
+    case SettleOutcome.failed:
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.strings.restore.settle_failed)));
+      }
+      return;
   }
   if (!context.mounted) return;
   final DisclosureAcceptance? accepted;
