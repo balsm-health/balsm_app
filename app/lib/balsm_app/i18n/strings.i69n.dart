@@ -4170,6 +4170,28 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "To protect your data, Balsm has to be erased from this phone to reset it. But you have a backup: restore it right after, and you’ll lose nothing up to your last backup.";
   String get forgot_restore => "Erase Balsm, then restore from backup";
   String get forgot_erase => "Erase this phone and start fresh";
+  String found_title(String date) => "We found your backup from $date";
+  String get found_body =>
+      "Bring back your records and files on this phone, or start fresh. The backup stays in your account either way.";
+  String get device_title => "Use Balsm on this phone only";
+  String get device_body =>
+      "Start fresh, or bring back a backup you made before in iCloud or Google Drive.";
+  String get device_fresh => "Start fresh";
+  String get pick_title => "Where is your backup?";
+  String get pick_body =>
+      "Google Drive asks only for access to Balsm's backup in your Drive. You don't need a Balsm account.";
+  String get pick_icloud => "Your Apple account on this iPhone";
+  String get pick_drive => "Your Google account";
+  String online_title(String email) => "This backup belongs to $email";
+  String get online_body =>
+      "It was made with a Balsm account, so it can't become an account on this phone only. Sign in to restore it: we'll offer it right after.";
+  String get online_signin => "Sign in to restore it";
+  String get others_title => "Other backups";
+  String get others_note =>
+      "Made with another account, or before Balsm noted whose backup it is. We check whose it is before restoring anything.";
+  String get choose_others =>
+      "We found no backup made with this account. You can still choose another one.";
+  String get card_title_other => "Backup";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4445,6 +4467,38 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return forgot_restore;
       case 'forgot_erase':
         return forgot_erase;
+      case 'found_title':
+        return found_title;
+      case 'found_body':
+        return found_body;
+      case 'device_title':
+        return device_title;
+      case 'device_body':
+        return device_body;
+      case 'device_fresh':
+        return device_fresh;
+      case 'pick_title':
+        return pick_title;
+      case 'pick_body':
+        return pick_body;
+      case 'pick_icloud':
+        return pick_icloud;
+      case 'pick_drive':
+        return pick_drive;
+      case 'online_title':
+        return online_title;
+      case 'online_body':
+        return online_body;
+      case 'online_signin':
+        return online_signin;
+      case 'others_title':
+        return others_title;
+      case 'others_note':
+        return others_note;
+      case 'choose_others':
+        return choose_others;
+      case 'card_title_other':
+        return card_title_other;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

@@ -4376,6 +4376,28 @@ class RestoreStrings_ar extends RestoreStrings {
       "لحماية بياناتك، يجب مسح بلسم من هذا الهاتف لإعادة ضبطها. لكن لديك نسخة احتياطية: استرجعها بعد المسح ولن تفقد شيئاً حتى آخر نسخة.";
   String get forgot_restore => "مسح بلسم ثم الاسترجاع من النسخة";
   String get forgot_erase => "مسح الهاتف والبدء من جديد";
+  String found_title(String date) => "وجدنا نسختك الاحتياطية من $date";
+  String get found_body =>
+      "استرجع سجلاتك وملفاتك على هذا الهاتف، أو ابدأ من جديد. تبقى النسخة في حسابك في الحالتين.";
+  String get device_title => "استخدم بلسم على هذا الهاتف فقط";
+  String get device_body =>
+      "ابدأ من جديد، أو استرجع نسخة احتياطية حفظتها من قبل في iCloud أو Google Drive.";
+  String get device_fresh => "البدء من جديد";
+  String get pick_title => "أين نسختك الاحتياطية؟";
+  String get pick_body =>
+      "يطلب Google Drive الوصول إلى نسخة بلسم في Drive فقط. لا تحتاج إلى حساب في بلسم.";
+  String get pick_icloud => "حساب Apple على هذا الآيفون";
+  String get pick_drive => "حساب Google الخاص بك";
+  String online_title(String email) => "هذه النسخة لحساب $email";
+  String get online_body =>
+      "صُنعت هذه النسخة بحساب في بلسم، فلا يمكن أن تصبح حساباً على هذا الهاتف فقط. سجّل الدخول لاسترجاعها: سنعرضها عليك مباشرة بعد ذلك.";
+  String get online_signin => "سجّل الدخول لاسترجاعها";
+  String get others_title => "نسخ أخرى";
+  String get others_note =>
+      "صُنعت بحساب آخر، أو قبل أن يسجّل بلسم صاحب النسخة. نتحقق من صاحبها قبل استرجاع أي شيء.";
+  String get choose_others =>
+      "لم نجد نسخة صُنعت بهذا الحساب. ما زال بإمكانك اختيار نسخة أخرى.";
+  String get card_title_other => "نسخة احتياطية";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4651,6 +4673,38 @@ class RestoreStrings_ar extends RestoreStrings {
         return forgot_restore;
       case 'forgot_erase':
         return forgot_erase;
+      case 'found_title':
+        return found_title;
+      case 'found_body':
+        return found_body;
+      case 'device_title':
+        return device_title;
+      case 'device_body':
+        return device_body;
+      case 'device_fresh':
+        return device_fresh;
+      case 'pick_title':
+        return pick_title;
+      case 'pick_body':
+        return pick_body;
+      case 'pick_icloud':
+        return pick_icloud;
+      case 'pick_drive':
+        return pick_drive;
+      case 'online_title':
+        return online_title;
+      case 'online_body':
+        return online_body;
+      case 'online_signin':
+        return online_signin;
+      case 'others_title':
+        return others_title;
+      case 'others_note':
+        return others_note;
+      case 'choose_others':
+        return choose_others;
+      case 'card_title_other':
+        return card_title_other;
       default:
         return super[key];
     }

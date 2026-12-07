@@ -29,6 +29,7 @@ class AppBackupPrefs extends BackupPrefs {
   bool _hasKept = false;
   bool _consentDeclined = false;
   bool _restoredAccountPending = false;
+  Set<String> _restoreAsked = const {};
   DateTime? _consentAt;
   bool? _scheduled;
 
@@ -67,6 +68,7 @@ class AppBackupPrefs extends BackupPrefs {
     _consentAt = await prefs.backupConsentAt();
     _consentDeclined = await prefs.backupConsentDeclined();
     _restoredAccountPending = await prefs.backupRestoredAccountPending();
+    _restoreAsked = await prefs.backupRestoreAsked();
     _scheduled = active;
     notifyListeners();
   }
@@ -135,6 +137,19 @@ class AppBackupPrefs extends BackupPrefs {
     _restoredAccountPending = value;
     notifyListeners();
     await _prefs?.setBackupRestoredAccountPending(value);
+  }
+
+  /// Whether the account whose backup owner tag is [ownerTag] was already
+  /// asked, after signing in on this install, whether to restore its backup
+  /// (or no backup of it was found then).
+  bool restoreAsked(String ownerTag) => _restoreAsked.contains(ownerTag);
+
+  /// Records that [ownerTag]'s account was asked (Restore, Start fresh, or
+  /// nothing to offer), so signing in again does not ask again.
+  Future<void> setRestoreAsked(String ownerTag) async {
+    if (_restoreAsked.contains(ownerTag)) return;
+    _restoreAsked = {..._restoreAsked, ownerTag};
+    await _prefs?.setBackupRestoreAsked(_restoreAsked);
   }
 
   /// "Not now" on the backup prompt: it is not asked again.

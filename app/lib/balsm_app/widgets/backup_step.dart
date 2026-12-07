@@ -152,6 +152,7 @@ class BackupFoundCard extends StatelessWidget {
     this.id,
     this.thisDevice = false,
     this.selected = false,
+    this.other = false,
   });
 
   final PatientAppState s;
@@ -172,6 +173,10 @@ class BackupFoundCard extends StatelessWidget {
 
   /// The backup this installation last wrote ("This phone").
   final bool thisDevice;
+
+  /// Listed under "Other backups" (another account's, or of unknown owner):
+  /// titled "Backup", not "Your backup".
+  final bool other;
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +210,7 @@ class BackupFoundCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  r.card_title,
+                  other ? r.card_title_other : r.card_title,
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 2),

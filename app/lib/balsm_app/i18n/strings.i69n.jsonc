@@ -1357,7 +1357,28 @@
     "forgot_title": "Forgot your Balsm password?",
     "forgot_body": "To protect your data, Balsm has to be erased from this phone to reset it. But you have a backup: restore it right after, and you’ll lose nothing up to your last backup.",
     "forgot_restore": "Erase Balsm, then restore from backup",
-    "forgot_erase": "Erase this phone and start fresh"
+    "forgot_erase": "Erase this phone and start fresh",
+    // After signing in: this account's own backup (restore_after_sign_in.dart).
+    "found_title(String date)": "We found your backup from $date",
+    "found_body": "Bring back your records and files on this phone, or start fresh. The backup stays in your account either way.",
+    // "Use on this device only": start fresh or restore (device_only_choice.dart).
+    "device_title": "Use Balsm on this phone only",
+    "device_body": "Start fresh, or bring back a backup you made before in iCloud or Google Drive.",
+    "device_fresh": "Start fresh",
+    // Where to look (restore flow, iPhone).
+    "pick_title": "Where is your backup?",
+    "pick_body": "Google Drive asks only for access to Balsm's backup in your Drive. You don't need a Balsm account.",
+    "pick_icloud": "Your Apple account on this iPhone",
+    "pick_drive": "Your Google account",
+    // A device-only restore of an online account's backup.
+    "online_title(String email)": "This backup belongs to $email",
+    "online_body": "It was made with a Balsm account, so it can't become an account on this phone only. Sign in to restore it: we'll offer it right after.",
+    "online_signin": "Sign in to restore it",
+    // Signed in: backups of other accounts (Settings › Backup › Restore).
+    "others_title": "Other backups",
+    "others_note": "Made with another account, or before Balsm noted whose backup it is. We check whose it is before restoring anything.",
+    "choose_others": "We found no backup made with this account. You can still choose another one.",
+    "card_title_other": "Backup"
   },
   "map_packs": {
     "title": "Offline maps",

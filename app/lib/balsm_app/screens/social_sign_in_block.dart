@@ -117,7 +117,8 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
               // authorization) — prefill Personal details.
               s.setSocialName(givenName: credentials.givenName, familyName: credentials.familyName);
             }
-            unawaited(enterAfterSignIn(context, ref, s));
+            // A returning account is offered its own backup; a new one has none.
+            unawaited(enterAfterSignIn(context, ref, s, offerRestore: !isNewUser));
           case SignInLockout(:final session):
             final secsLeft = session.until.difference(DateTime.now()).inSeconds.clamp(0, 3600);
             setState(() => _error = s.strings.auth.auth_locked_retry(secsLeft.toString()));

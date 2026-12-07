@@ -4,6 +4,7 @@ import 'package:account/account.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:disclosure/disclosure.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -23,7 +24,9 @@ import '../routes.dart';
 import '../widgets/auth_fields.dart';
 import '../widgets/language_pill.dart';
 import '../widgets/legal_sheet.dart';
+import 'device_only_choice.dart';
 import 'remove_device_account.dart';
+import 'restore_after_sign_in.dart';
 import 'restore_flow.dart';
 import 'social_sign_in_block.dart';
 import 'walkthrough_screen.dart';
@@ -50,8 +53,29 @@ class AuthRouter extends StatelessWidget {
 }
 
 // ── Welcome ──────────────────────────────────────────────────
-class _WelcomeScreen extends ConsumerWidget {
+/// Sign in · Create account · Use on this device only. A backup is restored
+/// after signing in (the account's own backup is offered then), or from
+/// "Use on this device only" (Start fresh / Restore from backup); the only
+/// restore entry here is the card that finishes a restore cut short.
+class _WelcomeScreen extends ConsumerStatefulWidget {
   const _WelcomeScreen();
+  @override
+  ConsumerState<_WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
+  /// What restore can be offered ([restoreOfferFor]); asked when the screen
+  /// opens, so "Use on this device only" rarely waits for it, and again when
+  /// a restore flow closes.
+  late final _offer = ValueNotifier<Future<RestoreOffer>>(_ask());
+
+  Future<RestoreOffer> _ask() => restoreOfferFor(ref, prefs: AppScope.of(context).backup);
+
+  @override
+  void dispose() {
+    _offer.dispose();
+    super.dispose();
+  }
 
   void _start(PatientAppState s, AuthIntent intent) {
     s
@@ -59,8 +83,61 @@ class _WelcomeScreen extends ConsumerWidget {
       ..go(AppRoutes.phone);
   }
 
+  /// "Use on this device only": with a restore to offer, Start fresh or
+  /// Restore from backup first; otherwise straight to today's setup.
+  Future<void> _deviceOnly(PatientAppState s) async {
+    final offer = await _offer.value;
+    if (!mounted) return;
+    if (offer == RestoreOffer.none) return _start(s, AuthIntent.deviceOnly);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'auth/device_only_choice'),
+        builder: (ctx) => DeviceOnlyChoicePage(
+          s: s,
+          onBack: () => Navigator.maybePop(ctx),
+          onFresh: () {
+            Navigator.pop(ctx);
+            _start(s, AuthIntent.deviceOnly);
+          },
+          onRestore: () => unawaited(_restore(ctx, s, offer)),
+        ),
+      ),
+    );
+  }
+
+  /// Restore from backup with no account on the phone: the restored account
+  /// becomes this phone's device-only account, or (an online account's
+  /// backup) the patient signs in to it, its email filled in.
+  Future<void> _restore(BuildContext choice, PatientAppState s, RestoreOffer offer) async {
+    final exit = await openRestoreFlow(
+      choice,
+      deviceOnlySetup: true,
+      target: offer == RestoreOffer.restoreDrive ? BackupTarget.drive : null,
+    );
+    if (!mounted) return;
+    _offer.value = _ask();
+    void leaveChoice() {
+      if (choice.mounted) Navigator.pop(choice);
+    }
+
+    switch (exit) {
+      case RestoreExitSignIn(:final email):
+        leaveChoice();
+        s
+          ..setAuthIntent(AuthIntent.signIn)
+          ..setAuthContact(method: AuthMethod.email, email: email)
+          ..go(AppRoutes.phone);
+      case RestoreExitDeviceOnly():
+        leaveChoice();
+        s.setAccountMode(AccountMode.deviceOnly);
+        await enterAfterSignIn(context, ref, s);
+      case RestoreExitDone() || RestoreExitFresh() || null:
+        break;
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final s = AppScope.of(context);
     // The design's 168px lockup fits a tall phone. Below 860 high (a Galaxy
     // A17 is 832, less its status and navigation bars) the bottom-anchored
@@ -125,9 +202,8 @@ class _WelcomeScreen extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(height: 30),
-                              // A cloud backup to bring back comes before every way in:
-                              // restoring sets up the account it holds.
-                              const _RestoreEntry(),
+                              // Only a restore cut short is finished from here.
+                              _ResumeRestoreEntry(offer: _offer, onOpened: () => _offer.value = _ask()),
                               // auth.jsx WelcomeScreen: Apple and Google first, then "or
                               // with email". Nothing, and no space, where no provider is
                               // offered.
@@ -153,15 +229,19 @@ class _WelcomeScreen extends ConsumerWidget {
                                 onTap: () => _start(s, AuthIntent.signIn),
                               ),
                               const SizedBox(height: 10),
-                              PButton(
-                                s.strings.onboarding.w_device,
-                                icon: LucideIcons.smartphone,
-                                variant: BtnVariant.ghost,
-                                size: BtnSize.md,
-                                block: true,
-                                accent: s.accent,
-                                ar: s.rtl,
-                                onTap: () => _start(s, AuthIntent.deviceOnly),
+                              Semantics(
+                                identifier: 'welcome.deviceOnly',
+                                container: true,
+                                child: PButton(
+                                  s.strings.onboarding.w_device,
+                                  icon: LucideIcons.smartphone,
+                                  variant: BtnVariant.ghost,
+                                  size: BtnSize.md,
+                                  block: true,
+                                  accent: s.accent,
+                                  ar: s.rtl,
+                                  onTap: () => unawaited(_deviceOnly(s)),
+                                ),
                               ),
                               const SizedBox(height: 16),
                             ],
@@ -215,31 +295,22 @@ class _WelcomeScreen extends ConsumerWidget {
   }
 }
 
-/// "Restore from backup" (or "Finish restore") on the welcome screen. Shown
-/// with the backup flag on, or with it off when the default cloud holds a
-/// backup; nothing, and no space, otherwise.
-class _RestoreEntry extends ConsumerStatefulWidget {
-  const _RestoreEntry();
-  @override
-  ConsumerState<_RestoreEntry> createState() => _RestoreEntryState();
-}
+/// "Finish restoring" on the welcome screen: a restore cut short (its
+/// database is in place but files are missing) or a restored account still to
+/// set up. Nothing, and no space, otherwise: a new restore starts from
+/// signing in or from "Use on this device only".
+class _ResumeRestoreEntry extends ConsumerWidget {
+  const _ResumeRestoreEntry({required this.offer, required this.onOpened});
 
-class _RestoreEntryState extends ConsumerState<_RestoreEntry> {
-  /// Asked again when the flow closes (the restore may have finished).
-  late final _offer = ValueNotifier<Future<RestoreOffer>>(_ask());
+  final ValueListenable<Future<RestoreOffer>> offer;
 
-  Future<RestoreOffer> _ask() => restoreOfferFor(ref, prefs: AppScope.of(context).backup);
+  /// The flow closed: ask again what to offer.
+  final VoidCallback onOpened;
 
-  @override
-  void dispose() {
-    _offer.dispose();
-    super.dispose();
-  }
-
-  Future<void> _open(PatientAppState s) async {
+  Future<void> _open(BuildContext context, WidgetRef ref, PatientAppState s) async {
     final exit = await openRestoreFlow(context);
-    if (!mounted) return;
-    _offer.value = _ask();
+    if (!context.mounted) return;
+    onOpened();
     switch (exit) {
       case RestoreExitSignIn(:final email):
         s
@@ -255,39 +326,18 @@ class _RestoreEntryState extends ConsumerState<_RestoreEntry> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     return ValueListenableBuilder<Future<RestoreOffer>>(
-      valueListenable: _offer,
+      valueListenable: offer,
       builder: (context, offer, _) => FutureBuilder<RestoreOffer>(
         future: offer,
-        builder: (context, snap) {
-          final o = snap.data ?? RestoreOffer.none;
-          if (o == RestoreOffer.none) return const SizedBox.shrink();
-          if (o == RestoreOffer.finish) {
-            return Padding(
-              padding: const EdgeInsetsDirectional.only(bottom: 10),
-              child: RestoreResumeCard(s: s, onResume: () => unawaited(_open(s))),
-            );
-          }
-          return Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: 10),
-            child: PButton(
-              switch (o) {
-                RestoreOffer.finish => s.strings.restore.entry_finish,
-                RestoreOffer.restoreDrive => s.strings.restore.from_drive,
-                RestoreOffer.restore || RestoreOffer.none => s.strings.restore.entry_restore,
-              },
-              icon: LucideIcons.cloudDownload,
-              variant: BtnVariant.secondary,
-              large: true,
-              block: true,
-              accent: s.accent,
-              ar: s.rtl,
-              onTap: () => unawaited(_open(s)),
-            ),
-          );
-        },
+        builder: (context, snap) => snap.data == RestoreOffer.finish
+            ? Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 10),
+                child: RestoreResumeCard(s: s, onResume: () => unawaited(_open(context, ref, s))),
+              )
+            : const SizedBox.shrink(),
       ),
     );
   }
@@ -622,7 +672,7 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
       // typo gets offered to the keychain.
       TextInput.finishAutofillContext();
       s.setAuthContact(method: AuthMethod.email, email: address);
-      unawaited(enterAfterSignIn(context, ref, s));
+      unawaited(enterAfterSignIn(context, ref, s, offerRestore: true));
       return;
     }
 
@@ -1321,7 +1371,16 @@ const _disclosureReadTimeout = Duration(seconds: 10);
 /// presentation goes through [_DisclosureGateScreen], which — on accept — runs
 /// the real `AcceptDisclosureUseCase` (persist + cloud sync + domain event) and
 /// pops `true`. Only a persisted acceptance unlocks 'app'.
-Future<void> enterAfterSignIn(BuildContext context, WidgetRef ref, PatientAppState s) async {
+///
+/// [offerRestore]: an existing online account just signed in (not a new
+/// account, not device-only): before entering, its own cloud backup is
+/// offered once ([offerOwnBackupAfterSignIn]).
+Future<void> enterAfterSignIn(
+  BuildContext context,
+  WidgetRef ref,
+  PatientAppState s, {
+  bool offerRestore = false,
+}) async {
   // A restored account waiting to be set up: signed in to it, it is done;
   // signed in to another, the patient keeps or discards the restored data.
   switch (await settleRestoredAccount(context, ref, s)) {
@@ -1336,6 +1395,10 @@ Future<void> enterAfterSignIn(BuildContext context, WidgetRef ref, PatientAppSta
       return;
   }
   if (!context.mounted) return;
+  if (offerRestore) {
+    if (await offerOwnBackupAfterSignIn(context, ref, s) == SignInRestoreOutcome.switched) return;
+    if (!context.mounted) return;
+  }
   final DisclosureAcceptance? accepted;
   try {
     accepted = await ref
@@ -1537,7 +1600,9 @@ class _OtpScreenState extends ConsumerState<_OtpScreen> with WidgetsBindingObser
     // account enters the app directly; the Profile tab derives its completion
     // card from the actually-missing mandatory fields, and everything
     // DOB-gated (QR mint) stays fail-closed until Personal details is saved.
-    unawaited(enterAfterSignIn(context, ref, s));
+    // An existing account (a code signs in to it) is offered its backup; a
+    // new one has none.
+    unawaited(enterAfterSignIn(context, ref, s, offerRestore: !isNewUser));
   }
 
   @override

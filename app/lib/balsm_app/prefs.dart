@@ -102,6 +102,13 @@ class PatientAppPrefs extends ModulePreferences {
   Future<bool> backupConsentDeclined() async => await read<bool>('backupConsentDeclined') ?? false;
   Future<void> setBackupConsentDeclined(bool v) => write('backupConsentDeclined', v);
 
+  /// Accounts already asked, after signing in on this install, whether to
+  /// restore their backup: their backup owner tags (keyed hashes, never the
+  /// account id), space-separated. Asked once per account per install.
+  Future<Set<String>> backupRestoreAsked() async =>
+      (await read<String>('backupRestoreAsked') ?? '').split(' ').where((t) => t.isNotEmpty).toSet();
+  Future<void> setBackupRestoreAsked(Set<String> tags) => write('backupRestoreAsked', tags.join(' '));
+
   /// A restore brought back an account that is not set up yet (the account
   /// itself is kept in the keychain; this only says whether to look).
   Future<bool> backupRestoredAccountPending() async => await read<bool>('backupRestoredAccountPending') ?? false;
