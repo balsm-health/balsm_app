@@ -24,6 +24,7 @@ env:
     visible: "استخدمه على هذا الجهاز فقط"
     timeout: 10000
 - tapOn: "استخدمه على هذا الجهاز فقط"
+- runFlow: _device_only_start_fresh.yaml
 - tapOn:
     id: "emailField"
 - inputText: "qa.test.user@example.com"

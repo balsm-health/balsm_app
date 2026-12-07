@@ -24,6 +24,7 @@ env:
     timeout: 10000
 - takeScreenshot: 12-welcome-ar
 - tapOn: "استخدمه على هذا الجهاز فقط"
+- runFlow: _device_only_start_fresh.yaml
 - tapOn:
     id: "emailField"
 - inputText: "qa.test.user@example.com"

@@ -1,7 +1,10 @@
 appId: app.balsm.health
 # Row 24: someone else's backup (design 7.10-7.12). run.sh makes a backup as
 # qa.test.user, reinstalls, then this flow signs up a DIFFERENT device-only
-# account and restores from Storage & sync. Before anything is restored the
+# account and restores from Storage & sync. The backup's header tags its
+# owner, which is not this account, so it is listed under "Other backups"
+# (`restore.otherBackups`) and only restored once picked. Before anything is
+# restored the
 # app says "This backup belongs to someone else": Don't restore leaves the
 # phone as it was; Add as a family profile restores it as a separate profile
 # ("... is now a family profile"). A device-only backup has no account to
@@ -21,6 +24,7 @@ env:
     commands:
       - tapOn: "Skip"
 - tapOn: "Use on this device only"
+- runFlow: _device_only_start_fresh.yaml
 - tapOn:
     id: "emailField"
 - inputText: "qa.other.user@example.com"
@@ -62,14 +66,19 @@ env:
       visible: "Choose an account"
     commands:
       - tapOn: ${DRIVE_ACCOUNT}
-- runFlow:
-    when:
-      visible: "Welcome back"
-    commands:
-      - tapOn:
-          id: "restore.candidate.0"
-      - tapOn:
-          id: "restore.restoreChosen"
+# Never picked for the patient: the list comes first, the backup under
+# "Other backups".
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 60000
+- assertVisible:
+    id: "restore.otherBackups"
+- assertVisible: "Other backups"
+- takeScreenshot: 24-other-backups
+- tapOn:
+    id: "restore.candidate.0"
+- tapOn:
+    id: "restore.restoreChosen"
 - runFlow: _unlock_backup.yaml
 - extendedWaitUntil:
     visible: "This backup belongs to someone else"

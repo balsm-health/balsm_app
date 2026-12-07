@@ -169,7 +169,8 @@ adds regulatory exposure). **Chosen: platform keychain + backup password (requir
 backup/<backupId>/
   manifest            AES-GCM(BMK-derived) JSON, plus plaintext header:
                       format version, created-at, device model, platform,
-                      app version, wrapped-BMK (if password set)
+                      app version, wrapped-BMK (if password set), size,
+                      owner tags (added 2026-12-07, below)
   db/<generation>     encrypted DB snapshot (2 kept: latest + previous)
   files/<name>        encrypted vault file; name = HMAC(naming key, plaintext SHA-256)
 ```
@@ -199,12 +200,51 @@ backup/<backupId>/
 - Failures retry with backoff; status shows the last *successful* backup time
   and, if older than 7 days, a warning.
 
+- **Owner tags (added 2026-12-07):** the header lists, for each account in
+  the backup (never a pending-deletion one), `base64url(HMAC-SHA256(key =
+  UTF-8 "balsm.backup.owner.v1", msg = userId))` truncated to 16 bytes
+  (unpadded). A signed-in phone recognises its own account's backup before
+  any password; the raw id, email and health data never appear. The header
+  is the body's AAD, so a changed or stripped tag fails decode; the tags are
+  still only a hint until then, and the decoded owner is checked after
+  unlock. Added as an optional JSON key: the container version stays 2,
+  older readers ignore it, and a header without it means "owner unknown"
+  (listed with other accounts' backups). The writer fills it on every run
+  and keeps it on a password change.
+
 ### Restore
 
-- **When offered:** on first launch on a new phone, before the welcome
-  screen's sign-in options — "Restore from backup". iPhone checks iCloud
-  automatically and offers "Restore from Google Drive" as a second button;
-  Android asks for the Google account for Drive.
+- **When offered (changed 2026-12-07, "sign in first"; the design frames
+  still show the old Welcome "Restore from backup" button and are pending
+  update by the user):** Welcome shows only Sign in · Create account · Use
+  on this device only (plus the "Finish restoring" card for a restore cut
+  short).
+  - **Sign in** (online account): after sign-in succeeds and before
+    entering the app, the app looks in the platform's cloud (iCloud on
+    iPhone; Google Drive on Android via the existing silent → interactive
+    `drive.appdata` authorization — declining it just enters the app). A
+    backup whose owner tags name this account → "We found your backup from
+    <date>" (device name on the card), Restore / Start fresh. Restore runs
+    the restore flow on it (keychain / Block Store key, else the password);
+    no someone-else page, since it is the same account. Only other
+    accounts' backups (or of unknown owner) → no prompt; they are listed
+    under "Other backups" in Settings › Backup › Restore from backup, where
+    picking one runs the someone-else page. None → straight in. Asked once
+    per account per install (the account's owner tag is remembered; Start
+    fresh included); offline is retried at the next sign-in.
+  - **Create account:** no restore prompt.
+  - **Use on this device only:** first Start fresh (today's setup) /
+    Restore from backup → iCloud or Google Drive (iPhone; Android is Drive,
+    which asks only for Drive access, never a Balsm sign-in) → the backups
+    found by date and device → unlock → the restored account becomes this
+    phone's device-only account with the backup's own id. No someone-else
+    page (no account on the phone). An online account's backup is not
+    restored as device-only: "This backup belongs to <email> — sign in to
+    restore it" opens sign-in with the email filled in, and the sign-in
+    prompt above then offers it.
+  - Flag off: sign-in asks nothing; Use on this device only offers Restore
+    only when a backup is discoverable in the default cloud (or, Drive
+    without permission, as before).
 - **Key resolution:** BMK from the synced keychain if present → else ask for
   the password → else the backup can't be decrypted (explained plainly).
 - **Steps:** download manifest → latest DB generation (fall back to previous
@@ -315,9 +355,10 @@ counts of medical items.
   files" while a run uploads; runs resume across app sessions because
   uploaded objects are skipped.
 - **Flag switched off after users enabled backup:** new backups stop and the
-  backup UI hides, but the cloud backup is untouched and Restore (welcome
-  screen + a "Your backup in X is kept · Restore" row in the Storage sheet)
-  stays reachable. Turning the flag off never strands data.
+  backup UI hides, but the cloud backup is untouched and Restore (Use on
+  this device only → Restore from backup when a backup is found, and a
+  "Your backup in X is kept · Restore" row in the Storage sheet) stays
+  reachable. Turning the flag off never strands data.
 
 ## Release checklist (added 2026-12-06)
 

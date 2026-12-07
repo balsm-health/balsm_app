@@ -3,6 +3,8 @@ appId: app.balsm.health
 # the app: no new backups run; the "kept · Restore" row is shown and a
 # restore from it works. With the flag off, Profile -> Storage & sync opens
 # the Storage & sync sheet (phone space and the kept row, no cloud accounts).
+# The restore is this account's own backup (its header's owner tag matches),
+# so it is restored without a list and without "Other backups".
 env:
   BACKUP_PASSWORD: "BackupPw2026x"
 ---
@@ -17,6 +19,8 @@ env:
     id: "storage.connect.gdrive"
 - takeScreenshot: 11-kept-row
 - tapOn: ".*Your backup in Google Drive is kept.*"
+- assertNotVisible:
+    id: "restore.otherBackups"
 - runFlow: _restore_replace.yaml
 - extendedWaitUntil:
     visible: "Storage & sync"

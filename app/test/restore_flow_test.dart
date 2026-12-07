@@ -11,6 +11,7 @@ import 'package:app/balsm_app/i18n/strings.i69n.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
 import 'package:app/balsm_app/screens/remove_device_account.dart';
+import 'package:app/balsm_app/screens/restore_after_sign_in.dart';
 import 'package:app/balsm_app/screens/restore_flow.dart';
 import 'package:app/balsm_app/screens/restore_mismatch.dart';
 import 'package:auth/auth.dart';
@@ -117,8 +118,11 @@ class _Engine implements RestoreEngine {
   Completer<void>? resolveGate;
   Completer<void>? restoreGate;
 
+  int discovers = 0;
+
   @override
   Future<List<BackupCandidate>> discover() async {
+    discovers++;
     if (discoverError != null) throw discoverError!;
     return candidates;
   }
@@ -163,6 +167,7 @@ BackupCandidate _candidate(
   int? sizeBytes,
   bool thisDevice = false,
   bool locked = false,
+  List<String>? ownerTags,
 }) =>
     BackupCandidate(
       backupId: id,
@@ -174,11 +179,15 @@ BackupCandidate _candidate(
         platform: 'android',
         appVersion: '1.0',
         sizeBytes: sizeBytes,
+        ownerTags: ownerTags,
         wrappedKey: locked
             ? WrappedKey(salt: Uint8List(16), nonce: Uint8List(12), mac: Uint8List(16), cipherText: Uint8List(32))
             : null,
       ),
     );
+
+/// The header owner tags of [ids] (`backupOwnerTag`).
+Future<List<String>> _tags(List<String> ids) => Future.wait(ids.map(backupOwnerTag));
 
 const _server = ManifestAccount(
   id: 'srv-1',
@@ -213,6 +222,7 @@ void main() {
   late int dbBuilds;
   late _Service backupService;
   late _SignOut signOut;
+  late bool phoneHasData;
   RestoreExit? exit;
 
   setUpAll(() => registerFallbackValue(BackupTarget.drive));
@@ -231,6 +241,7 @@ void main() {
     when(() => signOut.call(serverSignOut: any(named: 'serverSignOut')))
         .thenAnswer((_) async => const AppSuccess<void>(null));
     exit = null;
+    phoneHasData = false;
     state = PatientAppState()..attachFlags(flagsWith({AppFlags.cloudBackup: true}));
   });
 
@@ -248,6 +259,7 @@ void main() {
         restoredDataProvider.overrideWithValue(data),
         offlineAccountServiceProvider.overrideWithValue(offlineService ?? offline),
         signOutUseCaseProvider.overrideWithValue(signOut),
+        phoneHasDataProvider.overrideWithValue(() async => phoneHasData),
         appDatabaseProvider.overrideWith((ref) {
           dbBuilds++;
           return _NoDb();
@@ -807,7 +819,9 @@ void main() {
 
   group('replacing data already on the phone', () {
     testWidgets('asks first; Cancel restores nothing', (tester) async {
-      engine.candidates = [_candidate('b1')];
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
 
       await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
       expect(find.text(r().replace_title), findsOneWidget);
@@ -821,7 +835,9 @@ void main() {
 
     testWidgets('Replace restores; the same account carries on', (tester) async {
       engine
-        ..candidates = [_candidate('b1')]
+        ..candidates = [
+          _candidate('b1', ownerTags: await _tags(['srv-1'])),
+        ]
         ..accounts = const [_server];
 
       await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
@@ -848,7 +864,9 @@ void main() {
 
     testWidgets('Settings "Restore from backup" opens the flow, which asks to replace', (tester) async {
       useScreen(tester, TargetPlatform.android);
-      engine.candidates = [_candidate('b1')];
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
       await accountStrings.loadFor(const Locale('en'));
       final router = GoRouter(
         initialLocation: '/backup',
@@ -1075,7 +1093,9 @@ void main() {
         (tester) async {
       final offlineService = OfflineAccountService(storage: keychain, hasher: _PlainHasher(), eventBus: EventBus());
       engine
-        ..candidates = [_candidate('b1')]
+        ..candidates = [
+          _candidate('b1', ownerTags: await _tags([_deviceOnly.id])),
+        ]
         ..accounts = const [_deviceOnly];
 
       await openFlow(tester, offlineService: offlineService);
@@ -1117,9 +1137,17 @@ void main() {
       /// Opens the flow signed in to 'other' over a backup of [owner].
       Future<void> openMismatch(WidgetTester tester, {ManifestAccount owner = _server}) async {
         engine
-          ..candidates = [_candidate('b1')]
+          ..candidates = [
+            _candidate('b1', ownerTags: await _tags([owner.id])),
+          ]
           ..accounts = [owner];
         await openFlow(tester, replaceExisting: true, current: const UserId.value('other'));
+        // Not this account's: listed under "Other backups", never picked for
+        // the patient.
+        expect(find.bySemanticsIdentifier('restore.otherBackups'), findsOneWidget);
+        expect(engine.restored, isEmpty);
+        await tester.tap(find.bySemanticsIdentifier('restore.restoreChosen'));
+        await frames(tester);
       }
 
       Future<void> pick(WidgetTester tester, MismatchChoice choice) async {
@@ -1404,13 +1432,17 @@ void main() {
       );
     });
 
-    Future<void> pumpWelcome(WidgetTester tester) async {
-      useScreen(tester, TargetPlatform.android);
+    Future<void> pumpWelcome(
+      WidgetTester tester, {
+      TargetPlatform platform = TargetPlatform.android,
+      OfflineAccountService? offlineService,
+    }) async {
+      useScreen(tester, platform);
       await tester.pumpWidget(
         ProviderScope(
           retry: noProviderRetry,
           overrides: [
-            ...overrides(),
+            ...overrides(offlineService: offlineService),
             deviceAccountRemoverProvider.overrideWithValue(remover),
             canShakeProvider.overrideWith((ref) async => true),
           ],
@@ -1425,37 +1457,180 @@ void main() {
       await frames(tester);
     }
 
-    testWidgets('offers Restore from backup with the flag on', (tester) async {
-      await pumpWelcome(tester);
-      expect(find.text(r().entry_restore), findsOneWidget);
-    });
+    /// Taps "Use on this device only".
+    Future<void> deviceOnly(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsIdentifier('welcome.deviceOnly'));
+      await frames(tester);
+    }
 
-    testWidgets('with the flag off, only when a backup is found', (tester) async {
-      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
-      await pumpWelcome(tester);
-      expect(find.text(r().entry_restore), findsNothing);
+    /// From the device-only choice, Restore from backup.
+    Future<void> restoreFromChoice(WidgetTester tester) async {
+      await deviceOnly(tester);
+      expect(find.text(r().device_title), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('deviceOnly.restore'));
+      await frames(tester);
+    }
 
-      // A fresh welcome screen asks again.
-      await tester.pumpWidget(const SizedBox());
+    testWidgets('the landing offers Sign in, Create account and Use on this device only; no Restore', (tester) async {
       engine.candidates = [_candidate('b1')];
       await pumpWelcome(tester);
-      expect(find.text(r().entry_restore), findsOneWidget);
+
+      final o = state.strings.onboarding;
+      expect(find.text(o.w_signin), findsOneWidget);
+      expect(find.text(o.w_create), findsOneWidget);
+      expect(find.bySemanticsIdentifier('welcome.deviceOnly'), findsOneWidget);
+      expect(find.text(r().entry_restore), findsNothing);
+      expect(find.text(r().from_drive), findsNothing);
     });
 
-    testWidgets('flag off on Android without Drive permission: Restore from Google Drive is offered', (tester) async {
+    testWidgets('Use on this device only asks Start fresh or Restore; Start fresh is the usual setup', (tester) async {
+      await pumpWelcome(tester);
+      await deviceOnly(tester);
+
+      expect(find.text(r().device_title), findsOneWidget);
+      expect(find.bySemanticsIdentifier('deviceOnly.startFresh'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('deviceOnly.restore'), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('deviceOnly.startFresh'));
+      await frames(tester);
+
+      expect(state.route, AppRoutes.phone);
+      // A popped page's exit transition outlasts [frames].
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(r().device_title), findsNothing);
+      expect(state.authIntent, AuthIntent.deviceOnly);
+      expect(engine.restored, isEmpty);
+    });
+
+    testWidgets('Back on the choice stays on the landing', (tester) async {
+      await pumpWelcome(tester);
+      await deviceOnly(tester);
+      await tester.tap(find.bySemanticsIdentifier('backup.stepBack'));
+      await frames(tester);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(r().device_title), findsNothing);
+      expect(find.bySemanticsIdentifier('welcome.deviceOnly'), findsOneWidget);
+      expect(state.route, isNot(AppRoutes.phone));
+    });
+
+    testWidgets('with the flag off and no backup, Use on this device only goes straight to setup', (tester) async {
+      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
+      await pumpWelcome(tester);
+      await deviceOnly(tester);
+
+      expect(find.text(r().device_title), findsNothing);
+      expect(state.route, AppRoutes.phone);
+      expect(state.authIntent, AuthIntent.deviceOnly);
+    });
+
+    testWidgets('with the flag off, a backup found in the default cloud still offers the choice', (tester) async {
+      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
+      engine.candidates = [_candidate('b1')];
+      await pumpWelcome(tester);
+      await deviceOnly(tester);
+
+      expect(find.text(r().device_title), findsOneWidget);
+    });
+
+    testWidgets('flag off on Android without Drive permission: Restore asks for Google Drive', (tester) async {
       state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
       engine.discoverError = const BackupUnavailableException('No Google Drive session');
       await pumpWelcome(tester);
-      expect(find.text(r().from_drive), findsOneWidget);
-      expect(find.text(r().entry_restore), findsNothing);
+
+      engine
+        ..discoverError = null
+        ..candidates = [_candidate('b1')];
+      await restoreFromChoice(tester);
+
+      expect(targets, contains(BackupTarget.drive));
     });
 
-    testWidgets('flag off: an offline cloud offers nothing', (tester) async {
+    testWidgets('flag off: an offline cloud offers no choice', (tester) async {
       state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
       engine.discoverError = const SocketException('down');
       await pumpWelcome(tester);
-      expect(find.text(r().from_drive), findsNothing);
-      expect(find.text(r().entry_restore), findsNothing);
+      await deviceOnly(tester);
+
+      expect(find.text(r().device_title), findsNothing);
+      expect(state.route, AppRoutes.phone);
+    });
+
+    testWidgets("a device-only backup becomes this phone's device-only account, with its own id", (tester) async {
+      final offlineService = OfflineAccountService(storage: keychain, hasher: _PlainHasher(), eventBus: EventBus());
+      engine
+        ..candidates = [_candidate('b1')]
+        ..accounts = const [_deviceOnly];
+      await pumpWelcome(tester, offlineService: offlineService);
+      await restoreFromChoice(tester);
+
+      expect(engine.restored, ['b1']);
+      expect(find.text(r().mm_title), findsNothing, reason: 'no account on the phone: nobody else to ask about');
+      expect(find.text(r().lock_title), findsOneWidget);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(1), 'a-long-password');
+      await tester.enterText(fields.at(2), 'a-long-password');
+      await tester.tap(find.bySemanticsIdentifier('restore.lock'));
+      await frames(tester);
+      await frames(tester);
+
+      expect(find.byType(RestoreFlow), findsNothing);
+      expect(find.text(r().device_title), findsNothing);
+      expect(state.accountMode, AccountMode.deviceOnly);
+      expect(keychain.data[OfflineAccountService.kUserId], _deviceOnly.id);
+      expect(data.calls, ['keep dev-1->dev-1']);
+    });
+
+    testWidgets("an online account's backup is not made device-only: sign in to restore it, email filled in",
+        (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..accounts = const [_server];
+      await pumpWelcome(tester);
+      await restoreFromChoice(tester);
+
+      expect(find.text(r().online_title('layla@example.test')), findsOneWidget);
+      expect(engine.restored, isEmpty, reason: 'nothing is written before signing in');
+      expect(find.text(r().lock_title), findsNothing);
+      await tester.tap(find.bySemanticsIdentifier('restore.onlineOwner.signIn'));
+      await frames(tester);
+      await frames(tester);
+
+      expect(find.byType(RestoreFlow), findsNothing);
+      expect(find.text(r().device_title), findsNothing);
+      expect(state.route, AppRoutes.phone);
+      expect(state.authIntent, AuthIntent.signIn);
+      expect(find.widgetWithText(TextField, 'layla@example.test'), findsOneWidget);
+      expect(keychain.data, isNot(contains(RestoredAccountRecord.storageKey)));
+    });
+
+    testWidgets('an online backup: Start fresh leaves the backup alone', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..accounts = const [_server];
+      await pumpWelcome(tester);
+      await restoreFromChoice(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.onlineOwner.startFresh'));
+      await frames(tester);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(RestoreFlow), findsNothing);
+      expect(engine.restored, isEmpty);
+      expect(find.text(r().device_title), findsOneWidget, reason: 'back on the choice');
+    });
+
+    testWidgets('iPhone asks where to look: iCloud or Google Drive', (tester) async {
+      engine.candidates = [_candidate('b1')];
+      await pumpWelcome(tester, platform: TargetPlatform.iOS);
+      await restoreFromChoice(tester);
+
+      expect(find.text(r().pick_title), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.pickCloud.icloud'), findsOneWidget);
+      expect(targets, isEmpty, reason: 'nothing is searched before the patient picks');
+      await tester.tap(find.bySemanticsIdentifier('restore.pickCloud.drive'));
+      await frames(tester);
+
+      expect(targets, [BackupTarget.drive]);
+      expect(engine.restored, ['b1']);
     });
 
     testWidgets('a restored account still to set up: the resume card', (tester) async {
@@ -1471,23 +1646,294 @@ void main() {
       await pumpWelcome(tester);
       expect(find.text(r().entry_finish), findsOneWidget);
     });
+  });
 
-    testWidgets('a restored server account leads to sign-in with its email filled in', (tester) async {
+  group('after signing in: your own backup', () {
+    SignInRestoreOutcome? outcome;
+
+    Future<void> signedIn(WidgetTester tester, {String current = 'srv-1'}) async {
+      useScreen(tester, TargetPlatform.android);
+      outcome = null;
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          overrides: overrides(current: UserId.value(current)),
+          child: AppScope(
+            state: state,
+            child: MaterialApp(
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => TextButton(
+                    onPressed: () async => outcome = await offerOwnBackupAfterSignIn(context, ref, state),
+                    child: const Text('signed in'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('signed in'));
+      await frames(tester);
+    }
+
+    Future<bool> asked(String id) async => state.backup.restoreAsked(await backupOwnerTag(id));
+
+    testWidgets('names the backup and its date; Restore brings it back without asking whose it is', (tester) async {
       engine
-        ..candidates = [_candidate('b1')]
+        ..candidates = [
+          _candidate('b1', model: 'Pixel 8', at: DateTime(2026, 11, 29, 9), ownerTags: await _tags(['srv-1'])),
+        ]
         ..accounts = const [_server];
-      await pumpWelcome(tester);
+      await signedIn(tester);
 
-      await tester.tap(find.text(r().entry_restore));
-      await frames(tester);
-      await tester.tap(find.descendant(of: find.byType(RestoreFlow), matching: find.text(r().signin)));
-      await frames(tester);
+      expect(find.textContaining(r().found_title('').trim()), findsOneWidget);
+      expect(find.textContaining('Nov 29, 2026'), findsWidgets);
+      expect(find.textContaining('Pixel 8'), findsOneWidget);
+      expect(targets, [BackupTarget.drive]);
+      expect(engine.restored, isEmpty);
+      await tester.tap(find.bySemanticsIdentifier('restore.foundYours.restore'));
       await frames(tester);
 
-      expect(find.byType(RestoreFlow), findsNothing);
-      expect(state.route, AppRoutes.phone);
-      expect(state.authIntent, AuthIntent.signIn);
-      expect(find.widgetWithText(TextField, 'layla@example.test'), findsOneWidget);
+      expect(find.text(r().mm_title), findsNothing);
+      expect(find.text(r().replace_title), findsNothing, reason: 'nothing on this phone to replace');
+      expect(engine.restored, ['b1']);
+      await finishDone(tester);
+      expect(outcome, SignInRestoreOutcome.enter);
+      expect(await asked('srv-1'), isTrue);
+      expect(state.backup.restoredAccountPending, isFalse);
+    });
+
+    testWidgets('the phone holds data: asks before replacing it', (tester) async {
+      phoneHasData = true;
+      engine
+        ..candidates = [
+          _candidate('b1', ownerTags: await _tags(['srv-1'])),
+        ]
+        ..accounts = const [_server];
+      await signedIn(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.foundYours.restore'));
+      await frames(tester);
+
+      expect(find.text(r().replace_title), findsOneWidget);
+      await tester.tap(find.text(state.strings.common.cancel));
+      await frames(tester);
+      expect(engine.restored, isEmpty);
+      expect(outcome, SignInRestoreOutcome.enter);
+    });
+
+    testWidgets('Start fresh is remembered: the next sign-in neither asks nor searches', (tester) async {
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
+      await signedIn(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.foundYours.startFresh'));
+      await frames(tester);
+
+      expect(engine.restored, isEmpty);
+      expect(outcome, SignInRestoreOutcome.enter);
+      expect(await asked('srv-1'), isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      final searches = engine.discovers;
+      await signedIn(tester);
+      expect(find.bySemanticsIdentifier('restore.foundYours.restore'), findsNothing);
+      expect(engine.discovers, searches);
+      expect(outcome, SignInRestoreOutcome.enter);
+    });
+
+    testWidgets("only other accounts' backups (or of unknown owner): nothing interrupts", (tester) async {
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-9'])),
+        _candidate('legacy'),
+      ];
+      await signedIn(tester);
+
+      expect(find.bySemanticsIdentifier('restore.foundYours.restore'), findsNothing);
+      expect(outcome, SignInRestoreOutcome.enter);
+      expect(await asked('srv-1'), isTrue);
+    });
+
+    testWidgets('no backup: straight in, and not searched again', (tester) async {
+      await signedIn(tester);
+      expect(find.bySemanticsIdentifier('restore.foundYours.restore'), findsNothing);
+      expect(outcome, SignInRestoreOutcome.enter);
+      expect(await asked('srv-1'), isTrue);
+    });
+
+    testWidgets("the backup this installation wrote is already here: it isn't offered", (tester) async {
+      engine.candidates = [
+        _candidate('b1', thisDevice: true, ownerTags: await _tags(['srv-1'])),
+      ];
+      await signedIn(tester);
+      expect(find.bySemanticsIdentifier('restore.foundYours.restore'), findsNothing);
+      expect(outcome, SignInRestoreOutcome.enter);
+    });
+
+    testWidgets('Google Drive access declined: straight in, and not asked again', (tester) async {
+      engine.discoverError = const BackupUnavailableException('declined');
+      await signedIn(tester);
+      expect(outcome, SignInRestoreOutcome.enter);
+      expect(await asked('srv-1'), isTrue);
+    });
+
+    testWidgets('offline: straight in, and the next sign-in looks again', (tester) async {
+      engine.discoverError = const SocketException('down');
+      await signedIn(tester);
+      expect(outcome, SignInRestoreOutcome.enter);
+      expect(await asked('srv-1'), isFalse);
+    });
+
+    testWidgets('with the flag off nothing is searched', (tester) async {
+      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
+      await signedIn(tester);
+      expect(engine.discovers, 0);
+      expect(find.bySemanticsIdentifier('restore.foundYours.restore'), findsNothing);
+      expect(outcome, SignInRestoreOutcome.enter);
+    });
+
+    testWidgets('a device-only account is never offered a sign-in restore', (tester) async {
+      state.setAccountMode(AccountMode.deviceOnly);
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
+      await signedIn(tester);
+      expect(engine.discovers, 0);
+    });
+
+    testWidgets('a tag that lies: the unlocked owner is checked, and nothing is written before the choice',
+        (tester) async {
+      engine
+        ..candidates = [
+          _candidate('b1', ownerTags: await _tags(['srv-1'])),
+        ]
+        ..accounts = const [_deviceOnly];
+      await signedIn(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.foundYours.restore'));
+      await frames(tester);
+
+      expect(find.text(r().mm_title), findsOneWidget);
+      expect(engine.restored, isEmpty);
+    });
+
+    testWidgets('entering after a sign-in offers the backup first, then enters; a new account is not offered',
+        (tester) async {
+      registerFallbackValue(const DisclosureId.value('consolidated'));
+      final dao = _Dao();
+      when(() => dao.watchAcceptance(any(), any())).thenAnswer(
+        (_) => Stream.value(
+          DisclosureAcceptance(
+            disclosureId: const DisclosureId.value('consolidated'),
+            version: '1',
+            countryCodeAtAccept: 'EG',
+            supervisoryAuthorityNameAtAccept: 'x',
+            preferredLanguageAtAccept: 'en',
+            acceptedAt: DateTime.utc(2026),
+          ),
+        ),
+      );
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
+      useScreen(tester, TargetPlatform.android);
+      state.route = AppRoutes.phone;
+      Future<void> pump({required bool offer}) => tester.pumpWidget(
+            ProviderScope(
+              retry: noProviderRetry,
+              overrides: [
+                ...overrides(current: const UserId.value('srv-1')),
+                disclosureDaoProvider.overrideWithValue(dao),
+              ],
+              child: AppScope(
+                state: state,
+                child: MaterialApp(
+                  home: Scaffold(
+                    body: Consumer(
+                      builder: (context, ref, _) => TextButton(
+                        onPressed: () => enterAfterSignIn(context, ref, state, offerRestore: offer),
+                        child: const Text('enter'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+      await pump(offer: false);
+      await tester.tap(find.text('enter'));
+      await frames(tester);
+      expect(engine.discovers, 0, reason: 'a new account has no backup to look for');
+      expect(state.route, AppRoutes.app);
+
+      state.route = AppRoutes.phone;
+      await tester.pumpWidget(const SizedBox());
+      await pump(offer: true);
+      await tester.tap(find.text('enter'));
+      await frames(tester);
+      expect(state.route, AppRoutes.phone, reason: 'asked before entering');
+      await tester.tap(find.bySemanticsIdentifier('restore.foundYours.startFresh'));
+      await frames(tester);
+      expect(state.route, AppRoutes.app);
+    });
+  });
+
+  group('Settings: Other backups', () {
+    testWidgets("yours first; other accounts' and unknown ones apart; picking one asks whose it is", (tester) async {
+      engine
+        ..candidates = [
+          _candidate('mine', model: 'Pixel 8', ownerTags: await _tags(['srv-1'])),
+          _candidate('theirs', model: 'Galaxy A17', ownerTags: await _tags(['srv-9'])),
+          _candidate('old', model: 'iPhone 12'),
+        ]
+        ..accounts = const [
+          ManifestAccount(id: 'srv-9', type: 'server', displayName: 'Omar', email: 'omar@example.test'),
+        ];
+      await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+
+      expect(find.bySemanticsIdentifier('restore.otherBackups'), findsOneWidget);
+      expect(find.text(r().others_title), findsOneWidget);
+      expect(find.text(r().card_title), findsOneWidget);
+      expect(find.text(r().card_title_other), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: find.bySemanticsIdentifier('restore.otherBackups'),
+          matching: find.textContaining('Pixel 8'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.bySemanticsIdentifier('restore.otherBackups'),
+          matching: find.textContaining('Galaxy A17'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.getSemantics(find.bySemanticsIdentifier('restore.candidate.0')), isSemantics(isChecked: true));
+
+      await tester.tap(find.textContaining('Galaxy A17'));
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.restoreChosen'));
+      await frames(tester);
+
+      expect(find.text(r().mm_title), findsOneWidget);
+      expect(find.text('omar@example.test'), findsOneWidget);
+      expect(engine.restored, isEmpty);
+    });
+
+    testWidgets('only other backups: listed, none restored until one is picked', (tester) async {
+      engine.candidates = [
+        _candidate('theirs', ownerTags: await _tags(['srv-9'])),
+      ];
+      await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+
+      expect(find.text(r().choose_others), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.otherBackups'), findsOneWidget);
+      expect(engine.restored, isEmpty);
+      expect(find.text(r().replace_title), findsNothing);
     });
   });
 

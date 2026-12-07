@@ -1,6 +1,7 @@
 appId: app.balsm.health
 # Repro for the earlier finding "Back up now shows no progress/skip/error and
-# Last backup doesn't change". Needs a backup already set up (_make_backup).
+# Last backup doesn't change". Needs a backup already set up (_make_backup,
+# whose device-only setup now passes the Start fresh / Restore choice).
 # run.sh row 00 captures the app's logcat around this flow.
 ---
 - runFlow: _unlock.yaml

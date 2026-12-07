@@ -17,6 +17,7 @@ appId: app.balsm.health
     visible: "Use on this device only"
     timeout: 10000
 - tapOn: "Use on this device only"
+- runFlow: _device_only_start_fresh.yaml
 - tapOn:
     id: "emailField"
 - inputText: "qa.test.user@example.com"

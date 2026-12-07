@@ -1,20 +1,33 @@
 appId: app.balsm.health
-# Fresh install ("new phone") -> Welcome -> Restore from backup -> Google
-# account -> newest backup. Ends on the password prompt or the lock step.
+# Fresh install ("new phone") -> Welcome -> Use on this device only ->
+# Restore from backup (`deviceOnly.restore`) -> Google account (Drive access
+# only, no Balsm sign-in) -> newest backup. The backups are device-only
+# accounts', so the restored account becomes this phone's device-only account.
+# Ends on the password prompt or the lock step. Welcome itself has no Restore
+# button (an online account's backup is offered after signing in instead).
 env:
   DRIVE_ACCOUNT: ".*@balsm\\.health"
 ---
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Skip|Restore from backup"
+    visible: "Skip|Use on this device only"
     timeout: 20000
 - runFlow:
     when:
       visible: "Skip"
     commands:
       - tapOn: "Skip"
-- tapOn: "Restore from backup"
+- assertNotVisible: "Restore from backup"
+- tapOn:
+    id: "welcome.deviceOnly"
+- extendedWaitUntil:
+    visible:
+      id: "deviceOnly.restore"
+    timeout: 20000
+- takeScreenshot: device-only-choice
+- tapOn:
+    id: "deviceOnly.restore"
 # Google's chooser opens a moment later, or not at all when this install
 # already has Drive access.
 - extendedWaitUntil:

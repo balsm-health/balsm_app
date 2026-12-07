@@ -1,0 +1,16 @@
+appId: app.balsm.health
+# Right after "Use on this device only": with a restore to offer (the
+# cloud_backup flag on, or a backup found), the app first asks Start fresh or
+# Restore from backup. Start fresh goes on to the usual device-only setup.
+---
+- extendedWaitUntil:
+    visible:
+      id: "deviceOnly.startFresh|emailField"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: "deviceOnly.startFresh"
+    commands:
+      - tapOn:
+          id: "deviceOnly.startFresh"

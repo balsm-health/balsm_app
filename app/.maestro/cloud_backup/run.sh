@@ -105,6 +105,7 @@ row() {
       adb_ logcat -c
       local r=0; flow 00-back-up-now.yaml || r=$?
       logcat "$EVIDENCE/00-back-up-now/logcat-app.txt"; return $r ;;
+    # 03: restore on a "new phone" goes Use on this device only -> Restore from backup.
     03) reinstall; flow _make_backup.yaml; reinstall; flow 03-restore-password.yaml ;;
     08)
       reinstall; flow _make_backup.yaml; flow 08-remove-account-guard.yaml
@@ -124,7 +125,10 @@ row() {
     18) row 03; flow 18-restore-while-in-use.yaml ;;
     20) reinstall; flow _make_backup.yaml; flow 20-start-over-restore.yaml ;;
     23) reinstall; flow _make_backup.yaml; flow 23-storage-breakdown.yaml ;;
-    # 24: a backup made by one device-only account, restored while another is signed in.
+    # 24: a backup made by one device-only account, restored while another is signed in
+    # (listed under "Other backups", then "This backup belongs to someone else").
+    # 25/26 (restore offered after signing in; an online backup from Use on this device
+    # only) need an online test account: run by hand (README).
     24) reinstall; flow _make_backup.yaml; reinstall; flow 24-someone-elses-backup.yaml ;;
     *) echo "no flow for row $1 (see README: N/A or not automatable)"; return 2 ;;
   esac
