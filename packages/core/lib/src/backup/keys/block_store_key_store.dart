@@ -35,6 +35,21 @@ class BlockStoreKeyStore implements CloudKeyStore {
     return bytes == null ? null : VaultedKey(backupId, bytes);
   }
 
+  /// Whether Block Store holds any Balsm backup key, without reading one: a
+  /// hint, before Google Drive is connected, that this Google account has a
+  /// backup. Answers only yes or no (no ids, no key bytes). Never asks the
+  /// user anything; false when Block Store cannot be read (no Google Play
+  /// services, no plugin, or any platform error).
+  Future<bool> hasAnyKey() async {
+    try {
+      return await _channel.invokeMethod<bool>('hasAnyKey') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   @override
   Future<void> delete(String backupId) => _channel.invokeMethod<void>('delete', {'key': _entry(backupId)});
 

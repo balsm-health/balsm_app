@@ -87,4 +87,30 @@ void main() {
     reply = (_) => throw PlatformException(code: 'blockstore', message: 'boom');
     await expectLater(store.get('backup-1'), throwsA(isA<PlatformException>()));
   });
+
+  group('hasAnyKey', () {
+    test('asks the platform yes or no, naming no entry', () async {
+      reply = (_) => true;
+      expect(await store.hasAnyKey(), isTrue);
+      expect(calls.single.method, 'hasAnyKey');
+      expect(calls.single.arguments, isNull);
+    });
+
+    test('is false when the platform says no or answers null', () async {
+      reply = (_) => false;
+      expect(await store.hasAnyKey(), isFalse);
+      reply = (_) => null;
+      expect(await store.hasAnyKey(), isFalse);
+    });
+
+    test('is false when Block Store cannot be read', () async {
+      reply = (_) => throw PlatformException(code: 'blockstore', message: 'no GMS');
+      expect(await store.hasAnyKey(), isFalse);
+    });
+
+    test('is false when the plugin is missing', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+      expect(await store.hasAnyKey(), isFalse);
+    });
+  });
 }
