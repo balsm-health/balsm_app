@@ -41,6 +41,9 @@ class DataLocPill extends StatelessWidget {
           child: Container(
             height: 34,
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 5),
+            // The tap target stretches the pill to its minimum width; keep the
+            // icons centred in it rather than hugging the start edge.
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.pill),
               border: Border.all(color: AppColors.border),
