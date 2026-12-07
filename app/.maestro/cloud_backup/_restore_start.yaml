@@ -1,6 +1,9 @@
 appId: app.balsm.health
-# Fresh install ("new phone") -> Welcome -> Use on this device only ->
-# Restore from backup (`deviceOnly.restore`) -> Google account (Drive access
+# Fresh install ("new phone") -> Welcome -> Use on this device only -> the
+# app looks for a backup (Block Store key, no prompt): "You have a Balsm
+# backup in Google Drive" -> Connect Google Drive (`deviceOnly.connectDrive`);
+# or, when Block Store has no key (cleared), the setup's "Restore from a
+# backup" link (`deviceOnly.restoreLink`) -> Google account (Drive access
 # only, no Balsm sign-in) -> newest backup. The backups are device-only
 # accounts', so the restored account becomes this phone's device-only account.
 # Ends on the password prompt or the lock step. Welcome itself has no Restore
@@ -23,11 +26,24 @@ env:
     id: "welcome.deviceOnly"
 - extendedWaitUntil:
     visible:
-      id: "deviceOnly.restore"
+      id: "deviceOnly.connectDrive|deviceOnly.restoreLink"
     timeout: 20000
-- takeScreenshot: device-only-choice
-- tapOn:
-    id: "deviceOnly.restore"
+- runFlow:
+    when:
+      visible:
+        id: "deviceOnly.connectDrive"
+    commands:
+      - takeScreenshot: device-only-found-drive
+      - tapOn:
+          id: "deviceOnly.connectDrive"
+- runFlow:
+    when:
+      visible:
+        id: "deviceOnly.restoreLink"
+    commands:
+      - takeScreenshot: device-only-setup-restore-link
+      - tapOn:
+          id: "deviceOnly.restoreLink"
 # Google's chooser opens a moment later, or not at all when this install
 # already has Drive access.
 - extendedWaitUntil:

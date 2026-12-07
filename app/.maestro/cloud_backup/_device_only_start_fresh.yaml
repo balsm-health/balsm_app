@@ -1,16 +1,24 @@
 appId: app.balsm.health
-# Right after "Use on this device only": with a restore to offer (the
-# cloud_backup flag on, or a backup found), the app first asks Start fresh or
-# Restore from backup. Start fresh goes on to the usual device-only setup.
+# Right after "Use on this device only": the app looks for a backup for up to
+# 5 s (`deviceOnly.checking`). On Android it asks Block Store whether a Balsm
+# backup key exists (no prompt). With a key it shows "You have a Balsm backup
+# in Google Drive" (`deviceOnly.connectDrive` / `deviceOnly.found.startFresh`);
+# this flow taps Start fresh. With none it goes straight to the usual
+# device-only setup (`emailField`).
 ---
 - extendedWaitUntil:
     visible:
-      id: "deviceOnly.startFresh|emailField"
+      id: "deviceOnly.found.startFresh|emailField"
     timeout: 20000
 - runFlow:
     when:
       visible:
-        id: "deviceOnly.startFresh"
+        id: "deviceOnly.found.startFresh"
     commands:
+      - takeScreenshot: device-only-found
       - tapOn:
-          id: "deviceOnly.startFresh"
+          id: "deviceOnly.found.startFresh"
+- extendedWaitUntil:
+    visible:
+      id: "emailField"
+    timeout: 10000

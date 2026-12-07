@@ -53,8 +53,8 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 
 | File | What |
 |---|---|
-| `_setup_device_account.yaml` | fresh install -> device-only account (Start fresh on the choice) -> privacy consent |
-| `_device_only_start_fresh.yaml` | right after "Use on this device only": taps Start fresh (`deviceOnly.startFresh`) when the Start fresh / Restore choice is shown |
+| `_setup_device_account.yaml` | fresh install -> device-only account (Start fresh when a backup is found first) -> privacy consent |
+| `_device_only_start_fresh.yaml` | right after "Use on this device only": waits out the look for a backup (`deviceOnly.checking`, up to 5 s); taps Start fresh (`deviceOnly.found.startFresh`) when a backup was found, then waits for the setup (`emailField`) |
 | `_enable_backup_drive.yaml` | consent sheet -> Back up -> Google account (optional: Google skips the chooser once access is granted) -> backup password |
 | `_add_fake_med.yaml` | adds the `TestMedAlpha` marker medication |
 | `_make_backup.yaml` | the three above + Back up now, waits for "Your backup is up to date" |
@@ -62,12 +62,12 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `_open_backup_settings.yaml` | Profile -> Storage & sync (the screen, flag on) |
 | `_unlock_backup.yaml` | backup password -> Unlock backup (when asked) |
 | `_restore_replace.yaml` | restore over this phone's data -> Replace -> Everything's back -> Continue; fails on "This backup belongs to someone else" |
-| `_restore_start.yaml` | Welcome (asserts no Restore button) -> Use on this device only -> Restore from backup (`deviceOnly.restore`) -> Google account (Drive access only) -> newest backup |
+| `_restore_start.yaml` | Welcome (asserts no Restore button) -> Use on this device only -> Connect Google Drive (`deviceOnly.connectDrive`, a Block Store key found) or, with no key (cleared by the reinstall), the setup's "Restore from a backup" (`deviceOnly.restoreLink`) -> Google account (Drive access only) -> newest backup |
 | `_restore_finish.yaml` | lock password -> finish -> `TestMedAlpha` is back; no backup ask after a restore (backup turns itself on) |
 | `design-check-en.yaml`, `design-check-ar.yaml`, `_design_check.yaml` | fresh install (English / Arabic) -> a screenshot of every new backup screen: backup ask, Where, password sheet, Storage & sync, each cloud's screen, Disconnect sheet, restore list, password, Replace, Everything's back. Copy them to `docs/qa/evidence/cloud-backup/design-check/` |
 | `consent-after-signup.yaml` | after `run.sh reinstall`: device-only account, then asserts the one-time backup ask appears within 20 s. Repeat it over several installs to check the ask is deterministic |
 | `design-check-guard-{en,ar}.yaml` (`_design_check_guard.yaml`) | right after `design-check-<lang>`: Profile -> Remove this account -> a screenshot of the removal guard, then Back (nothing removed) |
-| `design-check-restore-password-{en,ar}.yaml` (`_design_check_restore_password.yaml`) | after `run.sh reinstall`: Welcome (Arabic for `-ar`) -> Use on this device only -> Restore from backup -> a screenshot of the password step; nothing restored |
+| `design-check-restore-password-{en,ar}.yaml` (`_design_check_restore_password.yaml`) | after `run.sh reinstall`: Welcome (Arabic for `-ar`) -> Use on this device only -> Connect Google Drive or "Restore from a backup" -> a screenshot of the password step; nothing restored |
 | `NN-*.yaml` | one per matrix row (`00` reproduces the Back up now finding) |
 | `18b-after-restore-check.yaml` | row 18's last steps alone (Meds shows the restored data with no relaunch), to re-check without another restore |
 | `24-someone-elses-backup.yaml` | a backup made by `qa.test.user`, restored from Storage & sync while `qa.other.user` is signed in: listed under "Other backups" (`restore.otherBackups`), then "This backup belongs to someone else" before anything is restored (no "Sign in as" for a device-only backup), Don't restore, then again as a family profile -> "... is now a family profile" |
@@ -104,9 +104,14 @@ exposes them to Maestro as `id:`), not by position:
   `backup.passwordSaved` (the "I've saved my password" tick that Save waits
   for), `backup.passwordSave`.
 - Welcome: `welcome.deviceOnly` (there is no Restore button on Welcome). Use on
-  this device only first asks `deviceOnly.startFresh` / `deviceOnly.restore`
-  (route `auth/device_only_choice`) when a restore can be offered; on iPhone
-  the restore then asks where to look, `restore.pickCloud.<icloud|drive>`. An
+  this device only first looks for a backup (route `auth/device_only_detect`,
+  `deviceOnly.checking`, at most 5 s, no prompt): iPhone lists iCloud, Android
+  asks Block Store whether a Balsm key exists. iCloud backups found:
+  `deviceOnly.found.restore` / `deviceOnly.found.startFresh`, older ones behind
+  `deviceOnly.found.others` (cards `deviceOnly.found.candidate.<n>`). A Block
+  Store key: `deviceOnly.connectDrive` / `deviceOnly.found.startFresh`. Nothing:
+  straight to the setup, whose foot has `deviceOnly.restoreLink` ("Restore from
+  a backup"; on iPhone it asks where to look, `restore.pickCloud.<icloud|drive>`). An
   online account's backup there shows `restore.onlineOwner.signIn` /
   `restore.onlineOwner.startFresh`.
 - After signing in (route `backup/found_yours`): `restore.foundYours.restore`,

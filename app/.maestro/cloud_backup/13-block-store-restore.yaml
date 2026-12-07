@@ -2,7 +2,10 @@ appId: app.balsm.health
 # Row 13: Android backup with a password -> uninstall + reinstall on the SAME
 # phone -> restore. Block Store data is deleted with the app on uninstall
 # (Play services clears it; only a new phone set up from a Google backup gets
-# it back), so the backup password IS asked, and it restores the data.
+# it back), so the backup password IS asked, and it restores the data. With
+# no key, "Use on this device only" finds nothing and opens the setup; the
+# restore starts from its "Restore from a backup" link (`_restore_start`). A
+# phone set up from a Google backup would show Connect Google Drive instead.
 # run.sh row 13 does _make_backup, the reinstall, then this flow.
 ---
 - runFlow: _restore_start.yaml

@@ -233,18 +233,35 @@ backup/<backupId>/
     per account per install (the account's owner tag is remembered; Start
     fresh included); offline is retried at the next sign-in.
   - **Create account:** no restore prompt.
-  - **Use on this device only:** first Start fresh (today's setup) /
-    Restore from backup → iCloud or Google Drive (iPhone; Android is Drive,
-    which asks only for Drive access, never a Balsm sign-in) → the backups
-    found by date and device → unlock → the restored account becomes this
-    phone's device-only account with the backup's own id. No someone-else
-    page (no account on the phone). An online account's backup is not
-    restored as device-only: "This backup belongs to <email> — sign in to
-    restore it" opens sign-in with the email filled in, and the sign-in
-    prompt above then offers it.
-  - Flag off: sign-in asks nothing; Use on this device only offers Restore
-    only when a backup is discoverable in the default cloud (or, Drive
-    without permission, as before).
+  - **Use on this device only (detection first, 2026-12-07; frames pending
+    the user's update):** a brief check (at most 5 s, never blocked by a
+    network error, no prompt) before setup:
+    - iPhone: Balsm backups in the private CloudKit database of the phone's
+      iCloud account (iCloud unavailable or signed out = none). Found → "We
+      found your backup from <date>" (device card; newest first, older ones
+      behind "n other backups") → Restore (iCloud Keychain key, else the
+      password) / Start fresh.
+    - Android: Block Store asked whether any Balsm backup key exists (a
+      yes/no; no key read, no consent UI; Drive is not asked). Yes → "You
+      have a Balsm backup in Google Drive" → Connect Google Drive (the
+      existing interactive `drive.appdata` authorization → search → list →
+      unlock / restore) / Start fresh. Connected but nothing in Drive → "No
+      backup found", then Start fresh continues to setup.
+    - Nothing found, timeout or error → straight into the device-only setup
+      (no choice screen). Its foot has "Restore from a backup": the manual
+      path (iPhone: iCloud or Google Drive; Android: Drive) for what the
+      check cannot see (Drive on an iPhone, a cleared Block Store).
+    - Restored as before: the restored account becomes this phone's
+      device-only account with the backup's own id; no someone-else page (no
+      account on the phone). An online account's backup is not restored as
+      device-only: "This backup belongs to <email> — sign in to restore it"
+      opens sign-in with the email filled in, and the sign-in prompt above
+      then offers it.
+  - Flag off: sign-in asks nothing; Use on this device only looks the same
+    way (the earlier rule already offered a restore whenever a backup was
+    discoverable), and the setup's "Restore from a backup" stays on Android
+    only (Drive cannot be searched without asking, so turning the flag off
+    never strands a backup).
 - **Key resolution:** BMK from the synced keychain if present → else ask for
   the password → else the backup can't be decrypted (explained plainly).
 - **Steps:** download manifest → latest DB generation (fall back to previous

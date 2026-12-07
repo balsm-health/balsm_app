@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io' show FileSystemException, SocketException;
 
-import 'package:account/account.dart' show BackupSettingsScreen, accountStrings, kBackupRestoreRoute;
+import 'package:account/account.dart'
+    show BackupSettingsScreen, accountMessagesOf, accountStrings, formatBackupDate, kBackupRestoreRoute;
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/auth/device_account_remover.dart';
 import 'package:app/balsm_app/backup/backup_wiring.dart' show keptBackupIdProvider;
@@ -10,6 +11,7 @@ import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/i18n/strings.i69n.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
+import 'package:app/balsm_app/screens/device_only_detect.dart';
 import 'package:app/balsm_app/screens/remove_device_account.dart';
 import 'package:app/balsm_app/screens/restore_after_sign_in.dart';
 import 'package:app/balsm_app/screens/restore_flow.dart';
@@ -22,6 +24,7 @@ import 'package:drift/drift.dart' as drift show Table;
 import 'package:drift/drift.dart' show GeneratedDatabase, TableInfo;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -1423,6 +1426,10 @@ void main() {
   group('welcome', () {
     late _Remover remover;
 
+    /// What Block Store answers `hasAnyKey` (Android's look before setup).
+    late bool blockStoreHasKey;
+    const blockStore = MethodChannel('balsm/blockstore');
+
     setUp(() {
       remover = _Remover();
       FlavorConfig.init(
@@ -1430,12 +1437,22 @@ void main() {
         flavor: Flavor.dev,
         servers: const [ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5050')],
       );
+      blockStoreHasKey = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        blockStore,
+        (call) async => call.method == 'hasAnyKey' ? blockStoreHasKey : null,
+      );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(blockStore, null),
+      );
     });
 
     Future<void> pumpWelcome(
       WidgetTester tester, {
       TargetPlatform platform = TargetPlatform.android,
       OfflineAccountService? offlineService,
+      DeviceOnlyBackupDetector? detector,
     }) async {
       useScreen(tester, platform);
       await tester.pumpWidget(
@@ -1443,6 +1460,7 @@ void main() {
           retry: noProviderRetry,
           overrides: [
             ...overrides(offlineService: offlineService),
+            if (detector != null) deviceOnlyBackupDetectorProvider.overrideWithValue(detector),
             deviceAccountRemoverProvider.overrideWithValue(remover),
             canShakeProvider.overrideWith((ref) async => true),
           ],
@@ -1463,11 +1481,25 @@ void main() {
       await frames(tester);
     }
 
-    /// From the device-only choice, Restore from backup.
-    Future<void> restoreFromChoice(WidgetTester tester) async {
-      await deviceOnly(tester);
-      expect(find.text(r().device_title), findsOneWidget);
-      await tester.tap(find.bySemanticsIdentifier('deviceOnly.restore'));
+    /// On the device-only setup (no choice screen first).
+    void expectSetup({bool link = true}) {
+      expect(state.route, AppRoutes.phone);
+      expect(state.authIntent, AuthIntent.deviceOnly);
+      expect(find.text(state.strings.auth.device_title), findsOneWidget);
+      expect(find.bySemanticsIdentifier('deviceOnly.restoreLink'), link ? findsOneWidget : findsNothing);
+    }
+
+    /// "We found your backup from <date>", in English.
+    String foundTitle(DateTime at) => r().found_title(formatBackupDate(accountMessagesOf('en'), at));
+
+    /// Sets the lock password of the restored device-only account.
+    Future<void> lockRestored(WidgetTester tester) async {
+      expect(find.text(r().lock_title), findsOneWidget);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(1), 'a-long-password');
+      await tester.enterText(fields.at(2), 'a-long-password');
+      await tester.tap(find.bySemanticsIdentifier('restore.lock'));
+      await frames(tester);
       await frames(tester);
     }
 
@@ -1483,154 +1515,386 @@ void main() {
       expect(find.text(r().from_drive), findsNothing);
     });
 
-    testWidgets('Use on this device only asks Start fresh or Restore; Start fresh is the usual setup', (tester) async {
-      await pumpWelcome(tester);
-      await deviceOnly(tester);
+    group('looking for a backup first', () {
+      testWidgets('a brief check, then nothing found: straight to setup, with "Restore from a backup"', (tester) async {
+        final look = Completer<DeviceOnlyDetection>();
+        await pumpWelcome(tester, detector: () => look.future);
+        await deviceOnly(tester);
 
-      expect(find.text(r().device_title), findsOneWidget);
-      expect(find.bySemanticsIdentifier('deviceOnly.startFresh'), findsOneWidget);
-      expect(find.bySemanticsIdentifier('deviceOnly.restore'), findsOneWidget);
-      await tester.tap(find.bySemanticsIdentifier('deviceOnly.startFresh'));
-      await frames(tester);
+        expect(find.bySemanticsIdentifier('deviceOnly.checking'), findsOneWidget);
+        expect(find.text(r().detect_checking), findsOneWidget);
+        expect(state.route, isNot(AppRoutes.phone));
 
-      expect(state.route, AppRoutes.phone);
-      // A popped page's exit transition outlasts [frames].
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text(r().device_title), findsNothing);
-      expect(state.authIntent, AuthIntent.deviceOnly);
-      expect(engine.restored, isEmpty);
+        look.complete(const NoBackupDetected());
+        await frames(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expectSetup();
+        expect(find.bySemanticsIdentifier('deviceOnly.checking'), findsNothing);
+        expect(targets, isEmpty, reason: 'nothing found: no cloud is searched');
+      });
+
+      testWidgets('Android with no Block Store key: setup; Google Drive is never asked', (tester) async {
+        await pumpWelcome(tester);
+        await deviceOnly(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expectSetup();
+        expect(targets, isEmpty);
+        expect(engine.discovers, 0);
+      });
+
+      testWidgets('a look that takes too long: setup after 5 seconds', (tester) async {
+        await pumpWelcome(tester, detector: () => Completer<DeviceOnlyDetection>().future);
+        await deviceOnly(tester);
+        await tester.pump(kDeviceOnlyDetectTimeout - const Duration(milliseconds: 500));
+        expect(find.bySemanticsIdentifier('deviceOnly.checking'), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 1));
+        await frames(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expectSetup();
+      });
+
+      testWidgets('a look that fails: setup, no error shown', (tester) async {
+        await pumpWelcome(tester, detector: () async => throw const SocketException('down'));
+        await deviceOnly(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expectSetup();
+      });
+
+      testWidgets('iPhone with no iCloud account: setup', (tester) async {
+        engine.discoverError = const BackupUnavailableException('No iCloud account');
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expectSetup();
+        expect(targets, [BackupTarget.icloud]);
+      });
+
+      testWidgets('Back while checking returns to the landing', (tester) async {
+        await pumpWelcome(tester, detector: () => Completer<DeviceOnlyDetection>().future);
+        await deviceOnly(tester);
+        await tester.tap(find.bySemanticsIdentifier('backup.stepBack'));
+        await frames(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.bySemanticsIdentifier('deviceOnly.checking'), findsNothing);
+        expect(find.bySemanticsIdentifier('welcome.deviceOnly'), findsOneWidget);
+        expect(state.route, isNot(AppRoutes.phone));
+
+        // The look running out afterwards does not open the setup.
+        await tester.pump(kDeviceOnlyDetectTimeout);
+        expect(state.route, isNot(AppRoutes.phone));
+      });
     });
 
-    testWidgets('Back on the choice stays on the landing', (tester) async {
-      await pumpWelcome(tester);
-      await deviceOnly(tester);
-      await tester.tap(find.bySemanticsIdentifier('backup.stepBack'));
-      await frames(tester);
-      await tester.pump(const Duration(seconds: 1));
+    group('iPhone: a backup in iCloud', () {
+      testWidgets("found: its date and device; Restore unlocks with the keychain and keeps the backup's own id",
+          (tester) async {
+        final offlineService = OfflineAccountService(storage: keychain, hasher: _PlainHasher(), eventBus: EventBus());
+        engine
+          ..candidates = [_candidate('b1', model: 'iPhone 15', at: DateTime.utc(2026, 11, 20))]
+          ..accounts = const [_deviceOnly];
+        await pumpWelcome(tester, platform: TargetPlatform.iOS, offlineService: offlineService);
+        await deviceOnly(tester);
 
-      expect(find.text(r().device_title), findsNothing);
-      expect(find.bySemanticsIdentifier('welcome.deviceOnly'), findsOneWidget);
-      expect(state.route, isNot(AppRoutes.phone));
+        expect(targets, [BackupTarget.icloud], reason: 'iCloud is listed silently');
+        expect(find.text(foundTitle(DateTime.utc(2026, 11, 20))), findsOneWidget);
+        expect(find.textContaining('iPhone 15'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('deviceOnly.found.others'), findsNothing);
+        expect(engine.restored, isEmpty, reason: 'nothing restored before the patient says so');
+
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.restore'));
+        await frames(tester);
+        expect(engine.resolved, [null], reason: 'the keychain key, no password asked');
+        expect(engine.restored, ['b1']);
+        expect(find.text(r().mm_title), findsNothing, reason: 'no account on the phone: nobody else to ask about');
+
+        await lockRestored(tester);
+        expect(find.byType(RestoreFlow), findsNothing);
+        expect(find.byType(DeviceOnlyDetectPage), findsNothing);
+        expect(state.accountMode, AccountMode.deviceOnly);
+        expect(keychain.data[OfflineAccountService.kUserId], _deviceOnly.id);
+        expect(data.calls, ['keep dev-1->dev-1']);
+      });
+
+      testWidgets('no keychain key: the backup password unlocks it', (tester) async {
+        engine
+          ..candidates = [_candidate('b1', locked: true)]
+          ..resolve = ((password) => password == null ? const PasswordNeeded() : KeyResolved(BackupKeys(Uint8List(32))))
+          ..accounts = const [_deviceOnly];
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.restore'));
+        await frames(tester);
+
+        expect(find.bySemanticsIdentifier('restore.password'), findsOneWidget);
+        await unlock(tester, 'the-backup-password');
+        expect(engine.resolved, [null, 'the-backup-password']);
+        expect(engine.restored, ['b1']);
+      });
+
+      testWidgets('Start fresh: the usual setup; the backup is left alone', (tester) async {
+        engine.candidates = [_candidate('b1')];
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.startFresh'));
+        await frames(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expectSetup();
+        expect(find.text(r().found_body), findsNothing);
+        expect(engine.restored, isEmpty);
+      });
+
+      testWidgets('several: the newest is offered; Other backups lists the rest and one can be picked', (tester) async {
+        engine
+          ..candidates = [
+            _candidate('b-new', model: 'iPhone 15', at: DateTime.utc(2026, 11, 20)),
+            _candidate('b-old', model: 'iPhone 12', at: DateTime.utc(2026, 3, 2)),
+          ]
+          ..accounts = const [_deviceOnly];
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
+
+        expect(find.text(foundTitle(DateTime.utc(2026, 11, 20))), findsOneWidget);
+        expect(find.textContaining('iPhone 12'), findsNothing, reason: 'older backups wait behind the link');
+        expect(find.text(r().detect_others(1)), findsOneWidget);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.others'));
+        await frames(tester);
+        expect(find.textContaining('iPhone 12'), findsOneWidget);
+
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.candidate.1'));
+        await frames(tester);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.restore'));
+        await frames(tester);
+        expect(engine.restored, ['b-old']);
+      });
+
+      testWidgets("an online account's backup: sign in to restore it, email filled in; nothing written",
+          (tester) async {
+        engine
+          ..candidates = [_candidate('b1')]
+          ..accounts = const [_server];
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.restore'));
+        await frames(tester);
+
+        expect(find.text(r().online_title('layla@example.test')), findsOneWidget);
+        expect(engine.restored, isEmpty, reason: 'nothing is written before signing in');
+        await tester.tap(find.bySemanticsIdentifier('restore.onlineOwner.signIn'));
+        await frames(tester);
+        await frames(tester);
+
+        expect(find.byType(RestoreFlow), findsNothing);
+        expect(find.byType(DeviceOnlyDetectPage), findsNothing);
+        expect(state.route, AppRoutes.phone);
+        expect(state.authIntent, AuthIntent.signIn);
+        expect(find.widgetWithText(TextField, 'layla@example.test'), findsOneWidget);
+        expect(keychain.data, isNot(contains(RestoredAccountRecord.storageKey)));
+      });
+
+      testWidgets('an online backup: Start fresh opens the setup and leaves the backup alone', (tester) async {
+        engine
+          ..candidates = [_candidate('b1')]
+          ..accounts = const [_server];
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.restore'));
+        await frames(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.onlineOwner.startFresh'));
+        await frames(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.byType(RestoreFlow), findsNothing);
+        expect(engine.restored, isEmpty);
+        expectSetup();
+      });
+
+      testWidgets('Back from the restore returns to the backup found', (tester) async {
+        engine
+          ..candidates = [_candidate('b1', locked: true)]
+          ..resolve = (password) => password == null ? const PasswordNeeded() : KeyResolved(BackupKeys(Uint8List(32)));
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.restore'));
+        await frames(tester);
+        await tester.tap(find.bySemanticsIdentifier('backup.stepBack').last);
+        await frames(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.byType(RestoreFlow), findsNothing);
+        expect(find.bySemanticsIdentifier('deviceOnly.found.restore'), findsOneWidget);
+        expect(engine.restored, isEmpty);
+      });
     });
 
-    testWidgets('with the flag off and no backup, Use on this device only goes straight to setup', (tester) async {
-      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
-      await pumpWelcome(tester);
-      await deviceOnly(tester);
+    group('Android: a Balsm key in Block Store', () {
+      Future<void> pumpWithKey(WidgetTester tester, {OfflineAccountService? offlineService}) async {
+        await pumpWelcome(
+          tester,
+          offlineService: offlineService,
+          detector: () async => const DriveBackupKeyDetected(),
+        );
+        await deviceOnly(tester);
+      }
 
-      expect(find.text(r().device_title), findsNothing);
-      expect(state.route, AppRoutes.phone);
-      expect(state.authIntent, AuthIntent.deviceOnly);
+      testWidgets('says the backup is in Google Drive; Drive is asked only on Connect', (tester) async {
+        engine.candidates = [_candidate('b1')];
+        blockStoreHasKey = true;
+        // The app's own look (Block Store's yes/no), not a stand-in.
+        await pumpWelcome(tester);
+        await deviceOnly(tester);
+
+        expect(find.text(r().detect_drive_title), findsOneWidget);
+        expect(find.bySemanticsIdentifier('deviceOnly.connectDrive'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('deviceOnly.found.startFresh'), findsOneWidget);
+        expect(targets, isEmpty, reason: 'no Drive authorization before Connect');
+      });
+
+      testWidgets('Connect → found → restored as the device-only account with its own id', (tester) async {
+        final offlineService = OfflineAccountService(storage: keychain, hasher: _PlainHasher(), eventBus: EventBus());
+        engine
+          ..candidates = [_candidate('b1', locked: true)]
+          ..resolve = ((password) => password == null ? const PasswordNeeded() : KeyResolved(BackupKeys(Uint8List(32))))
+          ..accounts = const [_deviceOnly];
+        await pumpWithKey(tester, offlineService: offlineService);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.connectDrive'));
+        await frames(tester);
+
+        expect(targets, [BackupTarget.drive]);
+        await unlock(tester, 'the-backup-password');
+        expect(engine.restored, ['b1']);
+        await lockRestored(tester);
+
+        expect(find.byType(DeviceOnlyDetectPage), findsNothing);
+        expect(state.accountMode, AccountMode.deviceOnly);
+        expect(keychain.data[OfflineAccountService.kUserId], _deviceOnly.id);
+      });
+
+      testWidgets('Connect → no backup in Drive: says so, and Start fresh continues to setup', (tester) async {
+        await pumpWithKey(tester);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.connectDrive'));
+        await frames(tester);
+
+        expect(find.text(r().none_title), findsOneWidget);
+        await tester.tap(find.bySemanticsIdentifier('restore.startFresh'));
+        await frames(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expectSetup();
+        expect(find.byType(DeviceOnlyDetectPage), findsNothing);
+      });
+
+      testWidgets('Start fresh: setup, and Google Drive is never asked', (tester) async {
+        await pumpWithKey(tester);
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.found.startFresh'));
+        await frames(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expectSetup();
+        expect(targets, isEmpty);
+      });
     });
 
-    testWidgets('with the flag off, a backup found in the default cloud still offers the choice', (tester) async {
-      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
-      engine.candidates = [_candidate('b1')];
-      await pumpWelcome(tester);
-      await deviceOnly(tester);
+    group('"Restore from a backup" on the setup', () {
+      testWidgets('Android: searches Google Drive and restores', (tester) async {
+        engine
+          ..candidates = [_candidate('b1')]
+          ..accounts = const [_deviceOnly];
+        await pumpWelcome(tester);
+        await deviceOnly(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.restoreLink'));
+        await frames(tester);
 
-      expect(find.text(r().device_title), findsOneWidget);
+        expect(targets, [BackupTarget.drive]);
+        expect(engine.restored, ['b1']);
+      });
+
+      testWidgets('iPhone: asks where to look, iCloud or Google Drive', (tester) async {
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
+        await tester.pump(const Duration(seconds: 1));
+        targets.clear();
+        engine.candidates = [_candidate('b1')];
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.restoreLink'));
+        await frames(tester);
+
+        expect(find.text(r().pick_title), findsOneWidget);
+        expect(find.bySemanticsIdentifier('restore.pickCloud.icloud'), findsOneWidget);
+        expect(targets, isEmpty, reason: 'nothing is searched before the patient picks');
+        await tester.tap(find.bySemanticsIdentifier('restore.pickCloud.drive'));
+        await frames(tester);
+
+        expect(targets, [BackupTarget.drive]);
+        expect(engine.restored, ['b1']);
+      });
+
+      testWidgets("an online account's backup: the setup turns into sign-in with its email", (tester) async {
+        engine
+          ..candidates = [_candidate('b1')]
+          ..accounts = const [_server];
+        await pumpWelcome(tester);
+        await deviceOnly(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.enterText(find.byType(TextField).first, 'typed@example.test');
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.restoreLink'));
+        await frames(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.onlineOwner.signIn'));
+        await frames(tester);
+        await frames(tester);
+
+        expect(state.authIntent, AuthIntent.signIn);
+        expect(find.widgetWithText(TextField, 'layla@example.test'), findsOneWidget);
+      });
+
+      testWidgets('Start fresh in the restore stays on the setup', (tester) async {
+        await pumpWelcome(tester);
+        await deviceOnly(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.bySemanticsIdentifier('deviceOnly.restoreLink'));
+        await frames(tester);
+        expect(find.text(r().none_title), findsOneWidget);
+        await tester.tap(find.bySemanticsIdentifier('restore.startFresh'));
+        await frames(tester);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.byType(RestoreFlow), findsNothing);
+        expectSetup();
+      });
     });
 
-    testWidgets('flag off on Android without Drive permission: Restore asks for Google Drive', (tester) async {
-      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
-      engine.discoverError = const BackupUnavailableException('No Google Drive session');
-      await pumpWelcome(tester);
+    group('with the flag off', () {
+      setUp(() => state.attachFlags(flagsWith({AppFlags.cloudBackup: false})));
 
-      engine
-        ..discoverError = null
-        ..candidates = [_candidate('b1')];
-      await restoreFromChoice(tester);
+      testWidgets('iPhone, nothing in iCloud: straight to setup, no restore link', (tester) async {
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
+        await tester.pump(const Duration(seconds: 1));
 
-      expect(targets, contains(BackupTarget.drive));
-    });
+        expectSetup(link: false);
+      });
 
-    testWidgets('flag off: an offline cloud offers no choice', (tester) async {
-      state.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
-      engine.discoverError = const SocketException('down');
-      await pumpWelcome(tester);
-      await deviceOnly(tester);
+      testWidgets('iPhone, a backup in iCloud: still offered, as before the change', (tester) async {
+        engine.candidates = [_candidate('b1')];
+        await pumpWelcome(tester, platform: TargetPlatform.iOS);
+        await deviceOnly(tester);
 
-      expect(find.text(r().device_title), findsNothing);
-      expect(state.route, AppRoutes.phone);
-    });
+        expect(find.bySemanticsIdentifier('deviceOnly.found.restore'), findsOneWidget);
+      });
 
-    testWidgets("a device-only backup becomes this phone's device-only account, with its own id", (tester) async {
-      final offlineService = OfflineAccountService(storage: keychain, hasher: _PlainHasher(), eventBus: EventBus());
-      engine
-        ..candidates = [_candidate('b1')]
-        ..accounts = const [_deviceOnly];
-      await pumpWelcome(tester, offlineService: offlineService);
-      await restoreFromChoice(tester);
+      testWidgets('Android: setup keeps the restore link (Drive cannot be searched without asking)', (tester) async {
+        await pumpWelcome(tester);
+        await deviceOnly(tester);
+        await tester.pump(const Duration(seconds: 1));
 
-      expect(engine.restored, ['b1']);
-      expect(find.text(r().mm_title), findsNothing, reason: 'no account on the phone: nobody else to ask about');
-      expect(find.text(r().lock_title), findsOneWidget);
-      final fields = find.byType(TextField);
-      await tester.enterText(fields.at(1), 'a-long-password');
-      await tester.enterText(fields.at(2), 'a-long-password');
-      await tester.tap(find.bySemanticsIdentifier('restore.lock'));
-      await frames(tester);
-      await frames(tester);
-
-      expect(find.byType(RestoreFlow), findsNothing);
-      expect(find.text(r().device_title), findsNothing);
-      expect(state.accountMode, AccountMode.deviceOnly);
-      expect(keychain.data[OfflineAccountService.kUserId], _deviceOnly.id);
-      expect(data.calls, ['keep dev-1->dev-1']);
-    });
-
-    testWidgets("an online account's backup is not made device-only: sign in to restore it, email filled in",
-        (tester) async {
-      engine
-        ..candidates = [_candidate('b1')]
-        ..accounts = const [_server];
-      await pumpWelcome(tester);
-      await restoreFromChoice(tester);
-
-      expect(find.text(r().online_title('layla@example.test')), findsOneWidget);
-      expect(engine.restored, isEmpty, reason: 'nothing is written before signing in');
-      expect(find.text(r().lock_title), findsNothing);
-      await tester.tap(find.bySemanticsIdentifier('restore.onlineOwner.signIn'));
-      await frames(tester);
-      await frames(tester);
-
-      expect(find.byType(RestoreFlow), findsNothing);
-      expect(find.text(r().device_title), findsNothing);
-      expect(state.route, AppRoutes.phone);
-      expect(state.authIntent, AuthIntent.signIn);
-      expect(find.widgetWithText(TextField, 'layla@example.test'), findsOneWidget);
-      expect(keychain.data, isNot(contains(RestoredAccountRecord.storageKey)));
-    });
-
-    testWidgets('an online backup: Start fresh leaves the backup alone', (tester) async {
-      engine
-        ..candidates = [_candidate('b1')]
-        ..accounts = const [_server];
-      await pumpWelcome(tester);
-      await restoreFromChoice(tester);
-      await tester.tap(find.bySemanticsIdentifier('restore.onlineOwner.startFresh'));
-      await frames(tester);
-      await tester.pump(const Duration(seconds: 1));
-
-      expect(find.byType(RestoreFlow), findsNothing);
-      expect(engine.restored, isEmpty);
-      expect(find.text(r().device_title), findsOneWidget, reason: 'back on the choice');
-    });
-
-    testWidgets('iPhone asks where to look: iCloud or Google Drive', (tester) async {
-      engine.candidates = [_candidate('b1')];
-      await pumpWelcome(tester, platform: TargetPlatform.iOS);
-      await restoreFromChoice(tester);
-
-      expect(find.text(r().pick_title), findsOneWidget);
-      expect(find.bySemanticsIdentifier('restore.pickCloud.icloud'), findsOneWidget);
-      expect(targets, isEmpty, reason: 'nothing is searched before the patient picks');
-      await tester.tap(find.bySemanticsIdentifier('restore.pickCloud.drive'));
-      await frames(tester);
-
-      expect(targets, [BackupTarget.drive]);
-      expect(engine.restored, ['b1']);
+        expectSetup();
+      });
     });
 
     testWidgets('a restored account still to set up: the resume card', (tester) async {

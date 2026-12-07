@@ -11,7 +11,12 @@ Status: **matches** = already as designed; **changed** = restyled / re-flowed in
 
 | Case | Design | App | Status |
 |---|---|---|---|
-| Where a restore starts (2026-12-07, sign in first) | Frames still show the old Welcome "Restore from backup" button (pending update by the user) | Welcome: Sign in · Create account · Use on this device only, no Restore button (only the "Finish restoring" card for a restore cut short). Sign in → the account's own backup is offered before entering ("We found your backup from <date>", Restore / Start fresh, `backup/found_yours`), once per account per install; Create account → nothing; Use on this device only → Start fresh / Restore from backup (`auth/device_only_choice`) → iCloud or Google Drive (iPhone; Android is Drive) → list → unlock → this phone's device-only account | **changed** |
+| Where a restore starts (2026-12-07, sign in first) | Frames still show the old Welcome "Restore from backup" button (pending update by the user) | Welcome: Sign in · Create account · Use on this device only, no Restore button (only the "Finish restoring" card for a restore cut short). Sign in → the account's own backup is offered before entering ("We found your backup from <date>", Restore / Start fresh, `backup/found_yours`), once per account per install; Create account → nothing; Use on this device only → a silent look for a backup first (see "Detection first" below) → this phone's device-only account | **changed** |
+| Use on this device only, backup found in iCloud (2026-12-07, detection first) | — (frames pending the user's update) | Brief check (`deviceOnly.checking`, ≤5 s, no prompt) → "We found your backup from <date>" + device card, "n other backups" expander (`deviceOnly.found.others`), Restore (`deviceOnly.found.restore`: iCloud Keychain key, else the password) / Start fresh (`deviceOnly.found.startFresh`) | **added** |
+| Use on this device only, Android with a Balsm key in Block Store | — | "You have a Balsm backup in Google Drive" → Connect Google Drive (`deviceOnly.connectDrive`: the existing `drive.appdata` authorization → search → list → unlock) / Start fresh. Drive is never asked before that tap | **added** |
+| …Connected, but no backup in Drive | — | The restore flow's "No backup found"; Start fresh continues to the setup | **added** |
+| Use on this device only, nothing found / iCloud signed out / offline / slow (>5 s) / any error | — | Straight into the setup, no choice screen and no error; "Restore from a backup" (`deviceOnly.restoreLink`) at its foot opens the manual path (iPhone: iCloud or Google Drive; Android: Drive) for what the look cannot see (Drive on an iPhone, a cleared Block Store) | **changed** (was the Start fresh / Restore choice) |
+| Flag off, Use on this device only | — | Same look as flag on (the old rule already offered a restore when one was discoverable). The setup's restore link is kept on Android only (Drive cannot be searched without asking, so the flag never strands a backup); an iPhone with nothing in iCloud gets no link | **changed** |
 | Which backup is "yours" before the password | — | The manifest's plaintext header carries `ownerTags` (per account: base64url of HMAC-SHA256 with key "balsm.backup.owner.v1" over the user id, first 16 bytes; never the id, email or health data; AAD-bound). Signed in, the account's backups are listed first and the rest under "Other backups"; a backup from before the tags (no field) counts as another's until unlocked, when the decoded owner check decides | **added** |
 | Only other accounts' backups found after signing in | — | No prompt; they are under Settings › Backup › Restore from backup › "Other backups"; picking one runs the someone-else page | **added** |
 | Google Drive access declined / no iCloud account after signing in | — | Straight into the app, not asked again on this install; offline: straight in, and the next sign-in looks again | **added** |
@@ -62,6 +67,17 @@ frames still show the old Welcome "Restore from backup" button; it was **not** p
 current cloud-backup UI (`BackupStep`, `BackupFoundCard`, `BackupStepButton`). The Welcome "Finish restoring" card
 (design 7.9) stays: it only finishes a restore cut short and is not a way to start one.
 
+## Detection first (2026-12-07)
+
+The user approved making "Use on this device only" look for a backup before setup ("yes, build it"); the design
+frames are pending the user's update, so the screens reuse the cloud-backup UI (`BackupStep`, `BackupHero`,
+`BackupFoundCard`, `BackupStepButton`, `BackupNote`). The look sits behind an app port
+(`deviceOnlyBackupDetectorProvider`, `screens/device_only_detect.dart`): iPhone lists the private CloudKit database
+(no prompt); Android asks Block Store a yes/no `hasAnyKey` (core `BlockStoreKeyStore.hasAnyKey`, native
+`BlockStorePlugin.hasAnyKey`: `retrieveAll`, answers only whether an entry with the `balsm.backup.bmk.` prefix exists,
+never names or bytes). The optional iCloud Keychain hint was not added: CloudKit already answers on iPhone. The
+`auth/device_only_choice` page and its ids `deviceOnly.startFresh` / `deviceOnly.restore` are gone.
+
 ## Tests
 
 - core: `owner_rekey_test` (adopt as dependent: self → dependent named, nothing merged, unanchored rows kept with the
@@ -80,3 +96,13 @@ current cloud-backup UI (`BackupStep`, `BackupFoundCard`, `BackupStepButton`). T
   Drive declined / offline / flag off / device-only / a lying tag / `enterAfterSignIn(offerRestore:)`), Settings
   "Other backups". Maestro: `_restore_start.yaml`, `_device_only_start_fresh.yaml`, rows 03, 11, 24 and the restore
   password design check updated; rows 25–27 added to the matrix.
+- Detection first: core `block_store_key_store_test` (`hasAnyKey`: asks without naming an entry; false on no, null,
+  platform error, missing plugin). App `restore_flow_test` welcome: checking then nothing → setup with the link;
+  Android no key → setup, Drive never asked; timeout → setup; failure → setup; iPhone no iCloud → setup; Back while
+  checking; iCloud found (date, device, keychain key, own id), password unlock, Start fresh, several + Other backups,
+  online backup → sign in with email, online Start fresh → setup, Back from the restore; Android key (through the
+  real Block Store channel) → Connect → restored with own id / → no backup → setup / Start fresh; setup link (Android
+  Drive, iPhone pick cloud, online backup turns the setup into sign-in with the email, Start fresh stays); flag off
+  (iPhone none → no link, iPhone found → offered, Android → link). Maestro: `_device_only_start_fresh.yaml`,
+  `_restore_start.yaml`, `_design_check_restore_password.yaml`, rows 00/03/11/13 comments, README; matrix rows 3, 26,
+  27 updated, 28–30 added.
