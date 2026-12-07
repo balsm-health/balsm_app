@@ -1,8 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <testsuites>
-  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="1" time="146.818" timestamp="2026-12-06T23:13:11">
-    <testcase id="18-restore-while-in-use" name="18-restore-while-in-use" classname="18-restore-while-in-use" file="app/.maestro/cloud_backup/18-restore-while-in-use.yaml" time="146.801" timestamp="2026-12-06T23:13:11" status="ERROR">
-      <failure>Assertion is false: id: backup.status is visible</failure>
-    </testcase>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="93.212" timestamp="2026-12-07T04:48:19">
+    <testcase id="18-restore-while-in-use" name="18-restore-while-in-use" classname="18-restore-while-in-use" file="app/.maestro/cloud_backup/18-restore-while-in-use.yaml" time="93.192" timestamp="2026-12-07T04:48:19" status="SUCCESS"/>
   </testsuite>
 </testsuites>

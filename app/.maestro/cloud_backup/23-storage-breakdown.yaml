@@ -47,8 +47,11 @@ appId: app.balsm.health
     element:
       id: "backup.stop"
     direction: DOWN
-- assertVisible:
-    id: "backup.delete"
+# Delete sits just under Stop; on a short screen it needs its own scroll.
+- scrollUntilVisible:
+    element:
+      id: "backup.delete"
+    direction: DOWN
 - takeScreenshot: 23-drive-screen
 - scrollUntilVisible:
     element:

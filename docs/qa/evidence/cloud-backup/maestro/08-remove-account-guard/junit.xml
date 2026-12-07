@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <testsuites>
-  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="60.419" timestamp="2026-12-07T01:51:46">
-    <testcase id="08-remove-account-guard" name="08-remove-account-guard" classname="08-remove-account-guard" file="app/.maestro/cloud_backup/08-remove-account-guard.yaml" time="60.411" timestamp="2026-12-07T01:51:46" status="SUCCESS"/>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="59.187" timestamp="2026-12-07T04:58:53">
+    <testcase id="08-remove-account-guard" name="08-remove-account-guard" classname="08-remove-account-guard" file="app/.maestro/cloud_backup/08-remove-account-guard.yaml" time="59.173" timestamp="2026-12-07T04:58:53" status="SUCCESS"/>
   </testsuite>
 </testsuites>
