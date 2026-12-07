@@ -1361,10 +1361,14 @@
     // After signing in: this account's own backup (restore_after_sign_in.dart).
     "found_title(String date)": "We found your backup from $date",
     "found_body": "Bring back your records and files on this phone, or start fresh. The backup stays in your account either way.",
-    // "Use on this device only": start fresh or restore (device_only_choice.dart).
-    "device_title": "Use Balsm on this phone only",
-    "device_body": "Start fresh, or bring back a backup you made before in iCloud or Google Drive.",
-    "device_fresh": "Start fresh",
+    // "Use on this device only": a backup found before setup (device_only_detect.dart).
+    "detect_checking": "Checking for a backup…",
+    "detect_others(int n)": "${_plural(n, one:'1 other backup', other:'$n other backups')}",
+    "detect_drive_title": "You have a Balsm backup in Google Drive",
+    "detect_drive_body": "Connect Google Drive to find it and bring it back on this phone. Balsm asks only for its own backup in your Drive.",
+    "detect_drive_connect": "Connect Google Drive",
+    // The first device-only setup screen: a backup that could not be found by itself.
+    "setup_restore_link": "Restore from a backup",
     // Where to look (restore flow, iPhone).
     "pick_title": "Where is your backup?",
     "pick_body": "Google Drive asks only for access to Balsm's backup in your Drive. You don't need a Balsm account.",

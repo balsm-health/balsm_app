@@ -4173,10 +4173,14 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String found_title(String date) => "We found your backup from $date";
   String get found_body =>
       "Bring back your records and files on this phone, or start fresh. The backup stays in your account either way.";
-  String get device_title => "Use Balsm on this phone only";
-  String get device_body =>
-      "Start fresh, or bring back a backup you made before in iCloud or Google Drive.";
-  String get device_fresh => "Start fresh";
+  String get detect_checking => "Checking for a backup…";
+  String detect_others(int n) =>
+      "${_plural(n, one: '1 other backup', other: '$n other backups')}";
+  String get detect_drive_title => "You have a Balsm backup in Google Drive";
+  String get detect_drive_body =>
+      "Connect Google Drive to find it and bring it back on this phone. Balsm asks only for its own backup in your Drive.";
+  String get detect_drive_connect => "Connect Google Drive";
+  String get setup_restore_link => "Restore from a backup";
   String get pick_title => "Where is your backup?";
   String get pick_body =>
       "Google Drive asks only for access to Balsm's backup in your Drive. You don't need a Balsm account.";
@@ -4471,12 +4475,18 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return found_title;
       case 'found_body':
         return found_body;
-      case 'device_title':
-        return device_title;
-      case 'device_body':
-        return device_body;
-      case 'device_fresh':
-        return device_fresh;
+      case 'detect_checking':
+        return detect_checking;
+      case 'detect_others':
+        return detect_others;
+      case 'detect_drive_title':
+        return detect_drive_title;
+      case 'detect_drive_body':
+        return detect_drive_body;
+      case 'detect_drive_connect':
+        return detect_drive_connect;
+      case 'setup_restore_link':
+        return setup_restore_link;
       case 'pick_title':
         return pick_title;
       case 'pick_body':

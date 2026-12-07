@@ -31,48 +31,24 @@ import '../routes.dart';
 import '../widgets/backup_step.dart';
 import 'restore_mismatch.dart';
 
-// ── What the welcome screen and Settings offer ─────────────────────────────
+// ── What the welcome screen offers ─────────────────────────────────────────
 
-/// The restore entry a screen shows: none, "Restore from backup", or
-/// "Finish restore" for a restore cut short (its database is in place but
-/// files are missing, or its account was never set up).
-enum RestoreOffer {
-  none,
-  restore,
-
-  /// "Restore from Google Drive": the backup flag is off and Drive cannot be
-  /// searched without asking the user to sign in, so the entry is offered
-  /// (the flow asks for the account) rather than hidden.
-  restoreDrive,
-  finish,
-}
-
-/// How long the welcome screen waits for the cloud to answer before it hides
-/// the restore entry.
-const _discoverTimeout = Duration(seconds: 8);
+/// The welcome screen's restore entry: none, or "Finish restore" for a
+/// restore cut short (its database is in place but files are missing, or
+/// its account was never set up). A new restore starts from signing in or
+/// from "Use on this device only" (`device_only_detect.dart`).
+enum RestoreOffer { none, finish }
 
 /// Wrong passwords after which the unlock screen gives way to the
 /// "That password doesn't open this backup" screen (`BK_ERRORS.wrongpw`).
 const _kWrongPasswordScreen = 5;
 
-/// Which restore entry to show. A restored account still to set up, or a
-/// restore cut short, is "Finish restore". Otherwise, with the backup flag on
-/// it is always offered; with it off, only when a backup is found in the
-/// platform's default cloud (without asking the user to sign in to
-/// anything) — or, when that cloud is Google Drive and Balsm has no Drive
-/// permission yet, as "Restore from Google Drive" (turning the flag off must
-/// never strand a backup). Never throws.
+/// [RestoreOffer.finish] when a restored account is still to set up or a
+/// restore was cut short; otherwise none. Searches no cloud. Never throws.
 Future<RestoreOffer> restoreOfferFor(WidgetRef ref, {required AppBackupPrefs prefs}) async {
   try {
     if (prefs.restoredAccountPending) return RestoreOffer.finish;
-    final featureOn = prefs.featureOn;
-    final engine = ref.read(restoreEngineProvider);
-    if (await engine.incompleteRestore() != null) return RestoreOffer.finish;
-    if (featureOn) return RestoreOffer.restore;
-    final found = await engine.discover().timeout(_discoverTimeout);
-    return found.isEmpty ? RestoreOffer.none : RestoreOffer.restore;
-  } on BackupUnavailableException {
-    return PatientAppPrefs.defaultBackupTarget() == BackupTarget.drive ? RestoreOffer.restoreDrive : RestoreOffer.none;
+    return await ref.read(restoreEngineProvider).incompleteRestore() != null ? RestoreOffer.finish : RestoreOffer.none;
   } on Object {
     return RestoreOffer.none;
   }
@@ -1290,7 +1266,7 @@ class _ViewPage extends StatelessWidget {
           s: s,
           onBack: searching == null ? null : back,
           children: [
-            _Searching(
+            RestoreSearching(
               s: s,
               title: searching == null ? r.title : r.search_title,
               body: searching == null ? null : r.search_in(backupCloudName(s, searching)),
@@ -1535,8 +1511,9 @@ class _ViewPage extends StatelessWidget {
 }
 
 /// `BkRestoreSearch`: a spinner, what is being looked for and where.
-class _Searching extends StatelessWidget {
-  const _Searching({required this.s, required this.title, this.body});
+/// A spinner and what is being looked for, in the step layout.
+class RestoreSearching extends StatelessWidget {
+  const RestoreSearching({required this.s, required this.title, this.body, super.key});
   final PatientAppState s;
   final String title;
   final String? body;

@@ -24,7 +24,7 @@ import '../routes.dart';
 import '../widgets/auth_fields.dart';
 import '../widgets/language_pill.dart';
 import '../widgets/legal_sheet.dart';
-import 'device_only_choice.dart';
+import 'device_only_detect.dart';
 import 'remove_device_account.dart';
 import 'restore_after_sign_in.dart';
 import 'restore_flow.dart';
@@ -55,7 +55,7 @@ class AuthRouter extends StatelessWidget {
 // ── Welcome ──────────────────────────────────────────────────
 /// Sign in · Create account · Use on this device only. A backup is restored
 /// after signing in (the account's own backup is offered then), or from
-/// "Use on this device only" (Start fresh / Restore from backup); the only
+/// "Use on this device only", which looks for one before setup; the only
 /// restore entry here is the card that finishes a restore cut short.
 class _WelcomeScreen extends ConsumerStatefulWidget {
   const _WelcomeScreen();
@@ -64,9 +64,8 @@ class _WelcomeScreen extends ConsumerStatefulWidget {
 }
 
 class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
-  /// What restore can be offered ([restoreOfferFor]); asked when the screen
-  /// opens, so "Use on this device only" rarely waits for it, and again when
-  /// a restore flow closes.
+  /// Whether a restore cut short is to be finished ([restoreOfferFor]);
+  /// asked when the screen opens and again when a restore flow closes.
   late final _offer = ValueNotifier<Future<RestoreOffer>>(_ask());
 
   Future<RestoreOffer> _ask() => restoreOfferFor(ref, prefs: AppScope.of(context).backup);
@@ -83,55 +82,50 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
       ..go(AppRoutes.phone);
   }
 
-  /// "Use on this device only": with a restore to offer, Start fresh or
-  /// Restore from backup first; otherwise straight to today's setup.
+  /// "Use on this device only": a brief, silent look for a backup
+  /// ([DeviceOnlyDetectPage]). A backup found is offered (Restore / Connect
+  /// Google Drive, or Start fresh); nothing found goes straight to setup.
   Future<void> _deviceOnly(PatientAppState s) async {
-    final offer = await _offer.value;
-    if (!mounted) return;
-    if (offer == RestoreOffer.none) return _start(s, AuthIntent.deviceOnly);
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        settings: const RouteSettings(name: 'auth/device_only_choice'),
-        builder: (ctx) => DeviceOnlyChoicePage(
+        settings: const RouteSettings(name: 'auth/device_only_detect'),
+        builder: (ctx) => DeviceOnlyDetectPage(
           s: s,
-          onBack: () => Navigator.maybePop(ctx),
-          onFresh: () {
-            Navigator.pop(ctx);
-            _start(s, AuthIntent.deviceOnly);
-          },
-          onRestore: () => unawaited(_restore(ctx, s, offer)),
+          onSetup: () => _leaveToSetup(ctx, s),
+          onRestore: (target, candidate) => _restore(ctx, s, target: target, candidate: candidate),
         ),
       ),
     );
   }
 
-  /// Restore from backup with no account on the phone: the restored account
-  /// becomes this phone's device-only account, or (an online account's
-  /// backup) the patient signs in to it, its email filled in.
-  Future<void> _restore(BuildContext choice, PatientAppState s, RestoreOffer offer) async {
-    final exit = await openRestoreFlow(
-      choice,
-      deviceOnlySetup: true,
-      target: offer == RestoreOffer.restoreDrive ? BackupTarget.drive : null,
-    );
+  /// Closes the detect page [page] and opens the device-only setup.
+  void _leaveToSetup(BuildContext page, PatientAppState s) {
+    if (page.mounted) Navigator.pop(page);
+    _start(s, AuthIntent.deviceOnly);
+  }
+
+  /// Restores the backup found (or, Google Drive, searches it first) with no
+  /// account on the phone: the restored account becomes this phone's
+  /// device-only account, or (an online account's backup) the patient signs
+  /// in to it, its email filled in. Start fresh anywhere in the flow opens
+  /// the setup; Back returns to the detect page.
+  Future<void> _restore(
+    BuildContext page,
+    PatientAppState s, {
+    required BackupTarget target,
+    BackupCandidate? candidate,
+  }) async {
+    final exit = await openRestoreFlow(page, deviceOnlySetup: true, target: target, candidate: candidate);
     if (!mounted) return;
     _offer.value = _ask();
-    void leaveChoice() {
-      if (choice.mounted) Navigator.pop(choice);
-    }
-
+    if (exit is RestoreExitDone || exit == null) return;
+    if (page.mounted) Navigator.pop(page);
     switch (exit) {
-      case RestoreExitSignIn(:final email):
-        leaveChoice();
-        s
-          ..setAuthIntent(AuthIntent.signIn)
-          ..setAuthContact(method: AuthMethod.email, email: email)
-          ..go(AppRoutes.phone);
-      case RestoreExitDeviceOnly():
-        leaveChoice();
-        s.setAccountMode(AccountMode.deviceOnly);
-        await enterAfterSignIn(context, ref, s);
-      case RestoreExitDone() || RestoreExitFresh() || null:
+      case RestoreExitFresh():
+        _start(s, AuthIntent.deviceOnly);
+      case RestoreExitSignIn() || RestoreExitDeviceOnly():
+        await _followRestoreExit(context, ref, s, exit);
+      case RestoreExitDone():
         break;
     }
   }
@@ -295,6 +289,24 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
   }
 }
 
+/// Carries on after a restore with no account on the phone: signs in to
+/// the backup's online account (its email filled in), or enters the
+/// restored device-only account. Nothing for any other ending.
+Future<void> _followRestoreExit(BuildContext context, WidgetRef ref, PatientAppState s, RestoreExit? exit) async {
+  switch (exit) {
+    case RestoreExitSignIn(:final email):
+      s
+        ..setAuthIntent(AuthIntent.signIn)
+        ..setAuthContact(method: AuthMethod.email, email: email)
+        ..go(AppRoutes.phone);
+    case RestoreExitDeviceOnly():
+      s.setAccountMode(AccountMode.deviceOnly);
+      await enterAfterSignIn(context, ref, s);
+    case RestoreExitDone() || RestoreExitFresh() || null:
+      break;
+  }
+}
+
 /// "Finish restoring" on the welcome screen: a restore cut short (its
 /// database is in place but files are missing) or a restored account still to
 /// set up. Nothing, and no space, otherwise: a new restore starts from
@@ -311,18 +323,7 @@ class _ResumeRestoreEntry extends ConsumerWidget {
     final exit = await openRestoreFlow(context);
     if (!context.mounted) return;
     onOpened();
-    switch (exit) {
-      case RestoreExitSignIn(:final email):
-        s
-          ..setAuthIntent(AuthIntent.signIn)
-          ..setAuthContact(method: AuthMethod.email, email: email)
-          ..go(AppRoutes.phone);
-      case RestoreExitDeviceOnly():
-        s.setAccountMode(AccountMode.deviceOnly);
-        await enterAfterSignIn(context, ref, s);
-      case RestoreExitDone() || RestoreExitFresh() || null:
-        break;
-    }
+    await _followRestoreExit(context, ref, s, exit);
   }
 
   @override
@@ -731,6 +732,21 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
         );
   }
 
+  /// "Restore from a backup" on the device-only setup: the manual restore
+  /// (iPhone: iCloud or Google Drive; Android: Google Drive), for a backup
+  /// the look before setup could not see. Start fresh or Back stays here.
+  Future<void> _restoreFromSetup(PatientAppState s) async {
+    final exit = await openRestoreFlow(context, deviceOnlySetup: true);
+    if (!mounted) return;
+    if (exit case RestoreExitSignIn(:final email)) {
+      // Same screen, now signing in: its fields were seeded for setup.
+      ref.invalidate(credentialsControllerProvider);
+      ctrl.text = email;
+      pwCtrl.clear();
+    }
+    await _followRestoreExit(context, ref, s, exit);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -891,7 +907,12 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                             action: a.create_account,
                             onTap: busy ? null : () => _switchTo(s, AuthIntent.signUp),
                           ),
-                        AuthIntent.deviceOnly => const SizedBox.shrink(),
+                        AuthIntent.deviceOnly => deviceOnlyRestoreLinkShown(s.backup)
+                            ? _RestoreLink(
+                                label: s.strings.restore.setup_restore_link,
+                                onTap: busy ? null : () => unawaited(_restoreFromSetup(s)),
+                              )
+                            : const SizedBox.shrink(),
                       },
                       if (s.authIntent != AuthIntent.signIn) ...[const SizedBox(height: 8), TermsLine(s: s)],
                     ],
@@ -942,6 +963,45 @@ class _SwitchLine extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A small secondary link under the device-only setup
+/// (`deviceOnly.restoreLink`).
+class _RestoreLink extends StatelessWidget {
+  const _RestoreLink({required this.label, required this.onTap});
+  final String label;
+
+  /// Null while a submit is in flight.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return Semantics(
+      identifier: 'deviceOnly.restoreLink',
+      button: true,
+      container: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: MinTapTarget(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              Icon(LucideIcons.cloudDownload, size: 15, color: s.accent.main),
+              Flexible(
+                child: Text(
+                  label,
+                  style: Typo.meta(ar: s.rtl).copyWith(color: s.accent.main, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
