@@ -219,17 +219,22 @@ BackupStore backupStoreFor(BackupTarget target, {bool interactive = false}) => s
 /// invalidating it afterwards hands every provider a connection to the
 /// restored file (a [AppDatabase] opens its file lazily, on first use).
 class AppDatabaseHandle {
-  AppDatabaseHandle(this._db);
+  AppDatabaseHandle(this._db, {Future<AppDatabase> Function()? open}) : _open = open ?? AppDatabase.open;
 
   AppDatabase _db;
+  final Future<AppDatabase> Function() _open;
 
   AppDatabase get current => _db;
 
-  /// Closes the open connection; [current] is a fresh, not yet opened one.
+  /// Closes the open connection; [current] is then a fresh, not yet opened
+  /// one. The replacement is created only once the old connection is closed,
+  /// so two connections to the file never exist at once (drift warns about
+  /// that: a query on one could race the close of the other). Nothing reads
+  /// [current] meanwhile: a restore holds the backup lock, and
+  /// `appDatabaseProvider` is rebuilt only when invalidated afterwards.
   Future<void> closeForRestore() async {
-    final old = _db;
-    _db = await AppDatabase.open();
-    await old.close();
+    await _db.close();
+    _db = await _open();
   }
 }
 
