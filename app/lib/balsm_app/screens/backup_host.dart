@@ -56,24 +56,34 @@ Future<void> _open(BuildContext context, String initialLocation) async {
   rootNav.push(
     MaterialPageRoute<void>(
       settings: const RouteSettings(name: 'profile/backup'),
-      builder: (_) => MaterialApp.router(
-        debugShowCheckedModeBanner: false,
-        theme: theme,
-        // A nested app starts its own Localizations: without these the
-        // framework's strings (and any date it formats) fall back to English.
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        supportedLocales: kAppSupportedLocales,
-        locale: locale,
-        routerConfig: router,
-        builder: (_, child) => Directionality(
-          textDirection: s.dir,
-          // The nested app sits above the shell's AccentScope, so it
-          // publishes the app accent itself: section icons, badges, buttons,
-          // switches and checkboxes follow it (`--app-accent`), not the
-          // kit's blue fallback.
-          child: AccentScope(
-            accent: s.accent,
-            child: AdaptiveFrame(child: child ?? const SizedBox.shrink()),
+      // The system Back reaches the shell's navigator first (it registered
+      // first), which would close all of the backup screens at once. Hand it
+      // to the scoped router instead: it closes the top screen or sheet, and
+      // the exit-base pops this route when the last one goes.
+      builder: (_) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(router.routerDelegate.popRoute());
+        },
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: theme,
+          // A nested app starts its own Localizations: without these the
+          // framework's strings (and any date it formats) fall back to English.
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: kAppSupportedLocales,
+          locale: locale,
+          routerConfig: router,
+          builder: (_, child) => Directionality(
+            textDirection: s.dir,
+            // The nested app sits above the shell's AccentScope, so it
+            // publishes the app accent itself: section icons, badges, buttons,
+            // switches and checkboxes follow it (`--app-accent`), not the
+            // kit's blue fallback.
+            child: AccentScope(
+              accent: s.accent,
+              child: AdaptiveFrame(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         ),
       ),
