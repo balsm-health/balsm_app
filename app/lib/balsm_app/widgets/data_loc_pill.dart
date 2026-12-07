@@ -26,12 +26,9 @@ class DataLocPill extends StatelessWidget {
     final s = AppScope.of(context);
     final st = s.strings.storage;
     final targets = syncTargetsFor(category, s);
-    final label = switch (targets.length) {
-      0 => st.store_device,
-      1 => targets.first.label(st),
-      _ => st.store_places('${targets.length + 1}'),
-    };
 
+    // Icons only, as in the design: the provider marks say where the data
+    // lives, and the full wording stays in the Semantics label below.
     return Semantics(
       identifier: 'storage.locPill',
       container: true,
@@ -43,23 +40,13 @@ class DataLocPill extends StatelessWidget {
           onTap: () => showCategoryStorage(context, s, category),
           child: Container(
             height: 34,
-            padding: const EdgeInsetsDirectional.only(start: 5, end: 10),
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.pill),
               border: Border.all(color: AppColors.border),
               color: AppColors.white,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LocIcons(targets: targets, size: 24),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
+            child: LocIcons(targets: targets, size: 24),
           ),
         ),
       ),

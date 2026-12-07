@@ -144,7 +144,8 @@ void main() {
   });
 
   group('the header pill', () {
-    testWidgets('reads Device, and opens the category it names', (tester) async {
+    testWidgets('shows icons only, announces Device, and opens the category it names', (tester) async {
+      final semantics = tester.ensureSemantics();
       final state = PatientAppState();
       tester.view.physicalSize = const Size(390, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -166,7 +167,10 @@ void main() {
       await tester.pumpAndSettle();
 
       final st = state.strings.storage;
-      expect(find.text(st.store_device), findsOne);
+      // Icons only on screen; the wording lives in the accessibility label.
+      expect(find.text(st.store_device), findsNothing);
+      expect(find.bySemanticsLabel('${st.store_loc_label}: ${st.store_device_only_sum}'), findsOne);
+      semantics.dispose();
 
       await tester.tap(find.byType(DataLocPill));
       await tester.pumpAndSettle();
