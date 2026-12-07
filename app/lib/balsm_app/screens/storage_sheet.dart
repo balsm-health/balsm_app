@@ -561,6 +561,8 @@ class _KeptRow extends StatelessWidget {
     final st = s.strings.storage;
     final target = storageTargetFor(s.backup.target);
     return Semantics(
+      container: true,
+      identifier: 'storage.keptRestore',
       button: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -617,6 +619,8 @@ class _CareCloudRow extends StatelessWidget {
     final st = s.strings.storage;
     final on = s.careCloudSync;
     return Semantics(
+      container: true,
+      identifier: 'storage.careCloudSync',
       toggled: on,
       label: st.store_care_cloud_title,
       onTap: () => unawaited(_set(!on)),
@@ -666,6 +670,8 @@ class _LinkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+        container: true,
+        identifier: 'storage.backupSettings',
         button: true,
         label: label,
         excludeSemantics: true,

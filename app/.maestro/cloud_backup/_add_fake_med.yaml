@@ -6,22 +6,9 @@ appId: app.balsm.health
 - extendedWaitUntil:
     visible: ".*Your daily regimen.*"
     timeout: 10000
+# The header's + is its own Semantics node ("Add medication", id meds.add).
 - tapOn:
-    id: "Add"
-    optional: true
-- tapOn:
-    text: "Add"
-    optional: true
-# The header ("Medications / Your daily regimen / Add") is one merged
-# Semantics node now that it also holds the "Stored on" pill, so "Add" has no
-# node of its own and tapping the node hits the pill. Fall back to the +
-# button's position (top end of the header, SM-A175F 1080x2340: 956,201).
-- runFlow:
-    when:
-      notVisible: ".*For medicines without a prescription.*"
-    commands:
-      - tapOn:
-          point: "88%,9%"
+    id: "meds.add"
 - extendedWaitUntil:
     visible: ".*For medicines without a prescription.*"
     timeout: 10000

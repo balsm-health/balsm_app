@@ -182,8 +182,12 @@ class RoundBtn extends StatefulWidget {
     this.ghost = false,
     this.outlined = true,
     this.iconSize = 21,
+    this.identifier,
   });
   final IconData icon;
+
+  /// A stable id for tests and automation (`Semantics.identifier`).
+  final String? identifier;
 
   /// What a screen reader announces. Required, not optional: this control is a
   /// glyph in a circle and there is nothing else for it to read. Every call
@@ -212,6 +216,10 @@ class _RoundBtnState extends State<RoundBtn> {
   Widget build(BuildContext context) {
     final rest = widget.ghost ? Colors.transparent : (widget.bg ?? AppColors.ink50);
     return Semantics(
+      // Its own node: next to a header's title it would otherwise be merged
+      // into one, and a screen reader could not reach the button alone.
+      container: true,
+      identifier: widget.identifier,
       button: true,
       enabled: widget.onTap != null,
       label: widget.semanticLabel,

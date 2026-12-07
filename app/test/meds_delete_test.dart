@@ -132,6 +132,22 @@ void main() {
     expect(find.text(s.strings.common.del_done('Placebex')), findsOne);
   });
 
+  for (final ar in [false, true]) {
+    testWidgets('the header + is its own button node, named for what it adds (${ar ? 'ar' : 'en'})', (tester) async {
+      final handle = tester.ensureSemantics();
+      final (_, s) = await pump(tester, ar: ar);
+
+      final add = find.bySemanticsIdentifier('meds.add');
+      expect(add, findsOneWidget);
+      final node = tester.getSemantics(add);
+      expect(node.label, s.strings.meds.med_add_title);
+      expect(node.flagsCollection.isButton, isTrue);
+      // Not merged with the header title.
+      expect(node.label, isNot(contains(s.strings.meds.medications)));
+      handle.dispose();
+    });
+  }
+
   testWidgets('Cancel ends nothing', (tester) async {
     final (recorder, s) = await pump(tester);
     await tester.drag(find.text('Placebex'), const Offset(-300, 0));

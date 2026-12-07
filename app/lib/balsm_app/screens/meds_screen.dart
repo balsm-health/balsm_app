@@ -214,7 +214,8 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                       if (userId != null)
                         RoundBtn(
                           icon: LucideIcons.plus,
-                          semanticLabel: s.strings.common.a11y_add,
+                          semanticLabel: s.strings.meds.med_add_title,
+                          identifier: 'meds.add',
                           iconSize: 20,
                           onTap: () => _openAddMedication(userId),
                         ),
