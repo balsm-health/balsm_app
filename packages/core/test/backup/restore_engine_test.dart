@@ -606,8 +606,9 @@ void main() {
     test('passes for a backup that fits, writing nothing', () async {
       await backupEngine().run(passwordRequired: false);
 
-      await restoreEngine().preflight(await candidate(), await keys());
+      final accounts = await restoreEngine().preflight(await candidate(), await keys());
 
+      expect(accounts.map((a) => a.id), ['u1', 'u2'], reason: 'whose backup it is, before anything is replaced');
       expectOldDbIntact();
       expect(closes, 0);
       expect(workDir.existsSync(), isFalse);

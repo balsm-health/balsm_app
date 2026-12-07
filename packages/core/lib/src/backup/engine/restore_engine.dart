@@ -232,12 +232,16 @@ class RestoreEngine {
   /// Checks, before anything is replaced, that backup [c] can be restored
   /// here: throws [RestoreNewerVersionException] for a backup from a newer
   /// app and [RestoreInsufficientSpaceException] when the phone is too full.
-  /// Downloads only the manifest; [restore] checks the same again.
-  Future<void> preflight(BackupCandidate c, BackupKeys keys) async {
+  /// Downloads only the manifest; [restore] checks the same again. Returns
+  /// the accounts the manifest holds, so the caller can tell whose backup it
+  /// is before anything is replaced.
+  Future<List<ManifestAccount>> preflight(BackupCandidate c, BackupKeys keys) async {
     final id = c.backupId;
     if (!_validId.hasMatch(id)) throw ArgumentError('invalid backup id');
     try {
-      await _checkRestorable(id, await _manifest(id, keys));
+      final manifest = await _manifest(id, keys);
+      await _checkRestorable(id, manifest);
+      return manifest.accounts;
     } finally {
       await _closeStore();
     }

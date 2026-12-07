@@ -110,6 +110,58 @@ Future<int> mergeOwner(GeneratedDatabase db, {required String from, required Str
   });
 }
 
+/// Moves account [from]'s rows into account [to] as a separate family
+/// profile: [from]'s own (self) profile becomes a dependent of [to], named
+/// [displayName] when it has no name of its own, and nothing is merged into
+/// [to]'s self profile. [from]'s other profiles move across whole, its
+/// profile selection is dropped (so [to] keeps looking at its own) and its
+/// outbox rows go. One transaction; a second run finds nothing owned by
+/// [from] and does nothing.
+Future<int> adoptOwnerAsDependent(
+  GeneratedDatabase db, {
+  required String from,
+  required String to,
+  required String displayName,
+}) async {
+  if (from == to) return 0;
+  return db.transaction(() async {
+    var changed = 0;
+    final owned = await ownedTables(db);
+    final vars = [Variable.withString(from)];
+    if (owned.contains('health_profile') && (await _columnsOf(db, 'health_profile')).contains('is_self')) {
+      // Rows still unanchored belong to the account holder (see
+      // `AppDatabase.runProfileAnchorBackfill`): anchor them to [from]'s self
+      // before it stops being a self, so none falls to [to]'s.
+      final anchored = await tablesWithColumn(db, 'health_profile_id');
+      for (final t in anchored.where(owned.contains)) {
+        changed += await db.customUpdate(
+          'UPDATE "$t" SET health_profile_id = (SELECT id FROM health_profile '
+          'WHERE user_id = ? AND is_self = 1 ORDER BY rowid LIMIT 1) '
+          'WHERE user_id = ? AND health_profile_id IS NULL',
+          variables: [Variable.withString(from), Variable.withString(from)],
+          updateKind: UpdateKind.update,
+        );
+      }
+      final cols = await _columnsOf(db, 'health_profile');
+      final kind = cols.contains('kind') ? ", kind = 'dependent'" : '';
+      final name = cols.contains('display_name') ? ", display_name = COALESCE(NULLIF(display_name, ''), ?)" : '';
+      changed += await db.customUpdate(
+        'UPDATE health_profile SET is_self = 0$kind$name WHERE user_id = ? AND is_self = 1',
+        variables: [if (name.isNotEmpty) Variable.withString(displayName), ...vars],
+        updateKind: UpdateKind.update,
+      );
+    }
+    if (owned.contains('active_profile')) {
+      changed += await db.customUpdate(
+        'DELETE FROM active_profile WHERE user_id = ?',
+        variables: vars,
+        updateKind: UpdateKind.delete,
+      );
+    }
+    return changed + await _rekeyRows(db, from: from, to: to, dropOutbox: true);
+  });
+}
+
 /// `health_profile` columns that describe the person (not bookkeeping) and
 /// are kept from the offline profile on merge when the target's are NULL.
 const _profileHeadFields = ['blood_type', 'weight_kg', 'height_cm'];
