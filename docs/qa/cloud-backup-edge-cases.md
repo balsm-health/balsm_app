@@ -106,3 +106,56 @@ never names or bytes). The optional iCloud Keychain hint was not added: CloudKit
   (iPhone none → no link, iPhone found → offered, Android → link). Maestro: `_device_only_start_fresh.yaml`,
   `_restore_start.yaml`, `_design_check_restore_password.yaml`, rows 00/03/11/13 comments, README; matrix rows 3, 26,
   27 updated, 28–30 added.
+
+## Restore (offline accounts), ported from the design (2026-12-08)
+
+Source: the Cloud Backup design board (`Cloud Backup.html` / `backup-board.jsx`, version 1796705167-36d0), its "This
+phone only" frames: R1.5–R1.10, R2.1–R2.8 and R3.6, plus R1.12/R1.13 and R5 where the same flow can reach them.
+The board has no section literally titled "Restore (offline accounts)"; those frames are the device-only restore.
+Reference renders, en + ar, iPhone + Android: `evidence/cloud-backup/design-ref/offline-restore-*.png`.
+
+| Design frame | App before | Now |
+|---|---|---|
+| Use on this device only → "Account on this device" at once (`BkDeviceEntry`) | a separate "Checking for a backup…" page, then a found / Block Store page, then setup | **changed**: the form opens at once; the look runs quietly on it (`auth/device_only_detect` route gone) |
+| R1.5 iPhone, iCloud backup: a card above the form ("We found a Balsm backup · In iCloud · from <device>, <date> · <size>", Restore my journal, "We'll show whose it is once it's unlocked…") | "We found your backup from <date>" page, Restore / Start fresh, "n other backups" | **changed** to the card (`deviceOnly.found`, `deviceOnly.found.restore` kept) |
+| R1.6 iPhone nothing / Android: just the form and the link; with the iCloud card the link reads "Backup in Google Drive?" | link "Restore from a backup" | **matches**, label switch added; Arabic link copy now the design's "الاسترجاع من نسخة احتياطية" |
+| R1.6 Android "The link is the way in" | Block Store "key exists" → "You have a Balsm backup in Google Drive", Connect Google Drive | **changed**: Android looks at nothing by itself. Core `BlockStoreKeyStore.hasAnyKey` and its native method stay, now unused by the app |
+| R1.7 "You may have a Balsm backup in Google Drive", Look in Google Drive / Skip for now | link went straight to Google's prompt (Android) or iCloud-or-Drive (iPhone) | **added** `_DriveAsk` (`restore.drive.look`, `restore.drive.skip`). Its "Account: <email>" note is left out: the Google account is unknown until Google's prompt |
+| R1.8 Google's own consent | system | Google's own UI |
+| R1.9 "We found a Balsm backup" / "We found n Balsm backups", rows with date, Newest, From <device> · <size>, Restore / Skip for now, "Skipping doesn't delete anything…" | one backup went straight to unlocking; several → "Welcome back" cards | **added** `_FoundPage` for the device-only flow, one or several (`restore.found.restore`, `restore.found.skip`, `restore.candidate.<n>`) |
+| R1.10 "Balsm couldn't look in Google Drive", Try again / Continue without restoring | "We couldn't look for your backup" (`nosearch_*`) | **added** `_Declined` (Try again explains Google's OK again) |
+| R1.11 slow check, "Continue without waiting" | — | not ported: the device-only look is quiet on the form and never blocks |
+| R1.12 / R1.13 offline / "We couldn't reach <cloud>" | `nosearch_*` | **added** `_CheckProblem` in the device-only flow; the body drops "we'll check once you're back online / keep trying in the background" because nothing looks later for a phone with no account |
+| R2.1 "Unlocking your backup…" with where the key comes from | generic spinner | **added** `_Unlocking` (also for the other restores, which share `choose`) |
+| R2.2–R2.4 password, wrong, forgot | existing | matches (unchanged) |
+| R2.5 / R2.6 recovery key | — | not in the app (no recovery-key entry exists yet); unchanged |
+| R2.7 "Restore <name>'s journal?", person card, backup row, "There's nothing in Balsm on this phone yet…", Restore this journal / Start fresh instead (or Choose another backup) | restored straight after unlocking | **added** `_Whose` (`restore.whose.restore`, `.startFresh`, `.other`). The card says "On a phone only" without "3 profiles (you and 2 family members)": the profile count is inside the encrypted database, not the manifest, and reading it would mean restoring first |
+| R2.8 "This backup belongs to a Balsm account", masked email, Sign in to that account / Choose another backup / Start fresh, "Nothing was restored…" | "This backup belongs to <email>", Sign in to restore it / Start fresh | **changed** (`restore.onlineOwner.*` kept, `.other` added). The email is masked on screen (`maskedOwnerEmail`), but sign-in still opens with it filled in, as before: the person has just unlocked that backup |
+| R3.1–R3.4 progress | existing | unchanged |
+| R3.5 Everything's back | the device-only flow went from progress to the lock | **added** in the device-only flow: Everything's back, then Continue goes to the lock |
+| R3.6 "Lock Balsm on this phone": email from the backup in a card, one "Password to lock the app" (8+), "This isn't your backup password…", Open Balsm | editable email, password + confirm, Continue | **changed** for every restored device-only account (`restore.lockConfirm` gone; `restore.lockEmail` only when the backup has no email) |
+| R3.7 / R3.8 unfinished restore | Welcome "Finish restoring" card | unchanged (not device-only specific) |
+| R5 wrong password many tries, no space, damaged, newer | existing | unchanged |
+
+Kept although the design lacks it:
+
+- "No backup found" after a Look in Google Drive the patient asked for. The design returns to the form silently; a
+  look the person asked for gets an answer.
+- On an iPhone whose quiet iCloud look failed (offline, timeout), the link opens "Where is your backup?" (iCloud or
+  Google Drive) instead of Drive only, so iCloud stays reachable. With no iCloud account it goes to Drive, as the design does.
+- The `cloud_backup` flag-off rule for the link (shown on Android only) is unchanged.
+
+Safety rules re-checked: nothing is written before "Restore this journal" or signing in; an online account's backup is
+never restored as a device-only account; a device-only restore keeps the backup's own id; Back during unlock and
+restore stays blocked (`_Unlocking` added to the blocked views) and never discards restored data; the restored account
+record is written before the lock step, so leaving there leaves "Finish restoring". Password rules (8+, required on
+Android and Drive) are the backup's own and unchanged. No health data in any new string or log.
+
+Tests (`restore_flow_test` welcome): the form opens at once, nothing found → link; Android asks neither Block Store nor
+Drive; iCloud card + Drive link label; timeout/failure → form; no iCloud account → link to Drive; iCloud look failed →
+pick cloud → Drive ask; Restore my journal → found → keychain → whose → Everything's back → lock with own id; password
+unlock; Skip; Back; several + Choose another backup; Start fresh instead; online backup masked + sign-in prefill;
+online among several; online Start fresh; Drive ask → found → password → whose → own id; Skip; declined; offline +
+retry; no answer; none; online from Drive; iPhone Drive link; flag off ×3; Arabic layout; `maskedOwnerEmail`. Lock
+tests updated for one password field. Maestro: `_restore_start`, `_restore_finish`, `_device_only_start_fresh`,
+`_design_check_restore_password`, row 13 comment, README, run.sh; matrix rows 3, 26–30.

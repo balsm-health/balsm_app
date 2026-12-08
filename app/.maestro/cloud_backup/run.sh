@@ -105,8 +105,8 @@ row() {
       adb_ logcat -c
       local r=0; flow 00-back-up-now.yaml || r=$?
       logcat "$EVIDENCE/00-back-up-now/logcat-app.txt"; return $r ;;
-    # 03: restore on a "new phone" goes Use on this device only -> (no Block Store key after
-    # a reinstall) setup -> "Restore from a backup"; with a key, Connect Google Drive.
+    # 03: restore on a "new phone" goes Use on this device only -> "Account on this device"
+    # -> "Restore from a backup" -> Look in Google Drive -> the backup found -> whose journal.
     03) reinstall; flow _make_backup.yaml; reinstall; flow 03-restore-password.yaml ;;
     08)
       reinstall; flow _make_backup.yaml; flow 08-remove-account-guard.yaml

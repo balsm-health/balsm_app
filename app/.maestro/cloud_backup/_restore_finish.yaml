@@ -1,18 +1,37 @@
 appId: app.balsm.health
-# From "Lock Balsm on this phone": set the app password, finish the restore,
-# dismiss system prompts and check the fake medication came back.
+# After the backup is unlocked: "Restore <name>'s journal?" (a device-only
+# backup restored from "Account on this device") -> Restore this journal ->
+# "Everything's back" -> Continue -> "Lock Balsm on this phone" (the email
+# comes from the backup; one app password, Open Balsm). Then dismisses
+# system prompts and checks the fake medication came back.
 env:
   APP_PASSWORD: "TestPass2026x"
 ---
 - extendedWaitUntil:
-    visible: "Lock Balsm on this phone"
+    visible: "Restore .*journal\\?|Everything.s back|Lock Balsm on this phone"
     timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: "restore.whose.restore"
+    commands:
+      - takeScreenshot: restore-whose-journal
+      - tapOn:
+          id: "restore.whose.restore"
+- extendedWaitUntil:
+    visible: "Everything.s back|Lock Balsm on this phone"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Everything.s back"
+    commands:
+      - tapOn:
+          id: "restore.done"
+- extendedWaitUntil:
+    visible: "Lock Balsm on this phone"
+    timeout: 30000
 - tapOn:
     id: "restore.lockPassword"
-- inputText: ${APP_PASSWORD}
-- hideKeyboard
-- tapOn:
-    id: "restore.lockConfirm"
 - inputText: ${APP_PASSWORD}
 - hideKeyboard
 - tapOn:
