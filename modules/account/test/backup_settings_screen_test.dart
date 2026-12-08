@@ -404,7 +404,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(m().incrLine), findsOneWidget);
       expect(
-          tester.getTopLeft(find.text(m().incrLine)).dy, greaterThan(tester.getTopLeft(find.text(m().backupNow)).dy));
+        tester.getTopLeft(find.text(m().incrLine)).dy,
+        greaterThan(tester.getTopLeft(find.text(m().backupNow)).dy),
+      );
     });
 
     testWidgets('signed out of Google Drive: Sign in to Google connects again', (tester) async {
