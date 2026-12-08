@@ -1,0 +1,1 @@
+A backup whose Google Drive connection stalls no longer stays on "Backing up…" for good: a Drive request that makes no progress for a minute ends as a connection problem, and the backup is tried again later. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))

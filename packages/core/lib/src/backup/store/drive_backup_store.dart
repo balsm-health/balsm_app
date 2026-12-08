@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:google_sign_in/google_sign_in.dart';
@@ -266,12 +267,76 @@ Future<String?> resolveDriveAppDataToken({
 class _BearerClient extends http.BaseClient {
   _BearerClient(this._token);
   final String _token;
-  final http.Client _inner = http.Client();
+  final http.Client _inner = IdleTimeoutClient(http.Client());
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
     request.headers['Authorization'] = 'Bearer $_token';
     return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+/// Ends a request that stops making progress: no request bytes taken, no
+/// response, or no response bytes for [idle] throws [TimeoutException]
+/// (a network failure: the backup is owed and retried). Without it a Drive
+/// call whose connection stalls never completes, and the backup stays
+/// "Backing up…" holding its lock. A slow transfer that keeps moving is
+/// never cut off, however long it takes.
+class IdleTimeoutClient extends http.BaseClient {
+  IdleTimeoutClient(this._inner, {this.idle = const Duration(seconds: 60)});
+
+  final http.Client _inner;
+  final Duration idle;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    var last = DateTime.now();
+    final out = http.StreamedRequest(request.method, request.url)
+      ..headers.addAll(request.headers)
+      ..contentLength = request.contentLength
+      ..followRedirects = request.followRedirects
+      ..maxRedirects = request.maxRedirects
+      ..persistentConnection = request.persistentConnection;
+    request.finalize().listen(
+          (chunk) {
+            last = DateTime.now();
+            out.sink.add(chunk);
+          },
+          onError: out.sink.addError,
+          onDone: () {
+            last = DateTime.now();
+            unawaited(out.sink.close());
+          },
+        );
+    final stalled = Completer<http.StreamedResponse>();
+    final watchdog = Timer.periodic(idle ~/ 4, (_) {
+      if (DateTime.now().difference(last) >= idle && !stalled.isCompleted) {
+        stalled.completeError(TimeoutException('no progress', idle));
+      }
+    });
+    try {
+      final response = await Future.any([_inner.send(out), stalled.future]);
+      return http.StreamedResponse(
+        response.stream.timeout(
+          idle,
+          onTimeout: (sink) => sink
+            ..addError(TimeoutException('no progress', idle))
+            ..close(),
+        ),
+        response.statusCode,
+        contentLength: response.contentLength,
+        request: response.request,
+        headers: response.headers,
+        isRedirect: response.isRedirect,
+        persistentConnection: response.persistentConnection,
+        reasonPhrase: response.reasonPhrase,
+      );
+    } finally {
+      watchdog.cancel();
+    }
   }
 
   @override

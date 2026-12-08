@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -356,10 +357,83 @@ void main() {
     });
   });
 
+  group('IdleTimeoutClient: a stalled Drive request ends instead of hanging the backup', () {
+    const idle = Duration(milliseconds: 200);
+
+    test('no response within the idle time throws TimeoutException', () async {
+      final never = Completer<http.StreamedResponse>();
+      final client = IdleTimeoutClient(_FnClient((_) => never.future), idle: idle);
+      await expectLater(client.get(Uri.parse('https://example.com/x')), throwsA(isA<TimeoutException>()));
+    });
+
+    test('a stalled store call surfaces as TimeoutException', () async {
+      final never = Completer<http.StreamedResponse>();
+      final store = DriveBackupStore(
+        clientFactory: () async => IdleTimeoutClient(_FnClient((_) => never.future), idle: idle),
+      );
+      await expectLater(store.put('backup/a/manifest', _b('x')), throwsA(isA<TimeoutException>()));
+    });
+
+    test('a response body that stops arriving throws TimeoutException', () async {
+      final body = StreamController<List<int>>();
+      final client = IdleTimeoutClient(
+        _FnClient((_) async => http.StreamedResponse(body.stream, 200)),
+        idle: idle,
+      );
+      final response = await client.send(http.Request('GET', Uri.parse('https://example.com/x')));
+      body.add([1, 2]);
+      await expectLater(response.stream.toBytes(), throwsA(isA<TimeoutException>()));
+      await body.close();
+    });
+
+    test('a slow but moving upload is not cut off', () async {
+      final client = IdleTimeoutClient(
+        _FnClient((r) async {
+          // Reads the body in chunks spaced under the idle time, longer in total.
+          final bytes = await r.finalize().toBytes();
+          return http.StreamedResponse(Stream.value(bytes), 200);
+        }),
+        idle: idle,
+      );
+      final request = http.StreamedRequest('POST', Uri.parse('https://example.com/u'));
+      final sent = client.send(request);
+      for (var i = 0; i < 4; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        request.sink.add([i]);
+      }
+      await request.sink.close();
+      final response = await sent;
+      expect(await response.stream.toBytes(), [0, 1, 2, 3]);
+    });
+
+    test('a normal request passes through with its headers and body', () async {
+      final client = IdleTimeoutClient(
+        _FnClient((r) async {
+          expect(r.headers['x-a'], '1');
+          expect(await r.finalize().bytesToString(), 'hi');
+          return http.StreamedResponse(Stream.value(utf8.encode('ok')), 201);
+        }),
+        idle: idle,
+      );
+      final response = await client.post(Uri.parse('https://example.com/p'), headers: {'x-a': '1'}, body: 'hi');
+      expect(response.statusCode, 201);
+      expect(response.body, 'ok');
+    });
+  });
+
   test('BackupPaths', () {
     expect(BackupPaths.root('i'), 'backup/i/');
     expect(BackupPaths.manifest('i'), 'backup/i/manifest');
     expect(BackupPaths.db('i', 3), 'backup/i/db/3');
     expect(BackupPaths.file('i', 'o'), 'backup/i/files/o');
   });
+}
+
+/// Answers every request with [_handler] (which may never complete).
+class _FnClient extends http.BaseClient {
+  _FnClient(this._handler);
+  final Future<http.StreamedResponse> Function(http.BaseRequest request) _handler;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) => _handler(request);
 }
