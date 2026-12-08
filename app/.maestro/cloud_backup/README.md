@@ -61,7 +61,8 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `_unlock.yaml` | relaunch + app-lock password |
 | `_open_backup_settings.yaml` | Profile -> Storage & sync (the screen, flag on) |
 | `_unlock_backup.yaml` | backup password -> Unlock backup (when asked) |
-| `_restore_replace.yaml` | restore over this phone's data -> Replace -> Everything's back -> Continue; fails on "This backup belongs to someone else" |
+| `_restore_replace.yaml` | restore over this phone's data: "Restore from a backup" list -> the newest (`restore.candidate.0`) -> password -> "This phone already has your journal" (`_replace_confirm.yaml`) -> Everything's back -> Continue; fails on "This is <name>'s backup" |
+| `_replace_confirm.yaml` | "This phone already has your journal": tick `restore.replaceAck`, then Continue `restore.replaceConfirm` |
 | `_restore_start.yaml` | Welcome (asserts no Restore button) -> Use on this device only -> the form's "Restore from a backup" (`deviceOnly.restoreLink`) -> "You may have a Balsm backup in Google Drive" -> Look in Google Drive (`restore.drive.look`) -> Google account (Drive access only) -> "We found a Balsm backup", newest picked -> Restore (`restore.found.restore`); ends on the password or "Restore <name>'s journal?" |
 | `_restore_finish.yaml` | "Restore <name>'s journal?" -> Restore this journal (`restore.whose.restore`, device-only setup only) -> Everything's back -> Continue -> one app lock password -> Open Balsm -> `TestMedAlpha` is back; no backup ask after a restore (backup turns itself on) |
 | `design-check-en.yaml`, `design-check-ar.yaml`, `_design_check.yaml` | fresh install (English / Arabic) -> a screenshot of every new backup screen: backup ask, Where, password sheet, Storage & sync, each cloud's screen, Disconnect sheet, restore list, password, Replace, Everything's back. Copy them to `docs/qa/evidence/cloud-backup/design-check/` |
@@ -70,12 +71,12 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `design-check-restore-password-{en,ar}.yaml` (`_design_check_restore_password.yaml`) | after `run.sh reinstall`: Welcome (Arabic for `-ar`) -> Use on this device only -> "Restore from a backup" -> Look in Google Drive -> the backup found -> a screenshot of the password step; nothing restored |
 | `NN-*.yaml` | one per matrix row (`00` reproduces the Back up now finding) |
 | `18b-after-restore-check.yaml` | row 18's last steps alone (Meds shows the restored data with no relaunch), to re-check without another restore |
-| `24-someone-elses-backup.yaml` | a backup made by `qa.test.user`, restored from Storage & sync while `qa.other.user` is signed in: listed under "Other backups" (`restore.otherBackups`), then "This backup belongs to someone else" before anything is restored (no "Sign in as" for a device-only backup), Don't restore, then again as a family profile -> "... is now a family profile" |
+| `24-someone-elses-backup.yaml` | a backup made by `qa.test.user`, restored from Storage & sync while `qa.other.user` is signed in: listed under "Other backups in the same cloud" (`restore.otherBackups`), then "This is <name>'s backup" before anything is restored (only ever a separate profile, no "Sign in as"), Cancel (back to the list), then Add as a separate profile -> replace confirmation -> "... is now a separate profile" |
 
 Not automated here (they need an online test account with a backup made by
 it, and the flows use device-only accounts only): the restore offered right
-after signing in ("We found your backup from …", `restore.foundYours.*`,
-matrix row 25), and "This backup belongs to <email> — sign in to restore it"
+after signing in ("Restore your backup?" / "Choose a backup to restore",
+`restore.foundYours.*`, matrix row 25), and "This backup belongs to <email> — sign in to restore it"
 on Use on this device only (`restore.onlineOwner.*`, row 26).
 
 ## Selectors
@@ -120,23 +121,43 @@ exposes them to Maestro as `id:`), not by position:
   `restore.whose.other` (several); an online account's backup shows
   `restore.onlineOwner.signIn`, `restore.onlineOwner.other` (several),
   `restore.onlineOwner.startFresh`.
-- After signing in (route `backup/found_yours`): `restore.foundYours.restore`,
-  `restore.foundYours.startFresh`.
-- Restore: `restore.candidate.<n>` (newest first, picked like a radio; signed
-  in, the account's own backups first and the rest under `restore.otherBackups`), `restore.restoreChosen`, `restore.password`,
+- After signing in (route `backup/found_yours`): Android first asks before
+  looking in Google Drive (`restore.drive.look` / `restore.drive.skip`); iPhone
+  shows "Looking for your backup…", and after a few seconds
+  `restore.continueWithoutWaiting`. Found: `restore.candidate.<n>` (several),
+  `restore.foundYours.restore`, `restore.foundYours.startFresh` (Skip for now),
+  `restore.foundYours.drive` (iPhone: "Backup in Google Drive? Look there").
+  Declined / offline / no answer: `restore.tryAgain`, `restore.continueWithout`.
+- Home: `restore.later` card (`restore.later.restore`, `restore.later.notNow`)
+  for a backup found after sign-in carried on; `restore.resume` for a restore
+  cut short; at launch "Let's finish restoring your backup"
+  (`restore.launch.continue`, `restore.launch.later`, route
+  `backup/restore_unfinished`).
+- Restore: with no account, `restore.candidate.<n>` (newest first, picked
+  like a radio) and `restore.restoreChosen`. Signed in (Storage & sync › Restore
+  from a backup, route `backup/restore`): the account's backups as rows
+  `restore.candidate.<n>` (tap opens), other accounts' under
+  `restore.otherBackups`, iPhone `restore.lookDrive`. Then `restore.password`,
   `restore.unlock`, `restore.keep`, `restore.lockPassword`,
   `restore.lock` (Open Balsm; the email comes from the backup, `restore.lockEmail`
   only when it has none), `restore.done`.
-- Someone else's backup: `restore.mismatch.<signIn|family|cancel>` (radio
-  cards), `restore.mismatchContinue`, then `restore.familyDone` on "... is now
-  a family profile". After signing in to another account the same page opens
-  as route `backup/restored_other_account` (Back stays on it).
+- Replacing this phone's journal: route `backup/restore_onto`,
+  `restore.replaceAck`, `restore.replaceConfirm` (Back restores nothing).
+- While restoring: `restore.stop`; connection lost: `restore.tryNow`, and on
+  Stop `restore.stopKeep` / `restore.stopLater`.
+- Someone else's backup picked in Settings: `restore.separate.add` /
+  `restore.separate.cancel`, then `restore.familyDone` on "... is now a
+  separate profile". After signing in to another account with restored data
+  waiting, route `backup/restored_other_account` asks
+  `restore.mismatch.<signIn|family|cancel>`, `restore.mismatchContinue` (Back
+  stays on it).
 - Removal guard: `backup.guardBackUpFirst`, `backup.guardRemove` (Profile);
   `backup.guardRestore`, `backup.guardErase` (Unlock's Start over).
 
 Restore list cards read "<cloud> · <date, time> · <size>" and "From <model> ·
 This phone · Password-locked", newest first; the flows take
-`restore.candidate.0` (the newest, already picked) and tap `restore.restoreChosen`. Replace asks in a sheet: `restore.replaceConfirm` / `restore.replaceCancel`.
+`restore.candidate.0` (the newest). Replace asks on its own page
+(`_replace_confirm.yaml`).
 
 Position fallback: the Meds header ("Medications / Your daily regimen / Add")
 is one merged Semantics node, so `_add_fake_med.yaml` taps the + button by

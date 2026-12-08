@@ -159,3 +159,123 @@ online among several; online Start fresh; Drive ask → found → password → w
 retry; no answer; none; online from Drive; iPhone Drive link; flag off ×3; Arabic layout; `maskedOwnerEmail`. Lock
 tests updated for one password field. Maestro: `_restore_start`, `_restore_finish`, `_device_only_start_fresh`,
 `_design_check_restore_password`, row 13 comment, README, run.sh; matrix rows 3, 26–30.
+
+## Remaining sections, pass 1: on existing backup logic (2026-12-08)
+
+Source: the Cloud Backup design board (`backup-board.jsx?v=15`, `backup.jsx?v=20`, artifact version
+1796706948-e362). Reference renders, iPhone + Android, en + ar: `evidence/cloud-backup/design-ref/pass1-*.png`.
+Pass 1 ports what sits on the existing backup logic. Pass 2 (new core logic) owns version history (4.4–4.7), the
+recovery key (1.7, 2.5, 2.6, 5.4, 5.5, R2.5, R2.6), "Add what's missing" (the merge restore of R4.2/4.6), and
+the weekly "checked restorable" health check (4.1–4.3). Every entry that would lead to one of these is hidden, not
+dead.
+
+**Cleanup.** The design's Android behaviour has no silent Block Store look ("the link is the way in"), so core
+`BlockStoreKeyStore.hasAnyKey`, its native `hasAnyKey` in `BlockStorePlugin.kt` and their tests are removed (the
+"Detection first" notes above describe the earlier state).
+
+### Signed-in restore (R1.1–R1.4, R1.10–R1.13)
+
+| Frame | App before | Now |
+|---|---|---|
+| R1.1 "Looking for your backup…" · In iCloud · <Apple ID> | silent search, no screen (iCloud 8 s timeout) | **added** (`backup/found_yours` page): spinner, "Looking for your backup…", "In iCloud". The Apple ID is not known to the app, so it is left out. Nothing found: the page closes, no other screen |
+| R1.2 "Restore your backup?", "We found a backup for <email>", one row (date, Newest, From <device> · <size>), skip note, "Backup in Google Drive? Look there", Restore / Skip for now | "We found your backup from <date>" + card, Restore / Start fresh | **changed** to the design (`restore.foundYours.restore`, `.startFresh` = Skip for now, `.drive` on iPhone only). The email is the sign-in's (`authEmail`); without one the body says "your account" |
+| R1.3 "Choose a backup to restore", the newest picked | only the newest offered | **added**: all of the account's backups as radios (`restore.candidate.<n>`) |
+| R1.4 note "There's another backup in the same cloud that belongs to someone else's account…" | not said | **added** when other accounts' (or untagged, older) backups are in the same cloud; they are never listed here |
+| R1.7 online "Your backup may be in Google Drive" (Android first; iPhone from the link) | Android went straight to Google's prompt | **added**: Android asks first (`restore.drive.look` / `.skip`). The "Account: <email>" note is left out (the Google account is chosen in Google's own prompt) |
+| R1.10 Drive declined, "You can look later from Profile › Storage & sync…" | straight in, no screen | **added** (Try again asks again; Continue is remembered) |
+| R1.11 slow, "Continue without waiting", "We'll keep looking and tell you on Home" | 8 s timeout, then in silently | **added**: after 4 s the note and the button; the look carries on and a backup it finds goes to Home (R3.9) |
+| R1.12 offline / R1.13 "We couldn't reach <cloud>" | straight in, no screen | **added** with the design's copy ("we'll check once you're back online…", "we'll keep trying"): Continue is not remembered; the app looks again once online (or after 30 s for no answer) and offers what it finds on Home, in this app run; the next sign-in looks again too |
+
+### Restoring from Settings (R4)
+
+| Frame | App before | Now |
+|---|---|---|
+| R4.1 "Restore from a backup": Your backups in <cloud> (rows open), Other backups in the same cloud ("Another account's backup · <device> · <date>. Opens only as a separate profile…"), Somewhere else › Look in Google Drive (iPhone), "Restoring never removes anything without asking" | "Welcome back" card list with radios + Restore; one own backup went straight to unlocking | **changed** to the list (`restore.candidate.<n>`, `restore.otherBackups`, `restore.lookDrive`); always shown signed in. Drive with nothing: "No backups in Google Drive · We looked in your Google Drive" (the Google account's email is not known). The resume card at its top is not shown: a restore cut short is picked by itself, as before |
+| R4.2 "This phone already has your journal", Add what's missing (default) / Replace | "Replace the data on this phone?" sheet | **changed** to a page (`backup/restore_onto`) with Replace only, already picked; **Add what's missing is omitted (pass 2)**, so the body says restoring replaces what's on the phone |
+| R4.3 Replace: warning "we save a copy of this phone to your backup history", tick "I understand anything added after <date> will be removed" | sheet Replace / Cancel | **changed**: the tick (`restore.replaceAck`) gates Continue (`restore.replaceConfirm`); Back restores nothing and returns to the list. The history warning is **left out**: there is no backup history yet (pass 2). Order kept: the key is resolved first, then this page, before anything is written |
+| R4.4 "This is <name>'s backup", only ever a separate profile; Add as a separate profile / Cancel | "This backup belongs to someone else" with Sign in as / family profile / Don't restore | **changed** for a backup picked before restoring (`restore.separate.add` / `.cancel`): no Sign in as. The note "can take his profile back by signing in on his own phone" is dropped (no such hand-back exists). Add then asks R4.3 too, because the existing restore replaces this phone's database (merging is pass 2). After signing in to another account with restored data waiting, the 7.10 choice page stays |
+| R4.5 "<name> is now a separate profile", person card tagged "Separate profile" | "… is now a family profile" | **changed** copy and tag |
+
+### Restoring and after (R3)
+
+| Frame | App before | Now |
+|---|---|---|
+| R3.1 / R3.2 progress, Stop | as designed | matches |
+| R3.3 slow: "about 25 minutes left. Wi-Fi will speed it up. You can put the phone down…" | none | **added** after 12 s without progress: "Your connection is slow. Wi-Fi will speed it up. Keep Balsm open and it carries on." No time left (unknown), and no "put the phone down" (the phone may suspend the app) |
+| R3.4 "Waiting for the internet…", paused at N%, Try now | "The restore didn't finish" | **added** for a network error while restoring (`restore.tryNow`): carries on by itself when the phone comes back online. The percentage is left out (progress is per stage); "what's back is safe" became "Nothing on this phone is lost" (the engine puts the old journal back and keeps what it fetched). Stop asks with Keep restoring / Stop and finish later (`restore.stopLater`); later is offered again (Home, next launch, Settings) |
+| R3.5 Everything's back, full length: profiles, records, attached files, medicines; "Getting the rest ready": reminders, offline maps, backup carries on, Face ID | title + date only | **changed**: the four counts, counted on the restored database (a zero or unreadable count is left out; counts are never logged), and "Backup carries on to <cloud>" when backup is on. Reminders, offline maps and Face ID are **left out**: the app has no reminder rescheduling to report, maps are not part of it, and there is no biometric lock |
+| R3.7 "Let's finish restoring your backup" at next launch | only the Welcome card (signed out) | **added** for a signed-in app (`backup/restore_unfinished`, `restore.launch.continue` / `.later`), once per run. "stopped at 47%" is left out (only "unfinished" is recorded) |
+| R3.8 Unfinished · on Home | none signed in | **added** (`RestoreResumeCard`, `restore.resume`) |
+| R3.9 Found later · on Home | none | **added** (`restore.later`, Restore / Not now, both remembered): detectable with the existing discovery after "Continue without waiting" or the look again once online. Held for this app run only |
+
+### Storage & sync, sections 2–8
+
+| Frame | Design | App before | Now |
+|---|---|---|---|
+| 2.1 Storage & sync, full length | Cloud backup (status, Back up now, "only new files upload" line, privacy note), recovery-key card, Your clouds + hint, space on this phone, what syncs, Restore | same, without the "only new files" line | **changed**: the line added under Back up now when up to date (true: files are content-addressed). Key card hidden (pass 2) |
+| 2.2 Google Drive holds the backup | head, Backup here, health card, Your backup (history, What's in), When (Automatic, mobile data, Remind me), password, backup key, required note, space, Stop or delete, Syncing here | head, Backup here, mobile data, password, note, space, Stop or delete, Syncing | **changed**: "Your backup" with "What's in your backup" (`backup.whatsIn`) and the incremental line. Health card, history, Automatic, Remind me and Backup key hidden |
+| 2.3 iCloud holds the backup | as 2.2, with Add/Change/Remove password | as 2.2 | **changed**, as 2.2 |
+| 2.4 iCloud not the backup | Connect, "Move your backup here", Syncing here | same | matches |
+| 2.5 What's in your backup | sheet: backed up / not backed up / deletions note / Got it | none | **added** (`BackupActions.showWhatsIn`); "App preferences" dropped (not confirmed in the snapshot); "Face ID, lock code" became "notification permissions" (no biometric lock); "earlier copies" dropped |
+| 2.6 Automatic backup | Daily / Weekly / Monthly / Manual | none | **not built**: core has no schedule setting; row hidden |
+| 2.7 Disconnect a cloud | three lines, Disconnect, Cancel | same | matches |
+| 2.8 Backup is off | off card + Turn on backup | same, plus kept-restore row and declined note | matches |
+| 3.1 Running | % and MB of MB | % and files of files | matches (core reports file counts) |
+| 3.2 Up to date | last backup · where · size | same | matches, plus the incremental line |
+| 3.3 Overdue | "No backup for N days", last backup to X on <date> | "Your last backup was N days ago" | **changed** title and body (`formatBackupDay`) |
+| 3.4 Offline | — | same | matches |
+| 3.5 Paused for Wi-Fi, "Use mobile data this time" | — | no such state (core skips silently) | **not built**; existing paused card kept |
+| 3.6 Low phone space | — | same | matches |
+| 3.7 Google Drive full, "Manage Google storage" | — | same body, "Try again" | body matches; button stays Try again (no external link helper) |
+| 3.8 iCloud full, no numbers, "Open iCloud settings" | — | no numbers, Try again | Try again kept; no numbers, quota never asked |
+| 3.9 Signed out of Google | "You're signed out of Google Drive", Sign in to Google | "Can't reach your Google Drive" | **changed** copy, icon and button; the email is not known, so left out |
+| 3.10 Signed out of iCloud | title, body, Open iPhone Settings | generic error | **added** (`signedout`, from CloudKit `noAccount`); no button (Balsm can't open iCloud settings) |
+| 3.11 Needs the password (changed elsewhere) | Enter your backup password | Add a backup password | **not matched**: core's needsPassword means no password yet; card kept |
+| 3.12 Another phone took over | "Back up from this phone instead" + "Use another account" | "Back up this phone separately", no sheet | **changed** label + "Back up from this phone?" sheet (`backup.takeRestoreFirst` / `backup.takeConfirm`), worded for the separate backup core starts (the other phone's is left alone). "Use another account" not built |
+| 4.1–4.3 Health check | weekly restorable check | none in core | **not built**; card hidden |
+| 5.1 Change password | full-screen step | sheet, same copy, rules, warning, tick, min 8 | matches as a sheet |
+| 5.2 Remove password (iPhone + iCloud) | asks for the current password | confirm sheet | **not matched**: core can't check the current password |
+| 5.3 Needs the password | unlock sheet + Forgot it? | opens Add password | not built (as 3.11) |
+| 6.1 Space · Google Drive | phone by category, backup by category, Drive quota | phone by category, backup total, real quota | matches; backup by category left out (only its total is known) |
+| 6.2 Space · iCloud | no quota number | note, no number | matches |
+| 6.3 Space · backup off | phone only | same | matches |
+| 7.1 Move to iCloud | fresh backup, delete old; Move / Cancel | plus "Move and keep the old copy" | **changed**: keep-old removed (one place at a time) |
+| 7.2 Turn off · keep (default) | one sheet, keep / delete choice | two sheets | **changed** to one sheet (`backup.stopKeepCopy`, `backup.stopDeleteCopy`, `backup.stopConfirm`, `backup.stopKeep`), keep by default |
+| 7.3 Turn off · delete | delete picked, red button | second sheet | **changed** (same sheet) |
+| 7.4 Delete backup | "Delete … and stop backing up", phone stays | backup stayed on | **changed**: turns backup off, then deletes |
+| 7.5 Another phone took over | sheet | direct action | **added** sheet (as 3.12) |
+| 8.1 The three indicators | Backed up / In the next backup / Only on this phone | icon-only storage pill | **changed** to state icon + label (Meds header compact) |
+| 8.2 On a record | pill on a record screen | pill on meds / vitals / care / medical headers | pill changed on those screens; records detail keeps its own row |
+| 8.3 / 8.4 Detail sheets | "Where this is kept", "a backup is not a sync", Backup settings | category sheet | **changed** (`showWhereKept`); a Balsm Cloud row only for the care team while its mirror is on |
+
+### Hidden until pass 2
+
+- Signed-in / Settings: "Add what's missing" (R4.2), the backup-history warning on Replace (R4.3), the recovery key
+  on unlock (R2.5/R2.6, already absent).
+- Storage & sync: Backup history row (4.4–4.7), "checked restorable" health card (4.1–4.3), Backup key / Recovery key
+  rows and the hub's key card (1.7, 5.4, 5.5), Automatic backup frequency (2.6), "Remind me if a backup is overdue"
+  (section 9), "Use another account" on the another-phone card.
+
+### Safety rules re-checked
+
+Nothing is written before Restore this journal / the R4.3 tick + Continue / Add as a separate profile; someone
+else's backup is only ever a separate profile, never merged; Back never discards (a paused restore can be left, the
+engine has already put the phone back as it was, and it is offered again); Back stays blocked while unlocking and
+restoring; device-only restores keep the backup's own id; password rules, one cloud at a time, iCloud without a
+quota and Drive's real quota are unchanged; Balsm Cloud stays coming soon. The new counts on "Everything's back" are
+shown only, never logged or sent; analytics gained `restore_paused` (cloud name only).
+
+### Tests
+
+App `restore_flow_test`: after signing in (Android asks first; Skip; one / several / hidden others; replace
+confirm; Skip remembered; others only; none; this phone's; declined → Try again → Continue; offline → looks again
+→ Home; no answer → Try again; iPhone slow → Continue without waiting → found later; iPhone Drive link; flag off;
+device-only; a lying tag → separate profile; Arabic; `enterAfterSignIn`), replacing (tick gates Continue, Back to
+the list), someone else's backup (separate profile only; Cancel → list; Add → replace → separate profile; Back on
+replace; failed move + retry; device-only owner), Settings list (Android, iPhone Look in Google Drive → none,
+Skip → list, Arabic), restoring (slow note; connection lost → Back asks → back online carries on; Try now; Stop and
+finish later; Everything's back rows; zero counts), Home (no card; found later Not now / Restore / another
+account's; unfinished card; next-launch page Later). Account module and storage sheet tests for sections 2–8.
+Core: `block_store_key_store_test` (hasAnyKey group removed). Maestro: `_replace_confirm.yaml` (new),
+`_restore_replace.yaml`, `_design_check.yaml` (+ en/ar env), `20-start-over-restore.yaml`,
+`24-someone-elses-backup.yaml`, README, run.sh; matrix rows 18, 20 (re-run), 24, 25 rewritten, 31–35 added.

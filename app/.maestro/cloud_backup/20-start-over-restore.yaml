@@ -29,7 +29,7 @@ env:
 - tapOn:
     id: "backup.guardRestore"
 - extendedWaitUntil:
-    visible: "Choose an account|Welcome back|Enter your backup password|Lock Balsm on this phone|Replace the data on this phone\\?"
+    visible: "Choose an account|Welcome back|Enter your backup password|Lock Balsm on this phone|This phone already has your journal"
     timeout: 60000
 - runFlow:
     when:
@@ -37,7 +37,7 @@ env:
     commands:
       - tapOn: ${DRIVE_ACCOUNT}
 - extendedWaitUntil:
-    visible: "Welcome back|Enter your backup password|Lock Balsm on this phone|Replace the data on this phone\\?"
+    visible: "Welcome back|Enter your backup password|Lock Balsm on this phone|This phone already has your journal"
     timeout: 60000
 - runFlow:
     when:
@@ -49,15 +49,15 @@ env:
       - tapOn:
           id: "restore.restoreChosen"
 - extendedWaitUntil:
-    visible: "Enter your backup password|Lock Balsm on this phone|Replace the data on this phone\\?"
+    visible: "Enter your backup password|Lock Balsm on this phone|This phone already has your journal"
     timeout: 60000
 # The account was not removed yet, so the flow asks before replacing it.
 - runFlow:
     when:
-      visible: "Replace the data on this phone\\?"
+      visible: "This phone already has your journal"
     commands:
       - takeScreenshot: 20-replace-confirm
-      - tapOn: "Replace"
+      - runFlow: _replace_confirm.yaml
 - extendedWaitUntil:
     visible: "Enter your backup password|Lock Balsm on this phone"
     timeout: 60000
@@ -65,13 +65,13 @@ env:
 # With a password the key is resolved first, so the replace question can
 # come after it.
 - extendedWaitUntil:
-    visible: "Lock Balsm on this phone|Replace the data on this phone\\?"
+    visible: "Lock Balsm on this phone|This phone already has your journal"
     timeout: 60000
 - runFlow:
     when:
-      visible: "Replace the data on this phone\\?"
+      visible: "This phone already has your journal"
     commands:
-      - tapOn: "Replace"
+      - runFlow: _replace_confirm.yaml
 - runFlow:
     file: _restore_finish.yaml
     env:

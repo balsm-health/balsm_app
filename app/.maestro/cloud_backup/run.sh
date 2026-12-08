@@ -127,7 +127,8 @@ row() {
     20) reinstall; flow _make_backup.yaml; flow 20-start-over-restore.yaml ;;
     23) reinstall; flow _make_backup.yaml; flow 23-storage-breakdown.yaml ;;
     # 24: a backup made by one device-only account, restored while another is signed in
-    # (listed under "Other backups", then "This backup belongs to someone else").
+    # (listed under "Other backups in the same cloud", then "This is <name>'s backup",
+    # only ever a separate profile; replacing asks on its own page, _replace_confirm.yaml).
     # 25/26 (restore offered after signing in; an online backup from Use on this device
     # only) need an online test account: run by hand (README).
     24) reinstall; flow _make_backup.yaml; reinstall; flow 24-someone-elses-backup.yaml ;;

@@ -6,8 +6,6 @@ env:
   L: "ar"
   PROFILE_TAB: "الملف"
   STORAGE_ROW: "التخزين والمزامنة.*"
-  REPLACE_TITLE: "استبدال البيانات على هذا الهاتف؟"
-  REPLACE: "استبدال"
 ---
 - launchApp:
     stopApp: true

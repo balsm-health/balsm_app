@@ -1,0 +1,14 @@
+appId: app.balsm.health
+# "This phone already has your journal" (design R4.2/R4.3): replacing this
+# phone's journal is a deliberate choice. Ticks "I understand anything added
+# after <date> will be removed from this phone" (`restore.replaceAck`), then
+# Continue (`restore.replaceConfirm`), which waits for the tick.
+---
+- extendedWaitUntil:
+    visible:
+      id: "restore.replaceAck"
+    timeout: 60000
+- tapOn:
+    id: "restore.replaceAck"
+- tapOn:
+    id: "restore.replaceConfirm"

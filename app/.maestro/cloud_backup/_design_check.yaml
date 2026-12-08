@@ -4,7 +4,7 @@ appId: app.balsm.health
 # right after a fresh install's account setup (design-check-en / -ar), and
 # needs earlier backups in Drive so the restore list has entries. Taps by
 # Semantics id; the few text steps come from the caller's env.
-#   PROFILE_TAB, STORAGE_ROW, REPLACE_TITLE, REPLACE: localized texts.
+#   PROFILE_TAB, STORAGE_ROW: localized texts.
 env:
   DRIVE_ACCOUNT: ".*@balsm\\.health"
   BACKUP_PASSWORD: "BackupPw2026x"
@@ -193,11 +193,9 @@ env:
         id: "restore.candidate.0"
     commands:
       - takeScreenshot: ${L}-restore-choose-backup
+      # "Your backups": the newest is first; tapping it opens its restore.
       - tapOn:
           id: "restore.candidate.0"
-      # The newest is already picked; Restore brings it back.
-      - tapOn:
-          id: "restore.restoreChosen"
 - extendedWaitUntil:
     visible:
       id: "restore.password"
@@ -211,10 +209,11 @@ env:
       - takeScreenshot: ${L}-restore-password
       - runFlow: _unlock_backup.yaml
 - extendedWaitUntil:
-    visible: ${REPLACE_TITLE}
+    visible:
+      id: "restore.replaceAck"
     timeout: 60000
 - takeScreenshot: ${L}-restore-replace
-- tapOn: ${REPLACE}
+- runFlow: _replace_confirm.yaml
 - extendedWaitUntil:
     visible:
       id: "restore.done"

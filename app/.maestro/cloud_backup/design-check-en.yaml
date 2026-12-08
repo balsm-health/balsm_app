@@ -6,8 +6,6 @@ env:
   L: "en"
   PROFILE_TAB: "Profile"
   STORAGE_ROW: "Storage & sync.*"
-  REPLACE_TITLE: "Replace the data on this phone\\?"
-  REPLACE: "Replace"
 ---
 - runFlow: _setup_device_account.yaml
 - runFlow: _design_check.yaml

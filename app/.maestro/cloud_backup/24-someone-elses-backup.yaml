@@ -1,14 +1,14 @@
 appId: app.balsm.health
-# Row 24: someone else's backup (design 7.10-7.12). run.sh makes a backup as
+# Row 24: someone else's backup (design R4.4/R4.5). run.sh makes a backup as
 # qa.test.user, reinstalls, then this flow signs up a DIFFERENT device-only
 # account and restores from Storage & sync. The backup's header tags its
-# owner, which is not this account, so it is listed under "Other backups"
-# (`restore.otherBackups`) and only restored once picked. Before anything is
-# restored the
-# app says "This backup belongs to someone else": Don't restore leaves the
-# phone as it was; Add as a family profile restores it as a separate profile
-# ("... is now a family profile"). A device-only backup has no account to
-# sign in to, so "Sign in as" is not offered. Fake test data only.
+# owner, which is not this account, so "Restore from a backup" lists it under
+# "Other backups in the same cloud" (`restore.otherBackups`) and only restores
+# it once picked. Before anything is restored the app says "This is <name>'s
+# backup", only ever as a separate profile: Cancel goes back to the list with
+# the phone as it was; Add as a separate profile asks before replacing this
+# phone's journal, then restores it ("... is now a separate profile"). Fake
+# test data only.
 env:
   BACKUP_PASSWORD: "BackupPw2026x"
   DRIVE_ACCOUNT: ".*@balsm\\.health"
@@ -59,7 +59,7 @@ env:
 - tapOn:
     id: "restore.open"
 - extendedWaitUntil:
-    visible: "Choose an account|Welcome back|Enter your backup password|This backup belongs to someone else"
+    visible: "Choose an account|Restore from a backup"
     timeout: 60000
 - runFlow:
     when:
@@ -67,70 +67,47 @@ env:
     commands:
       - tapOn: ${DRIVE_ACCOUNT}
 # Never picked for the patient: the list comes first, the backup under
-# "Other backups".
+# "Other backups in the same cloud".
 - extendedWaitUntil:
-    visible: "Welcome back"
+    visible:
+      id: "restore.otherBackups"
     timeout: 60000
-- assertVisible:
-    id: "restore.otherBackups"
-- assertVisible: "Other backups"
+- assertVisible: "Other backups in the same cloud"
 - takeScreenshot: 24-other-backups
 - tapOn:
     id: "restore.candidate.0"
-- tapOn:
-    id: "restore.restoreChosen"
 - runFlow: _unlock_backup.yaml
 - extendedWaitUntil:
-    visible: "This backup belongs to someone else"
+    visible:
+      id: "restore.separate.add"
     timeout: 60000
-- assertVisible: "Nothing has been restored yet.*"
-- assertVisible: "Backup owner"
-- assertVisible: "Signed in"
+- assertVisible: "This is .*s backup"
 - assertNotVisible:
     id: "restore.mismatch.signIn"
 - takeScreenshot: 24-someone-elses-backup
-# Don't restore: back on Storage & sync, nothing replaced.
+# Cancel: back on the list, nothing replaced.
 - tapOn:
-    id: "restore.mismatch.cancel"
-- takeScreenshot: 24-dont-restore-picked
-- tapOn:
-    id: "restore.mismatchContinue"
+    id: "restore.separate.cancel"
 - extendedWaitUntil:
-    visible: "Storage & sync"
+    visible:
+      id: "restore.otherBackups"
     timeout: 30000
-# Again, as a family profile this time.
-- scrollUntilVisible:
-    element:
-      id: "restore.open"
-    direction: DOWN
+# Again, as a separate profile this time.
 - tapOn:
-    id: "restore.open"
-- runFlow:
-    when:
-      visible: "Welcome back"
-    commands:
-      - tapOn:
-          id: "restore.candidate.0"
-      - tapOn:
-          id: "restore.restoreChosen"
+    id: "restore.candidate.0"
 - runFlow: _unlock_backup.yaml
 - extendedWaitUntil:
-    visible: "This backup belongs to someone else"
+    visible:
+      id: "restore.separate.add"
     timeout: 60000
 - tapOn:
-    id: "restore.mismatch.family"
-- assertVisible: ".*Nothing is added to your own profile, and nothing is merged."
-- takeScreenshot: 24-as-family-profile
-- tapOn:
-    id: "restore.mismatchContinue"
+    id: "restore.separate.add"
+- takeScreenshot: 24-replace-before-separate
+- runFlow: _replace_confirm.yaml
 - extendedWaitUntil:
-    visible: "Replace the data on this phone\\?"
-    timeout: 30000
-- tapOn: "Replace"
-- extendedWaitUntil:
-    visible: ".* is now a family profile"
+    visible: ".* is now a separate profile"
     timeout: 120000
-- takeScreenshot: 24-family-profile-added
+- takeScreenshot: 24-separate-profile-added
 - tapOn:
     id: "restore.familyDone"
 - extendedWaitUntil:
