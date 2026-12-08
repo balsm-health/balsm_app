@@ -5,7 +5,7 @@ import 'package:app/balsm_app/auth/server_social_providers.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
-import 'package:app/balsm_app/widgets/link_notice.dart';
+import 'package:app/balsm_app/widgets/link_dialog.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:disclosure/disclosure.dart'
@@ -761,7 +761,7 @@ void main() {
         await pump(tester, google: _StubCredentials(_googleTokens));
         final container = ProviderScope.containerOf(tester.element(find.byType(AuthRouter)));
         await tapAndSettle(tester, googleButton());
-        // The shell's LinkNoticeHost shows it over the next screen (link_notice_a11y_test).
+        // The shell's LinkDialogHost opens the dialog over the app (link_dialog_a11y_test).
         expect(container.read(linkNoticeProvider)?.email, 'layla@example.com');
       });
 

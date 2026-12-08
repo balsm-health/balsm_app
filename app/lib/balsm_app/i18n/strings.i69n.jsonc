@@ -139,10 +139,10 @@
     "resent_maybe": "If the email has an account, we sent a new code.",
     "use_other_email": "Use a different email",
     "new_create": "I'm new: create an account",
-    // The Gmail / Workspace shortcut's notice, shown over the next screen after sign-in.
-    "notice_title": "Signed in to your existing Balsm account. Google is now linked.",
-    "notice_heads_up(String email)": "We sent a heads-up to $email.",
-    "notice_dismiss": "Dismiss notice",
+    // The Gmail / Workspace shortcut's alert dialog, over the next screen after sign-in.
+    "dialog_title": "Signed in to your existing Balsm account",
+    "dialog_linked": "Google is now linked.",
+    "dialog_body(String email)": "You can sign in with Google or with your email and password. We sent a heads-up to $email.",
     "ways_heading": "Ways to sign in",
     "new_badge": "New",
     "a11y_method_new(String method)": "$method, new",

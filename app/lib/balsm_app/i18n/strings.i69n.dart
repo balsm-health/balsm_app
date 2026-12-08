@@ -422,9 +422,10 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get resent_maybe => "If the email has an account, we sent a new code.";
   String get use_other_email => "Use a different email";
   String get new_create => "I'm new: create an account";
-  String get notice_title => "Signed in to your existing Balsm account. Google is now linked.";
-  String notice_heads_up(String email) => "We sent a heads-up to $email.";
-  String get notice_dismiss => "Dismiss notice";
+  String get dialog_title => "Signed in to your existing Balsm account";
+  String get dialog_linked => "Google is now linked.";
+  String dialog_body(String email) =>
+      "You can sign in with Google or with your email and password. We sent a heads-up to $email.";
   String get ways_heading => "Ways to sign in";
   String get new_badge => "New";
   String a11y_method_new(String method) => "$method, new";
@@ -583,12 +584,12 @@ class LinkStrings implements i69n.I69nMessageBundle {
         return use_other_email;
       case 'new_create':
         return new_create;
-      case 'notice_title':
-        return notice_title;
-      case 'notice_heads_up':
-        return notice_heads_up;
-      case 'notice_dismiss':
-        return notice_dismiss;
+      case 'dialog_title':
+        return dialog_title;
+      case 'dialog_linked':
+        return dialog_linked;
+      case 'dialog_body':
+        return dialog_body;
       case 'ways_heading':
         return ways_heading;
       case 'new_badge':

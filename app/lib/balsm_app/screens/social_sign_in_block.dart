@@ -11,7 +11,7 @@ import '../auth/account_link_controller.dart' show LinkExit;
 import '../auth/server_social_providers.dart';
 import '../flags.dart';
 import '../routes.dart';
-import '../widgets/link_notice.dart';
+import '../widgets/link_dialog.dart';
 import 'account_link_flow.dart';
 import 'auth_flow.dart' show enterAfterSignIn;
 import 'social_providers.dart';
@@ -122,8 +122,7 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
               s.setSocialName(givenName: credentials.givenName, familyName: credentials.familyName);
             }
             // Google signed in to the account its Gmail address already uses,
-            // and the server linked it: a notice over the next screen says so
-            // once, without stopping them.
+            // and the server linked it: an alert dialog over the app says so.
             if (linkedExisting) ref.read(linkNoticeProvider.notifier).show(credentials.email);
             unawaited(enterAfterSignIn(context, ref, s));
           case SignInLinkRequired(:final offer):

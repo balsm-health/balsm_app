@@ -421,9 +421,9 @@ class LinkStrings_ar extends LinkStrings {
   String get resent_maybe => "إن كان للبريد حساب، أرسلنا رمزاً جديداً.";
   String get use_other_email => "استخدام بريد آخر";
   String get new_create => "أنا جديد: إنشاء حساب";
-  String get notice_title => "سجّلت الدخول إلى حسابك الحالي في بلسم. تم ربط Google.";
-  String notice_heads_up(String email) => "أرسلنا رسالة تنبيه إلى $email.";
-  String get notice_dismiss => "إغلاق التنبيه";
+  String get dialog_title => "سجّلت الدخول إلى حسابك الحالي في بلسم";
+  String get dialog_linked => "تم ربط Google.";
+  String dialog_body(String email) => "يمكنك الدخول بـ Google أو ببريدك وكلمة المرور. أرسلنا رسالة تنبيه إلى $email.";
   String get ways_heading => "طرق الدخول";
   String get new_badge => "جديد";
   String a11y_method_new(String method) => "$method، جديد";
@@ -579,12 +579,12 @@ class LinkStrings_ar extends LinkStrings {
         return use_other_email;
       case 'new_create':
         return new_create;
-      case 'notice_title':
-        return notice_title;
-      case 'notice_heads_up':
-        return notice_heads_up;
-      case 'notice_dismiss':
-        return notice_dismiss;
+      case 'dialog_title':
+        return dialog_title;
+      case 'dialog_linked':
+        return dialog_linked;
+      case 'dialog_body':
+        return dialog_body;
       case 'ways_heading':
         return ways_heading;
       case 'new_badge':
