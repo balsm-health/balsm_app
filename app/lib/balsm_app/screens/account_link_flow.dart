@@ -468,18 +468,25 @@ class _RadioDot extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.text);
+  const _Badge(this.text, {this.neutral = false});
   final String text;
+
+  /// Grey instead of the accent (a way in that was removed).
+  final bool neutral;
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
+      decoration: BoxDecoration(
+        color: neutral ? AppColors.neutralBackground : s.accent.bg,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
       child: Text(
         text,
-        style: Typo.meta(ar: s.rtl).copyWith(color: s.accent.d, fontWeight: FontWeight.w700),
+        style: Typo.meta(ar: s.rtl)
+            .copyWith(color: neutral ? AppColors.textSecondary : s.accent.d, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -557,6 +564,20 @@ class _FoundStep extends ConsumerWidget {
     final ctrl = ref.read(provider.notifier);
     final p = _providerName(offer.provider);
     final link = choice == LinkChoice.link;
+    final reason = LinkReason.of(offer);
+    final replace = reason == LinkReason.other;
+    // The Google account that linking would replace, masked by the server.
+    final old = switch (offer.linkedProviderEmail) { final e? => _ltr(e), null => null };
+    final body = switch ((replace, old)) {
+      (false, _) => t.found_body(p),
+      (true, final e?) => t.found_body_other(e),
+      (true, null) => t.found_body_other_plain,
+    };
+    final why = switch (reason) {
+      LinkReason.unverified => t.why_unverified,
+      LinkReason.apple => t.why_apple,
+      LinkReason.other => t.why_other,
+    };
     return _StepFrame(
       onBack: busy ? null : ctrl.back,
       actions: [
@@ -576,7 +597,7 @@ class _FoundStep extends ConsumerWidget {
       children: [
         _Pair(offer.provider),
         _Title(t.found_title),
-        _Body(t.found_body(p)),
+        _Body(body, email: replace ? old : null),
         _AccountCard(offer: offer),
         const SizedBox(height: 16),
         _ChoiceGroup(
@@ -585,10 +606,14 @@ class _FoundStep extends ConsumerWidget {
             _ChoiceCard(
               selected: link,
               onTap: busy ? null : () => ctrl.choose(LinkChoice.link),
-              icon: LucideIcons.link2,
-              title: t.choice_link_title,
+              icon: replace ? LucideIcons.repeat : LucideIcons.link2,
+              title: replace ? t.choice_replace_title : t.choice_link_title,
               badge: t.recommended,
-              description: t.choice_link_desc(p),
+              description: switch ((replace, old)) {
+                (false, _) => t.choice_link_desc(p),
+                (true, final e?) => t.choice_replace_desc(e),
+                (true, null) => t.choice_replace_desc_plain,
+              },
             ),
             _ChoiceCard(
               selected: !link,
@@ -600,7 +625,7 @@ class _FoundStep extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 14),
-        _Note(text: link ? t.note_link : t.note_sep),
+        _Note(text: link ? why : t.note_sep),
       ],
     );
   }
@@ -624,7 +649,11 @@ class _AccountCard extends StatelessWidget {
         .map(
           (m) => switch (m) {
             'email' => offer.hasPassword ? t.m_email_password : t.m_email,
-            'google' => 'Google',
+            // The Google it has now, when linking would replace it.
+            'google' => switch (offer.linkedProviderEmail) {
+                final e? when offer.providerAlreadyLinked => t.m_google_as(_ltr(e)),
+                _ => 'Google',
+              },
             'apple' => 'Apple',
             _ => null,
           },
@@ -824,6 +853,13 @@ class _VerifyStepState extends ConsumerState<_VerifyStep> {
             if (error != null) _Alert(error),
             const SizedBox(height: 22),
             _ResendLine(offer: widget.offer, onResend: () => unawaited(_resend())),
+            // Hide My Email (6.3): the address may have no account, so offer a
+            // way back to the email and a way to start new, whichever it is.
+            if (widget.offer.hiddenEmail) ...[
+              const SizedBox(height: 12),
+              _Secondary(label: t.use_other_email, onTap: st.busy ? null : _ctrl.back),
+              _Secondary(label: t.new_create, onTap: st.busy ? null : () => unawaited(_ctrl.createSeparate())),
+            ],
           ],
         );
       },
@@ -864,9 +900,9 @@ class _ResendLine extends ConsumerWidget {
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 6),
             child: LiveMessage(
-              message: t.resent,
+              message: offer.hiddenEmail ? t.resent_maybe : t.resent,
               child: Text(
-                t.resent,
+                offer.hiddenEmail ? t.resent_maybe : t.resent,
                 textAlign: TextAlign.center,
                 style:
                     Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.onSuccessBackground, fontWeight: FontWeight.w600),
@@ -903,11 +939,20 @@ class _LinkedStep extends ConsumerWidget {
             detail: m == 'email' ? codeEmail ?? offer.email : null,
           ),
         );
+    // A correct code replaced the account's other Google (design 3.2).
+    final replaced = LinkReason.of(offer) == LinkReason.other;
     final rows = [
       // A hidden-email account linked by its typed address still signs in with email.
       if (offer.signInMethods.isEmpty) _MethodRow(method: 'email', title: t.row_email, detail: codeEmail),
       ...existing,
-      _MethodRow(method: providerWire, title: p, detail: providerEmail, isNew: true),
+      _MethodRow(method: providerWire, title: p, detail: providerEmail, mark: _RowMark.added),
+      if (replaced)
+        _MethodRow(
+          method: 'google',
+          title: t.row_old_google,
+          detail: offer.linkedProviderEmail,
+          mark: _RowMark.removed,
+        ),
     ];
     return _StepFrame(
       actions: [
@@ -920,7 +965,7 @@ class _LinkedStep extends ConsumerWidget {
           child:
               const _Hero(icon: LucideIcons.check, bg: AppColors.successBackground, fg: AppColors.onSuccessBackground),
         ),
-        _Title(t.linked_title(p)),
+        _Title(replaced ? t.replaced_title : t.linked_title(p)),
         _Body(t.linked_body(p)),
         Semantics(
           header: true,
@@ -949,21 +994,24 @@ class _LinkedStep extends ConsumerWidget {
   }
 }
 
+/// How a way to sign in changed with this link.
+enum _RowMark { current, added, removed }
+
 /// One way to sign in, read as one node ("Google, new").
 class _MethodRow extends StatelessWidget {
-  const _MethodRow({required this.method, required this.title, this.detail, this.isNew = false});
+  const _MethodRow({required this.method, required this.title, this.detail, this.mark = _RowMark.current});
 
   /// `email`, `google` or `apple`.
   final String method;
   final String title;
   final String? detail;
-  final bool isNew;
+  final _RowMark mark;
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final t = s.strings.link;
-    final mark = switch (method) {
+    final logo = switch (method) {
       'google' => const _ProviderMark(LinkProvider.google, size: 40),
       'apple' => const _ProviderMark(LinkProvider.apple, size: 40),
       _ => const IconSquare(LucideIcons.mail, bg: AppColors.ink50, fg: AppColors.textSecondary, size: 40),
@@ -973,14 +1021,18 @@ class _MethodRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            ExcludeSemantics(child: mark),
+            ExcludeSemantics(child: logo),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Semantics(
-                    label: isNew ? t.a11y_method_new(title) : title,
+                    label: switch (mark) {
+                      _RowMark.current => title,
+                      _RowMark.added => t.a11y_method_new(title),
+                      _RowMark.removed => t.a11y_method_removed(title),
+                    },
                     excludeSemantics: true,
                     child: Text(
                       title,
@@ -996,10 +1048,13 @@ class _MethodRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            if (isNew)
-              ExcludeSemantics(child: _Badge(t.new_badge))
-            else
-              const ExcludeSemantics(child: Icon(LucideIcons.checkCircle2, size: 18, color: AppColors.hueMintInk)),
+            ExcludeSemantics(
+              child: switch (mark) {
+                _RowMark.added => _Badge(t.new_badge),
+                _RowMark.removed => _Badge(t.removed_badge, neutral: true),
+                _RowMark.current => const Icon(LucideIcons.checkCircle2, size: 18, color: AppColors.hueMintInk),
+              },
+            ),
           ],
         ),
       ),
@@ -1105,19 +1160,7 @@ class _ProblemStep extends ConsumerWidget {
     final p = _providerName(offer.provider);
     void exit(LinkExit e) => Navigator.of(context).pop(e);
     final cancel = _Secondary(label: s.strings.common.cancel, onTap: () => exit(LinkExit.cancel));
-    final password = _Secondary(label: t.signin_email_pw, onTap: () => exit(LinkExit.passwordSignIn));
     final (icon, bg, fg, title, body, actions) = switch (problem) {
-      LinkProblem.otherAccount => (
-          LucideIcons.link2Off,
-          AppColors.warningBackground,
-          AppColors.onWarningBackground,
-          t.p_other_title(p),
-          switch (offer.linkedProviderEmail) {
-            final e? => t.p_other_body(p, _ltr(e)),
-            null => t.p_other_body_plain(p),
-          },
-          [_Primary(label: t.p_other_a(p), onTap: () => exit(LinkExit.restart)), password],
-        ),
       LinkProblem.identityInUse => (
           LucideIcons.link2Off,
           AppColors.warningBackground,
@@ -1151,17 +1194,13 @@ class _ProblemStep extends ConsumerWidget {
           [_Primary(label: t.try_again, busy: busy, onTap: () => unawaited(ctrl.retry())), cancel],
         ),
     };
-    final linkedEmail = switch (offer.linkedProviderEmail) {
-      final e? when problem == LinkProblem.otherAccount => _ltr(e),
-      _ => null,
-    };
     return _StepFrame(
       onBack: busy ? null : ctrl.back,
       actions: actions,
       children: [
         _Hero(icon: icon, bg: bg, fg: fg),
         _Title(title),
-        _Body(body, email: linkedEmail),
+        _Body(body),
         if (problem == LinkProblem.locked && lockSecs > 0) _LockTimer(secs: lockSecs),
         _Note(text: t.nothing_changed),
       ],

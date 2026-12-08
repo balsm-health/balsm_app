@@ -376,8 +376,6 @@ class LinkStrings_ar extends LinkStrings {
   String get recommended => "مُوصى به";
   String get choice_sep_title => "إنشاء حساب منفصل";
   String choice_sep_desc(String p) => "حساب جديد فارغ يسجّل الدخول بـ $p فقط. لا يتغير حسابك الحالي.";
-  String get note_link =>
-      "لحماية سجلاتك الصحية، نرسل رمزاً إلى هذا البريد قبل إضافة طريقة دخول جديدة. لا يتغير شيء قبل التأكيد.";
   String get note_sep => "لا يتغير شيء قبل أن تؤكد في الخطوة التالية.";
   String get sending => "جارٍ إرسال الرمز…";
   String get use_other_google => "استخدام حساب Google آخر";
@@ -402,6 +400,30 @@ class LinkStrings_ar extends LinkStrings {
   String get a11y_done => "تم";
   String get row_email_password => "البريد وكلمة المرور";
   String get row_email => "البريد";
+  String found_body_other(String email) =>
+      "هذا البريد مستخدم في حساب بلسم يسجّل الدخول بحساب Google آخر ($email). استخدم هذا الحساب بدلاً منه، أو أنشئ حساباً منفصلاً.";
+  String get found_body_other_plain =>
+      "هذا البريد مستخدم في حساب بلسم يسجّل الدخول بحساب Google آخر. استخدم هذا الحساب بدلاً منه، أو أنشئ حساباً منفصلاً.";
+  String m_google_as(String email) => "Google: $email";
+  String get choice_replace_title => "استخدام حساب Google هذا بدلاً منه";
+  String choice_replace_desc(String email) => "يحل محل $email في تسجيل الدخول. تبقى يومياتك كما هي.";
+  String get choice_replace_desc_plain => "يحل محل حساب Google الآخر في تسجيل الدخول. تبقى يومياتك كما هي.";
+  String get why_unverified =>
+      "لا تستطيع Google تأكيد مالك هذا العنوان لأنه ليس Gmail ولا من Google Workspace، لذا نرسل إليه رمزاً قبل الربط. لا يتغير شيء قبل التأكيد.";
+  String get why_apple =>
+      "لحماية سجلاتك الصحية، نرسل رمزاً إلى هذا البريد قبل إضافة طريقة دخول جديدة. لا يتغير شيء قبل التأكيد.";
+  String get why_other =>
+      "لأن هذا يغيّر طريقة دخولك، نرسل رمزاً إلى بريد حسابك في بلسم أولاً. لا يتغير شيء قبل التأكيد.";
+  String get replaced_title => "تم تغيير حساب Google";
+  String get row_old_google => "Google · لم يعد يُستخدم";
+  String get removed_badge => "أُزيل";
+  String a11y_method_removed(String method) => "$method، أُزيل";
+  String get resent_maybe => "إن كان للبريد حساب، أرسلنا رمزاً جديداً.";
+  String get use_other_email => "استخدام بريد آخر";
+  String get new_create => "أنا جديد: إنشاء حساب";
+  String get notice_title => "سجّلت الدخول إلى حسابك الحالي في بلسم. تم ربط Google.";
+  String notice_heads_up(String email) => "أرسلنا رسالة تنبيه إلى $email.";
+  String get notice_dismiss => "إغلاق التنبيه";
   String get ways_heading => "طرق الدخول";
   String get new_badge => "جديد";
   String a11y_method_new(String method) => "$method، جديد";
@@ -419,12 +441,6 @@ class LinkStrings_ar extends LinkStrings {
   String get sep_create => "إنشاء حساب فارغ";
   String get creating => "جارٍ إنشاء الحساب…";
   String get sep_link_instead => "الربط بحسابي الحالي بدلاً من ذلك";
-  String p_other_title(String p) => "هذا الحساب مربوط بحساب $p آخر";
-  String p_other_body(String p, String email) =>
-      "حساب بلسم هذا مربوط بـ $email. يمكن ربط حساب $p واحد فقط. سجّل الدخول بذلك الحساب، أو ألغِ ربطه أولاً من الملف الشخصي › بيانات الحساب › الحسابات المرتبطة.";
-  String p_other_body_plain(String p) =>
-      "حساب بلسم هذا مربوط بحساب $p آخر. يمكن ربط حساب واحد فقط. سجّل الدخول بذلك الحساب، أو ألغِ ربطه أولاً من الملف الشخصي › بيانات الحساب › الحسابات المرتبطة.";
-  String p_other_a(String p) => "استخدام حساب $p الآخر";
   String p_inuse_title(String p) => "حساب $p هذا مستخدم";
   String get p_inuse_body => "هذا الحساب يسجّل الدخول إلى حساب آخر في بلسم، فلا يمكن ربطه هنا.";
   String get p_locked_title => "أوقفنا الربط مؤقتاً";
@@ -448,11 +464,11 @@ class LinkStrings_ar extends LinkStrings {
   String get ask_have_desc => "اربط Apple به لتصل إلى يومياتك. يبقى بريدك مخفياً.";
   String get ask_blocked => "اختر إجابة للمتابعة.";
   String get email_title => "ما البريد الذي يستخدمه حسابك في بلسم؟";
-  String get email_body => "نرسل إليه رمزاً لنتأكد أنه أنت. يبقى عنوان Apple الخاص مخفياً عن الجميع.";
+  String get email_body =>
+      "إن كان له حساب في بلسم، نرسل إليه رمزاً لنتأكد أنه أنت. يبقى عنوان Apple الخاص مخفياً عن الجميع.";
   String get email_label => "البريد الإلكتروني";
   String get email_invalid => "لا يبدو هذا بريداً إلكترونياً. تحقق منه وحاول مجدداً.";
   String get send_code => "إرسال الرمز";
-  String get auto_linked => "تم الدخول إلى حسابك الحالي في بلسم، وأصبح Google مربوطاً به.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -487,8 +503,6 @@ class LinkStrings_ar extends LinkStrings {
         return choice_sep_title;
       case 'choice_sep_desc':
         return choice_sep_desc;
-      case 'note_link':
-        return note_link;
       case 'note_sep':
         return note_sep;
       case 'sending':
@@ -533,6 +547,44 @@ class LinkStrings_ar extends LinkStrings {
         return row_email_password;
       case 'row_email':
         return row_email;
+      case 'found_body_other':
+        return found_body_other;
+      case 'found_body_other_plain':
+        return found_body_other_plain;
+      case 'm_google_as':
+        return m_google_as;
+      case 'choice_replace_title':
+        return choice_replace_title;
+      case 'choice_replace_desc':
+        return choice_replace_desc;
+      case 'choice_replace_desc_plain':
+        return choice_replace_desc_plain;
+      case 'why_unverified':
+        return why_unverified;
+      case 'why_apple':
+        return why_apple;
+      case 'why_other':
+        return why_other;
+      case 'replaced_title':
+        return replaced_title;
+      case 'row_old_google':
+        return row_old_google;
+      case 'removed_badge':
+        return removed_badge;
+      case 'a11y_method_removed':
+        return a11y_method_removed;
+      case 'resent_maybe':
+        return resent_maybe;
+      case 'use_other_email':
+        return use_other_email;
+      case 'new_create':
+        return new_create;
+      case 'notice_title':
+        return notice_title;
+      case 'notice_heads_up':
+        return notice_heads_up;
+      case 'notice_dismiss':
+        return notice_dismiss;
       case 'ways_heading':
         return ways_heading;
       case 'new_badge':
@@ -565,14 +617,6 @@ class LinkStrings_ar extends LinkStrings {
         return creating;
       case 'sep_link_instead':
         return sep_link_instead;
-      case 'p_other_title':
-        return p_other_title;
-      case 'p_other_body':
-        return p_other_body;
-      case 'p_other_body_plain':
-        return p_other_body_plain;
-      case 'p_other_a':
-        return p_other_a;
       case 'p_inuse_title':
         return p_inuse_title;
       case 'p_inuse_body':
@@ -625,8 +669,6 @@ class LinkStrings_ar extends LinkStrings {
         return email_invalid;
       case 'send_code':
         return send_code;
-      case 'auto_linked':
-        return auto_linked;
       default:
         return super[key];
     }

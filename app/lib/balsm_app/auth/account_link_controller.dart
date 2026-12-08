@@ -31,10 +31,8 @@ enum LinkStep {
 
 /// Why linking stopped. Each one says nothing was changed.
 enum LinkProblem {
-  /// The account already has another account of this provider.
-  otherAccount,
-
-  /// This provider account signs in to another Balsm account.
+  /// This provider account signs in to another Balsm account (or an older
+  /// server refused to replace the account's other one of this provider).
   identityInUse,
 
   /// Three wrong codes: linking paused for a while.
@@ -45,6 +43,24 @@ enum LinkProblem {
 
   /// The code could not be sent.
   network,
+}
+
+/// Why Found asks before linking, which sets its copy (linking.jsx `lnReason`).
+enum LinkReason {
+  /// Google with an address it cannot vouch for (not Gmail or Workspace).
+  unverified,
+
+  /// Apple with a shared address.
+  apple,
+
+  /// The account already has a different Google: linking replaces it.
+  other;
+
+  static LinkReason of(AccountLinkOffer offer) => offer.provider == LinkProvider.apple
+      ? apple
+      : offer.providerAlreadyLinked
+          ? other
+          : unverified;
 }
 
 /// What to do on Found.
@@ -101,17 +117,10 @@ class AccountLinkState {
     this.exit,
   });
 
-  /// Where the flow opens: a provider already linked ends it at once, a hidden
-  /// email asks first, anything else shows the account found.
-  factory AccountLinkState.start(AccountLinkOffer offer) => AccountLinkState(
-        offer: offer,
-        step: offer.providerAlreadyLinked
-            ? LinkStep.problem
-            : offer.hiddenEmail
-                ? LinkStep.appleAsk
-                : LinkStep.found,
-        problem: offer.providerAlreadyLinked ? LinkProblem.otherAccount : null,
-      );
+  /// Where the flow opens: a hidden email asks first; anything else shows the
+  /// account found (also when it has a different Google, which linking replaces).
+  factory AccountLinkState.start(AccountLinkOffer offer) =>
+      AccountLinkState(offer: offer, step: offer.hiddenEmail ? LinkStep.appleAsk : LinkStep.found);
 
   final AccountLinkOffer offer;
   final LinkStep step;
@@ -419,9 +428,11 @@ class AccountLinkController extends Notifier<AccountLinkState> {
       case LinkExpired():
         _resend.cancel();
         _toProblem(LinkProblem.expired);
-      case LinkConflict(:final identityInUse):
+      case LinkConflict():
+        // IdentityInUse, or ProviderAlreadyLinked from a server older than
+        // replace-on-link: either way this provider account cannot be used here.
         _resend.cancel();
-        _toProblem(identityInUse ? LinkProblem.identityInUse : LinkProblem.otherAccount);
+        _toProblem(LinkProblem.identityInUse);
       case LinkCodeSent() ||
             LinkSignedIn() ||
             LinkWrongCode() ||

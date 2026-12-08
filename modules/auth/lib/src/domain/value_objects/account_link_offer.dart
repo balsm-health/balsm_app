@@ -47,7 +47,7 @@ class AccountLinkOffer {
   final bool hasPassword;
 
   /// The account already has a different account of [provider] linked; it can
-  /// have one, so linking cannot go ahead.
+  /// have one, so linking replaces it (after the emailed code).
   final bool providerAlreadyLinked;
 
   /// That other account's email, masked by the server (`ja•••8@…`).

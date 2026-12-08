@@ -48,9 +48,10 @@ final class LinkExpired extends AccountLinkOutcome {
   const LinkExpired();
 }
 
-/// 409: the account already has another account of this provider
-/// ([identityInUse] false, `ProviderAlreadyLinked`), or this provider account
-/// now signs in to another Balsm account ([identityInUse] true).
+/// 409: this provider account now signs in to another Balsm account
+/// ([identityInUse] true, `IdentityInUse`), or — from a server older than
+/// replace-on-link — the account already has a different one of this provider
+/// ([identityInUse] false, `ProviderAlreadyLinked`).
 final class LinkConflict extends AccountLinkOutcome {
   const LinkConflict({required this.identityInUse});
   final bool identityInUse;

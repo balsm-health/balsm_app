@@ -11,7 +11,7 @@ import '../auth/account_link_controller.dart' show LinkExit;
 import '../auth/server_social_providers.dart';
 import '../flags.dart';
 import '../routes.dart';
-import 'a11y_announce.dart';
+import '../widgets/link_notice.dart';
 import 'account_link_flow.dart';
 import 'auth_flow.dart' show enterAfterSignIn;
 import 'social_providers.dart';
@@ -122,8 +122,9 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
               s.setSocialName(givenName: credentials.givenName, familyName: credentials.familyName);
             }
             // Google signed in to the account its Gmail address already uses,
-            // and the server linked it: say so once, without stopping them.
-            if (linkedExisting) _announceAutoLinked(s);
+            // and the server linked it: a notice over the next screen says so
+            // once, without stopping them.
+            if (linkedExisting) ref.read(linkNoticeProvider.notifier).show(credentials.email);
             unawaited(enterAfterSignIn(context, ref, s));
           case SignInLinkRequired(:final offer):
             unawaited(_link(s, provider, offer, credentials));
@@ -143,12 +144,6 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
         },
       ),
     );
-  }
-
-  void _announceAutoLinked(PatientAppState s) {
-    final message = s.strings.link.auto_linked;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    announceToScreenReader(context, message);
   }
 
   /// The provider's email already has a Balsm account: let them link it or

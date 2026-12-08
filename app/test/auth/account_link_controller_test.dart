@@ -52,11 +52,13 @@ void main() {
       expect(st(o).step, LinkStep.appleAsk);
     });
 
-    test('provider already linked → the problem screen, nothing to choose', () {
+    test('a different Google already linked → Found, to replace it (no dead end)', () {
       final o = _offer(alreadyLinked: true);
       ctrl(o);
-      expect(st(o).step, LinkStep.problem);
-      expect(st(o).problem, LinkProblem.otherAccount);
+      expect(st(o).step, LinkStep.found);
+      expect(LinkReason.of(o), LinkReason.other);
+      expect(LinkReason.of(_offer()), LinkReason.unverified);
+      expect(LinkReason.of(_offer(hidden: true)), LinkReason.apple);
     });
   });
 
@@ -155,6 +157,22 @@ void main() {
       stubVerify(const LinkConflict(identityInUse: true));
       await c2.verify('123456');
       expect(st(o2).problem, LinkProblem.identityInUse);
+    });
+
+    test('a different Google: the right code replaces it and opens Linked', () async {
+      final o = _offer(alreadyLinked: true);
+      final c = await atVerify(o);
+      stubVerify(const LinkSignedIn(isNewUser: false));
+      expect(await c.verify('123456'), isTrue);
+      expect(st(o).step, LinkStep.linked);
+    });
+
+    test('an older server refusing with ProviderAlreadyLinked → the in-use problem', () async {
+      final o = _offer(alreadyLinked: true);
+      final c = await atVerify(o);
+      stubVerify(const LinkConflict(identityInUse: false));
+      await c.verify('123456');
+      expect(st(o).problem, LinkProblem.identityInUse);
     });
 
     test('no connection stays on Verify with an inline error', () async {

@@ -216,6 +216,20 @@ void main() {
       await goTo(tester, o, LinkStep.appleEmail);
       await goTo(tester, o, LinkStep.verify);
       expect(find.textContaining('has a Balsm account, we sent it a 6-digit code'), findsOneWidget);
+      expect(find.text('Use a different email'), findsOneWidget);
+      expect(find.text("I'm new: create an account"), findsOneWidget);
+      await expectAccessible(tester);
+
+      // 6.4: a code that does not match says so the same way, nothing more.
+      stubVerify(const LinkWrongCode(2));
+      await tester.enterText(find.byType(TextField), '000000');
+      await settle(tester);
+      expect(find.text("That code isn't right. 2 tries left."), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Use a different email'));
+      await tester.tap(find.text('Use a different email'));
+      await settle(tester);
+      expect(find.text('Which email does your Balsm account use?'), findsOneWidget);
       await tester.pump(const Duration(seconds: kLinkResendSecs));
     });
   });
@@ -232,6 +246,23 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('Google, new')), findsOneWidget);
       expect(find.text('Email and password'), findsOneWidget);
       expect(find.textContaining('Connected accounts'), findsOneWidget);
+      await expectAccessible(tester);
+      handle.dispose();
+    });
+  });
+
+  group('3 · Linked, replaced', () {
+    testWidgets('the old Google is listed as removed, the new one as new', (tester) async {
+      final handle = tester.ensureSemantics();
+      final o = _offer(alreadyLinked: true);
+      await pump(tester, o, providerEmail: 'jane.doe@example.test');
+      await goTo(tester, o, LinkStep.linked);
+
+      expectHeading(tester, 'Your Google sign-in changed');
+      expect(find.bySemanticsLabel(RegExp('Google, new')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Google · no longer signs you in, removed')), findsOneWidget);
+      expect(find.text('Removed'), findsOneWidget);
+      expect(find.text('ja•••8@example.test'), findsOneWidget);
       await expectAccessible(tester);
       handle.dispose();
     });
@@ -268,12 +299,6 @@ void main() {
 
   group('5 · Edge states', () {
     final cases = <(String, AccountLinkOffer, LinkProblem, String)>[
-      (
-        'already linked',
-        _offer(alreadyLinked: true),
-        LinkProblem.otherAccount,
-        'This account already uses another Google account'
-      ),
       ('identity in use', _offer(), LinkProblem.identityInUse, 'That Google account is in use'),
       ('locked', _offer(), LinkProblem.locked, 'Linking is paused for now'),
       ('expired', _offer(), LinkProblem.expired, 'This took too long'),
@@ -283,7 +308,7 @@ void main() {
       testWidgets('$name: heading, nothing changed, a way forward and out', (tester) async {
         final handle = tester.ensureSemantics();
         await pump(tester, offer);
-        if (problem != LinkProblem.otherAccount) await goTo(tester, offer, LinkStep.problem, problem: problem);
+        await goTo(tester, offer, LinkStep.problem, problem: problem);
 
         expectHeading(tester, title);
         expect(find.text('Nothing was linked and nothing in your account changed.'), findsOneWidget);
@@ -300,10 +325,37 @@ void main() {
       expect(find.textContaining('15:00'), findsOneWidget);
       expect(find.text('Sign in with email and password'), findsOneWidget);
     });
+  });
 
-    testWidgets('already linked names the other account', (tester) async {
+  group('1 · Found: why a code comes next', () {
+    testWidgets('Google with a non-Gmail address says Google cannot vouch for it', (tester) async {
+      await pump(tester, _offer());
+      expect(find.textContaining("isn't a Gmail or Google Workspace address"), findsOneWidget);
+      expect(find.text('Link to this account'), findsOneWidget);
+    });
+
+    testWidgets('Apple with a shared address protects the records', (tester) async {
+      await pump(tester, _offer(apple: true));
+      expect(find.textContaining('To protect your health records'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+    });
+
+    testWidgets('a different Google: replace it, after a code; no dead end', (tester) async {
+      final handle = tester.ensureSemantics();
       await pump(tester, _offer(alreadyLinked: true));
-      expect(find.textContaining('ja•••8@example.test'), findsOneWidget);
+
+      expectHeading(tester, 'You already have a Balsm account');
+      expect(find.textContaining('signs in with a different Google account'), findsOneWidget);
+      // The body, the account card and the choice.
+      expect(find.textContaining('ja•••8@example.test'), findsNWidgets(3));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^Use this Google account instead'))),
+        isSemantics(hasCheckedState: true, isChecked: true, isInMutuallyExclusiveGroup: true, hasTapAction: true),
+      );
+      expect(find.bySemanticsLabel(RegExp('It replaces .*ja•••8@example.test')), findsOneWidget);
+      expect(find.textContaining('Because this changes how you sign in'), findsOneWidget);
+      await expectAccessible(tester);
+      handle.dispose();
     });
   });
 
@@ -378,7 +430,9 @@ void main() {
       ('linked', _offer(), LinkStep.linked, null),
       ('separate', _offer(), LinkStep.separate, null),
       ('locked', _offer(), LinkStep.problem, LinkProblem.locked),
-      ('already linked', _offer(alreadyLinked: true), LinkStep.problem, LinkProblem.otherAccount),
+      ('found · other Google', _offer(alreadyLinked: true), LinkStep.found, null),
+      ('linked · replaced', _offer(alreadyLinked: true), LinkStep.linked, null),
+      ('verify · hidden email', _offer(hidden: true), LinkStep.verify, null),
       ('apple ask', _offer(hidden: true), LinkStep.appleAsk, null),
       ('apple email', _offer(hidden: true), LinkStep.appleEmail, null),
     ];
@@ -386,7 +440,7 @@ void main() {
       for (final (name, offer, step, problem) in steps) {
         testWidgets('${ar ? 'ar' : 'en'} · $name: no overflow, the actions reachable by scrolling', (tester) async {
           await pump(tester, offer, ar: ar, size: phone, textScale: 2);
-          if (problem != LinkProblem.otherAccount) await goTo(tester, offer, step, problem: problem);
+          await goTo(tester, offer, step, problem: problem);
           expect(tester.takeException(), isNull);
 
           final scrollable =
@@ -405,14 +459,18 @@ void main() {
   });
 }
 
-AccountLinkOffer _offer({bool hidden = false, bool alreadyLinked = false}) => AccountLinkOffer(
+AccountLinkOffer _offer({bool hidden = false, bool alreadyLinked = false, bool apple = false}) => AccountLinkOffer(
       ticket: 'tk',
-      provider: hidden ? LinkProvider.apple : LinkProvider.google,
+      provider: hidden || apple ? LinkProvider.apple : LinkProvider.google,
       expiresIn: const Duration(minutes: 10),
       hiddenEmail: hidden,
       email: hidden ? null : 'jane.doe@example.test',
       accountSince: hidden ? null : DateTime.utc(2025, 3),
-      signInMethods: hidden ? const [] : const ['email', 'apple'],
+      signInMethods: hidden
+          ? const []
+          : alreadyLinked
+              ? const ['email', 'google']
+              : const ['email', 'apple'],
       hasPassword: true,
       providerAlreadyLinked: alreadyLinked,
       linkedProviderEmail: alreadyLinked ? 'ja•••8@example.test' : null,

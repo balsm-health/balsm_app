@@ -35,9 +35,11 @@ abstract class AuthApi {
   /// 'AccountLocked' and 429 'RateLimitExceeded' (both with Retry-After).
   Future<SocialLinkCodeResponse> sendSocialLinkCode(SocialLinkCodeRequest request, {CancelToken? cancelToken});
 
-  /// POST /auth/social/link/verify — links the provider and signs in. 401
-  /// 'InvalidCode' ([ApiException.attemptsLeft]), 423 'AccountLocked', 409
-  /// 'ProviderAlreadyLinked' / 'IdentityInUse', 410 'LinkExpired'.
+  /// POST /auth/social/link/verify — links the provider and signs in. When the
+  /// account already has a different account of this provider, a correct code
+  /// replaces it. 401 'InvalidCode' ([ApiException.attemptsLeft]), 423
+  /// 'AccountLocked', 409 'IdentityInUse' (or 'ProviderAlreadyLinked' from a
+  /// server older than replace-on-link), 410 'LinkExpired'.
   Future<AuthTokensResponse> verifySocialLink(SocialLinkVerifyRequest request, {CancelToken? cancelToken});
 
   /// POST /auth/social/link/separate — a new account instead (`is_new_user`

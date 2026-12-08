@@ -377,8 +377,6 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get choice_sep_title => "Create a separate account";
   String choice_sep_desc(String p) =>
       "A new, empty account that signs in with $p only. Your current account isn't changed.";
-  String get note_link =>
-      "To protect your health records, we send a code to this email before adding a new way to sign in. Nothing changes until you confirm.";
   String get note_sep => "Nothing changes until you confirm on the next step.";
   String get sending => "Sending the code…";
   String get use_other_google => "Use another Google account";
@@ -402,6 +400,31 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get a11y_done => "Done";
   String get row_email_password => "Email and password";
   String get row_email => "Email";
+  String found_body_other(String email) =>
+      "This email is already used by a Balsm account that signs in with a different Google account ($email). Use this one instead, or create a separate account.";
+  String get found_body_other_plain =>
+      "This email is already used by a Balsm account that signs in with a different Google account. Use this one instead, or create a separate account.";
+  String m_google_as(String email) => "Google: $email";
+  String get choice_replace_title => "Use this Google account instead";
+  String choice_replace_desc(String email) => "It replaces $email for signing in. Your journal stays just as it is.";
+  String get choice_replace_desc_plain =>
+      "It replaces the other Google account for signing in. Your journal stays just as it is.";
+  String get why_unverified =>
+      "This isn't a Gmail or Google Workspace address, so Google can't vouch for who owns it. We send it a code before linking. Nothing changes until you confirm.";
+  String get why_apple =>
+      "To protect your health records, we send a code to this email before adding a new way to sign in. Nothing changes until you confirm.";
+  String get why_other =>
+      "Because this changes how you sign in, we send a code to your Balsm email first. Nothing changes until you confirm.";
+  String get replaced_title => "Your Google sign-in changed";
+  String get row_old_google => "Google · no longer signs you in";
+  String get removed_badge => "Removed";
+  String a11y_method_removed(String method) => "$method, removed";
+  String get resent_maybe => "If the email has an account, we sent a new code.";
+  String get use_other_email => "Use a different email";
+  String get new_create => "I'm new: create an account";
+  String get notice_title => "Signed in to your existing Balsm account. Google is now linked.";
+  String notice_heads_up(String email) => "We sent a heads-up to $email.";
+  String get notice_dismiss => "Dismiss notice";
   String get ways_heading => "Ways to sign in";
   String get new_badge => "New";
   String a11y_method_new(String method) => "$method, new";
@@ -420,12 +443,6 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get sep_create => "Create empty account";
   String get creating => "Creating the account…";
   String get sep_link_instead => "Link to my current account instead";
-  String p_other_title(String p) => "This account already uses another $p account";
-  String p_other_body(String p, String email) =>
-      "This Balsm account is linked to $email. It can have one $p account. Sign in with that one, or unlink it first from Profile › Account details › Connected accounts.";
-  String p_other_body_plain(String p) =>
-      "This Balsm account is linked to another $p account. It can have one. Sign in with that one, or unlink it first from Profile › Account details › Connected accounts.";
-  String p_other_a(String p) => "Use the other $p account";
   String p_inuse_title(String p) => "That $p account is in use";
   String get p_inuse_body => "It already signs in to another Balsm account, so it can't be linked here too.";
   String get p_locked_title => "Linking is paused for now";
@@ -452,11 +469,10 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get ask_blocked => "Choose an answer to continue.";
   String get email_title => "Which email does your Balsm account use?";
   String get email_body =>
-      "We'll send a code there to check it's you. Your private Apple address stays hidden from everyone else.";
+      "If it has a Balsm account, we send it a code to check it's you. Your private Apple address stays hidden from everyone else.";
   String get email_label => "Email address";
   String get email_invalid => "That doesn't look like an email address. Check it and try again.";
   String get send_code => "Send code";
-  String get auto_linked => "Signed in to your existing Balsm account. Google is now linked.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -491,8 +507,6 @@ class LinkStrings implements i69n.I69nMessageBundle {
         return choice_sep_title;
       case 'choice_sep_desc':
         return choice_sep_desc;
-      case 'note_link':
-        return note_link;
       case 'note_sep':
         return note_sep;
       case 'sending':
@@ -537,6 +551,44 @@ class LinkStrings implements i69n.I69nMessageBundle {
         return row_email_password;
       case 'row_email':
         return row_email;
+      case 'found_body_other':
+        return found_body_other;
+      case 'found_body_other_plain':
+        return found_body_other_plain;
+      case 'm_google_as':
+        return m_google_as;
+      case 'choice_replace_title':
+        return choice_replace_title;
+      case 'choice_replace_desc':
+        return choice_replace_desc;
+      case 'choice_replace_desc_plain':
+        return choice_replace_desc_plain;
+      case 'why_unverified':
+        return why_unverified;
+      case 'why_apple':
+        return why_apple;
+      case 'why_other':
+        return why_other;
+      case 'replaced_title':
+        return replaced_title;
+      case 'row_old_google':
+        return row_old_google;
+      case 'removed_badge':
+        return removed_badge;
+      case 'a11y_method_removed':
+        return a11y_method_removed;
+      case 'resent_maybe':
+        return resent_maybe;
+      case 'use_other_email':
+        return use_other_email;
+      case 'new_create':
+        return new_create;
+      case 'notice_title':
+        return notice_title;
+      case 'notice_heads_up':
+        return notice_heads_up;
+      case 'notice_dismiss':
+        return notice_dismiss;
       case 'ways_heading':
         return ways_heading;
       case 'new_badge':
@@ -569,14 +621,6 @@ class LinkStrings implements i69n.I69nMessageBundle {
         return creating;
       case 'sep_link_instead':
         return sep_link_instead;
-      case 'p_other_title':
-        return p_other_title;
-      case 'p_other_body':
-        return p_other_body;
-      case 'p_other_body_plain':
-        return p_other_body_plain;
-      case 'p_other_a':
-        return p_other_a;
       case 'p_inuse_title':
         return p_inuse_title;
       case 'p_inuse_body':
@@ -629,8 +673,6 @@ class LinkStrings implements i69n.I69nMessageBundle {
         return email_invalid;
       case 'send_code':
         return send_code;
-      case 'auto_linked':
-        return auto_linked;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

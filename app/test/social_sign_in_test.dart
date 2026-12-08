@@ -5,6 +5,7 @@ import 'package:app/balsm_app/auth/server_social_providers.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
+import 'package:app/balsm_app/widgets/link_notice.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:disclosure/disclosure.dart'
@@ -112,7 +113,6 @@ void main() {
     SocialCredentialsPort? apple,
     SocialCredentialsPort? google,
     Size size = const Size(402, 1400),
-    bool scaffold = false,
   }) async {
     // A tall phone surface by default: the welcome layout overflows the
     // default 800×600, and an overflow exception fails every finder after it.
@@ -134,13 +134,10 @@ void main() {
           // Profile setup's TextFields need a Material ancestor; the screens
           // paint their own backgrounds, so a transparent one keeps layout
           // identical to the app, where the shell supplies it.
-          // [scaffold]: the shell's Scaffold, for a snackbar to land on.
-          home: scaffold
-              ? Scaffold(body: AppScope(state: state, child: const AuthRouter()))
-              : Material(
-                  type: MaterialType.transparency,
-                  child: AppScope(state: state, child: const AuthRouter()),
-                ),
+          home: Material(
+            type: MaterialType.transparency,
+            child: AppScope(state: state, child: const AuthRouter()),
+          ),
         ),
       ),
     );
@@ -761,12 +758,11 @@ void main() {
       acceptedDisclosure();
 
       await onPlatform(TargetPlatform.android, () async {
-        await pump(tester, google: _StubCredentials(_googleTokens), scaffold: true);
-        await tester.tap(googleButton());
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(find.text('Signed in to your existing Balsm account. Google is now linked.'), findsOneWidget);
-        await tester.pumpAndSettle();
+        await pump(tester, google: _StubCredentials(_googleTokens));
+        final container = ProviderScope.containerOf(tester.element(find.byType(AuthRouter)));
+        await tapAndSettle(tester, googleButton());
+        // The shell's LinkNoticeHost shows it over the next screen (link_notice_a11y_test).
+        expect(container.read(linkNoticeProvider)?.email, 'layla@example.com');
       });
 
       expect(state.route, 'app');
@@ -830,33 +826,42 @@ void main() {
       expect(state.socialGivenName, 'Layla', reason: 'a new account prefills the name, as any new Google account');
     });
 
-    testWidgets('already linked to another Google account: email and password instead', (tester) async {
-      stubGoogle(
-        AppResult.success(
-          const SignInLinkRequired(
-            AccountLinkOffer(
-              ticket: 'tk',
-              provider: LinkProvider.google,
-              expiresIn: Duration(minutes: 10),
-              email: 'jane.doe@example.test',
-              providerAlreadyLinked: true,
-            ),
-          ),
-        ),
+    testWidgets('a different Google already linked: a code replaces it, then into the app', (tester) async {
+      const other = AccountLinkOffer(
+        ticket: 'tk',
+        provider: LinkProvider.google,
+        expiresIn: Duration(minutes: 10),
+        email: 'jane.doe@example.test',
+        signInMethods: ['email', 'google'],
+        hasPassword: true,
+        providerAlreadyLinked: true,
+        linkedProviderEmail: 'ja\u2022\u2022\u20228@example.test',
       );
+      stubGoogle(AppResult.success(const SignInLinkRequired(other)));
+      acceptedDisclosure();
+      when(() => signIn.sendLinkCode(other, email: any(named: 'email')))
+          .thenAnswer((_) async => const LinkCodeSent(Duration(minutes: 10)));
+      when(() => signIn.verifyLinkCode(other, code: '123456', email: 'jane.doe@example.test'))
+          .thenAnswer((_) async => const LinkSignedIn(isNewUser: false));
 
       await onPlatform(TargetPlatform.android, () async {
         await pump(tester, google: _StubCredentials(_googleTokens));
         await tapAndSettle(tester, googleButton());
-        expect(find.text('This account already uses another Google account'), findsOneWidget);
+        expect(find.text('Use this Google account instead'), findsOneWidget);
 
-        await tester.ensureVisible(find.text('Sign in with email and password'));
-        await tester.tap(find.text('Sign in with email and password'));
+        await tester.ensureVisible(find.text('Continue'));
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '123456');
+        await tester.pumpAndSettle();
+        expect(find.text('Your Google sign-in changed'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Continue to Balsm'));
+        await tester.tap(find.text('Continue to Balsm'));
         await tester.pumpAndSettle();
       });
 
-      expect(state.route, 'phone');
-      expect(state.authIntent, AuthIntent.signIn);
+      expect(state.route, 'app');
     });
 
     testWidgets('cancel leaves nothing changed and stays on Welcome', (tester) async {
