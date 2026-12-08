@@ -65,7 +65,7 @@ class Messages implements i69n.I69nMessageBundle {
   String agoMinutes(String n) => "${n}m ago";
   String agoHours(String n) => "${n}h ago";
   String agoDays(String n) => "${n}d ago";
-  String get backUpSeparately => "Back up this phone separately";
+  String get backUpSeparately => "Back up from this phone instead";
   String get backupNotRun => "The backup didn't run.";
   String get cellularTitle => "Back up over mobile data";
   String get passwordAdd => "Add a password";
@@ -88,16 +88,9 @@ class Messages implements i69n.I69nMessageBundle {
   String get bannerAdd => "Add password";
   String get bannerDismiss => "Dismiss";
   String get deleteBackup => "Delete backup";
-  String deleteBackupTitle(String target) => "Delete the backup in $target?";
-  String get deleteBackupConfirm => "Delete";
   String get deleteBackupDone => "Backup deleted";
-  String get stopTitle => "Stop backing up?";
-  String stopBody(String target) =>
-      "We won't back up anything new. Your last backup stays in $target, and you can still restore from it.";
-  String stopDeleteBody(String target) =>
-      "Delete the copy in $target too? Your data stays on this phone.";
-  String get stopConfirm => "Stop backing up";
-  String get keep => "Keep";
+  String get stopTitle => "Turn off backup?";
+  String get stopConfirm => "Turn off backup";
   String get cancel => "Cancel";
   String get backingUp => "Backing up…";
   String get backupComplete => "Backup complete";
@@ -141,19 +134,15 @@ class Messages implements i69n.I69nMessageBundle {
       "Last backup: $when to $target · $size";
   String stNeverBody(String target) =>
       "Back up now to make your first copy in $target.";
-  String stStaleTitleFew(String n) => "Your last backup was $n days ago";
-  String stStaleTitleMany(String n) => "Your last backup was $n days ago";
-  String stStaleBody(String wifi) =>
-      "Balsm couldn't back up on its own. Open the app on $wifi, or back up now.";
+  String stStaleTitleFew(String n) => "No backup for $n days";
+  String stStaleTitleMany(String n) => "No backup for $n days";
   String get stOfflineTitle => "Waiting for the internet";
   String get stOfflineBody =>
       "Your next backup starts when you're back online. Nothing on this phone is lost.";
   String get stErrorTitle => "The last backup didn't finish";
   String get stErrorBody =>
       "It will try again on its own. Nothing on this phone is lost.";
-  String stDriveTitle(String target) => "Balsm can't reach your $target";
-  String get stDriveBody =>
-      "Connect it again to keep backing up. Nothing on this phone is lost.";
+  String stDriveTitle(String target) => "You're signed out of $target";
   String stFullTitle(String target) => "Your $target is full";
   String stFullIcloudBody(String target) =>
       "There's no room for the backup in $target. Free up some space in iPhone Settings, then try again.";
@@ -196,18 +185,14 @@ class Messages implements i69n.I69nMessageBundle {
   String get pwRequiredDrive =>
       "A password is needed when backing up to Google Drive.";
   String get restoreSub => "Asks before changing anything on this phone";
-  String get stopRowSub => "Your last backup stays in your account";
+  String get stopRowSub => "You choose: keep the last backup or delete it";
   String deleteRowSub(String target) =>
       "From $target. What's on this phone stays.";
-  String get stopNote =>
-      "Anything you add from now on will only be on this phone.";
   String get stopKeep => "Keep backing up";
   String get deleteTitle => "Delete your backup?";
   String deleteLineCloud(String target) =>
-      "We delete it from $target for good.";
+      "We delete it from $target for good and stop backing up.";
   String get deleteLinePhone => "Everything on this phone stays as it is.";
-  String get deleteLineStaysOn =>
-      "Backup stays on, so the next backup makes a fresh copy. To stop that too, choose Stop backing up.";
   String get deleteAck => "I understand this can't be undone";
   String moveTitle(String target) => "Move to $target?";
   String moveLineFresh(String target) =>
@@ -217,7 +202,6 @@ class Messages implements i69n.I69nMessageBundle {
   String moveLinePassword(String target) =>
       "$target needs a backup password. We'll ask for one next.";
   String get moveConfirm => "Move backup";
-  String get moveKeepOld => "Move and keep the old copy";
   String get rmPwTitle => "Remove the backup password?";
   String get rmPwBody =>
       "Your backup stays locked with a key only your own Apple devices hold, and you won't need a password to restore on an iPhone signed in to your Apple account.";
@@ -267,6 +251,59 @@ class Messages implements i69n.I69nMessageBundle {
       "Backup stops. Your last backup stays in $target, and you can still restore it or delete it later.";
   String get disconnectLineSync =>
       "Anything syncing to this cloud stops syncing.";
+  String stStaleBody(String target, String date, String wifi) =>
+      "Your last backup to $target was on $date. Balsm couldn't back up on its own; back up now while you're on $wifi.";
+  String stDriveBody(String target) =>
+      "Balsm can't reach your backup in $target. Sign in again to keep backing up. Nothing on this phone is lost.";
+  String get signInGoogle => "Sign in to Google";
+  String get stIcloudOutTitle => "This iPhone is signed out of iCloud";
+  String get stIcloudOutBody =>
+      "Balsm can't reach your backup until you sign in to your Apple account in iPhone Settings. Nothing on this phone is lost.";
+  String get takeTitle => "Back up from this phone?";
+  String takeBody(String target) =>
+      "This phone starts its own backup in $target. The other phone's backup stays as it is, and that phone keeps backing up to it.";
+  String get takeNote =>
+      "If that phone has anything that isn't here, restore it here first so nothing is lost.";
+  String get takeRestoreFirst => "Restore its backup first";
+  String get takeConfirm => "Back up from this phone";
+  String get incrLine =>
+      "After the first backup, only new and changed files upload, so backups are quick and light.";
+  String get secYourBackup => "Your backup";
+  String get whatsInTitle => "What's in your backup";
+  String get whatsInSub =>
+      "Your whole journal and files. Not this phone's own settings.";
+  String get whatsInYes => "Backed up";
+  String get whatsInNo => "Not backed up";
+  String get whatsInProfiles =>
+      "Every profile on this phone: yours and your family's";
+  String get whatsInMeds => "Medicines, reminders and dose history";
+  String get whatsInRecords =>
+      "Records, lab tests, scans, reports and prescriptions";
+  String get whatsInFiles => "Every file and photo you've attached";
+  String get whatsInPhoneSettings =>
+      "Settings tied to this phone, such as notification permissions";
+  String get whatsInMaps =>
+      "Offline maps: never backed up; download them again after a restore";
+  String get whatsInDeleted =>
+      "When you delete a profile or an account, it's removed from the backup too, at the next backup.";
+  String get gotIt => "Got it";
+  String get turnOffBody =>
+      "We won't back up anything new. What should happen to the backup that's there now?";
+  String get turnOffChoice => "The existing backup";
+  String turnOffKeep(String target) => "Keep it in $target";
+  String turnOffKeepSub(String date) =>
+      "The copy from $date stays, and you can still restore from it.";
+  String get turnOffKeepSubNoDate =>
+      "Your last backup stays, and you can still restore from it.";
+  String get turnOffDelete => "Delete it";
+  String turnOffDeleteSub(String target) =>
+      "It's removed from $target, with all its earlier copies.";
+  String get turnOffNote =>
+      "Everything on this phone stays as it is. Anything you add from now on will only be on this phone.";
+  String get turnOffKeepConfirm => "Turn off and keep the backup";
+  String get turnOffDeleteConfirm => "Turn off and delete the backup";
+  String get deleteLineNothing =>
+      "If this phone is lost after that, there will be nothing to restore.";
   String get close => "Close";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -415,22 +452,12 @@ class Messages implements i69n.I69nMessageBundle {
         return bannerDismiss;
       case 'deleteBackup':
         return deleteBackup;
-      case 'deleteBackupTitle':
-        return deleteBackupTitle;
-      case 'deleteBackupConfirm':
-        return deleteBackupConfirm;
       case 'deleteBackupDone':
         return deleteBackupDone;
       case 'stopTitle':
         return stopTitle;
-      case 'stopBody':
-        return stopBody;
-      case 'stopDeleteBody':
-        return stopDeleteBody;
       case 'stopConfirm':
         return stopConfirm;
-      case 'keep':
-        return keep;
       case 'cancel':
         return cancel;
       case 'backingUp':
@@ -505,8 +532,6 @@ class Messages implements i69n.I69nMessageBundle {
         return stStaleTitleFew;
       case 'stStaleTitleMany':
         return stStaleTitleMany;
-      case 'stStaleBody':
-        return stStaleBody;
       case 'stOfflineTitle':
         return stOfflineTitle;
       case 'stOfflineBody':
@@ -517,8 +542,6 @@ class Messages implements i69n.I69nMessageBundle {
         return stErrorBody;
       case 'stDriveTitle':
         return stDriveTitle;
-      case 'stDriveBody':
-        return stDriveBody;
       case 'stFullTitle':
         return stFullTitle;
       case 'stFullIcloudBody':
@@ -577,8 +600,6 @@ class Messages implements i69n.I69nMessageBundle {
         return stopRowSub;
       case 'deleteRowSub':
         return deleteRowSub;
-      case 'stopNote':
-        return stopNote;
       case 'stopKeep':
         return stopKeep;
       case 'deleteTitle':
@@ -587,8 +608,6 @@ class Messages implements i69n.I69nMessageBundle {
         return deleteLineCloud;
       case 'deleteLinePhone':
         return deleteLinePhone;
-      case 'deleteLineStaysOn':
-        return deleteLineStaysOn;
       case 'deleteAck':
         return deleteAck;
       case 'moveTitle':
@@ -601,8 +620,6 @@ class Messages implements i69n.I69nMessageBundle {
         return moveLinePassword;
       case 'moveConfirm':
         return moveConfirm;
-      case 'moveKeepOld':
-        return moveKeepOld;
       case 'rmPwTitle':
         return rmPwTitle;
       case 'rmPwBody':
@@ -683,6 +700,76 @@ class Messages implements i69n.I69nMessageBundle {
         return disconnectLineBackup;
       case 'disconnectLineSync':
         return disconnectLineSync;
+      case 'stStaleBody':
+        return stStaleBody;
+      case 'stDriveBody':
+        return stDriveBody;
+      case 'signInGoogle':
+        return signInGoogle;
+      case 'stIcloudOutTitle':
+        return stIcloudOutTitle;
+      case 'stIcloudOutBody':
+        return stIcloudOutBody;
+      case 'takeTitle':
+        return takeTitle;
+      case 'takeBody':
+        return takeBody;
+      case 'takeNote':
+        return takeNote;
+      case 'takeRestoreFirst':
+        return takeRestoreFirst;
+      case 'takeConfirm':
+        return takeConfirm;
+      case 'incrLine':
+        return incrLine;
+      case 'secYourBackup':
+        return secYourBackup;
+      case 'whatsInTitle':
+        return whatsInTitle;
+      case 'whatsInSub':
+        return whatsInSub;
+      case 'whatsInYes':
+        return whatsInYes;
+      case 'whatsInNo':
+        return whatsInNo;
+      case 'whatsInProfiles':
+        return whatsInProfiles;
+      case 'whatsInMeds':
+        return whatsInMeds;
+      case 'whatsInRecords':
+        return whatsInRecords;
+      case 'whatsInFiles':
+        return whatsInFiles;
+      case 'whatsInPhoneSettings':
+        return whatsInPhoneSettings;
+      case 'whatsInMaps':
+        return whatsInMaps;
+      case 'whatsInDeleted':
+        return whatsInDeleted;
+      case 'gotIt':
+        return gotIt;
+      case 'turnOffBody':
+        return turnOffBody;
+      case 'turnOffChoice':
+        return turnOffChoice;
+      case 'turnOffKeep':
+        return turnOffKeep;
+      case 'turnOffKeepSub':
+        return turnOffKeepSub;
+      case 'turnOffKeepSubNoDate':
+        return turnOffKeepSubNoDate;
+      case 'turnOffDelete':
+        return turnOffDelete;
+      case 'turnOffDeleteSub':
+        return turnOffDeleteSub;
+      case 'turnOffNote':
+        return turnOffNote;
+      case 'turnOffKeepConfirm':
+        return turnOffKeepConfirm;
+      case 'turnOffDeleteConfirm':
+        return turnOffDeleteConfirm;
+      case 'deleteLineNothing':
+        return deleteLineNothing;
       case 'close':
         return close;
       default:

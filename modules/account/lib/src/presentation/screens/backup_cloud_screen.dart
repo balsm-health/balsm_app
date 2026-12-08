@@ -27,8 +27,10 @@ Future<void> openBackupCloud(BuildContext context, BackupCloud cloud) => Navigat
 /// 2.2–2.4): whether it is connected and the way out, then
 ///
 /// * for the cloud that holds the backup ("Backup here"): the status card,
-///   Back up now, the mobile-data switch, the password, its space in the
-///   cloud ([BackupCloudSlots.space]) and Stop or delete;
+///   Back up now, what is in the backup, the mobile-data switch, the
+///   password, its space in the cloud ([BackupCloudSlots.space]) and Stop or
+///   delete (the design's weekly health check, backup history and backup key
+///   are not built yet and are left out);
 /// * for another cloud: moving the backup there, or backing up to it while
 ///   backup is off ([BackupCloudSlots.startBackup], the one-time ask with this
 ///   cloud picked);
@@ -91,6 +93,7 @@ class BackupCloudScreen extends ConsumerWidget {
                   ),
                   if (holds) ...[
                     BackupStatusSection(m: m, prefs: prefs, title: m.secBackupHere),
+                    _YourBackup(m: m),
                     _BackupOptions(m: m, prefs: prefs),
                     if (slots.space case final space?) Builder(builder: (context) => space(context, target)),
                     _StopSection(m: m, prefs: prefs),
@@ -271,8 +274,38 @@ class _NotBackup extends StatelessWidget {
   }
 }
 
-/// On the cloud that holds the backup: when it runs (mobile data; there is no
-/// frequency to choose) and its password.
+/// "Your backup" on the cloud that holds it: what is in the backup
+/// ([BackupActions.showWhatsIn]). The design's "Backup history" row above it
+/// is left out until older copies can be listed and restored.
+class _YourBackup extends ConsumerWidget {
+  const _YourBackup({required this.m});
+
+  final Messages m;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BackupSectionHeader(icon: LucideIcons.history, title: m.secYourBackup),
+          BackupRowCard(
+            rows: [
+              BackupRowData(
+                id: 'backup.whatsIn',
+                icon: LucideIcons.packageOpen,
+                label: m.whatsInTitle,
+                sublabel: m.whatsInSub,
+                onTap: () => unawaited(BackupActions(context, ref, m).showWhatsIn()),
+              ),
+            ],
+          ),
+        ],
+      );
+}
+
+/// On the cloud that holds the backup: when it runs (mobile data only: the
+/// design's "Automatic backup" frequency and overdue reminder have no setting
+/// behind them yet, so they are left out) and its password. The design's
+/// "Backup key" row is left out with the recovery key.
 class _BackupOptions extends ConsumerWidget {
   const _BackupOptions({required this.m, required this.prefs});
 

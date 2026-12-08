@@ -3770,6 +3770,26 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String ov_legend_free(String size) => "Free · $size";
   String get ov_from_google => "Space numbers come straight from Google.";
   String get sync_what => "What syncs, and where";
+  String get loc_backed => "Backed up";
+  String get loc_pending => "In the next backup";
+  String get loc_phone => "Only on this phone";
+  String loc_a11y(String state) => "Where this is kept: $state";
+  String get loc_title => "Where this is kept";
+  String get loc_on_phone => "On this phone";
+  String get loc_on_phone_sub =>
+      "The original. Everything you see in Balsm comes from here.";
+  String loc_in_backup(String cloud) => "In your backup · $cloud";
+  String loc_backed_sub(String when) =>
+      "Backed up $when. Locked; only you can open it.";
+  String get loc_running_sub => "Backing up now. Locked; only you can open it.";
+  String get loc_pending_sub => "It’ll be in the next backup.";
+  String get loc_off_sub =>
+      "Backup is off. If this phone is lost, this goes with it.";
+  String get loc_care_sub =>
+      "Your care team syncs here too, so it survives a lost phone.";
+  String get loc_not_sync =>
+      "A backup is a copy to restore from, not a sync: changes made somewhere else don’t appear here.";
+  String get loc_settings => "Backup settings";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -3983,6 +4003,36 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return ov_from_google;
       case 'sync_what':
         return sync_what;
+      case 'loc_backed':
+        return loc_backed;
+      case 'loc_pending':
+        return loc_pending;
+      case 'loc_phone':
+        return loc_phone;
+      case 'loc_a11y':
+        return loc_a11y;
+      case 'loc_title':
+        return loc_title;
+      case 'loc_on_phone':
+        return loc_on_phone;
+      case 'loc_on_phone_sub':
+        return loc_on_phone_sub;
+      case 'loc_in_backup':
+        return loc_in_backup;
+      case 'loc_backed_sub':
+        return loc_backed_sub;
+      case 'loc_running_sub':
+        return loc_running_sub;
+      case 'loc_pending_sub':
+        return loc_pending_sub;
+      case 'loc_off_sub':
+        return loc_off_sub;
+      case 'loc_care_sub':
+        return loc_care_sub;
+      case 'loc_not_sync':
+        return loc_not_sync;
+      case 'loc_settings':
+        return loc_settings;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

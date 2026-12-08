@@ -25,7 +25,8 @@ class BackupStatusView {
   });
 
   /// The design's state name (`off`, `running`, `ok`, `never`, `stale`,
-  /// `offline`, `error`, `drive`, `full`, `lowphone`, `needpw`, `paused`,
+  /// `offline`, `error`, `drive` (signed out of Google Drive), `signedout`
+  /// (signed out of iCloud), `full`, `lowphone`, `needpw`, `paused`,
   /// `other`), for tests and for the screen's Back up now button.
   final String kind;
   final BackupTone tone;
@@ -107,11 +108,21 @@ BackupStatusView backupStatusView(
       return BackupStatusView(
         kind: 'drive',
         tone: BackupTone.warn,
-        icon: Icons.link_off,
+        icon: Icons.person_off_outlined,
         title: m.stDriveTitle(where),
-        body: m.stDriveBody,
+        body: m.stDriveBody(where),
         action: BackupStatusAction.connectDrive,
-        actionLabel: m.connectDrive,
+        actionLabel: m.signInGoogle,
+      );
+    // CloudKit's "no account": only the user can sign in again, in the
+    // phone's Settings, which Balsm cannot open at the iCloud page.
+    case SyncState.error when target == BackupTarget.icloud && status.message == 'unavailable':
+      return BackupStatusView(
+        kind: 'signedout',
+        tone: BackupTone.warn,
+        icon: Icons.person_off_outlined,
+        title: m.stIcloudOutTitle,
+        body: m.stIcloudOutBody,
       );
     case SyncState.error:
       return BackupStatusView(
@@ -198,7 +209,7 @@ BackupStatusView backupStatusView(
           icon: Icons.history,
           // Arabic counts 3–10 with a plural noun and 11+ with a singular one.
           title: days <= 10 ? m.stStaleTitleFew(n) : m.stStaleTitleMany(n),
-          body: m.stStaleBody(kWifiToken),
+          body: m.stStaleBody(where, formatBackupDay(m, at, now: now), kWifiToken),
           action: backUpNow.action,
           actionLabel: backUpNow.label,
         );

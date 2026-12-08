@@ -82,7 +82,17 @@ void main() {
       expect(v.kind, 'stale');
       expect(v.tone, BackupTone.warn);
       expect(v.title, en.stStaleTitleFew('9'));
+      expect(v.body,
+          en.stStaleBody(en.targetDrive, formatBackupDay(en, now.subtract(const Duration(days: 9))), kWifiToken));
+      expect(v.body, contains('Nov 27'));
       expect(v.action, BackupStatusAction.backUpNow);
+    });
+
+    test('stale in Arabic: the day in Arabic with Western digits', () {
+      final v = view(SyncState.synced, m: ar, last: now.subtract(const Duration(days: 9)));
+      expect(v.body, contains('27'));
+      expect(v.body, contains('نوفمبر'));
+      expect(v.body, isNot(contains('٢٧')));
     });
 
     test('offline: no action', () {
@@ -94,7 +104,16 @@ void main() {
       expect(view(SyncState.error, message: 'platform').action, BackupStatusAction.backUpNow);
       final drive = view(SyncState.error, message: 'unavailable');
       expect((drive.kind, drive.action), ('drive', BackupStatusAction.connectDrive));
-      expect(view(SyncState.error, message: 'unavailable', target: BackupTarget.icloud).kind, 'error');
+      expect(drive.title, en.stDriveTitle(en.targetDrive));
+      expect(drive.actionLabel, en.signInGoogle);
+      expect(view(SyncState.error, message: 'platform', target: BackupTarget.icloud).kind, 'error');
+    });
+
+    test('iCloud with no account: signed out, and no button Balsm cannot keep', () {
+      final v = view(SyncState.error, message: 'unavailable', target: BackupTarget.icloud);
+      expect((v.kind, v.tone, v.action), ('signedout', BackupTone.warn, null));
+      expect(v.title, en.stIcloudOutTitle);
+      expect(v.body, en.stIcloudOutBody);
     });
 
     test('Drive full: real numbers when Google gave them, else none', () {

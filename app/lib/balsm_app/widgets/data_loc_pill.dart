@@ -1,64 +1,199 @@
 import 'dart:async';
 
+import 'package:account/account.dart' show BackupNote, BackupRowCard, BackupRowData;
+import 'package:core/core.dart' show BackupTarget, SyncState, SyncStatus, syncStatusProvider;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../i18n/strings.i69n.dart' show StorageStrings;
 import '../kit.dart';
 import '../screens/storage_sheet.dart' show showStorageSync;
 import '../storage_target.dart';
 import '../tokens.dart';
+import 'backup_step.dart' show backupCloudName, backupWhen;
 import 'storage_locations.dart';
 
-/// Header pill naming where this screen's data is kept, tapped to see or change
-/// it (`DataLocPill` in `storage.jsx`).
+/// Where a screen's data is kept (`backup.jsx` bkLocState): in the backup,
+/// waiting for the next one, or only on this phone.
+enum DataLoc { backed, pending, phone }
+
+/// What is true now, for the whole journal (it is backed up together, so
+/// every category reads the same): only on this phone while backup is off;
+/// backed up while the last backup is current or a run is in flight; else
+/// waiting for the next backup (never backed up, overdue, or a backup that
+/// needs the user).
+DataLoc dataLocFor(PatientAppState s, SyncStatus status) {
+  if (!s.backup.active) return DataLoc.phone;
+  final current = status.state == SyncState.syncing ||
+      ((status.state == SyncState.synced || status.state == SyncState.idle) &&
+          status.lastSyncedAt != null &&
+          !status.stale);
+  return current ? DataLoc.backed : DataLoc.pending;
+}
+
+/// Header pill saying where this screen's data is kept (`backup.jsx`
+/// BkLocPill, board 8.1): "Backed up", "In the next backup" or "Only on this
+/// phone", with its icon; tapped, it explains ([showWhereKept]).
 ///
-/// It reports what is true rather than what is configured: [syncTargetsFor]
-/// returns the active backup target only while backup is on (the same for
-/// every category, since the whole journal goes together), plus Balsm Cloud
-/// for the care team while its mirror is on. Otherwise the device alone.
-class DataLocPill extends StatelessWidget {
-  const DataLocPill({required this.category, super.key});
+/// [compact] draws the icon alone, for a header that already holds buttons
+/// (`storage.jsx` DataLocPill `compact`); the words stay in its Semantics
+/// label.
+class DataLocPill extends ConsumerWidget {
+  const DataLocPill({required this.category, super.key, this.compact = false});
   final DataCategory category;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     final st = s.strings.storage;
-    final targets = syncTargetsFor(category, s);
+    final loc = dataLocFor(s, ref.watch(syncStatusProvider));
+    final (icon, label, color) = _look(st, loc, AccentScope.of(context).d);
 
-    // Icons only, as in the design: the provider marks say where the data
-    // lives, and the full wording stays in the Semantics label below.
     return Semantics(
       identifier: 'storage.locPill',
       container: true,
       button: true,
-      label: '${st.store_loc_label}: ${locSummary(st, targets)}',
+      label: st.loc_a11y(label),
       excludeSemantics: true,
       child: MinTapTarget(
         child: Pressable(
-          onTap: () => showCategoryStorage(context, s, category),
+          onTap: () => showWhereKept(context, s, category),
           child: Container(
-            height: 34,
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 5),
+            height: 30,
+            padding: compact
+                ? const EdgeInsetsDirectional.symmetric(horizontal: 7)
+                : const EdgeInsetsDirectional.fromSTEB(8, 0, 10, 0),
             // The tap target stretches the pill to its minimum width; keep the
-            // icons centred in it rather than hugging the start edge.
+            // content centred in it rather than hugging the start edge.
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: AppColors.border),
-              color: AppColors.white,
+              border: Border.all(color: AppColors.ink100),
+              color: AppColors.surface,
             ),
-            child: LocIcons(targets: targets, size: 24),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: color),
+                if (!compact) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  static (IconData, String, Color) _look(StorageStrings st, DataLoc loc, Color accent) => switch (loc) {
+        DataLoc.backed => (LucideIcons.cloud, st.loc_backed, AppColors.hueMint600),
+        DataLoc.pending => (LucideIcons.cloudUpload, st.loc_pending, accent),
+        DataLoc.phone => (LucideIcons.smartphone, st.loc_phone, AppColors.textSecondary),
+      };
 }
 
-/// One category's storage sheet (`storage.jsx` DataLocPill's modal), from
-/// the pill or a row of "What syncs, and where".
+/// "Where this is kept" (`backup.jsx` BkWhereSheet, board 8.3/8.4): this
+/// phone holds the original; the backup's copy is current, waiting, or there
+/// is none; the care team's own mirror to Balsm Cloud while it is on. Says a
+/// backup is a copy to restore from, not a sync, and leads to the backup's
+/// settings.
+void showWhereKept(BuildContext context, PatientAppState s, DataCategory category) => unawaited(
+      showAppSheet<void>(
+        context,
+        name: 'data_where_kept',
+        textDirection: s.dir,
+        builder: (_) => _WhereKeptSheet(s: s, category: category),
+      ),
+    );
+
+class _WhereKeptSheet extends ConsumerWidget {
+  const _WhereKeptSheet({required this.s, required this.category});
+  final PatientAppState s;
+  final DataCategory category;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final st = s.strings.storage;
+    final status = ref.watch(syncStatusProvider);
+    final loc = dataLocFor(s, status);
+    final target = s.backup.target;
+    final at = status.lastSyncedAt;
+    final accent = AccentScope.of(context);
+    final backupLine = switch ((loc, at)) {
+      (DataLoc.backed, final at?) when status.state != SyncState.syncing => st.loc_backed_sub(backupWhen(s, at)),
+      (DataLoc.backed, _) => st.loc_running_sub,
+      (DataLoc.pending, _) => st.loc_pending_sub,
+      (DataLoc.phone, _) => st.loc_off_sub,
+    };
+    final backupMark = switch (loc) {
+      DataLoc.backed => const _StateMark(LucideIcons.circleCheck, AppColors.hueMint600),
+      DataLoc.pending => _StateMark(LucideIcons.clock, accent.main),
+      DataLoc.phone => const _StateMark(LucideIcons.circleMinus, AppColors.textHint),
+    };
+    const kept = _StateMark(LucideIcons.circleCheck, AppColors.hueMint600);
+    return _SheetChrome(
+      s: s,
+      title: st.loc_title,
+      children: [
+        const SizedBox(height: 16),
+        BackupRowCard(
+          rows: [
+            BackupRowData(
+              id: 'storage.loc.phone',
+              icon: LucideIcons.smartphone,
+              label: st.loc_on_phone,
+              sublabel: st.loc_on_phone_sub,
+              trailing: kept,
+            ),
+            BackupRowData(
+              id: 'storage.loc.backup',
+              icon: target == BackupTarget.icloud ? LucideIcons.cloud : LucideIcons.hardDrive,
+              label: st.loc_in_backup(backupCloudName(s, target)),
+              sublabel: backupLine,
+              trailing: backupMark,
+            ),
+            if (category == DataCategory.care && careSyncsToCloud(s))
+              BackupRowData(
+                id: 'storage.loc.balsmCloud',
+                icon: LucideIcons.users,
+                label: st.store_balsm_cloud,
+                sublabel: st.loc_care_sub,
+                trailing: kept,
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        BackupNote(body: st.loc_not_sync),
+        const SizedBox(height: 16),
+        Semantics(
+          identifier: 'storage.loc.settings',
+          container: true,
+          child: PButton(
+            st.loc_settings,
+            variant: BtnVariant.secondary,
+            accent: s.accent,
+            ar: s.rtl,
+            block: true,
+            onTap: () => showStorageSync(context),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One category's storage sheet (`storage.jsx` DataLocPill's modal), from a
+/// row of "What syncs, and where"; the pill opens [showWhereKept].
 void showCategoryStorage(BuildContext context, PatientAppState s, DataCategory category) => unawaited(
       showAppSheet<void>(
         context,
@@ -68,12 +203,39 @@ void showCategoryStorage(BuildContext context, PatientAppState s, DataCategory c
       ),
     );
 
-/// The pill's sheet: one category's storage, with its own chrome because
-/// [showAppSheet] supplies only the route.
+/// A row's state at its end: a tick, a clock or a minus, coloured.
+class _StateMark extends StatelessWidget {
+  const _StateMark(this.icon, this.color);
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(child: Icon(icon, size: 18, color: color));
+}
+
+/// One category's storage sheet, from a row of "What syncs, and where"
+/// (`storage.jsx` DataLocPill's modal).
 class _WhereSheet extends StatelessWidget {
   const _WhereSheet({required this.s, required this.category});
   final PatientAppState s;
   final DataCategory category;
+
+  @override
+  Widget build(BuildContext context) => _SheetChrome(
+        s: s,
+        title: s.strings.storage.store_where,
+        children: [CategorySyncBody(s: s, category: category)],
+      );
+}
+
+/// The storage sheets' own chrome, because [showAppSheet] supplies only the
+/// route: the grab handle, a hard-drive glyph, the title and a close button
+/// over a rule, then [children] scrolling.
+class _SheetChrome extends StatelessWidget {
+  const _SheetChrome({required this.s, required this.title, required this.children});
+  final PatientAppState s;
+  final String title;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -96,7 +258,7 @@ class _WhereSheet extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        s.strings.storage.store_where,
+                        title,
                         style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -114,7 +276,7 @@ class _WhereSheet extends StatelessWidget {
               Flexible(
                 child: SingleChildScrollView(
                   padding: EdgeInsetsDirectional.fromSTEB(20, 0, 20, sheetBottomInset(context, base: 32)),
-                  child: CategorySyncBody(s: s, category: category),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
                 ),
               ),
             ],

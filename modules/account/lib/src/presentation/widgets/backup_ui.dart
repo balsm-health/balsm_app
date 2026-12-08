@@ -636,3 +636,161 @@ class _BackupPasswordFieldState extends State<BackupPasswordField> {
     );
   }
 }
+
+/// One answer of a sheet's single choice (the stop sheet's "Keep it" /
+/// "Delete it"): an icon, a title and its line, and a radio dot; the app
+/// accent's border and wash when chosen, the danger red for [danger].
+class BackupChoiceCard extends StatelessWidget {
+  const BackupChoiceCard({
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.sublabel,
+    required this.selected,
+    required this.onTap,
+    super.key,
+    this.danger = false,
+  });
+
+  final String id;
+  final IconData icon;
+  final String title;
+  final String sublabel;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AccentScope.of(context);
+    final on = danger ? AppColors.danger : accent.main;
+    return Semantics(
+      identifier: id,
+      container: true,
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      label: '$title, $sublabel',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: selected ? (danger ? AppColors.dangerBackground : accent.bg) : AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          side: BorderSide(color: selected ? on : AppColors.ink100, width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: danger ? AppColors.danger : AppColors.textSecondary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: FontSizes.body,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        sublabel,
+                        style: const TextStyle(fontSize: FontSizes.meta, height: 1.45, color: AppColors.textTertiary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                AnimatedContainer(
+                  duration: Motion.fast,
+                  curve: Motion.easeOut,
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: selected ? on : AppColors.textTertiary, width: selected ? 6 : 1.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "After the first backup, only new and changed files upload…"
+/// (`BkIncrLine`): said once, quietly, under Back up now.
+class BackupIncrementalLine extends StatelessWidget {
+  const BackupIncrementalLine({required this.text, super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsetsDirectional.only(top: 2),
+              child: ExcludeSemantics(
+                child: Icon(LucideIcons.arrowUpFromLine, size: 13, color: AppColors.textTertiary),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(fontSize: FontSizes.meta, height: 1.5, color: AppColors.textTertiary),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// One line of "What's in your backup" (`BkWhatsIn` Row): a green tick for
+/// what is backed up, a grey minus for what never is.
+class BackupScopeLine extends StatelessWidget {
+  const BackupScopeLine({required this.text, required this.included, super.key});
+
+  final String text;
+  final bool included;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 2),
+              child: ExcludeSemantics(
+                child: Icon(
+                  included ? LucideIcons.circleCheck : LucideIcons.circleMinus,
+                  size: 17,
+                  color: included ? AppColors.onSuccessBackground : AppColors.textHint,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(fontSize: FontSizes.bodySm, height: 1.5, color: AppColors.textPrimary),
+              ),
+            ),
+          ],
+        ),
+      );
+}

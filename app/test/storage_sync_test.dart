@@ -144,7 +144,7 @@ void main() {
   });
 
   group('the header pill', () {
-    testWidgets('shows icons only, announces Device, and opens the category it names', (tester) async {
+    testWidgets('says Only on this phone with backup off, and opens Where this is kept', (tester) async {
       final semantics = tester.ensureSemantics();
       final state = PatientAppState();
       tester.view.physicalSize = const Size(390, 900);
@@ -167,15 +167,43 @@ void main() {
       await tester.pumpAndSettle();
 
       final st = state.strings.storage;
-      // Icons only on screen; the wording lives in the accessibility label.
-      expect(find.text(st.store_device), findsNothing);
-      expect(find.bySemanticsLabel('${st.store_loc_label}: ${st.store_device_only_sum}'), findsOne);
+      expect(find.text(st.loc_phone), findsOne);
+      expect(find.bySemanticsLabel(st.loc_a11y(st.loc_phone)), findsOne);
       semantics.dispose();
 
       await tester.tap(find.byType(DataLocPill));
       await tester.pumpAndSettle();
-      expect(find.text(st.store_where), findsOne);
-      expect(find.text(DataCategory.vitals.label(st)), findsOne);
+      expect(find.text(st.loc_title), findsOne);
+      expect(find.text(st.loc_off_sub), findsOne);
+    });
+
+    testWidgets('in Arabic: the icon before the words, reading right to left', (tester) async {
+      final state = PatientAppState()..setLang(LanguageCode.ar);
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          child: AppScope(
+            state: state,
+            child: MaterialApp(
+              home: Directionality(
+                textDirection: state.dir,
+                child: const Scaffold(body: Center(child: DataLocPill(category: DataCategory.vitals))),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final label = find.text(state.strings.storage.loc_phone);
+      final icon = find.descendant(of: find.byType(DataLocPill), matching: find.byType(Icon));
+      expect(tester.getCenter(icon).dx, greaterThan(tester.getCenter(label).dx));
+      expect(tester.takeException(), isNull);
     });
   });
 

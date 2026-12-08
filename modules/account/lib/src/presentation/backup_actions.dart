@@ -162,53 +162,21 @@ class BackupActions {
     return ok;
   }
 
-  /// Confirms, then stops backing up, offering to delete the cloud copy too.
+  /// "Turn off backup?" (`BkSettings` sheet `stop`): one sheet asks what
+  /// happens to the copy in the cloud, keeping it by default; then backup
+  /// stops and, when chosen, that copy is deleted. Nothing on the phone is
+  /// touched.
   Future<void> turnOff() async {
     final prefs = _prefs;
     final target = prefs.target;
-    final stop = await _sheet<bool>(
+    final at = _status.current.lastSyncedAt;
+    final choice = await _sheet<_StopChoice>(
       'backup/stop',
-      (ctx) => BackupSheetFrame(
-        title: m.stopTitle,
-        closeLabel: m.close,
-        children: [
-          _Body(m.stopBody(targetName(target))),
-          BackupNote(icon: LucideIcons.triangleAlert, tone: BackupTone.warn, body: m.stopNote),
-          const SizedBox(height: 16),
-          _Button(id: 'backup.stopConfirm', label: m.stopConfirm, onTap: () => Navigator.pop(ctx, true)),
-          const SizedBox(height: 8),
-          _Button(id: 'backup.stopKeep', label: m.stopKeep, variant: BtnVariant.ghost, onTap: () => Navigator.pop(ctx)),
-        ],
-      ),
+      (_) => _StopSheet(m: m, where: targetName(target), lastDate: at == null ? null : formatBackupDate(m, at)),
     );
-    if (stop != true || !context.mounted) return;
-    final deleteToo = await _sheet<bool>(
-      'backup/stop_delete',
-      (ctx) => BackupSheetFrame(
-        title: m.deleteBackupTitle(targetName(target)),
-        closeLabel: m.close,
-        danger: true,
-        children: [
-          _Body(m.stopDeleteBody(targetName(target))),
-          const SizedBox(height: 4),
-          _Button(
-            id: 'backup.stopDeleteConfirm',
-            label: m.deleteBackupConfirm,
-            variant: BtnVariant.danger,
-            onTap: () => Navigator.pop(ctx, true),
-          ),
-          const SizedBox(height: 8),
-          _Button(
-            id: 'backup.stopDeleteKeep',
-            label: m.keep,
-            variant: BtnVariant.ghost,
-            onTap: () => Navigator.pop(ctx, false),
-          ),
-        ],
-      ),
-    );
+    if (choice == null) return;
     await prefs.setEnabled(false);
-    if (deleteToo == true) await _deleteBackup(target);
+    if (choice == _StopChoice.delete) await _deleteBackup(target);
   }
 
   /// "Disconnect `<cloud>`?" for the cloud that holds the backup: backup stops,
@@ -252,13 +220,42 @@ class BackupActions {
     return true;
   }
 
-  /// Confirms, then deletes the backup in the current target. The data on the
-  /// phone is untouched.
+  /// Confirms, then stops backing up and deletes the backup in the current
+  /// target (`BkSettings` sheet `delete`). Backup is turned off first, so no
+  /// run writes a fresh copy behind the delete. The data on the phone is
+  /// untouched.
   Future<void> deleteBackup() async {
     final target = _prefs.target;
     final ok = await _sheet<bool>('backup/delete', (_) => _DeleteSheet(m: m, where: targetName(target)));
-    if (ok == true) await _deleteBackup(target);
+    if (ok != true) return;
+    await _prefs.setEnabled(false);
+    await _deleteBackup(target);
   }
+
+  /// "What's in your backup" (`BkWhatsIn`): what a backup holds and what it
+  /// never does. Copy only; nothing is read.
+  Future<void> showWhatsIn() => _sheet<void>(
+        'backup/whats_in',
+        (ctx) => BackupSheetFrame(
+          title: m.whatsInTitle,
+          closeLabel: m.close,
+          children: [
+            _Eyebrow(m.whatsInYes),
+            BackupScopeLine(text: m.whatsInProfiles, included: true),
+            BackupScopeLine(text: m.whatsInMeds, included: true),
+            BackupScopeLine(text: m.whatsInRecords, included: true),
+            BackupScopeLine(text: m.whatsInFiles, included: true),
+            const SizedBox(height: 12),
+            _Eyebrow(m.whatsInNo),
+            BackupScopeLine(text: m.whatsInPhoneSettings, included: false),
+            BackupScopeLine(text: m.whatsInMaps, included: false),
+            const SizedBox(height: 12),
+            BackupNote(icon: LucideIcons.userRoundX, body: m.whatsInDeleted),
+            const SizedBox(height: 16),
+            _Button(id: 'backup.whatsInDone', label: m.gotIt, onTap: () => Navigator.pop(ctx)),
+          ],
+        ),
+      );
 
   Future<void> _deleteBackup(BackupTarget target) async {
     try {
@@ -323,9 +320,35 @@ class BackupActions {
     }
   }
 
-  /// After another phone took the backup over: leaves its backup alone and
-  /// starts this phone's own.
+  /// After another phone took the backup over ("Back up from this phone?",
+  /// `BkSettings` sheet `take`): offers to restore that phone's backup here
+  /// first, else leaves its backup alone and starts this phone's own. The
+  /// design's copy says the other backup is replaced; the service never does
+  /// that, so the sheet says what really happens.
   Future<void> backUpSeparately() async {
+    final where = targetName(_prefs.target);
+    final choice = await _sheet<bool>(
+      'backup/take',
+      (ctx) => BackupSheetFrame(
+        title: m.takeTitle,
+        closeLabel: m.close,
+        children: [
+          _Body(m.takeBody(where)),
+          BackupNote(icon: LucideIcons.triangleAlert, tone: BackupTone.warn, body: m.takeNote),
+          const SizedBox(height: 16),
+          _Button(
+            id: 'backup.takeRestoreFirst',
+            label: m.takeRestoreFirst,
+            variant: BtnVariant.secondary,
+            onTap: () => Navigator.pop(ctx, false),
+          ),
+          const SizedBox(height: 8),
+          _Button(id: 'backup.takeConfirm', label: m.takeConfirm, onTap: () => Navigator.pop(ctx, true)),
+        ],
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    if (!choice) return _openRestore(context);
     try {
       await _service.backUpSeparately();
     } on Object {
@@ -379,8 +402,8 @@ class BackupActions {
   }
 
   /// "Move to X?": true moves and deletes the copy in [from] once the new one
-  /// is complete (the design's one-place rule), false keeps it; null when
-  /// cancelled or dismissed.
+  /// is complete (the design's one-place rule: there is no keeping both);
+  /// null when cancelled or dismissed.
   Future<bool?> _askMove(BackupTarget from, BackupTarget to, {required bool askPassword}) => _sheet<bool>(
         'backup/move',
         (ctx) => BackupSheetFrame(
@@ -393,13 +416,6 @@ class BackupActions {
             if (askPassword) BackupIconLine(icon: LucideIcons.keyRound, text: m.moveLinePassword(targetName(to))),
             const SizedBox(height: 6),
             _Button(id: 'backup.moveConfirm', label: m.moveConfirm, onTap: () => Navigator.pop(ctx, true)),
-            const SizedBox(height: 8),
-            _Button(
-              id: 'backup.moveKeepOld',
-              label: m.moveKeepOld,
-              variant: BtnVariant.secondary,
-              onTap: () => Navigator.pop(ctx, false),
-            ),
             const SizedBox(height: 8),
             _Button(
               id: 'backup.moveCancel',
@@ -448,7 +464,7 @@ class _DeleteSheetState extends State<_DeleteSheet> {
       children: [
         BackupIconLine(icon: LucideIcons.cloudOff, text: m.deleteLineCloud(widget.where)),
         BackupIconLine(icon: LucideIcons.smartphone, text: m.deleteLinePhone),
-        BackupIconLine(icon: LucideIcons.triangleAlert, text: m.deleteLineStaysOn),
+        BackupIconLine(icon: LucideIcons.triangleAlert, text: m.deleteLineNothing),
         ValueListenableBuilder<bool>(
           valueListenable: _understood,
           builder: (_, understood, __) => Column(
@@ -481,6 +497,128 @@ class _DeleteSheetState extends State<_DeleteSheet> {
       ],
     );
   }
+}
+
+/// What happens to the copy in the cloud when backup is turned off.
+enum _StopChoice { keep, delete }
+
+/// "Turn off backup?": keep the copy (the default) or delete it, a note that
+/// the phone is untouched, then a button worded for the choice and "Keep
+/// backing up". Pops the choice; null when dismissed.
+class _StopSheet extends StatefulWidget {
+  const _StopSheet({required this.m, required this.where, required this.lastDate});
+
+  final Messages m;
+  final String where;
+
+  /// When the copy in the cloud was made; null when unknown.
+  final String? lastDate;
+
+  @override
+  State<_StopSheet> createState() => _StopSheetState();
+}
+
+class _StopSheetState extends State<_StopSheet> {
+  // Not setState: view state lives in a listenable (CODING_STANDARDS §7).
+  final _choice = ValueNotifier<_StopChoice>(_StopChoice.keep);
+
+  @override
+  void dispose() {
+    _choice.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.m;
+    final date = widget.lastDate;
+    return BackupSheetFrame(
+      title: m.stopTitle,
+      closeLabel: m.close,
+      children: [
+        _Body(m.turnOffBody),
+        ValueListenableBuilder<_StopChoice>(
+          valueListenable: _choice,
+          builder: (context, choice, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                label: m.turnOffChoice,
+                container: true,
+                explicitChildNodes: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BackupChoiceCard(
+                      id: 'backup.stopKeepCopy',
+                      icon: LucideIcons.archive,
+                      title: m.turnOffKeep(widget.where),
+                      sublabel: date == null ? m.turnOffKeepSubNoDate : m.turnOffKeepSub(date),
+                      selected: choice == _StopChoice.keep,
+                      onTap: () => _choice.value = _StopChoice.keep,
+                    ),
+                    const SizedBox(height: 8),
+                    BackupChoiceCard(
+                      id: 'backup.stopDeleteCopy',
+                      icon: LucideIcons.trash2,
+                      title: m.turnOffDelete,
+                      sublabel: m.turnOffDeleteSub(widget.where),
+                      selected: choice == _StopChoice.delete,
+                      danger: true,
+                      onTap: () => _choice.value = _StopChoice.delete,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              BackupNote(icon: LucideIcons.smartphone, body: m.turnOffNote),
+              const SizedBox(height: 16),
+              if (choice == _StopChoice.keep)
+                _Button(
+                  id: 'backup.stopConfirm',
+                  label: m.turnOffKeepConfirm,
+                  onTap: () => Navigator.pop(context, _StopChoice.keep),
+                )
+              else
+                _Button(
+                  id: 'backup.stopConfirm',
+                  label: m.turnOffDeleteConfirm,
+                  variant: BtnVariant.danger,
+                  onTap: () => Navigator.pop(context, _StopChoice.delete),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        _Button(
+          id: 'backup.stopKeep',
+          label: m.stopKeep,
+          variant: BtnVariant.ghost,
+          onTap: () => Navigator.pop(context),
+        ),
+      ],
+    );
+  }
+}
+
+/// A small heading inside a sheet ("Backed up", "Not backed up").
+class _Eyebrow extends StatelessWidget {
+  const _Eyebrow(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(bottom: 2),
+        child: Semantics(
+          header: true,
+          child: Text(
+            text,
+            style:
+                const TextStyle(fontSize: FontSizes.meta, fontWeight: FontWeight.w700, color: AppColors.textTertiary),
+          ),
+        ),
+      );
 }
 
 /// A sheet's body text.

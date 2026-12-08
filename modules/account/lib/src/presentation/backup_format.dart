@@ -39,6 +39,16 @@ String formatBackupDate(Messages m, DateTime at, {DateTime? now}) {
       : western(DateFormat.yMMMd(tag).add_jm()).format(local);
 }
 
+/// The day a backup was made, for a sentence: "28 Nov" this year, else
+/// "28 Nov 2025", with Arabic month names in Arabic and Western digits.
+String formatBackupDay(Messages m, DateTime at, {DateTime? now}) {
+  final local = at.toLocal();
+  final tag = _dateLocale(m);
+  final thisYear = local.year == (now ?? DateTime.now()).toLocal().year;
+  final f = (thisYear ? DateFormat.MMMd(tag) : DateFormat.yMMMd(tag))..useNativeDigits = false;
+  return f.format(local);
+}
+
 /// A whole number for a sentence (Western digits in both languages).
 String formatBackupCount(Messages m, int n) => '$n';
 

@@ -3984,6 +3984,24 @@ class StorageStrings_ar extends StorageStrings {
   String ov_legend_free(String size) => "متاح · $size";
   String get ov_from_google => "أرقام المساحة من Google مباشرة.";
   String get sync_what => "ما يُزامَن وإلى أين";
+  String get loc_backed => "محفوظ ومنسوخ";
+  String get loc_pending => "في النسخة التالية";
+  String get loc_phone => "على هذا الهاتف فقط";
+  String loc_a11y(String state) => "مكان البيانات: $state";
+  String get loc_title => "أين تُحفظ هذه البيانات؟";
+  String get loc_on_phone => "على هذا الهاتف";
+  String get loc_on_phone_sub => "الأصل. كل ما تراه في بلسم يأتي من هنا.";
+  String loc_in_backup(String cloud) => "في نسختك · $cloud";
+  String loc_backed_sub(String when) => "نُسخ $when. مقفل، لا يفتحه إلا أنت.";
+  String get loc_running_sub => "جارٍ النسخ الآن. مقفل، لا يفتحه إلا أنت.";
+  String get loc_pending_sub => "سيكون في النسخة التالية.";
+  String get loc_off_sub =>
+      "النسخ الاحتياطي متوقف. إن ضاع الهاتف، يضيع هذا معه.";
+  String get loc_care_sub =>
+      "يُزامَن فريق رعايتك هنا أيضاً حتى لا تفقده إن ضاع هاتفك.";
+  String get loc_not_sync =>
+      "النسخة الاحتياطية نسخة تسترجع منها، وليست مزامنة: ما يتغير في مكان آخر لا يظهر هنا.";
+  String get loc_settings => "إعدادات النسخ الاحتياطي";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4197,6 +4215,36 @@ class StorageStrings_ar extends StorageStrings {
         return ov_from_google;
       case 'sync_what':
         return sync_what;
+      case 'loc_backed':
+        return loc_backed;
+      case 'loc_pending':
+        return loc_pending;
+      case 'loc_phone':
+        return loc_phone;
+      case 'loc_a11y':
+        return loc_a11y;
+      case 'loc_title':
+        return loc_title;
+      case 'loc_on_phone':
+        return loc_on_phone;
+      case 'loc_on_phone_sub':
+        return loc_on_phone_sub;
+      case 'loc_in_backup':
+        return loc_in_backup;
+      case 'loc_backed_sub':
+        return loc_backed_sub;
+      case 'loc_running_sub':
+        return loc_running_sub;
+      case 'loc_pending_sub':
+        return loc_pending_sub;
+      case 'loc_off_sub':
+        return loc_off_sub;
+      case 'loc_care_sub':
+        return loc_care_sub;
+      case 'loc_not_sync':
+        return loc_not_sync;
+      case 'loc_settings':
+        return loc_settings;
       default:
         return super[key];
     }

@@ -1215,7 +1215,22 @@
     "ov_legend_other": "Other files in Drive",
     "ov_legend_free(String size)": "Free · $size",
     "ov_from_google": "Space numbers come straight from Google.",
-    "sync_what": "What syncs, and where"
+    "sync_what": "What syncs, and where",
+    "loc_backed": "Backed up",
+    "loc_pending": "In the next backup",
+    "loc_phone": "Only on this phone",
+    "loc_a11y(String state)": "Where this is kept: $state",
+    "loc_title": "Where this is kept",
+    "loc_on_phone": "On this phone",
+    "loc_on_phone_sub": "The original. Everything you see in Balsm comes from here.",
+    "loc_in_backup(String cloud)": "In your backup · $cloud",
+    "loc_backed_sub(String when)": "Backed up $when. Locked; only you can open it.",
+    "loc_running_sub": "Backing up now. Locked; only you can open it.",
+    "loc_pending_sub": "It’ll be in the next backup.",
+    "loc_off_sub": "Backup is off. If this phone is lost, this goes with it.",
+    "loc_care_sub": "Your care team syncs here too, so it survives a lost phone.",
+    "loc_not_sync": "A backup is a copy to restore from, not a sync: changes made somewhere else don’t appear here.",
+    "loc_settings": "Backup settings"
   },
   "restore": {
     // One-time prompt (backup_consent_sheet.dart).

@@ -228,7 +228,9 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
               s: s,
               id: 'backup.backUpSeparately',
               label: _m.backUpSeparately,
-              onTap: () => unawaited(ref.read(backupServiceProvider).backUpSeparately()),
+              // Asks first (restore that phone's backup here, or back up
+              // from this one), as on the Storage & sync screen.
+              onTap: () => unawaited(_actions(StorageTarget.local).backUpSeparately()),
             ),
           ),
         if (prefs.active && BackupService.needsDriveConnect(status, prefs.target))

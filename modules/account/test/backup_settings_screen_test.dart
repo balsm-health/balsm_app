@@ -369,7 +369,7 @@ void main() {
       verifyNever(() => service.quota());
     });
 
-    testWidgets('another phone: backs this one up separately', (tester) async {
+    testWidgets('another phone: asks, then backs this one up separately', (tester) async {
       final container = await pump(tester, _Prefs());
       container.read(syncStatusProvider.notifier).set(SyncState.ownedElsewhere);
       await tester.pumpAndSettle();
@@ -377,7 +377,52 @@ void main() {
       expect(inCard(find.text(m().stOtherTitle)), findsOneWidget);
       await tester.tap(find.text(m().backUpSeparately));
       await tester.pumpAndSettle();
+      expect(find.text(m().takeTitle), findsOneWidget);
+      expect(find.text(m().takeBody(m().targetDrive)), findsOneWidget);
+      expect(find.text(m().takeNote), findsOneWidget);
+      verifyNever(() => service.backUpSeparately());
+      await tester.tap(find.text(m().takeConfirm));
+      await tester.pumpAndSettle();
       verify(() => service.backUpSeparately()).called(1);
+    });
+
+    testWidgets('another phone: Restore its backup first opens the restore flow and backs nothing up', (tester) async {
+      final container = await pump(tester, _Prefs());
+      container.read(syncStatusProvider.notifier).set(SyncState.ownedElsewhere);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(m().backUpSeparately));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(m().takeRestoreFirst));
+      await tester.pumpAndSettle();
+      expect(find.text(m().takeTitle), findsNothing);
+      verifyNever(() => service.backUpSeparately());
+    });
+
+    testWidgets('up to date: only new and changed files upload, said under Back up now', (tester) async {
+      final container = await pump(tester, _Prefs());
+      container.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: DateTime.now());
+      await tester.pumpAndSettle();
+      expect(find.text(m().incrLine), findsOneWidget);
+      expect(
+          tester.getTopLeft(find.text(m().incrLine)).dy, greaterThan(tester.getTopLeft(find.text(m().backupNow)).dy));
+    });
+
+    testWidgets('signed out of Google Drive: Sign in to Google connects again', (tester) async {
+      final container = await pump(tester, _Prefs());
+      container.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
+      await tester.pumpAndSettle();
+      expect(inCard(find.text(m().stDriveTitle(m().targetDrive))), findsOneWidget);
+      expect(find.text(m().stDriveBody(m().targetDrive)), findsOneWidget);
+      expect(find.text(m().signInGoogle), findsOneWidget);
+    });
+
+    testWidgets('signed out of iCloud: says so, offers no button it cannot keep', (tester) async {
+      final container = await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS);
+      container.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
+      await tester.pumpAndSettle();
+      expect(inCard(find.text(m().stIcloudOutTitle)), findsOneWidget);
+      expect(find.text(m().stIcloudOutBody), findsOneWidget);
+      expect(find.text(m().backupNow), findsNothing);
     });
 
     testWidgets('a password is needed: the card opens the password sheet', (tester) async {
@@ -451,7 +496,8 @@ void main() {
   });
 
   group('delete backup', () {
-    testWidgets('waits for "I understand", then deletes the backup and forgets the password', (tester) async {
+    testWidgets('waits for "I understand", then stops backing up, deletes the backup and forgets the password',
+        (tester) async {
       final prefs = _Prefs(passwordSet: true);
       await pump(tester, prefs, cloud: BackupCloud.drive);
       await tester.tap(find.text(m().deleteBackup));
@@ -469,7 +515,17 @@ void main() {
 
       verify(() => service.deleteBackup()).called(1);
       expect(prefs.passwordSet, isFalse);
+      expect(prefs.enabled, isFalse);
       expect(find.text(m().deleteBackupDone), findsOneWidget);
+    });
+
+    testWidgets('says the delete also stops backing up and leaves nothing to restore', (tester) async {
+      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      await tester.tap(find.text(m().deleteBackup));
+      await tester.pumpAndSettle();
+      expect(find.text(m().deleteLineCloud(m().targetDrive)), findsOneWidget);
+      expect(find.text(m().deleteLinePhone), findsOneWidget);
+      expect(find.text(m().deleteLineNothing), findsOneWidget);
     });
 
     testWidgets('cancelling deletes nothing', (tester) async {
@@ -483,21 +539,59 @@ void main() {
   });
 
   group('turning backup on and off', () {
-    testWidgets('Stop backing up asks, offers to delete, then turns backup off', (tester) async {
+    testWidgets('Turn off backup keeps the copy by default, then turns backup off', (tester) async {
       final prefs = _Prefs();
       await pump(tester, prefs, cloud: BackupCloud.drive);
       await tester.tap(find.text(m().stopConfirm));
       await tester.pumpAndSettle();
       expect(find.text(m().stopTitle), findsOneWidget);
-      expect(find.text(m().stopNote), findsOneWidget);
-      await tester.tap(find.text(m().stopConfirm).last);
-      await tester.pumpAndSettle();
-      expect(find.text(m().stopDeleteBody(m().targetDrive)), findsOneWidget);
-      await tester.tap(find.text(m().keep));
+      expect(find.text(m().turnOffKeep(m().targetDrive)), findsOneWidget);
+      expect(find.text(m().turnOffKeepSubNoDate), findsOneWidget);
+      expect(find.text(m().turnOffDeleteSub(m().targetDrive)), findsOneWidget);
+      expect(find.text(m().turnOffNote), findsOneWidget);
+      expect(find.text(m().turnOffDeleteConfirm), findsNothing);
+      await tester.tap(find.text(m().turnOffKeepConfirm));
       await tester.pumpAndSettle();
 
       expect(prefs.enabled, isFalse);
       verifyNever(() => service.deleteBackup());
+    });
+
+    testWidgets('Turn off backup with Delete it picked deletes the copy too', (tester) async {
+      final prefs = _Prefs(passwordSet: true);
+      await pump(tester, prefs, cloud: BackupCloud.drive);
+      await tester.tap(find.text(m().stopConfirm));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(m().turnOffDelete));
+      await tester.pumpAndSettle();
+      expect(find.text(m().turnOffKeepConfirm), findsNothing);
+      await tester.tap(find.text(m().turnOffDeleteConfirm));
+      await tester.pumpAndSettle();
+
+      expect(prefs.enabled, isFalse);
+      verify(() => service.deleteBackup()).called(1);
+      expect(prefs.passwordSet, isFalse);
+    });
+
+    testWidgets('Turn off backup names the date of the copy that stays', (tester) async {
+      final container = await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      final at = DateTime.now().subtract(const Duration(days: 2));
+      container.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: at);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(m().stopConfirm));
+      await tester.pumpAndSettle();
+      expect(find.text(m().turnOffKeepSub(formatBackupDate(m(), at))), findsOneWidget);
+    });
+
+    testWidgets('Turn off backup carries its Semantics identifiers', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      await tester.tap(find.text(m().stopConfirm));
+      await tester.pumpAndSettle();
+      for (final id in ['backup.stopKeepCopy', 'backup.stopDeleteCopy', 'backup.stopConfirm', 'backup.stopKeep']) {
+        expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
+      }
+      handle.dispose();
     });
 
     testWidgets('Keep backing up leaves backup on', (tester) async {
@@ -562,7 +656,7 @@ void main() {
       expect(prefs.target, BackupTarget.icloud);
     });
 
-    testWidgets('Move and keep the old copy keeps it; Cancel moves nothing', (tester) async {
+    testWidgets('one place at a time: no keeping the old copy; Cancel moves nothing', (tester) async {
       await pump(
         tester,
         _Prefs(target: BackupTarget.icloud, passwordSet: true),
@@ -577,9 +671,11 @@ void main() {
 
       await tester.tap(find.text(m().moveHere));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(m().moveKeepOld));
+      expect(find.bySemanticsIdentifier('backup.moveKeepOld'), findsNothing);
+      expect(find.text(m().moveLineDeleteOld(m().targetIcloud)), findsOneWidget);
+      await tester.tap(find.text(m().moveConfirm));
       await tester.pumpAndSettle();
-      verify(() => service.switchTarget(BackupTarget.drive, deleteOld: false)).called(1);
+      verify(() => service.switchTarget(BackupTarget.drive, deleteOld: true)).called(1);
     });
 
     testWidgets('to Google Drive without a password says one comes next', (tester) async {
@@ -603,13 +699,13 @@ void main() {
   });
 
   group('Google Drive not connected', () {
-    testWidgets('a run Drive refused offers Connect Google Drive, which connects and backs up', (tester) async {
+    testWidgets('a run Drive refused offers Sign in to Google, which connects and backs up', (tester) async {
       final container = await pump(tester, _Prefs());
-      expect(find.text(m().connectDrive), findsNothing);
+      expect(find.text(m().signInGoogle), findsNothing);
       container.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(m().connectDrive));
+      await tester.tap(find.text(m().signInGoogle));
       await tester.pumpAndSettle();
 
       verify(() => service.connect(BackupTarget.drive)).called(1);
@@ -622,7 +718,7 @@ void main() {
       container.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(m().connectDrive));
+      await tester.tap(find.text(m().signInGoogle));
       await tester.pumpAndSettle();
 
       expect(find.text(m().driveNotConnected), findsOneWidget);
@@ -633,7 +729,7 @@ void main() {
       final container = await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS);
       container.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
       await tester.pumpAndSettle();
-      expect(find.text(m().connectDrive), findsNothing);
+      expect(find.text(m().signInGoogle), findsNothing);
     });
   });
 
@@ -830,15 +926,49 @@ void main() {
       expect(find.bySemanticsIdentifier('backup.cloudDisconnect'), findsOneWidget);
       expect(find.bySemanticsIdentifier('backup.cloudConnect'), findsNothing);
       double top(Finder f) => tester.getTopLeft(f).dy;
-      expect(top(find.text(m().secBackupHere)), lessThan(top(find.text(m().secWhen))));
+      expect(top(find.text(m().secBackupHere)), lessThan(top(find.text(m().secYourBackup))));
+      expect(top(find.text(m().secYourBackup)), lessThan(top(find.text(m().secWhen))));
       expect(top(find.text(m().secWhen)), lessThan(top(find.text(m().secPassword))));
       expect(top(find.text(m().secPassword)), lessThan(top(find.text('space in drive'))));
       expect(top(find.text('space in drive')), lessThan(top(find.text(m().secStop))));
-      for (final id in ['backup.cellular', 'backup.changePassword', 'backup.stop', 'backup.delete']) {
+      for (final id in ['backup.whatsIn', 'backup.cellular', 'backup.changePassword', 'backup.stop', 'backup.delete']) {
         expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
       }
       expect(find.text(m().pwRequiredAndroid), findsOneWidget);
       expect(find.bySemanticsIdentifier('backup.move'), findsNothing);
+    });
+
+    testWidgets("What's in your backup: what goes and what never does", (tester) async {
+      await pump(tester, _Prefs(passwordSet: true), cloud: BackupCloud.drive);
+      expect(find.text(m().whatsInSub), findsOneWidget);
+      await tester.tap(find.text(m().whatsInTitle));
+      await tester.pumpAndSettle();
+      for (final t in [
+        m().whatsInYes,
+        m().whatsInProfiles,
+        m().whatsInMeds,
+        m().whatsInRecords,
+        m().whatsInFiles,
+        m().whatsInNo,
+        m().whatsInPhoneSettings,
+        m().whatsInMaps,
+        m().whatsInDeleted,
+      ]) {
+        expect(find.text(t), findsOneWidget, reason: t);
+      }
+      await tester.tap(find.text(m().gotIt));
+      await tester.pumpAndSettle();
+      expect(find.text(m().whatsInYes), findsNothing);
+    });
+
+    testWidgets('no row for what is not built yet: history, frequency, reminder, key, health check', (tester) async {
+      await pump(tester, _Prefs(passwordSet: true), cloud: BackupCloud.drive);
+      // One row under "When to back up" (mobile data) and none that leads
+      // nowhere.
+      expect(find.byType(BackupSwitch), findsOneWidget);
+      for (final word in ['history', 'History', 'Automatic', 'Remind', 'key', 'restorable', 'Check now']) {
+        expect(find.textContaining(word), findsNothing, reason: word);
+      }
     });
 
     testWidgets('mobile data switches from the cloud screen', (tester) async {

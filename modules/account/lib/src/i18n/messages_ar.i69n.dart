@@ -67,7 +67,7 @@ class Messages_ar extends Messages {
   String agoMinutes(String n) => "قبل $n د";
   String agoHours(String n) => "قبل $n س";
   String agoDays(String n) => "قبل $n ي";
-  String get backUpSeparately => "نسخ هذا الهاتف احتياطيًا بشكل منفصل";
+  String get backUpSeparately => "النسخ من هذا الهاتف بدلاً منه";
   String get backupNotRun => "لم يتم تشغيل النسخ الاحتياطي.";
   String get cellularTitle => "النسخ عبر بيانات الهاتف";
   String get passwordAdd => "إضافة كلمة مرور";
@@ -90,17 +90,9 @@ class Messages_ar extends Messages {
   String get bannerAdd => "إضافة كلمة مرور";
   String get bannerDismiss => "إخفاء";
   String get deleteBackup => "حذف النسخة الاحتياطية";
-  String deleteBackupTitle(String target) =>
-      "حذف النسخة الاحتياطية في $target؟";
-  String get deleteBackupConfirm => "حذف";
   String get deleteBackupDone => "تم حذف النسخة الاحتياطية";
   String get stopTitle => "إيقاف النسخ الاحتياطي؟";
-  String stopBody(String target) =>
-      "لن ننسخ التغييرات الجديدة. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها.";
-  String stopDeleteBody(String target) =>
-      "هل تريد حذف النسخة في $target أيضًا؟ تبقى بياناتك على هذا الهاتف.";
-  String get stopConfirm => "إيقاف النسخ";
-  String get keep => "إبقاء";
+  String get stopConfirm => "إيقاف النسخ الاحتياطي";
   String get cancel => "إلغاء";
   String get backingUp => "جارٍ النسخ الاحتياطي…";
   String get backupComplete => "اكتمل النسخ الاحتياطي";
@@ -141,17 +133,14 @@ class Messages_ar extends Messages {
   String stOkBodySize(String when, String target, String size) =>
       "آخر نسخة: $when في $target · $size";
   String stNeverBody(String target) => "انسخ الآن لإنشاء أول نسخة في $target.";
-  String stStaleTitleFew(String n) => "آخر نسخة كانت قبل $n أيام";
-  String stStaleTitleMany(String n) => "آخر نسخة كانت قبل $n يوماً";
-  String stStaleBody(String wifi) =>
-      "لم يتمكن بلسم من النسخ تلقائياً. افتح التطبيق وأنت على $wifi، أو انسخ الآن.";
+  String stStaleTitleFew(String n) => "لا نسخة احتياطية منذ $n أيام";
+  String stStaleTitleMany(String n) => "لا نسخة احتياطية منذ $n يوماً";
   String get stOfflineTitle => "في انتظار الإنترنت";
   String get stOfflineBody =>
       "ستبدأ النسخة التالية عند الاتصال. لم يضع شيء من هاتفك.";
   String get stErrorTitle => "لم تكتمل آخر نسخة";
   String get stErrorBody => "سيحاول بلسم مجدداً تلقائياً. لم يضع شيء من هاتفك.";
-  String stDriveTitle(String target) => "لا يستطيع بلسم الوصول إلى $target";
-  String get stDriveBody => "اربطه مجدداً لمتابعة النسخ. لم يضع شيء من هاتفك.";
+  String stDriveTitle(String target) => "تم تسجيل الخروج من $target";
   String stFullTitle(String target) => "مساحة $target ممتلئة";
   String stFullIcloudBody(String target) =>
       "لا مكان للنسخة في $target. أفرغ بعض المساحة من إعدادات الآيفون، ثم حاول مجدداً.";
@@ -191,15 +180,13 @@ class Messages_ar extends Messages {
   String get pwRequiredAndroid => "كلمة المرور مطلوبة دائماً على أندرويد.";
   String get pwRequiredDrive => "كلمة المرور مطلوبة عند النسخ إلى جوجل درايف.";
   String get restoreSub => "يسأل قبل تغيير أي شيء على هذا الهاتف";
-  String get stopRowSub => "تبقى آخر نسخة في حسابك";
+  String get stopRowSub => "تختار: إبقاء آخر نسخة أو حذفها";
   String deleteRowSub(String target) => "من $target. يبقى ما على الهاتف.";
-  String get stopNote => "ما تضيفه من الآن سيكون على هذا الهاتف فقط.";
   String get stopKeep => "إبقاء النسخ الاحتياطي";
   String get deleteTitle => "حذف النسخة الاحتياطية؟";
-  String deleteLineCloud(String target) => "نحذف النسخة من $target نهائياً.";
+  String deleteLineCloud(String target) =>
+      "نحذف النسخة من $target نهائياً ونوقف النسخ.";
   String get deleteLinePhone => "كل ما على هذا الهاتف يبقى كما هو.";
-  String get deleteLineStaysOn =>
-      "يبقى النسخ الاحتياطي مفعّلاً، فتُنشئ النسخة التالية نسخة جديدة. لإيقافه أيضاً، اختر إيقاف النسخ الاحتياطي.";
   String get deleteAck => "أفهم أنه لا يمكن التراجع";
   String moveTitle(String target) => "النقل إلى $target؟";
   String moveLineFresh(String target) => "ننشئ نسخة جديدة كاملة في $target.";
@@ -208,7 +195,6 @@ class Messages_ar extends Messages {
   String moveLinePassword(String target) =>
       "$target يحتاج كلمة مرور للنسخة، سنطلبها في الخطوة التالية.";
   String get moveConfirm => "النقل";
-  String get moveKeepOld => "النقل مع إبقاء النسخة القديمة";
   String get rmPwTitle => "إزالة كلمة مرور النسخة؟";
   String get rmPwBody =>
       "ستبقى نسختك مقفلة بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك، ولن تحتاج كلمة مرور للاسترجاع على آيفون مسجّل بحسابك.";
@@ -257,6 +243,55 @@ class Messages_ar extends Messages {
   String disconnectLineBackup(String target) =>
       "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقاً.";
   String get disconnectLineSync => "تتوقف مزامنة أي بيانات إلى هذه السحابة.";
+  String stStaleBody(String target, String date, String wifi) =>
+      "آخر نسخة في $target كانت يوم $date. لم يتمكن بلسم من النسخ تلقائياً؛ انسخ الآن وأنت على $wifi.";
+  String stDriveBody(String target) =>
+      "لا يستطيع بلسم الوصول إلى نسختك في $target. سجّل الدخول مجدداً لمتابعة النسخ. لم يضع شيء من هاتفك.";
+  String get signInGoogle => "تسجيل الدخول إلى جوجل";
+  String get stIcloudOutTitle => "هذا الآيفون غير مسجّل في آي كلاود";
+  String get stIcloudOutBody =>
+      "لا يستطيع بلسم الوصول إلى نسختك حتى تسجّل الدخول بحساب Apple في إعدادات الآيفون. لم يضع شيء من هاتفك.";
+  String get takeTitle => "النسخ من هذا الهاتف؟";
+  String takeBody(String target) =>
+      "يبدأ هذا الهاتف نسخة خاصة به في $target. تبقى نسخة الهاتف الآخر كما هي، ويتابع ذلك الهاتف النسخ إليها.";
+  String get takeNote =>
+      "إن كان على ذلك الهاتف ما ليس هنا، استرجعه هنا أولاً حتى لا يضيع.";
+  String get takeRestoreFirst => "استرجاع نسختها أولاً";
+  String get takeConfirm => "النسخ من هذا الهاتف";
+  String get incrLine =>
+      "بعد النسخة الأولى نرفع الملفات الجديدة والمعدّلة فقط، لذا يكون النسخ سريعاً وخفيفاً.";
+  String get secYourBackup => "النسخة وما فيها";
+  String get whatsInTitle => "ما الذي في نسختك؟";
+  String get whatsInSub => "كل اليوميات والملفات. لا تشمل إعدادات هذا الهاتف.";
+  String get whatsInYes => "يُنسخ";
+  String get whatsInNo => "لا يُنسخ";
+  String get whatsInProfiles => "كل الملفات على هذا الهاتف: ملفك وملفات عائلتك";
+  String get whatsInMeds => "الأدوية والتذكيرات وسجل الجرعات";
+  String get whatsInRecords => "السجلات والتحاليل والأشعة والتقارير والوصفات";
+  String get whatsInFiles => "كل ملف وصورة أرفقتها";
+  String get whatsInPhoneSettings =>
+      "إعدادات خاصة بهذا الهاتف، مثل أذونات التنبيهات";
+  String get whatsInMaps =>
+      "خرائط بلا إنترنت: لا تُنسخ؛ نزّلها من جديد بعد الاسترجاع";
+  String get whatsInDeleted =>
+      "حين تحذف ملفاً أو حساباً، يُزال من النسخة أيضاً في النسخ التالي.";
+  String get gotIt => "حسناً";
+  String get turnOffBody => "لن ننسخ أي شيء جديد. ماذا نفعل بالنسخة الموجودة؟";
+  String get turnOffChoice => "النسخة الموجودة";
+  String turnOffKeep(String target) => "إبقاؤها في $target";
+  String turnOffKeepSub(String date) =>
+      "نسخة $date تبقى، ويمكنك الاسترجاع منها لاحقاً.";
+  String get turnOffKeepSubNoDate =>
+      "آخر نسخة تبقى، ويمكنك الاسترجاع منها لاحقاً.";
+  String get turnOffDelete => "حذفها";
+  String turnOffDeleteSub(String target) =>
+      "تُحذف من $target مع كل نسخها السابقة.";
+  String get turnOffNote =>
+      "كل ما على هذا الهاتف يبقى كما هو. ما تضيفه من الآن سيكون على هذا الهاتف فقط.";
+  String get turnOffKeepConfirm => "إيقاف النسخ وإبقاء النسخة";
+  String get turnOffDeleteConfirm => "إيقاف النسخ وحذف النسخة";
+  String get deleteLineNothing =>
+      "إن ضاع الهاتف بعد ذلك، لن يكون هناك ما تسترجعه.";
   String get close => "إغلاق";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -405,22 +440,12 @@ class Messages_ar extends Messages {
         return bannerDismiss;
       case 'deleteBackup':
         return deleteBackup;
-      case 'deleteBackupTitle':
-        return deleteBackupTitle;
-      case 'deleteBackupConfirm':
-        return deleteBackupConfirm;
       case 'deleteBackupDone':
         return deleteBackupDone;
       case 'stopTitle':
         return stopTitle;
-      case 'stopBody':
-        return stopBody;
-      case 'stopDeleteBody':
-        return stopDeleteBody;
       case 'stopConfirm':
         return stopConfirm;
-      case 'keep':
-        return keep;
       case 'cancel':
         return cancel;
       case 'backingUp':
@@ -495,8 +520,6 @@ class Messages_ar extends Messages {
         return stStaleTitleFew;
       case 'stStaleTitleMany':
         return stStaleTitleMany;
-      case 'stStaleBody':
-        return stStaleBody;
       case 'stOfflineTitle':
         return stOfflineTitle;
       case 'stOfflineBody':
@@ -507,8 +530,6 @@ class Messages_ar extends Messages {
         return stErrorBody;
       case 'stDriveTitle':
         return stDriveTitle;
-      case 'stDriveBody':
-        return stDriveBody;
       case 'stFullTitle':
         return stFullTitle;
       case 'stFullIcloudBody':
@@ -567,8 +588,6 @@ class Messages_ar extends Messages {
         return stopRowSub;
       case 'deleteRowSub':
         return deleteRowSub;
-      case 'stopNote':
-        return stopNote;
       case 'stopKeep':
         return stopKeep;
       case 'deleteTitle':
@@ -577,8 +596,6 @@ class Messages_ar extends Messages {
         return deleteLineCloud;
       case 'deleteLinePhone':
         return deleteLinePhone;
-      case 'deleteLineStaysOn':
-        return deleteLineStaysOn;
       case 'deleteAck':
         return deleteAck;
       case 'moveTitle':
@@ -591,8 +608,6 @@ class Messages_ar extends Messages {
         return moveLinePassword;
       case 'moveConfirm':
         return moveConfirm;
-      case 'moveKeepOld':
-        return moveKeepOld;
       case 'rmPwTitle':
         return rmPwTitle;
       case 'rmPwBody':
@@ -673,6 +688,76 @@ class Messages_ar extends Messages {
         return disconnectLineBackup;
       case 'disconnectLineSync':
         return disconnectLineSync;
+      case 'stStaleBody':
+        return stStaleBody;
+      case 'stDriveBody':
+        return stDriveBody;
+      case 'signInGoogle':
+        return signInGoogle;
+      case 'stIcloudOutTitle':
+        return stIcloudOutTitle;
+      case 'stIcloudOutBody':
+        return stIcloudOutBody;
+      case 'takeTitle':
+        return takeTitle;
+      case 'takeBody':
+        return takeBody;
+      case 'takeNote':
+        return takeNote;
+      case 'takeRestoreFirst':
+        return takeRestoreFirst;
+      case 'takeConfirm':
+        return takeConfirm;
+      case 'incrLine':
+        return incrLine;
+      case 'secYourBackup':
+        return secYourBackup;
+      case 'whatsInTitle':
+        return whatsInTitle;
+      case 'whatsInSub':
+        return whatsInSub;
+      case 'whatsInYes':
+        return whatsInYes;
+      case 'whatsInNo':
+        return whatsInNo;
+      case 'whatsInProfiles':
+        return whatsInProfiles;
+      case 'whatsInMeds':
+        return whatsInMeds;
+      case 'whatsInRecords':
+        return whatsInRecords;
+      case 'whatsInFiles':
+        return whatsInFiles;
+      case 'whatsInPhoneSettings':
+        return whatsInPhoneSettings;
+      case 'whatsInMaps':
+        return whatsInMaps;
+      case 'whatsInDeleted':
+        return whatsInDeleted;
+      case 'gotIt':
+        return gotIt;
+      case 'turnOffBody':
+        return turnOffBody;
+      case 'turnOffChoice':
+        return turnOffChoice;
+      case 'turnOffKeep':
+        return turnOffKeep;
+      case 'turnOffKeepSub':
+        return turnOffKeepSub;
+      case 'turnOffKeepSubNoDate':
+        return turnOffKeepSubNoDate;
+      case 'turnOffDelete':
+        return turnOffDelete;
+      case 'turnOffDeleteSub':
+        return turnOffDeleteSub;
+      case 'turnOffNote':
+        return turnOffNote;
+      case 'turnOffKeepConfirm':
+        return turnOffKeepConfirm;
+      case 'turnOffDeleteConfirm':
+        return turnOffDeleteConfirm;
+      case 'deleteLineNothing':
+        return deleteLineNothing;
       case 'close':
         return close;
       default:

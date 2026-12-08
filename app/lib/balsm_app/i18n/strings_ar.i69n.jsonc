@@ -1202,7 +1202,22 @@
     "ov_legend_other": "ملفات أخرى في Drive",
     "ov_legend_free(String size)": "متاح · $size",
     "ov_from_google": "أرقام المساحة من Google مباشرة.",
-    "sync_what": "ما يُزامَن وإلى أين"
+    "sync_what": "ما يُزامَن وإلى أين",
+    "loc_backed": "محفوظ ومنسوخ",
+    "loc_pending": "في النسخة التالية",
+    "loc_phone": "على هذا الهاتف فقط",
+    "loc_a11y(String state)": "مكان البيانات: $state",
+    "loc_title": "أين تُحفظ هذه البيانات؟",
+    "loc_on_phone": "على هذا الهاتف",
+    "loc_on_phone_sub": "الأصل. كل ما تراه في بلسم يأتي من هنا.",
+    "loc_in_backup(String cloud)": "في نسختك · $cloud",
+    "loc_backed_sub(String when)": "نُسخ $when. مقفل، لا يفتحه إلا أنت.",
+    "loc_running_sub": "جارٍ النسخ الآن. مقفل، لا يفتحه إلا أنت.",
+    "loc_pending_sub": "سيكون في النسخة التالية.",
+    "loc_off_sub": "النسخ الاحتياطي متوقف. إن ضاع الهاتف، يضيع هذا معه.",
+    "loc_care_sub": "يُزامَن فريق رعايتك هنا أيضاً حتى لا تفقده إن ضاع هاتفك.",
+    "loc_not_sync": "النسخة الاحتياطية نسخة تسترجع منها، وليست مزامنة: ما يتغير في مكان آخر لا يظهر هنا.",
+    "loc_settings": "إعدادات النسخ الاحتياطي"
   },
   "restore": {
     // One-time prompt (backup_consent_sheet.dart).

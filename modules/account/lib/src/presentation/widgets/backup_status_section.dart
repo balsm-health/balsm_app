@@ -124,6 +124,10 @@ class BackupStatusSection extends ConsumerWidget {
             ),
           ),
         ],
+        if (view.kind == 'ok') ...[
+          const SizedBox(height: 8),
+          BackupIncrementalLine(text: m.incrLine),
+        ],
         if (on) ...[
           const SizedBox(height: 10),
           BackupNote(

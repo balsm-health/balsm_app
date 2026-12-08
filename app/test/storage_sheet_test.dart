@@ -5,6 +5,7 @@ import 'package:app/balsm_app/i18n/strings.i69n.dart';
 import 'package:app/balsm_app/kit.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/storage_target.dart';
+import 'package:app/balsm_app/widgets/backup_step.dart' show backupWhen;
 import 'package:app/balsm_app/widgets/data_loc_pill.dart';
 import 'package:app/balsm_app/widgets/storage_locations.dart';
 import 'package:app/balsm_app/widgets/storage_overview.dart';
@@ -204,33 +205,94 @@ void main() {
       expect(syncTargetsFor(DataCategory.meds, s), isEmpty);
     });
 
-    testWidgets('its sheet is read-only, says where, and offers Open storage', (tester) async {
+    testWidgets('the pill says Backed up while the last backup is current; its sheet says when', (tester) async {
+      final s = stateWith();
+      await s.backup.setTarget(BackupTarget.drive);
+      await s.backup.setEnabled(true);
+      final c = await pumpApp(
+        tester,
+        s,
+        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.records))),
+      );
+      final at = DateTime.now();
+      c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: at);
+      await frames(tester);
+      expect(find.text(st(s).loc_backed), findsOneWidget);
+
+      await tester.tap(find.byType(DataLocPill));
+      await frames(tester);
+      expect(find.text(st(s).loc_title), findsOneWidget);
+      expect(find.text(st(s).loc_on_phone), findsOneWidget);
+      expect(find.text(st(s).loc_in_backup(st(s).store_gdrive)), findsOneWidget);
+      expect(find.text(st(s).loc_backed_sub(backupWhen(s, at))), findsOneWidget);
+      expect(find.text(st(s).loc_not_sync), findsOneWidget);
+      expect(find.text(st(s).loc_settings), findsOneWidget);
+      expect(find.byType(PSwitch), findsNothing);
+    });
+
+    testWidgets('backup on but not yet current: In the next backup', (tester) async {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.drive);
       await s.backup.setEnabled(true);
       await pumpApp(
         tester,
         s,
-        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.meds))),
+        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.records))),
       );
+      expect(find.text(st(s).loc_pending), findsOneWidget);
       await tester.tap(find.byType(DataLocPill));
       await frames(tester);
-
-      expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsOneWidget);
-      expect(find.text(st(s).store_open_storage), findsOneWidget);
-      expect(find.byType(PSwitch), findsNothing);
+      expect(find.text(st(s).loc_pending_sub), findsOneWidget);
     });
 
-    testWidgets('with backup off the sheet says only on this phone', (tester) async {
+    testWidgets('with backup off: Only on this phone, and the sheet says it goes with a lost phone', (tester) async {
       final s = stateWith();
       await pumpApp(
         tester,
         s,
         const Scaffold(body: Center(child: DataLocPill(category: DataCategory.records))),
       );
+      expect(find.text(st(s).loc_phone), findsOneWidget);
       await tester.tap(find.byType(DataLocPill));
       await frames(tester);
-      expect(find.text(st(s).store_cat_local), findsOneWidget);
+      expect(find.text(st(s).loc_off_sub), findsOneWidget);
+    });
+
+    testWidgets('compact: the icon alone, the words only in its label', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final s = stateWith();
+      await pumpApp(
+        tester,
+        s,
+        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.meds, compact: true))),
+      );
+      expect(find.text(st(s).loc_phone), findsNothing);
+      expect(find.bySemanticsLabel(st(s).loc_a11y(st(s).loc_phone)), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets("a row of What syncs, and where still opens that category's sheet", (tester) async {
+      final s = stateWith();
+      await s.backup.setTarget(BackupTarget.drive);
+      await s.backup.setEnabled(true);
+      await pumpApp(
+        tester,
+        s,
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showCategoryStorage(context, s, DataCategory.meds),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await frames(tester);
+      expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsOneWidget);
+      expect(find.text(st(s).store_open_storage), findsOneWidget);
     });
   });
 
@@ -350,7 +412,7 @@ void main() {
       expect(s.backup.target, BackupTarget.drive);
     });
 
-    testWidgets('keeping the old backup moves without deleting it', (tester) async {
+    testWidgets('one place at a time: there is no keeping the old backup', (tester) async {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.icloud);
       await s.backup.setEnabled(true);
@@ -358,10 +420,8 @@ void main() {
       await openSheet(tester, s, platform: TargetPlatform.iOS);
 
       await connect(tester, StorageTarget.gdrive);
-      await tester.tap(find.bySemanticsIdentifier('backup.moveKeepOld'));
-      await frames(tester);
-
-      verify(() => service.switchTarget(BackupTarget.drive, deleteOld: false)).called(1);
+      expect(find.bySemanticsIdentifier('backup.moveKeepOld'), findsNothing);
+      expect(find.bySemanticsIdentifier('backup.moveConfirm'), findsOneWidget);
     });
 
     testWidgets('a switch that did not complete keeps the old target', (tester) async {
@@ -374,13 +434,14 @@ void main() {
       await openSheet(tester, s, platform: TargetPlatform.iOS);
 
       await connect(tester, StorageTarget.gdrive);
-      await tester.tap(find.bySemanticsIdentifier('backup.moveKeepOld'));
+      await tester.tap(find.bySemanticsIdentifier('backup.moveConfirm'));
       await frames(tester);
 
       expect(s.backup.target, BackupTarget.icloud);
     });
 
-    testWidgets('Disconnect confirms, stops backup and offers to delete', (tester) async {
+    testWidgets('Disconnect asks what happens to the copy, then stops backup and deletes it when chosen',
+        (tester) async {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.drive);
       await s.backup.setEnabled(true);
@@ -389,10 +450,11 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('storage.disconnect'));
       await frames(tester);
       expect(find.text(m.stopTitle), findsOneWidget);
-      await tester.tap(find.bySemanticsIdentifier('backup.stopConfirm'));
+      expect(find.text(m.turnOffKeep(m.targetDrive)), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('backup.stopDeleteCopy'));
       await frames(tester);
-      expect(find.text(m.deleteBackupTitle(m.targetDrive)), findsOneWidget);
-      await tester.tap(find.bySemanticsIdentifier('backup.stopDeleteConfirm'));
+      expect(find.text(m.turnOffDeleteConfirm), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('backup.stopConfirm'));
       await frames(tester);
 
       expect(s.backup.enabled, isFalse);
@@ -461,7 +523,7 @@ void main() {
     await openSheet(tester, s, platform: TargetPlatform.iOS);
 
     await connect(tester, StorageTarget.gdrive);
-    await tester.tap(find.bySemanticsIdentifier('backup.moveKeepOld'));
+    await tester.tap(find.bySemanticsIdentifier('backup.moveConfirm'));
     await frames(tester);
 
     expect(find.text(m.erasedOld(m.targetIcloud)), findsOneWidget);
@@ -535,7 +597,7 @@ void main() {
       expect(find.text(m.statusPaused), findsOneWidget);
     });
 
-    testWidgets('owned elsewhere offers to back up this phone separately', (tester) async {
+    testWidgets('owned elsewhere asks, then backs this phone up separately', (tester) async {
       final (s, c) = await onDrive(tester);
       c.read(syncStatusProvider.notifier).set(SyncState.ownedElsewhere, message: 'Pixel 9');
       await frames(tester);
@@ -543,6 +605,10 @@ void main() {
       expect(find.textContaining('Pixel 9'), findsNothing);
 
       await tester.tap(find.text(m.backUpSeparately));
+      await frames(tester);
+      expect(find.text(m.takeTitle), findsOneWidget);
+      verifyNever(() => service.backUpSeparately());
+      await tester.tap(find.bySemanticsIdentifier('backup.takeConfirm'));
       await frames(tester);
       verify(() => service.backUpSeparately()).called(1);
     });

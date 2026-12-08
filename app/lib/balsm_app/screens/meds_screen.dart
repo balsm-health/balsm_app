@@ -207,7 +207,8 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                           ],
                         ),
                       ),
-                      const DataLocPill(category: DataCategory.meds),
+                      // Icon only: this header already holds Select and Add.
+                      const DataLocPill(category: DataCategory.meds, compact: true),
                       const SizedBox(width: 8),
                       if (userId != null && scheduled.isNotEmpty) ...[kitSelectButton(), const SizedBox(width: 8)],
                       // Add medication — disabled (hidden) when signed out.
