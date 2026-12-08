@@ -54,9 +54,9 @@ class AuthRouter extends StatelessWidget {
 
 // ── Welcome ──────────────────────────────────────────────────
 /// Sign in · Create account · Use on this device only. A backup is restored
-/// after signing in (the account's own backup is offered then), or from
-/// "Use on this device only", which looks for one before setup; the only
-/// restore entry here is the card that finishes a restore cut short.
+/// after signing in (the account's own backup is offered then), or on the
+/// "Account on this device" setup that "Use on this device only" opens; the
+/// only restore entry here is the card that finishes a restore cut short.
 class _WelcomeScreen extends ConsumerStatefulWidget {
   const _WelcomeScreen();
   @override
@@ -80,54 +80,6 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
     s
       ..setAuthIntent(intent)
       ..go(AppRoutes.phone);
-  }
-
-  /// "Use on this device only": a brief, silent look for a backup
-  /// ([DeviceOnlyDetectPage]). A backup found is offered (Restore / Connect
-  /// Google Drive, or Start fresh); nothing found goes straight to setup.
-  Future<void> _deviceOnly(PatientAppState s) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: 'auth/device_only_detect'),
-        builder: (ctx) => DeviceOnlyDetectPage(
-          s: s,
-          onSetup: () => _leaveToSetup(ctx, s),
-          onRestore: (target, candidate) => _restore(ctx, s, target: target, candidate: candidate),
-        ),
-      ),
-    );
-  }
-
-  /// Closes the detect page [page] and opens the device-only setup.
-  void _leaveToSetup(BuildContext page, PatientAppState s) {
-    if (page.mounted) Navigator.pop(page);
-    _start(s, AuthIntent.deviceOnly);
-  }
-
-  /// Restores the backup found (or, Google Drive, searches it first) with no
-  /// account on the phone: the restored account becomes this phone's
-  /// device-only account, or (an online account's backup) the patient signs
-  /// in to it, its email filled in. Start fresh anywhere in the flow opens
-  /// the setup; Back returns to the detect page.
-  Future<void> _restore(
-    BuildContext page,
-    PatientAppState s, {
-    required BackupTarget target,
-    BackupCandidate? candidate,
-  }) async {
-    final exit = await openRestoreFlow(page, deviceOnlySetup: true, target: target, candidate: candidate);
-    if (!mounted) return;
-    _offer.value = _ask();
-    if (exit is RestoreExitDone || exit == null) return;
-    if (page.mounted) Navigator.pop(page);
-    switch (exit) {
-      case RestoreExitFresh():
-        _start(s, AuthIntent.deviceOnly);
-      case RestoreExitSignIn() || RestoreExitDeviceOnly():
-        await _followRestoreExit(context, ref, s, exit);
-      case RestoreExitDone():
-        break;
-    }
   }
 
   @override
@@ -234,7 +186,9 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
                                   block: true,
                                   accent: s.accent,
                                   ar: s.rtl,
-                                  onTap: () => unawaited(_deviceOnly(s)),
+                                  // Straight to "Account on this device": a backup is
+                                  // looked for quietly there (`BkDeviceEntry`).
+                                  onTap: () => _start(s, AuthIntent.deviceOnly),
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -596,6 +550,22 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
     final s = AppScope.of(context);
     ctrl.text = s.authEmail;
     pwCtrl.text = s.authPassword ?? '';
+    if (_device) _detection = _detect(s);
+  }
+
+  /// "Account on this device": the quiet look for a backup as the screen
+  /// opens (iPhone: iCloud; Android looks at nothing). Null on the other
+  /// forms. Never fails: see [detectDeviceOnlyBackup].
+  Future<DeviceOnlyDetection>? _detection;
+
+  Future<DeviceOnlyDetection> _detect(PatientAppState s) async {
+    // The card's date is the account module's formatting, in the app's
+    // language (Arabic is a deferred library).
+    final (found, _) = await (
+      detectDeviceOnlyBackup(ref.read(deviceOnlyBackupDetectorProvider)),
+      accountStrings.loadFor(Locale(s.lang.value)).then<void>((_) {}, onError: (Object _) {}),
+    ).wait;
+    return found;
   }
 
   bool _showPw = false;
@@ -732,11 +702,13 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
         );
   }
 
-  /// "Restore from a backup" on the device-only setup: the manual restore
-  /// (iPhone: iCloud or Google Drive; Android: Google Drive), for a backup
-  /// the look before setup could not see. Start fresh or Back stays here.
-  Future<void> _restoreFromSetup(PatientAppState s) async {
-    final exit = await openRestoreFlow(context, deviceOnlySetup: true);
+  /// A restore with no account on the phone, from the device-only setup:
+  /// the iCloud backups [found] quietly (the card's "Restore my journal"),
+  /// or a look in [target] (the link: Google Drive; null on an iPhone whose
+  /// iCloud could not be looked at, which asks where to look). Skipping,
+  /// starting fresh or Back comes back to this form.
+  Future<void> _restoreFromSetup(PatientAppState s, {BackupTarget? target, List<BackupCandidate>? found}) async {
+    final exit = await openRestoreFlow(context, deviceOnlySetup: true, target: target, found: found);
     if (!mounted) return;
     if (exit case RestoreExitSignIn(:final email)) {
       // Same screen, now signing in: its fields were seeded for setup.
@@ -786,6 +758,24 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                         // auth.jsx PhoneScreen: the providers above the email field,
                         // for an account that lives on the server (not device-only).
                         if (!_device) const SocialSignInBlock(compact: true),
+                        // A backup found in iCloud sits above the form; nothing
+                        // shows while looking or when nothing is found.
+                        if (_device)
+                          FutureBuilder<DeviceOnlyDetection>(
+                            future: _detection,
+                            builder: (context, snap) => switch (snap.data) {
+                              ICloudBackupsDetected(:final found) => DeviceOnlyFoundCard(
+                                  s: s,
+                                  newest: found.first,
+                                  onRestore: busy
+                                      ? null
+                                      : () => unawaited(
+                                            _restoreFromSetup(s, target: BackupTarget.icloud, found: found),
+                                          ),
+                                ),
+                              _ => const SizedBox.shrink(),
+                            },
+                          ),
                         _Label(s.strings.emergency.em_label, ar: s.rtl),
                         const SizedBox(height: 8),
                         AuthInput(
@@ -908,9 +898,17 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                             onTap: busy ? null : () => _switchTo(s, AuthIntent.signUp),
                           ),
                         AuthIntent.deviceOnly => deviceOnlyRestoreLinkShown(s.backup)
-                            ? _RestoreLink(
-                                label: s.strings.restore.setup_restore_link,
-                                onTap: busy ? null : () => unawaited(_restoreFromSetup(s)),
+                            ? FutureBuilder<DeviceOnlyDetection>(
+                                future: _detection,
+                                builder: (context, snap) => _RestoreLink(
+                                  // With iCloud's backup above, the link is for Google Drive.
+                                  label: snap.data is ICloudBackupsDetected
+                                      ? s.strings.restore.setup_drive_link
+                                      : s.strings.restore.setup_restore_link,
+                                  onTap: busy
+                                      ? null
+                                      : () => unawaited(_restoreFromSetup(s, target: deviceOnlyLinkTarget(snap.data))),
+                                ),
                               )
                             : const SizedBox.shrink(),
                       },
@@ -967,8 +965,8 @@ class _SwitchLine extends StatelessWidget {
   }
 }
 
-/// A small secondary link under the device-only setup
-/// (`deviceOnly.restoreLink`).
+/// `BkDeviceRestoreLink`: the ghost button under the device-only setup, in
+/// the accent's 600 (`deviceOnly.restoreLink`).
 class _RestoreLink extends StatelessWidget {
   const _RestoreLink({required this.label, required this.onTap});
   final String label;
@@ -991,11 +989,11 @@ class _RestoreLink extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 6,
             children: [
-              Icon(LucideIcons.cloudDownload, size: 15, color: s.accent.main),
+              Icon(LucideIcons.cloudDownload, size: 17, color: s.accent.d),
               Flexible(
                 child: Text(
                   label,
-                  style: Typo.meta(ar: s.rtl).copyWith(color: s.accent.main, fontWeight: FontWeight.w700),
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: s.accent.d, fontWeight: FontWeight.w600),
                 ),
               ),
             ],

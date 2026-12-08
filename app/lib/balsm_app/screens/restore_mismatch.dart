@@ -153,13 +153,23 @@ class _RestoreMismatchPageState extends ConsumerState<RestoreMismatchPage> {
 }
 
 /// `BkWhoCard`: a person as the restore knows them: initials, name, a line
-/// under it (email or handle, left to right) and an optional tag.
+/// under it (email or handle, left to right; or words, with [detailLtr]
+/// false) and an optional tag.
 class RestoreWhoCard extends StatelessWidget {
-  const RestoreWhoCard({required this.s, required this.name, required this.color, super.key, this.detail, this.tag});
+  const RestoreWhoCard({
+    required this.s,
+    required this.name,
+    required this.color,
+    super.key,
+    this.detail,
+    this.detailLtr = true,
+    this.tag,
+  });
 
   final PatientAppState s;
   final String name;
   final String? detail;
+  final bool detailLtr;
   final Color color;
   final String? tag;
 
@@ -189,7 +199,7 @@ class RestoreWhoCard extends StatelessWidget {
                 if (line != null && line.isNotEmpty)
                   Text(
                     line,
-                    textDirection: TextDirection.ltr,
+                    textDirection: detailLtr ? TextDirection.ltr : null,
                     style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
                   ),
               ],

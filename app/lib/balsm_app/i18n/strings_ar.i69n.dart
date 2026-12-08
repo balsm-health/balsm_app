@@ -4259,12 +4259,10 @@ class RestoreStrings_ar extends RestoreStrings {
   String get discard => "حذف";
   String get lock_title => "قفل بلسم على هذا الهاتف";
   String get lock_body =>
-      "اختر كلمة مرور لفتح بلسم على هذا الهاتف. تبقى بياناتك على هذا الهاتف فقط.";
+      "عادت يومياتك. قفل التطبيق لا ينتقل من هاتفك القديم، فاختر كلمة مرور لقفله هنا.";
   String get email_label => "البريد الإلكتروني";
   String get pw_new => "كلمة المرور";
-  String get pw_confirm => "تأكيد كلمة المرور";
   String pw_short(String n) => "$n أحرف على الأقل";
-  String get pw_mismatch => "كلمتا المرور غير متطابقتين";
   String get lock_failed => "تعذّر إعداد الحساب على هذا الهاتف. حاول مرة أخرى.";
   String get mm_title => "هذه النسخة لشخص آخر";
   String get mm_body =>
@@ -4379,28 +4377,75 @@ class RestoreStrings_ar extends RestoreStrings {
   String found_title(String date) => "وجدنا نسختك الاحتياطية من $date";
   String get found_body =>
       "استرجع سجلاتك وملفاتك على هذا الهاتف، أو ابدأ من جديد. تبقى النسخة في حسابك في الحالتين.";
-  String get detect_checking => "نبحث عن نسخة احتياطية…";
-  String detect_others(int n) =>
-      "${_plural(n, zero: 'لا نسخ أخرى', one: 'نسخة أخرى', two: 'نسختان أخريان', few: '$n نسخ أخرى', many: '$n نسخة أخرى', other: '$n نسخة أخرى')}";
-  String get detect_drive_title => "لديك نسخة احتياطية من بلسم في Google Drive";
-  String get detect_drive_body =>
-      "اربط Google Drive لنجدها ونسترجعها على هذا الهاتف. يطلب بلسم الوصول إلى نسخته في Drive فقط.";
-  String get detect_drive_connect => "ربط Google Drive";
-  String get setup_restore_link => "الاستعادة من نسخة احتياطية";
+  String get setup_restore_link => "الاسترجاع من نسخة احتياطية";
   String get pick_title => "أين نسختك الاحتياطية؟";
   String get pick_body =>
       "يطلب Google Drive الوصول إلى نسخة بلسم في Drive فقط. لا تحتاج إلى حساب في بلسم.";
   String get pick_icloud => "حساب Apple على هذا الآيفون";
   String get pick_drive => "حساب Google الخاص بك";
-  String online_title(String email) => "هذه النسخة لحساب $email";
-  String get online_body =>
-      "صُنعت هذه النسخة بحساب في بلسم، فلا يمكن أن تصبح حساباً على هذا الهاتف فقط. سجّل الدخول لاسترجاعها: سنعرضها عليك مباشرة بعد ذلك.";
-  String get online_signin => "سجّل الدخول لاسترجاعها";
   String get others_title => "نسخ أخرى";
   String get others_note =>
       "صُنعت بحساب آخر، أو قبل أن يسجّل بلسم صاحب النسخة. نتحقق من صاحبها قبل استرجاع أي شيء.";
   String get choose_others =>
       "لم نجد نسخة صُنعت بهذا الحساب. ما زال بإمكانك اختيار نسخة أخرى.";
+  String get detect_card_title => "وجدنا نسخة احتياطية لبلسم";
+  String detect_card_from(String device, String date) => "من $device، $date";
+  String get detect_card_restore => "استرجاع يومياتي";
+  String get detect_card_note => "سنعرض لمن هي بعد فتحها، قبل أن يُكتب أي شيء.";
+  String get setup_drive_link => "نسختك في Google Drive؟";
+  String get drive_ask_title =>
+      "قد تكون لديك نسخة احتياطية لبلسم في Google Drive";
+  String get drive_ask_body =>
+      "للتحقق، ستطلب Google موافقتك مرة واحدة ليفتح بلسم مجلد نسخه فقط. لا يرى بلسم ملفاتك الأخرى في Drive.";
+  String get drive_ask_look => "البحث في Google Drive";
+  String get skip_now => "تخطَّ الآن";
+  String found_many(int n) =>
+      "${_plural(n, zero: 'لم نجد نسخاً احتياطية لبلسم', one: 'وجدنا نسخة احتياطية لبلسم', two: 'وجدنا نسختين احتياطيتين لبلسم', few: 'وجدنا $n نسخ احتياطية لبلسم', many: 'وجدنا $n نسخة احتياطية لبلسم', other: 'وجدنا $n نسخة احتياطية لبلسم')}";
+  String get found_in_icloud =>
+      "في آي كلاود على هذا الآيفون. استرجعها لتعود يومياتك إلى هذا الهاتف. سنعرض لمن هي بعد فتحها.";
+  String get found_in_drive =>
+      "في Google Drive. استرجعها لتعود يومياتك إلى هذا الهاتف. سنعرض لمن هي بعد فتحها.";
+  String get found_newest => "الأحدث";
+  String get found_skip_note =>
+      "التخطي لا يحذف شيئاً. تبقى النسخة مكانها، ويمكنك استرجاعها لاحقاً من الملف الشخصي › التخزين والمزامنة.";
+  String get declined_title => "لم يتمكن بلسم من البحث في Google Drive";
+  String get declined_body =>
+      "بدون موافقتك لا يمكننا البحث هناك. لم يضع شيء: إن كانت لديك نسخة، فهي باقية في Google Drive.";
+  String get declined_note =>
+      "يمكنك المحاولة لاحقاً من «الاسترجاع من نسخة احتياطية» في شاشة الحساب على هذا الجهاز.";
+  String get continue_without => "المتابعة بدون استرجاع";
+  String get offline_title => "أنت غير متصل بالإنترنت";
+  String get offline_body =>
+      "لم نتمكن من التحقق من وجود نسخة احتياطية. اتصل وحاول مجدداً، أو تابع بدون استرجاع.";
+  String unreached_title(String target) => "لم نتمكن من الوصول إلى $target";
+  String unreached_body(String target) =>
+      "لم يستجب $target الآن. حاول مجدداً، أو تابع بدون استرجاع.";
+  String get check_note =>
+      "هذا لا يعني أنه لا توجد نسخة. لم نتمكن من البحث فقط.";
+  String get unlocking_title => "نفتح نسختك…";
+  String get unlocking_icloud =>
+      "باستخدام المفتاح المحفوظ في سلسلة مفاتيح آي كلاود.";
+  String get unlocking_google => "باستخدام المفتاح المحفوظ مع حساب Google.";
+  String whose_title(String name) => "استرجاع يوميات $name؟";
+  String get whose_body =>
+      "هذه يوميات حُفظت على هاتف بدون حساب في بلسم. تأكد أنها لك قبل استرجاعها.";
+  String get whose_on_phone => "على الهاتف فقط";
+  String get whose_note =>
+      "لا يوجد شيء في بلسم على هذا الهاتف بعد، لذا لن يُستبدل أي شيء.";
+  String get whose_restore => "استرجاع هذه اليوميات";
+  String get whose_fresh => "البدء من جديد بدلاً من ذلك";
+  String get choose_another => "اختيار نسخة أخرى";
+  String get owned_title => "هذه النسخة لحساب في بلسم";
+  String get owned_body =>
+      "أُنشئت من حساب يسجّل الدخول إلى بلسم. لحماية سجلات صاحبه، لا تُسترجع إلا بعد تسجيل الدخول إلى ذلك الحساب.";
+  String get owned_account => "حساب في بلسم";
+  String get owned_note => "لم يُسترجع شيء ولم يتغير شيء على هذا الهاتف.";
+  String get owned_signin => "تسجيل الدخول إلى هذا الحساب";
+  String get lock_from => "من النسخة · على هذا الهاتف فقط";
+  String get lock_pw_label => "كلمة مرور لقفل التطبيق";
+  String get lock_note =>
+      "ليست كلمة مرور النسخة. هذه تقفل التطبيق على هذا الهاتف فقط.";
+  String get lock_open => "فتح بلسم";
   String get card_title_other => "نسخة احتياطية";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -4495,12 +4540,8 @@ class RestoreStrings_ar extends RestoreStrings {
         return email_label;
       case 'pw_new':
         return pw_new;
-      case 'pw_confirm':
-        return pw_confirm;
       case 'pw_short':
         return pw_short;
-      case 'pw_mismatch':
-        return pw_mismatch;
       case 'lock_failed':
         return lock_failed;
       case 'mm_title':
@@ -4681,16 +4722,6 @@ class RestoreStrings_ar extends RestoreStrings {
         return found_title;
       case 'found_body':
         return found_body;
-      case 'detect_checking':
-        return detect_checking;
-      case 'detect_others':
-        return detect_others;
-      case 'detect_drive_title':
-        return detect_drive_title;
-      case 'detect_drive_body':
-        return detect_drive_body;
-      case 'detect_drive_connect':
-        return detect_drive_connect;
       case 'setup_restore_link':
         return setup_restore_link;
       case 'pick_title':
@@ -4701,18 +4732,96 @@ class RestoreStrings_ar extends RestoreStrings {
         return pick_icloud;
       case 'pick_drive':
         return pick_drive;
-      case 'online_title':
-        return online_title;
-      case 'online_body':
-        return online_body;
-      case 'online_signin':
-        return online_signin;
       case 'others_title':
         return others_title;
       case 'others_note':
         return others_note;
       case 'choose_others':
         return choose_others;
+      case 'detect_card_title':
+        return detect_card_title;
+      case 'detect_card_from':
+        return detect_card_from;
+      case 'detect_card_restore':
+        return detect_card_restore;
+      case 'detect_card_note':
+        return detect_card_note;
+      case 'setup_drive_link':
+        return setup_drive_link;
+      case 'drive_ask_title':
+        return drive_ask_title;
+      case 'drive_ask_body':
+        return drive_ask_body;
+      case 'drive_ask_look':
+        return drive_ask_look;
+      case 'skip_now':
+        return skip_now;
+      case 'found_many':
+        return found_many;
+      case 'found_in_icloud':
+        return found_in_icloud;
+      case 'found_in_drive':
+        return found_in_drive;
+      case 'found_newest':
+        return found_newest;
+      case 'found_skip_note':
+        return found_skip_note;
+      case 'declined_title':
+        return declined_title;
+      case 'declined_body':
+        return declined_body;
+      case 'declined_note':
+        return declined_note;
+      case 'continue_without':
+        return continue_without;
+      case 'offline_title':
+        return offline_title;
+      case 'offline_body':
+        return offline_body;
+      case 'unreached_title':
+        return unreached_title;
+      case 'unreached_body':
+        return unreached_body;
+      case 'check_note':
+        return check_note;
+      case 'unlocking_title':
+        return unlocking_title;
+      case 'unlocking_icloud':
+        return unlocking_icloud;
+      case 'unlocking_google':
+        return unlocking_google;
+      case 'whose_title':
+        return whose_title;
+      case 'whose_body':
+        return whose_body;
+      case 'whose_on_phone':
+        return whose_on_phone;
+      case 'whose_note':
+        return whose_note;
+      case 'whose_restore':
+        return whose_restore;
+      case 'whose_fresh':
+        return whose_fresh;
+      case 'choose_another':
+        return choose_another;
+      case 'owned_title':
+        return owned_title;
+      case 'owned_body':
+        return owned_body;
+      case 'owned_account':
+        return owned_account;
+      case 'owned_note':
+        return owned_note;
+      case 'owned_signin':
+        return owned_signin;
+      case 'lock_from':
+        return lock_from;
+      case 'lock_pw_label':
+        return lock_pw_label;
+      case 'lock_note':
+        return lock_note;
+      case 'lock_open':
+        return lock_open;
       case 'card_title_other':
         return card_title_other;
       default:

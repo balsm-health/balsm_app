@@ -8,9 +8,11 @@ import 'package:account/account.dart'
         BackupIconLine,
         BackupNote,
         BackupSheetFrame,
+        BackupTone,
         accountMessagesOf,
         accountStrings,
-        formatBackupBytes;
+        formatBackupBytes,
+        isolateBackupToken;
 import 'package:auth/auth.dart'
     show OfflineAccountService, UserSignedOut, offlineAccountServiceProvider, signOutUseCaseProvider;
 import 'package:core/core.dart';
@@ -330,6 +332,7 @@ Future<RestoreExit?> openRestoreFlow(
   bool deviceOnlySetup = false,
   BackupTarget? target,
   BackupCandidate? candidate,
+  List<BackupCandidate>? found,
 }) =>
     Navigator.of(context).push<RestoreExit>(
       MaterialPageRoute<RestoreExit>(
@@ -340,10 +343,19 @@ Future<RestoreExit?> openRestoreFlow(
           deviceOnlySetup: deviceOnlySetup,
           target: target,
           candidate: candidate,
+          found: found,
           exitOnSwitch: candidate != null,
         ),
       ),
     );
+
+/// The owner's email as "This backup belongs to a Balsm account" shows it
+/// (`BK_OWNER_MASKED`): its first letter, then dots, then the domain.
+String maskedOwnerEmail(String email) {
+  final at = email.indexOf('@');
+  if (email.isEmpty || at == 0) return '••••';
+  return '${email.substring(0, 1)}••••${at < 0 ? '' : email.substring(at)}';
+}
 
 /// One screen of the flow.
 sealed class _RestoreView {
@@ -363,10 +375,50 @@ class _PickCloud extends _RestoreView {
 }
 
 /// The backup chosen on "Use on this device only" is an online account's
-/// ([account]): it is restored by signing in to it, never as a device-only
-/// account. Nothing has been written.
+/// ([account], `BkOwnedByAccount`): it is restored by signing in to it,
+/// never as a device-only account. Nothing has been written.
 class _OnlineOwner extends _RestoreView {
   const _OnlineOwner(this.account);
+  final ManifestAccount account;
+}
+
+/// Google Drive may hold a backup, and looking needs Google's OK once
+/// (`BkDriveAsk`, "This phone only"). Nothing is asked of Google yet.
+class _DriveAsk extends _RestoreView {
+  const _DriveAsk();
+}
+
+/// The backups found with no account on the phone (`BkFound` device mode):
+/// one, or several to pick from, newest first. Whose it is shows after
+/// unlocking.
+class _Found extends _RestoreView {
+  const _Found(this.found);
+  final List<BackupCandidate> found;
+}
+
+/// Google Drive access was declined (`BkDriveDeclined`): nothing is lost,
+/// and asking again is the patient's choice.
+class _Declined extends _RestoreView {
+  const _Declined();
+}
+
+/// The look could not be made (`BkCheckProblem`): [offline], or the cloud
+/// did not answer. Never "no backup".
+class _CheckProblem extends _RestoreView {
+  const _CheckProblem({required this.offline});
+  final bool offline;
+}
+
+/// The chosen backup is being opened with the key already on this phone
+/// (`BkUnlocking`); a password is asked only if that fails.
+class _Unlocking extends _RestoreView {
+  const _Unlocking();
+}
+
+/// A device-only backup, unlocked, with no account on the phone
+/// (`BkWhoseJournal`): whose journal it is, before anything is written.
+class _Whose extends _RestoreView {
+  const _Whose(this.account);
   final ManifestAccount account;
 }
 
@@ -442,8 +494,12 @@ class _Failed extends _RestoreView {
 /// what came back, then Continue. [at] is when the backup was made, when
 /// known.
 class _Done extends _RestoreView {
-  const _Done(this.at);
+  const _Done(this.at, {this.next});
   final DateTime? at;
+
+  /// Shown on Continue instead of leaving: the device-only account's lock
+  /// (`BkLockAfterRestore`), set right after "Everything's back".
+  final _RestoreView? next;
 }
 
 class _Progress extends _RestoreView {
@@ -479,14 +535,16 @@ class _FamilyDone extends _RestoreView {
   final ManifestAccount account;
 }
 
-/// Set a password for the device-only account that keeps [account]'s data.
+/// Set a password for the device-only account that keeps [account]'s data
+/// (`BkLockAfterRestore`): its email comes from the backup; only the app
+/// lock is new.
 class _Lock extends _RestoreView {
   const _Lock(this.account, {this.error});
   final ManifestAccount account;
   final _LockError? error;
 }
 
-enum _LockError { short, mismatch, failed }
+enum _LockError { short, failed }
 
 /// The flow's logic. Never throws. Nothing new starts once the screen is
 /// gone ([dispose]), but a restore already under way runs to its end.
@@ -501,7 +559,10 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     this.deviceOnlySetup = false,
     BackupTarget? target,
     this.preselected,
+    List<BackupCandidate>? found,
   })  : _target = target ?? PatientAppPrefs.defaultBackupTarget(),
+        _asked = target,
+        _found = found ?? const [],
         super(const _Loading());
 
   /// The app's container, not the screen's `ref`: once the database swap has
@@ -527,6 +588,19 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   final BackupCandidate? preselected;
 
   BackupTarget _target;
+
+  /// The cloud the flow was opened on; null: the platform's default (an
+  /// iPhone with no account then asks where to look).
+  final BackupTarget? _asked;
+
+  /// With no account on the phone: the backups found (given, or searched),
+  /// so "Choose another backup" can go back to them.
+  List<BackupCandidate> _found;
+
+  /// "Restore this journal" was tapped for the chosen backup
+  /// (`BkWhoseJournal`).
+  bool _whoseConfirmed = false;
+
   RestoreEngine? _engine;
   BackupCandidate? _candidate;
   BackupKeys? _keys;
@@ -582,11 +656,48 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       }
       return choose(c);
     }
-    // iPhone has two clouds to look in; Android only Google Drive.
-    if (deviceOnlySetup && _finishing == null && defaultTargetPlatform == TargetPlatform.iOS) {
-      return _show(const _PickCloud());
+    if (deviceOnlySetup && _finishing == null) {
+      // Found quietly in iCloud ("Restore my journal"): offered as found.
+      if (_found.isNotEmpty) {
+        try {
+          _engine = container.read(restoreEngineForProvider)(_target);
+        } on Object {
+          return _show(const _CheckProblem(offline: false));
+        }
+        return _show(_Found(_found));
+      }
+      // Google Drive asks first; an iPhone whose iCloud could not be looked
+      // at picks the cloud.
+      if (_asked == BackupTarget.drive) return _show(const _DriveAsk());
+      if (_asked == null && defaultTargetPlatform == TargetPlatform.iOS) return _show(const _PickCloud());
     }
     await search(_target);
+  }
+
+  /// Where to look, picked on [_PickCloud]: Google Drive explains Google's
+  /// one-time OK first.
+  Future<void> pick(BackupTarget target) async {
+    if (target == BackupTarget.drive) {
+      _target = target;
+      return _show(const _DriveAsk());
+    }
+    await search(target);
+  }
+
+  /// Back to "You may have a Balsm backup in Google Drive" (Try again after
+  /// access was declined).
+  void askDrive() => _show(const _DriveAsk());
+
+  /// More than one backup was found: "Choose another backup" can go back.
+  bool get canChooseAnother => _found.length > 1;
+
+  void chooseAnother() => _show(_Found(_found));
+
+  /// "Restore this journal" (`BkWhoseJournal`): restores the chosen backup.
+  Future<void> confirmWhose() async {
+    _whoseConfirmed = true;
+    _show(const _Loading());
+    await _proceed();
   }
 
   /// Looks for backups in [target]. Google Drive may ask for an account.
@@ -597,14 +708,28 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     try {
       _engine = container.read(restoreEngineForProvider)(target);
       found = await _engine!.discover();
-    } on Object {
+    } on Object catch (e) {
       // Offline, or the Google account picker was cancelled: not "no backup".
-      return _show(const _Failed(searching: true));
+      if (!deviceOnlySetup) return _show(const _Failed(searching: true));
+      return _show(
+        switch (e) {
+          // Google Drive's access was declined (or its picker closed).
+          BackupUnavailableException() when target == BackupTarget.drive => const _Declined(),
+          SocketException() || TimeoutException() => const _CheckProblem(offline: true),
+          _ => const _CheckProblem(offline: false),
+        },
+      );
     }
     final finishing = found.where((c) => c.backupId == _finishing).toList();
     final candidates = finishing.isNotEmpty ? finishing : found;
     if (candidates.isEmpty) return _show(_NoBackup(target));
     final current = _current;
+    // No account on the phone: what was found is shown, one or several;
+    // whose it is shows once it is unlocked.
+    if (deviceOnlySetup && current == null && finishing.isEmpty) {
+      _found = candidates;
+      return _show(_Found(candidates));
+    }
     if (finishing.isNotEmpty || current == null) {
       if (candidates.length == 1) return choose(candidates.single);
       return _show(_Choose(candidates));
@@ -617,9 +742,12 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   }
 
   Future<void> choose(BackupCandidate c) async {
-    if (_candidate?.backupId != c.backupId) _wrongTries = 0;
+    if (_candidate?.backupId != c.backupId) {
+      _wrongTries = 0;
+      _whoseConfirmed = false;
+    }
     _candidate = c;
-    _show(const _Loading());
+    _show(const _Unlocking());
     await _resolve(null);
   }
 
@@ -638,8 +766,11 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// The restored data is in place: says so, then [done] leaves.
   void _finished() => _show(_Done(_candidate?.header.createdAt));
 
-  /// Continue on the done screen.
-  void done() => exit(const RestoreExitDone());
+  /// Continue on the done screen: the step it leads to, else leave.
+  void done() {
+    if (value case _Done(next: final next?)) return _show(next);
+    exit(const RestoreExitDone());
+  }
 
   Future<void> _resolve(String? password) async {
     final engine = _engine;
@@ -691,10 +822,12 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     if (!finishing && _choice == null && current != null && owner != null && !owners.any((a) => a.id == current)) {
       return _show(_Mismatch(owner, restored: false));
     }
-    // No account here and the backup is an online account's: restored only by
-    // signing in to it, so it is never turned into a device-only account.
-    if (!finishing && deviceOnlySetup && current == null && owner != null && owner.type == 'server') {
-      return _show(_OnlineOwner(owner));
+    if (!finishing && deviceOnlySetup && current == null && owner != null) {
+      // An online account's backup: restored only by signing in to it, so it
+      // is never turned into a device-only account.
+      if (owner.type == 'server') return _show(_OnlineOwner(owner));
+      // A device-only journal: whose it is, before anything is written.
+      if (!_whoseConfirmed) return _show(_Whose(owner));
     }
     await _proceed();
   }
@@ -856,7 +989,9 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
         _ => _show(_Mismatch(account, restored: true)),
       };
     }
-    _show(account.type == 'server' ? _SignIn(account) : _Lock(account));
+    if (account.type == 'server') return _show(_SignIn(account));
+    // From the device-only setup: "Everything's back", then the app lock.
+    _show(deviceOnlySetup ? _Done(_candidate?.header.createdAt, next: _Lock(account)) : _Lock(account));
   }
 
   /// A signed-in account is on this phone: signing in to the restored one
@@ -918,16 +1053,10 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// A server account the patient could not sign in to gets a new local id
   /// (its server id is not a device-only account's to take), and its rows and
   /// files move to it.
-  Future<void> lock(
-    ManifestAccount account, {
-    required String email,
-    required String password,
-    required String confirm,
-  }) async {
+  Future<void> lock(ManifestAccount account, {required String email, required String password}) async {
     if (password.length < OfflineAccountService.minPasswordLength) {
       return _show(_Lock(account, error: _LockError.short));
     }
-    if (password != confirm) return _show(_Lock(account, error: _LockError.mismatch));
     _show(const _Loading());
     try {
       if (replaceLockedAccount && _deviceOnlyId == null) await _dropLockedAccount(_restoredAccounts ?? const []);
@@ -1012,6 +1141,7 @@ class RestoreFlow extends ConsumerStatefulWidget {
     this.deviceOnlySetup = false,
     this.target,
     this.candidate,
+    this.found,
     this.exitOnSwitch = false,
     super.key,
   });
@@ -1034,6 +1164,10 @@ class RestoreFlow extends ConsumerStatefulWidget {
   /// search.
   final BackupCandidate? candidate;
 
+  /// Backups already found with no account on the phone (iCloud, looked at
+  /// quietly by the device-only setup): offered as found, no search.
+  final List<BackupCandidate>? found;
+
   /// "Sign in as the owner" pops this flow with its [RestoreExitSignIn]
   /// (after signing the current account out), so the screen that opened it
   /// knows not to carry on as the signed-out account.
@@ -1050,7 +1184,6 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
   final _password = TextEditingController();
   final _email = TextEditingController();
   final _lockPassword = TextEditingController();
-  final _lockConfirm = TextEditingController();
 
   bool _emailSeeded = false;
 
@@ -1069,6 +1202,7 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
       deviceOnlySetup: widget.deviceOnlySetup,
       target: widget.target,
       preselected: widget.candidate,
+      found: widget.found,
     );
     // The device-only account's email starts as the restored account's.
     _c.addListener(() {
@@ -1089,7 +1223,6 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
     _password.dispose();
     _email.dispose();
     _lockPassword.dispose();
-    _lockConfirm.dispose();
     super.dispose();
   }
 
@@ -1173,8 +1306,11 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
         // (key, checks, swap), nor while restored data is being moved.
         // Searching can be left. Back while restoring asks "Stop restoring?",
         // which never discards; Back on the done screen is Continue.
-        canPop:
-            view is! _Progress && view is! _Done && view is! _FamilyDone && !(view is _Loading && view.target == null),
+        canPop: view is! _Progress &&
+            view is! _Done &&
+            view is! _FamilyDone &&
+            view is! _Unlocking &&
+            !(view is _Loading && view.target == null),
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
           if (view is _Progress) unawaited(_askStop(s));
@@ -1187,7 +1323,6 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
           password: _password,
           email: _email,
           lockPassword: _lockPassword,
-          lockConfirm: _lockConfirm,
           onStop: () => unawaited(_askStop(s)),
           onFresh: () => _exit(const RestoreExitFresh()),
         ),
@@ -1231,7 +1366,6 @@ class _ViewPage extends StatelessWidget {
     required this.password,
     required this.email,
     required this.lockPassword,
-    required this.lockConfirm,
     required this.onStop,
     required this.onFresh,
   });
@@ -1242,7 +1376,6 @@ class _ViewPage extends StatelessWidget {
   final TextEditingController password;
   final TextEditingController email;
   final TextEditingController lockPassword;
-  final TextEditingController lockConfirm;
   final VoidCallback onStop;
   final VoidCallback onFresh;
 
@@ -1276,18 +1409,122 @@ class _ViewPage extends StatelessWidget {
       _PickCloud() => _PickCloudPage(
           s: s,
           onBack: back,
-          onPick: (t) => unawaited(c.search(t)),
+          onPick: (t) => unawaited(c.pick(t)),
+        ),
+      _DriveAsk() => BackupStep(
+          s: s,
+          onBack: back,
+          foot: [
+            button(
+              'restore.drive.look',
+              r.drive_ask_look,
+              () => unawaited(c.search(BackupTarget.drive)),
+              icon: LucideIcons.search,
+            ),
+            button('restore.drive.skip', r.skip_now, onFresh, variant: BtnVariant.ghost),
+          ],
+          children: [
+            const Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(0, 4, 0, 18),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ExcludeSemantics(child: BackupCloudIcon(target: BackupTarget.drive, size: 64)),
+              ),
+            ),
+            BackupStepHeading(s: s, title: r.drive_ask_title, body: r.drive_ask_body),
+          ],
+        ),
+      _Found(:final found) => _FoundPage(
+          s: s,
+          target: target,
+          found: found,
+          onBack: back,
+          onRestore: (picked) => unawaited(c.choose(picked)),
+          onSkip: onFresh,
+        ),
+      _Declined() => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.folderX,
+          tone: BackupHeroTone.neutral,
+          title: r.declined_title,
+          body: r.declined_body,
+          note: r.declined_note,
+          actions: [
+            button('restore.tryAgain', r.try_again, c.askDrive),
+            button('restore.continueWithout', r.continue_without, onFresh, variant: BtnVariant.ghost),
+          ],
+        ),
+      _CheckProblem(:final offline) => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: offline ? LucideIcons.wifiOff : LucideIcons.cloudAlert,
+          tone: BackupHeroTone.neutral,
+          title: offline ? r.offline_title : r.unreached_title(backupCloudName(s, target)),
+          body: offline ? r.offline_body : r.unreached_body(backupCloudName(s, target)),
+          note: r.check_note,
+          actions: [
+            tryAgain,
+            button('restore.continueWithout', r.continue_without, onFresh, variant: BtnVariant.ghost),
+          ],
+        ),
+      _Unlocking() => BackupStep(
+          s: s,
+          children: [
+            RestoreSearching(s: s, title: r.unlocking_title, body: ios ? r.unlocking_icloud : r.unlocking_google),
+          ],
+        ),
+      _Whose(:final account) => BackupStep(
+          s: s,
+          onBack: back,
+          foot: [
+            button(
+              'restore.whose.restore',
+              r.whose_restore,
+              () => unawaited(c.confirmWhose()),
+              icon: LucideIcons.cloudDownload,
+            ),
+            if (c.canChooseAnother)
+              button('restore.whose.other', r.choose_another, c.chooseAnother, variant: BtnVariant.ghost)
+            else
+              button('restore.whose.startFresh', r.whose_fresh, onFresh, variant: BtnVariant.ghost),
+          ],
+          children: [
+            const BackupHero(icon: LucideIcons.bookHeart, tone: BackupHeroTone.emerald),
+            BackupStepHeading(s: s, title: r.whose_title(restoredOwnerName(account)), body: r.whose_body),
+            RestoreWhoCard(
+              s: s,
+              name: restoredOwnerName(account),
+              detail: r.whose_on_phone,
+              detailLtr: false,
+              color: AppColors.hueEmerald,
+            ),
+            const SizedBox(height: 10),
+            if (c._candidate case final chosen?) _FoundRows(s: s, target: target, found: [chosen]),
+            const SizedBox(height: 14),
+            BackupNote(icon: LucideIcons.smartphone, body: r.whose_note),
+          ],
         ),
       _OnlineOwner(:final account) => BackupStep(
           s: s,
           onBack: back,
           foot: [
-            button('restore.onlineOwner.signIn', r.online_signin, () => c.signIn(account)),
+            button('restore.onlineOwner.signIn', r.owned_signin, () => c.signIn(account), icon: LucideIcons.logIn),
+            if (c.canChooseAnother)
+              button('restore.onlineOwner.other', r.choose_another, c.chooseAnother, variant: BtnVariant.secondary),
             button('restore.onlineOwner.startFresh', r.start_fresh, onFresh, variant: BtnVariant.ghost),
           ],
           children: [
-            const BackupHero(icon: LucideIcons.userCheck, tone: BackupHeroTone.aqua),
-            BackupStepHeading(s: s, title: r.online_title(account.email ?? account.displayName), body: r.online_body),
+            const BackupHero(icon: LucideIcons.userRoundCog, tone: BackupHeroTone.warn),
+            BackupStepHeading(s: s, title: r.owned_title, body: r.owned_body),
+            _IconLineCard(
+              s: s,
+              icon: LucideIcons.atSign,
+              title: maskedOwnerEmail(account.email ?? ''),
+              sub: r.owned_account,
+            ),
+            const SizedBox(height: 14),
+            BackupNote(icon: LucideIcons.shieldCheck, tone: BackupTone.ok, body: r.owned_note),
           ],
         ),
       _NoBackup(:final target) => _ErrorPage(
@@ -1475,35 +1712,50 @@ class _ViewPage extends StatelessWidget {
       _Lock(:final account, :final error) => BackupStep(
           s: s,
           foot: [
-            button(
-              'restore.lock',
-              r.go_on,
-              () => unawaited(
-                c.lock(account, email: email.text.trim(), password: lockPassword.text, confirm: lockConfirm.text),
+            // "Open Balsm" waits for a password of the minimum length.
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: lockPassword,
+              builder: (_, value, __) => BackupStepButton(
+                s: s,
+                id: 'restore.lock',
+                label: r.lock_open,
+                onTap: value.text.length < OfflineAccountService.minPasswordLength
+                    ? null
+                    : () => unawaited(c.lock(account, email: email.text.trim(), password: lockPassword.text)),
               ),
             ),
           ],
           children: [
-            const BackupHero(icon: LucideIcons.smartphone),
+            const BackupHero(icon: LucideIcons.lockKeyhole),
             BackupStepHeading(s: s, title: r.lock_title, body: r.lock_body),
-            _Field(
-              s: s,
-              id: 'restore.lockEmail',
-              label: r.email_label,
-              controller: email,
-              keyboard: TextInputType.emailAddress,
-            ),
-            _Field(s: s, id: 'restore.lockPassword', label: r.pw_new, controller: lockPassword, obscure: true),
-            _Field(s: s, id: 'restore.lockConfirm', label: r.pw_confirm, controller: lockConfirm, obscure: true),
+            // The email comes back with the journal; a field only when the
+            // backup has none.
+            if ((account.email ?? '').isEmpty)
+              _Field(
+                s: s,
+                id: 'restore.lockEmail',
+                label: r.email_label,
+                controller: email,
+                keyboard: TextInputType.emailAddress,
+              )
+            else ...[
+              _LockAccountCard(s: s, account: account),
+              const SizedBox(height: 16),
+            ],
+            _Field(s: s, id: 'restore.lockPassword', label: r.lock_pw_label, controller: lockPassword, obscure: true),
+            Text(r.pw_short('${OfflineAccountService.minPasswordLength}'), style: Typo.meta(ar: s.rtl)),
             if (error != null)
               _ErrorLine(
                 s: s,
                 text: switch (error) {
                   _LockError.short => r.pw_short('${OfflineAccountService.minPasswordLength}'),
-                  _LockError.mismatch => r.pw_mismatch,
                   _LockError.failed => r.lock_failed,
                 },
               ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 12),
+              child: Text(r.lock_note, style: Typo.meta(ar: s.rtl)),
+            ),
           ],
         ),
     };
@@ -1921,6 +2173,291 @@ class _CloudChoice extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      );
+}
+
+/// `BkFound` with no account on the phone: "We found a Balsm backup" (or
+/// several, picked like radios, the newest first and already picked),
+/// Restore (`restore.found.restore`) and Skip for now
+/// (`restore.found.skip`), which deletes nothing.
+class _FoundPage extends StatefulWidget {
+  const _FoundPage({
+    required this.s,
+    required this.target,
+    required this.found,
+    required this.onBack,
+    required this.onRestore,
+    required this.onSkip,
+  });
+
+  final PatientAppState s;
+  final BackupTarget target;
+  final List<BackupCandidate> found;
+  final VoidCallback onBack;
+  final ValueChanged<BackupCandidate> onRestore;
+  final VoidCallback onSkip;
+
+  @override
+  State<_FoundPage> createState() => _FoundPageState();
+}
+
+class _FoundPageState extends State<_FoundPage> {
+  // Not setState: view state lives in listenables (CODING_STANDARDS §7).
+  final _picked = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _picked.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final r = s.strings.restore;
+    final found = widget.found;
+    final many = found.length > 1;
+    return ValueListenableBuilder<int>(
+      valueListenable: _picked,
+      builder: (context, picked, _) => BackupStep(
+        s: s,
+        onBack: widget.onBack,
+        foot: [
+          BackupStepButton(
+            s: s,
+            id: 'restore.found.restore',
+            label: r.offer_restore,
+            icon: LucideIcons.cloudDownload,
+            onTap: () => widget.onRestore(found[picked]),
+          ),
+          BackupStepButton(
+            s: s,
+            id: 'restore.found.skip',
+            label: r.skip_now,
+            variant: BtnVariant.ghost,
+            onTap: widget.onSkip,
+          ),
+        ],
+        children: [
+          const BackupHero(icon: LucideIcons.history),
+          BackupStepHeading(
+            s: s,
+            title: many ? r.found_many(found.length) : r.detect_card_title,
+            body: widget.target == BackupTarget.icloud ? r.found_in_icloud : r.found_in_drive,
+          ),
+          _FoundRows(
+            s: s,
+            target: widget.target,
+            found: found,
+            picked: many ? picked : null,
+            onPick: many ? (i) => _picked.value = i : null,
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(2, 14, 2, 0),
+            child: Text(r.found_skip_note, style: Typo.meta(ar: s.rtl)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// `BkFoundRow`s in one card: the cloud's mark, the date in bold with
+/// "Newest" on the first, and "From `device` · `size`"; radios when
+/// [onPick] is given (`restore.candidate.<index>`).
+class _FoundRows extends StatelessWidget {
+  const _FoundRows({required this.s, required this.target, required this.found, this.picked, this.onPick});
+
+  final PatientAppState s;
+  final BackupTarget target;
+  final List<BackupCandidate> found;
+  final int? picked;
+  final ValueChanged<int>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    final accent = s.accent;
+    final pick = onPick;
+    Widget row(int i) {
+      final h = found[i].header;
+      final on = i == picked;
+      final size = formatBackupBytes(h.sizeBytes, m: accountMessagesOf(s.lang.value));
+      final from = [
+        if (h.deviceModel.isNotEmpty) r.card_from(isolateBackupToken(h.deviceModel)),
+        if (found[i].thisDevice) r.card_this_phone,
+        if (size.isNotEmpty) size,
+      ].join(' · ');
+      final content = Container(
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: on ? accent.bg : null,
+          border: i == found.length - 1 ? null : const Border(bottom: BorderSide(color: AppColors.ink100)),
+        ),
+        child: Row(
+          spacing: 12,
+          children: [
+            BackupCloudIcon(target: target, size: 38),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        backupWhen(s, h.createdAt),
+                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      ),
+                      if (i == 0)
+                        Container(
+                          padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(color: accent.bg, borderRadius: BorderRadius.circular(999)),
+                          child: Text(
+                            r.found_newest,
+                            style: Typo.meta(ar: s.rtl).copyWith(color: accent.d, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (from.isNotEmpty) Text(from, style: Typo.meta(ar: s.rtl)),
+                ],
+              ),
+            ),
+            if (pick != null)
+              ExcludeSemantics(
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.surface,
+                    border: on
+                        ? Border.all(color: accent.main, width: 7)
+                        : Border.all(color: AppColors.textTertiary, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+      if (pick == null) return content;
+      return Semantics(
+        identifier: 'restore.candidate.$i',
+        container: true,
+        button: true,
+        inMutuallyExclusiveGroup: true,
+        checked: on,
+        child: Material(color: Colors.transparent, child: InkWell(onTap: () => pick(i), child: content)),
+      );
+    }
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: List.generate(found.length, row),
+      ),
+    );
+  }
+}
+
+/// A card with an icon in a round tile, a left-to-right [title] (an email)
+/// and a line under it (`BkOwnedByAccount`'s account card).
+class _IconLineCard extends StatelessWidget {
+  const _IconLineCard({required this.s, required this.icon, required this.title, required this.sub});
+
+  final PatientAppState s;
+  final IconData icon;
+  final String title;
+  final String sub;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsetsDirectional.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.tile),
+          border: Border.all(color: AppColors.ink100),
+        ),
+        child: Row(
+          spacing: 12,
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: const BoxDecoration(color: AppColors.ink50, shape: BoxShape.circle),
+                child: Icon(icon, size: 20, color: AppColors.textSecondary),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    textDirection: TextDirection.ltr,
+                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  ),
+                  Text(sub, style: Typo.meta(ar: s.rtl)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// The restored account on the lock step (`BkLockAfterRestore`): its
+/// initials, the email that came back with it, and where it lives now.
+class _LockAccountCard extends StatelessWidget {
+  const _LockAccountCard({required this.s, required this.account});
+
+  final PatientAppState s;
+  final ManifestAccount account;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsetsDirectional.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.tile),
+          border: Border.all(color: AppColors.ink100),
+        ),
+        child: Row(
+          spacing: 12,
+          children: [
+            Avatar(
+              initials: accountInitials(restoredOwnerName(account)),
+              color: AppColors.hueEmerald,
+              size: 38,
+              fontSize: 14,
+              ar: s.rtl,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    account.email ?? '',
+                    textDirection: TextDirection.ltr,
+                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  ),
+                  Text(s.strings.restore.lock_from, style: Typo.meta(ar: s.rtl)),
+                ],
+              ),
+            ),
+          ],
         ),
       );
 }

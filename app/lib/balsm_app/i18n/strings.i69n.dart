@@ -4044,12 +4044,10 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get discard => "Discard";
   String get lock_title => "Lock Balsm on this phone";
   String get lock_body =>
-      "Choose a password to open Balsm on this phone. Your data stays on this phone only.";
+      "Your journal is back. The app lock doesn’t come over from your old phone, so choose a password to lock it here.";
   String get email_label => "Email";
   String get pw_new => "Password";
-  String get pw_confirm => "Confirm password";
   String pw_short(String n) => "At least $n characters";
-  String get pw_mismatch => "The passwords don't match";
   String get lock_failed =>
       "Couldn't set up the account on this phone. Try again.";
   String get mm_title => "This backup belongs to someone else";
@@ -4173,28 +4171,75 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String found_title(String date) => "We found your backup from $date";
   String get found_body =>
       "Bring back your records and files on this phone, or start fresh. The backup stays in your account either way.";
-  String get detect_checking => "Checking for a backup…";
-  String detect_others(int n) =>
-      "${_plural(n, one: '1 other backup', other: '$n other backups')}";
-  String get detect_drive_title => "You have a Balsm backup in Google Drive";
-  String get detect_drive_body =>
-      "Connect Google Drive to find it and bring it back on this phone. Balsm asks only for its own backup in your Drive.";
-  String get detect_drive_connect => "Connect Google Drive";
   String get setup_restore_link => "Restore from a backup";
   String get pick_title => "Where is your backup?";
   String get pick_body =>
       "Google Drive asks only for access to Balsm's backup in your Drive. You don't need a Balsm account.";
   String get pick_icloud => "Your Apple account on this iPhone";
   String get pick_drive => "Your Google account";
-  String online_title(String email) => "This backup belongs to $email";
-  String get online_body =>
-      "It was made with a Balsm account, so it can't become an account on this phone only. Sign in to restore it: we'll offer it right after.";
-  String get online_signin => "Sign in to restore it";
   String get others_title => "Other backups";
   String get others_note =>
       "Made with another account, or before Balsm noted whose backup it is. We check whose it is before restoring anything.";
   String get choose_others =>
       "We found no backup made with this account. You can still choose another one.";
+  String get detect_card_title => "We found a Balsm backup";
+  String detect_card_from(String device, String date) => "from $device, $date";
+  String get detect_card_restore => "Restore my journal";
+  String get detect_card_note =>
+      "We’ll show whose it is once it’s unlocked, before anything is written.";
+  String get setup_drive_link => "Backup in Google Drive?";
+  String get drive_ask_title => "You may have a Balsm backup in Google Drive";
+  String get drive_ask_body =>
+      "To check, Google will ask once for your OK to let Balsm open its own backup folder. Balsm can’t see your other files in Drive.";
+  String get drive_ask_look => "Look in Google Drive";
+  String get skip_now => "Skip for now";
+  String found_many(int n) => "We found $n Balsm backups";
+  String get found_in_icloud =>
+      "In this iPhone’s iCloud. Restore it to bring your journal back to this phone. We’ll show whose it is once it’s unlocked.";
+  String get found_in_drive =>
+      "In Google Drive. Restore it to bring your journal back to this phone. We’ll show whose it is once it’s unlocked.";
+  String get found_newest => "Newest";
+  String get found_skip_note =>
+      "Skipping doesn’t delete anything. The backup stays where it is, and you can restore it later from Profile › Storage & sync.";
+  String get declined_title => "Balsm couldn’t look in Google Drive";
+  String get declined_body =>
+      "Without your OK, we can’t check there. Nothing is lost: if you have a backup, it stays in Google Drive.";
+  String get declined_note =>
+      "You can try again later from “Restore from a backup” on the Account on this device screen.";
+  String get continue_without => "Continue without restoring";
+  String get offline_title => "You’re offline";
+  String get offline_body =>
+      "We couldn’t check for a backup. Connect and try again, or continue without restoring.";
+  String unreached_title(String target) => "We couldn’t reach $target";
+  String unreached_body(String target) =>
+      "$target didn’t answer just now. Try again, or continue without restoring.";
+  String get check_note =>
+      "This doesn’t mean there’s no backup. We just couldn’t look.";
+  String get unlocking_title => "Unlocking your backup…";
+  String get unlocking_icloud => "Using the key saved in your iCloud Keychain.";
+  String get unlocking_google =>
+      "Using the key saved with your Google account.";
+  String whose_title(String name) => "Restore $name’s journal?";
+  String get whose_body =>
+      "This journal was kept on a phone without a Balsm account. Check it’s yours before restoring it.";
+  String get whose_on_phone => "On a phone only";
+  String get whose_note =>
+      "There’s nothing in Balsm on this phone yet, so nothing will be replaced.";
+  String get whose_restore => "Restore this journal";
+  String get whose_fresh => "Start fresh instead";
+  String get choose_another => "Choose another backup";
+  String get owned_title => "This backup belongs to a Balsm account";
+  String get owned_body =>
+      "It was made by an account that signs in to Balsm. To keep that person’s records safe, it can only be restored after signing in to that account.";
+  String get owned_account => "Balsm account";
+  String get owned_note =>
+      "Nothing was restored and nothing changed on this phone.";
+  String get owned_signin => "Sign in to that account";
+  String get lock_from => "From the backup · on this phone only";
+  String get lock_pw_label => "Password to lock the app";
+  String get lock_note =>
+      "This isn’t your backup password. It only locks the app on this phone.";
+  String get lock_open => "Open Balsm";
   String get card_title_other => "Backup";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -4289,12 +4334,8 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return email_label;
       case 'pw_new':
         return pw_new;
-      case 'pw_confirm':
-        return pw_confirm;
       case 'pw_short':
         return pw_short;
-      case 'pw_mismatch':
-        return pw_mismatch;
       case 'lock_failed':
         return lock_failed;
       case 'mm_title':
@@ -4475,16 +4516,6 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return found_title;
       case 'found_body':
         return found_body;
-      case 'detect_checking':
-        return detect_checking;
-      case 'detect_others':
-        return detect_others;
-      case 'detect_drive_title':
-        return detect_drive_title;
-      case 'detect_drive_body':
-        return detect_drive_body;
-      case 'detect_drive_connect':
-        return detect_drive_connect;
       case 'setup_restore_link':
         return setup_restore_link;
       case 'pick_title':
@@ -4495,18 +4526,96 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return pick_icloud;
       case 'pick_drive':
         return pick_drive;
-      case 'online_title':
-        return online_title;
-      case 'online_body':
-        return online_body;
-      case 'online_signin':
-        return online_signin;
       case 'others_title':
         return others_title;
       case 'others_note':
         return others_note;
       case 'choose_others':
         return choose_others;
+      case 'detect_card_title':
+        return detect_card_title;
+      case 'detect_card_from':
+        return detect_card_from;
+      case 'detect_card_restore':
+        return detect_card_restore;
+      case 'detect_card_note':
+        return detect_card_note;
+      case 'setup_drive_link':
+        return setup_drive_link;
+      case 'drive_ask_title':
+        return drive_ask_title;
+      case 'drive_ask_body':
+        return drive_ask_body;
+      case 'drive_ask_look':
+        return drive_ask_look;
+      case 'skip_now':
+        return skip_now;
+      case 'found_many':
+        return found_many;
+      case 'found_in_icloud':
+        return found_in_icloud;
+      case 'found_in_drive':
+        return found_in_drive;
+      case 'found_newest':
+        return found_newest;
+      case 'found_skip_note':
+        return found_skip_note;
+      case 'declined_title':
+        return declined_title;
+      case 'declined_body':
+        return declined_body;
+      case 'declined_note':
+        return declined_note;
+      case 'continue_without':
+        return continue_without;
+      case 'offline_title':
+        return offline_title;
+      case 'offline_body':
+        return offline_body;
+      case 'unreached_title':
+        return unreached_title;
+      case 'unreached_body':
+        return unreached_body;
+      case 'check_note':
+        return check_note;
+      case 'unlocking_title':
+        return unlocking_title;
+      case 'unlocking_icloud':
+        return unlocking_icloud;
+      case 'unlocking_google':
+        return unlocking_google;
+      case 'whose_title':
+        return whose_title;
+      case 'whose_body':
+        return whose_body;
+      case 'whose_on_phone':
+        return whose_on_phone;
+      case 'whose_note':
+        return whose_note;
+      case 'whose_restore':
+        return whose_restore;
+      case 'whose_fresh':
+        return whose_fresh;
+      case 'choose_another':
+        return choose_another;
+      case 'owned_title':
+        return owned_title;
+      case 'owned_body':
+        return owned_body;
+      case 'owned_account':
+        return owned_account;
+      case 'owned_note':
+        return owned_note;
+      case 'owned_signin':
+        return owned_signin;
+      case 'lock_from':
+        return lock_from;
+      case 'lock_pw_label':
+        return lock_pw_label;
+      case 'lock_note':
+        return lock_note;
+      case 'lock_open':
+        return lock_open;
       case 'card_title_other':
         return card_title_other;
       default:

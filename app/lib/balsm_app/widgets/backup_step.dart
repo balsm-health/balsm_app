@@ -73,6 +73,7 @@ enum BackupHeroTone {
   violet(AppColors.hueViolet50, AppColors.hueViolet600),
   mint(AppColors.hueMint50, AppColors.hueMint600),
   aqua(AppColors.hueAqua50, AppColors.hueAqua600),
+  emerald(AppColors.hueEmerald50, AppColors.hueEmerald600),
   warn(AppColors.warningBackground, AppColors.warningInk),
   danger(AppColors.dangerBackground, AppColors.danger),
   neutral(AppColors.ink50, AppColors.textSecondary);
