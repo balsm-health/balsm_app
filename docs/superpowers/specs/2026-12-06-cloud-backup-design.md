@@ -158,6 +158,21 @@ adds regulatory exposure). **Chosen: platform keychain + backup password (requir
     the phone.
 - Changing the password re-wraps the BMK only (no re-upload). Removing it is
   allowed only on iPhone + iCloud.
+- **Recovery key (added 2026-12-08, design 1.7, 5.4, 5.5, R2.5–R2.6):**
+  offered only when the BMK cannot sync by itself (Android without a screen
+  lock, where Block Store is not used; iOS cannot tell when iCloud Keychain is
+  off, so it is never offered there). 120 random bits shown as 24
+  Crockford-base32 characters in six groups of four (the design's 24
+  characters; input forgives dashes, spaces, case, O/I/L). The BMK is wrapped
+  with it exactly like the password (Argon2id m=64 MiB t=3, AES-256-GCM) into
+  a separate optional header slot `recoveryKey` (authenticated as part of the
+  header AAD; older readers ignore it). The plain key is shown once and never
+  stored or logged; the phone keeps only `{backupId, wrapped, savedAt}` or a
+  `revoked` tombstone, which every run writes into the header (so a failed
+  rewrite is finished by the next run and a revoke is never undone). Making a
+  new key replaces the old one; "show again" means a new key. A takeover keeps
+  the header's slot unless the new owner made its own; a phone that finds its
+  backup owned elsewhere forgets its record.
 - Sub-keys derived from BMK via HKDF: one for the DB snapshot, one for file
   encryption, one for file naming (HMAC).
 - The local DB key (`balsm.db.key.v2`) and per-user vault keys
@@ -171,7 +186,7 @@ backup/<backupId>/
                       format version, created-at, device model, platform,
                       app version, wrapped-BMK (if password set), size,
                       owner tags (added 2026-12-07, below)
-  db/<generation>     encrypted DB snapshot (2 kept: latest + previous)
+  db/<generation>     encrypted DB snapshot (history: see "Backup history")
   files/<name>        encrypted vault file; name = HMAC(naming key, plaintext SHA-256)
 ```
 
@@ -185,8 +200,20 @@ backup/<backupId>/
 - Files: decrypt from the vault, re-encrypt (AES-GCM, file sub-key, random
   nonce) in memory or streamed; upload only names not already present.
 - Garbage collection: after a new generation uploads and its manifest is
-  written, delete DB generations beyond two and files referenced by neither
-  kept generation.
+  written, delete DB generations history no longer keeps and files no kept
+  generation references.
+- **Backup history (added 2026-12-08, design §4):** each generation in the
+  encrypted body carries optional `createdAt`, `deviceModel` and
+  `beforeRestore` (older manifests decode unchanged; an undated generation is
+  kept only as one of the two newest). `retainGenerations` keeps the newest
+  two (the old fallback guarantee), the newest of each of the last 7 calendar
+  days, the newest of each of the 4 calendar weeks (Sunday–Saturday) before,
+  and a copy saved before a restore for 35 days. Calendar days and weeks, not
+  counted back from now, so a run keeps what the last one kept (counting back
+  would let every newer copy push the weekly ones out). Only files are stored
+  once; every copy has its own database snapshot. A run that owes erasure
+  keeps no history at all. The container version stays 2: the new keys live
+  inside the existing AES-GCM body.
 - Write order: files → DB snapshot → manifest last. A half-finished backup
   never replaces the last good manifest.
 
@@ -195,6 +222,17 @@ backup/<backupId>/
 - Existing `BackupDebouncer`: backup ~1 h after data changes, and on app
   background if dirty.
 - Daily OS background task (iOS `BGProcessingTask`, Android WorkManager).
+- **Automatic backup frequency (added 2026-12-08, design 2.6):** Daily (the
+  behaviour above), Weekly / Monthly (an automatic run waits until the last
+  success is 7 / 30 days old), or "Only when I tap Back up now" (no automatic
+  run; the background task is cancelled). Back up now and owed erasure always
+  run.
+- **Weekly health check (added 2026-12-08, design 4.1–4.3):** at launch, once
+  a week, on Wi-Fi unless mobile data is allowed: download and decrypt the
+  manifest, download the newest snapshot and open it with its key on a
+  temporary file (deleted again), and check every file object it needs is in
+  the store. The result and date are kept on the phone; a check that cannot be
+  made (offline) records nothing. "Check now" runs it on demand.
 - Wi-Fi only by default; "Use cellular" switch. "Back up now" button always
   allowed (uses cellular if needed).
 - Failures retry with backoff; status shows the last *successful* backup time
@@ -293,8 +331,25 @@ backup/<backupId>/
   offered to keep the data as a device-only account, using the existing
   owner re-key flow (`rekeyOwner`), or to discard it. Data is never locked
   out.
-- Restoring onto a phone that already has Balsm data replaces it, after a
-  confirm dialog.
+- Restoring onto a phone that already has Balsm data (changed 2026-12-08,
+  design R4.2/4.6/4.7) asks first: **Add what's missing** (default) or
+  **Replace**. Add what's missing merges without changing or removing
+  anything: the snapshot is staged, opened as the app's database (so its
+  schema is upgraded first), other accounts' rows are dropped from it, the
+  backup's own self profile takes the phone's self profile id and default
+  groups take the phone's ids, then rows whose primary key the phone lacks are
+  inserted (`INSERT OR IGNORE`, parents before children, one transaction, the
+  append-only guards untouched); the phone's row wins any conflict. Sync
+  state, caches, the profile selection and map packs are never merged. Files
+  go first, only names the owner lacks. No swap, no takeover: the phone keeps
+  its own backup. Replace (ticked confirmation) first backs up the phone as it
+  is, marked `beforeRestore`, so it stays in history to undo; if that cannot
+  be saved the patient may retry or deliberately replace without a copy.
+- Someone else's backup, picked while signed in, is merged as a separate
+  family profile of the signed-in account (never into its own profile, never
+  a replace).
+- A copy from the history can be restored (Add what's missing or Replace);
+  a replace of an older copy cut short is finished with that same copy.
 
 ### Consent and settings
 
@@ -394,8 +449,11 @@ counts of medical items.
 
 ## Follow-ups (not in this build)
 
-- Reminder notification when backup is off or older than 7 days.
-- Periodic check that the backup still decrypts.
+- Reminder notification when backup is off or older than 7 days (design §9
+  "Remind me if a backup is overdue"; the app has no local-notification
+  support yet, so the setting is not shown).
+- The recovery key's "Save as PDF" (no PDF generation in the app yet; Copy is
+  there).
 - PostHog dashboard + alert on `backup_failed` rate.
 - Cleanup of orphaned uploads from runs that never completed (e.g. under
   quota).

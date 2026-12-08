@@ -89,6 +89,11 @@ class PatientAppPrefs extends ModulePreferences {
   Future<bool> backupCellular() async => await read<bool>('backupCellular') ?? false;
   Future<void> setBackupCellular(bool v) => write('backupCellular', v);
 
+  /// How often automatic backups run; daily by default.
+  Future<BackupFrequency> backupFrequency() async =>
+      BackupFrequency.values.asNameMap()[await read<String>('backupFrequency')] ?? BackupFrequency.daily;
+  Future<void> setBackupFrequency(BackupFrequency v) => write('backupFrequency', v.name);
+
   /// When the patient agreed to cloud backup (the PDPL consent record).
   Future<DateTime?> backupConsentAt() async {
     final raw = await read<String>('backupConsentAt');

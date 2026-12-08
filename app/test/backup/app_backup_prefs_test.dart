@@ -190,4 +190,60 @@ void main() {
     await reloaded.setRestoredAccountPending(false);
     expect(await prefs.backupRestoredAccountPending(), isFalse);
   });
+
+  group('frequency', () {
+    test('daily by default; a choice persists and loads back', () async {
+      await backup.load(prefs);
+      expect(backup.frequency, BackupFrequency.daily);
+
+      await backup.setFrequency(BackupFrequency.weekly);
+
+      expect(await prefs.backupFrequency(), BackupFrequency.weekly);
+      final reloaded = AppBackupPrefs(flags: () => flags);
+      await reloaded.load(prefs);
+      expect(reloaded.frequency, BackupFrequency.weekly);
+    });
+
+    test('"only when I tap" cancels the background task; another pace brings it back', () async {
+      await prefs.setBackupEnabled(true);
+      await backup.load(prefs);
+
+      await backup.setFrequency(BackupFrequency.manual);
+      expect(scheduled, [false]);
+
+      await backup.setFrequency(BackupFrequency.monthly);
+      expect(scheduled, [false, true]);
+    });
+
+    test('loaded as manual: turning backup on does not schedule the task', () async {
+      await prefs.setBackupFrequency(BackupFrequency.manual);
+      await backup.load(prefs);
+
+      await backup.setEnabled(true);
+
+      expect(backup.active, isTrue);
+      expect(scheduled, isNot(contains(true)));
+    });
+
+    test('the same pace again does nothing', () async {
+      await backup.load(prefs);
+      var n = 0;
+      backup.addListener(() => n++);
+      await backup.setFrequency(BackupFrequency.daily);
+      expect(n, 0);
+      expect(scheduled, isEmpty);
+    });
+  });
+
+  test('setHasKeptBackup notifies only on a change', () {
+    var n = 0;
+    backup
+      ..addListener(() => n++)
+      ..setHasKeptBackup(true)
+      ..setHasKeptBackup(true);
+    expect(backup.hasKeptBackup, isTrue);
+    expect(n, 1);
+    backup.setHasKeptBackup(false);
+    expect(n, 2);
+  });
 }

@@ -24,6 +24,7 @@ class AppBackupPrefs extends BackupPrefs {
   bool _enabled = false;
   BackupTarget _target = PatientAppPrefs.defaultBackupTarget();
   bool _cellular = false;
+  BackupFrequency _frequency = BackupFrequency.daily;
   bool _passwordSet = false;
   bool _bannerDismissed = false;
   bool _hasKept = false;
@@ -41,6 +42,8 @@ class AppBackupPrefs extends BackupPrefs {
   BackupTarget get target => _target;
   @override
   bool get cellular => _cellular;
+  @override
+  BackupFrequency get frequency => _frequency;
   @override
   bool get passwordSet => _passwordSet;
   @override
@@ -63,17 +66,20 @@ class AppBackupPrefs extends BackupPrefs {
     _enabled = await prefs.backupEnabled();
     _target = await prefs.backupTarget();
     _cellular = await prefs.backupCellular();
+    _frequency = await prefs.backupFrequency();
     _passwordSet = await prefs.backupPasswordSet();
     _bannerDismissed = await prefs.backupPasswordBannerDismissed();
     _consentAt = await prefs.backupConsentAt();
     _consentDeclined = await prefs.backupConsentDeclined();
     _restoredAccountPending = await prefs.backupRestoredAccountPending();
     _restoreAsked = await prefs.backupRestoreAsked();
-    _scheduled = active;
+    _scheduled = _automatic;
     notifyListeners();
   }
 
-  /// Set by bootstrap once the key vault has been asked.
+  /// Set by bootstrap once the key vault has been asked, and again whenever
+  /// the cloud copy is deleted.
+  @override
   void setHasKeptBackup(bool value) {
     if (_hasKept == value) return;
     _hasKept = value;
@@ -83,13 +89,16 @@ class AppBackupPrefs extends BackupPrefs {
   /// The flags changed: schedule or cancel the daily task when that flipped
   /// whether backup is allowed.
   void flagsChanged() {
-    if (_scheduled == null || _scheduled == active) return;
+    if (_scheduled == null || _scheduled == _automatic) return;
     unawaited(_reschedule());
   }
 
+  /// Automatic backups run: on, allowed, and not "only when I tap".
+  bool get _automatic => active && _frequency != BackupFrequency.manual;
+
   Future<void> _reschedule() {
-    _scheduled = active;
-    return scheduler?.call(active) ?? Future.value();
+    _scheduled = _automatic;
+    return scheduler?.call(_automatic) ?? Future.value();
   }
 
   @override
@@ -114,6 +123,17 @@ class AppBackupPrefs extends BackupPrefs {
     _target = value;
     notifyListeners();
     await _prefs?.setBackupTarget(value);
+  }
+
+  /// "Only when I tap Back up now" also stops the daily background task;
+  /// any other pace keeps it (each run checks whether it is due).
+  @override
+  Future<void> setFrequency(BackupFrequency value) async {
+    if (_frequency == value) return;
+    _frequency = value;
+    notifyListeners();
+    await _prefs?.setBackupFrequency(value);
+    await _reschedule();
   }
 
   @override

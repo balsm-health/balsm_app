@@ -39,7 +39,7 @@ import '../../balsm_app/pregnancy/profile_pregnancy_babies.dart';
 import '../../balsm_app/routes.dart';
 import '../../balsm_app/screens/backup_consent_sheet.dart' show startBackupConsent;
 import '../../balsm_app/screens/care_team_screen.dart';
-import '../../balsm_app/screens/restore_flow.dart' show reopenAppDatabaseProvider;
+import '../../balsm_app/screens/restore_flow.dart' show reopenAppDatabaseProvider, restoreBackupVersion;
 import '../../balsm_app/shell.dart';
 import '../../balsm_app/storage_target.dart';
 import '../../balsm_app/vault/bind_file_store.dart';
@@ -307,6 +307,8 @@ Future<void> bootstrap({
           syncing: (context, target) => syncedTo(target, AppScope.of(context)),
           startBackup: startBackupConsent,
           balsmCloudSync: (context) => balsmCloudSyncAvailable(AppScope.of(context)),
+          // Backup history: an older copy of this phone's own backup.
+          restoreVersion: restoreBackupVersion,
         ),
       ),
       // Fan out telemetry to a list of providers: Sentry (crash/diagnostics) and
@@ -450,6 +452,9 @@ Future<void> bootstrap({
           },
           onlineStream: connectivityOnlineStream(),
           onProgress: progress,
+          // iCloud Keychain always counts as syncing (iOS cannot tell when it
+          // is off); Block Store only with a screen lock.
+          keySyncs: () => backupKeyVault(keychain).cloudCopyAvailable(),
         );
         ref.onDispose(service.dispose);
         return service;
@@ -481,6 +486,7 @@ Future<void> bootstrap({
                   keychain: keychain,
                   locations: backupLocations,
                   closeDb: dbHandle.closeForRestore,
+                  liveDb: () => dbHandle.current,
                   interactive: true,
                   // Marks the backup this installation wrote ("This phone").
                   installId: backupDevice?.installId,
@@ -495,6 +501,7 @@ Future<void> bootstrap({
             keychain: ref.watch(secureStorageProvider),
             locations: backupLocations,
             closeDb: dbHandle.closeForRestore,
+            liveDb: () => dbHandle.current,
             installId: backupDevice?.installId,
           ),
         ),
@@ -553,12 +560,16 @@ Future<void> bootstrap({
   // the flag and the patient's settings first.
   container.read(backupDebouncerProvider);
   unawaited(container.read(backupServiceProvider).hydrateStatus());
+  // The weekly quiet check that the backup can be restored (`BkHealth`):
+  // only when it is a week old, on Wi-Fi unless mobile data is allowed.
+  unawaited(container.read(backupServiceProvider).checkHealthIfDue());
   // A backup this phone made earlier stays restorable with the flag off.
   unawaited(
     backupKeyVault(keychain).read().then((k) => state.backup.setHasKeptBackup(k != null)).catchError((_) {}),
   );
   unawaited(
-    loadBackupSettings(flags: flags, prefs: paPrefs).then((s) => registerBackupScheduler(enabled: s.enabled)),
+    loadBackupSettings(flags: flags, prefs: paPrefs)
+        .then((s) => registerBackupScheduler(enabled: s.enabled && s.frequency != BackupFrequency.manual)),
   );
   // Which social providers the server accepts (GET /auth/providers): asked at
   // every start; Welcome, the email screen and Account details ask again.

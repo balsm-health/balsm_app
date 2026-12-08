@@ -1,0 +1,37 @@
+appId: app.balsm.health
+# Row 38, step 1: shows this backup's recovery key (design 6e, `BkRecoveryKey`).
+# PRECONDITION: Android offers a recovery key only when the backup's key cannot
+# sync, i.e. the phone has NO screen lock (Settings > Security > Screen lock:
+# None) before the backup is made. With a screen lock the card is not shown and
+# this flow fails at its first wait. Runs after `_make_backup.yaml`.
+# The key is never in a log or a test file: read it from the screenshot
+# (evidence/.../38a-recovery-key-make/38a-recovery-key.png, delete it after the
+# run) and pass it to 38b as RECOVERY_KEY.
+---
+- runFlow: _open_backup_settings.yaml
+- extendedWaitUntil:
+    visible:
+      id: "backup.recoveryKeyCard"
+    timeout: 30000
+- takeScreenshot: 38a-key-card
+- tapOn:
+    id: "backup.cloud.gdrive"
+- scrollUntilVisible:
+    element:
+      id: "backup.keyRow"
+    direction: DOWN
+- tapOn:
+    id: "backup.recoveryKey"
+- extendedWaitUntil:
+    visible:
+      id: "recoveryKey.ack"
+    timeout: 30000
+- assertVisible:
+    id: "recoveryKey.copy"
+- assertVisible:
+    id: "recoveryKey.instead"
+- takeScreenshot: 38a-recovery-key
+- tapOn:
+    id: "recoveryKey.ack"
+- tapOn:
+    id: "recoveryKey.done"

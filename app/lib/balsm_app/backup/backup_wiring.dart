@@ -25,6 +25,7 @@ Future<BackupSettings> loadBackupSettings({required FeatureFlags flags, required
       enabled: cloudBackupAllowed(flags) && await prefs.backupEnabled(),
       target: await prefs.backupTarget(),
       cellular: await prefs.backupCellular(),
+      frequency: await prefs.backupFrequency(),
     );
 
 const _disk = MethodChannel('balsm/disk');
@@ -317,6 +318,7 @@ RestoreEngine buildRestoreEngine(
   required SecureStorageWrapper keychain,
   required BackupLocations locations,
   Future<void> Function()? closeDb,
+  AppDatabase Function()? liveDb,
   bool interactive = false,
   String? installId,
 }) =>
@@ -333,7 +335,27 @@ RestoreEngine buildRestoreEngine(
       freeBytes: diskFreeBytes,
       lockFile: locations.lockFile,
       installId: installId,
+      // "Add what's missing" merges into the open database; the backup's
+      // snapshot is opened as an AppDatabase so the app's own schema upgrade
+      // runs on it first.
+      liveDb: liveDb,
+      openStaged: openStagedSnapshot,
     );
+
+/// Opens a staged backup snapshot (SQLCipher, keyed with [keyHex]) as the
+/// app's database, which runs the app's schema upgrade (`beforeOpen`) on it,
+/// so an older backup merges column for column. The caller closes it.
+Future<AppDatabase> openStagedSnapshot(File file, String keyHex) async {
+  final db = AppDatabase.openKeyed(file.path, keyHex);
+  try {
+    // Opens it (and runs the upgrade) now, so a bad snapshot fails here.
+    await db.customSelect('SELECT 1').get();
+  } on Object {
+    await db.close();
+    rethrow;
+  }
+  return db;
+}
 
 /// Finishes or undoes a restore the app was killed in the middle of. Must
 /// run at boot before anything opens the database, whether or not the

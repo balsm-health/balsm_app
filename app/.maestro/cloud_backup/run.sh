@@ -132,6 +132,25 @@ row() {
     # 25/26 (restore offered after signing in; an online backup from Use on this device
     # only) need an online test account: run by hand (README).
     24) reinstall; flow _make_backup.yaml; reinstall; flow 24-someone-elses-backup.yaml ;;
+    # 36/37 run on row 03's end state (a restored device-only account, backup on).
+    36) row 03; flow 36-restore-add-missing.yaml ;;
+    37) row 03; flow 37-replace-saved-copy.yaml ;;
+    # 38: the phone must have NO screen lock before the backup is made (Android offers a
+    # recovery key only then). Step 1 shows the key (read it from the screenshot); step 2
+    # needs it: RECOVERY_KEY=<key> run.sh row 38.
+    38)
+      reinstall; flow _make_backup.yaml; flow 38a-recovery-key-make.yaml
+      if [[ -z "${RECOVERY_KEY:-}" ]]; then
+        echo "row 38: set RECOVERY_KEY to the key in 38a's screenshot and run: run.sh flow 38b-recovery-key-restore.yaml -e RECOVERY_KEY=..."
+        return 2
+      fi
+      reinstall; flow 38b-recovery-key-restore.yaml -e RECOVERY_KEY="$RECOVERY_KEY" ;;
+    # 39: two copies in the history (backup, TestMedBeta, backup again), then the older one.
+    39)
+      reinstall; flow _make_backup.yaml
+      flow _add_fake_med.yaml -e MED_NAME=TestMedBeta; flow 00-back-up-now.yaml
+      flow 39-history-older-copy-add.yaml ;;
+    40) reinstall; flow _make_backup.yaml; flow 40-cloud-health-frequency.yaml ;;
     *) echo "no flow for row $1 (see README: N/A or not automatable)"; return 2 ;;
   esac
 }
@@ -144,7 +163,8 @@ case "${1:-}" in
   logcat) logcat "$2" ;;
   all)
     rc=0
-    for r in 00 03 13 18 20 08 11 23 24 12; do row "$r" || rc=1; done
+    # 38 needs a phone with no screen lock and a key read by hand: run it alone.
+    for r in 00 03 13 18 20 08 11 23 24 36 37 39 40 12; do row "$r" || rc=1; done
     uninstall
     exit $rc ;;
   *) sed -n '2,14p' "$0"; exit 2 ;;

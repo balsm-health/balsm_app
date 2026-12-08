@@ -57,9 +57,10 @@ const Set<String> kNonPhiAllowlist = {
   'step', 'variant', 'enabled', 'source', 'result',
   // Cloud backup outcomes: the target ('icloud' | 'drive'), coarse size and
   // uploaded-file buckets, a constant error class, and where a restored key
-  // came from ('keychain' | 'password'). Never names or counts
+  // came from ('keychain' | 'password' | 'recovery_key'), and how a restore
+  // met the phone's data ('mode': 'add' | 'replace'). Never names or counts
   // of medical items.
-  'target', 'size_bucket', 'files_bucket', 'error_class', 'key_source',
+  'target', 'size_bucket', 'files_bucket', 'error_class', 'key_source', 'mode',
   // Support-only session replay (super properties while it runs): a flag, when
   // the consent runs out, and a random code with no link to the person.
   'support_recording', 'support_recording_expires_at', 'support_code',

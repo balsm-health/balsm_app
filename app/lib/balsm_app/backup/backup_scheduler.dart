@@ -90,7 +90,8 @@ void backupCallbackDispatcher() {
 /// free space is unknown there and a key that exists only in Block Store
 /// cannot be read (the run then fails and the app retries later).
 ///
-/// Returns whether backup is still enabled (so the schedule can be kept).
+/// Returns whether automatic backups are still on (so the schedule can be
+/// kept): false when backup is off or set to "Only when I tap Back up now".
 Future<bool> runBackgroundBackup() async {
   WidgetsFlutterBinding.ensureInitialized();
   FlavorConfig.initFromEnvironment();
@@ -104,7 +105,9 @@ Future<bool> runBackgroundBackup() async {
   );
   await flags.load();
   Future<BackupSettings> settings() => loadBackupSettings(flags: flags, prefs: prefs);
-  if (!(await settings()).enabled) return false;
+  final current = await settings();
+  // Off, or "Only when I tap Back up now": stop waking the phone.
+  if (!current.enabled || current.frequency == BackupFrequency.manual) return false;
 
   final keychain = SecureStorageWrapper();
   if (await keychain.readToken(RestoreEngine.stagingDbKeyStorageKey) != null) return true;

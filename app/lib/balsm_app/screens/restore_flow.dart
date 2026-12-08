@@ -31,6 +31,7 @@ import '../app_state.dart';
 import '../auth/device_account_remover.dart' show kDeviceAccountFlowKeys, kDeviceAccountSessionTokens;
 import '../auth/go_online_controller.dart' show GoOnlineController;
 import '../backup/app_backup_prefs.dart';
+import '../backup/backup_wiring.dart' show keptBackupIdProvider;
 import '../kit.dart';
 import '../prefs.dart';
 import '../routes.dart';
@@ -153,6 +154,10 @@ class RestoredData {
     await _files().mergeOwnerFiles(from: from, to: to);
     await _reopen();
   }
+
+  /// Gives every provider a fresh connection to the database, after a merge
+  /// restore wrote into it ("Add what's missing").
+  Future<void> reopen() => _reopen();
 
   /// Deletes everything [owner] has on this phone.
   Future<void> discard(String owner) async {
@@ -331,6 +336,17 @@ class RestoreExitSignIn extends RestoreExit {
   final String? provider;
 }
 
+/// How a backup is restored onto a phone that already has a journal
+/// (`BkRestoreOnto`).
+enum RestoreOntoChoice {
+  /// "Add what's missing": keeps everything here, brings in what only the
+  /// backup has.
+  add,
+
+  /// "Replace this phone's journal".
+  replace,
+}
+
 /// Opens the restore flow over [context]; the result says what to do next.
 /// See [RestoreFlow] for the parameters.
 Future<RestoreExit?> openRestoreFlow(
@@ -341,6 +357,8 @@ Future<RestoreExit?> openRestoreFlow(
   BackupTarget? target,
   BackupCandidate? candidate,
   List<BackupCandidate>? found,
+  int? generation,
+  DateTime? generationAt,
 }) =>
     Navigator.of(context).push<RestoreExit>(
       MaterialPageRoute<RestoreExit>(
@@ -352,10 +370,43 @@ Future<RestoreExit?> openRestoreFlow(
           target: target,
           candidate: candidate,
           found: found,
+          generation: generation,
+          generationAt: generationAt,
           exitOnSwitch: candidate != null,
         ),
       ),
     );
+
+/// Backup history's Continue on an older copy (`BkHistory` → `BkRestoreOnto`):
+/// finds this phone's own backup in the cloud it backs up to (the one the
+/// key vault holds) and restores [version] of it, asking Add what's missing
+/// or Replace first. Not found: says so, and nothing changes.
+Future<void> restoreBackupVersion(BuildContext context, WidgetRef ref, BackupVersion version) async {
+  final s = AppScope.of(context);
+  final target = s.backup.target;
+  final keptId = ref.read(keptBackupIdProvider);
+  final engineFor = ref.read(restoreEngineForProvider);
+  BackupCandidate? own;
+  try {
+    final id = await keptId();
+    if (id != null) own = (await engineFor(target).discover()).where((c) => c.backupId == id).firstOrNull;
+  } on Object {
+    own = null;
+  }
+  if (!context.mounted) return;
+  if (own == null) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.strings.restore.version_missing)));
+    return;
+  }
+  await openRestoreFlow(
+    context,
+    replaceExisting: true,
+    target: target,
+    candidate: own,
+    generation: version.generation,
+    generationAt: version.createdAt,
+  );
+}
 
 /// The owner's email as "This backup belongs to a Balsm account" shows it
 /// (`BK_OWNER_MASKED`): its first letter, then dots, then the domain.
@@ -524,6 +575,30 @@ class _WrongPassword extends _RestoreView {
   final int tries;
 }
 
+/// The backup has no password but a recovery key, or "Use your recovery
+/// key" was picked (`BkRecoveryEnter`); [wrong]: the last key did not open it.
+class _RecoveryKey extends _RestoreView {
+  const _RecoveryKey({this.wrong = false});
+  final bool wrong;
+}
+
+/// Replace was chosen with backup on: a copy of this phone is being saved to
+/// its backup history first, so the replace can be undone.
+class _SavingFirst extends _RestoreView {
+  const _SavingFirst();
+}
+
+/// That copy could not be saved: try again, replace without it on purpose,
+/// or cancel. Nothing on this phone has changed.
+class _SaveFailed extends _RestoreView {
+  const _SaveFailed();
+}
+
+/// The copy picked from the backup history is no longer in the backup.
+class _VersionGone extends _RestoreView {
+  const _VersionGone();
+}
+
 class _Unrecoverable extends _RestoreView {
   const _Unrecoverable();
 }
@@ -636,12 +711,15 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     required this.prefs,
     required this.replaceExisting,
     required this.replaceLockedAccount,
-    required this.confirmReplace,
+    required this.chooseOnto,
     required this.exit,
+    required this.forgetRecoveryKey,
     this.deviceOnlySetup = false,
     BackupTarget? target,
     this.preselected,
     List<BackupCandidate>? found,
+    this.generation,
+    this.generationAt,
   })  : _target = target ?? PatientAppPrefs.defaultBackupTarget(),
         _asked = target,
         _found = found ?? const [],
@@ -660,9 +738,18 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   final bool replaceLockedAccount;
 
   /// "This phone already has your journal" (`BkRestoreOnto`) for the chosen
-  /// backup: true only once Replace is confirmed.
-  final Future<bool> Function(BackupCandidate c) confirmReplace;
+  /// backup: Add what's missing, Replace (confirmed), or null (Back).
+  /// [canAdd]: an account is on this phone to add into.
+  final Future<RestoreOntoChoice?> Function(BackupCandidate c, {required bool canAdd}) chooseOnto;
   final void Function(RestoreExit) exit;
+
+  /// Clears the recovery key field once the key has opened the backup.
+  final VoidCallback forgetRecoveryKey;
+
+  /// A copy from the backup history to restore (`BkHistory`); null: the
+  /// newest. [generationAt] is when it was made.
+  final int? generation;
+  final DateTime? generationAt;
 
   /// Opened from "Use on this device only" with no account on the phone: an
   /// online account's backup is not restored here (see [_OnlineOwner]).
@@ -711,9 +798,23 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   int _wrongTries = 0;
   bool _disposed = false;
 
-  /// Replacing this phone's data was confirmed for the chosen backup, so a
-  /// retry after the connection dropped does not ask again.
-  bool _replaceConfirmed = false;
+  /// How to restore onto this phone's data, once chosen for the chosen
+  /// backup, so a retry after the connection dropped does not ask again.
+  RestoreOntoChoice? _onto;
+
+  /// Before a Replace: this phone's copy was saved, or the patient chose to
+  /// replace without one.
+  bool _saveSettled = false;
+
+  /// Someone else's backup the patient chose to add as a separate profile
+  /// (`BkSeparateProfile`), so a retry carries on without asking again.
+  ManifestAccount? _separateOwner;
+
+  /// The run adds to this phone ("Add what's missing", or a separate
+  /// profile) rather than replacing it.
+  bool get _adding => _onto == RestoreOntoChoice.add || _separateOwner != null;
+
+  String get _mode => _adding ? 'add' : 'replace';
 
   /// Settings: the iCloud list, kept while Google Drive is looked in.
   _Backups? _list;
@@ -876,7 +977,9 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     if (_candidate?.backupId != c.backupId) {
       _wrongTries = 0;
       _whoseConfirmed = false;
-      _replaceConfirmed = false;
+      _onto = null;
+      _saveSettled = false;
+      _separateOwner = null;
       _choice = null;
     }
     _candidate = c;
@@ -896,17 +999,44 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// Back to the password from the wrong-password screen.
   void askPasswordAgain() => _show(_Password(wrong: false, tries: _wrongTries));
 
+  /// The chosen backup has a recovery key (`BkForgotPw` offers it).
+  bool get hasRecoveryKey => _candidate?.header.recoveryKey != null;
+
+  /// The chosen backup has a password to go back to.
+  bool get hasPassword => _candidate?.header.wrappedKey != null;
+
+  /// "Use your recovery key" (`BkRecoveryEnter`).
+  void useRecoveryKey() => _show(const _RecoveryKey());
+
+  /// The key was edited after a wrong one: the error goes.
+  void recoveryKeyEdited() {
+    if (value case _RecoveryKey(wrong: true)) _show(const _RecoveryKey());
+  }
+
+  /// Unlocks with the recovery key typed in [text]; nothing happens until it
+  /// reads as a key. The key is never logged or kept.
+  Future<void> submitRecoveryKey(String text) async {
+    final key = RecoveryKey.tryParse(text);
+    if (key == null) return;
+    _show(const _Loading());
+    await _resolve(null, recoveryKey: key);
+  }
+
   /// The restored data is in place: says so, then [done] leaves.
   void _finished() => _show(_done());
 
   /// "Everything's back" for the chosen backup: what came back, and where
   /// backup carries on.
   _Done _done({_RestoreView? next}) => _Done(
-        _candidate?.header.createdAt,
+        _backupAt,
         next: next,
         summary: _summary,
-        backupTo: prefs.enabled ? _target : null,
+        // Added to: this phone keeps backing up where it did.
+        backupTo: prefs.enabled ? (_adding ? prefs.target : _target) : null,
       );
+
+  /// When the copy being restored was made.
+  DateTime? get _backupAt => generationAt ?? _candidate?.header.createdAt;
 
   /// Continue on the done screen: the step it leads to, else leave.
   void done() {
@@ -914,13 +1044,15 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     exit(const RestoreExitDone());
   }
 
-  Future<void> _resolve(String? password) async {
+  Future<void> _resolve(String? password, {RecoveryKey? recoveryKey}) async {
     final engine = _engine;
     final c = _candidate;
     if (engine == null || c == null || _disposed) return;
     final KeyResolution resolution;
     try {
-      resolution = await engine.resolveKey(c, password: password);
+      resolution = await engine.resolveKey(c, password: password, recoveryKey: recoveryKey);
+    } on RestoreWrongRecoveryKeyException {
+      return _show(const _RecoveryKey(wrong: true));
     } on RestoreWrongPasswordException {
       _wrongTries++;
       return _show(
@@ -932,13 +1064,21 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       return _show(const _Failed());
     }
     switch (resolution) {
+      // No password, only a recovery key: straight to it.
+      case PasswordNeeded(password: false, recoveryKey: true):
+        _show(const _RecoveryKey());
       case PasswordNeeded():
         _show(_Password(wrong: false, tries: _wrongTries));
       case Unrecoverable():
         _show(const _Unrecoverable());
       case KeyResolved(:final keys):
         _keys = keys;
-        _keySource = password == null ? 'keychain' : 'password';
+        _keySource = switch ((password, recoveryKey)) {
+          (_, _?) => 'recovery_key',
+          (_?, null) => 'password',
+          _ => 'keychain',
+        };
+        if (recoveryKey != null) forgetRecoveryKey();
         await _begin();
     }
   }
@@ -953,7 +1093,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     if (engine == null || c == null || keys == null) return;
     final List<ManifestAccount> owners;
     try {
-      owners = await engine.preflight(c, keys);
+      owners = await engine.preflight(c, keys, generation: generation);
     } on Object catch (e) {
       return _failed(e);
     }
@@ -964,6 +1104,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     // Another account's backup, signed in: only ever a separate profile,
     // asked before anything is written.
     if (!finishing && _choice == null && current != null && owner != null && !owners.any((a) => a.id == current)) {
+      if (_separateOwner case final chosen? when chosen.id == owner.id) return _mergeSeparate(chosen, current);
       return _show(_Separate(owner));
     }
     if (!finishing && deviceOnlySetup && current == null && owner != null) {
@@ -976,34 +1117,104 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     await _proceed();
   }
 
-  /// Asks before replacing this phone's data, then restores.
+  /// Asks how to restore onto this phone's data (`BkRestoreOnto`), then
+  /// adds what's missing, or saves this phone first and replaces it.
   Future<void> _proceed() async {
     final engine = _engine;
     final c = _candidate;
     final keys = _keys;
     if (engine == null || c == null || keys == null) return;
     final finishing = c.backupId == _finishing;
-    if (replaceExisting && !finishing && !_replaceConfirmed) {
-      if (!await confirmReplace(c)) {
-        // Not confirmed: nothing written. Back to the list, else leave.
+    if (replaceExisting && !finishing && _onto == null) {
+      final choice = await chooseOnto(c, canAdd: _current != null);
+      if (choice == null) {
+        // Nothing chosen: nothing written. Back to the list, else leave.
         if (_disposed || backToList()) return;
         return exit(const RestoreExitFresh());
       }
-      _replaceConfirmed = true;
+      _onto = choice;
     }
     // The screen closed while the key was resolved or the page was up: stop
     // before anything is written.
     if (_disposed) return;
-    _log('restore_started', {'target': _target.name});
+    if (_onto == RestoreOntoChoice.add) {
+      final current = _current;
+      if (current == null) return _show(const _Failed());
+      // Nothing is replaced and no account changes: no target, takeover or
+      // password to record; this phone keeps its own backup.
+      if (!await _merge(engine, c, keys, MergeOwnAccount(current))) return;
+      _summary = await container.read(restoredSummaryProvider)();
+      return _finished();
+    }
+    // Replace with backup on: this phone as it is now goes to its backup
+    // history first, so the replace can be undone.
+    if (_onto == RestoreOntoChoice.replace && !_saveSettled && prefs.active) {
+      _show(const _SavingFirst());
+      final saved = await _saveFirst();
+      if (_disposed) return;
+      if (!saved) return _show(const _SaveFailed());
+      _saveSettled = true;
+    }
+    _log('restore_started', {'target': _target.name, 'mode': _mode});
     await _run(engine, c, keys);
   }
 
-  /// "Add as a separate profile" (`BkSeparateProfile`): restores, then keeps
-  /// the backup's owner as a separate family profile of this account.
-  Future<void> addSeparate(ManifestAccount account) => mismatch(account, MismatchChoice.family, restored: false);
+  /// Saves this phone to its backup history before a Replace; false when it
+  /// could not be. A copy of this phone's own history about to be restored
+  /// is kept by that run.
+  Future<bool> _saveFirst() async {
+    try {
+      return await container.read(backupServiceProvider).saveBeforeReplace(keep: generation);
+    } on Object {
+      return false;
+    }
+  }
+
+  /// "Try again" on [_SaveFailed].
+  Future<void> retrySave() async {
+    _show(const _SavingFirst());
+    await _proceed();
+  }
+
+  /// "Replace without a copy" on [_SaveFailed]: a deliberate choice.
+  Future<void> replaceWithoutCopy() async {
+    _saveSettled = true;
+    _show(const _Loading());
+    await _proceed();
+  }
+
+  /// Cancel on [_SaveFailed]: nothing was written. Back to the list, else
+  /// leave; picking the backup again asks again.
+  void cancelReplace() {
+    _onto = null;
+    _saveSettled = false;
+    if (!backToList()) exit(const RestoreExitFresh());
+  }
+
+  /// "Add as a separate profile" (`BkSeparateProfile`): the backup's owner is
+  /// added to this account as a separate family profile. Nothing on this
+  /// phone is replaced, and nothing is merged into the patient's own profile.
+  Future<void> addSeparate(ManifestAccount account) async {
+    final current = _current;
+    if (current == null) return _show(const _Failed());
+    _separateOwner = account;
+    await _mergeSeparate(account, current);
+  }
+
+  Future<void> _mergeSeparate(ManifestAccount account, String current) async {
+    final engine = _engine;
+    final c = _candidate;
+    final keys = _keys;
+    if (engine == null || c == null || keys == null || _disposed) return;
+    final into = MergeAsSeparateProfile(from: account.id, to: current, displayName: restoredOwnerName(account));
+    if (!await _merge(engine, c, keys, into)) return;
+    _log('restore_kept_as_family', {'target': _target.name});
+    _show(_FamilyDone(account));
+  }
 
   /// Cancel on [_Separate]: nothing was written. Back to the list, else leave.
   void cancelSeparate() {
+    _separateOwner = null;
     if (!backToList()) exit(const RestoreExitFresh());
   }
 
@@ -1081,14 +1292,17 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     await search(_target);
   }
 
-  Future<void> _run(RestoreEngine engine, BackupCandidate c, BackupKeys keys) async {
+  /// Follows a restore or a merge ([run]) to its end with progress; null
+  /// when it stopped (paused, or failed), which is already shown.
+  /// [swaps]: a restore, which may have replaced the database file.
+  Future<List<ManifestAccount>?> _follow(Stream<RestoreProgress> Function() run, {required bool swaps}) async {
     var stage = 'manifest';
     var fraction = 0.0;
     _show(const _Progress('manifest', 0));
     _watchSlow(stage, fraction);
     List<ManifestAccount>? accounts;
     try {
-      await for (final p in engine.restore(c, keys)) {
+      await for (final p in run()) {
         switch (p) {
           case RestoreStep():
             stage = p.stage;
@@ -1105,15 +1319,40 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       // keeps what it fetched; it carries on once back online.
       if (_isNetwork(e)) {
         _log('restore_paused', {'target': _target.name});
-        return _paused(stage, fraction);
+        _paused(stage, fraction);
+        return null;
       }
-      return _failed(e);
+      _failed(e);
+      return null;
     } finally {
       // The engine closed the database (if it got that far) and moved a
       // file into its place, or put the old one back: every provider
       // reopens whichever is there now.
-      container.invalidate(appDatabaseProvider);
+      if (swaps) container.invalidate(appDatabaseProvider);
     }
+    _slowTimer?.cancel();
+    return accounts ?? const [];
+  }
+
+  /// "Add what's missing" ([into]: this account, or a separate profile):
+  /// brings in what only the backup has, then reopens the database so every
+  /// screen reads it. False when it stopped (already shown).
+  Future<bool> _merge(RestoreEngine engine, BackupCandidate c, BackupKeys keys, MergeInto into) async {
+    _log('restore_started', {'target': _target.name, 'mode': _mode});
+    final accounts = await _follow(() => engine.merge(c, keys, into: into, generation: generation), swaps: false);
+    if (accounts == null) return false;
+    try {
+      await container.read(restoredDataProvider).reopen();
+    } on Object {
+      // The rows are in; screens read them once they next open the database.
+    }
+    _log('restore_completed', {'target': _target.name, 'key_source': _keySource, 'mode': _mode});
+    return true;
+  }
+
+  Future<void> _run(RestoreEngine engine, BackupCandidate c, BackupKeys keys) async {
+    final accounts = await _follow(() => engine.restore(c, keys, generation: generation), swaps: true);
+    if (accounts == null) return;
     // The restored backup is this phone's now: later backups go on in the
     // cloud it came from (not a fresh copy in the default one), and deleting
     // the backup or an account reaches it.
@@ -1125,16 +1364,15 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       // Backups would then start a copy in the saved target; the restored
       // one stays reachable from the restore flow.
     }
-    _slowTimer?.cancel();
-    _log('restore_completed', {'target': _target.name, 'key_source': _keySource});
+    _log('restore_completed', {'target': _target.name, 'key_source': _keySource, 'mode': _mode});
     _summary = await container.read(restoredSummaryProvider)();
     if (replaceLockedAccount) {
       try {
         // Recorded first: a kill between the two still leaves the restored
         // account to finish setting up (Welcome's "Finish restore").
-        final first = accounts?.firstOrNull;
+        final first = accounts.firstOrNull;
         if (first != null) await _record.write(first);
-        await _dropLockedAccount(accounts ?? const []);
+        await _dropLockedAccount(accounts);
       } on Object {
         // The restored data is in place; dropping the locked account's keys
         // is retried when the restored account is set up.
@@ -1149,7 +1387,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
         // Only the settings' "Password: set" line depends on it.
       }
     }
-    await _accounts(accounts ?? const []);
+    await _accounts(accounts);
   }
 
   /// Choosing a backup to restore answers the one-time "Back up to
@@ -1279,6 +1517,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       RestoreNewerVersionException() => (const _Newer(), 'newer_version'),
       RestoreInsufficientSpaceException(:final neededBytes) => (_Space(neededBytes), 'insufficient_space'),
       BackupBusyException() => (const _Busy(), 'busy'),
+      RestoreVersionGoneException() => (const _VersionGone(), 'version_gone'),
       RestoreInterruptedException() => (const _Blocked(), 'interrupted'),
       // Past the key (a wrong password never gets here: [_resolve] reports
       // it), these are the backup's own content failing: a manifest that does
@@ -1290,7 +1529,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       SocketException() || TimeoutException() => (const _Failed(), 'network'),
       _ => (const _Failed(), 'other'),
     };
-    _log('restore_failed', {'target': _target.name, 'error_class': errorClass});
+    _log('restore_failed', {'target': _target.name, 'error_class': errorClass, 'mode': _mode});
     _show(view);
   }
 
@@ -1343,9 +1582,16 @@ class RestoreFlow extends ConsumerStatefulWidget {
     this.target,
     this.candidate,
     this.found,
+    this.generation,
+    this.generationAt,
     this.exitOnSwitch = false,
     super.key,
   });
+
+  /// A copy from the backup history (`BkHistory`) to restore instead of the
+  /// newest, made at [generationAt].
+  final int? generation;
+  final DateTime? generationAt;
 
   final bool replaceExisting;
 
@@ -1386,6 +1632,10 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
   final _email = TextEditingController();
   final _lockPassword = TextEditingController();
 
+  /// The recovery key as typed: never logged or stored, cleared once it has
+  /// opened the backup and when the flow closes.
+  final _recoveryKey = TextEditingController();
+
   bool _emailSeeded = false;
 
   @override
@@ -1398,12 +1648,15 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
       prefs: AppScope.of(context).backup,
       replaceExisting: widget.replaceExisting,
       replaceLockedAccount: widget.replaceLockedAccount,
-      confirmReplace: _confirmReplace,
+      chooseOnto: _chooseOnto,
       exit: _exit,
+      forgetRecoveryKey: _recoveryKey.clear,
       deviceOnlySetup: widget.deviceOnlySetup,
       target: widget.target,
       preselected: widget.candidate,
       found: widget.found,
+      generation: widget.generation,
+      generationAt: widget.generationAt,
     );
     // The device-only account's email starts as the restored account's.
     _c.addListener(() {
@@ -1424,6 +1677,9 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
     _password.dispose();
     _email.dispose();
     _lockPassword.dispose();
+    _recoveryKey
+      ..clear()
+      ..dispose();
     super.dispose();
   }
 
@@ -1458,25 +1714,25 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
     rootNav.popUntil((route) => route.isFirst);
   }
 
-  /// "Replace the data on this phone?", in the backup sheets' language (the
-  /// Disconnect sheet's frame: the cloud's mark by the title, a line, a red
-  /// button and Cancel). Only Replace answers yes; closing it any other way
-  /// restores nothing.
-  Future<bool> _confirmReplace(BackupCandidate c) async {
-    if (!mounted) return false;
+  /// "This phone already has your journal" (`BkRestoreOnto`) as its own
+  /// page: Add what's missing or Replace; closing it any other way restores
+  /// nothing (null).
+  Future<RestoreOntoChoice?> _chooseOnto(BackupCandidate c, {required bool canAdd}) async {
+    if (!mounted) return null;
     final s = AppScope.of(context);
-    final ok = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
+    return Navigator.of(context).push<RestoreOntoChoice>(
+      MaterialPageRoute<RestoreOntoChoice>(
         settings: const RouteSettings(name: 'backup/restore_onto'),
         builder: (ctx) => RestoreOntoPage(
           s: s,
-          at: c.header.createdAt,
-          onReplace: () => Navigator.pop(ctx, true),
-          onBack: () => Navigator.pop(ctx, false),
+          at: widget.generationAt ?? c.header.createdAt,
+          canAdd: canAdd,
+          savesFirst: s.backup.active,
+          onContinue: (choice) => Navigator.pop(ctx, choice),
+          onBack: () => Navigator.pop(ctx),
         ),
       ),
     );
-    return ok == true;
   }
 
   @override
@@ -1494,6 +1750,7 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
             view is! _Done &&
             view is! _FamilyDone &&
             view is! _Unlocking &&
+            view is! _SavingFirst &&
             !(view is _Loading && view.target == null),
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
@@ -1507,6 +1764,7 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
           password: _password,
           email: _email,
           lockPassword: _lockPassword,
+          recoveryKey: _recoveryKey,
           onStop: () => unawaited(_askStop(s)),
           onFresh: () => _exit(const RestoreExitFresh()),
         ),
@@ -1565,6 +1823,7 @@ class _ViewPage extends StatelessWidget {
     required this.password,
     required this.email,
     required this.lockPassword,
+    required this.recoveryKey,
     required this.onStop,
     required this.onFresh,
   });
@@ -1575,6 +1834,7 @@ class _ViewPage extends StatelessWidget {
   final TextEditingController password;
   final TextEditingController email;
   final TextEditingController lockPassword;
+  final TextEditingController recoveryKey;
   final VoidCallback onStop;
   final VoidCallback onFresh;
 
@@ -1802,6 +2062,84 @@ class _ViewPage extends StatelessWidget {
           onBack: back,
           onUnlock: () => unawaited(c.submitPassword(password.text)),
           onForgot: c.forgotPassword,
+        ),
+      // "Forgot the password?" (`BkForgotPw`).
+      _WrongPassword(tries: 0) => BackupStep(
+          s: s,
+          onBack: c.askPasswordAgain,
+          foot: [
+            button('restore.startFresh', r.start_fresh, onFresh, variant: BtnVariant.secondary),
+            Text(r.fresh_note, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+          ],
+          children: [
+            const BackupHero(icon: LucideIcons.keyRound),
+            BackupStepHeading(s: s, title: r.forgotpw_title, body: r.forgotpw_body),
+            BackupRowCard(
+              rows: [
+                if (c.hasRecoveryKey)
+                  BackupRowData(
+                    id: 'restore.useRecoveryKey',
+                    icon: LucideIcons.keySquare,
+                    label: r.use_key,
+                    sublabel: r.use_key_sub,
+                    onTap: c.useRecoveryKey,
+                  ),
+                BackupRowData(
+                  id: 'restore.tryAgain',
+                  icon: LucideIcons.rotateCcw,
+                  label: r.try_pw,
+                  sublabel: r.try_pw_sub,
+                  onTap: c.askPasswordAgain,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            BackupNote(
+              icon: LucideIcons.lock,
+              tone: BackupTone.warn,
+              body: c.hasRecoveryKey
+                  ? r.forgotpw_note_key(backupCloudName(s, target))
+                  : r.forgotpw_note(backupCloudName(s, target)),
+            ),
+          ],
+        ),
+      _RecoveryKey(:final wrong) => _RecoveryKeyPage(
+          s: s,
+          controller: recoveryKey,
+          wrong: wrong,
+          onBack: c.hasPassword ? c.forgotPassword : back,
+          onChanged: c.recoveryKeyEdited,
+          onUnlock: () => unawaited(c.submitRecoveryKey(recoveryKey.text)),
+        ),
+      _SavingFirst() => BackupStep(
+          s: s,
+          children: [RestoreSearching(s: s, title: r.saving_first, body: r.saving_first_body)],
+        ),
+      _SaveFailed() => _ErrorPage(
+          s: s,
+          onBack: c.cancelReplace,
+          icon: LucideIcons.cloudAlert,
+          tone: BackupHeroTone.warn,
+          title: r.save_failed_title,
+          body: r.save_failed_body,
+          actions: [
+            button('restore.saveFailedRetry', r.try_again, () => unawaited(c.retrySave())),
+            button(
+              'restore.replaceWithoutCopy',
+              r.replace_without_copy,
+              () => unawaited(c.replaceWithoutCopy()),
+              variant: BtnVariant.danger,
+            ),
+            button('restore.saveFailedCancel', s.strings.common.cancel, c.cancelReplace, variant: BtnVariant.ghost),
+          ],
+        ),
+      _VersionGone() => _ErrorPage(
+          s: s,
+          onBack: back,
+          icon: LucideIcons.history,
+          tone: BackupHeroTone.neutral,
+          title: r.version_gone,
+          actions: [button('restore.versionGoneClose', s.strings.common.a11y_close, onFresh)],
         ),
       _WrongPassword(:final tries) => _ErrorPage(
           s: s,
@@ -2366,20 +2704,33 @@ class _BackupsPage extends StatelessWidget {
   }
 }
 
-/// `BkRestoreOnto` with Replace (R4.2, R4.3): this phone already holds a
-/// journal, so replacing it is a deliberate, confirmed choice. Continue
-/// (`restore.replaceConfirm`) waits for the box (`restore.replaceAck`); Back
-/// restores nothing. "Add what's missing" is not offered yet (it needs a
-/// merge restore the app does not have).
+/// `BkRestoreOnto` (R4.2, R4.6, R4.7): this phone already holds a journal,
+/// so the patient chooses how to restore. "Add what's missing"
+/// (`restore.ontoAdd`, recommended) is picked first; "Replace this phone's
+/// journal" (`restore.ontoReplace`) waits for the box (`restore.replaceAck`)
+/// before Continue (`restore.replaceConfirm`). [savesFirst]: backup is on, so
+/// a copy of this phone is saved to its history before replacing; otherwise
+/// the note says nothing is saved. Without an account to add into
+/// ([canAdd] false) only Replace is offered. Back restores nothing.
 class RestoreOntoPage extends StatefulWidget {
-  const RestoreOntoPage({required this.s, required this.at, required this.onReplace, required this.onBack, super.key});
+  const RestoreOntoPage({
+    required this.s,
+    required this.at,
+    required this.onContinue,
+    required this.onBack,
+    this.canAdd = true,
+    this.savesFirst = false,
+    super.key,
+  });
 
   final PatientAppState s;
 
-  /// When the backup was made.
+  /// When the backup (or the copy from its history) was made.
   final DateTime at;
-  final VoidCallback onReplace;
+  final ValueChanged<RestoreOntoChoice> onContinue;
   final VoidCallback onBack;
+  final bool canAdd;
+  final bool savesFirst;
 
   @override
   State<RestoreOntoPage> createState() => _RestoreOntoPageState();
@@ -2387,10 +2738,13 @@ class RestoreOntoPage extends StatefulWidget {
 
 class _RestoreOntoPageState extends State<RestoreOntoPage> {
   // Not setState: view state lives in listenables (CODING_STANDARDS §7).
+  late final _pick =
+      ValueNotifier<RestoreOntoChoice>(widget.canAdd ? RestoreOntoChoice.add : RestoreOntoChoice.replace);
   final _ack = ValueNotifier<bool>(false);
 
   @override
   void dispose() {
+    _pick.dispose();
     _ack.dispose();
     super.dispose();
   }
@@ -2399,77 +2753,251 @@ class _RestoreOntoPageState extends State<RestoreOntoPage> {
   Widget build(BuildContext context) {
     final s = widget.s;
     final r = s.strings.restore;
-    final accent = s.accent;
     final date = backupWhen(s, widget.at);
-    return ValueListenableBuilder<bool>(
-      valueListenable: _ack,
-      builder: (context, ack, _) => BackupStep(
-        s: s,
-        onBack: widget.onBack,
-        foot: [
-          BackupStepButton(
-            s: s,
-            id: 'restore.replaceConfirm',
-            label: s.strings.common.continue_,
-            onTap: ack ? widget.onReplace : null,
-          ),
-        ],
-        children: [
-          const BackupHero(icon: LucideIcons.gitMerge),
-          BackupStepHeading(s: s, title: r.onto_title, body: r.onto_body),
-          Semantics(
-            inMutuallyExclusiveGroup: true,
-            checked: true,
-            container: true,
-            child: Container(
-              padding: const EdgeInsetsDirectional.all(14),
-              decoration: BoxDecoration(
-                color: accent.bg,
-                borderRadius: BorderRadius.circular(AppRadii.lg),
-                border: Border.all(color: accent.main, width: 1.5),
-              ),
-              child: Row(
-                spacing: 12,
+    return ListenableBuilder(
+      listenable: Listenable.merge([_pick, _ack]),
+      builder: (context, _) {
+        final pick = _pick.value;
+        final replace = pick == RestoreOntoChoice.replace;
+        final ok = !replace || _ack.value;
+        return BackupStep(
+          s: s,
+          onBack: widget.onBack,
+          foot: [
+            BackupStepButton(
+              s: s,
+              id: 'restore.replaceConfirm',
+              label: s.strings.common.continue_,
+              onTap: ok ? () => widget.onContinue(pick) : null,
+            ),
+          ],
+          children: [
+            const BackupHero(icon: LucideIcons.gitMerge),
+            BackupStepHeading(s: s, title: r.onto_title, body: r.onto_body),
+            Semantics(
+              label: r.onto_how,
+              container: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
                 children: [
-                  const BackupIconTile(icon: LucideIcons.replace),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Text(
-                          r.onto_replace,
-                          style:
-                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                        ),
-                        Text(r.onto_replace_body(date), style: Typo.meta(ar: s.rtl)),
-                      ],
+                  if (widget.canAdd)
+                    _OntoOption(
+                      s: s,
+                      id: 'restore.ontoAdd',
+                      icon: LucideIcons.copyPlus,
+                      title: r.onto_add,
+                      body: r.onto_add_body,
+                      on: pick == RestoreOntoChoice.add,
+                      onTap: () => _pick.value = RestoreOntoChoice.add,
                     ),
-                  ),
-                  ExcludeSemantics(
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.surface,
-                        border: Border.all(color: accent.main, width: 7),
-                      ),
-                    ),
+                  _OntoOption(
+                    s: s,
+                    id: 'restore.ontoReplace',
+                    icon: LucideIcons.replace,
+                    title: r.onto_replace,
+                    body: r.onto_replace_body(date),
+                    on: replace,
+                    onTap: () => _pick.value = RestoreOntoChoice.replace,
                   ),
                 ],
               ),
             ),
+            if (replace) ...[
+              const SizedBox(height: 14),
+              BackupNote(
+                icon: LucideIcons.triangleAlert,
+                tone: BackupTone.warn,
+                body: widget.savesFirst ? r.onto_saved_note : r.onto_unsaved_note,
+              ),
+              const SizedBox(height: 12),
+              BackupCheckRow(
+                id: 'restore.replaceAck',
+                label: r.onto_ack(date),
+                value: _ack.value,
+                onChanged: (v) => _ack.value = v,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One radio card on [RestoreOntoPage]: a toned icon, what it does, and the
+/// ring at its end.
+class _OntoOption extends StatelessWidget {
+  const _OntoOption({
+    required this.s,
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.on,
+    required this.onTap,
+  });
+
+  final PatientAppState s;
+  final String id;
+  final IconData icon;
+  final String title;
+  final String body;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = s.accent;
+    return Semantics(
+      identifier: id,
+      container: true,
+      inMutuallyExclusiveGroup: true,
+      checked: on,
+      button: true,
+      child: Material(
+        color: on ? accent.bg : AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          child: Container(
+            padding: const EdgeInsetsDirectional.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: Border.all(color: on ? accent.main : AppColors.ink100, width: 1.5),
+            ),
+            child: Row(
+              spacing: 12,
+              children: [
+                BackupIconTile(icon: icon),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        title,
+                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      ),
+                      Text(body, style: Typo.meta(ar: s.rtl)),
+                    ],
+                  ),
+                ),
+                ExcludeSemantics(
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.surface,
+                      border: on
+                          ? Border.all(color: accent.main, width: 7)
+                          : Border.all(color: AppColors.textTertiary, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
-          BackupCheckRow(
-            id: 'restore.replaceAck',
-            label: r.onto_ack(date),
-            value: ack,
-            onChanged: (v) => _ack.value = v,
-          ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// `BkRecoveryEnter` (R2.5, R2.6): the 24-character recovery key, typed left
+/// to right in monospace with no autocorrect, suggestions or autofill
+/// (`restore.recoveryKeyField`). Unlock (`restore.recoveryKeyUnlock`) waits
+/// until it reads as a key; [wrong]: the last one did not open the backup.
+class _RecoveryKeyPage extends StatelessWidget {
+  const _RecoveryKeyPage({
+    required this.s,
+    required this.controller,
+    required this.wrong,
+    required this.onBack,
+    required this.onChanged,
+    required this.onUnlock,
+  });
+
+  final PatientAppState s;
+  final TextEditingController controller;
+  final bool wrong;
+  final VoidCallback onBack;
+  final VoidCallback onChanged;
+  final VoidCallback onUnlock;
+
+  static const _mono = TextStyle(fontFamily: 'monospace', fontFamilyFallback: ['Menlo', 'Courier'], letterSpacing: 0.6);
+
+  @override
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    final accent = s.accent;
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          borderSide: BorderSide(color: color, width: 1.5),
+        );
+    return BackupStep(
+      s: s,
+      onBack: onBack,
+      foot: [
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (_, value, __) => BackupStepButton(
+            s: s,
+            id: 'restore.recoveryKeyUnlock',
+            label: r.key_unlock,
+            onTap: RecoveryKey.tryParse(value.text) == null ? null : onUnlock,
+          ),
+        ),
+      ],
+      children: [
+        const BackupHero(icon: LucideIcons.keySquare),
+        BackupStepHeading(s: s, title: r.key_title, body: r.key_body),
+        ExcludeSemantics(
+          child: Text(
+            r.key_label,
+            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          identifier: 'restore.recoveryKeyField',
+          container: true,
+          label: r.key_label,
+          child: TextField(
+            controller: controller,
+            onChanged: (_) => onChanged(),
+            textDirection: TextDirection.ltr,
+            keyboardType: TextInputType.visiblePassword,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
+            // Null opts the field out of autofill (and password managers' saving).
+            autofillHints: null,
+            smartDashesType: SmartDashesType.disabled,
+            smartQuotesType: SmartQuotesType.disabled,
+            style: _mono.copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX',
+              hintTextDirection: TextDirection.ltr,
+              hintStyle: _mono.copyWith(fontSize: FontSizes.subhead, color: AppColors.textHint),
+              filled: true,
+              fillColor: AppColors.white,
+              contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 16),
+              enabledBorder: border(wrong ? AppColors.danger : AppColors.ink500),
+              focusedBorder: border(wrong ? AppColors.danger : accent.main),
+            ),
+          ),
+        ),
+        if (wrong) _ErrorLine(s: s, text: r.key_wrong),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(2, 10, 2, 0),
+          child: Text(r.key_hint, style: Typo.meta(ar: s.rtl)),
+        ),
+      ],
     );
   }
 }

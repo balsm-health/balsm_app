@@ -100,6 +100,9 @@ class _Data implements RestoredData {
     _maybeFail();
     calls.add('discard $owner');
   }
+
+  @override
+  Future<void> reopen() async => calls.add('reopen');
 }
 
 /// A [RestoreEngine] scripted per test.
@@ -110,12 +113,23 @@ class _Engine implements RestoreEngine {
 
   /// Per password (null: no password given).
   KeyResolution Function(String? password) resolve = (_) => KeyResolved(BackupKeys(Uint8List(32)));
+
+  /// Per recovery key given: resolved, or throws.
+  KeyResolution Function(RecoveryKey key) resolveRecovery = (_) => throw const RestoreWrongRecoveryKeyException();
+  final recoveryKeys = <String>[];
   Exception? preflightError;
   Object? restoreError;
   List<ManifestAccount> accounts = const [];
 
   final resolved = <String?>[];
   final restored = <String>[];
+
+  /// What [merge] was asked: `<backupId> own <userId>` or
+  /// `<backupId> separate <from>-><to> (<name>)`.
+  final merged = <String>[];
+
+  /// The generation each preflight / restore / merge was asked for.
+  final generations = <String, int?>{};
 
   /// Holds resolveKey / the restore (after its first step) until completed.
   Completer<void>? resolveGate;
@@ -137,20 +151,47 @@ class _Engine implements RestoreEngine {
   }
 
   @override
-  Future<KeyResolution> resolveKey(BackupCandidate c, {String? password}) async {
+  Future<KeyResolution> resolveKey(BackupCandidate c, {String? password, RecoveryKey? recoveryKey}) async {
+    if (recoveryKey != null) {
+      recoveryKeys.add(recoveryKey.value);
+      return resolveRecovery(recoveryKey);
+    }
     resolved.add(password);
     await resolveGate?.future;
     return resolve(password);
   }
 
   @override
-  Future<List<ManifestAccount>> preflight(BackupCandidate c, BackupKeys keys) async {
+  Future<List<ManifestAccount>> preflight(BackupCandidate c, BackupKeys keys, {int? generation}) async {
+    generations['preflight'] = generation;
     if (preflightError != null) throw preflightError!;
     return accounts;
   }
 
   @override
-  Stream<RestoreProgress> restore(BackupCandidate c, BackupKeys keys) async* {
+  Stream<RestoreProgress> merge(BackupCandidate c, BackupKeys keys, {required MergeInto into, int? generation}) async* {
+    generations['merge'] = generation;
+    merged.add(
+      switch (into) {
+        MergeOwnAccount(:final userId) => '${c.backupId} own $userId',
+        MergeAsSeparateProfile(:final from, :final to, :final displayName) =>
+          '${c.backupId} separate $from->$to ($displayName)',
+      },
+    );
+    yield const RestoreStep('manifest', 0);
+    await restoreGate?.future;
+    final error = restoreError;
+    if (error is Exception) throw error;
+    if (error is Error) throw error;
+    yield const RestoreStep('database', 0.5);
+    yield const RestoreStep('files', 1);
+    yield const RestoreStep('database', 1);
+    yield RestoreDone(accounts);
+  }
+
+  @override
+  Stream<RestoreProgress> restore(BackupCandidate c, BackupKeys keys, {int? generation}) async* {
+    generations['restore'] = generation;
     restored.add(c.backupId);
     yield const RestoreStep('manifest', 0);
     await restoreGate?.future;
@@ -176,6 +217,7 @@ BackupCandidate _candidate(
   int? sizeBytes,
   bool thisDevice = false,
   bool locked = false,
+  bool recovery = false,
   List<String>? ownerTags,
 }) =>
     BackupCandidate(
@@ -190,6 +232,9 @@ BackupCandidate _candidate(
         sizeBytes: sizeBytes,
         ownerTags: ownerTags,
         wrappedKey: locked
+            ? WrappedKey(salt: Uint8List(16), nonce: Uint8List(12), mac: Uint8List(16), cipherText: Uint8List(32))
+            : null,
+        recoveryKey: recovery
             ? WrappedKey(salt: Uint8List(16), nonce: Uint8List(12), mac: Uint8List(16), cipherText: Uint8List(32))
             : null,
       ),
@@ -248,6 +293,7 @@ void main() {
     dbBuilds = 0;
     backupService = _Service();
     when(() => backupService.onRestored(any(), any())).thenAnswer((_) async {});
+    when(() => backupService.saveBeforeReplace(keep: any(named: 'keep'))).thenAnswer((_) async => true);
     signOut = _SignOut();
     when(() => signOut.call(serverSignOut: any(named: 'serverSignOut')))
         .thenAnswer((_) async => const AppSuccess<void>(null));
@@ -337,15 +383,28 @@ void main() {
 
   RestoreStrings r() => state.strings.restore;
 
-  /// "This phone already has your journal": tick the box, then Continue.
+  /// "This phone already has your journal": pick Replace, tick the box, then
+  /// Continue.
   Future<void> confirmReplace(WidgetTester tester) async {
     expect(find.text(r().onto_title), findsOneWidget);
+    await tester.tap(find.bySemanticsIdentifier('restore.ontoReplace'));
+    await tester.pump();
     await tester.tap(find.bySemanticsIdentifier('restore.replaceAck'));
     await tester.pump();
     await tester.tap(find.bySemanticsIdentifier('restore.replaceConfirm'));
     // The page's own route animates away (Android: about 800 ms).
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+  }
+
+  /// "This phone already has your journal": Add what's missing is picked
+  /// already; Continue.
+  Future<void> chooseAdd(WidgetTester tester) async {
+    expect(find.text(r().onto_title), findsOneWidget);
+    await tester.tap(find.bySemanticsIdentifier('restore.replaceConfirm'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await frames(tester);
   }
 
   /// The system Back.
@@ -551,7 +610,7 @@ void main() {
       expect(engine.restored, ['b1']);
       expect(state.backup.passwordSet, isTrue);
       expect(analytics.events.last.$1, 'restore_completed');
-      expect(analytics.events.last.$2, {'target': 'drive', 'key_source': 'password'});
+      expect(analytics.events.last.$2, {'target': 'drive', 'key_source': 'password', 'mode': 'replace'});
     });
 
     testWidgets('Unlock waits for a password of the minimum length', (tester) async {
@@ -599,11 +658,90 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('restore.forgot'));
       await frames(tester);
 
-      expect(find.text(r().wrongpw_forgot_body), findsOneWidget);
+      expect(find.text(r().forgotpw_title), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.useRecoveryKey'), findsNothing, reason: 'no recovery key was made');
       await tester.tap(find.bySemanticsIdentifier('restore.startFresh'));
       await frames(tester);
       expect(exit, isA<RestoreExitFresh>());
       expect(engine.restored, isEmpty);
+    });
+
+    group('the recovery key', () {
+      // A made-up key, in Crockford base32 (no real backup's).
+      const typed = 'abcd-efgh-jkmn-pqrs-tvwx-yz01';
+
+      Future<void> typeKey(WidgetTester tester, String text) async {
+        await tester.enterText(
+          find.descendant(of: find.bySemanticsIdentifier('restore.recoveryKeyField'), matching: find.byType(TextField)),
+          text,
+        );
+        await frames(tester);
+      }
+
+      TextField keyField(WidgetTester tester) => tester.widget<TextField>(
+            find.descendant(
+              of: find.bySemanticsIdentifier('restore.recoveryKeyField'),
+              matching: find.byType(TextField),
+            ),
+          );
+
+      testWidgets('Forgot it? offers the recovery key; a wrong one says so; the right one restores', (tester) async {
+        engine
+          ..candidates = [_candidate('b1', locked: true, recovery: true)]
+          ..resolve = (_) => const PasswordNeeded(recoveryKey: true);
+
+        await openFlow(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.forgot'));
+        await frames(tester);
+        expect(find.text(r().forgotpw_title), findsOneWidget);
+        await tester.tap(find.bySemanticsIdentifier('restore.useRecoveryKey'));
+        await frames(tester);
+
+        expect(find.text(r().key_title), findsOneWidget);
+        expect(find.text(r().key_hint), findsOneWidget);
+        final field = keyField(tester);
+        expect(field.autocorrect, isFalse);
+        expect(field.enableSuggestions, isFalse);
+        expect(field.autofillHints, isNull);
+        expect(field.textDirection, TextDirection.ltr);
+
+        await typeKey(tester, 'ABCD-EFGH');
+        await tester.tap(find.bySemanticsIdentifier('restore.recoveryKeyUnlock'));
+        await frames(tester);
+        expect(engine.recoveryKeys, isEmpty, reason: 'Unlock waits for a whole key');
+
+        await typeKey(tester, typed);
+        await tester.tap(find.bySemanticsIdentifier('restore.recoveryKeyUnlock'));
+        await frames(tester);
+        expect(find.text(r().key_wrong), findsOneWidget);
+        expect(engine.restored, isEmpty);
+
+        await typeKey(tester, '$typed ');
+        expect(find.text(r().key_wrong), findsNothing, reason: 'editing the key clears the error');
+
+        engine.resolveRecovery = (_) => KeyResolved(BackupKeys(Uint8List(32)));
+        await tester.tap(find.bySemanticsIdentifier('restore.recoveryKeyUnlock'));
+        await frames(tester);
+
+        expect(engine.recoveryKeys, ['ABCDEFGHJKMNPQRSTVWXYZ01', 'ABCDEFGHJKMNPQRSTVWXYZ01']);
+        expect(engine.restored, ['b1']);
+        expect(analytics.events.last.$2?['key_source'], 'recovery_key');
+        expect(
+          analytics.events.expand((e) => e.$2?.values ?? const []).map((v) => '$v'),
+          isNot(contains(contains('ABCD'))),
+        );
+      });
+
+      testWidgets('no password, only a recovery key: straight to the key', (tester) async {
+        engine
+          ..candidates = [_candidate('b1', recovery: true)]
+          ..resolve = (_) => const PasswordNeeded(password: false, recoveryKey: true);
+
+        await openFlow(tester);
+
+        expect(find.text(r().key_title), findsOneWidget);
+        expect(find.bySemanticsIdentifier('restore.password'), findsNothing);
+      });
     });
 
     testWidgets('the unlock screen lays out in Arabic without overflowing', (tester) async {
@@ -628,8 +766,8 @@ void main() {
       expect(state.backup.passwordSet, isFalse);
       // Backup carries on in the restored cloud (see "backing up after the restore").
       expect(analytics.names, ['restore_started', 'backup_enabled', 'restore_completed']);
-      expect(analytics.events.first.$2, {'target': 'drive'});
-      expect(analytics.events.last.$2, {'target': 'drive', 'key_source': 'keychain'});
+      expect(analytics.events.first.$2, {'target': 'drive', 'mode': 'replace'});
+      expect(analytics.events.last.$2, {'target': 'drive', 'key_source': 'keychain', 'mode': 'replace'});
     });
 
     testWidgets('unrecoverable: a plain explanation and Start fresh', (tester) async {
@@ -661,7 +799,7 @@ void main() {
       expect(find.text(r().newer_body), findsOneWidget);
       expect(engine.restored, isEmpty);
       expect(analytics.events.last.$1, 'restore_failed');
-      expect(analytics.events.last.$2, {'target': 'drive', 'error_class': 'newer_version'});
+      expect(analytics.events.last.$2, {'target': 'drive', 'error_class': 'newer_version', 'mode': 'replace'});
     });
 
     testWidgets('too little space: how much to free up', (tester) async {
@@ -714,7 +852,7 @@ void main() {
       expect(find.text(r().try_again), findsNothing);
       expect(find.text(r().discard), findsNothing);
       expect(find.text(r().start_fresh), findsNothing);
-      expect(analytics.events.last.$2, {'target': 'drive', 'error_class': 'interrupted'});
+      expect(analytics.events.last.$2, {'target': 'drive', 'error_class': 'interrupted', 'mode': 'replace'});
     });
 
     testWidgets('a manifest that does not decrypt with the right key: cannot be opened; Try again or support',
@@ -731,7 +869,7 @@ void main() {
       expect(find.bySemanticsIdentifier('restore.support'), findsOneWidget);
       expect(find.text(r().wrongpw_title), findsNothing);
       expect(engine.restored, isEmpty);
-      expect(analytics.events.last.$2, {'target': 'drive', 'error_class': 'damaged'});
+      expect(analytics.events.last.$2, {'target': 'drive', 'error_class': 'damaged', 'mode': 'replace'});
     });
 
     testWidgets('no snapshot in the backup opens: cannot be opened, and Try again restores', (tester) async {
@@ -882,18 +1020,283 @@ void main() {
       await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
       await pickListed(tester);
       expect(find.text(r().onto_title), findsOneWidget);
+      expect(find.text(r().onto_add), findsOneWidget);
       expect(find.text(r().onto_replace), findsOneWidget);
       expect(find.textContaining('Nov 29, 2026'), findsWidgets);
+      expect(
+        tester.getSemantics(find.bySemanticsIdentifier('restore.ontoAdd')),
+        isSemantics(isChecked: true),
+        reason: "Add what's missing is picked first",
+      );
+      expect(find.bySemanticsIdentifier('restore.replaceAck'), findsNothing);
+
+      await tester.tap(find.bySemanticsIdentifier('restore.ontoReplace'));
+      await tester.pump();
+      expect(find.bySemanticsIdentifier('restore.replaceAck'), findsOneWidget);
       await tester.tap(find.bySemanticsIdentifier('restore.replaceConfirm'));
       await frames(tester);
       expect(find.text(r().onto_title), findsOneWidget, reason: 'nothing happens before the box is ticked');
       expect(engine.restored, isEmpty);
+      expect(engine.merged, isEmpty);
 
       await systemBack(tester);
 
       expect(engine.restored, isEmpty);
+      expect(engine.merged, isEmpty);
       expect(find.text(r().list_title), findsWidgets);
       expect(exit, isNull);
+    });
+
+    testWidgets('the "we save a copy" note only when backup is on; otherwise it says nothing is saved', (tester) async {
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
+
+      await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+      await pickListed(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.ontoReplace'));
+      await tester.pump();
+
+      expect(find.text(r().onto_unsaved_note), findsOneWidget);
+      expect(find.text(r().onto_saved_note), findsNothing);
+    });
+
+    testWidgets("Add what's missing merges into this account; nothing is swapped or taken over", (tester) async {
+      await state.backup.setEnabled(true);
+      engine
+        ..candidates = [
+          _candidate('b1', at: DateTime(2026, 11, 29, 9), ownerTags: await _tags(['srv-1'])),
+        ]
+        ..accounts = const [_server];
+      summary = const RestoredSummary(records: 3);
+
+      await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+      await pickListed(tester);
+      await chooseAdd(tester);
+
+      expect(engine.merged, ['b1 own srv-1']);
+      expect(engine.restored, isEmpty, reason: 'Add never replaces the database');
+      verifyNever(() => backupService.saveBeforeReplace(keep: any(named: 'keep')));
+      verifyNever(() => backupService.onRestored(any(), any()));
+      expect(data.calls, ['reopen']);
+      expect(find.text(r().done_title), findsOneWidget);
+      expect(find.text(r().done_records(3)), findsOneWidget);
+      expect(state.backup.restoredAccountPending, isFalse);
+      expect(state.backup.passwordSet, isFalse);
+      expect(analytics.events.where((e) => e.$1.startsWith('restore_')).map((e) => (e.$1, e.$2?['mode'])), [
+        ('restore_started', 'add'),
+        ('restore_completed', 'add'),
+      ]);
+      await finishDone(tester);
+      expect(exit, isA<RestoreExitDone>());
+    });
+
+    testWidgets('Replace with backup on saves this phone first, then replaces', (tester) async {
+      await state.backup.setEnabled(true);
+      final order = <String>[];
+      when(() => backupService.saveBeforeReplace(keep: any(named: 'keep'))).thenAnswer((_) async {
+        order.add('save');
+        return true;
+      });
+      engine
+        ..candidates = [
+          _candidate('b1', ownerTags: await _tags(['srv-1'])),
+        ]
+        ..accounts = const [_server];
+
+      await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+      await pickListed(tester);
+      expect(find.text(r().onto_title), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.ontoReplace'));
+      await tester.pump();
+      expect(find.text(r().onto_saved_note), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.replaceAck'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsIdentifier('restore.replaceConfirm'));
+      await tester.pump(const Duration(seconds: 1));
+      await frames(tester);
+      order.addAll(engine.restored);
+
+      expect(order, ['save', 'b1']);
+      verify(() => backupService.saveBeforeReplace()).called(1);
+      expect(engine.merged, isEmpty);
+      expect(analytics.events.firstWhere((e) => e.$1 == 'restore_started').$2?['mode'], 'replace');
+    });
+
+    group('this phone could not be saved first', () {
+      Future<void> openFailedSave(WidgetTester tester) async {
+        await state.backup.setEnabled(true);
+        when(() => backupService.saveBeforeReplace(keep: any(named: 'keep'))).thenAnswer((_) async => false);
+        engine
+          ..candidates = [
+            _candidate('b1', ownerTags: await _tags(['srv-1'])),
+          ]
+          ..accounts = const [_server];
+        await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+        await pickListed(tester);
+        await confirmReplace(tester);
+        await frames(tester);
+      }
+
+      testWidgets('says so, and nothing is replaced', (tester) async {
+        await openFailedSave(tester);
+
+        expect(find.text(r().save_failed_title), findsOneWidget);
+        expect(find.bySemanticsIdentifier('restore.saveFailedRetry'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('restore.replaceWithoutCopy'), findsOneWidget);
+        expect(engine.restored, isEmpty);
+      });
+
+      testWidgets('Try again saves again, then replaces', (tester) async {
+        await openFailedSave(tester);
+        when(() => backupService.saveBeforeReplace(keep: any(named: 'keep'))).thenAnswer((_) async => true);
+        await tester.tap(find.bySemanticsIdentifier('restore.saveFailedRetry'));
+        await frames(tester);
+
+        verify(() => backupService.saveBeforeReplace()).called(2);
+        expect(engine.restored, ['b1']);
+      });
+
+      testWidgets('Replace without a copy replaces without saving again', (tester) async {
+        await openFailedSave(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.replaceWithoutCopy'));
+        await frames(tester);
+
+        verify(() => backupService.saveBeforeReplace()).called(1);
+        expect(engine.restored, ['b1']);
+      });
+
+      testWidgets('Cancel replaces nothing and goes back to the list', (tester) async {
+        await openFailedSave(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.saveFailedCancel'));
+        await frames(tester);
+
+        expect(engine.restored, isEmpty);
+        expect(find.text(r().list_title), findsWidgets);
+        expect(exit, isNull);
+      });
+    });
+
+    testWidgets('a copy from the history: its generation is restored, and its date shown', (tester) async {
+      await state.backup.setEnabled(true);
+      final c = _candidate('b1', ownerTags: await _tags(['srv-1']));
+      engine
+        ..candidates = [c]
+        ..accounts = const [_server];
+      useScreen(tester, TargetPlatform.android);
+      final container =
+          ProviderContainer(retry: noProviderRetry, overrides: overrides(current: const UserId.value('srv-1')));
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: AppScope(
+            state: state,
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async => exit = await openRestoreFlow(
+                    context,
+                    replaceExisting: true,
+                    candidate: c,
+                    generation: 7,
+                    generationAt: DateTime(2026, 11, 24, 9),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await frames(tester);
+
+      expect(find.textContaining('Nov 24, 2026'), findsWidgets);
+      await confirmReplace(tester);
+      await frames(tester);
+
+      expect(engine.generations, {'preflight': 7, 'restore': 7});
+      verify(() => backupService.saveBeforeReplace(keep: 7)).called(1);
+    });
+
+    group('backup history: Restore this copy', () {
+      Future<void> openVersion(WidgetTester tester, {required String? kept}) async {
+        useScreen(tester, TargetPlatform.android);
+        await tester.pumpWidget(
+          ProviderScope(
+            retry: noProviderRetry,
+            overrides: [
+              ...overrides(current: const UserId.value('srv-1')),
+              keptBackupIdProvider.overrideWithValue(() async => kept),
+            ],
+            child: AppScope(
+              state: state,
+              child: MaterialApp(
+                home: Scaffold(
+                  body: Consumer(
+                    builder: (context, ref, _) => TextButton(
+                      onPressed: () => restoreBackupVersion(
+                        context,
+                        ref,
+                        BackupVersion(generation: 4, sizeBytes: 1, latest: false, createdAt: DateTime(2026, 11, 22, 9)),
+                      ),
+                      child: const Text('restore copy'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('restore copy'));
+        await frames(tester);
+      }
+
+      testWidgets("finds this phone's own backup and restores that copy, asking how first", (tester) async {
+        engine
+          ..candidates = [
+            _candidate('someone', ownerTags: await _tags(['other'])),
+            _candidate('mine', ownerTags: await _tags(['srv-1'])),
+          ]
+          ..accounts = const [_server];
+
+        await openVersion(tester, kept: 'mine');
+
+        expect(find.text(r().onto_title), findsOneWidget);
+        expect(find.textContaining('Nov 22, 2026'), findsWidgets);
+        await chooseAdd(tester);
+
+        expect(engine.merged, ['mine own srv-1']);
+        expect(engine.generations, {'preflight': 4, 'merge': 4});
+      });
+
+      testWidgets('no backup of this phone found: says so, and nothing is restored', (tester) async {
+        engine.candidates = [
+          _candidate('someone', ownerTags: await _tags(['other'])),
+        ];
+
+        await openVersion(tester, kept: 'mine');
+
+        expect(find.text(r().version_missing), findsOneWidget);
+        expect(find.text(r().onto_title), findsNothing);
+        expect(engine.merged, isEmpty);
+        expect(engine.restored, isEmpty);
+      });
+    });
+
+    testWidgets('a copy no longer in the backup: says so plainly', (tester) async {
+      engine
+        ..candidates = [
+          _candidate('b1', ownerTags: await _tags(['srv-1'])),
+        ]
+        ..preflightError = const RestoreVersionGoneException();
+
+      await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+      await pickListed(tester);
+
+      expect(find.text(r().version_gone), findsOneWidget);
+      expect(engine.restored, isEmpty);
     });
 
     testWidgets('Replace restores; the same account carries on', (tester) async {
@@ -1226,51 +1629,39 @@ void main() {
         expect(state.backup.restoredAccountPending, isFalse);
       });
 
-      testWidgets('as a separate profile: asks before replacing, restored, then kept apart, never merged',
+      testWidgets('as a separate profile: added beside this phone, nothing replaced, never merged into yours',
           (tester) async {
         await openSeparate(tester);
         await tester.tap(find.bySemanticsIdentifier('restore.separate.add'));
         await frames(tester);
-        expect(find.text(r().onto_title), findsOneWidget);
-        expect(engine.restored, isEmpty);
-        await confirmReplace(tester);
-        await frames(tester);
 
-        expect(engine.restored, ['b1']);
-        expect(data.calls, ['family srv-1->other (Layla)']);
+        expect(find.text(r().onto_title), findsNothing, reason: 'nothing on this phone is replaced');
+        expect(engine.restored, isEmpty);
+        expect(engine.merged, ['b1 separate srv-1->other (Layla)']);
+        expect(data.calls, ['reopen']);
         expect(find.text(r().family_done_title('Layla')), findsOneWidget);
         expect(find.text(r().family_done_note), findsOneWidget);
         expect(state.backup.restoredAccountPending, isFalse);
+        verifyNever(() => backupService.onRestored(any(), any()));
+        expect(analytics.events.firstWhere((e) => e.$1 == 'restore_started').$2?['mode'], 'add');
         await tester.tap(find.bySemanticsIdentifier('restore.familyDone'));
         await frames(tester);
         expect(exit, isA<RestoreExitDone>());
       });
 
-      testWidgets('Back on the replace step restores nothing and goes back to the list', (tester) async {
+      testWidgets('a merge that fails says so; Try again adds it apart again without asking', (tester) async {
         await openSeparate(tester);
+        engine.restoreError = StateError('no snapshot opens');
         await tester.tap(find.bySemanticsIdentifier('restore.separate.add'));
         await frames(tester);
-        await systemBack(tester);
+        expect(find.text(r().damaged_title), findsOneWidget);
 
-        expect(find.text(r().list_title), findsWidgets);
+        engine.restoreError = null;
+        await tester.tap(find.bySemanticsIdentifier('restore.tryAgain'));
+        await frames(tester);
+
         expect(engine.restored, isEmpty);
-        expect(data.calls, isEmpty);
-      });
-
-      testWidgets('a failed move says so; Try again keeps it apart and never restores twice', (tester) async {
-        await openSeparate(tester);
-        data.failNext = true;
-        await tester.tap(find.bySemanticsIdentifier('restore.separate.add'));
-        await frames(tester);
-        await confirmReplace(tester);
-        await frames(tester);
-        expect(find.text(r().failed), findsOneWidget);
-
-        await tester.tap(find.text(r().try_again));
-        await frames(tester);
-
-        expect(engine.restored, ['b1']);
-        expect(data.calls, ['family srv-1->other (Layla)']);
+        expect(engine.merged, ['b1 separate srv-1->other (Layla)', 'b1 separate srv-1->other (Layla)']);
         expect(find.text(r().family_done_title('Layla')), findsOneWidget);
       });
 

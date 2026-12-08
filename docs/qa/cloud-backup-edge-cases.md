@@ -279,3 +279,49 @@ account's; unfinished card; next-launch page Later). Account module and storage 
 Core: `block_store_key_store_test` (hasAnyKey group removed). Maestro: `_replace_confirm.yaml` (new),
 `_restore_replace.yaml`, `_design_check.yaml` (+ en/ar env), `20-start-over-restore.yaml`,
 `24-someone-elses-backup.yaml`, README, run.sh; matrix rows 18, 20 (re-run), 24, 25 rewritten, 31–35 added.
+
+## Pass 2: new backup logic (2026-12-08)
+
+Design: artifact version 1796706948-e362 (`backup.jsx`, `backup-board.jsx`). Everything pass 1 hid is now built,
+except "Remind me if a backup is overdue".
+
+| Case | Design | App | Status |
+|---|---|---|---|
+| Backup history (4.4) | a copy a day for 7 days, one a week for 4 weeks | `retainGenerations` (core): the two newest, newest per calendar day for 7 days, newest per calendar week (Sun–Sat) for 4 weeks, a pre-restore copy for 35 days; `BackupHistoryScreen` (`backup/history`, `backup.history`, `backup.history.version.<n>`) | **added**; note reworded: files are stored once, every copy has its own database snapshot |
+| Picking an older copy (4.5) | modal, Nothing changes until you choose | modal (`backup.historyRestore` / `backup.historyCancel`) → restore flow with that generation → onto page with the copy's date | **added** |
+| Add what's missing (4.6, R4.2) | default, keeps everything on the phone | `RestoreEngine.merge`: rows by primary key (`INSERT OR IGNORE`, parents first, one transaction), the phone's row wins, files only where missing; self profile and default groups fold into the phone's; sync state, caches, profile selection and map packs never merged; no swap, no takeover (`restore.ontoAdd`) | **added**; "Here's what came back" still counts the whole phone (the merge does not report what it added) |
+| Replace (4.7, R4.3) | ticked, "we save a copy … to your backup history" | with backup on, a run marked `beforeRestore` first (keeps the copy being restored); if it fails: Try again / Replace without a copy (deliberate) / Cancel. With backup off the note says nothing is saved first | **added** |
+| Someone else's backup (R4.4) | only ever a separate profile | merged as a separate family profile (`MergeAsSeparateProfile`), no replace; a backup profile already on the phone under another account is refused | **changed** (was replace + adopt) |
+| Health check (4.1–4.3) | weekly, Check now, problem → Back up now | weekly at launch (Wi-Fi rule), manifest + newest snapshot opened on a temp file + every file object listed; a check that cannot be made records nothing ("Couldn't check right now") | **added** |
+| Automatic backup (2.6) | Daily / Weekly / Monthly / Only when I tap | same; weekly/monthly wait 7/30 days after the last success; manual cancels the background task; owed erasure always runs. Footnote made truthful (no "at night while charging") | **added** |
+| Recovery key (1.7, 5.4, 5.5) | only when the key can't sync; 24 characters; Copy, Save as PDF | Android without a screen lock (Block Store unavailable); never on iPhone (iCloud Keychain off cannot be detected). 120 bits, 6×4 Crockford base32, wrapped like the password into a separate header slot; shown once, applies only after "I've saved the key" (`recoveryKey.ack`/`.done`); remove (`backup.recoveryKeyRemove`) | **added**; no Save as PDF (no PDF generation in the app), no QR (not in the design) |
+| Unlock with the recovery key (R2.4–R2.6) | Forgot password → Use your recovery key; wrong key error | `restore.useRecoveryKey` (only when the backup has one) → `restore.recoveryKeyField` / `restore.recoveryKeyUnlock`; a backup with only a recovery key goes straight there | **added** |
+| Use another account (3.10 cta2) | opens Move to the other cloud | `backup.useAnotherAccount`, iPhone only (Android has no other cloud) | **added** |
+| Remind me if overdue (§9) | toggle + notification | not built: the app has no local-notification support; adding a plugin and permissions is its own change | **not built** |
+| Delete the cloud copy → hub | Restore row goes | `setHasKeptBackup(false)` after a delete; the hub updates at once | **fixed** (pass-1 bug) |
+
+### Format and compatibility
+
+Container version stays 2. New manifest keys are optional: `recoveryKey` in the header (AAD-bound), `createdAt`,
+`deviceModel`, `beforeRestore` per generation in the encrypted body. A manifest from before (two undated
+generations) decodes, lists and restores; its undated generations age out as the two newest are replaced. Older
+apps reading a new manifest ignore the new keys (and restore the newest copy as before).
+
+### Safety rules re-checked
+
+Password rules, one cloud at a time, iCloud without a quota / Drive's real quota, Back never discarding, Back
+blocked while restoring, device-only restores keeping the backup's id and the removal guard are unchanged. Nothing
+is replaced without the ticked choice; Add never changes or removes a row or file. Pending-deletion accounts are
+left out of every run, and no older copy is kept until their erasure is confirmed. The recovery key and health data
+are never logged; analytics gained `backup_health_checked` (target, restorable) and `mode` (add/replace) on restore
+events.
+
+### Tests
+
+Core: `backup_engine_history_test` (retention over 10 weeks of runs, GC, erasure, history listing, legacy
+manifests, recovery key lifecycle, `verify`), `merge_restore_test` (real app schema: dose-event guards, FK order,
+self fold, other owners, default groups, primary contacts, idempotence, orphan rollback, separate profile),
+`restore_engine_test` (recovery-key unlock, chosen copy, resume, merge orchestration), `backup_service_test`
+(frequency, saveBeforeReplace, health check, recovery key). App: `merge_round_trip_sqlcipher_test` (real SQLCipher
+merge, `canOpen`, staged opener), `restore_flow_test`, `app_backup_prefs_test`; account module
+`backup_history_key_health_test`, `backup_settings_screen_test`. Maestro 36–40 (not run on a device).

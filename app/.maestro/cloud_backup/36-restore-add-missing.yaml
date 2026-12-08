@@ -1,0 +1,33 @@
+appId: app.balsm.health
+# Row 36: Storage & sync › Restore from a backup › your backup › "Add what's
+# missing" (design R4.2/R4.6). Runs on the state row 03 leaves (a restored
+# device-only account with TestMedAlpha, backup on). The medicine added after
+# the backup (TestMedBeta) must still be there afterwards: Add keeps everything
+# on this phone and brings back only what the backup has. Fake test data only.
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- runFlow: _unlock.yaml
+# Something only this phone has, made after the backup.
+- runFlow:
+    file: _add_fake_med.yaml
+    env:
+      MED_NAME: "TestMedBeta"
+- runFlow: _open_backup_settings.yaml
+- scrollUntilVisible:
+    element:
+      id: "restore.open"
+    direction: DOWN
+- tapOn:
+    id: "restore.open"
+- runFlow: _restore_add.yaml
+- extendedWaitUntil:
+    visible: "Storage & sync"
+    timeout: 60000
+- back
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*TestMedAlpha.*"
+    timeout: 10000
+- assertVisible: ".*TestMedBeta.*"
+- takeScreenshot: 36-meds-after-add

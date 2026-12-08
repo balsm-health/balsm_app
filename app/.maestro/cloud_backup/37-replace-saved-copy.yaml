@@ -1,0 +1,78 @@
+appId: app.balsm.health
+# Row 37: Replace with backup on (design R4.7). Runs on the state row 03
+# leaves (backup on, TestMedAlpha). Picking "Replace this phone's journal"
+# shows "Before replacing, we save a copy of this phone as it is now to your
+# backup history, so you can undo."; after the tick and Continue the app saves
+# this phone first, then replaces it. The copy saved first shows in Google
+# Drive's backup history (`backup.history`). If the save fails the app says
+# "We couldn't save this phone first" with Try again
+# (`restore.saveFailedRetry`), Replace without a copy
+# (`restore.replaceWithoutCopy`) and Cancel (`restore.saveFailedCancel`): the
+# flow screenshots it and cancels.
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- runFlow: _unlock.yaml
+- runFlow: _open_backup_settings.yaml
+- scrollUntilVisible:
+    element:
+      id: "restore.open"
+    direction: DOWN
+- tapOn:
+    id: "restore.open"
+- extendedWaitUntil:
+    visible: "Restore from a backup|Enter your backup password|This phone already has your journal"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: "restore.candidate.0"
+    commands:
+      - tapOn:
+          id: "restore.candidate.0"
+- runFlow: _unlock_backup.yaml
+- extendedWaitUntil:
+    visible:
+      id: "restore.ontoReplace"
+    timeout: 60000
+- tapOn:
+    id: "restore.ontoReplace"
+- extendedWaitUntil:
+    visible: "Before replacing, we save a copy of this phone.*"
+    timeout: 10000
+- takeScreenshot: 37-replace-note
+- tapOn:
+    id: "restore.replaceAck"
+- tapOn:
+    id: "restore.replaceConfirm"
+- extendedWaitUntil:
+    visible: "Everything.s back|We couldn.t save this phone first"
+    timeout: 180000
+- runFlow:
+    when:
+      visible: "We couldn.t save this phone first"
+    commands:
+      - takeScreenshot: 37-save-failed
+      - tapOn:
+          id: "restore.saveFailedCancel"
+      # The save is expected to work here: fail the row.
+      - assertVisible: "Everything.s back"
+- takeScreenshot: 37-replaced
+- tapOn:
+    id: "restore.done"
+- extendedWaitUntil:
+    visible: "Storage & sync"
+    timeout: 60000
+# The copy saved before the replace is in the history.
+- tapOn:
+    id: "backup.cloud.gdrive"
+- scrollUntilVisible:
+    element:
+      id: "backup.history"
+    direction: DOWN
+- tapOn:
+    id: "backup.history"
+- extendedWaitUntil:
+    visible: "Backup history"
+    timeout: 30000
+- takeScreenshot: 37-history-after-replace

@@ -6,8 +6,8 @@ appId: app.balsm.health
 # "Other backups in the same cloud" (`restore.otherBackups`) and only restores
 # it once picked. Before anything is restored the app says "This is <name>'s
 # backup", only ever as a separate profile: Cancel goes back to the list with
-# the phone as it was; Add as a separate profile asks before replacing this
-# phone's journal, then restores it ("... is now a separate profile"). Fake
+# the phone as it was; Add as a separate profile adds it beside this phone's
+# journal, replacing nothing ("... is now a separate profile"). Fake
 # test data only.
 env:
   BACKUP_PASSWORD: "BackupPw2026x"
@@ -102,8 +102,7 @@ env:
     timeout: 60000
 - tapOn:
     id: "restore.separate.add"
-- takeScreenshot: 24-replace-before-separate
-- runFlow: _replace_confirm.yaml
+- takeScreenshot: 24-adding-separate
 - extendedWaitUntil:
     visible: ".* is now a separate profile"
     timeout: 120000

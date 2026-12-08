@@ -1453,9 +1453,9 @@
     "list_drive_none": "No backups in Google Drive",
     "list_drive_none_body": "We looked in your Google Drive",
     "list_safe": "Restoring never removes anything without asking",
-    // Restoring onto a phone that already has a journal (design R4.2, R4.3; "Add what’s missing" comes later).
+    // Restoring onto a phone that already has a journal (design R4.2, R4.3).
     "onto_title": "This phone already has your journal",
-    "onto_body": "Restoring this backup replaces what’s on this phone. Nothing changes until you confirm.",
+    "onto_body": "Choose how to restore the backup. Nothing changes until you choose.",
     "onto_replace": "Replace this phone’s journal",
     "onto_replace_body(String date)": "The backup from $date takes the place of what’s on this phone. Anything added after that is removed.",
     "onto_ack(String date)": "I understand anything added after $date will be removed from this phone",
@@ -1485,6 +1485,36 @@
     "launch_title": "Let’s finish restoring your backup",
     "launch_body": "Last time, the restore stopped before it finished. Everything that came back is safe on this phone.",
     "launch_continue": "Continue restoring",
+    // Restoring onto a phone that already has a journal: the choice (design R4.2, R4.6, R4.7).
+    "onto_how": "How to restore",
+    "onto_add": "Add what’s missing (recommended)",
+    "onto_add_body": "Keeps everything on this phone and brings back anything only the backup has.",
+    "onto_saved_note": "Before replacing, we save a copy of this phone as it is now to your backup history, so you can undo.",
+    "onto_unsaved_note": "Backup is off on this phone, so no copy of it is saved first. Replacing can’t be undone.",
+    "saving_first": "Saving a copy of this phone first…",
+    "saving_first_body": "So you can undo the replace from your backup history.",
+    "save_failed_title": "We couldn’t save this phone first",
+    "save_failed_body": "Without that copy, replacing can’t be undone. Try again, or replace without a copy.",
+    "replace_without_copy": "Replace without a copy",
+    // Forgot the backup password, and the recovery key (design R2.4–R2.6).
+    "forgotpw_title": "Forgot your backup password?",
+    "forgotpw_body": "Balsm never sees this password, so we can’t reset it or open the backup for you.",
+    "use_key": "Use your recovery key",
+    "use_key_sub": "If you saved one when you turned on backup",
+    "try_pw": "Try the password again",
+    "try_pw_sub": "There’s no limit, and nothing is lost",
+    "forgotpw_note_key(String target)": "Without the password or the recovery key, nobody can open this backup, not even Balsm. It stays in $target until you delete it.",
+    "forgotpw_note(String target)": "Without the password, nobody can open this backup, not even Balsm. It stays in $target until you delete it.",
+    "fresh_note": "Starting fresh doesn’t delete the old backup. We’ll ask before a new backup ever takes its place.",
+    "key_title": "Enter your recovery key",
+    "key_body": "The backup’s key didn’t reach this phone. Enter the 24-character recovery key you saved when you turned on backup.",
+    "key_label": "Recovery key",
+    "key_hint": "Dashes, spaces and lower case don’t matter.",
+    "key_unlock": "Unlock backup",
+    "key_wrong": "That key doesn’t open this backup. Check each group.",
+    // A copy picked from the backup history (design 4.5).
+    "version_gone": "That copy is no longer in the backup",
+    "version_missing": "We couldn’t find this phone’s backup. Try again in a moment.",
     "launch_note": "“Later” keeps what’s back. We’ll remind you on Home."
   },
   "map_packs": {
