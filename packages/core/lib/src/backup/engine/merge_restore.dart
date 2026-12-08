@@ -88,6 +88,17 @@ Future<void> prepareForMerge(
     await adoptOwnerAsDependent(staged, from: from, to: to, displayName: displayName);
   }
   final owner = into.owner;
+  // A profile the phone already holds under another account (e.g. this
+  // backup was added earlier as someone's separate profile): rows merged
+  // under it would belong to two accounts at once. Refuse; nothing written.
+  final profiles = (await staged.customSelect('SELECT id FROM health_profile').get()).map((r) => r.read<String>('id'));
+  for (final id in profiles) {
+    final clash = await live.customSelect(
+      'SELECT 1 FROM health_profile WHERE id = ? AND user_id <> ?',
+      variables: [Variable.withString(id), Variable.withString(owner)],
+    ).get();
+    if (clash.isNotEmpty) throw StateError('a profile in the backup belongs to another account on this phone');
+  }
   if (into is MergeOwnAccount) {
     final phoneSelf = await _selfProfile(live, owner);
     final backupSelf = await _selfProfile(staged, owner);

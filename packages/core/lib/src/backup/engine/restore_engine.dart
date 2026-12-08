@@ -497,9 +497,12 @@ class RestoreEngine {
     // the only copy of the user's database. Boot recovery clears it.
     if (await _local.readToken(stagingDbKeyStorageKey) != null) throw RestoreInterruptedException();
     // Finishing a restore of an older copy cut short: that copy again.
-    final generation = asked ?? await _pendingGeneration(id);
+    final pending = asked == null ? await _pendingGeneration(id) : null;
     yield const RestoreStep('manifest', 0);
     final manifest = await _manifest(id, keys);
+    // ...unless the backup has since let it go: finishing with the newest
+    // copy beats a restore that can never be finished.
+    final generation = asked ?? (manifest.generations.any((g) => g.generation == pending) ? pending : null);
     await _checkRestorable(id, manifest, generation: generation);
     final work = Directory(_join(_workDir.path, id));
     // Never overwrite what may be the only copy of the user's database.
@@ -524,10 +527,12 @@ class RestoreEngine {
       );
       yield const RestoreStep('database', 0.5);
 
-      await _local.writeToken(restoreIncompleteStorageKey, id);
+      // The copy first: a kill between the two never leaves the marker
+      // pointing a resume at the newest copy instead.
       await (generation == null
           ? _local.deleteToken(restoreGenerationStorageKey)
           : _local.writeToken(restoreGenerationStorageKey, '$generation'));
+      await _local.writeToken(restoreIncompleteStorageKey, id);
       keyStaged = true;
       await _local.writeToken(stagingDbKeyStorageKey, dbKey);
       await _closeDb();
@@ -568,6 +573,10 @@ class RestoreEngine {
       if (failure case (final error, final trace)) Error.throwWithStackTrace(error, trace);
 
       await _keyVault.write(VaultedKey(id, keys.master));
+      // A recovery-key record from when this phone last owned this backup is
+      // stale (another phone may have changed or removed the key since): the
+      // header's slot is carried until this phone makes its own.
+      await _local.deleteToken(BackupEngine.recoveryKeyStorageKey);
       await _local.writeToken(BackupEngine.pendingTakeoverStorageKey, id);
       done = true;
     } finally {

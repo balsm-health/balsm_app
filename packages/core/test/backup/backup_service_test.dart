@@ -18,6 +18,8 @@ class _FakeEngine implements BackupEngine {
   int storedDeletes = 0;
   int separates = 0;
   int beforeRestoreRuns = 0;
+  int? kept;
+  final keptHistory = <bool>[];
   final passwords = <String?>[];
   int? stored = 4096;
   bool storedThrows = false;
@@ -40,8 +42,12 @@ class _FakeEngine implements BackupEngine {
     Set<String> purgeAccounts = const {},
     bool takeOver = false,
     bool beforeRestore = false,
+    int? keepGeneration,
+    bool keepHistory = false,
   }) async {
     if (beforeRestore) beforeRestoreRuns++;
+    kept = keepGeneration;
+    keptHistory.add(keepHistory);
     if (_running) throw StateError('backup already running');
     _running = true;
     try {
@@ -113,7 +119,16 @@ class _FakeEngine implements BackupEngine {
   int recoveryRevokes = 0;
 
   @override
-  Future<NewRecoveryKey> setRecoveryKey() async => NewRecoveryKey(RecoveryKey.generate(), applied: recoveryApplied);
+  Future<NewRecoveryKey> setRecoveryKey() async {
+    madeKeys++;
+    return NewRecoveryKey(RecoveryKey.generate());
+  }
+
+  int madeKeys = 0;
+
+  @override
+  Future<({DateTime at, bool applied})?> markRecoveryKeySaved() async =>
+      madeKeys == 0 ? null : (at: DateTime.utc(2026, 12, 8), applied: recoveryApplied);
 
   @override
   Future<void> revokeRecoveryKey() async => recoveryRevokes++;
@@ -1432,6 +1447,27 @@ void main() {
       svc.dispose();
     });
 
+    test('an erasure still owed runs on an automatic trigger whatever the frequency', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive, frequency: BackupFrequency.manual);
+      final svc = build();
+      drive().results.add(const SocketException('down'));
+      await svc.onAccountDeleted('u2');
+      await pumpEventQueue();
+      expect(drive().runs, hasLength(1));
+      await svc.flush();
+      expect(drive().runs, hasLength(2), reason: 'not gated: the erasure is owed');
+      expect(drive().runs.last.purge, {'u2'});
+      expect(drive().keptHistory.last, isFalse, reason: 'erasure not yet confirmed: no history');
+      // Confirmed now: automatic triggers are gated again, and a run keeps
+      // history while still leaving the account out.
+      await svc.flush();
+      expect(drive().runs, hasLength(2));
+      await svc.flush(manual: true);
+      expect(drive().runs.last.purge, {'u2'});
+      expect(drive().keptHistory.last, isTrue);
+      svc.dispose();
+    });
+
     test('owed erasure runs whatever the frequency', () async {
       settings = const BackupSettings(enabled: true, target: BackupTarget.drive, frequency: BackupFrequency.manual);
       final svc = build();
@@ -1446,8 +1482,9 @@ void main() {
     test('backs up now, marked as the copy saved before the restore', () async {
       wifi = false;
       final svc = build();
-      expect(await svc.saveBeforeReplace(), isTrue);
+      expect(await svc.saveBeforeReplace(keep: 4), isTrue);
       expect(drive().beforeRestoreRuns, 1);
+      expect(drive().kept, 4);
       expect(status.current.state, SyncState.synced);
       svc.dispose();
     });
@@ -1532,11 +1569,14 @@ void main() {
   });
 
   group('recovery key', () {
-    test('a key the cloud could not take yet is put in by a backup', () async {
+    test('saved but the cloud could not take it yet: a backup puts it in', () async {
       drive().recoveryApplied = false;
       final svc = build();
       final made = await svc.makeRecoveryKey();
       expect(made.key.value, hasLength(24));
+      await pumpEventQueue();
+      expect(drive().runs, isEmpty, reason: 'a key not yet saved changes nothing');
+      expect(await svc.markRecoveryKeySaved(), DateTime.utc(2026, 12, 8));
       await pumpEventQueue();
       expect(drive().runs, hasLength(1));
       svc.dispose();
@@ -1545,6 +1585,7 @@ void main() {
     test('applied at once: no extra backup', () async {
       final svc = build();
       await svc.makeRecoveryKey();
+      await svc.markRecoveryKeySaved();
       await svc.revokeRecoveryKey();
       await pumpEventQueue();
       expect(drive().runs, isEmpty);

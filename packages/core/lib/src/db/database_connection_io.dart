@@ -45,3 +45,19 @@ QueryExecutor openExecutor() => LazyDatabase(() async {
         },
       );
     });
+
+/// An executor for the SQLCipher database file at [path], keyed with the
+/// raw 64-hex key [keyHex] (e.g. a backup snapshot staged for a merge). It
+/// refuses to open the file without SQLCipher, like [openExecutor].
+QueryExecutor openKeyedExecutor(String path, String keyHex) {
+  if (!isValidDbKeyHex(keyHex)) throw ArgumentError('database key is malformed');
+  return NativeDatabase(
+    File(path),
+    setup: (db) {
+      db.execute("PRAGMA key = \"x'$keyHex'\"");
+      if (db.select('PRAGMA cipher_version').isEmpty) {
+        throw StateError('SQLCipher not loaded; refusing to open an unencrypted database');
+      }
+    },
+  );
+}

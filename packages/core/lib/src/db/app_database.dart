@@ -12,6 +12,11 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
+  /// The SQLCipher database file at [path] (not the app's own), keyed with
+  /// [keyHex], with this app's schema upgrade run on it when it opens. Used
+  /// for a backup snapshot staged for a merge restore. Not on the web.
+  AppDatabase.openKeyed(String path, String keyHex) : this(openKeyedExecutor(path, keyHex));
+
   @override
   int get schemaVersion => 1;
 

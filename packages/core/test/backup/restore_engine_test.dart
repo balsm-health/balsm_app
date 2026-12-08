@@ -898,6 +898,7 @@ void main() {
   group('recovery key', () {
     test('opens a backup whose key did not sync; a wrong one does not', () async {
       final made = await backupEngine().setRecoveryKey();
+      await backupEngine().markRecoveryKeySaved();
       await backupEngine().run(passwordRequired: false);
       final c = await candidate();
       final e = restoreEngine();
@@ -919,6 +920,7 @@ void main() {
 
     test('a revoked key no longer opens it, and nothing then can', () async {
       final made = await backupEngine().setRecoveryKey();
+      await backupEngine().markRecoveryKeySaved();
       await backupEngine().run(passwordRequired: false);
       await backupEngine().revokeRecoveryKey();
       final c = await candidate();
@@ -929,11 +931,20 @@ void main() {
     test('a backup with a password and a recovery key asks for either', () async {
       await backupEngine().setPassword('correct horse');
       await backupEngine().setRecoveryKey();
+      await backupEngine().markRecoveryKeySaved();
       await backupEngine().run(passwordRequired: true);
       final asked = await restoreEngine().resolveKey(await candidate()) as PasswordNeeded;
       expect(asked.password, isTrue);
       expect(asked.recoveryKey, isTrue);
     });
+  });
+
+  test("a restore drops this phone's stale recovery-key record for that backup", () async {
+    await backupEngine().run(passwordRequired: false);
+    final id = (await sourceKey()).backupId;
+    local.data[BackupEngine.recoveryKeyStorageKey] = jsonEncode({'backupId': id, 'revoked': true});
+    await restoreEngine().restore(await candidate(), await keys()).toList();
+    expect(local.data.containsKey(BackupEngine.recoveryKeyStorageKey), isFalse);
   });
 
   group('restoring an older copy', () {
@@ -963,6 +974,15 @@ void main() {
         throwsStateError,
       );
       expectOldDbIntact();
+    });
+
+    test('finishing a cut-short restore whose copy is gone since: the newest copy', () async {
+      await twoDays();
+      final c = await candidate();
+      local.data[RestoreEngine.restoreIncompleteStorageKey] = c.backupId;
+      local.data[RestoreEngine.restoreGenerationStorageKey] = '99';
+      await restoreEngine().restore(c, await keys()).toList();
+      expect(restoredTables()['records'], ['r1', 'r2', 'r3']);
     });
 
     test('a copy history no longer has is reported, nothing written', () async {

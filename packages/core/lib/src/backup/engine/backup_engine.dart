@@ -132,16 +132,35 @@ enum BackupHealth {
 }
 
 /// A recovery key made by [BackupEngine.setRecoveryKey], to show once.
+///
+/// It does not open the backup yet: the previous key (if any) keeps working
+/// until the patient confirms they saved this one
+/// ([BackupEngine.markRecoveryKeySaved]), so a key nobody saw never replaces
+/// one somebody saved.
 class NewRecoveryKey {
-  const NewRecoveryKey(this.key, {required this.applied});
+  const NewRecoveryKey(this.key);
 
   final RecoveryKey key;
+}
 
-  /// The backup in the cloud already opens with it. False when the cloud
-  /// could not be rewritten just now: the key is kept on this phone and the
-  /// next backup puts it in (until then the previous key, if any, still
-  /// works).
-  final bool applied;
+/// This phone's record of its backup's recovery key
+/// ([BackupEngine.recoveryKeyStorageKey]).
+class _RecoveryRecord {
+  const _RecoveryRecord({this.active, this.revoked = false, this.savedAt, this.pending});
+
+  /// The slot this phone wrote (its saved key), if any.
+  final WrappedKey? active;
+
+  /// Removed on purpose: no slot, whatever the header says.
+  final bool revoked;
+  final DateTime? savedAt;
+
+  /// A key made and shown but not yet confirmed as saved.
+  final WrappedKey? pending;
+
+  /// This phone decided the slot (a saved key or a removal); otherwise the
+  /// header's slot is carried.
+  bool get decided => revoked || active != null;
 }
 
 /// Backups are paused on this phone ([BackupEngine.pausedStorageKey], e.g.
@@ -242,11 +261,19 @@ class BackupEngine {
 
   /// [beforeRestore]: the generation written is the phone as it is just
   /// before a restore replaces it; history keeps it for its whole window.
+  /// [keepGeneration]: an older generation this run must not drop (the copy
+  /// about to be restored), even if history would let it go now.
+  /// [keepHistory]: the erasure of [purgeAccounts] is already confirmed (an
+  /// earlier run left them out and collected every older copy), so history
+  /// is kept as usual; otherwise a run with [purgeAccounts] keeps no older
+  /// generation.
   Future<BackupRunResult> run({
     required bool passwordRequired,
     Set<String> purgeAccounts = const {},
     bool takeOver = false,
     bool beforeRestore = false,
+    int? keepGeneration,
+    bool keepHistory = false,
   }) {
     if (_running) return Future.error(StateError('backup already running'));
     _running = true;
@@ -258,6 +285,8 @@ class BackupEngine {
           purgeAccounts: purgeAccounts,
           takeOver: takeOver,
           beforeRestore: beforeRestore,
+          keepGeneration: keepGeneration,
+          keepHistory: keepHistory,
         );
       } on _LockLost {
         // Taken over mid-run (e.g. this app was suspended): nothing more was
@@ -319,21 +348,26 @@ class BackupEngine {
 
   /// Makes a new recovery key for this phone's backup, replacing any earlier
   /// one, and returns it to show once (it is never stored: only the master
-  /// key wrapped under it is). Kept on this phone first, so the next backup
-  /// always writes it; then the manifest, if there is one, is rewritten so
-  /// the backup opens with it straight away ([NewRecoveryKey.applied]).
-  /// Only the backup's owner may change it (see [setPassword]).
+  /// key wrapped under it is). Only the backup's owner may change it (see
+  /// [setPassword]).
+  ///
+  /// Two steps, so a key that never reached the patient can never be the
+  /// only one: this makes it and keeps it on this phone as pending (wrapped
+  /// only); [markRecoveryKeySaved] makes it the backup's key. Until then any
+  /// earlier key keeps working; making another key drops the pending one.
   Future<NewRecoveryKey> setRecoveryKey() async {
     final key = RecoveryKey.generate();
-    var applied = false;
     await _exclusiveLocked(() async {
       final vaulted = await _ensureKey();
-      final wrapped = await wrapMaster(vaulted.master, key.value);
       await _ensureOwner(vaulted.backupId);
-      await _writeRecovery(vaulted.backupId, wrapped: wrapped);
-      applied = await _rewriteKeys(vaulted, recovery: wrapped);
+      final wrapped = await wrapMaster(vaulted.master, key.value);
+      final current = await _localRecovery(vaulted.backupId) ?? const _RecoveryRecord();
+      await _writeRecovery(
+        vaulted.backupId,
+        _RecoveryRecord(active: current.active, revoked: current.revoked, savedAt: current.savedAt, pending: wrapped),
+      );
     });
-    return NewRecoveryKey(key, applied: applied);
+    return NewRecoveryKey(key);
   }
 
   /// Removes the recovery-key slot: the backup no longer opens with any
@@ -342,22 +376,30 @@ class BackupEngine {
   Future<void> revokeRecoveryKey() => _exclusiveLocked(() async {
         final vaulted = await _ensureKey();
         await _ensureOwner(vaulted.backupId);
-        await _writeRecovery(vaulted.backupId, revoked: true);
+        await _writeRecovery(vaulted.backupId, const _RecoveryRecord(revoked: true));
         await _rewriteKeys(vaulted, recovery: null);
       });
 
-  /// Records that the patient saved the current recovery key ("I've saved
-  /// the key somewhere safe"). Returns when; null when there is no key.
-  Future<DateTime?> markRecoveryKeySaved() => _exclusive(() async {
-        final vaulted = await _keyVault.read();
-        if (vaulted == null) return null;
-        final slot = await _localRecovery(vaulted.backupId);
-        final wrapped = slot?.wrapped;
-        if (wrapped == null) return null;
-        final at = _now();
-        await _writeRecovery(vaulted.backupId, wrapped: wrapped, savedAt: at);
-        return at;
-      });
+  /// "I've saved the key somewhere safe": the key [setRecoveryKey] made
+  /// becomes the backup's recovery key, replacing any earlier one. Recorded on
+  /// this phone first (every run writes it), then the manifest is rewritten
+  /// so it opens the backup straight away (`applied`; false: the next backup
+  /// puts it in, the earlier key works until then). Null when no key is
+  /// waiting. Only the backup's owner may do it.
+  Future<({DateTime at, bool applied})?> markRecoveryKeySaved() async {
+    ({DateTime at, bool applied})? result;
+    await _exclusiveLocked(() async {
+      final vaulted = await _keyVault.read();
+      if (vaulted == null) return;
+      final pending = (await _localRecovery(vaulted.backupId))?.pending;
+      if (pending == null) return;
+      await _ensureOwner(vaulted.backupId);
+      final at = _now();
+      await _writeRecovery(vaulted.backupId, _RecoveryRecord(active: pending, savedAt: at));
+      result = (at: at, applied: await _rewriteKeys(vaulted, recovery: pending));
+    });
+    return result;
+  }
 
   /// This phone's recovery key: whether one is set for its backup, and when
   /// the patient said they saved it. Reads the phone only.
@@ -365,7 +407,7 @@ class BackupEngine {
     final vaulted = await _keyVault.read();
     if (vaulted == null) return (set: false, savedAt: null);
     final slot = await _localRecovery(vaulted.backupId);
-    return (set: slot?.wrapped != null, savedAt: slot?.savedAt);
+    return (set: slot?.active != null, savedAt: slot?.savedAt);
   }
 
   /// The copies in this phone's backup, newest first (`BkHistory`). Empty
@@ -521,6 +563,8 @@ class BackupEngine {
     required Set<String> purgeAccounts,
     required bool takeOver,
     required bool beforeRestore,
+    required int? keepGeneration,
+    required bool keepHistory,
   }) async {
     await _ensureNotPaused();
     final vaulted = await _ensureKey();
@@ -604,7 +648,15 @@ class BackupEngine {
     // History (7 daily + 4 weekly copies, see retainGenerations). Erasure
     // owed: no older generation is kept, so no copy of a deleted account
     // survives anywhere in the history.
-    final generations = purgeAccounts.isEmpty ? retainGenerations([current, ...?previous?.generations], at) : [current];
+    final all = [current, ...?previous?.generations];
+    final retained = retainGenerations(all, at);
+    // [purgeAccounts] are always left out of the new copy; history is
+    // dropped while their erasure is unconfirmed (older copies may still hold
+    // them), and kept again once it is ([keepHistory]: every copy since was
+    // written without them).
+    final generations = purgeAccounts.isEmpty || keepHistory
+        ? all.where((g) => retained.contains(g) || g.generation == keepGeneration).toList()
+        : [current];
     final distinct = Map.fromEntries(files.values.map((f) => MapEntry(f.objectName, f.bytes)));
     final totalBytes = dbBytes + distinct.values.fold<int>(0, (a, b) => a + b);
     // The accounts included, never a purged (pending-deletion) one; the
@@ -702,19 +754,23 @@ class BackupEngine {
     return null;
   }
 
-  /// This phone's recovery slot for [backupId]; null when it has no record
-  /// (or one for another backup, which is deleted). `wrapped` is null when
-  /// revoked.
-  Future<({WrappedKey? wrapped, DateTime? savedAt})?> _localRecovery(String backupId) async {
+  /// This phone's recovery record for [backupId]; null when it has none (or
+  /// one for another backup, which is deleted).
+  Future<_RecoveryRecord?> _localRecovery(String backupId) async {
     final raw = await _local.readToken(recoveryKeyStorageKey);
     if (raw == null) return null;
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
+      WrappedKey? key(String name) => switch (json[name]) {
+            final Map<String, dynamic> m => WrappedKey.fromJson(m),
+            _ => null,
+          };
       if (json['backupId'] == backupId) {
-        if (json['revoked'] == true) return (wrapped: null, savedAt: null);
-        return (
-          wrapped: WrappedKey.fromJson(json['wrappedKey'] as Map<String, dynamic>),
+        return _RecoveryRecord(
+          active: key('wrappedKey'),
+          revoked: json['revoked'] == true,
           savedAt: DateTime.tryParse(json['savedAt'] as String? ?? '')?.toUtc(),
+          pending: key('pending'),
         );
       }
     } on Object {
@@ -728,17 +784,17 @@ class BackupEngine {
   /// has one (a revoke included), else the header's [fromHeader].
   Future<WrappedKey?> _recoverySlot(String backupId, WrappedKey? fromHeader) async {
     final local = await _localRecovery(backupId);
-    return local == null ? fromHeader : local.wrapped;
+    return local == null || !local.decided ? fromHeader : local.active;
   }
 
-  Future<void> _writeRecovery(String backupId, {WrappedKey? wrapped, DateTime? savedAt, bool revoked = false}) =>
-      _local.writeToken(
+  Future<void> _writeRecovery(String backupId, _RecoveryRecord r) => _local.writeToken(
         recoveryKeyStorageKey,
         jsonEncode({
           'backupId': backupId,
-          if (revoked) 'revoked': true,
-          if (!revoked && wrapped != null) 'wrappedKey': wrapped.toJson(),
-          if (!revoked && savedAt != null) 'savedAt': savedAt.toUtc().toIso8601String(),
+          if (r.revoked) 'revoked': true,
+          if (!r.revoked && r.active != null) 'wrappedKey': r.active!.toJson(),
+          if (!r.revoked && r.savedAt != null) 'savedAt': r.savedAt!.toUtc().toIso8601String(),
+          if (r.pending != null) 'pending': r.pending!.toJson(),
         }),
       );
 

@@ -93,6 +93,14 @@ void main() {
       );
 
   Future<String> backupId() async => (await keyVault.read())!.backupId;
+
+  /// Makes a key and confirms it was saved: only then does it open the backup.
+  Future<NewRecoveryKey> saved(BackupEngine e) async {
+    final made = await e.setRecoveryKey();
+    await e.markRecoveryKeySaved();
+    return made;
+  }
+
   Future<BackupKeys> keys() async => BackupKeys((await keyVault.read())!.master);
   Future<BackupManifest> manifest() async =>
       ManifestCodec.decode(store.objects[BackupPaths.manifest(await backupId())]!, await (await keys()).manifestKey());
@@ -246,6 +254,19 @@ void main() {
       expect(under('backup/$id/db/'), {BackupPaths.db(id, 5)});
     });
 
+    test('once the erasure is confirmed, history is kept again', () async {
+      final day = DateTime(2026, 12, 1, 22);
+      await engine(at: day).run(passwordRequired: false, purgeAccounts: {'u2'});
+      await engine(at: day.add(const Duration(days: 1))).run(passwordRequired: false, purgeAccounts: {'u2'});
+      expect((await manifest()).generations.map((g) => g.generation), [2]);
+      await engine(at: day.add(const Duration(days: 2))).run(
+        passwordRequired: false,
+        purgeAccounts: {'u2'},
+        keepHistory: true,
+      );
+      expect((await manifest()).generations.map((g) => g.generation), [3, 2]);
+    });
+
     test('history() lists every kept copy, newest first, with size and phone', () async {
       final day = DateTime(2026, 12, 1, 22);
       await engine(at: day).run(passwordRequired: false);
@@ -258,6 +279,23 @@ void main() {
       expect(versions.last.createdAt, day.toUtc());
       expect(versions.first.sizeBytes, greaterThan(64));
       expect(versions.first.deviceModel, 'Pixel 9');
+    });
+
+    test('the copy about to be restored is never dropped by the run that saves the phone first', () async {
+      final day = DateTime(2026, 12, 1, 9);
+      await engine(at: day).run(passwordRequired: false);
+      await engine(at: day.add(const Duration(hours: 1))).run(passwordRequired: false);
+      await engine(at: day.add(const Duration(hours: 2))).run(passwordRequired: false);
+      // History lists 3 and 2 (the two newest); 2 is picked to restore.
+      expect((await engine().history()).map((v) => v.generation), [3, 2]);
+      await engine(at: day.add(const Duration(hours: 3))).run(
+        passwordRequired: false,
+        beforeRestore: true,
+        keepGeneration: 2,
+      );
+      final m = await manifest();
+      expect(m.generations.map((g) => g.generation), [4, 3, 2]);
+      expect(store.objects.containsKey(BackupPaths.db(await backupId(), 2)), isTrue);
     });
 
     test('history() is empty before the first backup', () async {
@@ -292,20 +330,19 @@ void main() {
     test('a new key opens the backup; the plain key is never stored', () async {
       final e = engine();
       await e.run(passwordRequired: false);
-      final made = await e.setRecoveryKey();
-      expect(made.applied, isTrue);
+      final made = await saved(e);
       final slot = (await manifest()).header.recoveryKey!;
       expect(await unwrapMaster(slot, made.key.value), (await keyVault.read())!.master);
       expect(local.data.values.any((v) => v.contains(made.key.value)), isFalse);
       expect(store.objects.values.any((b) => utf8.decode(b, allowMalformed: true).contains(made.key.value)), isFalse);
       expect((await e.recoveryKeyStatus()).set, isTrue);
-      expect((await e.recoveryKeyStatus()).savedAt, isNull);
+      expect((await e.recoveryKeyStatus()).savedAt, isNotNull);
     });
 
     test('a wrong key does not open it', () async {
       final e = engine();
       await e.run(passwordRequired: false);
-      await e.setRecoveryKey();
+      await saved(e);
       final slot = (await manifest()).header.recoveryKey!;
       final other = RecoveryKey.generate();
       await expectLater(unwrapMaster(slot, other.value), throwsA(isA<BackupDecryptException>()));
@@ -314,8 +351,8 @@ void main() {
     test('making a new key replaces the old one, which stops working', () async {
       final e = engine();
       await e.run(passwordRequired: false);
-      final first = await e.setRecoveryKey();
-      final second = await e.setRecoveryKey();
+      final first = await saved(e);
+      final second = await saved(e);
       final slot = (await manifest()).header.recoveryKey!;
       await expectLater(unwrapMaster(slot, first.key.value), throwsA(isA<BackupDecryptException>()));
       expect(await unwrapMaster(slot, second.key.value), (await keyVault.read())!.master);
@@ -324,7 +361,7 @@ void main() {
     test('revoked: the slot goes and later runs do not bring it back', () async {
       final e = engine();
       await e.run(passwordRequired: false);
-      await e.setRecoveryKey();
+      await saved(e);
       await e.revokeRecoveryKey();
       expect((await manifest()).header.recoveryKey, isNull);
       await e.run(passwordRequired: false);
@@ -332,10 +369,27 @@ void main() {
       expect((await e.recoveryKeyStatus()).set, isFalse);
     });
 
+    test('a key made but never confirmed saved does not replace the saved one', () async {
+      final e = engine();
+      await e.run(passwordRequired: false);
+      final first = await saved(e);
+      final unseen = await e.setRecoveryKey();
+      await e.run(passwordRequired: false);
+      final slot = (await manifest()).header.recoveryKey!;
+      expect(await unwrapMaster(slot, first.key.value), isNotNull);
+      await expectLater(unwrapMaster(slot, unseen.key.value), throwsA(isA<BackupDecryptException>()));
+      // A key made but not saved, with none before: no slot at all.
+      local.data.remove(BackupEngine.recoveryKeyStorageKey);
+      await e.revokeRecoveryKey();
+      await e.setRecoveryKey();
+      await e.run(passwordRequired: false);
+      expect((await manifest()).header.recoveryKey, isNull);
+    });
+
     test('a revoke whose manifest rewrite failed is finished by the next run', () async {
       final e = engine();
       await e.run(passwordRequired: false);
-      await e.setRecoveryKey();
+      await saved(e);
       store.failNextPutAt('backup/', const BackupUnavailableException('offline'));
       await e.revokeRecoveryKey();
       expect((await manifest()).header.recoveryKey, isNotNull);
@@ -343,10 +397,9 @@ void main() {
       expect((await manifest()).header.recoveryKey, isNull);
     });
 
-    test('made before the first backup (or while offline): the next run puts it in', () async {
+    test('saved before the first backup (or while offline): the next run puts it in', () async {
       final e = engine();
-      final made = await e.setRecoveryKey();
-      expect(made.applied, isFalse);
+      final made = await saved(e);
       await e.run(passwordRequired: false);
       expect(await unwrapMaster((await manifest()).header.recoveryKey!, made.key.value), isNotNull);
     });
@@ -354,7 +407,7 @@ void main() {
     test('a password change keeps the recovery key', () async {
       final e = engine();
       await e.run(passwordRequired: false);
-      final made = await e.setRecoveryKey();
+      final made = await saved(e);
       await e.setPassword('correct horse');
       final h = (await manifest()).header;
       expect(h.wrappedKey, isNotNull);
@@ -366,8 +419,9 @@ void main() {
       final e = engine(at: at);
       await e.run(passwordRequired: false);
       await e.setRecoveryKey();
-      expect(await e.markRecoveryKeySaved(), at);
+      expect((await e.markRecoveryKeySaved())?.at, at);
       expect((await e.recoveryKeyStatus()).savedAt, at);
+      expect(await e.markRecoveryKeySaved(), isNull, reason: 'nothing waiting any more');
     });
 
     test('only the owner changes it', () async {
@@ -379,7 +433,7 @@ void main() {
     test("a takeover keeps the previous owner's key in the header", () async {
       final a = engine();
       await a.run(passwordRequired: false);
-      final made = await a.setRecoveryKey();
+      final made = await saved(a);
       final other = _MemKeychain()
         ..data['balsm.backup.bmk'] = local.data['balsm.backup.bmk']!
         ..data['balsm.backup.id'] = local.data['balsm.backup.id']!;
@@ -390,7 +444,7 @@ void main() {
     test('this phone forgets its record once another phone owns the backup', () async {
       final a = engine();
       await a.run(passwordRequired: false);
-      await a.setRecoveryKey();
+      await saved(a);
       final other = _MemKeychain()
         ..data['balsm.backup.bmk'] = local.data['balsm.backup.bmk']!
         ..data['balsm.backup.id'] = local.data['balsm.backup.id']!;
@@ -402,10 +456,10 @@ void main() {
     test('deleteAll and startSeparateBackup drop the record', () async {
       final e = engine();
       await e.run(passwordRequired: false);
-      await e.setRecoveryKey();
+      await saved(e);
       await e.startSeparateBackup();
       expect(local.data.containsKey(BackupEngine.recoveryKeyStorageKey), isFalse);
-      await e.setRecoveryKey();
+      await saved(e);
       await e.deleteAll();
       expect(local.data.containsKey(BackupEngine.recoveryKeyStorageKey), isFalse);
     });

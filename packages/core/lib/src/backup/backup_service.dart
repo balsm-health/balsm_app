@@ -308,14 +308,16 @@ class BackupService {
       return;
     }
     // "Only when I tap Back up now", or not due yet at a weekly / monthly
-    // pace: an automatic trigger does nothing and owes nothing.
-    if (!manual && !await _due(s.frequency)) return;
+    // pace: an automatic trigger does nothing and owes nothing, unless an
+    // erasure is still owed (that always runs).
+    final erasureOwed = purge.excluded.difference(purge.erased).isNotEmpty;
+    if (!manual && !erasureOwed && !await _due(s.frequency)) return;
     if (!manual && !s.cellular && !await _onWifi()) {
       // Owed: the next online event (e.g. joining Wi-Fi) retries.
       await _local.writeToken(_kDirty, '1');
       return;
     }
-    await _run(s.target, purge: purge.excluded);
+    await _run(s.target, purge: purge.excluded, erased: purge.erased);
   }
 
   /// Backup is off but the user kept the cloud copy: erasure still goes
@@ -363,7 +365,13 @@ class BackupService {
   /// One engine run against [target]; returns whether it completed. [purge]
   /// are the pending-deletion accounts, left out of the copy; [beforeRestore]
   /// marks the copy as the phone saved before a restore replaces it.
-  Future<bool> _run(BackupTarget target, {Set<String> purge = const {}, bool beforeRestore = false}) async {
+  Future<bool> _run(
+    BackupTarget target, {
+    Set<String> purge = const {},
+    bool beforeRestore = false,
+    int? keepGeneration,
+    Set<String> erased = const {},
+  }) async {
     final before = _status.current;
     _status.set(SyncState.syncing);
     _onProgress?.call(const BackupProgress(0, 0));
@@ -373,6 +381,8 @@ class BackupService {
         passwordRequired: passwordRequiredFor(target),
         purgeAccounts: purge,
         beforeRestore: beforeRestore,
+        keepGeneration: keepGeneration,
+        keepHistory: purge.isNotEmpty && purge.difference(erased).isEmpty,
       );
       switch (result) {
         case BackupCompleted(:final at, :final totalBytes, :final filesUploaded, :final backupId, :final collected):
@@ -591,8 +601,10 @@ class BackupService {
   /// Owed erasure applies as in any run. Returns whether the copy is in the
   /// cloud; false (nothing written, or the run failed and says why in the
   /// status) when backup is off, paused, a restore is unsettled, or every
-  /// account here is pending deletion.
-  Future<bool> saveBeforeReplace() async {
+  /// account here is pending deletion. [keep]: the generation of this backup
+  /// about to be restored (a copy from its history), which the run must not
+  /// drop.
+  Future<bool> saveBeforeReplace({int? keep}) async {
     final s = await _settings();
     if (!s.enabled || await isPaused()) return false;
     var saved = false;
@@ -600,7 +612,13 @@ class BackupService {
       if (await _restorePending()) return;
       final purge = await _resolve();
       if (purge.unreadable || purge.unknown || purge.wholeErase || purge.nothingLeft) return;
-      saved = await _run(s.target, purge: purge.excluded, beforeRestore: true);
+      saved = await _run(
+        s.target,
+        purge: purge.excluded,
+        erased: purge.erased,
+        beforeRestore: true,
+        keepGeneration: keep,
+      );
     });
     return saved;
   }
@@ -617,14 +635,12 @@ class BackupService {
     }
   }
 
-  /// Makes a new recovery key (replacing any earlier one) and returns it to
-  /// show once. When the cloud could not be updated straight away, a backup
-  /// runs to put it in.
+  /// Makes a new recovery key and returns it to show once. It replaces any
+  /// earlier key only when the patient confirms they saved it
+  /// ([markRecoveryKeySaved]).
   Future<NewRecoveryKey> makeRecoveryKey() async {
     final target = (await _settings()).target;
-    final made = await _serial(() => _engineFor(target).setRecoveryKey());
-    if (!made.applied && (await _settings()).enabled) _inBackground(flush(manual: true));
-    return made;
+    return _serial(() => _engineFor(target).setRecoveryKey());
   }
 
   /// Removes the recovery key: no recovery key opens the backup any more.
@@ -633,8 +649,15 @@ class BackupService {
     await _serial(() => _engineFor(target).revokeRecoveryKey());
   }
 
-  /// "I've saved the key somewhere safe": returns when; null without a key.
-  Future<DateTime?> markRecoveryKeySaved() async => _engineFor((await _settings()).target).markRecoveryKeySaved();
+  /// "I've saved the key somewhere safe": the key just made becomes the
+  /// backup's recovery key. Returns when; null when no key was waiting. When
+  /// the cloud could not be updated straight away, a backup runs to put it in.
+  Future<DateTime?> markRecoveryKeySaved() async {
+    final target = (await _settings()).target;
+    final saved = await _serial(() => _engineFor(target).markRecoveryKeySaved());
+    if (saved != null && !saved.applied && (await _settings()).enabled) _inBackground(flush(manual: true));
+    return saved?.at;
+  }
 
   /// Whether this phone's backup has a recovery key, and when the patient
   /// said they saved it.
