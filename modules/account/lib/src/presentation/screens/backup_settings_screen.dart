@@ -11,13 +11,16 @@ import '../backup_cloud.dart';
 import '../backup_format.dart';
 import '../backup_storage_slot.dart';
 import '../i18n/i18n.dart';
+import '../widgets/backup_key_widgets.dart';
 import '../widgets/backup_status_card.dart';
 import '../widgets/backup_status_section.dart';
 import '../widgets/backup_ui.dart';
 import 'backup_cloud_screen.dart';
 
 /// "Storage & sync" (`backup.jsx` BkSettings, frame 2.1 "Clouds are rows you
-/// open"): the cloud backup's status and Back up now, "Your clouds" (one row
+/// open"): the cloud backup's status and Back up now, "Save your recovery
+/// key" while the backup's key does not sync by itself ([BackupKeyCard]),
+/// "Your clouds" (one row
 /// per cloud, each opening its own [BackupCloudScreen]), the app's storage
 /// section ([backupStorageSectionProvider]: space on this phone and what
 /// syncs where) and restoring.
@@ -85,6 +88,7 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
                       hub: true,
                       onShowSpace: storage == null ? null : _showStorage,
                     ),
+                    BackupKeyCard(m: m, prefs: prefs),
                     _CloudList(m: m, prefs: prefs),
                     if (storage != null) KeyedSubtree(key: _storageKey, child: Builder(builder: storage)),
                   ],

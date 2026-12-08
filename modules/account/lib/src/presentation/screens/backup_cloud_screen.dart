@@ -11,8 +11,11 @@ import '../backup_cloud.dart';
 import '../backup_format.dart';
 import '../backup_storage_slot.dart';
 import '../i18n/i18n.dart';
+import '../widgets/backup_health_card.dart';
+import '../widgets/backup_key_widgets.dart';
 import '../widgets/backup_status_section.dart';
 import '../widgets/backup_ui.dart';
+import 'backup_history_screen.dart';
 
 /// Opens [cloud]'s own screen over Storage & sync (route `backup/cloud`);
 /// Back returns to Storage & sync.
@@ -27,10 +30,11 @@ Future<void> openBackupCloud(BuildContext context, BackupCloud cloud) => Navigat
 /// 2.2–2.4): whether it is connected and the way out, then
 ///
 /// * for the cloud that holds the backup ("Backup here"): the status card,
-///   Back up now, what is in the backup, the mobile-data switch, the
-///   password, its space in the cloud ([BackupCloudSlots.space]) and Stop or
-///   delete (the design's weekly health check, backup history and backup key
-///   are not built yet and are left out);
+///   Back up now, the weekly check that it can be restored
+///   ([BackupHealthCard]), its history ([BackupHistoryScreen]) and what is in
+///   it, how often it runs and the mobile-data switch, the password and the
+///   backup or recovery key ([BackupKeyRows]), its space in the cloud
+///   ([BackupCloudSlots.space]) and Stop or delete;
 /// * for another cloud: moving the backup there, or backing up to it while
 ///   backup is off ([BackupCloudSlots.startBackup], the one-time ask with this
 ///   cloud picked);
@@ -93,6 +97,8 @@ class BackupCloudScreen extends ConsumerWidget {
                   ),
                   if (holds) ...[
                     BackupStatusSection(m: m, prefs: prefs, title: m.secBackupHere),
+                    const SizedBox(height: 10),
+                    BackupHealthCard(m: m),
                     _YourBackup(m: m),
                     _BackupOptions(m: m, prefs: prefs),
                     if (slots.space case final space?) Builder(builder: (context) => space(context, target)),
@@ -127,14 +133,18 @@ class BackupCloudMark extends StatelessWidget {
 }
 
 /// A small label next to a name (`.b-badge`, 12/600, padding 3×10): "Backup"
-/// on the app accent's wash, or [muted] ("Coming soon") with no fill.
+/// on the app accent's wash, [muted] ("Coming soon") with no fill, or in a
+/// [tone] ("Needed" on the warning wash).
 class BackupBadge extends StatelessWidget {
-  const BackupBadge({required this.text, super.key, this.muted = false});
+  const BackupBadge({required this.text, super.key, this.muted = false, this.tone});
 
   final String text;
 
   /// The plain `.b-badge`: no fill, secondary text.
   final bool muted;
+
+  /// A tone's wash and ink instead of the app accent's.
+  final BackupTone? tone;
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +152,7 @@ class BackupBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(10, 3, 10, 3),
       decoration: BoxDecoration(
-        color: muted ? null : accent.bg,
+        color: muted ? null : tone?.background ?? accent.bg,
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Text(
@@ -151,7 +161,7 @@ class BackupBadge extends StatelessWidget {
           fontSize: FontSizes.meta,
           fontWeight: FontWeight.w600,
           height: 1.4,
-          color: muted ? AppColors.textSecondary : accent.d,
+          color: muted ? AppColors.textSecondary : tone?.ink ?? accent.d,
         ),
       ),
     );
@@ -274,9 +284,8 @@ class _NotBackup extends StatelessWidget {
   }
 }
 
-/// "Your backup" on the cloud that holds it: what is in the backup
-/// ([BackupActions.showWhatsIn]). The design's "Backup history" row above it
-/// is left out until older copies can be listed and restored.
+/// "Your backup" on the cloud that holds it: its history
+/// ([BackupHistoryScreen]) and what is in it ([BackupActions.showWhatsIn]).
 class _YourBackup extends ConsumerWidget {
   const _YourBackup({required this.m});
 
@@ -290,6 +299,13 @@ class _YourBackup extends ConsumerWidget {
           BackupRowCard(
             rows: [
               BackupRowData(
+                id: 'backup.history',
+                icon: LucideIcons.history,
+                label: m.historyTitle,
+                sublabel: m.historyRowSub,
+                onTap: () => unawaited(openBackupHistory(context)),
+              ),
+              BackupRowData(
                 id: 'backup.whatsIn',
                 icon: LucideIcons.packageOpen,
                 label: m.whatsInTitle,
@@ -302,10 +318,11 @@ class _YourBackup extends ConsumerWidget {
       );
 }
 
-/// On the cloud that holds the backup: when it runs (mobile data only: the
-/// design's "Automatic backup" frequency and overdue reminder have no setting
-/// behind them yet, so they are left out) and its password. The design's
-/// "Backup key" row is left out with the recovery key.
+/// On the cloud that holds the backup: when it runs ("Automatic backup" and
+/// mobile data), its password and the backup or recovery key.
+///
+/// The design's "Remind me if a backup is overdue" switch is left out: the
+/// app has no notifications to send that reminder with.
 class _BackupOptions extends ConsumerWidget {
   const _BackupOptions({required this.m, required this.prefs});
 
@@ -326,6 +343,13 @@ class _BackupOptions extends ConsumerWidget {
         BackupSectionHeader(icon: LucideIcons.calendarClock, title: m.secWhen),
         BackupRowCard(
           rows: [
+            BackupRowData(
+              id: 'backup.frequency',
+              icon: LucideIcons.repeat,
+              label: m.freqTitle,
+              sublabel: backupFrequencyName(m, prefs.frequency),
+              onTap: () => unawaited(actions.chooseFrequency()),
+            ),
             BackupRowData(
               id: 'backup.cellular',
               // `SettingsToggleRow`: no tile, the switch at the end.
@@ -367,6 +391,7 @@ class _BackupOptions extends ConsumerWidget {
               ),
           ],
         ),
+        BackupKeyRows(m: m),
         if (required)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 0),

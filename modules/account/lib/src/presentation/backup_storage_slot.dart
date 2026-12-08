@@ -1,4 +1,4 @@
-import 'package:core/core.dart' show BackupTarget;
+import 'package:core/core.dart' show BackupTarget, BackupVersion;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,7 +30,14 @@ typedef BackupSyncedCategory = ({String id, IconData icon, String label});
 /// that only the app can draw, and the app's way to start a backup. Each is
 /// optional: what is missing is left out.
 class BackupCloudSlots {
-  const BackupCloudSlots({this.space, this.syncing, this.startBackup, this.balsmCloudSync});
+  const BackupCloudSlots({this.space, this.syncing, this.startBackup, this.balsmCloudSync, this.restoreVersion});
+
+  /// Backup history's "Restore the copy from `<date>`?" Continue (`BkHistory`
+  /// → `BkRestoreOnto`): the app's restore flow for this phone's own backup
+  /// at [BackupVersion.generation], which asks Add what's missing or Replace
+  /// before anything changes. Without it the history is listed but no copy
+  /// can be picked.
+  final Future<void> Function(BuildContext context, WidgetRef ref, BackupVersion version)? restoreVersion;
 
   /// "In `<cloud>`" for the cloud that holds the backup (`BkStorageOverview
   /// part="cloud"`): the backup's size and, for Google Drive, its real quota.

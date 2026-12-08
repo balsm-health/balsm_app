@@ -7,10 +7,22 @@ import '../i18n/i18n.dart';
 import 'backup_ui.dart';
 
 /// The one thing the status card offers for its state.
-enum BackupStatusAction { turnOn, backUpNow, connectDrive, addPassword, backUpSeparately, seeSpace, restore }
+enum BackupStatusAction {
+  turnOn,
+  backUpNow,
+  connectDrive,
+  addPassword,
+  backUpSeparately,
+  seeSpace,
+  restore,
+
+  /// Move the backup to the other cloud (`bkStatus` 'other' cta2).
+  useAnotherAccount,
+}
 
 /// What the status card shows (`backup.jsx` bkStatus): tone, icon, title,
-/// body and at most one action.
+/// body, at most one action and, for a phone that lost the backup to another
+/// one, a second ("Use another account").
 class BackupStatusView {
   const BackupStatusView({
     required this.kind,
@@ -22,6 +34,8 @@ class BackupStatusView {
     this.progress,
     this.action,
     this.actionLabel,
+    this.secondAction,
+    this.secondActionLabel,
   });
 
   /// The design's state name (`off`, `running`, `ok`, `never`, `stale`,
@@ -41,6 +55,10 @@ class BackupStatusView {
   final double? progress;
   final BackupStatusAction? action;
   final String? actionLabel;
+
+  /// A quieter second button under [action].
+  final BackupStatusAction? secondAction;
+  final String? secondActionLabel;
 }
 
 /// Maps where the backup stands to its card. Never shows
@@ -50,6 +68,9 @@ class BackupStatusView {
 /// [backupBytes] is the backup's size in the cloud and [quota] Google Drive's
 /// space; both are optional and only refine the copy. [canShowSpace] offers
 /// "See what's using space" when the screen has a storage section.
+/// [otherCloud] is the cloud the backup could move to instead (iPhone only:
+/// iCloud or Google Drive); while another phone holds the backup the card
+/// offers "Use another account" for it.
 BackupStatusView backupStatusView(
   Messages m, {
   required bool enabled,
@@ -59,6 +80,7 @@ BackupStatusView backupStatusView(
   int? backupBytes,
   CloudQuota? quota,
   bool canShowSpace = false,
+  bool otherCloud = false,
   DateTime? now,
 }) {
   final where = backupTargetName(m, target);
@@ -154,6 +176,8 @@ BackupStatusView backupStatusView(
         body: device.isEmpty ? m.stOtherBody(where) : m.stOtherBodyNamed(isolateBackupToken(device), where),
         action: BackupStatusAction.backUpSeparately,
         actionLabel: m.backUpSeparately,
+        secondAction: otherCloud ? BackupStatusAction.useAnotherAccount : null,
+        secondActionLabel: otherCloud ? m.useAnotherAccount : null,
       );
     case SyncState.needsPassword:
       return BackupStatusView(
@@ -249,6 +273,8 @@ class BackupStatusCard extends StatelessWidget {
     final tone = view.tone;
     final action = view.action;
     final label = view.actionLabel;
+    final second = view.secondAction;
+    final secondLabel = view.secondActionLabel;
     // Warnings and failures lead with a filled button; calmer states a soft one.
     final strong = tone == BackupTone.danger || tone == BackupTone.warn;
     return Semantics(
@@ -327,6 +353,19 @@ class BackupStatusCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (second != null && secondLabel != null) ...[
+              const SizedBox(height: 8),
+              Semantics(
+                identifier: _actionId(second),
+                container: true,
+                child: PButton(
+                  secondLabel,
+                  block: true,
+                  variant: BtnVariant.secondary,
+                  onTap: () => onAction(second),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -341,6 +380,7 @@ class BackupStatusCard extends StatelessWidget {
         BackupStatusAction.backUpSeparately => 'backup.backUpSeparately',
         BackupStatusAction.seeSpace => 'backup.seeSpace',
         BackupStatusAction.restore => 'backup.status.restore',
+        BackupStatusAction.useAnotherAccount => 'backup.useAnotherAccount',
       };
 }
 

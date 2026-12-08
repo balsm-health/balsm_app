@@ -45,7 +45,8 @@ class BackupActions {
         _service = ref.read(backupServiceProvider),
         _prefs = ref.read(backupPrefsProvider),
         _analytics = ref.read(analyticsLoggerProvider),
-        _status = ref.read(syncStatusProvider.notifier);
+        _status = ref.read(syncStatusProvider.notifier),
+        _container = ProviderScope.containerOf(context, listen: false);
 
   final BuildContext context;
   final Messages m;
@@ -55,6 +56,10 @@ class BackupActions {
   final BackupPrefs _prefs;
   final AnalyticsLogger _analytics;
   final SyncStatusNotifier _status;
+
+  /// For refreshing providers after a flow ends: the widget's `ref` may be
+  /// gone by then, the app's container is not.
+  final ProviderContainer _container;
 
   String targetName(BackupTarget t) => backupTargetName(m, t);
 
@@ -261,10 +266,96 @@ class BackupActions {
     try {
       await _service.deleteBackup();
       await _prefs.setPasswordSet(false);
+      // Nothing is kept in the cloud any more: the hub's "backup kept" and
+      // its Restore row go now, not at the next launch.
+      _prefs.setHasKeptBackup(false);
       _say(m.deleteBackupDone);
     } on Object {
       _say(m.backupFailed);
     }
+  }
+
+  /// "Remove the recovery key?": the key the patient saved stops working, and
+  /// the backup then opens only with the password or the synced backup key.
+  /// Returns whether it was removed.
+  Future<bool> removeRecoveryKey() async {
+    final sure = await _sheet<bool>(
+      'backup/remove_recovery_key',
+      (ctx) => BackupSheetFrame(
+        title: m.recoveryKeyRemoveTitle,
+        closeLabel: m.close,
+        children: [
+          _Body(m.recoveryKeyRemoveBody),
+          const SizedBox(height: 4),
+          _Button(
+            id: 'backup.recoveryKeyRemoveConfirm',
+            label: m.recoveryKeyRemoveConfirm,
+            variant: BtnVariant.danger,
+            onTap: () => Navigator.pop(ctx, true),
+          ),
+          const SizedBox(height: 8),
+          _Button(
+            id: 'backup.recoveryKeyRemoveKeep',
+            label: m.recoveryKeyRemoveKeep,
+            variant: BtnVariant.ghost,
+            onTap: () => Navigator.pop(ctx),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return false;
+    try {
+      await _service.revokeRecoveryKey();
+      _container.invalidate(recoveryKeyStatusProvider);
+      _say(m.recoveryKeyRemoved);
+      return true;
+    } on Object {
+      _say(m.backupFailed);
+      return false;
+    }
+  }
+
+  /// "Automatic backup": how often backups run on their own.
+  Future<void> chooseFrequency() async {
+    final picked = await _sheet<BackupFrequency>(
+      'backup/frequency',
+      (ctx) => BackupSheetFrame(
+        title: m.freqTitle,
+        closeLabel: m.close,
+        children: [
+          Semantics(
+            label: m.freqTitle,
+            container: true,
+            explicitChildNodes: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: BackupFrequency.values.indexed
+                  .map(
+                    (e) => _FrequencyOption(
+                      id: 'backup.frequency.${e.$2.name}',
+                      label: backupFrequencyName(m, e.$2),
+                      selected: _prefs.frequency == e.$2,
+                      last: e.$1 == BackupFrequency.values.length - 1,
+                      onTap: () => Navigator.pop(ctx, e.$2),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          // The design's "We usually back up at night while your phone is
+          // charging" is not how this app schedules runs, so it is not said.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: 12),
+            child: Text(
+              m.freqNote(kWifiToken),
+              style: const TextStyle(fontSize: FontSizes.meta, height: 1.5, color: AppColors.textTertiary),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || picked == _prefs.frequency) return;
+    await _prefs.setFrequency(picked);
   }
 
   /// Sets, changes or (with null) removes the backup password.
@@ -653,6 +744,68 @@ class _Button extends StatelessWidget {
         child: PButton(label, block: true, variant: variant, onTap: onTap),
       );
 }
+
+/// One answer of "Automatic backup": its name, and a tick in the app accent
+/// when chosen (`BkSettings` sheet `freq`).
+class _FrequencyOption extends StatelessWidget {
+  const _FrequencyOption({
+    required this.id,
+    required this.label,
+    required this.selected,
+    required this.last,
+    required this.onTap,
+  });
+
+  final String id;
+  final String label;
+  final bool selected;
+  final bool last;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        identifier: id,
+        container: true,
+        inMutuallyExclusiveGroup: true,
+        checked: selected,
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsetsDirectional.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: FontSizes.body,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                if (selected) Icon(LucideIcons.check, size: 18, color: AccentScope.of(context).main),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// "Daily" / "Weekly" / "Monthly" / "Only when I tap Back up now".
+String backupFrequencyName(Messages m, BackupFrequency f) => switch (f) {
+      BackupFrequency.daily => m.freqDaily,
+      BackupFrequency.weekly => m.freqWeekly,
+      BackupFrequency.monthly => m.freqMonthly,
+      BackupFrequency.manual => m.freqManual,
+    };
 
 /// "iCloud" / "Google Drive".
 String backupTargetName(Messages m, BackupTarget t) => switch (t) {

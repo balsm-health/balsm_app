@@ -36,6 +36,20 @@ class _Prefs extends BackupPrefs {
   bool passwordBannerDismissed = false;
   @override
   bool hasKeptBackup;
+  @override
+  BackupFrequency frequency = BackupFrequency.daily;
+
+  @override
+  Future<void> setFrequency(BackupFrequency value) async {
+    frequency = value;
+    notifyListeners();
+  }
+
+  @override
+  void setHasKeptBackup(bool value) {
+    hasKeptBackup = value;
+    notifyListeners();
+  }
 
   @override
   Future<void> setEnabled(bool value) async {
@@ -96,6 +110,9 @@ void main() {
     when(() => service.quota()).thenAnswer((_) async => null);
     when(() => service.deleteBackup()).thenAnswer((_) async {});
     when(() => service.backUpSeparately()).thenAnswer((_) async {});
+    when(() => service.keySyncs()).thenAnswer((_) async => true);
+    when(() => service.recoveryKeyStatus()).thenAnswer((_) async => (set: false, savedAt: null));
+    when(() => service.lastHealthCheck()).thenAnswer((_) async => null);
     when(() => service.switchTarget(any(), deleteOld: any(named: 'deleteOld')))
         .thenAnswer((_) async => const TargetSwitch(switched: true));
   });
@@ -963,14 +980,14 @@ void main() {
       expect(find.text(m().whatsInYes), findsNothing);
     });
 
-    testWidgets('no row for what is not built yet: history, frequency, reminder, key, health check', (tester) async {
+    testWidgets('history, frequency, key and health check are there; no overdue reminder', (tester) async {
       await pump(tester, _Prefs(passwordSet: true), cloud: BackupCloud.drive);
-      // One row under "When to back up" (mobile data) and none that leads
-      // nowhere.
-      expect(find.byType(BackupSwitch), findsOneWidget);
-      for (final word in ['history', 'History', 'Automatic', 'Remind', 'key', 'restorable', 'Check now']) {
-        expect(find.textContaining(word), findsNothing, reason: word);
+      for (final id in ['backup.health', 'backup.history', 'backup.frequency', 'backup.keyRow']) {
+        expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
       }
+      // Only the mobile-data switch: the app cannot send an overdue reminder.
+      expect(find.byType(BackupSwitch), findsOneWidget);
+      expect(find.textContaining('Remind'), findsNothing);
     });
 
     testWidgets('mobile data switches from the cloud screen', (tester) async {

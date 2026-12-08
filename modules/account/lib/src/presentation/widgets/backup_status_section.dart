@@ -66,6 +66,10 @@ class BackupStatusSection extends ConsumerWidget {
     final space = ref.watch(backupSpaceProvider).value;
     final actions = BackupActions(context, ref, m);
     final showSpace = onShowSpace;
+    // Only an iPhone has a second cloud to move the backup to.
+    final other = defaultTargetPlatform == TargetPlatform.iOS
+        ? (prefs.target == BackupTarget.icloud ? BackupTarget.drive : BackupTarget.icloud)
+        : null;
     final view = backupStatusView(
       m,
       enabled: on,
@@ -75,6 +79,7 @@ class BackupStatusSection extends ConsumerWidget {
       backupBytes: space?.bytes,
       quota: space?.quota,
       canShowSpace: showSpace != null,
+      otherCloud: other != null,
     );
     final running = view.kind == 'running';
     final showBanner = hub && on && iosIcloud && !prefs.passwordSet && !prefs.passwordBannerDismissed;
@@ -88,6 +93,7 @@ class BackupStatusSection extends ConsumerWidget {
             BackupStatusAction.backUpSeparately => actions.backUpSeparately(),
             BackupStatusAction.seeSpace => Future.sync(() => showSpace?.call()),
             BackupStatusAction.restore => Future.sync(() => openBackupRestore(context)),
+            BackupStatusAction.useAnotherAccount => other == null ? Future<void>.value() : actions.switchTarget(other),
           },
         );
 
