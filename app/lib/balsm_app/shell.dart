@@ -55,6 +55,7 @@ import 'screens/profile_subscreens.dart';
 import 'screens/quick_log.dart';
 import 'screens/records_screen.dart';
 import 'screens/report_flow.dart';
+import 'screens/restore_home.dart' show RestoreResumeOnLaunch;
 import 'screens/storage_sheet.dart';
 import 'screens/trends_screen.dart';
 import 'theme.dart';
@@ -744,17 +745,19 @@ class _MainAppState extends ConsumerState<_MainApp> {
     // prompt is offered once the signed-in app is up (after onboarding, and
     // on launch for anyone onboarded before it).
     return BackupConsentOnLaunch(
-      child: _OfflineAwareBody(
-        child: Stack(
-          children: [
-            content,
-            PositionedDirectional(
-              top: 0,
-              start: 0,
-              end: 0,
-              child: TopLoadingBar(loading: _navLoading, color: s.accent.main),
-            ),
-          ],
+      child: RestoreResumeOnLaunch(
+        child: _OfflineAwareBody(
+          child: Stack(
+            children: [
+              content,
+              PositionedDirectional(
+                top: 0,
+                start: 0,
+                end: 0,
+                child: TopLoadingBar(loading: _navLoading, color: s.accent.main),
+              ),
+            ],
+          ),
         ),
       ),
     );

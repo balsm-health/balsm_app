@@ -4074,10 +4074,6 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get failed =>
       "The restore didn't finish. Nothing on this phone was lost. Try again.";
   String get try_again => "Try again";
-  String get replace_title => "Replace the data on this phone?";
-  String get replace_body =>
-      "Everything on this phone will be replaced by the backup.";
-  String get replace_confirm => "Replace";
   String get stage_manifest => "Opening the backup…";
   String get stage_database => "Restoring your journal…";
   String get stage_files => "Restoring your files…";
@@ -4120,9 +4116,9 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "It’s removed from this phone. The backup stays in the cloud, untouched.";
   String mm_family_warn(String name) =>
       "You’ll be able to see and manage $name’s records. Nothing is added to your own profile, and nothing is merged.";
-  String family_done_title(String name) => "$name is now a family profile";
+  String family_done_title(String name) => "$name is now a separate profile";
   String get family_done_body =>
-      "Their records are in a separate profile under their name. Nothing was added to yours.";
+      "Their records are in a profile of their own. Nothing was added to yours.";
   String get family_done_note => "Switch to it from the “Viewing” bar on Home.";
   String get settle_failed => "Couldn't move your restored data. Try again.";
   String get guard_body =>
@@ -4218,20 +4214,12 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "To protect your data, Balsm has to be erased from this phone to reset it. But you have a backup: restore it right after, and you’ll lose nothing up to your last backup.";
   String get forgot_restore => "Erase Balsm, then restore from backup";
   String get forgot_erase => "Erase this phone and start fresh";
-  String found_title(String date) => "We found your backup from $date";
-  String get found_body =>
-      "Bring back your records and files on this phone, or start fresh. The backup stays in your account either way.";
   String get setup_restore_link => "Restore from a backup";
   String get pick_title => "Where is your backup?";
   String get pick_body =>
       "Google Drive asks only for access to Balsm's backup in your Drive. You don't need a Balsm account.";
   String get pick_icloud => "Your Apple account on this iPhone";
   String get pick_drive => "Your Google account";
-  String get others_title => "Other backups";
-  String get others_note =>
-      "Made with another account, or before Balsm noted whose backup it is. We check whose it is before restoring anything.";
-  String get choose_others =>
-      "We found no backup made with this account. You can still choose another one.";
   String get detect_card_title => "We found a Balsm backup";
   String detect_card_from(String device, String date) => "from $device, $date";
   String get detect_card_restore => "Restore my journal";
@@ -4291,6 +4279,89 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "This isn’t your backup password. It only locks the app on this phone.";
   String get lock_open => "Open Balsm";
   String get card_title_other => "Backup";
+  String get si_title_one => "Restore your backup?";
+  String get si_title_many => "Choose a backup to restore";
+  String si_body_one(String email) =>
+      "We found a backup for $email. Restore it to bring back your journal and files.";
+  String get si_body_one_plain =>
+      "We found a backup for your account. Restore it to bring back your journal and files.";
+  String get si_body_many =>
+      "We found more than one backup for your account. The newest is selected.";
+  String get si_hidden_others =>
+      "There’s another backup in the same cloud that belongs to someone else’s account, so it isn’t shown here.";
+  String get si_drive_link => "Backup in Google Drive? Look there";
+  String get si_drive_title => "Your backup may be in Google Drive";
+  String get si_declined_note =>
+      "You can look later from Profile › Storage & sync › Restore from a backup.";
+  String get si_slow => "This is taking longer than usual.";
+  String get si_continue_waiting => "Continue without waiting";
+  String get si_keep_looking =>
+      "We’ll keep looking and tell you on Home if we find one.";
+  String get si_offline_body =>
+      "We couldn’t check for a backup. Connect and try again, or continue: we’ll check once you’re back online and tell you if we find one.";
+  String si_unreached_body(String target) =>
+      "$target didn’t answer just now. Try again, or continue and we’ll keep trying in the background.";
+  String get later_title => "We found your backup";
+  String later_body(String device, String date) =>
+      "From $device, $date. Restore it to bring your journal back.";
+  String later_body_date(String date) =>
+      "From $date. Restore it to bring your journal back.";
+  String get not_now => "Not now";
+  String get list_title => "Restore from a backup";
+  String list_yours(String target) => "Your backups in $target";
+  String get list_others => "Other backups in the same cloud";
+  String get list_other_title => "Another account’s backup";
+  String list_other_body(String what) =>
+      "$what. Opens only as a separate profile, never mixed into yours.";
+  String get list_elsewhere => "Somewhere else";
+  String get list_look_drive => "Look in Google Drive";
+  String get list_look_drive_body =>
+      "For backups made on a phone that used Google Drive";
+  String get list_drive_none => "No backups in Google Drive";
+  String get list_drive_none_body => "We looked in your Google Drive";
+  String get list_safe => "Restoring never removes anything without asking";
+  String get onto_title => "This phone already has your journal";
+  String get onto_body =>
+      "Restoring this backup replaces what’s on this phone. Nothing changes until you confirm.";
+  String get onto_replace => "Replace this phone’s journal";
+  String onto_replace_body(String date) =>
+      "The backup from $date takes the place of what’s on this phone. Anything added after that is removed.";
+  String onto_ack(String date) =>
+      "I understand anything added after $date will be removed from this phone";
+  String sep_title(String name) => "This is $name’s backup";
+  String get sep_body =>
+      "It belongs to another Balsm account. You can add it as a separate family profile, kept apart from your own journal. It’s never mixed into yours.";
+  String get sep_tag => "Separate profile";
+  String get sep_add => "Add as a separate profile";
+  String get slow_note =>
+      "Your connection is slow. Wi-Fi will speed it up. Keep Balsm open and it carries on.";
+  String get paused_title => "Waiting for the internet…";
+  String get paused_body =>
+      "The restore paused because the connection dropped. It carries on by itself when you’re back online. Nothing on this phone is lost.";
+  String get try_now => "Try now";
+  String get stop_later => "Stop and finish later";
+  String get stop_paused_body =>
+      "Nothing on this phone is lost. You can finish later from Profile › Storage & sync.";
+  String done_list(String date) =>
+      "We restored your backup from $date. Here’s what came back:";
+  String get done_list_plain => "Here’s what came back:";
+  String done_profiles(int n, int family) =>
+      "${_plural(family, zero: 'Your profile', one: '2 profiles: you and 1 family member', other: '$n profiles: you and $family family members')}";
+  String done_records(int n) =>
+      "${_plural(n, one: '1 record', other: '$n records')}";
+  String done_files(int n) =>
+      "${_plural(n, one: '1 attached file', other: '$n attached files')}";
+  String done_meds(int n) =>
+      "${_plural(n, one: '1 medicine with its dose history', other: '$n medicines with their dose history')}";
+  String get done_rest => "Getting the rest ready";
+  String done_backup_on(String target) => "Backup carries on to $target";
+  String get done_backup_on_body => "From this phone, from now on";
+  String get launch_title => "Let’s finish restoring your backup";
+  String get launch_body =>
+      "Last time, the restore stopped before it finished. Everything that came back is safe on this phone.";
+  String get launch_continue => "Continue restoring";
+  String get launch_note =>
+      "“Later” keeps what’s back. We’ll remind you on Home.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4346,12 +4417,6 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return failed;
       case 'try_again':
         return try_again;
-      case 'replace_title':
-        return replace_title;
-      case 'replace_body':
-        return replace_body;
-      case 'replace_confirm':
-        return replace_confirm;
       case 'stage_manifest':
         return stage_manifest;
       case 'stage_database':
@@ -4562,10 +4627,6 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return forgot_restore;
       case 'forgot_erase':
         return forgot_erase;
-      case 'found_title':
-        return found_title;
-      case 'found_body':
-        return found_body;
       case 'setup_restore_link':
         return setup_restore_link;
       case 'pick_title':
@@ -4576,12 +4637,6 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return pick_icloud;
       case 'pick_drive':
         return pick_drive;
-      case 'others_title':
-        return others_title;
-      case 'others_note':
-        return others_note;
-      case 'choose_others':
-        return choose_others;
       case 'detect_card_title':
         return detect_card_title;
       case 'detect_card_from':
@@ -4668,6 +4723,120 @@ class RestoreStrings implements i69n.I69nMessageBundle {
         return lock_open;
       case 'card_title_other':
         return card_title_other;
+      case 'si_title_one':
+        return si_title_one;
+      case 'si_title_many':
+        return si_title_many;
+      case 'si_body_one':
+        return si_body_one;
+      case 'si_body_one_plain':
+        return si_body_one_plain;
+      case 'si_body_many':
+        return si_body_many;
+      case 'si_hidden_others':
+        return si_hidden_others;
+      case 'si_drive_link':
+        return si_drive_link;
+      case 'si_drive_title':
+        return si_drive_title;
+      case 'si_declined_note':
+        return si_declined_note;
+      case 'si_slow':
+        return si_slow;
+      case 'si_continue_waiting':
+        return si_continue_waiting;
+      case 'si_keep_looking':
+        return si_keep_looking;
+      case 'si_offline_body':
+        return si_offline_body;
+      case 'si_unreached_body':
+        return si_unreached_body;
+      case 'later_title':
+        return later_title;
+      case 'later_body':
+        return later_body;
+      case 'later_body_date':
+        return later_body_date;
+      case 'not_now':
+        return not_now;
+      case 'list_title':
+        return list_title;
+      case 'list_yours':
+        return list_yours;
+      case 'list_others':
+        return list_others;
+      case 'list_other_title':
+        return list_other_title;
+      case 'list_other_body':
+        return list_other_body;
+      case 'list_elsewhere':
+        return list_elsewhere;
+      case 'list_look_drive':
+        return list_look_drive;
+      case 'list_look_drive_body':
+        return list_look_drive_body;
+      case 'list_drive_none':
+        return list_drive_none;
+      case 'list_drive_none_body':
+        return list_drive_none_body;
+      case 'list_safe':
+        return list_safe;
+      case 'onto_title':
+        return onto_title;
+      case 'onto_body':
+        return onto_body;
+      case 'onto_replace':
+        return onto_replace;
+      case 'onto_replace_body':
+        return onto_replace_body;
+      case 'onto_ack':
+        return onto_ack;
+      case 'sep_title':
+        return sep_title;
+      case 'sep_body':
+        return sep_body;
+      case 'sep_tag':
+        return sep_tag;
+      case 'sep_add':
+        return sep_add;
+      case 'slow_note':
+        return slow_note;
+      case 'paused_title':
+        return paused_title;
+      case 'paused_body':
+        return paused_body;
+      case 'try_now':
+        return try_now;
+      case 'stop_later':
+        return stop_later;
+      case 'stop_paused_body':
+        return stop_paused_body;
+      case 'done_list':
+        return done_list;
+      case 'done_list_plain':
+        return done_list_plain;
+      case 'done_profiles':
+        return done_profiles;
+      case 'done_records':
+        return done_records;
+      case 'done_files':
+        return done_files;
+      case 'done_meds':
+        return done_meds;
+      case 'done_rest':
+        return done_rest;
+      case 'done_backup_on':
+        return done_backup_on;
+      case 'done_backup_on_body':
+        return done_backup_on_body;
+      case 'launch_title':
+        return launch_title;
+      case 'launch_body':
+        return launch_body;
+      case 'launch_continue':
+        return launch_continue;
+      case 'launch_note':
+        return launch_note;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

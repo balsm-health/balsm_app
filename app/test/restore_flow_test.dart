@@ -14,6 +14,7 @@ import 'package:app/balsm_app/screens/device_only_detect.dart';
 import 'package:app/balsm_app/screens/remove_device_account.dart';
 import 'package:app/balsm_app/screens/restore_after_sign_in.dart';
 import 'package:app/balsm_app/screens/restore_flow.dart';
+import 'package:app/balsm_app/screens/restore_home.dart';
 import 'package:app/balsm_app/screens/restore_mismatch.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
@@ -105,7 +106,7 @@ class _Data implements RestoredData {
 class _Engine implements RestoreEngine {
   List<BackupCandidate> candidates = [];
   String? incomplete;
-  Exception? discoverError;
+  Object? discoverError;
 
   /// Per password (null: no password given).
   KeyResolution Function(String? password) resolve = (_) => KeyResolved(BackupKeys(Uint8List(32)));
@@ -122,10 +123,16 @@ class _Engine implements RestoreEngine {
 
   int discovers = 0;
 
+  /// Holds discover until completed.
+  Completer<void>? discoverGate;
+
   @override
   Future<List<BackupCandidate>> discover() async {
     discovers++;
-    if (discoverError != null) throw discoverError!;
+    await discoverGate?.future;
+    final error = discoverError;
+    if (error is Exception) throw error;
+    if (error is Error) throw error;
     return candidates;
   }
 
@@ -225,6 +232,8 @@ void main() {
   late _Service backupService;
   late _SignOut signOut;
   late bool phoneHasData;
+  late StreamController<bool> online;
+  RestoredSummary? summary;
   RestoreExit? exit;
 
   setUpAll(() => registerFallbackValue(BackupTarget.drive));
@@ -244,6 +253,9 @@ void main() {
         .thenAnswer((_) async => const AppSuccess<void>(null));
     exit = null;
     phoneHasData = false;
+    online = StreamController<bool>.broadcast();
+    summary = null;
+    addTearDown(online.close);
     state = PatientAppState()..attachFlags(flagsWith({AppFlags.cloudBackup: true}));
   });
 
@@ -262,6 +274,9 @@ void main() {
         offlineAccountServiceProvider.overrideWithValue(offlineService ?? offline),
         signOutUseCaseProvider.overrideWithValue(signOut),
         phoneHasDataProvider.overrideWithValue(() async => phoneHasData),
+        onlineProvider.overrideWith((_) => online.stream),
+        lookAgainAfterProvider.overrideWithValue(Duration.zero),
+        restoredSummaryProvider.overrideWithValue(() async => summary),
         appDatabaseProvider.overrideWith((ref) {
           dbBuilds++;
           return _NoDb();
@@ -321,6 +336,32 @@ void main() {
   }
 
   RestoreStrings r() => state.strings.restore;
+
+  /// "This phone already has your journal": tick the box, then Continue.
+  Future<void> confirmReplace(WidgetTester tester) async {
+    expect(find.text(r().onto_title), findsOneWidget);
+    await tester.tap(find.bySemanticsIdentifier('restore.replaceAck'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsIdentifier('restore.replaceConfirm'));
+    // The page's own route animates away (Android: about 800 ms).
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  /// The system Back.
+  Future<void> systemBack(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await frames(tester);
+  }
+
+  /// Settings: the list of backups, then the one at [i].
+  Future<void> pickListed(WidgetTester tester, [int i = 0]) async {
+    expect(find.text(r().list_title), findsWidgets);
+    await tester.tap(find.bySemanticsIdentifier('restore.candidate.$i'));
+    await frames(tester);
+  }
 
   /// "Everything's back": Continue leaves the flow.
   Future<void> finishDone(WidgetTester tester) async {
@@ -832,19 +873,27 @@ void main() {
   });
 
   group('replacing data already on the phone', () {
-    testWidgets('asks first; Cancel restores nothing', (tester) async {
+    testWidgets('asks first; Continue waits for the box; Back restores nothing and goes back to the list',
+        (tester) async {
       engine.candidates = [
-        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+        _candidate('b1', at: DateTime(2026, 11, 29, 9), ownerTags: await _tags(['srv-1'])),
       ];
 
       await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
-      expect(find.text(r().replace_title), findsOneWidget);
-
-      await tester.tap(find.text(state.strings.common.cancel));
+      await pickListed(tester);
+      expect(find.text(r().onto_title), findsOneWidget);
+      expect(find.text(r().onto_replace), findsOneWidget);
+      expect(find.textContaining('Nov 29, 2026'), findsWidgets);
+      await tester.tap(find.bySemanticsIdentifier('restore.replaceConfirm'));
       await frames(tester);
+      expect(find.text(r().onto_title), findsOneWidget, reason: 'nothing happens before the box is ticked');
+      expect(engine.restored, isEmpty);
+
+      await systemBack(tester);
 
       expect(engine.restored, isEmpty);
-      expect(exit, isA<RestoreExitFresh>());
+      expect(find.text(r().list_title), findsWidgets);
+      expect(exit, isNull);
     });
 
     testWidgets('Replace restores; the same account carries on', (tester) async {
@@ -855,7 +904,8 @@ void main() {
         ..accounts = const [_server];
 
       await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
-      await tester.tap(find.text(r().replace_confirm));
+      await pickListed(tester);
+      await confirmReplace(tester);
       await frames(tester);
 
       expect(engine.restored, ['b1']);
@@ -872,7 +922,7 @@ void main() {
 
       await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
 
-      expect(find.text(r().replace_title), findsNothing);
+      expect(find.text(r().onto_title), findsNothing);
       expect(engine.restored, ['b1']);
     });
 
@@ -906,8 +956,9 @@ void main() {
 
       await tester.tap(find.text(accountStrings.current.restoreTitle));
       await frames(tester);
+      await pickListed(tester);
 
-      expect(find.text(r().replace_title), findsOneWidget);
+      expect(find.text(r().onto_title), findsOneWidget);
       expect(engine.restored, isEmpty);
     });
   });
@@ -1112,7 +1163,8 @@ void main() {
       data.calls.clear();
       await tester.pumpWidget(const SizedBox());
       await openFlow(tester, replaceExisting: true, current: UserId.value(id!), offlineService: offlineService);
-      await tester.tap(find.text(r().replace_confirm));
+      await pickListed(tester);
+      await confirmReplace(tester);
       await frames(tester);
 
       expect(find.text(r().mm_title), findsNothing);
@@ -1133,11 +1185,12 @@ void main() {
     });
 
     group("someone else's backup, another account signed in", () {
-      /// Opens the flow signed in to 'other' over a backup of [owner].
-      Future<void> openMismatch(WidgetTester tester, {ManifestAccount owner = _server}) async {
+      /// Opens the flow signed in to 'other' over a backup of [owner], and
+      /// picks it from "Other backups".
+      Future<void> openSeparate(WidgetTester tester, {ManifestAccount owner = _server}) async {
         engine
           ..candidates = [
-            _candidate('b1', ownerTags: await _tags([owner.id])),
+            _candidate('b1', model: 'Pixel 8', ownerTags: await _tags([owner.id])),
           ]
           ..accounts = [owner];
         await openFlow(tester, replaceExisting: true, current: const UserId.value('other'));
@@ -1145,63 +1198,42 @@ void main() {
         // the patient.
         expect(find.bySemanticsIdentifier('restore.otherBackups'), findsOneWidget);
         expect(engine.restored, isEmpty);
-        await tester.tap(find.bySemanticsIdentifier('restore.restoreChosen'));
+        await tester.tap(find.bySemanticsIdentifier('restore.candidate.0'));
         await frames(tester);
       }
 
-      Future<void> pick(WidgetTester tester, MismatchChoice choice) async {
-        await tester.tap(find.bySemanticsIdentifier('restore.mismatch.${choice.name}'));
-        await frames(tester);
-        await tester.tap(find.bySemanticsIdentifier('restore.mismatchContinue'));
-        await frames(tester);
-      }
+      testWidgets('asks before anything is restored, naming whose it is; only ever a separate profile', (tester) async {
+        await openSeparate(tester);
 
-      testWidgets('asks before anything is restored, naming whose it is', (tester) async {
-        await openMismatch(tester);
-
-        expect(find.text(r().mm_title), findsOneWidget);
-        expect(find.text(r().mm_body), findsOneWidget);
-        expect(find.text('Layla'), findsOneWidget);
-        expect(find.text('layla@example.test'), findsOneWidget);
-        expect(find.text(r().mm_owner), findsOneWidget);
-        expect(find.text(r().mm_me), findsOneWidget);
-        expect(find.text(r().replace_title), findsNothing, reason: 'whose it is comes before replacing');
-        expect(engine.restored, isEmpty);
-        // Continue waits for a choice.
-        await tester.tap(find.bySemanticsIdentifier('restore.mismatchContinue'));
-        await frames(tester);
-        expect(find.text(r().mm_title), findsOneWidget);
+        expect(find.text(r().sep_title('Layla')), findsOneWidget);
+        expect(find.text(r().sep_body), findsOneWidget);
+        expect(find.text(r().sep_tag), findsOneWidget);
+        expect(find.textContaining('Pixel 8'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('restore.mismatch.signIn'), findsNothing);
+        expect(find.text(r().onto_title), findsNothing, reason: 'whose it is comes before replacing');
         expect(engine.restored, isEmpty);
       });
 
-      testWidgets("Don't restore: nothing restored, nothing recorded", (tester) async {
-        await openMismatch(tester);
-        await tester.tap(find.bySemanticsIdentifier('restore.mismatch.cancel'));
-        await frames(tester);
-        expect(
-          find.descendant(
-            of: find.bySemanticsIdentifier('restore.mismatchContinue'),
-            matching: find.text(r().mm_cancel),
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(find.bySemanticsIdentifier('restore.mismatchContinue'));
+      testWidgets('Cancel: nothing restored, nothing recorded, back to the list', (tester) async {
+        await openSeparate(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.separate.cancel'));
         await frames(tester);
 
-        expect(exit, isA<RestoreExitFresh>());
+        expect(find.text(r().list_title), findsWidgets);
+        expect(exit, isNull);
         expect(engine.restored, isEmpty);
         expect(data.calls, isEmpty);
         expect(state.backup.restoredAccountPending, isFalse);
       });
 
-      testWidgets('as a family profile: restored, then kept apart, never merged', (tester) async {
-        await openMismatch(tester);
-        await tester.tap(find.bySemanticsIdentifier('restore.mismatch.family'));
+      testWidgets('as a separate profile: asks before replacing, restored, then kept apart, never merged',
+          (tester) async {
+        await openSeparate(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.separate.add'));
         await frames(tester);
-        expect(find.text(r().mm_family_warn('Layla')), findsOneWidget);
-        await tester.tap(find.bySemanticsIdentifier('restore.mismatchContinue'));
-        await frames(tester);
-        await tester.tap(find.text(r().replace_confirm));
+        expect(find.text(r().onto_title), findsOneWidget);
+        expect(engine.restored, isEmpty);
+        await confirmReplace(tester);
         await frames(tester);
 
         expect(engine.restored, ['b1']);
@@ -1214,11 +1246,23 @@ void main() {
         expect(exit, isA<RestoreExitDone>());
       });
 
+      testWidgets('Back on the replace step restores nothing and goes back to the list', (tester) async {
+        await openSeparate(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.separate.add'));
+        await frames(tester);
+        await systemBack(tester);
+
+        expect(find.text(r().list_title), findsWidgets);
+        expect(engine.restored, isEmpty);
+        expect(data.calls, isEmpty);
+      });
+
       testWidgets('a failed move says so; Try again keeps it apart and never restores twice', (tester) async {
-        await openMismatch(tester);
+        await openSeparate(tester);
         data.failNext = true;
-        await pick(tester, MismatchChoice.family);
-        await tester.tap(find.text(r().replace_confirm));
+        await tester.tap(find.bySemanticsIdentifier('restore.separate.add'));
+        await frames(tester);
+        await confirmReplace(tester);
         await frames(tester);
         expect(find.text(r().failed), findsOneWidget);
 
@@ -1230,47 +1274,11 @@ void main() {
         expect(find.text(r().family_done_title('Layla')), findsOneWidget);
       });
 
-      testWidgets('sign in as the owner: restored, then signed out to sign in with their email', (tester) async {
-        await openMismatch(tester);
-        await pick(tester, MismatchChoice.signIn);
-        await tester.tap(find.text(r().replace_confirm));
-        await frames(tester);
+      testWidgets('a device-only backup is a separate profile too', (tester) async {
+        await openSeparate(tester, owner: _deviceOnly);
 
-        expect(engine.restored, ['b1']);
-        expect(find.text(r().signin_body('layla@example.test')), findsOneWidget);
-        await tester.tap(find.text(r().signin));
-        await frames(tester);
-
-        verify(() => signOut.call(serverSignOut: any(named: 'serverSignOut'))).called(1);
-        expect(state.route, AppRoutes.phone);
-        expect(state.authEmail, 'layla@example.test');
-        // The owner's account waits: signing in to it settles it.
-        expect((await RestoredAccountRecord(keychain, state.backup).read())?.id, 'srv-1');
-        expect(data.calls, isEmpty);
-      });
-
-      testWidgets("after the restore, I can't sign in goes back to the choice, not a device-only account",
-          (tester) async {
-        await openMismatch(tester);
-        await pick(tester, MismatchChoice.signIn);
-        await tester.tap(find.text(r().replace_confirm));
-        await frames(tester);
-        await tester.tap(find.text(r().cant_signin));
-        await frames(tester);
-
-        expect(find.text(r().mm_body_restored), findsOneWidget);
-        expect(find.text(r().mm_cancel_body_restored), findsOneWidget);
-        await pick(tester, MismatchChoice.cancel);
-        expect(data.calls, ['discard srv-1']);
-        expect(exit, isA<RestoreExitFresh>());
-      });
-
-      testWidgets('a device-only backup has no account to sign in to', (tester) async {
-        await openMismatch(tester, owner: _deviceOnly);
-
-        expect(find.bySemanticsIdentifier('restore.mismatch.signIn'), findsNothing);
-        expect(find.bySemanticsIdentifier('restore.mismatch.family'), findsOneWidget);
-        expect(find.bySemanticsIdentifier('restore.mismatch.cancel'), findsOneWidget);
+        expect(find.text(r().sep_title(restoredOwnerName(_deviceOnly))), findsOneWidget);
+        expect(find.bySemanticsIdentifier('restore.separate.add'), findsOneWidget);
       });
     });
   });
@@ -2035,8 +2043,13 @@ void main() {
   group('after signing in: your own backup', () {
     SignInRestoreOutcome? outcome;
 
-    Future<void> signedIn(WidgetTester tester, {String current = 'srv-1'}) async {
-      useScreen(tester, TargetPlatform.android);
+    Future<void> signedIn(
+      WidgetTester tester, {
+      String current = 'srv-1',
+      TargetPlatform platform = TargetPlatform.android,
+      bool look = true,
+    }) async {
+      useScreen(tester, platform);
       outcome = null;
       await tester.pumpWidget(
         ProviderScope(
@@ -2059,11 +2072,38 @@ void main() {
       );
       await tester.tap(find.text('signed in'));
       await frames(tester);
+      // Android: looking in Google Drive needs Google's OK, so it asks first.
+      if (look && find.bySemanticsIdentifier('restore.drive.look').evaluate().isNotEmpty) {
+        await tester.tap(find.bySemanticsIdentifier('restore.drive.look'));
+        await frames(tester);
+      }
     }
+
+    ProviderContainer scope(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.text('signed in')));
 
     Future<bool> asked(String id) async => state.backup.restoreAsked(await backupOwnerTag(id));
 
-    testWidgets('names the backup and its date; Restore brings it back without asking whose it is', (tester) async {
+    testWidgets('Android asks before looking in Google Drive; Skip for now looks nowhere and is remembered',
+        (tester) async {
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
+      await signedIn(tester, look: false);
+
+      expect(find.text(r().si_drive_title), findsOneWidget);
+      expect(find.text(r().drive_ask_body), findsOneWidget);
+      expect(engine.discovers, 0, reason: 'Google is not asked before Look in Google Drive');
+      await tester.tap(find.bySemanticsIdentifier('restore.drive.skip'));
+      await frames(tester);
+
+      expect(engine.discovers, 0);
+      expect(outcome, SignInRestoreOutcome.enter);
+      expect(await asked('srv-1'), isTrue);
+    });
+
+    testWidgets('one backup: "Restore your backup?" with its date; Restore brings it back without asking whose',
+        (tester) async {
+      state.setAuthContact(method: AuthMethod.email, email: 'layla@example.test');
       engine
         ..candidates = [
           _candidate('b1', model: 'Pixel 8', at: DateTime(2026, 11, 29, 9), ownerTags: await _tags(['srv-1'])),
@@ -2071,21 +2111,58 @@ void main() {
         ..accounts = const [_server];
       await signedIn(tester);
 
-      expect(find.textContaining(r().found_title('').trim()), findsOneWidget);
+      expect(find.text(r().si_title_one), findsOneWidget);
+      expect(find.text(r().si_body_one('layla@example.test')), findsOneWidget);
       expect(find.textContaining('Nov 29, 2026'), findsWidgets);
       expect(find.textContaining('Pixel 8'), findsOneWidget);
+      expect(find.text(r().found_newest), findsOneWidget);
+      expect(find.text(r().found_skip_note), findsOneWidget);
+      expect(find.text(r().si_hidden_others), findsNothing);
+      expect(find.bySemanticsIdentifier('restore.foundYours.drive'), findsNothing, reason: 'Android is in Drive');
       expect(targets, [BackupTarget.drive]);
       expect(engine.restored, isEmpty);
       await tester.tap(find.bySemanticsIdentifier('restore.foundYours.restore'));
       await frames(tester);
 
-      expect(find.text(r().mm_title), findsNothing);
-      expect(find.text(r().replace_title), findsNothing, reason: 'nothing on this phone to replace');
+      expect(find.text(r().sep_title('Layla')), findsNothing);
+      expect(find.text(r().onto_title), findsNothing, reason: 'nothing on this phone to replace');
       expect(engine.restored, ['b1']);
       await finishDone(tester);
       expect(outcome, SignInRestoreOutcome.enter);
       expect(await asked('srv-1'), isTrue);
       expect(state.backup.restoredAccountPending, isFalse);
+    });
+
+    testWidgets('several backups: "Choose a backup to restore", the newest picked; another one can be picked',
+        (tester) async {
+      engine.candidates = [
+        _candidate('new', model: 'Pixel 8', ownerTags: await _tags(['srv-1'])),
+        _candidate('old', model: 'Galaxy A17', ownerTags: await _tags(['srv-1'])),
+      ];
+      await signedIn(tester);
+
+      expect(find.text(r().si_title_many), findsOneWidget);
+      expect(find.text(r().si_body_many), findsOneWidget);
+      expect(tester.getSemantics(find.bySemanticsIdentifier('restore.candidate.0')), isSemantics(isChecked: true));
+      await tester.tap(find.textContaining('Galaxy A17'));
+      await frames(tester);
+      expect(engine.restored, isEmpty);
+      await tester.tap(find.bySemanticsIdentifier('restore.foundYours.restore'));
+      await frames(tester);
+
+      expect(engine.restored, ['old']);
+    });
+
+    testWidgets("someone else's backup in the same cloud is never offered; a note says one is hidden", (tester) async {
+      engine.candidates = [
+        _candidate('mine', model: 'Pixel 8', ownerTags: await _tags(['srv-1'])),
+        _candidate('theirs', model: 'Galaxy A17', ownerTags: await _tags(['srv-9'])),
+      ];
+      await signedIn(tester);
+
+      expect(find.text(r().si_title_one), findsOneWidget);
+      expect(find.text(r().si_hidden_others), findsOneWidget);
+      expect(find.textContaining('Galaxy A17'), findsNothing);
     });
 
     testWidgets('the phone holds data: asks before replacing it', (tester) async {
@@ -2099,14 +2176,13 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('restore.foundYours.restore'));
       await frames(tester);
 
-      expect(find.text(r().replace_title), findsOneWidget);
-      await tester.tap(find.text(state.strings.common.cancel));
-      await frames(tester);
+      expect(find.text(r().onto_title), findsOneWidget);
+      await systemBack(tester);
       expect(engine.restored, isEmpty);
       expect(outcome, SignInRestoreOutcome.enter);
     });
 
-    testWidgets('Start fresh is remembered: the next sign-in neither asks nor searches', (tester) async {
+    testWidgets('Skip for now is remembered: the next sign-in neither asks nor searches', (tester) async {
       engine.candidates = [
         _candidate('b1', ownerTags: await _tags(['srv-1'])),
       ];
@@ -2121,12 +2197,13 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       final searches = engine.discovers;
       await signedIn(tester);
+      expect(find.bySemanticsIdentifier('restore.drive.look'), findsNothing);
       expect(find.bySemanticsIdentifier('restore.foundYours.restore'), findsNothing);
       expect(engine.discovers, searches);
       expect(outcome, SignInRestoreOutcome.enter);
     });
 
-    testWidgets("only other accounts' backups (or of unknown owner): nothing interrupts", (tester) async {
+    testWidgets("only other accounts' backups (or of unknown owner): no screen after the look", (tester) async {
       engine.candidates = [
         _candidate('b1', ownerTags: await _tags(['srv-9'])),
         _candidate('legacy'),
@@ -2154,18 +2231,109 @@ void main() {
       expect(outcome, SignInRestoreOutcome.enter);
     });
 
-    testWidgets('Google Drive access declined: straight in, and not asked again', (tester) async {
+    testWidgets('Google Drive access declined: says so; Try again asks again; Continue is remembered', (tester) async {
       engine.discoverError = const BackupUnavailableException('declined');
       await signedIn(tester);
+
+      expect(find.text(r().declined_title), findsOneWidget);
+      expect(find.text(r().si_declined_note), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.tryAgain'));
+      await frames(tester);
+      expect(find.text(r().si_drive_title), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.drive.look'));
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.continueWithout'));
+      await frames(tester);
+
+      expect(engine.discovers, 2);
       expect(outcome, SignInRestoreOutcome.enter);
       expect(await asked('srv-1'), isTrue);
     });
 
-    testWidgets('offline: straight in, and the next sign-in looks again', (tester) async {
+    testWidgets('offline: never "no backup"; Continue is not remembered and it looks again once online',
+        (tester) async {
       engine.discoverError = const SocketException('down');
       await signedIn(tester);
+
+      expect(find.text(r().offline_title), findsOneWidget);
+      expect(find.text(r().si_offline_body), findsOneWidget);
+      expect(find.text(r().check_note), findsOneWidget);
+      // Once back online (here: at once) it looks again and offers it on Home.
+      engine
+        ..discoverError = null
+        ..candidates = [
+          _candidate('b1', model: 'Pixel 8', ownerTags: await _tags(['srv-1'])),
+        ];
+      await tester.tap(find.bySemanticsIdentifier('restore.continueWithout'));
+      await frames(tester);
       expect(outcome, SignInRestoreOutcome.enter);
       expect(await asked('srv-1'), isFalse);
+      expect(engine.discovers, 2);
+      expect(scope(tester).read(foundLaterProvider)?.candidate.backupId, 'b1');
+    });
+
+    testWidgets("the cloud didn't answer: says so; Try again looks again", (tester) async {
+      engine.discoverError = StateError('no answer');
+      await signedIn(tester);
+
+      expect(find.text(r().unreached_title('Google Drive')), findsOneWidget);
+      expect(find.text(r().si_unreached_body('Google Drive')), findsOneWidget);
+      engine
+        ..discoverError = null
+        ..candidates = [
+          _candidate('b1', ownerTags: await _tags(['srv-1'])),
+        ];
+      await tester.tap(find.bySemanticsIdentifier('restore.tryAgain'));
+      await frames(tester);
+      expect(find.text(r().si_title_one), findsOneWidget);
+    });
+
+    testWidgets(
+        'iPhone: "Looking for your backup…" in iCloud; slow: Continue without waiting, and a backup found later '
+        'is offered on Home', (tester) async {
+      final gate = Completer<void>();
+      engine
+        ..discoverGate = gate
+        ..candidates = [
+          _candidate('b1', model: 'iPhone 15', ownerTags: await _tags(['srv-1'])),
+        ];
+      await signedIn(tester, platform: TargetPlatform.iOS);
+
+      expect(find.text(r().search_title), findsOneWidget);
+      expect(find.text(r().search_in('iCloud')), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.continueWithoutWaiting'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text(r().si_slow), findsOneWidget);
+      expect(find.text(r().si_keep_looking), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.continueWithoutWaiting'));
+      await frames(tester);
+      expect(outcome, SignInRestoreOutcome.enter);
+      expect(await asked('srv-1'), isFalse);
+      expect(scope(tester).read(foundLaterProvider), isNull);
+
+      gate.complete();
+      await frames(tester);
+      expect(scope(tester).read(foundLaterProvider)?.candidate.backupId, 'b1');
+    });
+
+    testWidgets('iPhone: "Backup in Google Drive? Look there" asks for Google\'s OK, then looks in Drive',
+        (tester) async {
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
+      await signedIn(tester, platform: TargetPlatform.iOS);
+      expect(find.text(r().si_title_one), findsOneWidget);
+      expect(targets, [BackupTarget.icloud]);
+
+      await tester.tap(find.bySemanticsIdentifier('restore.foundYours.drive'));
+      await frames(tester);
+      expect(find.text(r().si_drive_title), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.drive.look'));
+      await frames(tester);
+
+      expect(targets, [BackupTarget.icloud, BackupTarget.drive]);
+      expect(find.text(r().si_title_one), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.foundYours.drive'), findsNothing);
     });
 
     testWidgets('with the flag off nothing is searched', (tester) async {
@@ -2199,8 +2367,21 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('restore.foundYours.restore'));
       await frames(tester);
 
-      expect(find.text(r().mm_title), findsOneWidget);
+      expect(find.text(r().sep_title(restoredOwnerName(_deviceOnly))), findsOneWidget);
       expect(engine.restored, isEmpty);
+    });
+
+    testWidgets('Arabic: the found page lays out right to left', (tester) async {
+      state.setLang(LanguageCode.ar);
+      engine.candidates = [
+        _candidate('b1', ownerTags: await _tags(['srv-1'])),
+      ];
+      await signedIn(tester);
+
+      expect(find.text(r().si_title_one), findsOneWidget);
+      final restore = tester.getRect(find.bySemanticsIdentifier('restore.foundYours.restore'));
+      final title = tester.getTopRight(find.text(r().si_title_one));
+      expect(title.dx, greaterThan(restore.center.dx), reason: 'the heading starts on the right');
     });
 
     testWidgets('entering after a sign-in offers the backup first, then enters; a new account is not offered',
@@ -2259,6 +2440,8 @@ void main() {
       await tester.tap(find.text('enter'));
       await frames(tester);
       expect(state.route, AppRoutes.phone, reason: 'asked before entering');
+      await tester.tap(find.bySemanticsIdentifier('restore.drive.look'));
+      await frames(tester);
       await tester.tap(find.bySemanticsIdentifier('restore.foundYours.startFresh'));
       await frames(tester);
       expect(state.route, AppRoutes.app);
@@ -2278,10 +2461,13 @@ void main() {
         ];
       await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
 
+      expect(find.text(r().list_title), findsWidgets);
+      expect(find.text(r().list_yours('Google Drive')), findsOneWidget);
       expect(find.bySemanticsIdentifier('restore.otherBackups'), findsOneWidget);
-      expect(find.text(r().others_title), findsOneWidget);
-      expect(find.text(r().card_title), findsOneWidget);
-      expect(find.text(r().card_title_other), findsNWidgets(2));
+      expect(find.text(r().list_others), findsOneWidget);
+      expect(find.text(r().list_other_title), findsNWidgets(2));
+      expect(find.text(r().list_safe), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.lookDrive'), findsNothing, reason: 'Android looks in Drive already');
       expect(
         find.descendant(
           of: find.bySemanticsIdentifier('restore.otherBackups'),
@@ -2296,15 +2482,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(tester.getSemantics(find.bySemanticsIdentifier('restore.candidate.0')), isSemantics(isChecked: true));
+      expect(engine.restored, isEmpty);
 
       await tester.tap(find.textContaining('Galaxy A17'));
       await frames(tester);
-      await tester.tap(find.bySemanticsIdentifier('restore.restoreChosen'));
-      await frames(tester);
 
-      expect(find.text(r().mm_title), findsOneWidget);
-      expect(find.text('omar@example.test'), findsOneWidget);
+      expect(find.text(r().sep_title('Omar')), findsOneWidget);
       expect(engine.restored, isEmpty);
     });
 
@@ -2314,10 +2497,260 @@ void main() {
       ];
       await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
 
-      expect(find.text(r().choose_others), findsOneWidget);
+      expect(find.text(r().list_title), findsWidgets);
       expect(find.bySemanticsIdentifier('restore.otherBackups'), findsOneWidget);
+      expect(find.text(r().list_yours('Google Drive')), findsNothing);
       expect(engine.restored, isEmpty);
-      expect(find.text(r().replace_title), findsNothing);
+      expect(find.text(r().onto_title), findsNothing);
+    });
+  });
+
+  group('Settings: Restore from a backup (R4.1)', () {
+    testWidgets('iPhone: Look in Google Drive asks first; nothing there: the list says so', (tester) async {
+      engine.candidates = [
+        _candidate('mine', model: 'iPhone 15', ownerTags: await _tags(['srv-1'])),
+      ];
+      await openFlow(tester, replaceExisting: true, platform: TargetPlatform.iOS, current: const UserId.value('srv-1'));
+
+      expect(find.text(r().list_yours('iCloud')), findsOneWidget);
+      expect(find.text(r().list_look_drive), findsOneWidget);
+      engine.candidates = [];
+      await tester.tap(find.bySemanticsIdentifier('restore.lookDrive'));
+      await frames(tester);
+      expect(find.text(r().si_drive_title), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.drive.look'));
+      await frames(tester);
+
+      expect(targets, [BackupTarget.icloud, BackupTarget.drive]);
+      expect(find.text(r().list_yours('iCloud')), findsOneWidget);
+      expect(find.text(r().list_drive_none), findsOneWidget);
+      expect(find.text(r().list_look_drive), findsNothing);
+      expect(engine.restored, isEmpty);
+    });
+
+    testWidgets('iPhone: Skip on the Drive ask goes back to the list', (tester) async {
+      engine.candidates = [
+        _candidate('mine', ownerTags: await _tags(['srv-1'])),
+      ];
+      await openFlow(tester, replaceExisting: true, platform: TargetPlatform.iOS, current: const UserId.value('srv-1'));
+      await tester.tap(find.bySemanticsIdentifier('restore.lookDrive'));
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.drive.skip'));
+      await frames(tester);
+
+      expect(find.text(r().list_yours('iCloud')), findsOneWidget);
+      expect(exit, isNull);
+    });
+
+    testWidgets('the list lays out in Arabic', (tester) async {
+      state.setLang(LanguageCode.ar);
+      engine.candidates = [
+        _candidate('mine', ownerTags: await _tags(['srv-1'])),
+        _candidate('theirs', ownerTags: await _tags(['srv-9'])),
+      ];
+      await openFlow(tester, replaceExisting: true, platform: TargetPlatform.iOS, current: const UserId.value('srv-1'));
+
+      expect(find.text(r().list_others), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final header = tester.getTopRight(find.text(r().list_others));
+      expect(header.dx, greaterThan(200), reason: 'section headers start on the right');
+    });
+  });
+
+  group('restoring: slow, connection lost, everything back (R3.3–R3.5)', () {
+    testWidgets('no progress for a while: the slow note', (tester) async {
+      final gate = Completer<void>();
+      engine
+        ..candidates = [_candidate('b1')]
+        ..restoreGate = gate;
+      await openFlow(tester);
+
+      expect(find.text(r().progress_title), findsOneWidget);
+      expect(find.text(r().slow_note), findsNothing);
+      await tester.pump(const Duration(seconds: 13));
+      expect(find.text(r().slow_note), findsOneWidget);
+      gate.complete();
+      await frames(tester);
+      expect(find.text(r().slow_note), findsNothing);
+    });
+
+    testWidgets('connection lost: waits, carries on by itself once back online; Back asks, never discards',
+        (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..restoreError = const SocketException('down');
+      await openFlow(tester);
+
+      expect(find.text(r().paused_title), findsOneWidget);
+      expect(find.text(r().paused_body), findsOneWidget);
+      expect(find.text(r().failed), findsNothing);
+      expect(analytics.names, contains('restore_paused'));
+
+      await tester.binding.handlePopRoute();
+      await frames(tester);
+      expect(find.text(r().stop_paused_body), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.stopKeep'));
+      await frames(tester);
+      expect(find.text(r().paused_title), findsOneWidget);
+      expect(exit, isNull);
+
+      engine.restoreError = null;
+      online
+        ..add(false)
+        ..add(true);
+      await frames(tester);
+
+      expect(engine.restored, ['b1', 'b1']);
+      expect(find.text(r().done_title), findsOneWidget);
+    });
+
+    testWidgets('connection lost: Try now tries again', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..restoreError = const SocketException('down');
+      await openFlow(tester);
+      engine.restoreError = null;
+      await tester.tap(find.bySemanticsIdentifier('restore.tryNow'));
+      await frames(tester);
+
+      expect(engine.restored, ['b1', 'b1']);
+      expect(find.text(r().done_title), findsOneWidget);
+    });
+
+    testWidgets('connection lost: Stop and finish later leaves, restoring nothing more', (tester) async {
+      engine
+        ..candidates = [_candidate('b1')]
+        ..restoreError = const SocketException('down');
+      await openFlow(tester);
+      await tester.binding.handlePopRoute();
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.stopLater'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await frames(tester);
+
+      expect(exit, isA<RestoreExitFresh>());
+      expect(engine.restored, ['b1']);
+      expect(data.calls, isEmpty);
+    });
+
+    testWidgets("Everything's back lists what came back and where backup carries on", (tester) async {
+      summary = const RestoredSummary(profiles: 3, records: 214, files: 386, medicines: 6);
+      engine.candidates = [_candidate('b1', at: DateTime(2026, 11, 29, 9))];
+      await openFlow(tester);
+
+      expect(find.text(r().done_title), findsOneWidget);
+      expect(find.textContaining('Nov 29, 2026'), findsOneWidget);
+      expect(find.text(r().done_profiles(3, 2)), findsOneWidget);
+      expect(find.text(r().done_records(214)), findsOneWidget);
+      expect(find.text(r().done_files(386)), findsOneWidget);
+      expect(find.text(r().done_meds(6)), findsOneWidget);
+      expect(find.text(r().done_rest), findsOneWidget);
+      expect(find.text(r().done_backup_on('Google Drive')), findsOneWidget);
+    });
+
+    testWidgets("Everything's back leaves out what it could not count, and counts of zero", (tester) async {
+      summary = const RestoredSummary(profiles: 1, files: 2);
+      engine.candidates = [_candidate('b1')];
+      await openFlow(tester);
+
+      expect(find.text(r().done_profiles(1, 0)), findsOneWidget);
+      expect(find.text(r().done_records(0)), findsNothing);
+      expect(find.text(r().done_meds(0)), findsNothing);
+      expect(find.text(r().done_files(2)), findsOneWidget);
+    });
+  });
+
+  group('Home: an unfinished restore, a backup found later (R3.7–R3.9)', () {
+    Future<ProviderContainer> home(WidgetTester tester, {Widget? child}) async {
+      useScreen(tester, TargetPlatform.android);
+      final container = ProviderContainer(
+        retry: noProviderRetry,
+        overrides: overrides(current: const UserId.value('srv-1')),
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: AppScope(
+            state: state,
+            child: MaterialApp(home: Scaffold(body: child ?? const RestoreHomeCards(gutter: 16))),
+          ),
+        ),
+      );
+      await frames(tester);
+      return container;
+    }
+
+    Future<FoundLater> later() async => FoundLater(
+          userId: 'srv-1',
+          tag: await backupOwnerTag('srv-1'),
+          target: BackupTarget.drive,
+          candidate: _candidate('b1', model: 'Pixel 8', ownerTags: await _tags(['srv-1'])),
+        );
+
+    testWidgets('nothing to show: no card', (tester) async {
+      await home(tester);
+      expect(find.bySemanticsIdentifier('restore.later'), findsNothing);
+      expect(find.bySemanticsIdentifier('restore.resume'), findsNothing);
+    });
+
+    testWidgets('found later: the card names the phone; Not now is remembered', (tester) async {
+      final c = await home(tester);
+      c.read(foundLaterProvider.notifier).found(await later());
+      await frames(tester);
+
+      expect(find.text(r().later_title), findsOneWidget);
+      expect(find.textContaining('Pixel 8'), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.later.notNow'));
+      await frames(tester);
+
+      expect(find.text(r().later_title), findsNothing);
+      expect(state.backup.restoreAsked(await backupOwnerTag('srv-1')), isTrue);
+      expect(engine.restored, isEmpty);
+    });
+
+    testWidgets('found later: Restore opens the restore for that backup', (tester) async {
+      engine.accounts = const [_server];
+      final c = await home(tester);
+      c.read(foundLaterProvider.notifier).found(await later());
+      await frames(tester);
+      await tester.tap(find.bySemanticsIdentifier('restore.later.restore'));
+      await frames(tester);
+
+      expect(engine.restored, ['b1']);
+      expect(find.text(r().done_title), findsOneWidget);
+    });
+
+    testWidgets("another account's found backup is not shown", (tester) async {
+      final c = await home(tester);
+      final f = await later();
+      c.read(foundLaterProvider.notifier).found(
+            FoundLater(userId: 'srv-9', tag: f.tag, target: f.target, candidate: f.candidate),
+          );
+      await frames(tester);
+      expect(find.text(r().later_title), findsNothing);
+    });
+
+    testWidgets('a restore cut short: the Finish restoring card', (tester) async {
+      engine.incomplete = 'b1';
+      await home(tester);
+      expect(find.text(r().resume_title), findsOneWidget);
+      expect(find.bySemanticsIdentifier('restore.resume'), findsOneWidget);
+    });
+
+    testWidgets('next launch: "Let\'s finish restoring your backup"; Later keeps the app', (tester) async {
+      engine.incomplete = 'b1';
+      await home(tester, child: const RestoreResumeOnLaunch(child: Text('the app')));
+
+      expect(find.text(r().launch_title), findsOneWidget);
+      expect(find.text(r().launch_note), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('restore.launch.later'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(r().launch_title), findsNothing);
+      expect(find.text('the app'), findsOneWidget);
+      expect(engine.restored, isEmpty);
     });
   });
 
@@ -2534,7 +2967,7 @@ void main() {
     testWidgets('restoring replaces the locked account: new device-only account, new password, restored data',
         (tester) async {
       await openFromUnlock(tester);
-      await tester.tap(find.text(r().replace_confirm));
+      await confirmReplace(tester);
       await frames(tester);
 
       expect(find.text(r().lock_title), findsOneWidget);
@@ -2555,7 +2988,7 @@ void main() {
 
     testWidgets('the restored account is recorded before the locked one is dropped', (tester) async {
       await openFromUnlock(tester);
-      await tester.tap(find.text(r().replace_confirm));
+      await confirmReplace(tester);
       await frames(tester);
 
       // The patient leaves at the password step (or the app is killed).
@@ -2565,8 +2998,7 @@ void main() {
 
     testWidgets('a cancelled restore leaves the locked account as it was', (tester) async {
       await openFromUnlock(tester);
-      await tester.tap(find.text(state.strings.common.cancel));
-      await frames(tester);
+      await systemBack(tester);
       await frames(tester);
 
       expect(engine.restored, isEmpty);
@@ -2576,7 +3008,7 @@ void main() {
     testWidgets('a failed restore leaves the locked account as it was', (tester) async {
       engine.restoreError = const BackupUnavailableException('network');
       await openFromUnlock(tester);
-      await tester.tap(find.text(r().replace_confirm));
+      await confirmReplace(tester);
       await frames(tester);
       expect(find.text(r().failed), findsOneWidget);
 

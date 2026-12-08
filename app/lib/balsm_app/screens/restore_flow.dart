@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show SocketException;
+import 'dart:io' show HttpException, SocketException;
 
 import 'package:account/account.dart'
     show
+        BackupCheckRow,
         BackupCloudIcon,
-        BackupIconLine,
+        BackupIconTile,
         BackupNote,
+        BackupRowCard,
+        BackupRowData,
+        BackupSectionHeader,
         BackupSheetFrame,
         BackupTone,
         accountMessagesOf,
@@ -31,6 +35,7 @@ import '../kit.dart';
 import '../prefs.dart';
 import '../routes.dart';
 import '../widgets/backup_step.dart';
+import 'profile_subscreens.dart' show SubScreen;
 import 'restore_mismatch.dart';
 
 // ── What the welcome screen offers ─────────────────────────────────────────
@@ -44,6 +49,9 @@ enum RestoreOffer { none, finish }
 /// Wrong passwords after which the unlock screen gives way to the
 /// "That password doesn't open this backup" screen (`BK_ERRORS.wrongpw`).
 const _kWrongPasswordScreen = 5;
+
+/// No progress for this long while restoring: "Your connection is slow".
+const _kSlowAfter = Duration(seconds: 12);
 
 /// [RestoreOffer.finish] when a restored account is still to set up or a
 /// restore was cut short; otherwise none. Searches no cloud. Never throws.
@@ -286,7 +294,7 @@ class RestoreFamilyDonePage extends StatelessWidget {
       children: [
         const RestoreSuccessMark(),
         BackupStepHeading(s: s, title: r.family_done_title(name), body: r.family_done_body),
-        RestoreWhoCard(s: s, name: name, detail: owner.email, color: AppColors.hueAqua),
+        RestoreWhoCard(s: s, name: name, detail: owner.email, color: AppColors.hueBlue, tag: r.sep_tag),
         const SizedBox(height: 14),
         BackupNote(body: r.family_done_note),
       ],
@@ -427,14 +435,78 @@ class _NoBackup extends _RestoreView {
   final BackupTarget target;
 }
 
-/// Several backups, or (signed in) backups that are not this account's.
-/// [yours] are this account's (all of them when no account is signed in);
-/// [others] other accounts' and those of unknown owner ("Other backups").
+/// Several backups found with no account on the phone (a restore to finish,
+/// or a locked account being replaced); the newest is picked.
 class _Choose extends _RestoreView {
-  const _Choose(this.yours, {this.others = const []});
+  const _Choose(this.yours);
+  final List<BackupCandidate> yours;
+}
+
+/// Profile › Storage & sync › Restore from a backup, signed in
+/// (`BkBackupsScreen`): this account's backups in [target], other accounts'
+/// (and those of unknown owner) apart, and on iPhone a look in Google Drive
+/// ([driveNone]: looked, nothing there).
+class _Backups extends _RestoreView {
+  const _Backups(this.target, this.yours, this.others, {this.driveNone = false});
+  final BackupTarget target;
   final List<BackupCandidate> yours;
   final List<BackupCandidate> others;
+  final bool driveNone;
 }
+
+/// Another account's backup, picked while signed in, unlocked and nothing
+/// written yet (`BkSeparateProfile`): only ever added as a separate profile.
+class _Separate extends _RestoreView {
+  const _Separate(this.account);
+  final ManifestAccount account;
+}
+
+/// The connection dropped while restoring (`BkRestoreProgress paused`):
+/// carries on by itself once back online; nothing on the phone is lost.
+class _Paused extends _RestoreView {
+  const _Paused(this.stage, this.fraction);
+  final String stage;
+  final double fraction;
+}
+
+/// What a restore brought back, counted on the restored database once it is
+/// in place (`BkRestoreDone` rows). A count of zero is left out.
+class RestoredSummary {
+  const RestoredSummary({this.profiles = 0, this.records = 0, this.files = 0, this.medicines = 0});
+  final int profiles;
+  final int records;
+  final int files;
+  final int medicines;
+}
+
+/// Counts what is on this phone now (right after a restore: what came back).
+/// Counts only, never contents; null when the database cannot be read.
+/// Overridden in tests.
+final restoredSummaryProvider = Provider<Future<RestoredSummary?> Function()>(
+  (ref) => () async {
+    try {
+      final db = ref.read(appDatabaseProvider);
+      Future<int> live(String table) async {
+        final columns = await db.customSelect('PRAGMA table_info("$table")').get();
+        final soft = columns.any((c) => c.read<String>('name') == 'deleted_at');
+        final row = await db
+            .customSelect('SELECT COUNT(*) AS n FROM "$table"${soft ? ' WHERE deleted_at IS NULL' : ''}')
+            .getSingle();
+        return row.read<int>('n');
+      }
+
+      final files = await ref.read(userFileStoreProvider).listAll();
+      return RestoredSummary(
+        profiles: await live('health_profile'),
+        records: await live('health_record'),
+        files: files.length,
+        medicines: await live('medications'),
+      );
+    } on Object {
+      return null;
+    }
+  },
+);
 
 class _Password extends _RestoreView {
   const _Password({required this.wrong, this.tries = 0});
@@ -494,18 +566,28 @@ class _Failed extends _RestoreView {
 /// what came back, then Continue. [at] is when the backup was made, when
 /// known.
 class _Done extends _RestoreView {
-  const _Done(this.at, {this.next});
+  const _Done(this.at, {this.next, this.summary, this.backupTo});
   final DateTime? at;
 
   /// Shown on Continue instead of leaving: the device-only account's lock
   /// (`BkLockAfterRestore`), set right after "Everything's back".
   final _RestoreView? next;
+
+  /// What came back; null when it could not be counted.
+  final RestoredSummary? summary;
+
+  /// Backup carries on to this cloud ("Getting the rest ready"); null when
+  /// backup is off on this phone.
+  final BackupTarget? backupTo;
 }
 
 class _Progress extends _RestoreView {
-  const _Progress(this.stage, this.fraction);
+  const _Progress(this.stage, this.fraction, {this.slow = false});
   final String stage;
   final double fraction;
+
+  /// No progress for a while (`BkRestoreProgress slow`).
+  final bool slow;
 }
 
 class _SignIn extends _RestoreView {
@@ -576,7 +658,10 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// replaced: its credentials go once the backup is in place, and the
   /// restored account is set up as on a new phone.
   final bool replaceLockedAccount;
-  final Future<bool> Function() confirmReplace;
+
+  /// "This phone already has your journal" (`BkRestoreOnto`) for the chosen
+  /// backup: true only once Replace is confirmed.
+  final Future<bool> Function(BackupCandidate c) confirmReplace;
   final void Function(RestoreExit) exit;
 
   /// Opened from "Use on this device only" with no account on the phone: an
@@ -626,6 +711,25 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   int _wrongTries = 0;
   bool _disposed = false;
 
+  /// Replacing this phone's data was confirmed for the chosen backup, so a
+  /// retry after the connection dropped does not ask again.
+  bool _replaceConfirmed = false;
+
+  /// Settings: the iCloud list, kept while Google Drive is looked in.
+  _Backups? _list;
+
+  /// Settings: the list last shown, for Back from a step after it.
+  _Backups? _shownList;
+
+  /// What came back, counted once the restore has ended.
+  RestoredSummary? _summary;
+
+  /// No progress for [_kSlowAfter]: the slow note.
+  Timer? _slowTimer;
+
+  /// While paused: carries on once the phone is back online.
+  ProviderSubscription<AsyncValue<bool>>? _online;
+
   void _show(_RestoreView v) {
     if (!_disposed) value = v;
   }
@@ -633,8 +737,14 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   @override
   void dispose() {
     _disposed = true;
+    _slowTimer?.cancel();
+    _online?.close();
     super.dispose();
   }
+
+  /// Signed in, from Profile › Storage & sync: the backups are listed
+  /// (`BkBackupsScreen`), and Back from a step goes back to the list.
+  bool get _settings => replaceExisting && preselected == null && _current != null;
 
   RestoredAccountRecord get _record => RestoredAccountRecord(container.read(secureStorageProvider), prefs);
 
@@ -688,6 +798,21 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// access was declined).
   void askDrive() => _show(const _DriveAsk());
 
+  /// Settings on iPhone: "Look in Google Drive", from the iCloud list.
+  void lookInDrive() {
+    if (value case final _Backups list) _list = list;
+    _show(const _DriveAsk());
+  }
+
+  /// Back to the Settings list, if there is one; else whether to leave.
+  bool backToList() {
+    final list = _shownList;
+    if (list == null) return false;
+    _target = list.target;
+    _show(list);
+    return true;
+  }
+
   /// More than one backup was found: "Choose another backup" can go back.
   bool get canChooseAnother => _found.length > 1;
 
@@ -710,6 +835,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       found = await _engine!.discover();
     } on Object catch (e) {
       // Offline, or the Google account picker was cancelled: not "no backup".
+      if (_settings && _list != null && e is BackupUnavailableException) return _show(const _Declined());
       if (!deviceOnlySetup) return _show(const _Failed(searching: true));
       return _show(
         switch (e) {
@@ -722,6 +848,12 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     }
     final finishing = found.where((c) => c.backupId == _finishing).toList();
     final candidates = finishing.isNotEmpty ? finishing : found;
+    // Settings on iPhone, nothing in Google Drive: back to the iCloud list,
+    // which now says so.
+    if (_list case final list? when candidates.isEmpty && target == BackupTarget.drive) {
+      _target = list.target;
+      return _show(_list = _shownList = _Backups(list.target, list.yours, list.others, driveNone: true));
+    }
     if (candidates.isEmpty) return _show(_NoBackup(target));
     final current = _current;
     // No account on the phone: what was found is shown, one or several;
@@ -737,14 +869,15 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     // Signed in: this account's backups first; other accounts' (and those of
     // unknown owner) are listed apart and only restored when picked.
     final split = await partitionBackupsByOwner(candidates, current);
-    if (split.others.isEmpty && split.yours.length == 1) return choose(split.yours.single);
-    _show(_Choose(split.yours, others: split.others));
+    _show(_shownList = _Backups(target, split.yours, split.others));
   }
 
   Future<void> choose(BackupCandidate c) async {
     if (_candidate?.backupId != c.backupId) {
       _wrongTries = 0;
       _whoseConfirmed = false;
+      _replaceConfirmed = false;
+      _choice = null;
     }
     _candidate = c;
     _show(const _Unlocking());
@@ -764,7 +897,16 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   void askPasswordAgain() => _show(_Password(wrong: false, tries: _wrongTries));
 
   /// The restored data is in place: says so, then [done] leaves.
-  void _finished() => _show(_Done(_candidate?.header.createdAt));
+  void _finished() => _show(_done());
+
+  /// "Everything's back" for the chosen backup: what came back, and where
+  /// backup carries on.
+  _Done _done({_RestoreView? next}) => _Done(
+        _candidate?.header.createdAt,
+        next: next,
+        summary: _summary,
+        backupTo: prefs.enabled ? _target : null,
+      );
 
   /// Continue on the done screen: the step it leads to, else leave.
   void done() {
@@ -819,8 +961,10 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     final current = _current;
     final owner = owners.firstOrNull;
     final finishing = c.backupId == _finishing;
+    // Another account's backup, signed in: only ever a separate profile,
+    // asked before anything is written.
     if (!finishing && _choice == null && current != null && owner != null && !owners.any((a) => a.id == current)) {
-      return _show(_Mismatch(owner, restored: false));
+      return _show(_Separate(owner));
     }
     if (!finishing && deviceOnlySetup && current == null && owner != null) {
       // An online account's backup: restored only by signing in to it, so it
@@ -839,13 +983,53 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     final keys = _keys;
     if (engine == null || c == null || keys == null) return;
     final finishing = c.backupId == _finishing;
-    if (replaceExisting && !finishing && !await confirmReplace()) return exit(const RestoreExitFresh());
-    // The screen closed while the key was resolved or the dialog was up:
-    // stop before anything is written.
+    if (replaceExisting && !finishing && !_replaceConfirmed) {
+      if (!await confirmReplace(c)) {
+        // Not confirmed: nothing written. Back to the list, else leave.
+        if (_disposed || backToList()) return;
+        return exit(const RestoreExitFresh());
+      }
+      _replaceConfirmed = true;
+    }
+    // The screen closed while the key was resolved or the page was up: stop
+    // before anything is written.
     if (_disposed) return;
     _log('restore_started', {'target': _target.name});
     await _run(engine, c, keys);
   }
+
+  /// "Add as a separate profile" (`BkSeparateProfile`): restores, then keeps
+  /// the backup's owner as a separate family profile of this account.
+  Future<void> addSeparate(ManifestAccount account) => mismatch(account, MismatchChoice.family, restored: false);
+
+  /// Cancel on [_Separate]: nothing was written. Back to the list, else leave.
+  void cancelSeparate() {
+    if (!backToList()) exit(const RestoreExitFresh());
+  }
+
+  /// "Stop and finish later" while paused: the phone keeps what it had, and
+  /// the restore is offered again (Home, next launch, Settings).
+  void stopLater() => exit(const RestoreExitFresh());
+
+  void _watchSlow(String stage, double fraction) {
+    _slowTimer?.cancel();
+    _slowTimer = Timer(_kSlowAfter, () {
+      if (value case _Progress(slow: false)) _show(_Progress(stage, fraction, slow: true));
+    });
+  }
+
+  /// The connection dropped while restoring: wait, and carry on by itself
+  /// when the phone comes back online (or on Try now).
+  void _paused(String stage, double fraction) {
+    _slowTimer?.cancel();
+    _show(_Paused(stage, fraction));
+    _online?.close();
+    _online = container.listen<AsyncValue<bool>>(onlineProvider, (previous, next) {
+      if (previous?.value == false && next.value == true && value is _Paused) unawaited(retry());
+    });
+  }
+
+  static bool _isNetwork(Object e) => e is SocketException || e is TimeoutException || e is HttpException;
 
   /// The answer on "This backup belongs to someone else". Before the
   /// restore: Don't restore leaves (nothing was written); the others
@@ -888,6 +1072,8 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
 
   /// Retries the last step that failed.
   Future<void> retry() async {
+    _online?.close();
+    _online = null;
     final restored = _restoredAccounts;
     if (restored != null) return _accounts(restored);
     if (_keys != null) return _begin();
@@ -896,18 +1082,31 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   }
 
   Future<void> _run(RestoreEngine engine, BackupCandidate c, BackupKeys keys) async {
+    var stage = 'manifest';
+    var fraction = 0.0;
     _show(const _Progress('manifest', 0));
+    _watchSlow(stage, fraction);
     List<ManifestAccount>? accounts;
     try {
       await for (final p in engine.restore(c, keys)) {
         switch (p) {
-          case RestoreStep(:final stage, :final fraction):
+          case RestoreStep():
+            stage = p.stage;
+            fraction = p.fraction;
             _show(_Progress(stage, fraction));
+            _watchSlow(stage, fraction);
           case RestoreDone(accounts: final a):
             accounts = a;
         }
       }
     } on Object catch (e) {
+      _slowTimer?.cancel();
+      // The connection dropped: the engine put the phone back as it was and
+      // keeps what it fetched; it carries on once back online.
+      if (_isNetwork(e)) {
+        _log('restore_paused', {'target': _target.name});
+        return _paused(stage, fraction);
+      }
       return _failed(e);
     } finally {
       // The engine closed the database (if it got that far) and moved a
@@ -926,7 +1125,9 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       // Backups would then start a copy in the saved target; the restored
       // one stays reachable from the restore flow.
     }
+    _slowTimer?.cancel();
     _log('restore_completed', {'target': _target.name, 'key_source': _keySource});
+    _summary = await container.read(restoredSummaryProvider)();
     if (replaceLockedAccount) {
       try {
         // Recorded first: a kill between the two still leaves the restored
@@ -991,7 +1192,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     }
     if (account.type == 'server') return _show(_SignIn(account));
     // From the device-only setup: "Everything's back", then the app lock.
-    _show(deviceOnlySetup ? _Done(_candidate?.header.createdAt, next: _Lock(account)) : _Lock(account));
+    _show(deviceOnlySetup ? _done(next: _Lock(account)) : _Lock(account));
   }
 
   /// A signed-in account is on this phone: signing in to the restored one
@@ -1261,36 +1462,18 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
   /// Disconnect sheet's frame: the cloud's mark by the title, a line, a red
   /// button and Cancel). Only Replace answers yes; closing it any other way
   /// restores nothing.
-  Future<bool> _confirmReplace() async {
+  Future<bool> _confirmReplace(BackupCandidate c) async {
     if (!mounted) return false;
     final s = AppScope.of(context);
-    final r = s.strings.restore;
-    final ok = await showAppSheet<bool>(
-      context,
-      name: 'backup/restore_replace',
-      textDirection: s.dir,
-      builder: (ctx) => BackupSheetFrame(
-        title: r.replace_title,
-        closeLabel: s.strings.common.a11y_close,
-        icon: BackupCloudIcon(target: _c._target, size: 32),
-        children: [
-          BackupIconLine(icon: LucideIcons.smartphone, text: r.replace_body),
-          const SizedBox(height: 6),
-          BackupStepButton(
-            s: s,
-            id: 'restore.replaceConfirm',
-            label: r.replace_confirm,
-            variant: BtnVariant.danger,
-            onTap: () => Navigator.pop(ctx, true),
-          ),
-          BackupStepButton(
-            s: s,
-            id: 'restore.replaceCancel',
-            label: s.strings.common.cancel,
-            variant: BtnVariant.ghost,
-            onTap: () => Navigator.pop(ctx, false),
-          ),
-        ],
+    final ok = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        settings: const RouteSettings(name: 'backup/restore_onto'),
+        builder: (ctx) => RestoreOntoPage(
+          s: s,
+          at: c.header.createdAt,
+          onReplace: () => Navigator.pop(ctx, true),
+          onBack: () => Navigator.pop(ctx, false),
+        ),
       ),
     );
     return ok == true;
@@ -1307,13 +1490,14 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
         // Searching can be left. Back while restoring asks "Stop restoring?",
         // which never discards; Back on the done screen is Continue.
         canPop: view is! _Progress &&
+            view is! _Paused &&
             view is! _Done &&
             view is! _FamilyDone &&
             view is! _Unlocking &&
             !(view is _Loading && view.target == null),
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          if (view is _Progress) unawaited(_askStop(s));
+          if (view is _Progress || view is _Paused) unawaited(_askStop(s));
           if (view is _Done || view is _FamilyDone) _c.done();
         },
         child: _ViewPage(
@@ -1335,7 +1519,10 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
   /// keeps going; nothing is ever discarded from here.
   Future<void> _askStop(PatientAppState s) async {
     final r = s.strings.restore;
-    await showAppSheet<void>(
+    // Paused, nothing is being put in place: it can be left, and finished
+    // later (`BkRestoreProgress` leave: "Stop and finish later").
+    final paused = _c.value is _Paused;
+    final later = await showAppSheet<bool>(
       context,
       name: 'restore/stop',
       textDirection: s.dir,
@@ -1345,14 +1532,26 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
         children: [
           Padding(
             padding: const EdgeInsetsDirectional.only(bottom: 12),
-            child: Text(r.stop_body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary)),
+            child: Text(
+              paused ? r.stop_paused_body : r.stop_body,
+              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+            ),
           ),
           BackupNote(body: r.stop_note),
           const SizedBox(height: 16),
           BackupStepButton(s: s, id: 'restore.stopKeep', label: r.stop_keep, onTap: () => Navigator.pop(ctx)),
+          if (paused)
+            BackupStepButton(
+              s: s,
+              id: 'restore.stopLater',
+              label: r.stop_later,
+              variant: BtnVariant.ghost,
+              onTap: () => Navigator.pop(ctx, true),
+            ),
         ],
       ),
     );
+    if (later == true && _c.value is _Paused) _c.stopLater();
   }
 }
 
@@ -1385,6 +1584,11 @@ class _ViewPage extends StatelessWidget {
     final ios = defaultTargetPlatform == TargetPlatform.iOS;
     final target = c._target;
     void back() => Navigator.maybePop(context);
+    // Settings: back to the list of backups; elsewhere: leave, nothing done.
+    void backOrFresh() {
+      if (!c.backToList()) onFresh();
+    }
+
     Widget button(
       String id,
       String label,
@@ -1421,7 +1625,7 @@ class _ViewPage extends StatelessWidget {
               () => unawaited(c.search(BackupTarget.drive)),
               icon: LucideIcons.search,
             ),
-            button('restore.drive.skip', r.skip_now, onFresh, variant: BtnVariant.ghost),
+            button('restore.drive.skip', r.skip_now, backOrFresh, variant: BtnVariant.ghost),
           ],
           children: [
             const Padding(
@@ -1431,7 +1635,11 @@ class _ViewPage extends StatelessWidget {
                 child: ExcludeSemantics(child: BackupCloudIcon(target: BackupTarget.drive, size: 64)),
               ),
             ),
-            BackupStepHeading(s: s, title: r.drive_ask_title, body: r.drive_ask_body),
+            BackupStepHeading(
+              s: s,
+              title: c.deviceOnlySetup ? r.drive_ask_title : r.si_drive_title,
+              body: r.drive_ask_body,
+            ),
           ],
         ),
       _Found(:final found) => _FoundPage(
@@ -1449,10 +1657,10 @@ class _ViewPage extends StatelessWidget {
           tone: BackupHeroTone.neutral,
           title: r.declined_title,
           body: r.declined_body,
-          note: r.declined_note,
+          note: c.deviceOnlySetup ? r.declined_note : r.si_declined_note,
           actions: [
             button('restore.tryAgain', r.try_again, c.askDrive),
-            button('restore.continueWithout', r.continue_without, onFresh, variant: BtnVariant.ghost),
+            button('restore.continueWithout', r.continue_without, backOrFresh, variant: BtnVariant.ghost),
           ],
         ),
       _CheckProblem(:final offline) => _ErrorPage(
@@ -1500,7 +1708,7 @@ class _ViewPage extends StatelessWidget {
               color: AppColors.hueEmerald,
             ),
             const SizedBox(height: 10),
-            if (c._candidate case final chosen?) _FoundRows(s: s, target: target, found: [chosen]),
+            if (c._candidate case final chosen?) RestoreFoundRows(s: s, target: target, found: [chosen]),
             const SizedBox(height: 14),
             BackupNote(icon: LucideIcons.smartphone, body: r.whose_note),
           ],
@@ -1543,15 +1751,47 @@ class _ViewPage extends StatelessWidget {
             button('restore.startFresh', r.start_fresh, onFresh, variant: BtnVariant.ghost),
           ],
         ),
-      _Choose(:final yours, :final others) => _ChoosePage(
+      _Choose(:final yours) => _ChoosePage(
           s: s,
           target: target,
           yours: yours,
-          others: others,
           onBack: back,
           onRestore: (picked) => unawaited(c.choose(picked)),
           onFresh: onFresh,
         ),
+      _Backups() && final list => _BackupsPage(
+          s: s,
+          list: list,
+          onPick: (picked) => unawaited(c.choose(picked)),
+          onLookDrive: ios && list.target == BackupTarget.icloud && !list.driveNone ? c.lookInDrive : null,
+        ),
+      _Separate(:final account) => BackupStep(
+          s: s,
+          onBack: c.cancelSeparate,
+          foot: [
+            button(
+              'restore.separate.add',
+              r.sep_add,
+              () => unawaited(c.addSeparate(account)),
+              icon: LucideIcons.userPlus,
+            ),
+            button('restore.separate.cancel', s.strings.common.cancel, c.cancelSeparate, variant: BtnVariant.ghost),
+          ],
+          children: [
+            const BackupHero(icon: LucideIcons.users, tone: BackupHeroTone.blue),
+            BackupStepHeading(s: s, title: r.sep_title(restoredOwnerName(account)), body: r.sep_body),
+            RestoreWhoCard(
+              s: s,
+              name: restoredOwnerName(account),
+              detail: c._candidate == null ? null : _backupLine(s, c._candidate!),
+              detailLtr: false,
+              color: AppColors.hueBlue,
+              tag: r.sep_tag,
+            ),
+          ],
+        ),
+      _Paused(:final stage, :final fraction) =>
+        _ProgressPage(s: s, stage: stage, fraction: fraction, onStop: onStop, onTryNow: () => unawaited(c.retry())),
       _Password(:final wrong, :final tries) => _UnlockPage(
           s: s,
           target: target,
@@ -1660,13 +1900,37 @@ class _ViewPage extends StatelessWidget {
           title: r.failed,
           actions: [tryAgain],
         ),
-      _Progress(:final stage, :final fraction) => _ProgressPage(s: s, stage: stage, fraction: fraction, onStop: onStop),
-      _Done(:final at) => BackupStep(
+      _Progress(:final stage, :final fraction, :final slow) =>
+        _ProgressPage(s: s, stage: stage, fraction: fraction, slow: slow, onStop: onStop),
+      _Done(:final at, :final summary, :final backupTo) => BackupStep(
           s: s,
           foot: [button('restore.done', s.strings.common.continue_, c.done)],
           children: [
             const RestoreSuccessMark(),
-            BackupStepHeading(s: s, title: r.done_title, body: at == null ? null : r.done_body(backupWhen(s, at))),
+            BackupStepHeading(
+              s: s,
+              title: r.done_title,
+              body: summary == null
+                  ? (at == null ? null : r.done_body(backupWhen(s, at)))
+                  : (at == null ? r.done_list_plain : r.done_list(backupWhen(s, at))),
+            ),
+            if (summary != null) _DoneRows(s: s, summary: summary),
+            if (backupTo != null) ...[
+              BackupSectionHeader(icon: LucideIcons.sparkles, title: r.done_rest),
+              BackupRowCard(
+                rows: [
+                  BackupRowData(
+                    id: 'restore.done.backupOn',
+                    icon: LucideIcons.cloudUpload,
+                    label: r.done_backup_on(backupCloudName(s, backupTo)),
+                    sublabel: r.done_backup_on_body,
+                    trailing: const ExcludeSemantics(
+                      child: Icon(LucideIcons.circleCheck, size: 18, color: AppColors.hueMint600),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       _SignIn(:final account) => BackupStep(
@@ -1919,19 +2183,14 @@ class _UnlockPage extends StatelessWidget {
   }
 }
 
-/// `BkRestoreOffer` for more than one backup. The design offers a single
-/// backup card and Restore; with several, each card is picked like a radio
-/// (the newest first, already picked), and Restore brings back the one picked.
-///
-/// Signed in, [others] (other accounts' backups and those of unknown owner)
-/// are listed apart under "Other backups" (`restore.otherBackups`); picking
-/// one asks whose it is after unlocking, before anything is written.
+/// `BkRestoreOffer` for more than one backup with no account on the phone:
+/// each card is picked like a radio (the newest first, already picked), and
+/// Restore brings back the one picked.
 class _ChoosePage extends StatefulWidget {
   const _ChoosePage({
     required this.s,
     required this.target,
     required this.yours,
-    required this.others,
     required this.onBack,
     required this.onRestore,
     required this.onFresh,
@@ -1940,7 +2199,6 @@ class _ChoosePage extends StatefulWidget {
   final PatientAppState s;
   final BackupTarget target;
   final List<BackupCandidate> yours;
-  final List<BackupCandidate> others;
   final VoidCallback onBack;
   final ValueChanged<BackupCandidate> onRestore;
   final VoidCallback onFresh;
@@ -1963,8 +2221,7 @@ class _ChoosePageState extends State<_ChoosePage> {
   Widget build(BuildContext context) {
     final s = widget.s;
     final r = s.strings.restore;
-    final all = [...widget.yours, ...widget.others];
-    final hasOthers = widget.others.isNotEmpty;
+    final all = widget.yours;
     return ValueListenableBuilder<int>(
       valueListenable: _picked,
       builder: (context, picked, _) => BackupStep(
@@ -1988,62 +2245,259 @@ class _ChoosePageState extends State<_ChoosePage> {
         ],
         children: [
           const BackupHero(icon: LucideIcons.sparkles, tone: BackupHeroTone.mint),
-          BackupStepHeading(
-            s: s,
-            title: r.offer_title,
-            body: hasOthers && widget.yours.isEmpty ? r.choose_others : r.choose,
+          BackupStepHeading(s: s, title: r.offer_title, body: r.choose),
+          Semantics(
+            label: r.choose,
+            container: true,
+            child: _CandidateCards(
+              s: s,
+              target: widget.target,
+              candidates: all,
+              from: 0,
+              count: all.length,
+              picked: picked,
+              other: false,
+              onPick: (i) => _picked.value = i,
+            ),
           ),
-          if (widget.yours.isNotEmpty)
-            Semantics(
-              label: r.choose,
-              container: true,
-              child: _CandidateCards(
-                s: s,
-                target: widget.target,
-                candidates: all,
-                from: 0,
-                count: widget.yours.length,
-                picked: picked,
-                other: false,
-                onPick: (i) => _picked.value = i,
-              ),
-            ),
-          if (hasOthers)
-            Semantics(
-              identifier: 'restore.otherBackups',
-              container: true,
-              child: Padding(
-                padding: EdgeInsetsDirectional.only(top: widget.yours.isEmpty ? 0 : 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 10,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        r.others_title,
-                        style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    _CandidateCards(
-                      s: s,
-                      target: widget.target,
-                      candidates: all,
-                      from: widget.yours.length,
-                      count: widget.others.length,
-                      picked: picked,
-                      other: true,
-                      onPick: (i) => _picked.value = i,
-                    ),
-                    BackupNote(body: r.others_note),
-                  ],
-                ),
-              ),
-            ),
           const SizedBox(height: 14),
           BackupNote(body: r.offer_note),
         ],
       ),
+    );
+  }
+}
+
+/// "`device` · `date`" for a backup (`BK_OTHER` on a row or person card).
+String _backupLine(PatientAppState s, BackupCandidate c) => [
+      if (c.header.deviceModel.isNotEmpty) isolateBackupToken(c.header.deviceModel),
+      backupWhen(s, c.header.createdAt),
+    ].join(' · ');
+
+/// `BkBackupsScreen`: Profile › Storage & sync › Restore from a backup,
+/// signed in. This account's backups in the cloud (`restore.candidate.<n>`,
+/// newest first, each opens its restore), other accounts' backups apart
+/// (`restore.otherBackups`; each only ever restored as a separate profile),
+/// and on iPhone "Look in Google Drive" (`restore.lookDrive`).
+class _BackupsPage extends StatelessWidget {
+  const _BackupsPage({required this.s, required this.list, required this.onPick, this.onLookDrive});
+
+  final PatientAppState s;
+  final _Backups list;
+  final ValueChanged<BackupCandidate> onPick;
+  final VoidCallback? onLookDrive;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    final target = list.target;
+    final yours = list.yours;
+    final others = list.others;
+    return SubScreen(
+      s: s,
+      title: r.list_title,
+      children: [
+        if (yours.isNotEmpty) ...[
+          BackupSectionHeader(
+            icon: target == BackupTarget.icloud ? LucideIcons.cloud : LucideIcons.hardDrive,
+            title: r.list_yours(backupCloudName(s, target)),
+          ),
+          RestoreFoundRows(s: s, target: target, found: yours, onOpen: (i) => onPick(yours[i])),
+        ],
+        if (others.isNotEmpty)
+          Semantics(
+            identifier: 'restore.otherBackups',
+            container: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BackupSectionHeader(icon: LucideIcons.users, title: r.list_others),
+                BackupRowCard(
+                  rows: others.indexed
+                      .map(
+                        (e) => BackupRowData(
+                          id: 'restore.candidate.${yours.length + e.$1}',
+                          icon: LucideIcons.userRound,
+                          label: r.list_other_title,
+                          sublabel: r.list_other_body(_backupLine(s, e.$2)),
+                          onTap: () => onPick(e.$2),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            ),
+          ),
+        if (list.driveNone || onLookDrive != null) ...[
+          BackupSectionHeader(icon: LucideIcons.search, title: r.list_elsewhere),
+          BackupRowCard(
+            rows: [
+              if (list.driveNone)
+                BackupRowData(
+                  id: 'restore.lookDrive',
+                  icon: LucideIcons.hardDrive,
+                  label: r.list_drive_none,
+                  sublabel: r.list_drive_none_body,
+                )
+              else
+                BackupRowData(
+                  id: 'restore.lookDrive',
+                  icon: LucideIcons.hardDrive,
+                  label: r.list_look_drive,
+                  sublabel: r.list_look_drive_body,
+                  onTap: onLookDrive,
+                ),
+            ],
+          ),
+        ],
+        Padding(
+          padding: const EdgeInsetsDirectional.only(top: 18),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 6,
+            children: [
+              const ExcludeSemantics(child: Icon(LucideIcons.shieldCheck, size: 14, color: AppColors.textTertiary)),
+              Flexible(child: Text(r.list_safe, style: Typo.meta(ar: s.rtl))),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// `BkRestoreOnto` with Replace (R4.2, R4.3): this phone already holds a
+/// journal, so replacing it is a deliberate, confirmed choice. Continue
+/// (`restore.replaceConfirm`) waits for the box (`restore.replaceAck`); Back
+/// restores nothing. "Add what's missing" is not offered yet (it needs a
+/// merge restore the app does not have).
+class RestoreOntoPage extends StatefulWidget {
+  const RestoreOntoPage({required this.s, required this.at, required this.onReplace, required this.onBack, super.key});
+
+  final PatientAppState s;
+
+  /// When the backup was made.
+  final DateTime at;
+  final VoidCallback onReplace;
+  final VoidCallback onBack;
+
+  @override
+  State<RestoreOntoPage> createState() => _RestoreOntoPageState();
+}
+
+class _RestoreOntoPageState extends State<RestoreOntoPage> {
+  // Not setState: view state lives in listenables (CODING_STANDARDS §7).
+  final _ack = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _ack.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final r = s.strings.restore;
+    final accent = s.accent;
+    final date = backupWhen(s, widget.at);
+    return ValueListenableBuilder<bool>(
+      valueListenable: _ack,
+      builder: (context, ack, _) => BackupStep(
+        s: s,
+        onBack: widget.onBack,
+        foot: [
+          BackupStepButton(
+            s: s,
+            id: 'restore.replaceConfirm',
+            label: s.strings.common.continue_,
+            onTap: ack ? widget.onReplace : null,
+          ),
+        ],
+        children: [
+          const BackupHero(icon: LucideIcons.gitMerge),
+          BackupStepHeading(s: s, title: r.onto_title, body: r.onto_body),
+          Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: true,
+            container: true,
+            child: Container(
+              padding: const EdgeInsetsDirectional.all(14),
+              decoration: BoxDecoration(
+                color: accent.bg,
+                borderRadius: BorderRadius.circular(AppRadii.lg),
+                border: Border.all(color: accent.main, width: 1.5),
+              ),
+              child: Row(
+                spacing: 12,
+                children: [
+                  const BackupIconTile(icon: LucideIcons.replace),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          r.onto_replace,
+                          style:
+                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                        Text(r.onto_replace_body(date), style: Typo.meta(ar: s.rtl)),
+                      ],
+                    ),
+                  ),
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.surface,
+                        border: Border.all(color: accent.main, width: 7),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          BackupCheckRow(
+            id: 'restore.replaceAck',
+            label: r.onto_ack(date),
+            value: ack,
+            onChanged: (v) => _ack.value = v,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Here's what came back" (`BkRestoreDone` rows): profiles, records,
+/// attached files and medicines, counted on this phone; a count of zero is
+/// left out.
+class _DoneRows extends StatelessWidget {
+  const _DoneRows({required this.s, required this.summary});
+
+  final PatientAppState s;
+  final RestoredSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = s.strings.restore;
+    final n = summary;
+    final rows = [
+      if (n.profiles > 0) (LucideIcons.users, r.done_profiles(n.profiles, n.profiles - 1)),
+      if (n.records > 0) (LucideIcons.folderHeart, r.done_records(n.records)),
+      if (n.files > 0) (LucideIcons.paperclip, r.done_files(n.files)),
+      if (n.medicines > 0) (LucideIcons.pill, r.done_meds(n.medicines)),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return BackupRowCard(
+      rows: rows.indexed
+          .map((e) => BackupRowData(id: 'restore.done.row.${e.$1}', icon: e.$2.$1, label: e.$2.$2))
+          .toList(),
     );
   }
 }
@@ -2246,7 +2700,7 @@ class _FoundPageState extends State<_FoundPage> {
             title: many ? r.found_many(found.length) : r.detect_card_title,
             body: widget.target == BackupTarget.icloud ? r.found_in_icloud : r.found_in_drive,
           ),
-          _FoundRows(
+          RestoreFoundRows(
             s: s,
             target: widget.target,
             found: found,
@@ -2265,21 +2719,32 @@ class _FoundPageState extends State<_FoundPage> {
 
 /// `BkFoundRow`s in one card: the cloud's mark, the date in bold with
 /// "Newest" on the first, and "From `device` · `size`"; radios when
-/// [onPick] is given (`restore.candidate.<index>`).
-class _FoundRows extends StatelessWidget {
-  const _FoundRows({required this.s, required this.target, required this.found, this.picked, this.onPick});
+/// [onPick] is given, or each row opens its backup with [onOpen]
+/// (`restore.candidate.<index>`).
+class RestoreFoundRows extends StatelessWidget {
+  const RestoreFoundRows({
+    required this.s,
+    required this.target,
+    required this.found,
+    super.key,
+    this.picked,
+    this.onPick,
+    this.onOpen,
+  });
 
   final PatientAppState s;
   final BackupTarget target;
   final List<BackupCandidate> found;
   final int? picked;
   final ValueChanged<int>? onPick;
+  final ValueChanged<int>? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final r = s.strings.restore;
     final accent = s.accent;
     final pick = onPick;
+    final open = onOpen;
     Widget row(int i) {
       final h = found[i].header;
       final on = i == picked;
@@ -2316,7 +2781,8 @@ class _FoundRows extends StatelessWidget {
                       if (i == 0)
                         Container(
                           padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(color: accent.bg, borderRadius: BorderRadius.circular(999)),
+                          decoration:
+                              BoxDecoration(color: accent.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
                           child: Text(
                             r.found_newest,
                             style: Typo.meta(ar: s.rtl).copyWith(color: accent.d, fontWeight: FontWeight.w600),
@@ -2345,6 +2811,14 @@ class _FoundRows extends StatelessWidget {
           ],
         ),
       );
+      if (open != null) {
+        return Semantics(
+          identifier: 'restore.candidate.$i',
+          container: true,
+          button: true,
+          child: Material(color: Colors.transparent, child: InkWell(onTap: () => open(i), child: content)),
+        );
+      }
       if (pick == null) return content;
       return Semantics(
         identifier: 'restore.candidate.$i',
@@ -2593,13 +3067,24 @@ class _CheckPainter extends CustomPainter {
 }
 
 /// `BkRestoreProgress`: what is coming back, as the restore reports it (the
-/// current stage and how far into it), with Stop in the corner.
+/// current stage and how far into it), with Stop in the corner. [slow]: the
+/// slow-connection note. With [onTryNow] it is paused for the connection
+/// ("Waiting for the internet…", Try now `restore.tryNow`).
 class _ProgressPage extends StatelessWidget {
-  const _ProgressPage({required this.s, required this.stage, required this.fraction, required this.onStop});
+  const _ProgressPage({
+    required this.s,
+    required this.stage,
+    required this.fraction,
+    required this.onStop,
+    this.slow = false,
+    this.onTryNow,
+  });
   final PatientAppState s;
   final String stage;
   final double fraction;
   final VoidCallback onStop;
+  final bool slow;
+  final VoidCallback? onTryNow;
 
   @override
   Widget build(BuildContext context) {
@@ -2622,8 +3107,13 @@ class _ProgressPage extends StatelessWidget {
         child: PButton(r.stop, variant: BtnVariant.ghost, accent: s.accent, ar: s.rtl, onTap: onStop),
       ),
       children: [
-        const BackupHero(icon: LucideIcons.cloudDownload),
-        BackupStepHeading(s: s, title: r.progress_title, body: r.progress_body),
+        if (onTryNow != null) ...[
+          const BackupHero(icon: LucideIcons.wifiOff, tone: BackupHeroTone.neutral),
+          BackupStepHeading(s: s, title: r.paused_title, body: r.paused_body),
+        ] else ...[
+          const BackupHero(icon: LucideIcons.cloudDownload),
+          BackupStepHeading(s: s, title: r.progress_title, body: r.progress_body),
+        ],
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -2686,6 +3176,21 @@ class _ProgressPage extends StatelessWidget {
             ],
           ),
         ),
+        if (slow && onTryNow == null) ...[
+          const SizedBox(height: 12),
+          BackupNote(icon: LucideIcons.clock, body: r.slow_note),
+        ],
+        if (onTryNow case final tryNow?) ...[
+          const SizedBox(height: 14),
+          BackupStepButton(
+            s: s,
+            id: 'restore.tryNow',
+            label: r.try_now,
+            icon: LucideIcons.refreshCw,
+            variant: BtnVariant.secondary,
+            onTap: tryNow,
+          ),
+        ],
       ],
     );
   }
