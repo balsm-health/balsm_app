@@ -64,13 +64,62 @@ class FakeAuthApi implements AuthApi {
   @override
   Future<AuthTokensResponse> verifyLink(VerifyLinkRequest request, {CancelToken? cancelToken}) async => _session();
 
+  /// The next Apple/Google sign-in answers 409 `AccountLinkRequired` with this
+  /// `link` body (snake_case, as the server sends it), then clears itself.
+  Map<String, dynamic>? nextLinkRequired;
+
+  /// The social link calls made, by endpoint (`code`, `verify`, `separate`).
+  final List<String> socialLinkCalls = [];
+
+  AuthTokensResponse _socialSession() {
+    if (nextLinkRequired case final link?) {
+      nextLinkRequired = null;
+      throw ApiException(
+        code: 'AccountLinkRequired',
+        statusCode: 409,
+        details: {'code': 'AccountLinkRequired', 'link': link},
+      );
+    }
+    return _session();
+  }
+
   @override
   Future<AuthTokensResponse> signInWithGoogle(GoogleSignInRequest request, {CancelToken? cancelToken}) async =>
-      _session();
+      _socialSession();
 
   @override
   Future<AuthTokensResponse> signInWithApple(AppleSignInRequest request, {CancelToken? cancelToken}) async =>
-      _session();
+      _socialSession();
+
+  @override
+  Future<SocialLinkCodeResponse> sendSocialLinkCode(
+    SocialLinkCodeRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    socialLinkCalls.add('code');
+    return const SocialLinkCodeResponse(expiresInSeconds: 600);
+  }
+
+  @override
+  Future<AuthTokensResponse> verifySocialLink(SocialLinkVerifyRequest request, {CancelToken? cancelToken}) async {
+    socialLinkCalls.add('verify');
+    return _session();
+  }
+
+  @override
+  Future<AuthTokensResponse> createSeparateSocialAccount(
+    SocialLinkSeparateRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    socialLinkCalls.add('separate');
+    final session = _session();
+    return AuthTokensResponse(
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      userId: session.userId,
+      isNewUser: true,
+    );
+  }
 
   @override
   Future<void> signOut({CancelToken? cancelToken}) async {}

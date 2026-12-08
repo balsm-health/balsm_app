@@ -107,15 +107,20 @@ const Object _unset = Object();
 
 @immutable
 class GoogleSignInState {
-  const GoogleSignInState({this.busy = false, this.error});
+  const GoogleSignInState({this.busy = false, this.error, this.linkOffer});
   final bool busy;
   final AuthError? error;
 
-  @override
-  bool operator ==(Object other) => other is GoogleSignInState && other.busy == busy && other.error == error;
+  /// The Google email already has a Balsm account: the caller opens the
+  /// account-link flow (`AccountLinkFlow`) with this offer.
+  final AccountLinkOffer? linkOffer;
 
   @override
-  int get hashCode => Object.hash(busy, error);
+  bool operator ==(Object other) =>
+      other is GoogleSignInState && other.busy == busy && other.error == error && other.linkOffer == linkOffer;
+
+  @override
+  int get hashCode => Object.hash(busy, error, linkOffer);
 }
 
 /// A finished Google sign-in. The names are the provider's, handed over so a
@@ -162,6 +167,9 @@ class GoogleSignInController extends Notifier<GoogleSignInState> {
             return (isNewUser: isNewUser, givenName: credentials.givenName, familyName: credentials.familyName);
           case SignInLockout():
             state = GoogleSignInState(error: AuthError.lockout(_lockoutSecs(signIn)));
+            return null;
+          case SignInLinkRequired(:final offer):
+            state = GoogleSignInState(linkOffer: offer);
             return null;
         }
       },
@@ -211,6 +219,11 @@ class CredentialsController extends Notifier<CredentialsState> {
           }(),
         SignInLockout() => () {
             state = CredentialsState(error: AuthError.lockout(_lockoutSecs(signIn)));
+            return false;
+          }(),
+        // Only Apple/Google sign-ins find an account to link.
+        SignInLinkRequired() => () {
+            state = const CredentialsState(error: AuthError.failed());
             return false;
           }(),
       },
@@ -388,6 +401,11 @@ class OtpController extends Notifier<OtpState> {
           }(),
         SignInLockout() => () {
             state = state.copyWith(verifying: false, error: AuthError.lockout(_lockoutSecs(signInResult)));
+            return null;
+          }(),
+        // Only Apple/Google sign-ins find an account to link.
+        SignInLinkRequired() => () {
+            state = state.copyWith(verifying: false, error: const AuthError.failed());
             return null;
           }(),
       },

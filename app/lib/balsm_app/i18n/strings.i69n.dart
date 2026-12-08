@@ -13,6 +13,7 @@ String _plural(int count, {String? zero, String? one, String? two, String? few, 
 class Strings implements i69n.I69nMessageBundle {
   const Strings();
   AuthStrings get auth => AuthStrings(this);
+  LinkStrings get link => LinkStrings(this);
   BootStrings get boot => BootStrings(this);
   CareStrings get care => CareStrings(this);
   CheckinStrings get checkin => CheckinStrings(this);
@@ -48,6 +49,8 @@ class Strings implements i69n.I69nMessageBundle {
     switch (key) {
       case 'auth':
         return auth;
+      case 'link':
+        return link;
       case 'boot':
         return boot;
       case 'care':
@@ -349,6 +352,285 @@ class AuthStrings implements i69n.I69nMessageBundle {
         return unlock_forgot;
       case 'unlock_forgot_confirm_body':
         return unlock_forgot_confirm_body;
+      default:
+        throw Exception('Message $key doesn\'t exist in $this');
+    }
+  }
+}
+
+class LinkStrings implements i69n.I69nMessageBundle {
+  final Strings _parent;
+  const LinkStrings(this._parent);
+  String get found_title => "You already have a Balsm account";
+  String found_body(String p) =>
+      "This email is already used by a Balsm account. Link $p to it to reach your journal, or create a separate account.";
+  String since(String monthYear) => "Balsm account since $monthYear";
+  String signs_in_with(String methods) => "Signs in today with: $methods";
+  String get m_email_password => "email and password";
+  String get m_email => "email";
+  String get m_sep => ", ";
+  String a11y_account(String email) => "Account $email";
+  String get choice_group => "What would you like to do?";
+  String get choice_link_title => "Link to this account";
+  String choice_link_desc(String p) => "Sign in with $p from now on. Your journal stays just as it is.";
+  String get recommended => "Recommended";
+  String get choice_sep_title => "Create a separate account";
+  String choice_sep_desc(String p) =>
+      "A new, empty account that signs in with $p only. Your current account isn't changed.";
+  String get note_link =>
+      "To protect your health records, we send a code to this email before adding a new way to sign in. Nothing changes until you confirm.";
+  String get note_sep => "Nothing changes until you confirm on the next step.";
+  String get sending => "Sending the code…";
+  String get use_other_google => "Use another Google account";
+  String get verify_title => "Check your email";
+  String verify_body(String email) => "Enter the 6-digit code we sent to $email. It expires in 10 minutes.";
+  String verify_body_hidden(String email) =>
+      "If $email has a Balsm account, we sent it a 6-digit code. It expires in 10 minutes.";
+  String get a11y_check_email => "Check your email for the 6-digit code.";
+  String verify_btn(String p) => "Verify and link $p";
+  String get checking => "Checking…";
+  String get a11y_need_code => "Enter all 6 digits of the code.";
+  String wrong_code(int n) => "That code isn't right. ${_plural(n, one: '1 try left.', other: '$n tries left.')}";
+  String get wrong_code_last => "That code isn't right. 1 try left before linking pauses for a while.";
+  String get wrong_code_plain => "That code isn't right. Check it and try again.";
+  String resend_in(String time) => "Didn't get it? Check spam. Resend in $time";
+  String get resend => "Resend code";
+  String get resent => "We sent a new code.";
+  String get network_inline => "Couldn't connect. Check your internet connection, then try again.";
+  String linked_title(String p) => "$p is linked";
+  String linked_body(String p) => "You can now sign in to Balsm with $p too. Your journal is just as you left it.";
+  String get a11y_done => "Done";
+  String get row_email_password => "Email and password";
+  String get row_email => "Email";
+  String get ways_heading => "Ways to sign in";
+  String get new_badge => "New";
+  String a11y_method_new(String method) => "$method, new";
+  String get linked_note =>
+      "We emailed you to say this happened. If it wasn't you, unlink it from Profile › Account details › Connected accounts.";
+  String get continue_to => "Continue to Balsm";
+  String get sep_title => "Create a separate account?";
+  String get sep_intro => "Before we start, here's what that means:";
+  String get sep_empty => "It starts empty: no profiles, records, medicines or files.";
+  String sep_signin(String p) =>
+      "It signs in with $p only. Your current account keeps signing in as it does now, unchanged.";
+  String get sep_apart => "The two stay apart. Nothing moves between them.";
+  String sep_mail(String email) => "Emails for both accounts go to $email.";
+  String get sep_ack => "I understand the new account starts empty";
+  String get sep_blocked => "First confirm that you understand the new account starts empty.";
+  String get sep_create => "Create empty account";
+  String get creating => "Creating the account…";
+  String get sep_link_instead => "Link to my current account instead";
+  String p_other_title(String p) => "This account already uses another $p account";
+  String p_other_body(String p, String email) =>
+      "This Balsm account is linked to $email. It can have one $p account. Sign in with that one, or unlink it first from Profile › Account details › Connected accounts.";
+  String p_other_body_plain(String p) =>
+      "This Balsm account is linked to another $p account. It can have one. Sign in with that one, or unlink it first from Profile › Account details › Connected accounts.";
+  String p_other_a(String p) => "Use the other $p account";
+  String p_inuse_title(String p) => "That $p account is in use";
+  String get p_inuse_body => "It already signs in to another Balsm account, so it can't be linked here too.";
+  String get p_locked_title => "Linking is paused for now";
+  String get p_locked_body =>
+      "A wrong code was entered too many times, so we paused linking for 15 minutes to keep your account safe. You can still sign in with email and password meanwhile.";
+  String p_locked_timer(String time) => "Try linking again in $time";
+  String get signin_email_pw => "Sign in with email and password";
+  String get p_expired_title => "This took too long";
+  String p_expired_body(String p) =>
+      "For your safety, linking stops after 10 minutes. Sign in with $p again to start over.";
+  String p_expired_a(String p) => "Sign in with $p again";
+  String get p_network_title => "Couldn't connect";
+  String get p_network_body => "Check your internet connection, then try again. No code was sent yet.";
+  String get try_again => "Try again";
+  String get nothing_changed => "Nothing was linked and nothing in your account changed.";
+  String get ask_title => "Have you used Balsm before?";
+  String get ask_body =>
+      "You chose Hide My Email, so Apple gave us a private address. That means we can't tell if you already have a Balsm account.";
+  String get ask_group => "Do you have an account?";
+  String get ask_new_title => "I'm new to Balsm";
+  String get ask_new_desc => "We create a new account that signs in with Apple.";
+  String get ask_have_title => "I already have a Balsm account";
+  String get ask_have_desc => "Link Apple to it to reach your journal. Your email stays hidden.";
+  String get ask_blocked => "Choose an answer to continue.";
+  String get email_title => "Which email does your Balsm account use?";
+  String get email_body =>
+      "We'll send a code there to check it's you. Your private Apple address stays hidden from everyone else.";
+  String get email_label => "Email address";
+  String get email_invalid => "That doesn't look like an email address. Check it and try again.";
+  String get send_code => "Send code";
+  String get auto_linked => "Signed in to your existing Balsm account. Google is now linked.";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'found_title':
+        return found_title;
+      case 'found_body':
+        return found_body;
+      case 'since':
+        return since;
+      case 'signs_in_with':
+        return signs_in_with;
+      case 'm_email_password':
+        return m_email_password;
+      case 'm_email':
+        return m_email;
+      case 'm_sep':
+        return m_sep;
+      case 'a11y_account':
+        return a11y_account;
+      case 'choice_group':
+        return choice_group;
+      case 'choice_link_title':
+        return choice_link_title;
+      case 'choice_link_desc':
+        return choice_link_desc;
+      case 'recommended':
+        return recommended;
+      case 'choice_sep_title':
+        return choice_sep_title;
+      case 'choice_sep_desc':
+        return choice_sep_desc;
+      case 'note_link':
+        return note_link;
+      case 'note_sep':
+        return note_sep;
+      case 'sending':
+        return sending;
+      case 'use_other_google':
+        return use_other_google;
+      case 'verify_title':
+        return verify_title;
+      case 'verify_body':
+        return verify_body;
+      case 'verify_body_hidden':
+        return verify_body_hidden;
+      case 'a11y_check_email':
+        return a11y_check_email;
+      case 'verify_btn':
+        return verify_btn;
+      case 'checking':
+        return checking;
+      case 'a11y_need_code':
+        return a11y_need_code;
+      case 'wrong_code':
+        return wrong_code;
+      case 'wrong_code_last':
+        return wrong_code_last;
+      case 'wrong_code_plain':
+        return wrong_code_plain;
+      case 'resend_in':
+        return resend_in;
+      case 'resend':
+        return resend;
+      case 'resent':
+        return resent;
+      case 'network_inline':
+        return network_inline;
+      case 'linked_title':
+        return linked_title;
+      case 'linked_body':
+        return linked_body;
+      case 'a11y_done':
+        return a11y_done;
+      case 'row_email_password':
+        return row_email_password;
+      case 'row_email':
+        return row_email;
+      case 'ways_heading':
+        return ways_heading;
+      case 'new_badge':
+        return new_badge;
+      case 'a11y_method_new':
+        return a11y_method_new;
+      case 'linked_note':
+        return linked_note;
+      case 'continue_to':
+        return continue_to;
+      case 'sep_title':
+        return sep_title;
+      case 'sep_intro':
+        return sep_intro;
+      case 'sep_empty':
+        return sep_empty;
+      case 'sep_signin':
+        return sep_signin;
+      case 'sep_apart':
+        return sep_apart;
+      case 'sep_mail':
+        return sep_mail;
+      case 'sep_ack':
+        return sep_ack;
+      case 'sep_blocked':
+        return sep_blocked;
+      case 'sep_create':
+        return sep_create;
+      case 'creating':
+        return creating;
+      case 'sep_link_instead':
+        return sep_link_instead;
+      case 'p_other_title':
+        return p_other_title;
+      case 'p_other_body':
+        return p_other_body;
+      case 'p_other_body_plain':
+        return p_other_body_plain;
+      case 'p_other_a':
+        return p_other_a;
+      case 'p_inuse_title':
+        return p_inuse_title;
+      case 'p_inuse_body':
+        return p_inuse_body;
+      case 'p_locked_title':
+        return p_locked_title;
+      case 'p_locked_body':
+        return p_locked_body;
+      case 'p_locked_timer':
+        return p_locked_timer;
+      case 'signin_email_pw':
+        return signin_email_pw;
+      case 'p_expired_title':
+        return p_expired_title;
+      case 'p_expired_body':
+        return p_expired_body;
+      case 'p_expired_a':
+        return p_expired_a;
+      case 'p_network_title':
+        return p_network_title;
+      case 'p_network_body':
+        return p_network_body;
+      case 'try_again':
+        return try_again;
+      case 'nothing_changed':
+        return nothing_changed;
+      case 'ask_title':
+        return ask_title;
+      case 'ask_body':
+        return ask_body;
+      case 'ask_group':
+        return ask_group;
+      case 'ask_new_title':
+        return ask_new_title;
+      case 'ask_new_desc':
+        return ask_new_desc;
+      case 'ask_have_title':
+        return ask_have_title;
+      case 'ask_have_desc':
+        return ask_have_desc;
+      case 'ask_blocked':
+        return ask_blocked;
+      case 'email_title':
+        return email_title;
+      case 'email_body':
+        return email_body;
+      case 'email_label':
+        return email_label;
+      case 'email_invalid':
+        return email_invalid;
+      case 'send_code':
+        return send_code;
+      case 'auto_linked':
+        return auto_linked;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

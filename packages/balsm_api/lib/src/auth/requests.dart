@@ -270,3 +270,58 @@ class CompleteEmailIdentityRequest {
   final String password;
   Map<String, dynamic> toJson() => {'email': email, 'code': code, 'password': password};
 }
+
+/// POST /auth/social/link/code — email a code that proves the person owns the
+/// existing account the [ticket] points at.
+///
+/// [email] only for a `hidden_email` ticket (Apple's Hide My Email): the address
+/// the person says their account uses. The server answers the same whether or
+/// not an account uses it, and sends nothing when none does.
+class SocialLinkCodeRequest {
+  const SocialLinkCodeRequest({required this.ticket, this.email, this.language});
+  final String ticket;
+  final String? email;
+
+  /// The app's language (`ar`, `en`), which the email is written in.
+  final String? language;
+  Map<String, dynamic> toJson() => {
+        'ticket': ticket,
+        if (email != null) 'email': email,
+        if (language != null) 'language': language,
+      };
+}
+
+/// POST /auth/social/link/verify — redeem the emailed code: links the provider
+/// to the existing account and signs this device in to it.
+class SocialLinkVerifyRequest {
+  const SocialLinkVerifyRequest({
+    required this.ticket,
+    required this.code,
+    required this.deviceId,
+    required this.deviceLabel,
+  });
+  final String ticket;
+  final String code;
+  final String deviceId;
+  final String deviceLabel;
+  Map<String, dynamic> toJson() => {
+        'ticket': ticket,
+        'code': code,
+        'device_id': deviceId,
+        'device_label': deviceLabel,
+      };
+}
+
+/// POST /auth/social/link/separate — create a new, empty account that signs in
+/// with the provider only; the existing account is not touched.
+class SocialLinkSeparateRequest {
+  const SocialLinkSeparateRequest({required this.ticket, required this.deviceId, required this.deviceLabel});
+  final String ticket;
+  final String deviceId;
+  final String deviceLabel;
+  Map<String, dynamic> toJson() => {
+        'ticket': ticket,
+        'device_id': deviceId,
+        'device_label': deviceLabel,
+      };
+}

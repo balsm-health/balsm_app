@@ -250,6 +250,7 @@ void main() {
       ),
       'app/lib/balsm_app/screens/go_online_sheet.dart': (1, 'hidden OTP input; the boxes are the named control'),
       'app/lib/balsm_app/screens/auth_flow.dart': (1, 'hidden OTP input; the boxes are the named control'),
+      'app/lib/balsm_app/screens/account_link_flow.dart': (1, 'hidden OTP input; the boxes are the named control'),
       'packages/core/lib/src/kit/widgets/balsm_otp_row.dart': (1, 'invisible per-digit inputs under the named row'),
       'packages/core/lib/src/kit/widgets/auth_input.dart': (
         1,

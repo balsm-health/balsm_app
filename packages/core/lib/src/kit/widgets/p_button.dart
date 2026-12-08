@@ -77,11 +77,13 @@ class PButton extends StatelessWidget {
       switch (_size) { BtnSize.sm => AppRadii.sm, BtnSize.md => AppRadii.md, BtnSize.lg => AppRadii.lg };
   double get _gap => switch (_size) { BtnSize.sm => 6, BtnSize.md => 9, BtnSize.lg => 10 };
 
-  Widget labelText(Color fg) => Text(
+  /// [wrap]: under enlarged system text a label that no longer fits on one
+  /// line wraps (and the button grows) instead of being cut off with "…".
+  Widget labelText(Color fg, {bool wrap = false}) => Text(
         label,
         key: ValueKey(label),
         textAlign: TextAlign.center,
-        overflow: TextOverflow.ellipsis,
+        overflow: wrap ? null : TextOverflow.ellipsis,
         style: Typo.bodyFace(ar).copyWith(fontSize: _fontSize, fontWeight: FontWeight.w600, color: fg),
       );
 
@@ -145,10 +147,15 @@ class PButton extends StatelessWidget {
     }
 
     final useGrad = gradient && variant == BtnVariant.primary;
+    // At the default text size the button keeps its fixed height and a long
+    // label ellipsizes, as designed. With larger system text the height is a
+    // minimum and the label wraps, so nothing is cut off.
+    final wrap = MediaQuery.textScalerOf(context).scale(1) > 1;
     final child = Container(
-      height: _height,
+      height: wrap ? null : _height,
+      constraints: wrap ? BoxConstraints(minHeight: _height) : null,
       width: block ? double.infinity : null,
-      padding: EdgeInsets.symmetric(horizontal: _padX),
+      padding: EdgeInsets.symmetric(horizontal: _padX, vertical: wrap ? 8 : 0),
       decoration: BoxDecoration(
         color: useGrad ? null : bg,
         gradient: useGrad
@@ -182,9 +189,9 @@ class PButton extends StatelessWidget {
                       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.base,
                       switchInCurve: Motion.easeOut,
                       switchOutCurve: Motion.easeOut,
-                      child: labelText(fg),
+                      child: labelText(fg, wrap: wrap),
                     )
-                  : labelText(fg),
+                  : labelText(fg, wrap: wrap),
             ),
           if (trailingIcon != null && !loading) ...[SizedBox(width: _gap), Icon(trailingIcon, size: 20, color: fg)],
         ],

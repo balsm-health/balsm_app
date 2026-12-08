@@ -71,7 +71,12 @@ void main() {
   late _MockDisclosureDao disclosure;
   late FixedServerSocialProviders server;
 
-  setUpAll(() => registerFallbackValue(const DisclosureId.value('consolidated')));
+  setUpAll(() {
+    registerFallbackValue(const DisclosureId.value('consolidated'));
+    registerFallbackValue(
+      const AccountLinkOffer(ticket: 'fallback', provider: LinkProvider.google, expiresIn: Duration.zero),
+    );
+  });
 
   setUp(() {
     FlavorConfig.init(
@@ -107,6 +112,7 @@ void main() {
     SocialCredentialsPort? apple,
     SocialCredentialsPort? google,
     Size size = const Size(402, 1400),
+    bool scaffold = false,
   }) async {
     // A tall phone surface by default: the welcome layout overflows the
     // default 800×600, and an overflow exception fails every finder after it.
@@ -128,10 +134,13 @@ void main() {
           // Profile setup's TextFields need a Material ancestor; the screens
           // paint their own backgrounds, so a transparent one keeps layout
           // identical to the app, where the shell supplies it.
-          home: Material(
-            type: MaterialType.transparency,
-            child: AppScope(state: state, child: const AuthRouter()),
-          ),
+          // [scaffold]: the shell's Scaffold, for a snackbar to land on.
+          home: scaffold
+              ? Scaffold(body: AppScope(state: state, child: const AuthRouter()))
+              : Material(
+                  type: MaterialType.transparency,
+                  child: AppScope(state: state, child: const AuthRouter()),
+                ),
         ),
       ),
     );
@@ -721,6 +730,148 @@ void main() {
       });
 
       expect(state.route, 'welcome');
+    });
+  });
+
+  group('existing account found', () {
+    const offer = AccountLinkOffer(
+      ticket: 'tk',
+      provider: LinkProvider.google,
+      expiresIn: Duration(minutes: 10),
+      email: 'jane.doe@example.test',
+      signInMethods: ['email'],
+      hasPassword: true,
+    );
+
+    void acceptedDisclosure() => when(() => disclosure.watchAcceptance(any(), any())).thenAnswer(
+          (_) => Stream.value(
+            DisclosureAcceptance(
+              disclosureId: const DisclosureId.value('consolidated'),
+              version: '1',
+              countryCodeAtAccept: 'EG',
+              supervisoryAuthorityNameAtAccept: 'x',
+              preferredLanguageAtAccept: 'en',
+              acceptedAt: DateTime.utc(2026),
+            ),
+          ),
+        );
+
+    testWidgets('a Gmail address the server linked on its own is said, and sign-in goes on', (tester) async {
+      stubGoogle(AppResult.success(const SignInSuccess(linkedExisting: true)));
+      acceptedDisclosure();
+
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester, google: _StubCredentials(_googleTokens), scaffold: true);
+        await tester.tap(googleButton());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Signed in to your existing Balsm account. Google is now linked.'), findsOneWidget);
+        await tester.pumpAndSettle();
+      });
+
+      expect(state.route, 'app');
+    });
+
+    testWidgets('link: the code, then Linked, then into the app as the existing account', (tester) async {
+      stubGoogle(AppResult.success(const SignInLinkRequired(offer)));
+      acceptedDisclosure();
+      when(() => signIn.sendLinkCode(offer, email: any(named: 'email')))
+          .thenAnswer((_) async => const LinkCodeSent(Duration(minutes: 10)));
+      when(() => signIn.verifyLinkCode(offer, code: '123456', email: 'jane.doe@example.test'))
+          .thenAnswer((_) async => const LinkSignedIn(isNewUser: false));
+
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester, google: _StubCredentials(_googleTokens));
+        await tapAndSettle(tester, googleButton());
+        expect(find.text('You already have a Balsm account'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Continue'));
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        expect(find.text('Check your email'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField), '123456');
+        await tester.pumpAndSettle();
+        expect(find.text('Google is linked'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Continue to Balsm'));
+        await tester.tap(find.text('Continue to Balsm'));
+        await tester.pumpAndSettle();
+      });
+
+      expect(state.route, 'app');
+      expect(state.socialGivenName, isNull, reason: 'an existing account gets no name prefill');
+    });
+
+    testWidgets('separate: confirmed, created, and treated like a new Google account', (tester) async {
+      stubGoogle(AppResult.success(const SignInLinkRequired(offer)));
+      acceptedDisclosure();
+      when(() => signIn.createSeparateAccount(offer)).thenAnswer((_) async => const LinkSignedIn(isNewUser: true));
+
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester, google: _StubCredentials(_googleTokens));
+        await tapAndSettle(tester, googleButton());
+        await tester.tap(find.text('Create a separate account'));
+        await tester.pump();
+        await tester.ensureVisible(find.text('Continue'));
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('I understand the new account starts empty'));
+        await tester.tap(find.text('I understand the new account starts empty'));
+        await tester.pump();
+        await tester.ensureVisible(find.text('Create empty account'));
+        await tester.tap(find.text('Create empty account'));
+        await tester.pumpAndSettle();
+      });
+
+      verify(() => signIn.createSeparateAccount(offer)).called(1);
+      expect(state.route, 'app');
+      expect(state.socialGivenName, 'Layla', reason: 'a new account prefills the name, as any new Google account');
+    });
+
+    testWidgets('already linked to another Google account: email and password instead', (tester) async {
+      stubGoogle(
+        AppResult.success(
+          const SignInLinkRequired(
+            AccountLinkOffer(
+              ticket: 'tk',
+              provider: LinkProvider.google,
+              expiresIn: Duration(minutes: 10),
+              email: 'jane.doe@example.test',
+              providerAlreadyLinked: true,
+            ),
+          ),
+        ),
+      );
+
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester, google: _StubCredentials(_googleTokens));
+        await tapAndSettle(tester, googleButton());
+        expect(find.text('This account already uses another Google account'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Sign in with email and password'));
+        await tester.tap(find.text('Sign in with email and password'));
+        await tester.pumpAndSettle();
+      });
+
+      expect(state.route, 'phone');
+      expect(state.authIntent, AuthIntent.signIn);
+    });
+
+    testWidgets('cancel leaves nothing changed and stays on Welcome', (tester) async {
+      stubGoogle(AppResult.success(const SignInLinkRequired(offer)));
+
+      await onPlatform(TargetPlatform.android, () async {
+        await pump(tester, google: _StubCredentials(_googleTokens));
+        await tapAndSettle(tester, googleButton());
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+      });
+
+      expect(find.text('You already have a Balsm account'), findsNothing);
+      expect(state.route, 'welcome');
+      verifyNever(() => signIn.sendLinkCode(any(), email: any(named: 'email')));
     });
   });
 }

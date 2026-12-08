@@ -2,15 +2,21 @@ import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart'; // for authApiProvider; core does NOT re-export AuthApi, so no clash
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/value_objects/account_link_offer.dart';
 import '../../i18n/strings.dart';
 import 'auth_exception.dart';
 
-/// ({String accessToken, String refreshToken, String userId, bool isNewUser})
+/// ({String accessToken, String refreshToken, String userId, bool isNewUser,
+/// bool linkedExisting})
+///
+/// [linkedExisting]: a first Google sign-in the server linked on its own to the
+/// account its Gmail address already signs in to.
 typedef AuthTokens = ({
   String accessToken,
   String refreshToken,
   String userId,
   bool isNewUser,
+  bool linkedExisting,
 });
 
 /// ({String accessToken, String refreshToken})
@@ -297,6 +303,51 @@ class BalsmAuthAdapter {
             .identities,
       );
 
+  /// POST /auth/social/link/code — [email] only for a Hide My Email ticket.
+  /// The email is written in the app's language.
+  Future<Duration> sendSocialLinkCode(String ticket, {String? email, CancelToken? cancelToken}) => _guard(
+        () async => Duration(
+          seconds: (await _api.sendSocialLinkCode(
+            SocialLinkCodeRequest(ticket: ticket, email: email, language: _language?.call()),
+            cancelToken: cancelToken,
+          ))
+              .expiresInSeconds,
+        ),
+      );
+
+  /// POST /auth/social/link/verify
+  Future<AuthTokens> verifySocialLink(
+    String ticket,
+    String code,
+    String deviceId,
+    String deviceLabel, {
+    CancelToken? cancelToken,
+  }) =>
+      _guard(
+        () async => _toAuthTokens(
+          await _api.verifySocialLink(
+            SocialLinkVerifyRequest(ticket: ticket, code: code, deviceId: deviceId, deviceLabel: deviceLabel),
+            cancelToken: cancelToken,
+          ),
+        ),
+      );
+
+  /// POST /auth/social/link/separate
+  Future<AuthTokens> createSeparateSocialAccount(
+    String ticket,
+    String deviceId,
+    String deviceLabel, {
+    CancelToken? cancelToken,
+  }) =>
+      _guard(
+        () async => _toAuthTokens(
+          await _api.createSeparateSocialAccount(
+            SocialLinkSeparateRequest(ticket: ticket, deviceId: deviceId, deviceLabel: deviceLabel),
+            cancelToken: cancelToken,
+          ),
+        ),
+      );
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   Future<T> _guard<T>(Future<T> Function() run) async {
@@ -312,6 +363,20 @@ class BalsmAuthAdapter {
         refreshToken: r.refreshToken,
         userId: r.userId,
         isNewUser: r.isNewUser,
+        linkedExisting: r.linkedExisting,
+      );
+
+  static AccountLinkOffer _toOffer(AccountLinkChallenge c) => AccountLinkOffer(
+        ticket: c.ticket,
+        provider: LinkProvider.fromWire(c.provider),
+        hiddenEmail: c.reason == AccountLinkReason.hiddenEmail,
+        email: c.email,
+        accountSince: c.accountSince,
+        signInMethods: c.signInMethods,
+        hasPassword: c.hasPassword,
+        providerAlreadyLinked: c.providerAlreadyLinked,
+        linkedProviderEmail: c.linkedProviderEmail,
+        expiresIn: Duration(seconds: c.expiresInSeconds),
       );
 
   AuthException _toAuthException(ApiException e) {
@@ -321,6 +386,15 @@ class BalsmAuthAdapter {
         code: 'account_locked',
         message: authStrings.current.errorLockedFor(retryAfter),
         statusCode: 423,
+        retryAfterSeconds: retryAfter,
+      );
+    }
+    if (AccountLinkChallenge.tryFromError(e.details) case final challenge?) {
+      return AuthException(
+        code: e.code,
+        message: authStrings.current.errorConflict,
+        statusCode: e.statusCode,
+        linkOffer: _toOffer(challenge),
       );
     }
     // Use generic message; never echo server text (may contain PII). The code
@@ -332,6 +406,8 @@ class BalsmAuthAdapter {
       code: e.code,
       message: message ?? authStrings.current.errorUnexpected,
       statusCode: e.statusCode,
+      retryAfterSeconds: e.retryAfterSeconds,
+      attemptsLeft: e.attemptsLeft,
     );
   }
 

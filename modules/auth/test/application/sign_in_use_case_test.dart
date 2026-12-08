@@ -68,8 +68,9 @@ void main() {
 
   group('verifyEmailOtp', () {
     test('success persists tokens and publishes UserSignedIn(email)', () async {
-      when(() => adapter.verifyOtp('a@b.com', '123456', 'dev-1', _label))
-          .thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U1', isNewUser: false));
+      when(() => adapter.verifyOtp('a@b.com', '123456', 'dev-1', _label)).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U1', isNewUser: false, linkedExisting: false),
+      );
 
       final r = await usecase.verifyEmailOtp(email: 'a@b.com', code: '123456');
       await flush();
@@ -152,7 +153,7 @@ void main() {
     // session look device-only: every request would be refused locally and
     // the next boot would land on the offline Unlock screen.
     test('every ordinary sign-in marks the account online', () async {
-      const tokens = (accessToken: 'AT', refreshToken: 'RT', userId: 'U1', isNewUser: false);
+      const tokens = (accessToken: 'AT', refreshToken: 'RT', userId: 'U1', isNewUser: false, linkedExisting: false);
       when(() => adapter.verifyOtp(any(), any(), any(), any())).thenAnswer((_) async => tokens);
       when(() => adapter.passwordSignIn(any(), any(), any(), any())).thenAnswer((_) async => tokens);
       when(() => adapter.verifyLink(any(), any(), any())).thenAnswer((_) async => tokens);
@@ -193,8 +194,9 @@ void main() {
 
   group('signInWithGoogle', () {
     test('success persists tokens and publishes UserSignedIn(google)', () async {
-      when(() => adapter.signInWithGoogle('idtok', 'dev-1', _label, 'EG'))
-          .thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U9', isNewUser: false));
+      when(() => adapter.signInWithGoogle('idtok', 'dev-1', _label, 'EG')).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U9', isNewUser: false, linkedExisting: false),
+      );
 
       final r = await usecase.signInWithGoogle(idToken: 'idtok', email: 'g@b.com', countryCode: 'EG');
       await flush();
@@ -205,8 +207,9 @@ void main() {
     });
 
     test('forwards the account country to the adapter', () async {
-      when(() => adapter.signInWithGoogle(any(), any(), any(), any()))
-          .thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U9', isNewUser: true));
+      when(() => adapter.signInWithGoogle(any(), any(), any(), any())).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U9', isNewUser: true, linkedExisting: false),
+      );
 
       await usecase.signInWithGoogle(idToken: 'idtok', email: 'g@b.com', countryCode: 'SA');
       await flush();
@@ -248,8 +251,9 @@ void main() {
 
   group('signInWithApple', () {
     test('success persists tokens and publishes UserSignedIn(apple)', () async {
-      when(() => adapter.signInWithApple('idtok', 'authcode', 'raw-n', 'dev-1', _label, 'EG'))
-          .thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U7', isNewUser: true));
+      when(() => adapter.signInWithApple('idtok', 'authcode', 'raw-n', 'dev-1', _label, 'EG')).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U7', isNewUser: true, linkedExisting: false),
+      );
 
       final r = await usecase.signInWithApple(
         idToken: 'idtok',
@@ -278,7 +282,9 @@ void main() {
           givenName: 'Layla',
           familyName: 'Hassan',
         ),
-      ).thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U7', isNewUser: true));
+      ).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U7', isNewUser: true, linkedExisting: false),
+      );
 
       final r = await usecase.signInWithApple(
         idToken: 'idtok',
@@ -295,8 +301,9 @@ void main() {
     });
 
     test('forwards the account country to the adapter', () async {
-      when(() => adapter.signInWithApple(any(), any(), any(), any(), any(), any()))
-          .thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U7', isNewUser: false));
+      when(() => adapter.signInWithApple(any(), any(), any(), any(), any(), any())).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U7', isNewUser: false, linkedExisting: false),
+      );
 
       await usecase.signInWithApple(
         idToken: 'idtok',
@@ -362,7 +369,7 @@ void main() {
       required bool adopted,
     }) =>
         (
-          tokens: (accessToken: 'at', refreshToken: 'rt', userId: userId, isNewUser: isNew),
+          tokens: (accessToken: 'at', refreshToken: 'rt', userId: userId, isNewUser: isNew, linkedExisting: false),
           adoptedClientId: adopted,
         );
 
@@ -398,6 +405,166 @@ void main() {
           .thenAnswer((_) async => claim(userId: 'srv-1', isNew: false, adopted: false));
       final r = await usecase.goOnline(email: 'a@b.co', code: '123456', clientAccountId: 'off-1');
       expect((r.value as GoOnlineExistingAccount).userId, 'srv-1');
+    });
+  });
+
+  group('existing account found', () {
+    const offer = AccountLinkOffer(
+      ticket: 'tk',
+      provider: LinkProvider.google,
+      expiresIn: Duration(minutes: 10),
+      email: 'jane.doe@example.test',
+    );
+    const hidden = AccountLinkOffer(
+      ticket: 'tk-h',
+      provider: LinkProvider.apple,
+      expiresIn: Duration(minutes: 10),
+      hiddenEmail: true,
+    );
+    const tokens = (accessToken: 'AT', refreshToken: 'RT', userId: 'U5', isNewUser: false, linkedExisting: false);
+
+    test('a 409 with an offer is SignInLinkRequired, stores nothing and says nothing', () async {
+      when(() => adapter.signInWithGoogle(any(), any(), any(), any())).thenThrow(
+        const AuthException(code: 'AccountLinkRequired', message: 'm', statusCode: 409, linkOffer: offer),
+      );
+
+      final r = await usecase.signInWithGoogle(idToken: 'id', email: 'jane.doe@example.test', countryCode: 'EG');
+      await flush();
+
+      expect((r.value as SignInLinkRequired).offer.ticket, 'tk');
+      verifyNever(() => storage.writeToken(_at, any()));
+      expect(events, isEmpty);
+    });
+
+    test('Apple too', () async {
+      when(
+        () => adapter.signInWithApple(
+          any(),
+          any(),
+          any(),
+          any(),
+          any(),
+          any(),
+          givenName: any(named: 'givenName'),
+          familyName: any(named: 'familyName'),
+        ),
+      ).thenThrow(const AuthException(code: 'AccountLinkRequired', message: 'm', linkOffer: hidden));
+
+      final r = await usecase.signInWithApple(idToken: 'i', authCode: 'c', nonce: 'n', email: '', countryCode: 'EG');
+
+      expect((r.value as SignInLinkRequired).offer.hiddenEmail, isTrue);
+    });
+
+    test('linked_existing reaches SignInSuccess', () async {
+      when(() => adapter.signInWithGoogle(any(), any(), any(), any())).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U9', isNewUser: false, linkedExisting: true),
+      );
+
+      final r = await usecase.signInWithGoogle(idToken: 'id', email: 'g@b.com', countryCode: 'EG');
+
+      expect((r.value as SignInSuccess).linkedExisting, isTrue);
+    });
+
+    test('sendLinkCode sends the typed email only for a hidden-email offer', () async {
+      when(() => adapter.sendSocialLinkCode(any(), email: any(named: 'email')))
+          .thenAnswer((_) async => const Duration(minutes: 10));
+
+      expect(await usecase.sendLinkCode(offer, email: 'other@example.test'), isA<LinkCodeSent>());
+      expect(await usecase.sendLinkCode(hidden, email: 'jane.doe@example.test'), isA<LinkCodeSent>());
+
+      verify(() => adapter.sendSocialLinkCode('tk')).called(1);
+      verify(() => adapter.sendSocialLinkCode('tk-h', email: 'jane.doe@example.test')).called(1);
+    });
+
+    test('verifyLinkCode stores the session and publishes UserSignedIn(google)', () async {
+      when(() => adapter.verifySocialLink('tk', '123456', 'dev-1', _label)).thenAnswer((_) async => tokens);
+
+      final r = await usecase.verifyLinkCode(offer, code: '123456', email: 'jane.doe@example.test');
+      await flush();
+
+      expect(r, isA<LinkSignedIn>().having((o) => o.isNewUser, 'isNewUser', isFalse));
+      verify(() => storage.writeToken(_at, 'AT')).called(1);
+      verify(() => storage.writeToken(_uid, 'U5')).called(1);
+      expect(events.whereType<UserSignedIn>().single.provider, 'google');
+    });
+
+    test('createSeparateAccount reports a new user', () async {
+      when(() => adapter.createSeparateSocialAccount('tk-h', 'dev-1', _label)).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U6', isNewUser: true, linkedExisting: false),
+      );
+
+      final r = await usecase.createSeparateAccount(hidden);
+      await flush();
+
+      expect(r, isA<LinkSignedIn>().having((o) => o.isNewUser, 'isNewUser', isTrue));
+      expect(events.whereType<UserSignedIn>().single.provider, 'apple');
+    });
+
+    group('refusals map to typed outcomes', () {
+      Future<AccountLinkOutcome> verifyFails(AuthException e) {
+        when(() => adapter.verifySocialLink(any(), any(), any(), any())).thenThrow(e);
+        return usecase.verifyLinkCode(offer, code: '000000');
+      }
+
+      test('401 InvalidCode → LinkWrongCode(attempts left)', () async {
+        final o = await verifyFails(
+          const AuthException(code: 'InvalidCode', message: 'm', statusCode: 401, attemptsLeft: 2),
+        );
+        expect(o, isA<LinkWrongCode>().having((w) => w.attemptsLeft, 'attemptsLeft', 2));
+        verifyNever(() => storage.writeToken(_at, any()));
+      });
+
+      test('423 → LinkLocked(Retry-After)', () async {
+        final o = await verifyFails(
+          const AuthException(code: 'account_locked', message: 'm', statusCode: 423, retryAfterSeconds: 840),
+        );
+        expect(o, isA<LinkLocked>().having((l) => l.retryAfter, 'retryAfter', const Duration(seconds: 840)));
+      });
+
+      test('410 → LinkExpired', () async {
+        expect(
+          await verifyFails(const AuthException(code: 'LinkExpired', message: 'm', statusCode: 410)),
+          isA<LinkExpired>(),
+        );
+      });
+
+      test('409 ProviderAlreadyLinked / IdentityInUse → LinkConflict', () async {
+        expect(
+          await verifyFails(const AuthException(code: 'ProviderAlreadyLinked', message: 'm', statusCode: 409)),
+          isA<LinkConflict>().having((c) => c.identityInUse, 'identityInUse', isFalse),
+        );
+        expect(
+          await verifyFails(const AuthException(code: 'IdentityInUse', message: 'm', statusCode: 409)),
+          isA<LinkConflict>().having((c) => c.identityInUse, 'identityInUse', isTrue),
+        );
+      });
+
+      test('429 → LinkRateLimited(Retry-After); 400 → LinkInvalidEmail; 404 → LinkUnavailable', () async {
+        when(() => adapter.sendSocialLinkCode(any(), email: any(named: 'email'))).thenThrow(
+          const AuthException(code: 'RateLimitExceeded', message: 'm', statusCode: 429, retryAfterSeconds: 20),
+        );
+        expect(
+          await usecase.sendLinkCode(offer),
+          isA<LinkRateLimited>().having((l) => l.retryAfter, 'retryAfter', const Duration(seconds: 20)),
+        );
+
+        when(() => adapter.sendSocialLinkCode(any(), email: any(named: 'email')))
+            .thenThrow(const AuthException(code: 'InvalidEmail', message: 'm', statusCode: 400));
+        expect(await usecase.sendLinkCode(hidden, email: 'x'), isA<LinkInvalidEmail>());
+
+        when(() => adapter.createSeparateSocialAccount(any(), any(), any()))
+            .thenThrow(const AuthException(code: 'not_found', message: 'm', statusCode: 404));
+        expect(await usecase.createSeparateAccount(offer), isA<LinkUnavailable>());
+      });
+
+      test('anything else, or no answer → LinkNetworkError', () async {
+        when(() => adapter.sendSocialLinkCode(any(), email: any(named: 'email'))).thenThrow(Exception('offline'));
+        expect(await usecase.sendLinkCode(offer), isA<LinkNetworkError>());
+        expect(
+          await verifyFails(const AuthException(code: 'server_error', message: 'm', statusCode: 500)),
+          isA<LinkNetworkError>(),
+        );
+      });
     });
   });
 }
