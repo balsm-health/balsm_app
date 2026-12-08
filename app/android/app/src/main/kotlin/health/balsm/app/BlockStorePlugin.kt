@@ -33,7 +33,6 @@ class BlockStorePlugin(context: Context, messenger: BinaryMessenger) {
             "store" -> store(call, result)
             "retrieve" -> retrieve(call, result)
             "delete" -> delete(call, result)
-            "hasAnyKey" -> hasAnyKey(result)
             else -> result.notImplemented()
         }
     }
@@ -66,19 +65,6 @@ class BlockStorePlugin(context: Context, messenger: BinaryMessenger) {
         val request = RetrieveBytesRequest.Builder().setKeys(listOf(key)).build()
         client.retrieveBytes(request)
             .addOnSuccessListener { response -> result.success(response.blockstoreDataMap[key]?.bytes) }
-            .addOnFailureListener { fail(result, it) }
-    }
-
-    /**
-     * Whether any of this app's backup key entries exists, answered as a
-     * yes/no only: no entry names or bytes cross the channel. Read-only, no UI.
-     */
-    private fun hasAnyKey(result: MethodChannel.Result) {
-        val request = RetrieveBytesRequest.Builder().setRetrieveAll(true).build()
-        client.retrieveBytes(request)
-            .addOnSuccessListener { response ->
-                result.success(response.blockstoreDataMap.keys.any { it.startsWith(KEY_PREFIX) })
-            }
             .addOnFailureListener { fail(result, it) }
     }
 
