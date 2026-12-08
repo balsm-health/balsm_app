@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:core/src/db/db_key.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes/in_memory_backup_store.dart';
@@ -892,5 +893,223 @@ void main() {
     expect(local.data['balsm.backup.pending_takeover'], id);
     expect(await restoreEngine().incompleteRestore(), isNull);
     expectNoLeftovers();
+  });
+
+  group('recovery key', () {
+    test('opens a backup whose key did not sync; a wrong one does not', () async {
+      final made = await backupEngine().setRecoveryKey();
+      await backupEngine().run(passwordRequired: false);
+      final c = await candidate();
+      final e = restoreEngine();
+
+      final asked = await e.resolveKey(c);
+      expect(asked, isA<PasswordNeeded>());
+      expect((asked as PasswordNeeded).recoveryKey, isTrue);
+      expect(asked.password, isFalse);
+
+      await expectLater(
+        e.resolveKey(c, recoveryKey: RecoveryKey.generate()),
+        throwsA(isA<RestoreWrongRecoveryKeyException>()),
+      );
+      final typed = RecoveryKey.tryParse(made.key.groups.join(' ').toLowerCase())!;
+      final resolved = await e.resolveKey(c, recoveryKey: typed);
+      expect((resolved as KeyResolved).keys.master, (await sourceKey()).master);
+      expect(await e.preflight(c, resolved.keys), isNotEmpty);
+    });
+
+    test('a revoked key no longer opens it, and nothing then can', () async {
+      final made = await backupEngine().setRecoveryKey();
+      await backupEngine().run(passwordRequired: false);
+      await backupEngine().revokeRecoveryKey();
+      final c = await candidate();
+      expect(await restoreEngine().resolveKey(c), isA<Unrecoverable>());
+      expect(await restoreEngine().resolveKey(c, recoveryKey: made.key), isA<Unrecoverable>());
+    });
+
+    test('a backup with a password and a recovery key asks for either', () async {
+      await backupEngine().setPassword('correct horse');
+      await backupEngine().setRecoveryKey();
+      await backupEngine().run(passwordRequired: true);
+      final asked = await restoreEngine().resolveKey(await candidate()) as PasswordNeeded;
+      expect(asked.password, isTrue);
+      expect(asked.recoveryKey, isTrue);
+    });
+  });
+
+  group('restoring an older copy', () {
+    Future<void> twoDays() async {
+      await backupEngine(at: DateTime(2026, 12, 1, 22)).run(passwordRequired: false);
+      sourceDb.tables = {
+        'records': ['r1', 'r2', 'r3'],
+      };
+      await backupEngine(at: DateTime(2026, 12, 2, 22)).run(passwordRequired: false);
+    }
+
+    test('restores the copy asked for, not the newest', () async {
+      await twoDays();
+      final events = await restoreEngine().restore(await candidate(), await keys(), generation: 1).toList();
+      expect(events.last, isA<RestoreDone>());
+      expect(restoredTables()['records'], ['r1', 'r2']);
+      expect(local.data.containsKey(RestoreEngine.restoreGenerationStorageKey), isFalse);
+      expectNoLeftovers();
+    });
+
+    test('a copy that does not open is not swapped for another one', () async {
+      await twoDays();
+      final id = (await sourceKey()).backupId;
+      store.objects[BackupPaths.db(id, 1)] = Uint8List.fromList(utf8.encode('not a snapshot'));
+      await expectLater(
+        restoreEngine().restore(await candidate(), await keys(), generation: 1).toList(),
+        throwsStateError,
+      );
+      expectOldDbIntact();
+    });
+
+    test('a copy history no longer has is reported, nothing written', () async {
+      await twoDays();
+      await expectLater(
+        restoreEngine().preflight(await candidate(), await keys(), generation: 99),
+        throwsA(isA<RestoreVersionGoneException>()),
+      );
+      await expectLater(
+        restoreEngine().restore(await candidate(), await keys(), generation: 99).toList(),
+        throwsA(isA<RestoreVersionGoneException>()),
+      );
+      expectOldDbIntact();
+    });
+
+    test('finishing one cut short restores the same older copy', () async {
+      await twoDays();
+      final c = await candidate();
+      final k = await keys();
+      final id = c.backupId;
+      // Cut short while files restore.
+      store
+        ..failPrefix = BackupPaths.file(id, '')
+        ..failOnNth = 1
+        ..onFail = () => local.dead = true;
+      await expectLater(restoreEngine().restore(c, k, generation: 1).toList(), throwsA(anything));
+      local.dead = false;
+      expect(local.data[RestoreEngine.restoreIncompleteStorageKey], id);
+      expect(local.data[RestoreEngine.restoreGenerationStorageKey], '1');
+      await restoreEngine().recoverInterruptedRestore();
+
+      // Finished later without naming the copy.
+      await restoreEngine().restore(c, k).toList();
+      expect(restoredTables()['records'], ['r1', 'r2']);
+      expect(local.data.containsKey(RestoreEngine.restoreGenerationStorageKey), isFalse);
+    });
+  });
+
+  group("add what's missing (merge)", () {
+    late AppDatabase live;
+    late AppDatabase staged;
+    late List<String> openedKeys;
+
+    RestoreEngine mergeEngine() => RestoreEngine(
+          store: store,
+          keyVault: keyVault,
+          local: local,
+          vault: vault,
+          db: db,
+          workDir: workDir,
+          dbFile: dbFile,
+          closeDb: () async => closes++,
+          appSchemaVersion: 7,
+          freeBytes: () async => free,
+          lockFile: lockFile,
+          liveDb: () => live,
+          openStaged: (file, keyHex) async {
+            expect(file.existsSync(), isTrue, reason: 'the snapshot is staged before it is opened');
+            openedKeys.add(keyHex);
+            return staged;
+          },
+        );
+
+    Future<void> seed(AppDatabase db, List<String> meds) async {
+      await db.customStatement(
+        "INSERT INTO health_profile (id, user_id, is_self, updated_at) VALUES ('p1', 'u1', 1, 't')",
+      );
+      for (final m in meds) {
+        await db.customStatement(
+          'INSERT INTO medications (id, user_id, health_profile_id, name, schedule_type, schedule_config, start_date) '
+          "VALUES (?, 'u1', 'p1', 'n', 'daily', '{}', 't')",
+          [m],
+        );
+      }
+    }
+
+    setUp(() async {
+      live = AppDatabase(NativeDatabase.memory());
+      staged = AppDatabase(NativeDatabase.memory());
+      openedKeys = [];
+      await seed(live, ['m1']);
+      await seed(staged, ['m1', 'm2']);
+      await backupEngine().run(passwordRequired: false);
+    });
+
+    tearDown(() async {
+      await live.close();
+    });
+
+    test("adds the rows and the account's files the phone lacks; the database file is never swapped", () async {
+      // The phone already has its own a.pdf: it is kept as it is.
+      await vault.save('a.pdf', bytesOf('phone copy'), scope: u1);
+
+      final events =
+          await mergeEngine().merge(await candidate(), await keys(), into: const MergeOwnAccount('u1')).toList();
+
+      expect(events.last, isA<RestoreDone>());
+      expect(
+        (await live.customSelect('SELECT id FROM medications ORDER BY id').get()).map((r) => r.data['id']),
+        ['m1', 'm2'],
+      );
+      expect(await vaultContents(vault), {'u1/a.pdf': 'phone copy', 'u1/b.pdf': 'bravo'});
+      expect(closes, 0);
+      expectOldDbIntact();
+      expect(openedKeys.single, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(local.data.containsKey(RestoreEngine.restoreIncompleteStorageKey), isFalse);
+      expect(local.data.containsKey(BackupEngine.pendingTakeoverStorageKey), isFalse);
+      expect(Directory('${workDir.path}/${(await sourceKey()).backupId}.merge').existsSync(), isFalse);
+    });
+
+    test("someone else's backup: their files go to the phone's account", () async {
+      await mergeEngine()
+          .merge(
+            await candidate(),
+            await keys(),
+            into: const MergeAsSeparateProfile(from: 'u2', to: 'me', displayName: 'Name'),
+          )
+          .toList();
+      expect(await vaultContents(vault), {'me/c.pdf': 'charlie'});
+    });
+
+    test('waits for nothing and writes nothing while a backup holds the lock', () async {
+      final held = BackupRunLock(lockFile);
+      expect(await held.tryAcquire(), isTrue);
+      await expectLater(
+        mergeEngine().merge(await candidate(), await keys(), into: const MergeOwnAccount('u1')).toList(),
+        throwsA(isA<BackupBusyException>()),
+      );
+      await held.release();
+      expect(await live.customSelect('SELECT id FROM medications').get(), hasLength(1));
+      expect(await vault.listAll(), isEmpty);
+    });
+
+    test('a replace cut short blocks it (boot recovery first)', () async {
+      File('${dbFile.path}.pre-restore').writeAsBytesSync(oldDbBytes);
+      await expectLater(
+        mergeEngine().merge(await candidate(), await keys(), into: const MergeOwnAccount('u1')).toList(),
+        throwsA(isA<RestoreInterruptedException>()),
+      );
+      File('${dbFile.path}.pre-restore').deleteSync();
+    });
+
+    test('not set up: throws before anything is read', () async {
+      await expectLater(
+        restoreEngine().merge(await candidate(), await keys(), into: const MergeOwnAccount('u1')).toList(),
+        throwsUnsupportedError,
+      );
+    });
   });
 }

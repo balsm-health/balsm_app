@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show GeneratedDatabase;
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../../data_source/file_store.dart';
@@ -11,11 +12,13 @@ import '../../secure_storage/secure_storage_wrapper.dart';
 import '../backup_exceptions.dart';
 import '../keys/backup_key_vault.dart';
 import '../keys/backup_keys.dart';
+import '../keys/recovery_key.dart';
 import '../manifest/backup_manifest.dart';
 import '../store/backup_store.dart';
 import 'backup_engine.dart';
 import 'backup_run_lock.dart';
 import 'db_snapshotter.dart';
+import 'merge_restore.dart';
 import 'vault_backup.dart';
 
 /// A backup found in the store. [header] is untrusted until the manifest
@@ -77,12 +80,20 @@ class KeyResolved extends KeyResolution {
   final BackupKeys keys;
 }
 
-/// The backup has a password-wrapped key; ask the user for the password.
+/// The backup's key is not on this phone: ask for the password, or the
+/// recovery key ([RestoreEngine.resolveKey]).
 class PasswordNeeded extends KeyResolution {
-  const PasswordNeeded();
+  const PasswordNeeded({this.password = true, this.recoveryKey = false});
+
+  /// The backup has a password (its key is wrapped under one).
+  final bool password;
+
+  /// A recovery key was made for it (`BkRecoveryEnter`).
+  final bool recoveryKey;
 }
 
-/// No synced keychain copy and no wrapped key: the backup cannot be opened.
+/// No synced keychain copy, no password and no recovery key: the backup
+/// cannot be opened.
 class Unrecoverable extends KeyResolution {
   const Unrecoverable();
 }
@@ -120,6 +131,27 @@ class RestoreWrongPasswordException implements Exception {
   @override
   String toString() => 'RestoreWrongPasswordException';
 }
+
+/// The recovery key does not open the backup ("That key doesn't open this
+/// backup"), or the backup has no recovery key.
+class RestoreWrongRecoveryKeyException implements Exception {
+  const RestoreWrongRecoveryKeyException();
+  @override
+  String toString() => 'RestoreWrongRecoveryKeyException';
+}
+
+/// The backup has no copy with the generation asked for (history moved on
+/// since it was listed).
+class RestoreVersionGoneException implements Exception {
+  const RestoreVersionGoneException();
+  @override
+  String toString() => 'RestoreVersionGoneException';
+}
+
+/// Opens [file], a staged backup snapshot encrypted with [keyHex], as the
+/// app's database, running the app's own schema upgrade on it (so a backup
+/// from an older app merges column for column). The caller closes it.
+typedef StagedDatabaseOpener = Future<GeneratedDatabase> Function(File file, String keyHex);
 
 /// Too little local space to restore; [neededBytes] more are required.
 class RestoreInsufficientSpaceException implements Exception {
@@ -174,7 +206,11 @@ class RestoreEngine {
     required Future<int> Function() freeBytes,
     required File lockFile,
     String? installId,
+    GeneratedDatabase Function()? liveDb,
+    StagedDatabaseOpener? openStaged,
   })  : _lock = BackupRunLock(lockFile),
+        _liveDb = liveDb,
+        _openStaged = openStaged,
         _store = store,
         _keyVault = keyVault,
         _local = local,
@@ -204,6 +240,11 @@ class RestoreEngine {
   /// not reached [RestoreDone] (see [incompleteRestore]).
   static const restoreIncompleteStorageKey = 'balsm.backup.restore_incomplete';
 
+  /// The generation an incomplete restore ([restoreIncompleteStorageKey])
+  /// put in place, when one was chosen from the history: finishing it
+  /// restores the files of that copy, never the newest's.
+  static const restoreGenerationStorageKey = 'balsm.backup.restore_generation';
+
   static final _manifestPath = RegExp(r'^backup/([^/]+)/manifest$');
   static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
 
@@ -222,6 +263,10 @@ class RestoreEngine {
   /// This installation's id (`DeviceIdentity.installId`), to mark the backup
   /// it wrote ([BackupCandidate.thisDevice]); null marks none.
   final String? _installId;
+
+  /// The app's open database, for [merge]; read per call (a restore swaps it).
+  final GeneratedDatabase Function()? _liveDb;
+  final StagedDatabaseOpener? _openStaged;
 
   /// Every backup with a readable manifest header, newest first.
   Future<List<BackupCandidate>> discover() async {
@@ -249,13 +294,27 @@ class RestoreEngine {
   }
 
   /// A synced keychain copy for [c] wins; otherwise [password] unwraps the
-  /// header's key ([RestoreWrongPasswordException] when it does not).
-  Future<KeyResolution> resolveKey(BackupCandidate c, {String? password}) async {
+  /// header's key ([RestoreWrongPasswordException] when it does not), or
+  /// [recoveryKey] its recovery slot ([RestoreWrongRecoveryKeyException]).
+  /// The header is still untrusted here: a key that unwraps is only proven
+  /// right when the manifest decodes with it ([preflight]).
+  Future<KeyResolution> resolveKey(BackupCandidate c, {String? password, RecoveryKey? recoveryKey}) async {
     final vaulted = await _readKeychain(c.backupId);
     if (vaulted != null) return KeyResolved(BackupKeys(vaulted.master));
     final wrapped = c.header.wrappedKey;
-    if (wrapped == null) return const Unrecoverable();
-    if (password == null) return const PasswordNeeded();
+    final recovery = c.header.recoveryKey;
+    if (wrapped == null && recovery == null) return const Unrecoverable();
+    if (recoveryKey != null) {
+      if (recovery == null) throw const RestoreWrongRecoveryKeyException();
+      try {
+        return KeyResolved(BackupKeys(await unwrapMaster(recovery, recoveryKey.value)));
+      } on BackupDecryptException {
+        throw const RestoreWrongRecoveryKeyException();
+      }
+    }
+    if (password == null || wrapped == null) {
+      return PasswordNeeded(password: wrapped != null, recoveryKey: recovery != null);
+    }
     try {
       return KeyResolved(BackupKeys(await unwrapMaster(wrapped, password)));
     } on BackupDecryptException {
@@ -269,12 +328,15 @@ class RestoreEngine {
   /// Downloads only the manifest; [restore] checks the same again. Returns
   /// the accounts the manifest holds, so the caller can tell whose backup it
   /// is before anything is replaced.
-  Future<List<ManifestAccount>> preflight(BackupCandidate c, BackupKeys keys) async {
+  ///
+  /// [generation]: a copy from the backup's history (default: the newest);
+  /// [RestoreVersionGoneException] when the backup no longer has it.
+  Future<List<ManifestAccount>> preflight(BackupCandidate c, BackupKeys keys, {int? generation}) async {
     final id = c.backupId;
     if (!_validId.hasMatch(id)) throw ArgumentError('invalid backup id');
     try {
       final manifest = await _manifest(id, keys);
-      await _checkRestorable(id, manifest);
+      await _checkRestorable(id, manifest, generation: generation);
       return manifest.accounts;
     } finally {
       await _closeStore();
@@ -283,17 +345,131 @@ class RestoreEngine {
 
   /// Replaces the local database and vault with backup [c]. Emits progress,
   /// then [RestoreDone]; errors end the stream after rolling back.
-  Stream<RestoreProgress> restore(BackupCandidate c, BackupKeys keys) async* {
+  ///
+  /// [generation]: a copy from the backup's history; only that copy is
+  /// tried (no fall back to another one). Null: the newest that opens, or,
+  /// when finishing a restore cut short, the copy it was restoring.
+  Stream<RestoreProgress> restore(BackupCandidate c, BackupKeys keys, {int? generation}) async* {
     final id = c.backupId;
     if (!_validId.hasMatch(id)) throw ArgumentError('invalid backup id');
     if (!await _lock.tryAcquire()) throw const BackupBusyException();
     try {
-      yield* _restoreLocked(id, keys);
+      yield* _restoreLocked(id, keys, generation);
     } finally {
       await _lock.release();
       await _closeStore();
     }
   }
+
+  /// "Add what's missing": brings rows and files of backup [c] that this
+  /// phone does not have into its database and vault, without changing or
+  /// removing anything already here (see [mergeDatabase], [prepareForMerge]
+  /// and [MergeInto]). Files go first (only names the owner does not have
+  /// yet), then the rows, in one transaction; cut short, the phone keeps
+  /// what it had plus files nothing points at yet, and running it again
+  /// carries on. Nothing is swapped, so there is nothing to recover at boot.
+  /// The phone keeps backing up to its own backup.
+  ///
+  /// [generation]: a copy from the history (default: the newest that opens).
+  /// Holds the run lock like [restore]. Emits progress, then [RestoreDone].
+  Stream<RestoreProgress> merge(
+    BackupCandidate c,
+    BackupKeys keys, {
+    required MergeInto into,
+    int? generation,
+  }) async* {
+    final id = c.backupId;
+    if (!_validId.hasMatch(id)) throw ArgumentError('invalid backup id');
+    final liveDb = _liveDb;
+    final openStaged = _openStaged;
+    if (liveDb == null || openStaged == null) throw UnsupportedError('merge restore is not set up');
+    if (!await _lock.tryAcquire()) throw const BackupBusyException();
+    try {
+      yield* _mergeLocked(id, keys, into, generation, liveDb, openStaged);
+    } finally {
+      await _lock.release();
+      await _closeStore();
+    }
+  }
+
+  Stream<RestoreProgress> _mergeLocked(
+    String id,
+    BackupKeys keys,
+    MergeInto into,
+    int? generation,
+    GeneratedDatabase Function() liveDb,
+    StagedDatabaseOpener openStaged,
+  ) async* {
+    // A replace cut short holds the user's previous database aside: leave
+    // everything to boot recovery first.
+    if (await _local.readToken(stagingDbKeyStorageKey) != null || await _anyAside()) {
+      throw RestoreInterruptedException();
+    }
+    yield const RestoreStep('manifest', 0);
+    final manifest = await _manifest(id, keys);
+    await _checkRestorable(id, manifest, generation: generation);
+    yield const RestoreStep('manifest', 1);
+
+    yield const RestoreStep('database', 0);
+    // Its own cache: a replace of the same backup cut short keeps its own.
+    final work = Directory(_join(_workDir.path, '$id.merge'));
+    await work.create(recursive: true);
+    final staging = File(_join(work.path, 'merge.db'));
+    final stagingKey = generateDbKeyHex();
+    GeneratedDatabase? staged;
+    try {
+      final g = await _stageFirstUsable(
+        _candidates(manifest, generation),
+        id: id,
+        work: work,
+        staging: staging,
+        snapshotKey: await keys.snapshotKey(),
+        dbKey: stagingKey,
+      );
+      staged = await openStaged(staging, stagingKey);
+      await prepareForMerge(staged, live: liveDb(), into: into);
+      yield const RestoreStep('database', 0.5);
+
+      final have = (await _vault.listAll()).map((f) => '${f.owner}/${f.fileName}').toSet();
+      final missing = g.files.values
+          .where((f) => f.owner == into.backupOwner && !have.contains('${into.owner}/${f.fileName}'))
+          .toList();
+      yield RestoreStep('files', missing.isEmpty ? 1 : 0);
+      final cacheDir = Directory(_join(work.path, 'files'));
+      for (final (i, ref) in missing.indexed) {
+        await restoreVault(
+          files: {'${ref.owner}/${ref.fileName}': ref},
+          vault: _vault,
+          store: _store,
+          backupId: id,
+          keys: keys,
+          cacheDir: cacheDir,
+          ownerFor: (_) => into.owner,
+        );
+        yield RestoreStep('files', (i + 1) / missing.length);
+      }
+
+      await mergeDatabase(into: liveDb(), from: staged);
+      yield const RestoreStep('database', 1);
+    } finally {
+      await staged?.close();
+      await _deleteIfExists(staging);
+    }
+    try {
+      // Async on purpose: the sync variant would block the UI isolate.
+      // ignore: avoid_slow_async_io
+      if (await work.exists()) await work.delete(recursive: true);
+    } on Object {
+      // Leftover downloads only cost space.
+    }
+    yield RestoreDone(manifest.accounts);
+  }
+
+  /// The generations to try: the one asked for only, else every one this
+  /// app can read, newest first.
+  List<ManifestGeneration> _candidates(BackupManifest manifest, int? generation) => generation == null
+      ? manifest.generations.where((g) => g.schemaVersion <= _appSchemaVersion).toList()
+      : manifest.generations.where((g) => g.generation == generation).toList();
 
   Future<BackupManifest> _manifest(String id, BackupKeys keys) async {
     final manifestBytes = await _store.get(BackupPaths.manifest(id));
@@ -301,10 +477,13 @@ class RestoreEngine {
     return ManifestCodec.decode(manifestBytes, await keys.manifestKey());
   }
 
-  /// Throws unless the newest generation of [manifest] fits this app and
-  /// this phone.
-  Future<void> _checkRestorable(String id, BackupManifest manifest) async {
-    final latest = manifest.generations.firstOrNull;
+  /// Throws unless generation [generation] of [manifest] (default: the
+  /// newest) fits this app and this phone.
+  Future<void> _checkRestorable(String id, BackupManifest manifest, {int? generation}) async {
+    final latest = generation == null
+        ? manifest.generations.firstOrNull
+        : manifest.generations.where((g) => g.generation == generation).firstOrNull;
+    if (latest == null && generation != null) throw const RestoreVersionGoneException();
     if (latest == null) throw StateError('backup has no database snapshot');
     if (latest.schemaVersion > _appSchemaVersion) throw const RestoreNewerVersionException();
     final work = Directory(_join(_workDir.path, id));
@@ -313,13 +492,15 @@ class RestoreEngine {
     if (await _freeBytes() < needed) throw RestoreInsufficientSpaceException(needed);
   }
 
-  Stream<RestoreProgress> _restoreLocked(String id, BackupKeys keys) async* {
+  Stream<RestoreProgress> _restoreLocked(String id, BackupKeys keys, int? asked) async* {
     // A staged key means a swap was cut short; restoring over it could drop
     // the only copy of the user's database. Boot recovery clears it.
     if (await _local.readToken(stagingDbKeyStorageKey) != null) throw RestoreInterruptedException();
+    // Finishing a restore of an older copy cut short: that copy again.
+    final generation = asked ?? await _pendingGeneration(id);
     yield const RestoreStep('manifest', 0);
     final manifest = await _manifest(id, keys);
-    await _checkRestorable(id, manifest);
+    await _checkRestorable(id, manifest, generation: generation);
     final work = Directory(_join(_workDir.path, id));
     // Never overwrite what may be the only copy of the user's database.
     if (await _anyAside()) throw RestoreInterruptedException();
@@ -333,8 +514,8 @@ class RestoreEngine {
     var swapped = false;
     var done = false;
     try {
-      final generation = await _stageFirstUsable(
-        manifest.generations.where((g) => g.schemaVersion <= _appSchemaVersion).toList(),
+      final staged = await _stageFirstUsable(
+        _candidates(manifest, generation),
         id: id,
         work: work,
         staging: staging,
@@ -344,6 +525,9 @@ class RestoreEngine {
       yield const RestoreStep('database', 0.5);
 
       await _local.writeToken(restoreIncompleteStorageKey, id);
+      await (generation == null
+          ? _local.deleteToken(restoreGenerationStorageKey)
+          : _local.writeToken(restoreGenerationStorageKey, '$generation'));
       keyStaged = true;
       await _local.writeToken(stagingDbKeyStorageKey, dbKey);
       await _closeDb();
@@ -353,7 +537,7 @@ class RestoreEngine {
       await _local.writeToken(kDbKeyStorageKey, dbKey);
       yield const RestoreStep('database', 1);
 
-      final pending = await _notYetRestored(generation.files.values, keys);
+      final pending = await _notYetRestored(staged.files.values, keys);
       final cacheDir = Directory(_join(work.path, 'files'));
       yield RestoreStep('files', pending.isEmpty ? 1 : 0);
       // `yield*` forwards an error event and carries on, so the first
@@ -392,8 +576,16 @@ class RestoreEngine {
     }
 
     await _cleanUp(work);
+    await _local.deleteToken(restoreGenerationStorageKey);
     await _local.deleteToken(restoreIncompleteStorageKey);
     yield RestoreDone(manifest.accounts);
+  }
+
+  /// The copy an incomplete restore of [id] was putting in place, when one
+  /// was chosen from the history.
+  Future<int?> _pendingGeneration(String id) async {
+    if (await _local.readToken(restoreIncompleteStorageKey) != id) return null;
+    return int.tryParse(await _local.readToken(restoreGenerationStorageKey) ?? '');
   }
 
   /// The backupId of a restore that swapped the database in but did not

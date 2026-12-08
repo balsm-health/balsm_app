@@ -62,7 +62,8 @@ Future<Map<String, FileRef>> uploadVault({
 
 /// Downloads each file's object into [cacheDir] (kept across runs so an
 /// interrupted restore resumes), decrypts it, saves it into [vault] under its
-/// owner, then removes the cache file.
+/// owner (or the one [ownerFor] gives, for a merge into another account),
+/// then removes the cache file.
 Future<void> restoreVault({
   required Map<String, FileRef> files,
   required UserFileStore vault,
@@ -70,6 +71,7 @@ Future<void> restoreVault({
   required String backupId,
   required BackupKeys keys,
   required Directory cacheDir,
+  String Function(FileRef ref)? ownerFor,
 }) async {
   final fileKey = SecretKey(await keys.fileKey());
   await cacheDir.create(recursive: true);
@@ -113,7 +115,7 @@ Future<void> restoreVault({
         throw const BackupDecryptException('backup file corrupt');
       }
     }
-    await vault.save(ref.fileName, plain, scope: UserId.value(ref.owner));
+    await vault.save(ref.fileName, plain, scope: UserId.value(ownerFor?.call(ref) ?? ref.owner));
     await cached.delete();
   });
 }

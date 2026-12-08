@@ -7,9 +7,12 @@ import 'package:uuid/uuid.dart';
 
 import '../../data_source/file_store.dart';
 import '../../secure_storage/secure_storage_wrapper.dart';
+import '../backup_exceptions.dart';
 import '../keys/backup_key_vault.dart';
 import '../keys/backup_keys.dart';
+import '../keys/recovery_key.dart';
 import '../manifest/backup_manifest.dart';
+import '../manifest/backup_retention.dart';
 import '../store/backup_store.dart';
 import 'backup_run_lock.dart';
 import 'db_snapshotter.dart';
@@ -89,6 +92,58 @@ class BackupBusy extends BackupRunResult {
   const BackupBusy();
 }
 
+/// One copy in the backup's history (`backup.jsx` BkHistory row).
+class BackupVersion {
+  const BackupVersion({
+    required this.generation,
+    required this.sizeBytes,
+    required this.latest,
+    this.createdAt,
+    this.deviceModel,
+    this.beforeRestore = false,
+  });
+
+  /// Pass to `RestoreEngine.restore` / `merge` to restore this copy.
+  final int generation;
+
+  /// When it was made; null for an old copy written before history (the
+  /// latest always has one: the manifest's own time).
+  final DateTime? createdAt;
+  final int sizeBytes;
+
+  /// The phone that made it, when recorded.
+  final String? deviceModel;
+
+  /// The newest copy (what a plain restore brings back).
+  final bool latest;
+
+  /// The phone as it was just before a restore replaced it.
+  final bool beforeRestore;
+}
+
+/// What the weekly check found ([BackupEngine.verify]).
+enum BackupHealth {
+  /// The manifest opened, the newest database snapshot opened with its key,
+  /// and every file it needs is in the cloud.
+  restorable,
+
+  /// Something the newest copy needs is missing or does not open.
+  problem,
+}
+
+/// A recovery key made by [BackupEngine.setRecoveryKey], to show once.
+class NewRecoveryKey {
+  const NewRecoveryKey(this.key, {required this.applied});
+
+  final RecoveryKey key;
+
+  /// The backup in the cloud already opens with it. False when the cloud
+  /// could not be rewritten just now: the key is kept on this phone and the
+  /// next backup puts it in (until then the previous key, if any, still
+  /// works).
+  final bool applied;
+}
+
 /// Backups are paused on this phone ([BackupEngine.pausedStorageKey], e.g.
 /// its data is being removed); no manifest was written.
 class BackupPaused extends BackupRunResult {
@@ -153,6 +208,14 @@ class BackupEngine {
         _now = now ?? DateTime.now;
 
   static const wrappedKeyStorageKey = 'balsm.backup.wrapped_key';
+
+  /// JSON `{backupId, wrappedKey?, savedAt?, revoked?}`: this phone's
+  /// recovery-key slot for its backup, the source of truth every run writes
+  /// into the header (like [wrappedKeyStorageKey]). `revoked` means no slot
+  /// (so a revoke whose manifest rewrite failed is not undone by carrying
+  /// the header's); `savedAt` is when the patient said they saved the key.
+  /// Never holds the key itself.
+  static const recoveryKeyStorageKey = 'balsm.backup.recovery_wrapped_key';
   static const pendingTakeoverStorageKey = 'balsm.backup.pending_takeover';
 
   /// '1' while backups are paused (`BackupService.pauseAutomatic`). Read by
@@ -177,17 +240,25 @@ class BackupEngine {
   Future<void> _tail = Future.value();
   bool _running = false;
 
+  /// [beforeRestore]: the generation written is the phone as it is just
+  /// before a restore replaces it; history keeps it for its whole window.
   Future<BackupRunResult> run({
     required bool passwordRequired,
     Set<String> purgeAccounts = const {},
     bool takeOver = false,
+    bool beforeRestore = false,
   }) {
     if (_running) return Future.error(StateError('backup already running'));
     _running = true;
     return _exclusive(() async {
       if (!await _lock.tryAcquire()) return const BackupBusy();
       try {
-        return await _run(passwordRequired: passwordRequired, purgeAccounts: purgeAccounts, takeOver: takeOver);
+        return await _run(
+          passwordRequired: passwordRequired,
+          purgeAccounts: purgeAccounts,
+          takeOver: takeOver,
+          beforeRestore: beforeRestore,
+        );
       } on _LockLost {
         // Taken over mid-run (e.g. this app was suspended): nothing more was
         // written; the other holder's run stands.
@@ -232,6 +303,7 @@ class BackupEngine {
           wrappedKey: wrapped,
           sizeBytes: h.sizeBytes,
           ownerTags: await backupOwnerTags(current.accounts),
+          recoveryKey: await _recoverySlot(vaulted.backupId, h.recoveryKey),
         );
         final encoded = await ManifestCodec.encode(
           BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
@@ -244,6 +316,119 @@ class BackupEngine {
         await _store.put(path, encoded);
         if (takingOver) await _local.deleteToken(pendingTakeoverStorageKey);
       });
+
+  /// Makes a new recovery key for this phone's backup, replacing any earlier
+  /// one, and returns it to show once (it is never stored: only the master
+  /// key wrapped under it is). Kept on this phone first, so the next backup
+  /// always writes it; then the manifest, if there is one, is rewritten so
+  /// the backup opens with it straight away ([NewRecoveryKey.applied]).
+  /// Only the backup's owner may change it (see [setPassword]).
+  Future<NewRecoveryKey> setRecoveryKey() async {
+    final key = RecoveryKey.generate();
+    var applied = false;
+    await _exclusiveLocked(() async {
+      final vaulted = await _ensureKey();
+      final wrapped = await wrapMaster(vaulted.master, key.value);
+      await _ensureOwner(vaulted.backupId);
+      await _writeRecovery(vaulted.backupId, wrapped: wrapped);
+      applied = await _rewriteKeys(vaulted, recovery: wrapped);
+    });
+    return NewRecoveryKey(key, applied: applied);
+  }
+
+  /// Removes the recovery-key slot: the backup no longer opens with any
+  /// recovery key. Recorded on this phone first (so a failed rewrite is
+  /// finished by the next backup), then the manifest is rewritten.
+  Future<void> revokeRecoveryKey() => _exclusiveLocked(() async {
+        final vaulted = await _ensureKey();
+        await _ensureOwner(vaulted.backupId);
+        await _writeRecovery(vaulted.backupId, revoked: true);
+        await _rewriteKeys(vaulted, recovery: null);
+      });
+
+  /// Records that the patient saved the current recovery key ("I've saved
+  /// the key somewhere safe"). Returns when; null when there is no key.
+  Future<DateTime?> markRecoveryKeySaved() => _exclusive(() async {
+        final vaulted = await _keyVault.read();
+        if (vaulted == null) return null;
+        final slot = await _localRecovery(vaulted.backupId);
+        final wrapped = slot?.wrapped;
+        if (wrapped == null) return null;
+        final at = _now();
+        await _writeRecovery(vaulted.backupId, wrapped: wrapped, savedAt: at);
+        return at;
+      });
+
+  /// This phone's recovery key: whether one is set for its backup, and when
+  /// the patient said they saved it. Reads the phone only.
+  Future<({bool set, DateTime? savedAt})> recoveryKeyStatus() async {
+    final vaulted = await _keyVault.read();
+    if (vaulted == null) return (set: false, savedAt: null);
+    final slot = await _localRecovery(vaulted.backupId);
+    return (set: slot?.wrapped != null, savedAt: slot?.savedAt);
+  }
+
+  /// The copies in this phone's backup, newest first (`BkHistory`). Empty
+  /// when the phone has no backup yet. Read-only: takes no lock. Throws when
+  /// the store cannot be read or the manifest does not open.
+  Future<List<BackupVersion>> history() async {
+    try {
+      final vaulted = await _keyVault.read();
+      if (vaulted == null) return const [];
+      final bytes = await _store.get(BackupPaths.manifest(vaulted.backupId));
+      if (bytes == null) return const [];
+      final manifest = await ManifestCodec.decode(bytes, await BackupKeys(vaulted.master).manifestKey());
+      return manifest.generations.indexed
+          .map(
+            (e) => BackupVersion(
+              generation: e.$2.generation,
+              createdAt: e.$2.createdAt ?? (e.$1 == 0 ? manifest.header.createdAt : null),
+              sizeBytes: e.$2.sizeBytes,
+              deviceModel: e.$2.deviceModel ?? (e.$1 == 0 ? manifest.header.deviceModel : null),
+              latest: e.$1 == 0,
+              beforeRestore: e.$2.beforeRestore,
+            ),
+          )
+          .toList();
+    } finally {
+      await _closeStore();
+    }
+  }
+
+  /// The weekly check that the backup can really be restored, done quietly:
+  /// the manifest is downloaded and decrypted, the newest database snapshot
+  /// is downloaded and opened with its key (on a temporary file, deleted
+  /// again; nothing on the phone changes), and every file object it needs is
+  /// listed in the store. Null when this phone has no backup in this store.
+  /// Store or network failures throw: the check could not be made, which is
+  /// not a problem with the backup.
+  Future<BackupHealth?> verify() async {
+    try {
+      final vaulted = await _keyVault.read();
+      if (vaulted == null) return null;
+      final id = vaulted.backupId;
+      final keys = BackupKeys(vaulted.master);
+      final bytes = await _store.get(BackupPaths.manifest(id));
+      if (bytes == null) return null;
+      final BackupManifest manifest;
+      try {
+        manifest = await ManifestCodec.decode(bytes, await keys.manifestKey());
+      } on BackupDecryptException {
+        return BackupHealth.problem;
+      }
+      final latest = manifest.generations.firstOrNull;
+      final gen = latest == null ? null : int.tryParse(latest.dbObject);
+      if (latest == null || gen == null) return BackupHealth.problem;
+      final snapshot = await _store.get(BackupPaths.db(id, gen));
+      if (snapshot == null || !await _db.canOpen(snapshot, await keys.snapshotKey())) return BackupHealth.problem;
+      final filesPrefix = BackupPaths.file(id, '');
+      final stored = (await _store.list(filesPrefix)).map((p) => p.substring(filesPrefix.length)).toSet();
+      final complete = latest.files.values.every((f) => stored.contains(f.objectName));
+      return complete ? BackupHealth.restorable : BackupHealth.problem;
+    } finally {
+      await _closeStore();
+    }
+  }
 
   /// Size of the backup in the store: the newest generation's database plus
   /// its files, from the manifest. Null when there is no backup, no key, or
@@ -280,6 +465,7 @@ class BackupEngine {
         await _deleteStored();
         await _keyVault.delete();
         await _local.deleteToken(wrappedKeyStorageKey);
+        await _local.deleteToken(recoveryKeyStorageKey);
         await _local.deleteToken(pendingTakeoverStorageKey);
       });
 
@@ -326,6 +512,7 @@ class BackupEngine {
   Future<void> startSeparateBackup() => _exclusiveLocked(() async {
         await _keyVault.write(_newKey());
         await _local.deleteToken(wrappedKeyStorageKey);
+        await _local.deleteToken(recoveryKeyStorageKey);
         await _local.deleteToken(pendingTakeoverStorageKey);
       });
 
@@ -333,6 +520,7 @@ class BackupEngine {
     required bool passwordRequired,
     required Set<String> purgeAccounts,
     required bool takeOver,
+    required bool beforeRestore,
   }) async {
     await _ensureNotPaused();
     final vaulted = await _ensureKey();
@@ -346,6 +534,9 @@ class BackupEngine {
         previousHeader.deviceInstallId != _device.installId &&
         !takeOver &&
         await _local.readToken(pendingTakeoverStorageKey) != id) {
+      // The other phone may change the recovery key from now on: this
+      // phone's record of it no longer describes the backup.
+      await _local.deleteToken(recoveryKeyStorageKey);
       return BackupOwnedElsewhere(previousHeader.deviceModel, previousHeader.createdAt);
     }
 
@@ -353,6 +544,9 @@ class BackupEngine {
     final wrappedKey =
         takingOver ? previousHeader.wrappedKey : await _localWrappedKey(id) ?? previousHeader?.wrappedKey;
     if (passwordRequired && wrappedKey == null) return const BackupNeedsPassword();
+    // This phone's recovery record wins (one made after a restore, before
+    // this first run took the backup over, included); else the header's.
+    final recoveryKey = await _recoverySlot(id, previousHeader?.recoveryKey);
 
     final sourceBytes = await _db.sourceBytes();
     if (await _freeBytes() < sourceBytes) return BackupInsufficientSpace(sourceBytes);
@@ -403,10 +597,14 @@ class BackupEngine {
       dbBytes: dbBytes,
       schemaVersion: _schemaVersion,
       files: files,
+      createdAt: at,
+      deviceModel: _device.model,
+      beforeRestore: beforeRestore,
     );
-    final keep = purgeAccounts.isEmpty
-        ? (previous?.generations ?? const <ManifestGeneration>[]).take(1)
-        : const <ManifestGeneration>[];
+    // History (7 daily + 4 weekly copies, see retainGenerations). Erasure
+    // owed: no older generation is kept, so no copy of a deleted account
+    // survives anywhere in the history.
+    final generations = purgeAccounts.isEmpty ? retainGenerations([current, ...?previous?.generations], at) : [current];
     final distinct = Map.fromEntries(files.values.map((f) => MapEntry(f.objectName, f.bytes)));
     final totalBytes = dbBytes + distinct.values.fold<int>(0, (a, b) => a + b);
     // The accounts included, never a purged (pending-deletion) one; the
@@ -422,9 +620,10 @@ class BackupEngine {
         wrappedKey: wrappedKey,
         sizeBytes: totalBytes,
         ownerTags: await backupOwnerTags(accounts),
+        recoveryKey: recoveryKey,
       ),
       accounts: accounts,
-      generations: [current, ...keep],
+      generations: generations,
     );
     final encoded = await ManifestCodec.encode(manifest, manifestKey);
     // A pause that came in during the upload (the phone's data may already
@@ -501,6 +700,91 @@ class BackupEngine {
     }
     await _local.deleteToken(wrappedKeyStorageKey);
     return null;
+  }
+
+  /// This phone's recovery slot for [backupId]; null when it has no record
+  /// (or one for another backup, which is deleted). `wrapped` is null when
+  /// revoked.
+  Future<({WrappedKey? wrapped, DateTime? savedAt})?> _localRecovery(String backupId) async {
+    final raw = await _local.readToken(recoveryKeyStorageKey);
+    if (raw == null) return null;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      if (json['backupId'] == backupId) {
+        if (json['revoked'] == true) return (wrapped: null, savedAt: null);
+        return (
+          wrapped: WrappedKey.fromJson(json['wrappedKey'] as Map<String, dynamic>),
+          savedAt: DateTime.tryParse(json['savedAt'] as String? ?? '')?.toUtc(),
+        );
+      }
+    } on Object {
+      // Unreadable: treated like a record for another backup.
+    }
+    await _local.deleteToken(recoveryKeyStorageKey);
+    return null;
+  }
+
+  /// The recovery slot to write for [backupId]: this phone's record when it
+  /// has one (a revoke included), else the header's [fromHeader].
+  Future<WrappedKey?> _recoverySlot(String backupId, WrappedKey? fromHeader) async {
+    final local = await _localRecovery(backupId);
+    return local == null ? fromHeader : local.wrapped;
+  }
+
+  Future<void> _writeRecovery(String backupId, {WrappedKey? wrapped, DateTime? savedAt, bool revoked = false}) =>
+      _local.writeToken(
+        recoveryKeyStorageKey,
+        jsonEncode({
+          'backupId': backupId,
+          if (revoked) 'revoked': true,
+          if (!revoked && wrapped != null) 'wrappedKey': wrapped.toJson(),
+          if (!revoked && savedAt != null) 'savedAt': savedAt.toUtc().toIso8601String(),
+        }),
+      );
+
+  /// Throws [StateError] when [backupId]'s manifest names another install
+  /// and this phone is not taking it over: only the owner changes its keys.
+  Future<void> _ensureOwner(String backupId) async {
+    final bytes = await _store.get(BackupPaths.manifest(backupId));
+    if (bytes == null) return;
+    if (ManifestCodec.readHeader(bytes).deviceInstallId == _device.installId) return;
+    if (await _local.readToken(pendingTakeoverStorageKey) == backupId) return;
+    throw StateError('backup is owned by another device');
+  }
+
+  /// Rewrites the manifest of [vaulted]'s backup with [recovery] in its
+  /// recovery slot, nothing else changed. False when there is no manifest
+  /// yet, it is not yet this install's (a restored backup before its first
+  /// run here), or it could not be written: the next run writes the slot
+  /// from this phone's record. A manifest that does not decode throws.
+  Future<bool> _rewriteKeys(VaultedKey vaulted, {required WrappedKey? recovery}) async {
+    final path = BackupPaths.manifest(vaulted.backupId);
+    final Uint8List? bytes;
+    try {
+      bytes = await _store.get(path);
+    } on Object {
+      return false;
+    }
+    if (bytes == null) return false;
+    final manifestKey = await BackupKeys(vaulted.master).manifestKey();
+    final current = await ManifestCodec.decode(bytes, manifestKey);
+    if (current.header.deviceInstallId != _device.installId) return false;
+    final encoded = await ManifestCodec.encode(
+      BackupManifest(
+        header: current.header.withKeys(wrappedKey: current.header.wrappedKey, recoveryKey: recovery),
+        accounts: current.accounts,
+        generations: current.generations,
+      ),
+      manifestKey,
+    );
+    // Lease check; see the note on _ensureHeld.
+    await _ensureHeld();
+    try {
+      await _store.put(path, encoded);
+      return true;
+    } on Object {
+      return false;
+    }
   }
 
   Future<void> _writeLocalWrappedKey(String backupId, WrappedKey? key) => key == null

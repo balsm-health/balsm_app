@@ -204,6 +204,25 @@ class DbSnapshotter {
     }
   }
 
+  /// Whether [snapshotBytes] (a backup's database snapshot) opens with
+  /// [snapshotKey] and holds tables: written to `<tempDir>/check.db`, opened,
+  /// then deleted again. The live database is untouched. A snapshot that
+  /// does not open is false; local I/O errors throw.
+  Future<bool> canOpen(Uint8List snapshotBytes, Uint8List snapshotKey) async {
+    await _tempDir.create(recursive: true);
+    final check = File('${_tempDir.path}/check.db');
+    _deleteIfExists(check);
+    await check.writeAsBytes(snapshotBytes, flush: true);
+    try {
+      _openSnapshot(check, _rawKeyHex(snapshotKey)).dispose();
+      return true;
+    } on Object {
+      return false;
+    } finally {
+      _deleteIfExists(check);
+    }
+  }
+
   /// Size in bytes of the live database file plus its `-wal` file, if any.
   Future<int> sourceBytes() async {
     return [_dbFile, File('${_dbFile.path}-wal')].fold<int>(0, (a, f) => a + (f.existsSync() ? f.lengthSync() : 0));

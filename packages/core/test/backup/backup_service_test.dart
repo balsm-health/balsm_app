@@ -17,6 +17,7 @@ class _FakeEngine implements BackupEngine {
   int deleteAlls = 0;
   int storedDeletes = 0;
   int separates = 0;
+  int beforeRestoreRuns = 0;
   final passwords = <String?>[];
   int? stored = 4096;
   bool storedThrows = false;
@@ -38,7 +39,9 @@ class _FakeEngine implements BackupEngine {
     required bool passwordRequired,
     Set<String> purgeAccounts = const {},
     bool takeOver = false,
+    bool beforeRestore = false,
   }) async {
+    if (beforeRestore) beforeRestoreRuns++;
     if (_running) throw StateError('backup already running');
     _running = true;
     try {
@@ -92,6 +95,29 @@ class _FakeEngine implements BackupEngine {
     copyDeletes.add((id: backupId, forgetKey: forgetKey));
   }
 
+  BackupHealth? health = BackupHealth.restorable;
+  Object? verifyError;
+  int verifies = 0;
+
+  @override
+  Future<BackupHealth?> verify() async {
+    verifies++;
+    final error = verifyError;
+    // Injected failures may be any object, by design of the test hook.
+    // ignore: only_throw_errors
+    if (error != null) throw error;
+    return health;
+  }
+
+  bool recoveryApplied = true;
+  int recoveryRevokes = 0;
+
+  @override
+  Future<NewRecoveryKey> setRecoveryKey() async => NewRecoveryKey(RecoveryKey.generate(), applied: recoveryApplied);
+
+  @override
+  Future<void> revokeRecoveryKey() async => recoveryRevokes++;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -118,6 +144,8 @@ void main() {
   late bool hasCopy;
   late CloudQuota? driveQuota;
   late bool quotaFails;
+  late DateTime clock;
+  late bool? keySyncs;
 
   BackupService build() => BackupService(
         bus: bus,
@@ -132,6 +160,8 @@ void main() {
         driveQuota: () async => quotaFails ? throw const SocketException('down') : driveQuota,
         onlineStream: online.stream,
         onProgress: progress.add,
+        now: () => clock,
+        keySyncs: () async => keySyncs ?? (throw StateError('unknown')),
       );
 
   setUp(() {
@@ -148,6 +178,8 @@ void main() {
     hasCopy = false;
     driveQuota = const CloudQuota(usedBytes: 100, limitBytes: 1000);
     quotaFails = false;
+    clock = DateTime.utc(2026, 12, 8, 12);
+    keySyncs = true;
   });
 
   tearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -1355,6 +1387,176 @@ void main() {
       expect(BackupService.needsDriveConnect(status.current, BackupTarget.drive), isTrue);
       expect(BackupService.needsDriveConnect(status.current, BackupTarget.icloud), isFalse);
       expect(BackupService.needsDriveConnect(const SyncStatus(state: SyncState.offline), BackupTarget.drive), isFalse);
+      svc.dispose();
+    });
+  });
+
+  group('automatic backup frequency', () {
+    Future<void> lastBackupDaysAgo(int days) =>
+        local.writeToken(BackupService.lastSuccessStorageKey, clock.subtract(Duration(days: days)).toIso8601String());
+
+    test('manual only: no automatic run at all, Back up now still runs', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive, frequency: BackupFrequency.manual);
+      final svc = build();
+      await svc.flush();
+      expect(drive().runs, isEmpty);
+      expect(await local.readToken('balsm.backup.dirty'), isNull, reason: 'nothing owed');
+      await svc.flush(manual: true);
+      expect(drive().runs, hasLength(1));
+      svc.dispose();
+    });
+
+    test('weekly: an automatic run waits until the last backup is a week old', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive, frequency: BackupFrequency.weekly);
+      final svc = build();
+      await lastBackupDaysAgo(3);
+      await svc.flush();
+      expect(drive().runs, isEmpty);
+      await lastBackupDaysAgo(7);
+      await svc.flush();
+      expect(drive().runs, hasLength(1));
+      svc.dispose();
+    });
+
+    test('monthly: 30 days; daily: as soon as owed', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive, frequency: BackupFrequency.monthly);
+      var svc = build();
+      await lastBackupDaysAgo(20);
+      await svc.flush();
+      expect(drive().runs, isEmpty);
+      svc.dispose();
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive);
+      svc = build();
+      await svc.flush();
+      expect(drive().runs, hasLength(1));
+      svc.dispose();
+    });
+
+    test('owed erasure runs whatever the frequency', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive, frequency: BackupFrequency.manual);
+      final svc = build();
+      await svc.onAccountDeleted('u2');
+      await pumpEventQueue();
+      expect(drive().runs.single.purge, {'u2'});
+      svc.dispose();
+    });
+  });
+
+  group('saveBeforeReplace', () {
+    test('backs up now, marked as the copy saved before the restore', () async {
+      wifi = false;
+      final svc = build();
+      expect(await svc.saveBeforeReplace(), isTrue);
+      expect(drive().beforeRestoreRuns, 1);
+      expect(status.current.state, SyncState.synced);
+      svc.dispose();
+    });
+
+    test('nothing saved while backup is off or paused, or when the run fails', () async {
+      settings = const BackupSettings(enabled: false, target: BackupTarget.drive);
+      var svc = build();
+      expect(await svc.saveBeforeReplace(), isFalse);
+      svc.dispose();
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive);
+      svc = build();
+      await local.writeToken(BackupEngine.pausedStorageKey, '1');
+      expect(await svc.saveBeforeReplace(), isFalse);
+      await local.deleteToken(BackupEngine.pausedStorageKey);
+      drive().results.add(const SocketException('down'));
+      expect(await svc.saveBeforeReplace(), isFalse);
+      expect(drive().beforeRestoreRuns, 1);
+      svc.dispose();
+    });
+
+    test('owed erasure still applies to the saved copy', () async {
+      final svc = build();
+      await svc.onAccountDeleted('u2');
+      await pumpEventQueue();
+      expect(await svc.saveBeforeReplace(), isTrue);
+      expect(drive().runs.last.purge, {'u2'});
+      svc.dispose();
+    });
+  });
+
+  group('health check', () {
+    test('records a restorable check with its date, and a problem', () async {
+      final svc = build();
+      expect(await svc.lastHealthCheck(), isNull);
+      final ok = await svc.checkHealth();
+      expect(ok?.restorable, isTrue);
+      expect((await svc.lastHealthCheck())?.at, clock);
+      drive().health = BackupHealth.problem;
+      expect((await svc.checkHealth())?.restorable, isFalse);
+      expect((await svc.lastHealthCheck())?.restorable, isFalse);
+      expect(analytics.events.last.$1, 'backup_health_checked');
+      expect(analytics.events.last.$2, {'target': 'drive', 'restorable': false});
+      svc.dispose();
+    });
+
+    test('a check that could not be made throws and records nothing', () async {
+      final svc = build();
+      drive().verifyError = const SocketException('down');
+      await expectLater(svc.checkHealth(), throwsA(isA<SocketException>()));
+      expect(await svc.lastHealthCheck(), isNull);
+      svc.dispose();
+    });
+
+    test('weekly: only with a backup made, a week after the last check, on Wi-Fi', () async {
+      final svc = build();
+      await svc.checkHealthIfDue();
+      expect(drive().verifies, 0, reason: 'no backup made yet');
+      await local.writeToken(BackupService.lastSuccessStorageKey, clock.toIso8601String());
+      await svc.checkHealthIfDue();
+      expect(drive().verifies, 1);
+      clock = clock.add(const Duration(days: 3));
+      await svc.checkHealthIfDue();
+      expect(drive().verifies, 1);
+      clock = clock.add(const Duration(days: 4));
+      wifi = false;
+      await svc.checkHealthIfDue();
+      expect(drive().verifies, 1);
+      wifi = true;
+      drive().verifyError = const SocketException('down');
+      await svc.checkHealthIfDue();
+      expect(drive().verifies, 2);
+      svc.dispose();
+    });
+
+    test('deleting the backup forgets the last check', () async {
+      final svc = build();
+      await svc.checkHealth();
+      await svc.deleteBackup();
+      expect(await svc.lastHealthCheck(), isNull);
+      svc.dispose();
+    });
+  });
+
+  group('recovery key', () {
+    test('a key the cloud could not take yet is put in by a backup', () async {
+      drive().recoveryApplied = false;
+      final svc = build();
+      final made = await svc.makeRecoveryKey();
+      expect(made.key.value, hasLength(24));
+      await pumpEventQueue();
+      expect(drive().runs, hasLength(1));
+      svc.dispose();
+    });
+
+    test('applied at once: no extra backup', () async {
+      final svc = build();
+      await svc.makeRecoveryKey();
+      await svc.revokeRecoveryKey();
+      await pumpEventQueue();
+      expect(drive().runs, isEmpty);
+      expect(drive().recoveryRevokes, 1);
+      svc.dispose();
+    });
+
+    test('whether the key syncs: null when it cannot be told', () async {
+      final svc = build();
+      expect(await svc.keySyncs(), isTrue);
+      keySyncs = null;
+      expect(await svc.keySyncs(), isNull);
       svc.dispose();
     });
   });

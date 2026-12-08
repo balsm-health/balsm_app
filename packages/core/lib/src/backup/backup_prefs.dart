@@ -37,8 +37,17 @@ abstract class BackupPrefs extends ChangeNotifier {
   /// a quiet reminder while backup stays off.
   bool get consentDeclined => false;
 
+  /// How often automatic backups run ("Automatic backup").
+  BackupFrequency get frequency => BackupFrequency.daily;
+
   /// Backup is on and allowed: the one question every screen asks.
   bool get active => featureOn && enabled;
+
+  Future<void> setFrequency(BackupFrequency value) async {}
+
+  /// The key vault's backup changed (e.g. the cloud copy was deleted), so
+  /// [hasKeptBackup] is read again; screens rebuild at once.
+  void setHasKeptBackup(bool value) {}
 
   Future<void> setEnabled(bool value);
   Future<void> setTarget(BackupTarget value);

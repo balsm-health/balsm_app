@@ -20,15 +20,59 @@ import 'sync_status.dart';
 /// Where the encrypted backup lives. [name] is the stored id.
 enum BackupTarget { icloud, drive }
 
+/// How often automatic backups run (`backup.jsx` BK_FREQ, "Automatic
+/// backup"). [name] is the stored id.
+enum BackupFrequency {
+  /// Soon after changes and once a day (the default).
+  daily,
+
+  /// At most once a week.
+  weekly,
+
+  /// At most once every 30 days.
+  monthly,
+
+  /// "Only when I tap Back up now": no automatic run at all.
+  manual;
+
+  /// The time an automatic run waits after the last successful backup; null
+  /// for [daily] (runs as soon as it is owed) and [manual] (never).
+  Duration? get gap => switch (this) {
+        daily || manual => null,
+        weekly => const Duration(days: 7),
+        monthly => const Duration(days: 30),
+      };
+}
+
 /// The user's backup choices, read before every run.
 class BackupSettings {
-  const BackupSettings({required this.enabled, required this.target, this.cellular = false});
+  const BackupSettings({
+    required this.enabled,
+    required this.target,
+    this.cellular = false,
+    this.frequency = BackupFrequency.daily,
+  });
 
   final bool enabled;
   final BackupTarget target;
 
   /// Automatic runs may use mobile data (otherwise Wi-Fi only).
   final bool cellular;
+
+  /// How often automatic runs go; "Back up now" and owed erasure always run.
+  final BackupFrequency frequency;
+}
+
+/// The last weekly check that the backup can be restored
+/// ([BackupService.checkHealth]).
+@immutable
+class BackupHealthCheck {
+  const BackupHealthCheck({required this.at, required this.restorable});
+
+  final DateTime at;
+
+  /// False: the check found a problem ("Back up now" makes a fresh copy).
+  final bool restorable;
 }
 
 /// File upload progress of the run in flight.
@@ -85,7 +129,11 @@ class BackupService {
     Future<bool> Function()? restorePending,
     Stream<bool>? onlineStream,
     void Function(BackupProgress? progress)? onProgress,
+    Future<bool> Function()? keySyncs,
+    DateTime Function()? now,
   })  : _connectDrive = connectDrive,
+        _keySyncs = keySyncs,
+        _now = now ?? DateTime.now,
         _restorePending = restorePending ?? (() async => false),
         _engineFor = engineFor,
         _status = status,
@@ -107,6 +155,13 @@ class BackupService {
 
   /// ISO-8601 time of the last successful backup.
   static const lastSuccessStorageKey = 'balsm.backup.last';
+
+  /// JSON `{"at": iso, "restorable": bool}`: the last [checkHealth].
+  static const healthStorageKey = 'balsm.backup.health';
+
+  /// How often the quiet check runs ("every week Balsm quietly opens a test
+  /// copy").
+  static const healthEvery = Duration(days: 7);
   static const String _kPaused = BackupEngine.pausedStorageKey;
 
   /// JSON `{"accounts": [id, ...], "erased": [id, ...], "done": bool}`: the
@@ -158,6 +213,11 @@ class BackupService {
   /// be told, so nothing runs, writes or erases until it is.
   final Future<bool> Function() _restorePending;
   final void Function(BackupProgress?)? _onProgress;
+
+  /// Whether the backup's key syncs by itself (iCloud Keychain, or Block
+  /// Store with a screen lock); null where it cannot be told.
+  final Future<bool> Function()? _keySyncs;
+  final DateTime Function() _now;
 
   StreamSubscription<void>? _flushSub;
   StreamSubscription<void>? _onlineSub;
@@ -247,6 +307,9 @@ class BackupService {
       _status.set(SyncState.paused);
       return;
     }
+    // "Only when I tap Back up now", or not due yet at a weekly / monthly
+    // pace: an automatic trigger does nothing and owes nothing.
+    if (!manual && !await _due(s.frequency)) return;
     if (!manual && !s.cellular && !await _onWifi()) {
       // Owed: the next online event (e.g. joining Wi-Fi) retries.
       await _local.writeToken(_kDirty, '1');
@@ -287,15 +350,30 @@ class BackupService {
     await _setStatus(SyncState.offline, message: 'unavailable');
   }
 
+  /// Whether an automatic run may go at [frequency]: never for manual, else
+  /// once the last successful backup is older than its gap (or there is none).
+  Future<bool> _due(BackupFrequency frequency) async {
+    if (frequency == BackupFrequency.manual) return false;
+    final gap = frequency.gap;
+    if (gap == null) return true;
+    final last = DateTime.tryParse(await _local.readToken(lastSuccessStorageKey) ?? '');
+    return last == null || _now().difference(last) >= gap;
+  }
+
   /// One engine run against [target]; returns whether it completed. [purge]
-  /// are the pending-deletion accounts, left out of the copy.
-  Future<bool> _run(BackupTarget target, {Set<String> purge = const {}}) async {
+  /// are the pending-deletion accounts, left out of the copy; [beforeRestore]
+  /// marks the copy as the phone saved before a restore replaces it.
+  Future<bool> _run(BackupTarget target, {Set<String> purge = const {}, bool beforeRestore = false}) async {
     final before = _status.current;
     _status.set(SyncState.syncing);
     _onProgress?.call(const BackupProgress(0, 0));
     final watch = Stopwatch()..start();
     try {
-      final result = await _engineFor(target).run(passwordRequired: passwordRequiredFor(target), purgeAccounts: purge);
+      final result = await _engineFor(target).run(
+        passwordRequired: passwordRequiredFor(target),
+        purgeAccounts: purge,
+        beforeRestore: beforeRestore,
+      );
       switch (result) {
         case BackupCompleted(:final at, :final totalBytes, :final filesUploaded, :final backupId, :final collected):
           final written = backupId == null ? null : _Copy(target, backupId);
@@ -503,6 +581,118 @@ class BackupService {
     if (password != null) await flush(manual: true);
   }
 
+  /// The copies in the backup's history, newest first (`BkHistory`); empty
+  /// when there is none. Throws when the cloud cannot be read.
+  Future<List<BackupVersion>> history() async => _engineFor((await _settings()).target).history();
+
+  /// "Before replacing, we save a copy of this phone as it is now to your
+  /// backup history, so you can undo" (`BkRestoreOnto` replace): one run,
+  /// manual (any network), whose copy history keeps for its whole window.
+  /// Owed erasure applies as in any run. Returns whether the copy is in the
+  /// cloud; false (nothing written, or the run failed and says why in the
+  /// status) when backup is off, paused, a restore is unsettled, or every
+  /// account here is pending deletion.
+  Future<bool> saveBeforeReplace() async {
+    final s = await _settings();
+    if (!s.enabled || await isPaused()) return false;
+    var saved = false;
+    await _serial(() async {
+      if (await _restorePending()) return;
+      final purge = await _resolve();
+      if (purge.unreadable || purge.unknown || purge.wholeErase || purge.nothingLeft) return;
+      saved = await _run(s.target, purge: purge.excluded, beforeRestore: true);
+    });
+    return saved;
+  }
+
+  /// Whether the backup's key syncs by itself to the patient's other phones
+  /// (iCloud Keychain, or Google with a screen lock). False: a recovery key
+  /// is what opens the backup on a new phone if the password is lost
+  /// (`BkKeyCard`). Null when it cannot be told; never throws.
+  Future<bool?> keySyncs() async {
+    try {
+      return await _keySyncs?.call();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Makes a new recovery key (replacing any earlier one) and returns it to
+  /// show once. When the cloud could not be updated straight away, a backup
+  /// runs to put it in.
+  Future<NewRecoveryKey> makeRecoveryKey() async {
+    final target = (await _settings()).target;
+    final made = await _serial(() => _engineFor(target).setRecoveryKey());
+    if (!made.applied && (await _settings()).enabled) _inBackground(flush(manual: true));
+    return made;
+  }
+
+  /// Removes the recovery key: no recovery key opens the backup any more.
+  Future<void> revokeRecoveryKey() async {
+    final target = (await _settings()).target;
+    await _serial(() => _engineFor(target).revokeRecoveryKey());
+  }
+
+  /// "I've saved the key somewhere safe": returns when; null without a key.
+  Future<DateTime?> markRecoveryKeySaved() async => _engineFor((await _settings()).target).markRecoveryKeySaved();
+
+  /// Whether this phone's backup has a recovery key, and when the patient
+  /// said they saved it.
+  Future<({bool set, DateTime? savedAt})> recoveryKeyStatus() async =>
+      _engineFor((await _settings()).target).recoveryKeyStatus();
+
+  /// The last [checkHealth] result; null when none was made (or it cannot be
+  /// read). Never throws.
+  Future<BackupHealthCheck?> lastHealthCheck() async {
+    try {
+      final raw = await _local.readToken(healthStorageKey);
+      if (raw == null) return null;
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      final at = DateTime.tryParse(json['at'] as String? ?? '');
+      final ok = json['restorable'];
+      return at == null || ok is! bool ? null : BackupHealthCheck(at: at, restorable: ok);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Quietly checks that the backup can be restored (`BackupEngine.verify`)
+  /// and records the result. Null when there is no backup to check. Throws
+  /// when the check could not be made (offline, cloud unavailable): that is
+  /// not recorded, and says nothing about the backup.
+  Future<BackupHealthCheck?> checkHealth() async {
+    final target = (await _settings()).target;
+    final health = await _engineFor(target).verify();
+    if (health == null) return null;
+    final check = BackupHealthCheck(at: _now(), restorable: health == BackupHealth.restorable);
+    await _local.writeToken(
+      healthStorageKey,
+      jsonEncode({'at': check.at.toUtc().toIso8601String(), 'restorable': check.restorable}),
+    );
+    _analytics.logEvent(
+      'backup_health_checked',
+      props: {'target': target.name, 'restorable': check.restorable},
+    );
+    return check;
+  }
+
+  /// The weekly check, when it is owed: backup on and not paused, a backup
+  /// made, the last check a week old or more, and the Wi-Fi rule met. Never
+  /// throws (a check that cannot be made is tried at a later launch).
+  Future<void> checkHealthIfDue() async {
+    try {
+      final s = await _settings();
+      if (!s.enabled || await isPaused() || await _restorePending()) return;
+      if (await _local.readToken(lastSuccessStorageKey) == null) return;
+      final last = await lastHealthCheck();
+      if (last != null && _now().difference(last.at) < healthEvery) return;
+      if (!s.cellular && !await _onWifi()) return;
+      await checkHealth();
+    } on Object {
+      // Not checked this time.
+    }
+  }
+
   /// Size of the backup in the current target: the size the last completed
   /// run there recorded, else (once, then remembered) the newest
   /// generation's database and files from its manifest, so opening the
@@ -686,6 +876,7 @@ class BackupService {
 
   Future<void> _forgetLastSuccess() async {
     await _local.deleteToken(lastSuccessStorageKey);
+    await _local.deleteToken(healthStorageKey);
     await _local.deleteToken(_kDirty);
     await _local.deleteToken(_kLastBytes);
   }
@@ -859,6 +1050,22 @@ final restoreEngineProvider = Provider<RestoreEngine>(
 /// in the restore flow. Google Drive may ask the user to pick an account.
 final restoreEngineForProvider = Provider<RestoreEngine Function(BackupTarget target)>(
   (ref) => throw UnimplementedError('restoreEngineFor must be initialized in bootstrap()'),
+);
+
+/// Whether the backup's key syncs by itself ([BackupService.keySyncs]); the
+/// recovery key is offered only when it does not. Invalidate to ask again.
+final backupKeySyncsProvider = FutureProvider<bool?>((ref) => ref.watch(backupServiceProvider).keySyncs());
+
+/// This phone's recovery key ([BackupService.recoveryKeyStatus]).
+/// Invalidated after a key is made, saved or removed.
+final recoveryKeyStatusProvider = FutureProvider<({bool set, DateTime? savedAt})>(
+  (ref) => ref.watch(backupServiceProvider).recoveryKeyStatus(),
+);
+
+/// The last weekly check ([BackupService.lastHealthCheck]). Invalidated
+/// after a check.
+final backupHealthCheckProvider = FutureProvider<BackupHealthCheck?>(
+  (ref) => ref.watch(backupServiceProvider).lastHealthCheck(),
 );
 
 /// The record of pending deletions (see `BackupService._kPendingPurge`) as

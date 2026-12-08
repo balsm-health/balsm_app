@@ -46,10 +46,12 @@ class ManifestHeader {
     this.wrappedKey,
     this.sizeBytes,
     this.ownerTags,
+    this.recoveryKey,
   });
 
   factory ManifestHeader.fromJson(Map<String, dynamic> json) {
     final wk = json['wrappedKey'];
+    final rk = json['recoveryKey'];
     return ManifestHeader(
       createdAt: DateTime.parse(json['createdAt'] as String).toUtc(),
       deviceInstallId: json['deviceInstallId'] as String,
@@ -62,6 +64,7 @@ class ManifestHeader {
         final List<dynamic> tags => tags.whereType<String>().toList(),
         _ => null,
       },
+      recoveryKey: rk == null ? null : WrappedKey.fromJson(rk as Map<String, dynamic>),
     );
   }
 
@@ -88,6 +91,12 @@ class ManifestHeader {
   /// Untrusted until [ManifestCodec.decode] succeeds, like the whole header.
   final List<String>? ownerTags;
 
+  /// The master key wrapped under the recovery key (`RecoveryKey`), the same
+  /// way [wrappedKey] wraps it under the password; null when none was made.
+  /// A separate slot, so either one opens the backup. Added as an optional
+  /// key (older readers ignore it; the container version stays 2).
+  final WrappedKey? recoveryKey;
+
   Map<String, dynamic> toJson() => {
         'formatVersion': formatVersion,
         'createdAt': createdAt.toUtc().toIso8601String(),
@@ -98,7 +107,21 @@ class ManifestHeader {
         if (wrappedKey != null) 'wrappedKey': wrappedKey!.toJson(),
         if (sizeBytes != null) 'sizeBytes': sizeBytes,
         if (ownerTags != null) 'ownerTags': ownerTags,
+        if (recoveryKey != null) 'recoveryKey': recoveryKey!.toJson(),
       };
+
+  /// This header with [wrappedKey] and [recoveryKey] (the key slots) changed.
+  ManifestHeader withKeys({required WrappedKey? wrappedKey, required WrappedKey? recoveryKey}) => ManifestHeader(
+        createdAt: createdAt,
+        deviceInstallId: deviceInstallId,
+        deviceModel: deviceModel,
+        platform: platform,
+        appVersion: appVersion,
+        wrappedKey: wrappedKey,
+        sizeBytes: sizeBytes,
+        ownerTags: ownerTags,
+        recoveryKey: recoveryKey,
+      );
 }
 
 class ManifestAccount {
@@ -170,6 +193,9 @@ class ManifestGeneration {
     required this.dbBytes,
     required this.schemaVersion,
     required this.files,
+    this.createdAt,
+    this.deviceModel,
+    this.beforeRestore = false,
   });
 
   factory ManifestGeneration.fromJson(Map<String, dynamic> json) => ManifestGeneration(
@@ -180,6 +206,12 @@ class ManifestGeneration {
         files: (json['files'] as Map<String, dynamic>).map(
           (k, v) => MapEntry(k, FileRef.fromJson(v as Map<String, dynamic>)),
         ),
+        createdAt: switch (json['createdAt']) {
+          final String at => DateTime.tryParse(at)?.toUtc(),
+          _ => null,
+        },
+        deviceModel: json['deviceModel'] as String?,
+        beforeRestore: json['beforeRestore'] == true,
       );
 
   final int generation;
@@ -190,12 +222,34 @@ class ManifestGeneration {
   /// Key `"$owner/$fileName"` to its stored object.
   final Map<String, FileRef> files;
 
+  /// When this generation was written. Null for one written before backup
+  /// history (the manifest then kept only two): it is kept only as one of
+  /// the two newest (see `retainGenerations`).
+  final DateTime? createdAt;
+
+  /// The phone that wrote it; null for one written before backup history.
+  final String? deviceModel;
+
+  /// The phone as it was just before a restore replaced it ("we save a copy
+  /// of this phone as it is now to your backup history"): kept for the whole
+  /// history window, even when a later backup the same day would otherwise
+  /// take its place.
+  final bool beforeRestore;
+
+  /// Its database snapshot plus every distinct file object it references.
+  int get sizeBytes =>
+      dbBytes +
+      Map.fromEntries(files.values.map((f) => MapEntry(f.objectName, f.bytes))).values.fold<int>(0, (a, b) => a + b);
+
   Map<String, dynamic> toJson() => {
         'generation': generation,
         'dbObject': dbObject,
         'dbBytes': dbBytes,
         'schemaVersion': schemaVersion,
         'files': files.map((k, v) => MapEntry(k, v.toJson())),
+        if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
+        if (deviceModel != null) 'deviceModel': deviceModel,
+        if (beforeRestore) 'beforeRestore': true,
       };
 }
 
