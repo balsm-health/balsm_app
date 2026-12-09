@@ -42,7 +42,7 @@ class BalsmCard extends StatelessWidget {
         color: _bgColor,
         gradient: _gradient,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
         boxShadow: AppShadows.sm,
       ),
       child: ClipRRect(

@@ -58,12 +58,15 @@ class BalsmAppBar extends StatelessWidget {
                 final title? => RouteTitle(
                     child: Text(
                       title,
-                      style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontWeight: FontWeight.w700,
-                        fontSize: FontSizes.heading,
-                        letterSpacing: -0.01 * 21,
-                        color: AppColors.textPrimary,
+                      style: Typo.adapt(
+                        context,
+                        const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontWeight: FontWeight.w700,
+                          fontSize: FontSizes.heading,
+                          letterSpacing: -0.01 * 21,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -100,6 +103,7 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     // The 44 disc sits in a 48 target (CODING_STANDARDS §15); the arrow alone
     // says nothing to a screen reader, so the button carries "Back".
     return Semantics(
@@ -117,9 +121,9 @@ class _BackButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.ink50,
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: AppColors.border),
+              border: ContrastPalette.of(context).boxBorder,
             ),
-            child: const Icon(Icons.arrow_back, size: 20, color: AppColors.textSecondary),
+            child: Icon(Icons.arrow_back, size: 20, color: palette.textSecondary),
           ),
         ),
       ),

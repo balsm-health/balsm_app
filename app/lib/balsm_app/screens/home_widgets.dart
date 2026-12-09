@@ -96,6 +96,7 @@ class HomeCheckInCard extends StatelessWidget {
     final s = AppScope.of(context);
     final ar = s.rtl;
     final eyebrow = done ? s.strings.common.done_lbl : s.strings.common.today_lbl;
+    final large = BalsmWindow.isLargeText(context);
     // A node of its own, with its parts as children: without it the card took
     // the bounds of the whole list and a screen reader's focus box covered the
     // screen.
@@ -132,9 +133,16 @@ class HomeCheckInCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  // The streak pill sits at the end of the eyebrow's line, and
+                  // under it at large text.
+                  Flex(
+                    direction: large ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                    spacing: large ? 6 : 0,
                     children: [
-                      Expanded(
+                      Flexible(
+                        flex: large ? 0 : 1,
+                        fit: FlexFit.tight,
                         // Read in sentence case: capitals can be spelt out letter by letter.
                         child: Semantics(
                           label: eyebrow,
@@ -158,19 +166,27 @@ class HomeCheckInCard extends StatelessWidget {
                       button: true,
                       child: Pressable(
                         onTap: onReview,
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 42,
-                              height: 42,
-                              alignment: Alignment.center,
-                              decoration: const BoxDecoration(color: AppColors.hueMint50, shape: BoxShape.circle),
-                              child: const Icon(LucideIcons.check, size: 22, color: AppColors.hueMint600),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(child: Text(doneLabel ?? s.strings.common.done_q, style: _cardTitle(ar))),
-                            Chevron(rtl: ar, color: AppColors.textHint),
-                          ],
+                        child: ConstrainedBox(
+                          // A 48 target even with the tick hidden at large text.
+                          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                          child: Row(
+                            children: [
+                              // The tick repeats the words beside it; at large text
+                              // the words get its room.
+                              if (!large) ...[
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(color: AppColors.hueMint50, shape: BoxShape.circle),
+                                  child: const Icon(LucideIcons.check, size: 22, color: AppColors.hueMint600),
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(child: Text(doneLabel ?? s.strings.common.done_q, style: _cardTitle(ar))),
+                              Chevron(rtl: ar, color: ContrastPalette.of(context).textHint),
+                            ],
+                          ),
                         ),
                       ),
                     )
@@ -181,7 +197,10 @@ class HomeCheckInCard extends StatelessWidget {
                       child: Text(question ?? s.strings.home.hero_q(s.gender), style: _cardTitle(ar)),
                     ),
                     const SizedBox(height: 6),
-                    Text(note ?? s.strings.home.hero_disclaimer, style: Typo.meta(ar: ar).copyWith(height: 1.45)),
+                    Text(
+                      note ?? s.strings.home.hero_disclaimer,
+                      style: Typo.metaOf(context, ar: ar).copyWith(height: 1.45),
+                    ),
                     const SizedBox(height: 12),
                     // `.h2-ci-actions` — the button at the start, the time beside it,
                     // wrapping under it when the row runs out (long Arabic copy, large
@@ -205,11 +224,11 @@ class HomeCheckInCard extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(LucideIcons.clock, size: 14, color: AppColors.textTertiary),
+                              Icon(LucideIcons.clock, size: 14, color: ContrastPalette.of(context).textTertiary),
                               const SizedBox(width: 6),
                               Text(
                                 s.strings.home.hero_time,
-                                style: Typo.meta(ar: ar).copyWith(fontWeight: FontWeight.w600),
+                                style: Typo.metaOf(context, ar: ar).copyWith(fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
@@ -303,7 +322,7 @@ class _WeekStrip extends StatelessWidget {
                       style: Typo.meta(ar: s.rtl).copyWith(
                         fontSize: FontSizes.eyebrow,
                         fontWeight: FontWeight.w600,
-                        color: today ? AppColors.textPrimary : AppColors.textHint,
+                        color: today ? AppColors.textPrimary : ContrastPalette.of(context).textHint,
                       ),
                     ),
                   ],
@@ -441,6 +460,7 @@ class HomeVitalsCard extends StatelessWidget {
     final p = s.strings.profile;
     const hairline = BorderSide(color: AppColors.hairlineSoft);
     final big = isChild ? weight : bp;
+    final large = BalsmWindow.isLargeText(context);
     final cells = isChild
         ? [
             _VitalCell(
@@ -525,10 +545,15 @@ class HomeVitalsCard extends StatelessWidget {
                   else
                     _VitalLabel(icon: LucideIcons.activity, color: AppColors.hueViolet, label: p.m_bp, size: 15),
                   const SizedBox(height: 4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  // The reading, with its state beside it — or under it at
+                  // large text, where the big digits need the whole width.
+                  Flex(
+                    direction: large ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.end,
                     children: [
-                      Expanded(
+                      Flexible(
+                        flex: large ? 0 : 1,
+                        fit: FlexFit.tight,
                         child: Text.rich(
                           TextSpan(
                             children: [
@@ -536,7 +561,8 @@ class HomeVitalsCard extends StatelessWidget {
                                 text: big ?? '—',
                                 style: Typo.num(size: FontSizes.hero).copyWith(height: 1, letterSpacing: -1.2),
                               ),
-                              if (big != null) TextSpan(text: ' ${isChild ? c.unit_kg : c.unit_bp}', style: _unit(ar)),
+                              if (big != null)
+                                TextSpan(text: ' ${isChild ? c.unit_kg : c.unit_bp}', style: _unit(context, ar)),
                             ],
                           ),
                           textDirection: TextDirection.ltr,
@@ -547,7 +573,8 @@ class HomeVitalsCard extends StatelessWidget {
                         const SizedBox(width: 12),
                         Padding(
                           padding: const EdgeInsetsDirectional.only(bottom: 4),
-                          child: Text(weighedOn!, textDirection: TextDirection.ltr, style: Typo.meta(ar: ar)),
+                          child:
+                              Text(weighedOn!, textDirection: TextDirection.ltr, style: Typo.metaOf(context, ar: ar)),
                         ),
                       ],
                       if (!isChild && bp != null) ...[
@@ -567,15 +594,26 @@ class HomeVitalsCard extends StatelessWidget {
               ),
             ),
           ),
-          pair(0, top: true),
-          pair(2, top: false),
+          // Large text: one reading per line; two across left a word like
+          // "Rough" no room.
+          if (large)
+            ...cells.indexed.map(
+              (e) => DecoratedBox(
+                decoration: BoxDecoration(border: Border(top: e.$1 == 0 ? BorderSide.none : hairline)),
+                child: e.$2,
+              ),
+            )
+          else ...[
+            pair(0, top: true),
+            pair(2, top: false),
+          ],
         ],
       ),
     );
   }
 
-  static TextStyle _unit(bool ar) =>
-      Typo.meta(ar: ar).copyWith(fontWeight: FontWeight.w600, letterSpacing: 0, height: 1);
+  static TextStyle _unit(BuildContext context, bool ar) =>
+      Typo.metaOf(context, ar: ar).copyWith(fontWeight: FontWeight.w600, letterSpacing: 0, height: 1);
 
   /// "150/85" as "150 over 85": the slash reads as a date or "slash".
   static String _spokenPair(CheckinStrings c, String pair) => switch (pair.split('/')) {
@@ -600,12 +638,7 @@ class _VitalLabel extends StatelessWidget {
         Icon(icon, size: size, color: color),
         const SizedBox(width: 7),
         Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
-          ),
+          child: Text(label, style: Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600)),
         ),
       ],
     );
@@ -662,11 +695,10 @@ class _VitalCell extends StatelessWidget {
               TextSpan(
                 children: [
                   TextSpan(text: v ?? '—', style: style),
-                  if (v != null && unit != null) TextSpan(text: ' $unit', style: HomeVitalsCard._unit(ar)),
+                  if (v != null && unit != null) TextSpan(text: ' $unit', style: HomeVitalsCard._unit(context, ar)),
                 ],
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              // A reading is never cut short; at large text it wraps.
               textDirection: numeric ? TextDirection.ltr : null,
               textAlign: ar ? TextAlign.right : TextAlign.left,
             ),
@@ -718,8 +750,9 @@ class HomeSectionHead extends StatelessWidget {
               child: Text(
                 ar ? title : title.toUpperCase(),
                 style: ar
-                    ? Typo.bodySm(ar: true).copyWith(fontWeight: FontWeight.w700, color: AppColors.textTertiary)
-                    : Typo.eyebrow(AppColors.textTertiary),
+                    ? Typo.bodySm(ar: true)
+                        .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textTertiary)
+                    : Typo.eyebrow(ContrastPalette.of(context).textTertiary),
               ),
             ),
           ),
@@ -824,7 +857,7 @@ class MetricTile extends StatelessWidget {
     final footColor = switch (footTone) {
       true => AppColors.danger,
       false => AppColors.hueMintInk,
-      null => AppColors.textTertiary,
+      null => ContrastPalette.of(context).textTertiary,
     };
     // Label, value, unit and footnote read as one tile.
     return MergeSemantics(
@@ -833,7 +866,7 @@ class MetricTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
+          border: ContrastPalette.of(context).boxBorder,
           boxShadow: AppShadows.xs,
         ),
         child: Column(
@@ -841,14 +874,14 @@ class MetricTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 15, color: AppColors.textTertiary),
+                Icon(icon, size: 15, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 7),
                 Flexible(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+                    style: Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -883,8 +916,8 @@ class MetricTile extends StatelessWidget {
                       unit,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+                      style: Typo.bodySm(ar: s.rtl)
+                          .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
                     ),
                   ),
                 ],
@@ -956,10 +989,13 @@ class HomeShortcutTile extends StatelessWidget {
       decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(AppRadii.iconSquare)),
       child: Icon(icon, size: 20, color: iconFg),
     );
+    // One line in the designed tile; at large text the tiles stack full width
+    // (see the home's shortcuts) and the words wrap rather than being cut.
+    final large = BalsmWindow.isLargeText(context);
     final title = Text(
       label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      maxLines: large ? null : 1,
+      overflow: large ? null : TextOverflow.ellipsis,
       style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.25),
     );
     final sub = Text.rich(
@@ -968,14 +1004,18 @@ class HomeShortcutTile extends StatelessWidget {
           if (value != '')
             TextSpan(
               text: value ?? '$count',
-              style: Typo.num(size: FontSizes.eyebrow, weight: FontWeight.w700, color: AppColors.textSecondary),
+              style: Typo.num(
+                size: FontSizes.eyebrow,
+                weight: FontWeight.w700,
+                color: ContrastPalette.of(context).textSecondary,
+              ),
             ),
           TextSpan(text: value == '' ? unit : ' $unit'),
         ],
       ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: Typo.meta(ar: ar).copyWith(fontSize: FontSizes.eyebrow),
+      maxLines: large ? null : 1,
+      overflow: large ? null : TextOverflow.ellipsis,
+      style: Typo.metaOf(context, ar: ar).copyWith(fontSize: FontSizes.eyebrow),
     );
     return Semantics(
       button: true,

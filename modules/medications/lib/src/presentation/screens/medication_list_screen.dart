@@ -134,7 +134,7 @@ class _EmptyState extends ConsumerWidget {
             Text(
               m.listEmptyBody,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+              style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
             ),
           ],
         ),

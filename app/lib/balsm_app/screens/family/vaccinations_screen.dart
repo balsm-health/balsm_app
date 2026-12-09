@@ -128,7 +128,7 @@ class _Empty extends StatelessWidget {
             child: Text(
               v.empty_b(s.gender),
               textAlign: TextAlign.center,
-              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
             ),
           ),
         ],
@@ -164,7 +164,7 @@ class _NextDose extends StatelessWidget {
             const SizedBox(height: 2),
             Row(
               children: [
-                const Icon(LucideIcons.calendar, size: 14, color: AppColors.textSecondary),
+                Icon(LucideIcons.calendar, size: 14, color: ContrastPalette.of(context).textSecondary),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text.rich(
@@ -175,13 +175,13 @@ class _NextDose extends StatelessWidget {
                           style: Typo.num(
                             size: FontSizes.bodySm,
                             weight: FontWeight.w500,
-                            color: AppColors.textSecondary,
+                            color: ContrastPalette.of(context).textSecondary,
                           ),
                         ),
                         TextSpan(text: ' · ${v.in_days(VaccinationStatus.daysBetween(today, due))}'),
                       ],
                     ),
-                    style: Typo.bodySm(ar: s.rtl),
+                    style: Typo.bodySmOf(context, ar: s.rtl),
                   ),
                 ),
               ],
@@ -204,12 +204,19 @@ class _PastDueRow extends StatelessWidget {
     final v = s.strings.vacc;
     final due = record.nextDueOn!;
     final ago = VaccinationStatus.daysBetween(due, today);
+    final large = BalsmWindow.isLargeText(context);
+    final recordButton = PButton(v.record, variant: BtnVariant.secondary, size: BtnSize.sm, ar: s.rtl, onTap: onRecord);
     return PCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          const IconSquare(LucideIcons.clock, bg: AppColors.ink50, fg: AppColors.textSecondary, iconSize: 18),
+          IconSquare(
+            LucideIcons.clock,
+            bg: AppColors.ink50,
+            fg: ContrastPalette.of(context).textSecondary,
+            iconSize: 18,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: MergeSemantics(
@@ -222,14 +229,15 @@ class _PastDueRow extends StatelessWidget {
                   ),
                   Text(
                     '${v.was_due(formatDay(due))} · ${ago == 0 ? v.due_today : v.days_ago(ago)}',
-                    style: Typo.meta(ar: s.rtl),
+                    style: Typo.metaOf(context, ar: s.rtl),
                   ),
+                  // Large text: the button under the words, which keep the width.
+                  if (large) ...[const SizedBox(height: 8), recordButton],
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          PButton(v.record, variant: BtnVariant.secondary, size: BtnSize.sm, ar: s.rtl, onTap: onRecord),
+          if (!large) ...[const SizedBox(width: 8), recordButton],
         ],
       ),
     );
@@ -277,19 +285,24 @@ class _GivenRow extends StatelessWidget {
                           TextSpan(text: '${v.dose(record.doseNumber)} · '),
                           TextSpan(
                             text: formatDay(record.administeredOn),
-                            style:
-                                Typo.num(size: FontSizes.meta, weight: FontWeight.w500, color: AppColors.textTertiary),
+                            style: Typo.num(
+                              size: FontSizes.meta,
+                              weight: FontWeight.w500,
+                              color: ContrastPalette.of(context).textTertiary,
+                            ),
                           ),
                           if (record.clinic != null) TextSpan(text: ' · ${record.clinic}'),
                         ],
                       ),
-                      style: Typo.meta(ar: s.rtl),
+                      style: Typo.metaOf(context, ar: s.rtl),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              const ExcludeSemantics(child: Icon(LucideIcons.pencil, size: 15, color: AppColors.textTertiary)),
+              ExcludeSemantics(
+                child: Icon(LucideIcons.pencil, size: 15, color: ContrastPalette.of(context).textTertiary),
+              ),
             ],
           ),
         ),
@@ -426,7 +439,7 @@ class _AddVaccinationScreenState extends ConsumerState<AddVaccinationScreen> {
               maxLength: VaccinationRecord.maxVaccineLength,
               onChanged: (_) => setState(() {}),
               style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-              decoration: logInputDecoration(s, v.f_name_ph),
+              decoration: logInputDecoration(context, s, v.f_name_ph),
             ),
           ),
         ),
@@ -442,7 +455,7 @@ class _AddVaccinationScreenState extends ConsumerState<AddVaccinationScreen> {
               maxLength: VaccinationRecord.maxClinicLength,
               onChanged: (_) => setState(() {}),
               style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-              decoration: logInputDecoration(s, v.f_clinic_ph),
+              decoration: logInputDecoration(context, s, v.f_clinic_ph),
             ),
           ),
         ),
@@ -554,13 +567,16 @@ class _DoseChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: active ? s.accent.main : AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(color: active ? s.accent.main : AppColors.border, width: 1.5),
+            border: Border.all(
+              color: active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+              width: ContrastPalette.of(context).outline(1.5),
+            ),
           ),
           child: Text(
             '$n',
             style: Typo.num(
               weight: FontWeight.w700,
-              color: active ? ColorContrast.onFill(s.accent.main) : AppColors.textSecondary,
+              color: active ? ColorContrast.onFill(s.accent.main) : ContrastPalette.of(context).textSecondary,
             ),
           ),
         ),

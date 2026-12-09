@@ -108,7 +108,7 @@ class _LegalSheet extends ConsumerWidget {
                           style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                         ),
                         const SizedBox(height: 6),
-                        Text(sec.$2, style: Typo.bodySm(ar: ar).copyWith(height: 1.65)),
+                        Text(sec.$2, style: Typo.bodySmOf(context, ar: ar).copyWith(height: 1.65)),
                       ],
                     ),
                   );
@@ -122,11 +122,11 @@ class _LegalSheet extends ConsumerWidget {
                         TextSpan(text: '${s.strings.auth.legal_updated} '),
                         TextSpan(
                           text: kLegalNoticeVersion,
-                          style: Typo.num(size: FontSizes.eyebrow, color: AppColors.textTertiary),
+                          style: Typo.num(size: FontSizes.eyebrow, color: ContrastPalette.of(context).textTertiary),
                         ),
                       ],
                     ),
-                    style: Typo.meta(ar: ar).copyWith(fontSize: FontSizes.eyebrow),
+                    style: Typo.metaOf(context, ar: ar).copyWith(fontSize: FontSizes.eyebrow),
                   ),
                 ),
               ],
@@ -163,12 +163,12 @@ class _TermsLineState extends State<TermsLine> {
   Widget build(BuildContext context) {
     final s = widget.s;
     final a = s.strings.auth;
-    final base = Typo.meta(ar: s.rtl).copyWith(height: 1.5);
+    final base = Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5);
     final link = base.copyWith(
-      color: s.accent.d,
+      color: ContrastPalette.of(context).accent(s.accent).d,
       fontWeight: FontWeight.w600,
       decoration: TextDecoration.underline,
-      decorationColor: s.accent.d,
+      decorationColor: ContrastPalette.of(context).accent(s.accent).d,
     );
     // A screen reader gets the whole sentence first, then the two links, each
     // activatable. The "and" between them and the closing "." would be read

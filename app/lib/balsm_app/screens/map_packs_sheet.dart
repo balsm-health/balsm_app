@@ -67,7 +67,7 @@ class _MapPacksSheetState extends ConsumerState<_MapPacksSheet> {
                   decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink100))),
                   child: Row(
                     children: [
-                      const Icon(LucideIcons.download, size: 20, color: AppColors.textTertiary),
+                      Icon(LucideIcons.download, size: 20, color: ContrastPalette.of(context).textTertiary),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -93,7 +93,7 @@ class _MapPacksSheetState extends ConsumerState<_MapPacksSheet> {
               padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 0),
               child: Text(
                 s.strings.map_packs.offline_notice,
-                style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textTertiary),
+                style: Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
             ),
           Flexible(
@@ -123,7 +123,7 @@ class _MapPacksSheetState extends ConsumerState<_MapPacksSheet> {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border, width: 1.5),
+        border: Border.all(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       child: Row(
         children: [
@@ -140,7 +140,7 @@ class _MapPacksSheetState extends ConsumerState<_MapPacksSheet> {
                   item.availability == MapPackAvailability.downloading
                       ? '$sizeLabel · ${(item.progress * 100).round()}%'
                       : '$sizeLabel · ${_statusLabel(s, item.availability)}',
-                  style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textTertiary),
+                  style: Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textTertiary),
                 ),
               ],
             ),

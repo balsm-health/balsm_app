@@ -94,7 +94,7 @@ class _ReauthFormState extends ConsumerState<ReauthForm> {
         const SizedBox(height: 6),
         Text(
           m.verifyBody,
-          style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+          style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
         ),
         const SizedBox(height: 16),
         BalsmSegmented<ReauthChannel>(

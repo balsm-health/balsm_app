@@ -221,7 +221,10 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(0, 4, 0, 14),
-          child: Text(c.care_intro, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5)),
+          child: Text(
+            c.care_intro,
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
+          ),
         ),
         if (imported > 0) _ImportedBanner(s: s, count: imported),
         if (team.isNotEmpty) ...[
@@ -274,13 +277,14 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
                 Text(
                   c.care_empty,
                   textAlign: TextAlign.center,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   c.care_add_help(s.gender),
                   textAlign: TextAlign.center,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5),
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
                 ),
               ],
             ),
@@ -294,12 +298,17 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
                 const SizedBox(height: 10),
                 Text(
                   c.care_no_match,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
                 ),
                 const SizedBox(height: 6),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 240),
-                  child: Text(c.care_no_match_h(s.gender), textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+                  child: Text(
+                    c.care_no_match_h(s.gender),
+                    textAlign: TextAlign.center,
+                    style: Typo.metaOf(context, ar: s.rtl),
+                  ),
                 ),
               ],
             ),
@@ -431,7 +440,7 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Icon(icon, size: 12, color: AppColors.textTertiary),
+                child: Icon(icon, size: 12, color: ContrastPalette.of(context).textTertiary),
               ),
               const SizedBox(width: 4),
               // Flexible, not Expanded: an LTR run (a phone number, an email) in
@@ -443,7 +452,7 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
                   textDirection: ltr ? TextDirection.ltr : null,
                   style: Typo.bodySm(ar: s.rtl).copyWith(
                     fontSize: FontSizes.meta,
-                    color: AppColors.textTertiary,
+                    color: ContrastPalette.of(context).textTertiary,
                     height: 1.45,
                     fontStyle: italic ? FontStyle.italic : null,
                   ),
@@ -461,13 +470,17 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                child: Icon(careTypeIcon(provider.type), size: 22, color: AppColors.textTertiary),
-              ),
-              const SizedBox(width: 14),
+              // The type glyph repeats the chip by the name; at large text the
+              // name gets its room instead.
+              if (!BalsmWindow.isLargeText(context)) ...[
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
+                  child: Icon(careTypeIcon(provider.type), size: 22, color: ContrastPalette.of(context).textTertiary),
+                ),
+                const SizedBox(width: 14),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -496,11 +509,15 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(careTypeIcon(provider.type), size: 11, color: AppColors.textTertiary),
+                                  Icon(
+                                    careTypeIcon(provider.type),
+                                    size: 11,
+                                    color: ContrastPalette.of(context).textTertiary,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     careTypeLabel(c, provider.type),
-                                    style: Typo.meta(ar: s.rtl)
+                                    style: Typo.metaOf(context, ar: s.rtl)
                                         .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w700),
                                   ),
                                 ],
@@ -513,7 +530,10 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
                     if (provider.specialty case final String v when v.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(v, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                        child: Text(
+                          v,
+                          style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                        ),
                       ),
                     if (provider.placeLine case final String v?) line(LucideIcons.mapPin, v),
                     if (widget.onDirections != null)
@@ -636,12 +656,13 @@ class _CareSearchField extends StatelessWidget {
         onChanged: (_) => onChanged(),
         style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.body),
         decoration: InputDecoration(
-          hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
+          hintStyle:
+              Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
           filled: true,
           fillColor: AppColors.white,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 13),
-          prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textHint),
+          prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textHint),
           prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 40),
           suffixIcon: controller.text.isEmpty
               ? null
@@ -666,7 +687,7 @@ class _CareSearchField extends StatelessWidget {
                             height: 24,
                             alignment: Alignment.center,
                             decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                            child: const Icon(LucideIcons.x, size: 13, color: AppColors.textTertiary),
+                            child: Icon(LucideIcons.x, size: 13, color: ContrastPalette.of(context).textTertiary),
                           ),
                         ),
                       ),
@@ -674,8 +695,8 @@ class _CareSearchField extends StatelessWidget {
                   ),
                 ),
           suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-          border: border(AppColors.border),
-          enabledBorder: border(AppColors.border),
+          border: border(ContrastPalette.of(context).border),
+          enabledBorder: border(ContrastPalette.of(context).border),
           focusedBorder: border(s.accent.main),
         ).withUnspokenHint(hint),
       ),
@@ -713,31 +734,45 @@ class _TypeChip extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       child: Pressable(
         onTap: onTap,
-        child: SizedBox(
-          height: BalsmWindow.touchTarget,
+        // Floors, not fixed heights: at large system text the pill and its
+        // target grow with the label instead of clipping it.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
           child: Center(
             widthFactor: 1,
             child: AnimatedContainer(
               duration: Motion.fast,
               curve: Motion.easeOut,
-              height: tall ? 38 : 32,
-              padding: EdgeInsets.symmetric(horizontal: tall ? 13 : 11),
+              constraints: BoxConstraints(minHeight: tall ? 38 : 32),
+              padding: EdgeInsets.symmetric(horizontal: tall ? 13 : 11, vertical: 3),
               decoration: BoxDecoration(
                 color: active ? s.accent.bg : AppColors.white,
                 borderRadius: BorderRadius.circular(AppRadii.pill),
-                border: Border.all(color: active ? s.accent.main : AppColors.border, width: tall ? 1.5 : 1),
+                border: Border.all(
+                  color:
+                      active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+                  width: ContrastPalette.of(context).outline(tall ? 1.5 : 1),
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: tall ? 15 : 13, color: active ? s.accent.d : AppColors.textTertiary),
+                  Icon(
+                    icon,
+                    size: tall ? 15 : 13,
+                    color: active ? s.accent.d : ContrastPalette.of(context).textTertiary,
+                  ),
                   const SizedBox(width: 5),
                   Text(
                     label,
                     style: Typo.body(ar: s.rtl).copyWith(
                       fontSize: tall ? FontSizes.bodySm : FontSizes.meta,
                       fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                      color: active ? s.accent.d : (tall ? AppColors.textSecondary : AppColors.textTertiary),
+                      color: active
+                          ? s.accent.d
+                          : (tall
+                              ? ContrastPalette.of(context).textSecondary
+                              : ContrastPalette.of(context).textTertiary),
                     ),
                   ),
                 ],
@@ -1058,7 +1093,7 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(c.care_add_note, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+                  Text(c.care_add_note, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
                   const SizedBox(height: 16),
                   _Eyebrow(c.care_f_type, s: s),
                   const SizedBox(height: 10),
@@ -1236,8 +1271,11 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
                             const SizedBox(height: 4),
                             Text(
                               c.care_delete_h,
-                              style: Typo.meta(ar: s.rtl)
-                                  .copyWith(fontSize: FontSizes.meta, color: AppColors.textSecondary, height: 1.5),
+                              style: Typo.meta(ar: s.rtl).copyWith(
+                                fontSize: FontSizes.meta,
+                                color: ContrastPalette.of(context).textSecondary,
+                                height: 1.5,
+                              ),
                             ),
                             const SizedBox(height: 12),
                             Row(
@@ -1294,7 +1332,7 @@ class _LinkRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
       ),
       child: Row(
         children: [
@@ -1313,7 +1351,7 @@ class _LinkRow extends StatelessWidget {
                     padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
                     child: Row(
                       children: [
-                        const Icon(LucideIcons.link, size: 16, color: AppColors.textTertiary),
+                        Icon(LucideIcons.link, size: 16, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -1325,7 +1363,7 @@ class _LinkRow extends StatelessWidget {
                                 .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                           ),
                         ),
-                        const Icon(LucideIcons.externalLink, size: 14, color: AppColors.textTertiary),
+                        Icon(LucideIcons.externalLink, size: 14, color: ContrastPalette.of(context).textTertiary),
                       ],
                     ),
                   ),
@@ -1370,7 +1408,7 @@ class _AttachEmpty extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             child: Row(
               children: [
-                const Icon(LucideIcons.paperclip, size: 16, color: AppColors.textTertiary),
+                Icon(LucideIcons.paperclip, size: 16, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -1379,11 +1417,11 @@ class _AttachEmpty extends StatelessWidget {
                       Text(
                         c.care_attach_empty,
                         style: Typo.bodySm(ar: s.rtl)
-                            .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                            .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(c.care_attach_empty_h, style: Typo.meta(ar: s.rtl)),
+                        child: Text(c.care_attach_empty_h, style: Typo.metaOf(context, ar: s.rtl)),
                       ),
                     ],
                   ),
@@ -1414,7 +1452,8 @@ class _LabelledPhone extends StatelessWidget {
           ExcludeSemantics(
             child: Text(
               label,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+              style: Typo.bodySm(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
             ),
           ),
           const SizedBox(height: 6),
@@ -1431,7 +1470,7 @@ class _Eyebrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text(label.toUpperCase(), style: Typo.eyebrow(AppColors.textTertiary, ar: s.rtl));
+      Text(label.toUpperCase(), style: Typo.eyebrow(ContrastPalette.of(context).textTertiary, ar: s.rtl));
 }
 
 /// Labelled `.b-input`, single- or multi-line.
@@ -1469,7 +1508,8 @@ class _Field extends StatelessWidget {
         ExcludeSemantics(
           child: Text(
             label,
-            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            style: Typo.bodySm(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
           ),
         ),
         const SizedBox(height: 6),
@@ -1486,13 +1526,14 @@ class _Field extends StatelessWidget {
             style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
+              hintStyle: Typo.body(ar: s.rtl)
+                  .copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
               isDense: true,
               filled: true,
               fillColor: AppColors.white,
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: border(AppColors.border),
-              enabledBorder: border(AppColors.border),
+              border: border(ContrastPalette.of(context).border),
+              enabledBorder: border(ContrastPalette.of(context).border),
               focusedBorder: border(s.accent.main),
             ),
           ),
@@ -1527,7 +1568,8 @@ class _MapLinkField extends StatelessWidget {
         ExcludeSemantics(
           child: Text(
             c.care_f_map,
-            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            style: Typo.bodySm(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
           ),
         ),
         const SizedBox(height: 6),
@@ -1545,12 +1587,13 @@ class _MapLinkField extends StatelessWidget {
             style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
             decoration: InputDecoration(
               hintText: c.care_ph_map,
-              hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
+              hintStyle: Typo.body(ar: s.rtl)
+                  .copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
               isDense: true,
               filled: true,
               fillColor: AppColors.white,
               contentPadding: const EdgeInsets.symmetric(vertical: 15),
-              prefixIcon: const Icon(LucideIcons.mapPinned, size: 16, color: AppColors.textTertiary),
+              prefixIcon: Icon(LucideIcons.mapPinned, size: 16, color: ContrastPalette.of(context).textTertiary),
               prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: BalsmWindow.touchTarget),
               // IntrinsicWidth, not a bare Padding: [MinTapTarget] centres its
               // child, and a Center under loose constraints expands to fill them —
@@ -1578,11 +1621,14 @@ class _MapLinkField extends StatelessWidget {
               // outside the box.
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                borderSide: BorderSide(
+                  color: ContrastPalette.of(context).border,
+                  width: ContrastPalette.of(context).outline(1.5),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
               ),
             ),
           ),
@@ -1591,7 +1637,7 @@ class _MapLinkField extends StatelessWidget {
         if (looksWrong)
           Text(c.care_map_bad, style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, color: AppColors.danger))
         else if (controller.text.trim().isEmpty)
-          Text(c.care_map_help, style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, height: 1.5)),
+          Text(c.care_map_help, style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.meta, height: 1.5)),
       ],
     );
   }

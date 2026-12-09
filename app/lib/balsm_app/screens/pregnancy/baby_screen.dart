@@ -85,14 +85,14 @@ class _BabyScreenState extends ConsumerState<BabyScreen> {
         if (b.givenName == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(p.name_hint, style: Typo.bodySm(ar: s.rtl)),
+            child: Text(p.name_hint, style: Typo.bodySmOf(context, ar: s.rtl)),
           ),
         ...sections.expand((e) {
           final (kind, title) = e;
           return [
             FamilySecHead(title),
             if (items.where((i) => i.kind == kind).isEmpty)
-              Text(p.nothing_yet, style: Typo.meta(ar: s.rtl))
+              Text(p.nothing_yet, style: Typo.metaOf(context, ar: s.rtl))
             else
               RowsCard(
                 children: [
@@ -105,7 +105,7 @@ class _BabyScreenState extends ConsumerState<BabyScreen> {
         }),
         Padding(
           padding: const EdgeInsets.only(top: 16),
-          child: Text(p.as_entered, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+          child: Text(p.as_entered, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
         ),
       ],
     );
@@ -157,7 +157,7 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
             controller: _name,
             autofocus: true,
             maxLength: BirthDetails.maxNameLength,
-            decoration: fieldDecoration(s, p.name_ph).copyWith(counterText: ''),
+            decoration: fieldDecoration(context, s, p.name_ph).copyWith(counterText: ''),
           ),
         ),
         const SizedBox(height: 14),

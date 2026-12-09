@@ -170,7 +170,10 @@ class EntryHistorySheet extends ConsumerWidget {
                     children: [
                       Text(a.history_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
-                      Text(a.history_sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                      Text(
+                        a.history_sub,
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                      ),
                     ],
                   ),
                 ),
@@ -201,9 +204,9 @@ class EntryHistorySheet extends ConsumerWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(LucideIcons.lock, size: 13, color: AppColors.textTertiary),
+                      Icon(LucideIcons.lock, size: 13, color: ContrastPalette.of(context).textTertiary),
                       const SizedBox(width: 6),
-                      Expanded(child: Text(a.locked, style: Typo.meta(ar: s.rtl))),
+                      Expanded(child: Text(a.locked, style: Typo.metaOf(context, ar: s.rtl))),
                     ],
                   ),
                 ],
@@ -250,7 +253,11 @@ class _HistoryLine extends StatelessWidget {
                 height: 34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: self ? s.accent.bg : AppColors.hueBlue50, shape: BoxShape.circle),
-                child: Icon(_icon(event), size: 16, color: self ? s.accent.d : AppColors.hueBlue),
+                child: Icon(
+                  _icon(event),
+                  size: 16,
+                  color: self ? ContrastPalette.of(context).accent(s.accent).d : AppColors.hueBlue,
+                ),
               ),
               if (!last)
                 Expanded(
@@ -274,7 +281,7 @@ class _HistoryLine extends StatelessWidget {
                     verb,
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
-                  Text(meta, style: Typo.meta(ar: s.rtl)),
+                  Text(meta, style: Typo.metaOf(context, ar: s.rtl)),
                 ],
               ),
             ),

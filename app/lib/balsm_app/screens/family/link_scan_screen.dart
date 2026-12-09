@@ -107,7 +107,7 @@ class _LinkScanScreenState extends ConsumerState<LinkScanScreen> {
           decoration: BoxDecoration(
             color: AppColors.hueMint50,
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
+            border: ContrastPalette.of(context).boxBorder,
           ),
           child: Row(
             children: [
@@ -132,13 +132,17 @@ class _LinkScanScreenState extends ConsumerState<LinkScanScreen> {
         const SizedBox(height: 18),
         Text(
           s.strings.family.f_relation,
-          style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          style: Typo.meta(ar: s.rtl)
+              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
         ),
         const SizedBox(height: 8),
         _RelationPicks(screen: _screen),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(2, 16, 2, 0),
-          child: Text(c.fam_approval_note, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+          child: Text(
+            c.fam_approval_note,
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+          ),
         ),
       ],
     );

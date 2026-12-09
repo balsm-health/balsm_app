@@ -101,7 +101,7 @@ class HomeScreen extends ConsumerWidget {
                         color: avatarColor,
                         onTap: () => family ? showFamilyAccountSheet(context) : showAccountSwitcher(context),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(child: HomeGreeting(firstName: firstName)),
                     ],
                   ),
@@ -285,26 +285,33 @@ class _AvatarButton extends StatelessWidget {
       child: Pressable(
         onTap: onTap,
         scale: 0.95,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Avatar(initials: initials, color: color, fontSize: FontSizes.body, ar: s.rtl),
-            // The canvas's status dot: 12px in the accent, ringed in the
-            // screen colour so it reads as cut out of the circle.
-            PositionedDirectional(
-              bottom: 0,
-              end: 0,
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: s.accent.main,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+        // The 44px avatar sits in a 48×48 tap target: as its own node the
+        // button must meet the minimum size by itself.
+        child: SizedBox.square(
+          dimension: 48,
+          child: Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Avatar(initials: initials, color: color, fontSize: FontSizes.body, ar: s.rtl),
+                // The canvas's status dot: 12px in the accent, ringed in the
+                // screen colour so it reads as cut out of the circle.
+                PositionedDirectional(
+                  bottom: 0,
+                  end: 0,
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: s.accent.main,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -350,7 +357,10 @@ class _Shortcut extends StatelessWidget {
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 1),
-                  Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                  Text(
+                    subtitle,
+                    style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                  ),
                 ],
               ),
             ),
@@ -427,8 +437,11 @@ class _Shortcuts extends ConsumerWidget {
         row: row,
       ),
     ];
-    if (row) {
+    // Large text: three tiles across leave each label a few characters, so
+    // they stack full width instead.
+    if (row || BalsmWindow.isLargeText(context)) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ...tiles.indexed.expand((e) => [if (e.$1 > 0) const SizedBox(height: 8), e.$2]),
         ],
@@ -558,7 +571,10 @@ class _ViewingBanner extends StatelessWidget {
                   style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 2),
-                Text(s.strings.home.viewing_own_data(s.gender), style: Typo.meta(ar: s.rtl).copyWith(height: 1.4)),
+                Text(
+                  s.strings.home.viewing_own_data(s.gender),
+                  style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.4),
+                ),
               ],
             ),
           ),
@@ -591,7 +607,7 @@ class HomeGreeting extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(s.strings.home.greet, style: Typo.meta(ar: s.rtl)),
+        Text(s.strings.home.greet, style: Typo.metaOf(context, ar: s.rtl)),
         if (name.isNotEmpty)
           Text(
             name,

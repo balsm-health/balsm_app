@@ -153,7 +153,7 @@ class _BirthScreenState extends ConsumerState<BirthScreen> {
                 p.arrived_t,
                 style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
               ),
-              Text(multi ? p.arrived_b_multi : p.arrived_b, style: Typo.bodySm(ar: s.rtl)),
+              Text(multi ? p.arrived_b_multi : p.arrived_b, style: Typo.bodySmOf(context, ar: s.rtl)),
             ],
           ),
         ),
@@ -186,7 +186,7 @@ class _BirthScreenState extends ConsumerState<BirthScreen> {
                 controller: _name,
                 maxLength: BirthDetails.maxNameLength,
                 onChanged: (v) => draft().setName(v),
-                decoration: fieldDecoration(s, null).copyWith(counterText: ''),
+                decoration: fieldDecoration(context, s, null).copyWith(counterText: ''),
               ),
             ),
           ),
@@ -197,7 +197,7 @@ class _BirthScreenState extends ConsumerState<BirthScreen> {
             label: p.moves,
             help: p.me_stay,
             child: its.isEmpty
-                ? Text(p.no_records, style: Typo.meta(ar: s.rtl))
+                ? Text(p.no_records, style: Typo.metaOf(context, ar: s.rtl))
                 : _KeepRecords(draftKey: _key, items: its),
           ),
         ],

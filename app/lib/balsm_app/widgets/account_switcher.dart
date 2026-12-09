@@ -188,6 +188,7 @@ class _AccountRow extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final sub = (handle != null && handle!.isNotEmpty)
         ? (handle!.startsWith('@') || active ? (handle!.startsWith('@') ? handle! : '@$handle') : handle!)
         : s.strings.common.acc_active;
@@ -229,12 +230,12 @@ class _AccountRow extends StatelessWidget {
                     textDirection: handle != null && handle!.startsWith('@') || (handle?.contains('@') ?? false)
                         ? TextDirection.ltr
                         : s.dir,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                    style: Typo.bodySm(ar: s.rtl).copyWith(color: palette.textTertiary),
                   ),
                 ],
               ),
             ),
-            if (active) Icon(LucideIcons.checkCircle2, size: 22, color: s.accent.main),
+            if (active) Icon(LucideIcons.checkCircle2, size: 22, color: ContrastPalette.of(context).ink(s.accent.main)),
           ],
         ),
       ),
@@ -250,12 +251,12 @@ class _EmptyAccount extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
         child: Row(
           children: [
-            const Icon(LucideIcons.userCircle2, size: 22, color: AppColors.textTertiary),
+            Icon(LucideIcons.userCircle2, size: 22, color: ContrastPalette.of(context).textTertiary),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 s.strings.common.acc_not_signed_in,
-                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
             ),
           ],
@@ -345,6 +346,7 @@ class _LinkRequests extends StatelessWidget {
   final PatientAppState s;
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 0),
       child: Column(
@@ -354,7 +356,8 @@ class _LinkRequests extends StatelessWidget {
             header: true,
             child: Text(
               s.strings.common.fam_link_requests.toUpperCase(),
-              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, letterSpacing: s.rtl ? 0 : 1.6),
+              style:
+                  Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w700, letterSpacing: s.rtl ? 0 : 1.6),
             ),
           ),
           const SizedBox(height: 10),
@@ -365,7 +368,7 @@ class _LinkRequests extends StatelessWidget {
               decoration: BoxDecoration(
                 color: s.accent.bg,
                 borderRadius: BorderRadius.circular(AppRadii.lg),
-                border: Border.all(color: AppColors.border),
+                border: ContrastPalette.of(context).boxBorder,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,7 +392,7 @@ class _LinkRequests extends StatelessWidget {
                             Text(
                               [r.relation, if (r.when case final whenText?) whenText].join(' \u00b7 '),
                               style: Typo.bodySm(ar: s.rtl)
-                                  .copyWith(color: AppColors.textTertiary, fontSize: FontSizes.meta),
+                                  .copyWith(color: palette.textTertiary, fontSize: FontSizes.meta),
                             ),
                           ],
                         ),
@@ -612,14 +615,14 @@ class _ChooseCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
+            border: ContrastPalette.of(context).boxBorder,
           ),
           child: Row(
             children: [
               IconSquare(
                 icon,
                 bg: accent ? s.accent.bg : AppColors.ink50,
-                fg: accent ? s.accent.main : AppColors.textSecondary,
+                fg: accent ? ContrastPalette.of(context).ink(s.accent.main) : ContrastPalette.of(context).textSecondary,
                 size: 44,
                 iconSize: 22,
               ),
@@ -633,11 +636,11 @@ class _ChooseCard extends StatelessWidget {
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                     ),
                     const SizedBox(height: 2),
-                    Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                    Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
                   ],
                 ),
               ),
-              Icon(forwardChevron(context), size: 18, color: AppColors.textTertiary),
+              Icon(forwardChevron(context), size: 18, color: ContrastPalette.of(context).textTertiary),
             ],
           ),
         ),
@@ -666,7 +669,7 @@ class _FoundBody extends ConsumerWidget {
           decoration: BoxDecoration(
             color: AppColors.hueMint50,
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
+            border: ContrastPalette.of(context).boxBorder,
           ),
           child: Row(
             children: [
@@ -685,7 +688,10 @@ class _FoundBody extends ConsumerWidget {
         const SizedBox(height: 16),
         _Labeled(s: s, label: c.relation, child: _RelationField(s: s, sheet: sheet)),
         const SizedBox(height: 14),
-        Text(c.fam_approval_note, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+        Text(
+          c.fam_approval_note,
+          style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+        ),
         const SizedBox(height: 18),
         PButton(c.fam_send_request, large: true, block: true, accent: s.accent, ar: s.rtl, onTap: onSend),
         const SizedBox(height: 8),
@@ -731,7 +737,7 @@ class _ManualBody extends ConsumerWidget {
               autofocus: true,
               onChanged: (v) => ref.read(addFamilyMemberDraftProvider(sheet).notifier).setName(v),
               style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-              decoration: _sheetInputDecoration(s, c.member_name_ph),
+              decoration: _sheetInputDecoration(context, s, c.member_name_ph),
             ),
           ),
         ),
@@ -795,7 +801,7 @@ class _RelationField extends ConsumerWidget {
           children: _relations
               .map(
                 (r) => ListTile(
-                  title: Text(r.$2, style: Typo.body(ar: s.rtl)),
+                  title: Text(r.$2, style: Typo.bodyOf(context, ar: s.rtl)),
                   onTap: () => Navigator.pop(ctx, r.$2),
                 ),
               )
@@ -825,10 +831,11 @@ class _RelationField extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => _pick(context, ref),
         child: InputDecorator(
-          decoration: _sheetInputDecoration(s, null),
+          decoration: _sheetInputDecoration(context, s, null),
           child: Text(
             relation.isEmpty ? c.select_relation(s.gender) : relation,
-            style: Typo.body(ar: s.rtl).copyWith(color: relation.isEmpty ? AppColors.textHint : AppColors.textPrimary),
+            style: Typo.body(ar: s.rtl)
+                .copyWith(color: relation.isEmpty ? ContrastPalette.of(context).textHint : AppColors.textPrimary),
           ),
         ),
       ),
@@ -883,10 +890,10 @@ class _DobField extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => _pick(context, ref, dob),
         child: InputDecorator(
-          decoration: _sheetInputDecoration(s, null),
+          decoration: _sheetInputDecoration(context, s, null),
           child: Row(
             children: [
-              const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
+              Icon(LucideIcons.calendar, size: 17, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -897,10 +904,11 @@ class _DobField extends ConsumerWidget {
                   // Dates read left-to-right even in Arabic.
                   textDirection: TextDirection.ltr,
                   textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                  style: Typo.body(ar: s.rtl).copyWith(color: dob == null ? AppColors.textHint : AppColors.textPrimary),
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(color: dob == null ? ContrastPalette.of(context).textHint : AppColors.textPrimary),
                 ),
               ),
-              const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+              Icon(LucideIcons.chevronDown, size: 15, color: ContrastPalette.of(context).textTertiary),
             ],
           ),
         ),
@@ -928,7 +936,8 @@ class _Labeled extends StatelessWidget {
             excluding: labelsChild,
             child: Text(
               label,
-              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+              style: Typo.meta(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
             ),
           ),
           const SizedBox(height: 6),
@@ -937,22 +946,23 @@ class _Labeled extends StatelessWidget {
       );
 }
 
-InputDecoration _sheetInputDecoration(PatientAppState s, String? hint) => InputDecoration(
-      hintText: hint,
-      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
-      filled: true,
-      fillColor: AppColors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: BorderSide(color: s.accent.main, width: 1.5),
-      ),
-    );
+InputDecoration _sheetInputDecoration(BuildContext context, PatientAppState s, String? hint) {
+  final palette = ContrastPalette.of(context);
+  final outline = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(AppRadii.md),
+    borderSide: BorderSide(color: palette.border, width: palette.outline(1.5)),
+  );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: Typo.body(ar: s.rtl).copyWith(color: palette.textHint, fontSize: FontSizes.subhead),
+    filled: true,
+    fillColor: AppColors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+    border: outline,
+    enabledBorder: outline,
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadii.md),
+      borderSide: BorderSide(color: palette.accent(s.accent).main, width: palette.outline(1.5, focused: true)),
+    ),
+  );
+}

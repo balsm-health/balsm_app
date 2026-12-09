@@ -148,6 +148,7 @@ class _FamilyQrScanViewState extends ConsumerState<FamilyQrScanView> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final found = ref.watch(qrScanProvider(_view).select((q) => q is QrScanFound));
     final accentLine = found ? AppColors.hueMint600 : AppColors.white;
@@ -261,7 +262,7 @@ class _FamilyQrScanViewState extends ConsumerState<FamilyQrScanView> {
           ),
         ),
         const SizedBox(height: 14),
-        Text(s.strings.common.fam_code_hint, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+        Text(s.strings.common.fam_code_hint, style: Typo.bodySm(ar: s.rtl).copyWith(color: palette.textTertiary)),
         const SizedBox(height: 10),
         PButton(
           s.strings.common.fam_manual_instead,

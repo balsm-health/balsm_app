@@ -606,7 +606,7 @@ class _ContactRow extends StatelessWidget {
                 Text(
                   rel == null ? c.phone : '$rel · ${c.phone}',
                   textDirection: c.relation == null ? TextDirection.ltr : s.dir,
-                  style: Typo.meta(ar: s.rtl),
+                  style: Typo.metaOf(context, ar: s.rtl),
                 ),
               ],
             ),
@@ -673,13 +673,20 @@ class _HandleField extends ConsumerWidget {
                   padding: const EdgeInsetsDirectional.only(start: 14, end: 2),
                   child: Text(
                     '@',
-                    style: Typo.num(size: FontSizes.subhead, weight: FontWeight.w700, color: AppColors.textTertiary),
+                    style: Typo.num(
+                      size: FontSizes.subhead,
+                      weight: FontWeight.w700,
+                      color: ContrastPalette.of(context).textTertiary,
+                    ),
                   ),
                 ),
                 prefixIconConstraints: const BoxConstraints(),
                 // Status icon: spinner while checking, then check / x / alert.
                 suffixIcon: status == UsernameStatus.checking
-                    ? const Center(widthFactor: 1, child: Spinner(size: 16, stroke: 2, color: AppColors.textTertiary))
+                    ? Center(
+                        widthFactor: 1,
+                        child: Spinner(size: 16, stroke: 2, color: ContrastPalette.of(context).textTertiary),
+                      )
                     : (icon == null ? null : Icon(icon, size: 18, color: statusColor)),
                 suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 filled: true,
@@ -690,14 +697,17 @@ class _HandleField extends ConsumerWidget {
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.md),
                   borderSide: BorderSide(
-                    color: status == UsernameStatus.idle ? AppColors.border : statusColor,
-                    width: 1.5,
+                    color: status == UsernameStatus.idle ? ContrastPalette.of(context).border : statusColor,
+                    width: ContrastPalette.of(context).outline(1.5),
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide:
-                      BorderSide(color: status == UsernameStatus.idle ? s.accent.main : statusColor, width: 1.5),
+                  borderSide: BorderSide(
+                    color:
+                        status == UsernameStatus.idle ? ContrastPalette.of(context).accent(s.accent).main : statusColor,
+                    width: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -726,12 +736,12 @@ class _HandleField extends ConsumerWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(LucideIcons.info, size: 12, color: AppColors.textTertiary),
+              Icon(LucideIcons.info, size: 12, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
                   s.strings.profile.pd_handle_hint,
-                  style: Typo.num(size: FontSizes.meta, color: AppColors.textTertiary),
+                  style: Typo.num(size: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
                 ),
               ),
             ],
@@ -756,11 +766,12 @@ class _Section extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
           child: Row(
             children: [
-              Icon(icon, size: 16, color: s.accent.main),
+              Icon(icon, size: 16, color: ContrastPalette.of(context).accent(s.accent).main),
               const SizedBox(width: 8),
               Text(
                 title,
-                style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                style: Typo.bodySm(ar: s.rtl)
+                    .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
               ),
             ],
           ),
@@ -797,9 +808,9 @@ class _Labeled extends StatelessWidget {
       children: [
         // Read in its own case, not spelled out as capitals.
         if (labelsChild)
-          ExcludeSemantics(child: Text(label.toUpperCase(), style: _labelStyle))
+          ExcludeSemantics(child: Text(label.toUpperCase(), style: _labelStyle(context)))
         else
-          Text(label.toUpperCase(), semanticsLabel: label, style: _labelStyle),
+          Text(label.toUpperCase(), semanticsLabel: label, style: _labelStyle(context)),
         const SizedBox(height: 8),
         child,
       ],
@@ -807,11 +818,11 @@ class _Labeled extends StatelessWidget {
     return merge ? MergeSemantics(child: column) : column;
   }
 
-  TextStyle get _labelStyle => Typo.meta(ar: s.rtl).copyWith(
+  TextStyle _labelStyle(BuildContext context) => Typo.meta(ar: s.rtl).copyWith(
         fontSize: FontSizes.meta,
         fontWeight: FontWeight.w700,
         letterSpacing: s.rtl ? 0 : FontSizes.meta * 0.08,
-        color: AppColors.textTertiary,
+        color: ContrastPalette.of(context).textTertiary,
       );
 }
 
@@ -842,11 +853,14 @@ class _TextFieldRow extends StatelessWidget {
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                borderSide: BorderSide(
+                  color: ContrastPalette.of(context).border,
+                  width: ContrastPalette.of(context).outline(1.5),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
               ),
             ),
           ),
@@ -875,12 +889,15 @@ class _PickerBox extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.white,
               borderRadius: BorderRadius.circular(AppRadii.md),
-              border: Border.all(color: AppColors.border, width: 1.5),
+              border: Border.all(
+                color: ContrastPalette.of(context).border,
+                width: ContrastPalette.of(context).outline(1.5),
+              ),
             ),
             child: Row(
               children: [
                 Expanded(child: child),
-                Icon(trailing, size: 18, color: AppColors.textHint),
+                Icon(trailing, size: 18, color: ContrastPalette.of(context).textHint),
               ],
             ),
           ),
@@ -906,7 +923,10 @@ class _DobField extends ConsumerWidget {
           null => '—',
         },
         textDirection: TextDirection.ltr,
-        style: Typo.num(size: FontSizes.subhead, color: dob == null ? AppColors.textHint : AppColors.textPrimary),
+        style: Typo.num(
+          size: FontSizes.subhead,
+          color: dob == null ? ContrastPalette.of(context).textHint : AppColors.textPrimary,
+        ),
       ),
     );
   }
@@ -938,7 +958,7 @@ class _NationalityField extends ConsumerWidget {
               style: Typo.body(ar: s.rtl).copyWith(
                 fontSize: FontSizes.subhead,
                 fontWeight: FontWeight.w600,
-                color: nationality == null ? AppColors.textHint : AppColors.textPrimary,
+                color: nationality == null ? ContrastPalette.of(context).textHint : AppColors.textPrimary,
               ),
             ),
           ),
@@ -968,7 +988,7 @@ class _RelationField extends ConsumerWidget {
         style: Typo.body(ar: s.rtl).copyWith(
           fontSize: FontSizes.subhead,
           fontWeight: FontWeight.w600,
-          color: relation == null ? AppColors.textHint : AppColors.textPrimary,
+          color: relation == null ? ContrastPalette.of(context).textHint : AppColors.textPrimary,
         ),
       ),
     );
@@ -990,7 +1010,7 @@ class _GenderSeg extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.ink50,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
       ),
       child: Row(
         children: [
@@ -1044,7 +1064,7 @@ class _Seg extends StatelessWidget {
                 label,
                 style: Typo.bodySm(ar: s.rtl).copyWith(
                   fontWeight: FontWeight.w600,
-                  color: active ? AppColors.textPrimary : AppColors.textTertiary,
+                  color: active ? AppColors.textPrimary : ContrastPalette.of(context).textTertiary,
                 ),
               ),
             ),
@@ -1127,10 +1147,10 @@ class _NationalitySheetState extends State<_NationalitySheet> {
                     controller: _search,
                     onChanged: (_) => setState(() {}),
                     textDirection: s.dir,
-                    style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.bodyLg),
+                    style: Typo.bodyOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.bodyLg),
                     decoration: InputDecoration(
                       isDense: true,
-                      prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.textHint),
+                      prefixIcon: Icon(LucideIcons.search, size: 18, color: ContrastPalette.of(context).textHint),
                       filled: true,
                       fillColor: AppColors.ink50,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -1162,13 +1182,17 @@ class _NationalitySheetState extends State<_NationalitySheet> {
                             Expanded(
                               child: Text(
                                 c.demonym(kCatalog, locale: locale),
-                                style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+                                style: Typo.bodyOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
                               ),
                             ),
                             if (c == widget.current)
                               Padding(
                                 padding: const EdgeInsetsDirectional.only(start: 8),
-                                child: Icon(LucideIcons.checkCircle2, size: 18, color: s.accent.main),
+                                child: Icon(
+                                  LucideIcons.checkCircle2,
+                                  size: 18,
+                                  color: ContrastPalette.of(context).accent(s.accent).main,
+                                ),
                               ),
                           ],
                         ),
@@ -1236,13 +1260,17 @@ class _RelationshipSheet extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   r.label(kCatalog, locale: locale),
-                                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+                                  style: Typo.bodyOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
                                 ),
                               ),
                               if (r == current)
                                 Padding(
                                   padding: const EdgeInsetsDirectional.only(start: 8),
-                                  child: Icon(LucideIcons.checkCircle2, size: 18, color: s.accent.main),
+                                  child: Icon(
+                                    LucideIcons.checkCircle2,
+                                    size: 18,
+                                    color: ContrastPalette.of(context).accent(s.accent).main,
+                                  ),
                                 ),
                             ],
                           ),
@@ -1433,7 +1461,7 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Center(
-                    child: Text(s.strings.emergency.eqr_scans_empty, style: Typo.body(ar: ar)),
+                    child: Text(s.strings.emergency.eqr_scans_empty, style: Typo.bodyOf(context, ar: ar)),
                   ),
                 )
               else
@@ -1449,13 +1477,13 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
                         leading: Icon(
                           e.client == 'app' ? LucideIcons.smartphone : LucideIcons.globe,
                           size: 18,
-                          color: AppColors.textTertiary,
+                          color: ContrastPalette.of(context).textTertiary,
                         ),
-                        title: Text(_scanClientLabel(e), style: Typo.body(ar: ar)),
+                        title: Text(_scanClientLabel(e), style: Typo.bodyOf(context, ar: ar)),
                         subtitle: Text(
                           e.resolvedAt.toLocal().toString().substring(0, 16),
                           textDirection: TextDirection.ltr,
-                          style: Typo.num(size: FontSizes.bodySm, color: AppColors.textTertiary),
+                          style: Typo.num(size: FontSizes.bodySm, color: ContrastPalette.of(context).textTertiary),
                         ),
                       );
                     },
@@ -1623,7 +1651,8 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
                         padding: const EdgeInsets.only(bottom: 18),
                         child: Text(
                           desc,
-                          style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textTertiary, height: 1.5),
+                          style: Typo.bodySm(ar: ar)
+                              .copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
                         ),
                       ),
                       if (hasToken)
@@ -1757,12 +1786,15 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
                           color: _isExpired ? AppColors.danger : s.accent.d,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          _isExpired ? _countdownLabel : s.strings.emergency.eqr_expires_in(_countdownLabel),
-                          style: Typo.num(
-                            size: FontSizes.meta,
-                            weight: FontWeight.w700,
-                            color: _isExpired ? AppColors.danger : s.accent.d,
+                        // When the code stops working is read in full; it wraps.
+                        Flexible(
+                          child: Text(
+                            _isExpired ? _countdownLabel : s.strings.emergency.eqr_expires_in(_countdownLabel),
+                            style: Typo.num(
+                              size: FontSizes.meta,
+                              weight: FontWeight.w700,
+                              color: _isExpired ? AppColors.danger : s.accent.d,
+                            ),
                           ),
                         ),
                       ],
@@ -1791,15 +1823,16 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
         ),
         child: Row(
           children: [
-            const Icon(LucideIcons.link, size: 16, color: AppColors.textTertiary),
+            Icon(LucideIcons.link, size: 16, color: ContrastPalette.of(context).textTertiary),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 m.qrUrl.split('#').first,
                 textDirection: TextDirection.ltr,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Typo.num(size: FontSizes.bodySm, color: AppColors.textSecondary),
+                // One line as designed; the whole link, wrapped, at large text.
+                maxLines: BalsmWindow.isLargeText(context) ? null : 1,
+                overflow: BalsmWindow.isLargeText(context) ? null : TextOverflow.ellipsis,
+                style: Typo.num(size: FontSizes.bodySm, color: ContrastPalette.of(context).textSecondary),
               ),
             ),
             PButton(
@@ -1833,30 +1866,28 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
           },
         )
       else ...[
-        Row(
+        // Side by side; stacked at large text.
+        AdaptiveRow(
+          breakpoint: 0,
+          gap: 10,
           children: [
-            Expanded(
-              child: PButton(
-                s.strings.emergency.eqr_save,
-                icon: LucideIcons.download,
-                variant: BtnVariant.secondary,
-                large: true,
-                block: true,
-                ar: ar,
-                onTap: _exporting ? null : _saveToGallery,
-              ),
+            PButton(
+              s.strings.emergency.eqr_save,
+              icon: LucideIcons.download,
+              variant: BtnVariant.secondary,
+              large: true,
+              block: true,
+              ar: ar,
+              onTap: _exporting ? null : _saveToGallery,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: PButton(
-                s.strings.emergency.eqr_share,
-                icon: LucideIcons.share2,
-                large: true,
-                block: true,
-                accent: s.accent,
-                ar: ar,
-                onTap: _exporting ? null : _shareQr,
-              ),
+            PButton(
+              s.strings.emergency.eqr_share,
+              icon: LucideIcons.share2,
+              large: true,
+              block: true,
+              accent: s.accent,
+              ar: ar,
+              onTap: _exporting ? null : _shareQr,
             ),
           ],
         ),
@@ -1919,7 +1950,7 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
         Text(
           s.strings.profile.acct_load_failed,
           textAlign: TextAlign.center,
-          style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textTertiary),
+          style: Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textTertiary),
         ),
       ];
     }
@@ -1938,7 +1969,7 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
             '@$handle',
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.center,
-            style: Typo.num(size: FontSizes.bodySm, color: s.accent.main),
+            style: Typo.num(size: FontSizes.bodySm, color: ContrastPalette.of(context).accent(s.accent).main),
           ),
         ),
     ];
@@ -1980,7 +2011,8 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
               Text(
                 signedOut ? s.strings.emergency.eqr_signin_required : s.strings.emergency.eqr_no_data,
                 textAlign: TextAlign.center,
-                style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                style: Typo.body(ar: ar)
+                    .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
               ),
             ],
           ),
@@ -2016,7 +2048,12 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
         decoration: BoxDecoration(
           color: primary ? s.accent.main : AppColors.white,
           borderRadius: BorderRadius.circular(primary ? AppRadii.lg : AppRadii.md),
-          border: primary ? null : Border.all(color: AppColors.borderStrong),
+          border: primary
+              ? null
+              : Border.all(
+                  color: ContrastPalette.of(context).borderStrong,
+                  width: ContrastPalette.of(context).borderWidth,
+                ),
           boxShadow: primary ? s.accent.boxShadow : null,
         ),
         child: Spinner(size: 22, stroke: 2.5, color: primary ? AppColors.white : s.accent.main),
@@ -2070,12 +2107,19 @@ class _HandleChangeSheet extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(p.hc_body, style: Typo.bodySm(ar: ar).copyWith(height: 1.55)),
+                        child: Text(p.hc_body, style: Typo.bodySmOf(context, ar: ar).copyWith(height: 1.55)),
                       ),
                     ],
                   ),
                 ),
-                _HandleRow(ar, p.hc_from, from, bg: AppColors.ink50, color: AppColors.textTertiary, strike: true),
+                _HandleRow(
+                  ar,
+                  p.hc_from,
+                  from,
+                  bg: AppColors.ink50,
+                  color: ContrastPalette.of(context).textTertiary,
+                  strike: true,
+                ),
                 const SizedBox(height: 10),
                 _HandleRow(ar, p.hc_to, to, bg: s.accent.bg, color: s.accent.d, bold: true),
                 const SizedBox(height: 22),
@@ -2116,7 +2160,7 @@ class _Card extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
+          border: ContrastPalette.of(context).boxBorder,
           boxShadow: AppShadows.sm,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
@@ -2181,7 +2225,7 @@ class _HandleRow extends StatelessWidget {
           children: [
             Text(
               label,
-              style: Typo.meta(ar: ar).copyWith(fontWeight: FontWeight.w700),
+              style: Typo.metaOf(context, ar: ar).copyWith(fontWeight: FontWeight.w700),
             ),
             const Spacer(),
             Flexible(

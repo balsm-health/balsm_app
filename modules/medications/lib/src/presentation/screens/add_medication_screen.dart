@@ -325,14 +325,15 @@ class _DayPicker extends ConsumerWidget {
                   color: active ? AppColors.hueBlue : AppColors.ink50,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: active ? AppColors.hueBlue : AppColors.border,
+                    color: active ? AppColors.hueBlue : ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).borderWidth,
                   ),
                 ),
                 child: Text(
                   e.value,
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: active ? AppColors.white : AppColors.textSecondary,
+                    color: active ? AppColors.white : ContrastPalette.of(context).textSecondary,
                   ),
                 ),
               ),
@@ -432,10 +433,10 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: FontSizes.bodySm,
           fontWeight: FontWeight.w600,
-          color: AppColors.textSecondary,
+          color: ContrastPalette.of(context).textSecondary,
         ),
       );
 }

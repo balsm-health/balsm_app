@@ -280,7 +280,8 @@ class _SectionLabel extends StatelessWidget {
           const SizedBox(width: 7),
           Text(
             label,
-            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            style: Typo.bodySm(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
           ),
         ],
       ),
@@ -314,12 +315,13 @@ class _LabeledField extends StatelessWidget {
             child: Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 13, color: AppColors.textHint),
+                  Icon(icon, size: 13, color: ContrastPalette.of(context).textHint),
                   const SizedBox(width: 6),
                 ],
                 Text(
                   label,
-                  style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: Typo.meta(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
                 ),
               ],
             ),
@@ -333,21 +335,28 @@ class _LabeledField extends StatelessWidget {
               style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+                hintStyle: Typo.body(ar: s.rtl)
+                    .copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
                 filled: true,
                 fillColor: AppColors.white,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                  borderSide: BorderSide(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                  borderSide: BorderSide(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: BorderSide(color: s.accent.main, width: 1.5),
+                  borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
                 ),
               ),
             ),
