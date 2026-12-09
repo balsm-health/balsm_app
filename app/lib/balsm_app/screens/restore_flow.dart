@@ -1005,8 +1005,22 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
   /// The chosen backup has a password to go back to.
   bool get hasPassword => _candidate?.header.wrappedKey != null;
 
-  /// "Use your recovery key" (`BkRecoveryEnter`).
-  void useRecoveryKey() => _show(const _RecoveryKey());
+  /// "Use your recovery key" (`BkRecoveryEnter`), always with an empty
+  /// field (a key typed before is not carried back in).
+  void useRecoveryKey() {
+    forgetRecoveryKey();
+    _show(const _RecoveryKey());
+  }
+
+  /// What the phone's Back does on [view] when its page's back arrow goes to
+  /// an earlier step of this flow (the same step); null where Back leaves.
+  VoidCallback? stepBack(_RestoreView view) => switch (view) {
+        _WrongPassword(tries: 0) => askPasswordAgain,
+        _RecoveryKey() when hasPassword => forgotPassword,
+        _Separate() => cancelSeparate,
+        _SaveFailed() => cancelReplace,
+        _ => null,
+      };
 
   /// The key was edited after a wrong one: the error goes.
   void recoveryKeyEdited() {
@@ -1744,8 +1758,10 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
         // Never leave once a backup is chosen until the restore has ended
         // (key, checks, swap), nor while restored data is being moved.
         // Searching can be left. Back while restoring asks "Stop restoring?",
-        // which never discards; Back on the done screen is Continue.
-        canPop: view is! _Progress &&
+        // which never discards; Back on the done screen is Continue; Back on
+        // a step whose back arrow goes to an earlier step goes there too.
+        canPop: _c.stepBack(view) == null &&
+            view is! _Progress &&
             view is! _Paused &&
             view is! _Done &&
             view is! _FamilyDone &&
@@ -1754,6 +1770,7 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
             !(view is _Loading && view.target == null),
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
+          _c.stepBack(view)?.call();
           if (view is _Progress || view is _Paused) unawaited(_askStop(s));
           if (view is _Done || view is _FamilyDone) _c.done();
         },

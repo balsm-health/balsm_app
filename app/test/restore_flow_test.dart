@@ -732,6 +732,42 @@ void main() {
         );
       });
 
+      testWidgets("the phone's Back steps back like the page's back arrow: key, then Forgot, then password",
+          (tester) async {
+        engine
+          ..candidates = [_candidate('b1', locked: true, recovery: true)]
+          ..resolve = (_) => const PasswordNeeded(recoveryKey: true);
+
+        await openFlow(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.forgot'));
+        await frames(tester);
+        await tester.tap(find.bySemanticsIdentifier('restore.useRecoveryKey'));
+        await frames(tester);
+        await typeKey(tester, typed);
+        await tester.tap(find.bySemanticsIdentifier('restore.recoveryKeyUnlock'));
+        await frames(tester);
+        expect(find.text(r().key_wrong), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await frames(tester);
+        expect(find.text(r().forgotpw_title), findsOneWidget, reason: 'Back from the key is the Forgot page');
+
+        await tester.tap(find.bySemanticsIdentifier('restore.useRecoveryKey'));
+        await frames(tester);
+        expect(keyField(tester).controller?.text, isEmpty, reason: 'the wrong key is not carried back in');
+
+        await tester.binding.handlePopRoute();
+        await frames(tester);
+        await tester.binding.handlePopRoute();
+        await frames(tester);
+        expect(
+          find.bySemanticsIdentifier('restore.password'),
+          findsOneWidget,
+          reason: 'Back from Forgot is the password',
+        );
+        expect(engine.restored, isEmpty);
+      });
+
       testWidgets('no password, only a recovery key: straight to the key', (tester) async {
         engine
           ..candidates = [_candidate('b1', recovery: true)]
