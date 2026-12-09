@@ -22,11 +22,32 @@ abstract class AuthApi {
   /// session (same envelope as [verifyOtp]).
   Future<AuthTokensResponse> verifyLink(VerifyLinkRequest request, {CancelToken? cancelToken});
 
-  /// POST /auth/google
+  /// POST /auth/google. A first sign-in whose email belongs to an existing
+  /// account answers 409 `AccountLinkRequired`; read the challenge with
+  /// [AccountLinkChallenge.tryFromError] on [ApiException.details].
+  /// [AuthTokensResponse.linkedExisting] reports a Gmail address linked on its own.
   Future<AuthTokensResponse> signInWithGoogle(GoogleSignInRequest request, {CancelToken? cancelToken});
 
-  /// POST /auth/apple
+  /// POST /auth/apple — same 409 `AccountLinkRequired` as [signInWithGoogle].
   Future<AuthTokensResponse> signInWithApple(AppleSignInRequest request, {CancelToken? cancelToken});
+
+  /// POST /auth/social/link/code — 400 'InvalidEmail', 410 'LinkExpired', 423
+  /// 'AccountLocked' and 429 'RateLimitExceeded' (both with Retry-After).
+  Future<SocialLinkCodeResponse> sendSocialLinkCode(SocialLinkCodeRequest request, {CancelToken? cancelToken});
+
+  /// POST /auth/social/link/verify — links the provider and signs in. When the
+  /// account already has a different account of this provider, a correct code
+  /// replaces it. 401 'InvalidCode' ([ApiException.attemptsLeft]), 423
+  /// 'AccountLocked', 409 'IdentityInUse' (or 'ProviderAlreadyLinked' from a
+  /// server older than replace-on-link), 410 'LinkExpired'.
+  Future<AuthTokensResponse> verifySocialLink(SocialLinkVerifyRequest request, {CancelToken? cancelToken});
+
+  /// POST /auth/social/link/separate — a new account instead (`is_new_user`
+  /// true). 404 when switched off, 409 'IdentityInUse', 410 'LinkExpired'.
+  Future<AuthTokensResponse> createSeparateSocialAccount(
+    SocialLinkSeparateRequest request, {
+    CancelToken? cancelToken,
+  });
 
   /// POST /auth/sign-out
   Future<void> signOut({CancelToken? cancelToken});

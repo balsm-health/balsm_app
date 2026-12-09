@@ -61,6 +61,7 @@ import 'widgets/account_switcher.dart';
 import 'widgets/balsm_mark.dart';
 import 'widgets/beta_banner.dart';
 import 'widgets/exit_confirm_scope.dart';
+import 'widgets/link_dialog.dart';
 import 'widgets/other_tab_screen.dart';
 
 // Scrolling the page to its end after a tab change.
@@ -529,7 +530,15 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
                   key: _captureKey,
                   child: otherTab
                       ? OtherTabScreen(state: state)
-                      : ShakeToDevConfig(navigatorKey: _navKey, child: _UpdateGate(state, child!, prefs: _updatePrefs)),
+                      : ShakeToDevConfig(
+                          navigatorKey: _navKey,
+                          // The Gmail / Workspace shortcut's alert dialog, over the
+                          // app once sign-in has finished.
+                          child: LinkDialogHost(
+                            navigatorKey: _navKey,
+                            child: _UpdateGate(state, child!, prefs: _updatePrefs),
+                          ),
+                        ),
                 ),
               ),
             );

@@ -77,6 +77,9 @@ class AuthInput extends StatelessWidget {
         suffixIcon: suffixIcon,
         prefixStyle: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w700, color: AppColors.textTertiary),
         hintText: hint,
+        // Under enlarged system text a hint that no longer fits wraps instead
+        // of being cut off with "…"; at the default size it stays one line.
+        hintMaxLines: MediaQuery.textScalerOf(context).scale(1) > 1 ? 4 : null,
         hintStyle: (mono
             ? Typo.num(size: FontSizes.subhead, color: AppColors.textHint)
             : Typo.body().copyWith(fontSize: FontSizes.subhead, color: AppColors.textHint)),

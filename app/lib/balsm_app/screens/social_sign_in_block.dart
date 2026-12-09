@@ -7,8 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../auth/account_link_controller.dart' show LinkExit;
 import '../auth/server_social_providers.dart';
 import '../flags.dart';
+import '../routes.dart';
+import '../widgets/link_dialog.dart';
+import 'account_link_flow.dart';
 import 'auth_flow.dart' show enterAfterSignIn;
 import 'social_providers.dart';
 
@@ -108,7 +112,7 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
     result.fold(
       (signInResult) {
         switch (signInResult) {
-          case SignInSuccess(:final isNewUser):
+          case SignInSuccess(:final isNewUser, :final linkedExisting):
             // The server keeps no account email for a social sign-up: show the
             // provider's address unless the account already has one.
             s.adoptProviderEmail(credentials.email);
@@ -117,7 +121,12 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
               // authorization) — prefill Personal details.
               s.setSocialName(givenName: credentials.givenName, familyName: credentials.familyName);
             }
+            // Google signed in to the account its Gmail address already uses,
+            // and the server linked it: an alert dialog over the app says so.
+            if (linkedExisting) ref.read(linkNoticeProvider.notifier).show(credentials.email);
             unawaited(enterAfterSignIn(context, ref, s));
+          case SignInLinkRequired(:final offer):
+            unawaited(_link(s, provider, offer, credentials));
           case SignInLockout(:final session):
             final secsLeft = session.until.difference(DateTime.now()).inSeconds.clamp(0, 3600);
             setState(() => _error = s.strings.auth.auth_locked_retry(secsLeft.toString()));
@@ -134,6 +143,37 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
         },
       ),
     );
+  }
+
+  /// The provider's email already has a Balsm account: let them link it or
+  /// start a separate one, then go where that choice leads.
+  Future<void> _link(
+    PatientAppState s,
+    SocialProvider provider,
+    AccountLinkOffer offer,
+    SocialCredentials credentials,
+  ) async {
+    final exit = await showAccountLinkFlow(context, s, offer, providerEmail: credentials.email);
+    if (!mounted) return;
+    switch (exit) {
+      case LinkExit.linked:
+        s.adoptProviderEmail(offer.email ?? credentials.email);
+        unawaited(enterAfterSignIn(context, ref, s));
+      case LinkExit.separate:
+        // A new account, the same path as any new Apple/Google account.
+        s
+          ..adoptProviderEmail(credentials.email)
+          ..setSocialName(givenName: credentials.givenName, familyName: credentials.familyName);
+        unawaited(enterAfterSignIn(context, ref, s));
+      case LinkExit.restart:
+        unawaited(_signIn(s, provider));
+      case LinkExit.passwordSignIn:
+        s
+          ..setAuthIntent(AuthIntent.signIn)
+          ..go(AppRoutes.phone);
+      case LinkExit.cancel || null:
+        break;
+    }
   }
 
   @override

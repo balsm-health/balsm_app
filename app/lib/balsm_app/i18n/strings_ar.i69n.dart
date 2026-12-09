@@ -15,6 +15,7 @@ String _select(Object? value, Map<String, String> cases) => i69n.select(value, c
 class Strings_ar extends Strings {
   const Strings_ar();
   AuthStrings_ar get auth => AuthStrings_ar(this);
+  LinkStrings_ar get link => LinkStrings_ar(this);
   BootStrings_ar get boot => BootStrings_ar(this);
   CareStrings_ar get care => CareStrings_ar(this);
   CheckinStrings_ar get checkin => CheckinStrings_ar(this);
@@ -50,6 +51,8 @@ class Strings_ar extends Strings {
     switch (key) {
       case 'auth':
         return auth;
+      case 'link':
+        return link;
       case 'boot':
         return boot;
       case 'care':
@@ -350,6 +353,322 @@ class AuthStrings_ar extends AuthStrings {
         return unlock_forgot;
       case 'unlock_forgot_confirm_body':
         return unlock_forgot_confirm_body;
+      default:
+        return super[key];
+    }
+  }
+}
+
+class LinkStrings_ar extends LinkStrings {
+  final Strings_ar _parent;
+  const LinkStrings_ar(this._parent) : super(_parent);
+  String get found_title => "لديك حساب في بلسم بالفعل";
+  String found_body(String p) => "هذا البريد مستخدم في حساب بلسم. اربط $p به لتصل إلى يومياتك، أو أنشئ حساباً منفصلاً.";
+  String since(String monthYear) => "حساب في بلسم منذ $monthYear";
+  String signs_in_with(String methods) => "طريقة الدخول الحالية: $methods";
+  String get m_email_password => "البريد وكلمة المرور";
+  String get m_email => "البريد";
+  String get m_sep => "، ";
+  String a11y_account(String email) => "الحساب $email";
+  String get choice_group => "ماذا تريد أن تفعل؟";
+  String get choice_link_title => "ربط هذا الحساب";
+  String choice_link_desc(String p) => "سجّل الدخول بـ $p من الآن. تبقى يومياتك كما هي.";
+  String get recommended => "مُوصى به";
+  String get choice_sep_title => "إنشاء حساب منفصل";
+  String choice_sep_desc(String p) => "حساب جديد فارغ يسجّل الدخول بـ $p فقط. لا يتغير حسابك الحالي.";
+  String get note_sep => "لا يتغير شيء قبل أن تؤكد في الخطوة التالية.";
+  String get sending => "جارٍ إرسال الرمز…";
+  String get use_other_google => "استخدام حساب Google آخر";
+  String get verify_title => "تحقق من بريدك";
+  String verify_body(String email) => "أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى $email. ينتهي خلال 10 دقائق.";
+  String verify_body_hidden(String email) =>
+      "إذا كان لـ $email حساب في بلسم، فقد أرسلنا إليه رمزاً من 6 أرقام. ينتهي خلال 10 دقائق.";
+  String get a11y_check_email => "تحقق من بريدك للحصول على الرمز المكوّن من 6 أرقام.";
+  String verify_btn(String p) => "تأكيد وربط $p";
+  String get checking => "جارٍ التحقق…";
+  String get a11y_need_code => "أدخل الأرقام الستة للرمز.";
+  String wrong_code(int n) =>
+      "هذا الرمز غير صحيح. ${_plural(n, one: 'بقيت محاولة واحدة.', two: 'بقيت محاولتان.', few: 'بقيت $n محاولات.', many: 'بقيت $n محاولة.', other: 'بقيت $n محاولة.')}";
+  String get wrong_code_last => "هذا الرمز غير صحيح. بقيت محاولة واحدة قبل إيقاف الربط مؤقتاً.";
+  String get wrong_code_plain => "هذا الرمز غير صحيح. تحقق منه وحاول مجدداً.";
+  String resend_in(String time) => "لم يصلك؟ تحقق من البريد غير المرغوب. إعادة الإرسال بعد $time";
+  String get resend => "إعادة إرسال الرمز";
+  String get resent => "أرسلنا رمزاً جديداً.";
+  String get network_inline => "تعذّر الاتصال. تحقق من الإنترنت ثم حاول مجدداً.";
+  String linked_title(String p) => "تم ربط $p";
+  String linked_body(String p) => "يمكنك الآن الدخول إلى بلسم بـ $p أيضاً. يومياتك كما تركتها.";
+  String get a11y_done => "تم";
+  String get row_email_password => "البريد وكلمة المرور";
+  String get row_email => "البريد";
+  String found_body_other(String email) =>
+      "هذا البريد مستخدم في حساب بلسم يسجّل الدخول بحساب Google آخر ($email). استخدم هذا الحساب بدلاً منه، أو أنشئ حساباً منفصلاً.";
+  String get found_body_other_plain =>
+      "هذا البريد مستخدم في حساب بلسم يسجّل الدخول بحساب Google آخر. استخدم هذا الحساب بدلاً منه، أو أنشئ حساباً منفصلاً.";
+  String m_google_as(String email) => "Google: $email";
+  String get choice_replace_title => "استخدام حساب Google هذا بدلاً منه";
+  String choice_replace_desc(String email) => "يحل محل $email في تسجيل الدخول. تبقى يومياتك كما هي.";
+  String get choice_replace_desc_plain => "يحل محل حساب Google الآخر في تسجيل الدخول. تبقى يومياتك كما هي.";
+  String get why_unverified =>
+      "لا تستطيع Google تأكيد مالك هذا العنوان لأنه ليس Gmail ولا من Google Workspace، لذا نرسل إليه رمزاً قبل الربط. لا يتغير شيء قبل التأكيد.";
+  String get why_apple =>
+      "لحماية سجلاتك الصحية، نرسل رمزاً إلى هذا البريد قبل إضافة طريقة دخول جديدة. لا يتغير شيء قبل التأكيد.";
+  String get why_other =>
+      "لأن هذا يغيّر طريقة دخولك، نرسل رمزاً إلى بريد حسابك في بلسم أولاً. لا يتغير شيء قبل التأكيد.";
+  String get replaced_title => "تم تغيير حساب Google";
+  String get row_old_google => "Google · لم يعد يُستخدم";
+  String get removed_badge => "أُزيل";
+  String a11y_method_removed(String method) => "$method، أُزيل";
+  String get resent_maybe => "إن كان للبريد حساب، أرسلنا رمزاً جديداً.";
+  String get use_other_email => "استخدام بريد آخر";
+  String get new_create => "أنا جديد: إنشاء حساب";
+  String get dialog_title => "سجّلت الدخول إلى حسابك الحالي في بلسم";
+  String get dialog_linked => "تم ربط Google.";
+  String dialog_body(String email) => "يمكنك الدخول بـ Google أو ببريدك وكلمة المرور. أرسلنا رسالة تنبيه إلى $email.";
+  String get ways_heading => "طرق الدخول";
+  String get new_badge => "جديد";
+  String a11y_method_new(String method) => "$method، جديد";
+  String get linked_note =>
+      "أرسلنا رسالة إلى بريدك لإعلامك بالربط. إن لم تكن أنت، ألغِ الربط من الملف الشخصي › بيانات الحساب › الحسابات المرتبطة.";
+  String get continue_to => "متابعة إلى بلسم";
+  String get sep_title => "إنشاء حساب منفصل؟";
+  String get sep_intro => "قبل أن نبدأ، هذا ما يعنيه:";
+  String get sep_empty => "يبدأ فارغاً: لا ملفات ولا سجلات ولا أدوية ولا مرفقات.";
+  String sep_signin(String p) => "يسجّل الدخول بـ $p فقط. حسابك الحالي يبقى كما هو، دون تغيير.";
+  String get sep_apart => "يبقى الحسابان منفصلين. لا يُنقل شيء بينهما.";
+  String sep_mail(String email) => "رسائل الحسابين تصل إلى $email.";
+  String get sep_ack => "أفهم أن الحساب الجديد يبدأ فارغاً";
+  String get sep_blocked => "أكّد أولاً أنك تفهم أن الحساب الجديد يبدأ فارغاً.";
+  String get sep_create => "إنشاء حساب فارغ";
+  String get creating => "جارٍ إنشاء الحساب…";
+  String get sep_link_instead => "الربط بحسابي الحالي بدلاً من ذلك";
+  String p_inuse_title(String p) => "حساب $p هذا مستخدم";
+  String get p_inuse_body => "هذا الحساب يسجّل الدخول إلى حساب آخر في بلسم، فلا يمكن ربطه هنا.";
+  String get p_locked_title => "أوقفنا الربط مؤقتاً";
+  String get p_locked_body =>
+      "أُدخل رمز خاطئ عدة مرات، فأوقفنا الربط 15 دقيقة لحماية حسابك. يمكنك الدخول بالبريد وكلمة المرور في هذه الأثناء.";
+  String p_locked_timer(String time) => "يمكنك المحاولة بعد $time";
+  String get signin_email_pw => "الدخول بالبريد وكلمة المرور";
+  String get p_expired_title => "انتهت المهلة";
+  String p_expired_body(String p) => "لحمايتك، يتوقف الربط بعد 10 دقائق. سجّل الدخول بـ $p مجدداً لتبدأ من جديد.";
+  String p_expired_a(String p) => "تسجيل الدخول بـ $p مجدداً";
+  String get p_network_title => "تعذّر الاتصال";
+  String get p_network_body => "تحقق من الإنترنت ثم حاول مجدداً. لم نرسل رمزاً بعد.";
+  String get try_again => "المحاولة مجدداً";
+  String get nothing_changed => "لم يُربط شيء ولم يتغير شيء في حسابك.";
+  String get ask_title => "هل استخدمت بلسم من قبل؟";
+  String get ask_body => "اخترت إخفاء بريدك، فأعطتنا Apple عنواناً خاصاً. لذلك لا نعرف إن كان لديك حساب في بلسم.";
+  String get ask_group => "هل لديك حساب؟";
+  String get ask_new_title => "أنا جديد في بلسم";
+  String get ask_new_desc => "ننشئ حساباً جديداً يسجّل الدخول بـ Apple.";
+  String get ask_have_title => "لدي حساب في بلسم";
+  String get ask_have_desc => "اربط Apple به لتصل إلى يومياتك. يبقى بريدك مخفياً.";
+  String get ask_blocked => "اختر إجابة للمتابعة.";
+  String get email_title => "ما البريد الذي يستخدمه حسابك في بلسم؟";
+  String get email_body =>
+      "إن كان له حساب في بلسم، نرسل إليه رمزاً لنتأكد أنه أنت. يبقى عنوان Apple الخاص مخفياً عن الجميع.";
+  String get email_label => "البريد الإلكتروني";
+  String get email_invalid => "لا يبدو هذا بريداً إلكترونياً. تحقق منه وحاول مجدداً.";
+  String get send_code => "إرسال الرمز";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'found_title':
+        return found_title;
+      case 'found_body':
+        return found_body;
+      case 'since':
+        return since;
+      case 'signs_in_with':
+        return signs_in_with;
+      case 'm_email_password':
+        return m_email_password;
+      case 'm_email':
+        return m_email;
+      case 'm_sep':
+        return m_sep;
+      case 'a11y_account':
+        return a11y_account;
+      case 'choice_group':
+        return choice_group;
+      case 'choice_link_title':
+        return choice_link_title;
+      case 'choice_link_desc':
+        return choice_link_desc;
+      case 'recommended':
+        return recommended;
+      case 'choice_sep_title':
+        return choice_sep_title;
+      case 'choice_sep_desc':
+        return choice_sep_desc;
+      case 'note_sep':
+        return note_sep;
+      case 'sending':
+        return sending;
+      case 'use_other_google':
+        return use_other_google;
+      case 'verify_title':
+        return verify_title;
+      case 'verify_body':
+        return verify_body;
+      case 'verify_body_hidden':
+        return verify_body_hidden;
+      case 'a11y_check_email':
+        return a11y_check_email;
+      case 'verify_btn':
+        return verify_btn;
+      case 'checking':
+        return checking;
+      case 'a11y_need_code':
+        return a11y_need_code;
+      case 'wrong_code':
+        return wrong_code;
+      case 'wrong_code_last':
+        return wrong_code_last;
+      case 'wrong_code_plain':
+        return wrong_code_plain;
+      case 'resend_in':
+        return resend_in;
+      case 'resend':
+        return resend;
+      case 'resent':
+        return resent;
+      case 'network_inline':
+        return network_inline;
+      case 'linked_title':
+        return linked_title;
+      case 'linked_body':
+        return linked_body;
+      case 'a11y_done':
+        return a11y_done;
+      case 'row_email_password':
+        return row_email_password;
+      case 'row_email':
+        return row_email;
+      case 'found_body_other':
+        return found_body_other;
+      case 'found_body_other_plain':
+        return found_body_other_plain;
+      case 'm_google_as':
+        return m_google_as;
+      case 'choice_replace_title':
+        return choice_replace_title;
+      case 'choice_replace_desc':
+        return choice_replace_desc;
+      case 'choice_replace_desc_plain':
+        return choice_replace_desc_plain;
+      case 'why_unverified':
+        return why_unverified;
+      case 'why_apple':
+        return why_apple;
+      case 'why_other':
+        return why_other;
+      case 'replaced_title':
+        return replaced_title;
+      case 'row_old_google':
+        return row_old_google;
+      case 'removed_badge':
+        return removed_badge;
+      case 'a11y_method_removed':
+        return a11y_method_removed;
+      case 'resent_maybe':
+        return resent_maybe;
+      case 'use_other_email':
+        return use_other_email;
+      case 'new_create':
+        return new_create;
+      case 'dialog_title':
+        return dialog_title;
+      case 'dialog_linked':
+        return dialog_linked;
+      case 'dialog_body':
+        return dialog_body;
+      case 'ways_heading':
+        return ways_heading;
+      case 'new_badge':
+        return new_badge;
+      case 'a11y_method_new':
+        return a11y_method_new;
+      case 'linked_note':
+        return linked_note;
+      case 'continue_to':
+        return continue_to;
+      case 'sep_title':
+        return sep_title;
+      case 'sep_intro':
+        return sep_intro;
+      case 'sep_empty':
+        return sep_empty;
+      case 'sep_signin':
+        return sep_signin;
+      case 'sep_apart':
+        return sep_apart;
+      case 'sep_mail':
+        return sep_mail;
+      case 'sep_ack':
+        return sep_ack;
+      case 'sep_blocked':
+        return sep_blocked;
+      case 'sep_create':
+        return sep_create;
+      case 'creating':
+        return creating;
+      case 'sep_link_instead':
+        return sep_link_instead;
+      case 'p_inuse_title':
+        return p_inuse_title;
+      case 'p_inuse_body':
+        return p_inuse_body;
+      case 'p_locked_title':
+        return p_locked_title;
+      case 'p_locked_body':
+        return p_locked_body;
+      case 'p_locked_timer':
+        return p_locked_timer;
+      case 'signin_email_pw':
+        return signin_email_pw;
+      case 'p_expired_title':
+        return p_expired_title;
+      case 'p_expired_body':
+        return p_expired_body;
+      case 'p_expired_a':
+        return p_expired_a;
+      case 'p_network_title':
+        return p_network_title;
+      case 'p_network_body':
+        return p_network_body;
+      case 'try_again':
+        return try_again;
+      case 'nothing_changed':
+        return nothing_changed;
+      case 'ask_title':
+        return ask_title;
+      case 'ask_body':
+        return ask_body;
+      case 'ask_group':
+        return ask_group;
+      case 'ask_new_title':
+        return ask_new_title;
+      case 'ask_new_desc':
+        return ask_new_desc;
+      case 'ask_have_title':
+        return ask_have_title;
+      case 'ask_have_desc':
+        return ask_have_desc;
+      case 'ask_blocked':
+        return ask_blocked;
+      case 'email_title':
+        return email_title;
+      case 'email_body':
+        return email_body;
+      case 'email_label':
+        return email_label;
+      case 'email_invalid':
+        return email_invalid;
+      case 'send_code':
+        return send_code;
       default:
         return super[key];
     }

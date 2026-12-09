@@ -50,6 +50,30 @@ class DioAuthApi implements AuthApi {
       AuthTokensResponse.fromJson(await _post(ApiRoutes.auth_apple, request.toJson(), cancelToken: cancelToken));
 
   @override
+  Future<SocialLinkCodeResponse> sendSocialLinkCode(
+    SocialLinkCodeRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      SocialLinkCodeResponse.fromJson(
+        await _post(ApiRoutes.auth_social_link_code, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
+  Future<AuthTokensResponse> verifySocialLink(SocialLinkVerifyRequest request, {CancelToken? cancelToken}) async =>
+      AuthTokensResponse.fromJson(
+        await _post(ApiRoutes.auth_social_link_verify, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
+  Future<AuthTokensResponse> createSeparateSocialAccount(
+    SocialLinkSeparateRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      AuthTokensResponse.fromJson(
+        await _post(ApiRoutes.auth_social_link_separate, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
   Future<void> signOut({CancelToken? cancelToken}) => _post(ApiRoutes.auth_sign_out, {}, cancelToken: cancelToken);
 
   @override
