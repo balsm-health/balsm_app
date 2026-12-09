@@ -119,7 +119,8 @@ class _WelcomeScreen extends ConsumerWidget {
                               if (large)
                                 const Padding(
                                   padding: EdgeInsetsDirectional.fromSTEB(0, 12, 0, 12),
-                                  child: Align(alignment: AlignmentDirectional.centerEnd, child: LanguagePill()),
+                                  // A Row, not an Align: the pill fills a bounded width.
+                                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [LanguagePill()]),
                                 ),
                               SvgPicture.asset(
                                 Assets.brand_logo_vertical,

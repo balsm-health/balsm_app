@@ -69,6 +69,10 @@ void main() {
       expect(_inScroll(find.byKey(const Key('welcomeTrust'))), isTrue);
       expect(_inScroll(find.byType(LanguagePill)), isTrue);
       expect(find.ancestor(of: find.byType(LanguagePill), matching: find.byType(PositionedDirectional)), findsNothing);
+      // Still in the end corner, at its own width.
+      final pill = tester.getRect(find.byType(LanguagePill));
+      expect(pill.width, lessThan(200));
+      expect(pill.right, greaterThan(280));
       final signIn = tester.getRect(find.text(h.state.strings.onboarding.w_signin));
       expect(tester.getRect(find.byKey(const Key('welcomeTrust'))).top, greaterThan(signIn.bottom));
       await h.unmount();
