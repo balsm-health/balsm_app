@@ -110,16 +110,22 @@ class GoogleSignInRequest {
     required this.deviceId,
     required this.deviceLabel,
     required this.countryCode,
+    this.timeZone,
   });
   final String idToken;
   final String deviceId;
   final String deviceLabel;
   final String countryCode;
+
+  /// The device's IANA time zone (`Africa/Cairo`), so the "Google/Apple was
+  /// linked" email states the time where the person is. Omitted when unknown.
+  final String? timeZone;
   Map<String, dynamic> toJson() => {
         'id_token': idToken,
         'device_id': deviceId,
         'device_label': deviceLabel,
         'country_code': countryCode,
+        if (timeZone != null) 'time_zone': timeZone,
       };
 }
 
@@ -138,6 +144,7 @@ class AppleSignInRequest {
     required this.countryCode,
     this.givenName,
     this.familyName,
+    this.timeZone,
   });
   final String idToken;
   final String authorizationCode;
@@ -154,6 +161,10 @@ class AppleSignInRequest {
   /// creates the account. Omitted when Apple gave none.
   final String? givenName;
   final String? familyName;
+
+  /// The device's IANA time zone (`Africa/Cairo`), so the "Google/Apple was
+  /// linked" email states the time where the person is. Omitted when unknown.
+  final String? timeZone;
   Map<String, dynamic> toJson() => {
         'id_token': idToken,
         'authorization_code': authorizationCode,
@@ -163,6 +174,7 @@ class AppleSignInRequest {
         'country_code': countryCode,
         if (givenName case final given? when given.trim().isNotEmpty) 'given_name': given,
         if (familyName case final family? when family.trim().isNotEmpty) 'family_name': family,
+        if (timeZone != null) 'time_zone': timeZone,
       };
 }
 
@@ -299,16 +311,22 @@ class SocialLinkVerifyRequest {
     required this.code,
     required this.deviceId,
     required this.deviceLabel,
+    this.timeZone,
   });
   final String ticket;
   final String code;
   final String deviceId;
   final String deviceLabel;
+
+  /// The device's IANA time zone (`Africa/Cairo`), so the "Google/Apple was
+  /// linked" email states the time where the person is. Omitted when unknown.
+  final String? timeZone;
   Map<String, dynamic> toJson() => {
         'ticket': ticket,
         'code': code,
         'device_id': deviceId,
         'device_label': deviceLabel,
+        if (timeZone != null) 'time_zone': timeZone,
       };
 }
 

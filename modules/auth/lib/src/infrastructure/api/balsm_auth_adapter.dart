@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/value_objects/account_link_offer.dart';
 import '../../i18n/strings.dart';
+import '../platform/device_time_zone.dart';
 import 'auth_exception.dart';
 
 /// ({String accessToken, String refreshToken, String userId, bool isNewUser,
@@ -29,11 +30,16 @@ typedef RefreshedTokens = ({
 /// module's records and AuthException.
 /// PHI constraint: do not log email, userId, or tokens at any level.
 class BalsmAuthAdapter {
-  const BalsmAuthAdapter({required AuthApi api, String Function()? language})
+  const BalsmAuthAdapter({required AuthApi api, String Function()? language, Future<String?> Function()? timeZone})
       : _api = api,
-        _language = language;
+        _language = language,
+        _timeZone = timeZone;
 
   final AuthApi _api;
+
+  /// The device's IANA time zone (`Africa/Cairo`), sent where the server
+  /// emails a "Google/Apple was linked" notice so it states local time.
+  final Future<String?> Function()? _timeZone;
 
   /// The app's current language, sent with a code request so the email is
   /// written in it.
@@ -135,6 +141,7 @@ class BalsmAuthAdapter {
               deviceId: deviceId,
               deviceLabel: deviceLabel,
               countryCode: countryCode,
+              timeZone: await _zone(),
             ),
             cancelToken: cancelToken,
           ),
@@ -166,6 +173,7 @@ class BalsmAuthAdapter {
               countryCode: countryCode,
               givenName: givenName,
               familyName: familyName,
+              timeZone: await _zone(),
             ),
             cancelToken: cancelToken,
           ),
@@ -326,7 +334,13 @@ class BalsmAuthAdapter {
       _guard(
         () async => _toAuthTokens(
           await _api.verifySocialLink(
-            SocialLinkVerifyRequest(ticket: ticket, code: code, deviceId: deviceId, deviceLabel: deviceLabel),
+            SocialLinkVerifyRequest(
+              ticket: ticket,
+              code: code,
+              deviceId: deviceId,
+              deviceLabel: deviceLabel,
+              timeZone: await _zone(),
+            ),
             cancelToken: cancelToken,
           ),
         ),
@@ -349,6 +363,21 @@ class BalsmAuthAdapter {
       );
 
   // ── Internals ─────────────────────────────────────────────────────────────
+
+  /// An IANA zone id (`Africa/Cairo`, `UTC`) or null: unknown, failed, or not
+  /// the shape of one. The time zone is optional; a failure never blocks
+  /// signing in.
+  Future<String?> _zone() async {
+    try {
+      final zone = (await _timeZone?.call())?.trim();
+      if (zone == null || !_ianaZone.hasMatch(zone)) return null;
+      return zone;
+    } on Object catch (_) {
+      return null;
+    }
+  }
+
+  static final _ianaZone = RegExp(r'^[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}$');
 
   Future<T> _guard<T>(Future<T> Function() run) async {
     try {
@@ -443,5 +472,9 @@ class BalsmAuthAdapter {
 // ── Riverpod provider ────────────────────────────────────────────────────────
 
 final balsmAuthAdapterProvider = Provider<BalsmAuthAdapter>((ref) {
-  return BalsmAuthAdapter(api: ref.watch(authApiProvider), language: ref.watch(apiLanguageProvider));
+  return BalsmAuthAdapter(
+    api: ref.watch(authApiProvider),
+    language: ref.watch(apiLanguageProvider),
+    timeZone: ref.watch(deviceTimeZoneProvider),
+  );
 });

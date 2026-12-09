@@ -173,4 +173,53 @@ void main() {
       );
     });
   });
+
+  group('time_zone', () {
+    const cairo = GoogleSignInRequest(
+      idToken: 't',
+      deviceId: 'd',
+      deviceLabel: 'l',
+      countryCode: 'EG',
+      timeZone: 'Africa/Cairo',
+    );
+
+    test('sent on Google, Apple and verify when known, omitted when not', () {
+      expect(
+        cairo.toJson()['time_zone'],
+        'Africa/Cairo',
+      );
+      expect(google.toJson().containsKey('time_zone'), isFalse);
+      const apple = AppleSignInRequest(
+        idToken: 't',
+        authorizationCode: 'c',
+        nonce: 'n',
+        deviceId: 'd',
+        deviceLabel: 'l',
+        countryCode: 'EG',
+        timeZone: 'Asia/Riyadh',
+      );
+      expect(apple.toJson()['time_zone'], 'Asia/Riyadh');
+      expect(
+        const SocialLinkVerifyRequest(ticket: 't', code: '1', deviceId: 'd', deviceLabel: 'l', timeZone: 'Asia/Dubai')
+            .toJson()['time_zone'],
+        'Asia/Dubai',
+      );
+      expect(
+        const SocialLinkVerifyRequest(ticket: 't', code: '1', deviceId: 'd', deviceLabel: 'l')
+            .toJson()
+            .containsKey('time_zone'),
+        isFalse,
+      );
+    });
+
+    test('reaches the wire on POST /auth/google', () async {
+      final adapter = FakeHttpAdapter(
+        (_) => jsonResponse('{"data": {"access_token": "at", "refresh_token": "rt", "user_id": "u"}}'),
+      );
+      await DioAuthApi(net: fakeNet(adapter)).signInWithGoogle(
+        cairo,
+      );
+      expect((adapter.requests.single.data as Map<String, dynamic>)['time_zone'], 'Africa/Cairo');
+    });
+  });
 }

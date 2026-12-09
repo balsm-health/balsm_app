@@ -567,4 +567,67 @@ void main() {
       });
     });
   });
+
+  group('analytics: link_outcome on user_signed_in', () {
+    const offer = AccountLinkOffer(ticket: 'tk', provider: LinkProvider.google, expiresIn: Duration(minutes: 10));
+    const replacing = AccountLinkOffer(
+      ticket: 'tk',
+      provider: LinkProvider.google,
+      expiresIn: Duration(minutes: 10),
+      providerAlreadyLinked: true,
+    );
+    ({String accessToken, String refreshToken, String userId, bool isNewUser, bool linkedExisting}) tokens({
+      bool linked = false,
+      bool isNew = false,
+    }) =>
+        (accessToken: 'AT', refreshToken: 'RT', userId: 'U1', isNewUser: isNew, linkedExisting: linked);
+
+    Future<Map<String, dynamic>> signedInProps() async {
+      await flush();
+      return events.whereType<UserSignedIn>().single.toJson();
+    }
+
+    test('a plain Google sign-in has none', () async {
+      when(() => adapter.signInWithGoogle(any(), any(), any(), any())).thenAnswer((_) async => tokens());
+      await usecase.signInWithGoogle(idToken: 'i', email: 'jane.doe@example.test', countryCode: 'EG');
+      expect(await signedInProps(), {'provider': 'google'});
+    });
+
+    test('auto_linked: Gmail linked by the server', () async {
+      when(() => adapter.signInWithGoogle(any(), any(), any(), any())).thenAnswer((_) async => tokens(linked: true));
+      await usecase.signInWithGoogle(idToken: 'i', email: 'jane.doe@example.test', countryCode: 'EG');
+      expect(await signedInProps(), {'provider': 'google', 'link_outcome': 'auto_linked'});
+    });
+
+    test('linked_by_code', () async {
+      when(() => adapter.verifySocialLink(any(), any(), any(), any())).thenAnswer((_) async => tokens());
+      await usecase.verifyLinkCode(offer, code: '123456', email: 'jane.doe@example.test');
+      expect(await signedInProps(), {'provider': 'google', 'link_outcome': 'linked_by_code'});
+    });
+
+    test('replaced: the account had a different Google', () async {
+      when(() => adapter.verifySocialLink(any(), any(), any(), any())).thenAnswer((_) async => tokens());
+      await usecase.verifyLinkCode(replacing, code: '123456');
+      expect(await signedInProps(), {'provider': 'google', 'link_outcome': 'replaced'});
+    });
+
+    test('separate', () async {
+      when(() => adapter.createSeparateSocialAccount(any(), any(), any())).thenAnswer((_) async => tokens(isNew: true));
+      await usecase.createSeparateAccount(offer);
+      expect(await signedInProps(), {'provider': 'google', 'link_outcome': 'separate'});
+    });
+
+    test('the key is allowlisted and its values survive the scrub; no email or id does', () {
+      expect(kTelemetryAllowlist, contains('link_outcome'));
+      final scrubbed = scrubTelemetry({
+        'link_outcome': SignInLinkOutcome.replaced.wire,
+        'email': 'jane.doe@example.test',
+        'user_id': 'U1',
+      });
+      expect(scrubbed['link_outcome'], 'replaced');
+      expect(scrubbed['email'], isNot('jane.doe@example.test'));
+      expect(scrubbed['user_id'], isNot('U1'));
+      expect(SignInLinkOutcome.values.map((o) => o.wire), ['auto_linked', 'linked_by_code', 'replaced', 'separate']);
+    });
+  });
 }

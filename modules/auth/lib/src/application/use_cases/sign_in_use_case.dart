@@ -344,6 +344,7 @@ class SignInUseCase {
           userId: UserId.value(tokens.userId),
           email: email,
           provider: 'google',
+          linkOutcome: tokens.linkedExisting ? SignInLinkOutcome.autoLinked : null,
         ),
       );
 
@@ -430,6 +431,8 @@ class SignInUseCase {
   Future<AccountLinkOutcome> verifyLinkCode(AccountLinkOffer offer, {required String code, String? email}) =>
       _linkSession(
         offer,
+        // A correct code replaces the account's other account of this provider.
+        outcome: offer.providerAlreadyLinked ? SignInLinkOutcome.replaced : SignInLinkOutcome.linkedByCode,
         email: email,
         call: (deviceId) => _adapter.verifySocialLink(offer.ticket, code, deviceId, _deviceLabel()),
       );
@@ -438,19 +441,26 @@ class SignInUseCase {
   /// existing account is not touched.
   Future<AccountLinkOutcome> createSeparateAccount(AccountLinkOffer offer) => _linkSession(
         offer,
+        outcome: SignInLinkOutcome.separate,
         call: (deviceId) => _adapter.createSeparateSocialAccount(offer.ticket, deviceId, _deviceLabel()),
       );
 
   Future<AccountLinkOutcome> _linkSession(
     AccountLinkOffer offer, {
     required Future<AuthTokens> Function(String deviceId) call,
+    required SignInLinkOutcome outcome,
     String? email,
   }) async {
     try {
       final tokens = await call(await _ensureDeviceId());
       await _persistTokens(accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, userId: tokens.userId);
       _bus.publish(
-        UserSignedIn(userId: UserId.value(tokens.userId), email: email ?? '', provider: offer.provider.name),
+        UserSignedIn(
+          userId: UserId.value(tokens.userId),
+          email: email ?? '',
+          provider: offer.provider.name,
+          linkOutcome: outcome,
+        ),
       );
       return LinkSignedIn(isNewUser: tokens.isNewUser);
     } on AuthException catch (e) {
