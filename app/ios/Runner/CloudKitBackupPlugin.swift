@@ -137,7 +137,13 @@ final class CloudKitBackupPlugin {
   /// Every record name whose `path` begins with [prefix], across all pages.
   private func queryNames(prefix: String, completion: @escaping (Result<[String], Error>) -> Void) {
     let query = CKQuery(recordType: Self.recordType, predicate: NSPredicate(format: "path BEGINSWITH %@", prefix))
-    collect(operation: CKQueryOperation(query: query), names: [], completion: completion)
+    // A container that has never held a backup has no `BackupObject` record
+    // type yet, and CloudKit answers a query for it with `unknownItem`. That
+    // means "no backups", not "iCloud unreachable".
+    collect(operation: CKQueryOperation(query: query), names: []) { outcome in
+      if case .failure(let error) = outcome, Self.isUnknownItem(error) { return completion(.success([])) }
+      completion(outcome)
+    }
   }
 
   private func collect(
