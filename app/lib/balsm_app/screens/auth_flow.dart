@@ -67,6 +67,29 @@ class _WelcomeScreen extends ConsumerWidget {
     // column is taller than the space, scrolls up, and the logo ends up pinned
     // under the status bar. A smaller lockup and a tighter gap give it room.
     final short = MediaQuery.sizeOf(context).height < 860;
+    // At large text the trust strip and the corner language pill take the
+    // space the title and the sign-up buttons need: the strip goes into the
+    // scroll, after the buttons, and the pill heads the scroll instead of
+    // floating over it, so nothing scrolls under it. At the designed size both stay as drawn.
+    final large = BalsmWindow.isLargeText(context);
+    final trust = Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(large ? 0 : 24, 0, large ? 0 : 24, 22),
+      // A Wrap, not a Row: on a small phone or at large text
+      // the three go onto as many lines as they need.
+      child: Wrap(
+        key: const Key('welcomeTrust'),
+        alignment: WrapAlignment.center,
+        // Labels are translated and wrap to different line counts;
+        // top alignment keeps the three icons on one baseline.
+        spacing: 22,
+        runSpacing: 12,
+        children: [
+          _Trust(s, LucideIcons.smartphone, s.strings.settings.trust_device),
+          _Trust(s, LucideIcons.lock, s.strings.settings.trust_private),
+          _Trust(s, LucideIcons.cloudOff, s.strings.settings.trust_offline),
+        ],
+      ),
+    );
     return BalsmWelcomeBackground(
       child: SafeArea(
         child: Stack(
@@ -93,6 +116,11 @@ class _WelcomeScreen extends ConsumerWidget {
                           padding: EdgeInsetsDirectional.fromSTEB(28, 0, 28, short ? 20 : 36),
                           child: Column(
                             children: [
+                              if (large)
+                                const Padding(
+                                  padding: EdgeInsetsDirectional.fromSTEB(0, 12, 0, 12),
+                                  child: Align(alignment: AlignmentDirectional.centerEnd, child: LanguagePill()),
+                                ),
                               SvgPicture.asset(
                                 Assets.brand_logo_vertical,
                                 width: short ? 120 : 168,
@@ -162,28 +190,13 @@ class _WelcomeScreen extends ConsumerWidget {
                                 onTap: () => _start(s, AuthIntent.deviceOnly),
                               ),
                               const SizedBox(height: 16),
+                              if (large) ...[const SizedBox(height: 8), trust],
                             ],
                           ),
                         ),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 22),
-                      // A Wrap, not a Row: on a small phone or at large text
-                      // the three go onto as many lines as they need.
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        // Labels are translated and wrap to different line counts;
-                        // top alignment keeps the three icons on one baseline.
-                        spacing: 22,
-                        runSpacing: 12,
-                        children: [
-                          _Trust(s, LucideIcons.smartphone, s.strings.settings.trust_device),
-                          _Trust(s, LucideIcons.lock, s.strings.settings.trust_private),
-                          _Trust(s, LucideIcons.cloudOff, s.strings.settings.trust_offline),
-                        ],
-                      ),
-                    ),
+                    if (!large) trust,
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -206,7 +219,7 @@ class _WelcomeScreen extends ConsumerWidget {
             ),
             // auth.jsx WelcomeScreen: the language switch rides the top end
             // corner, a light pill over the watercolour.
-            const PositionedDirectional(top: 12, end: 16, child: LanguagePill()),
+            if (!large) const PositionedDirectional(top: 12, end: 16, child: LanguagePill()),
           ],
         ),
       ),
@@ -755,8 +768,10 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                           semanticsLabel: _device ? a.device_pw_label : a.pw_label,
                           id: 'passwordField',
                           // D5: 8 characters minimum in every mode — shown as the
-                          // hint instead of a generic placeholder.
-                          hint: a.pw_min_hint,
+                          // hint instead of a generic placeholder. At large text a
+                          // one-line hint is cut short ("At least 8 ch…"), so the
+                          // rule moves under the field, where it wraps.
+                          hint: large ? '' : a.pw_min_hint,
                           obscure: !_showPw,
                           forceLtr: true,
                           accent: s.accent,
@@ -787,6 +802,15 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                           ),
                           onChanged: (_) => setState(() {}),
                         ),
+                        if (large)
+                          Padding(
+                            key: const Key('passwordRule'),
+                            padding: const EdgeInsetsDirectional.fromSTEB(4, 6, 4, 0),
+                            child: Text(
+                              a.pw_min_hint,
+                              style: Typo.metaOf(context, ar: s.rtl),
+                            ),
+                          ),
                         if (_device) ...[
                           const SizedBox(height: 12),
                           _DeviceOnlyWarning(text: a.device_warning, ar: s.rtl),

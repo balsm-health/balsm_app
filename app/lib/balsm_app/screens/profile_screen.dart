@@ -972,6 +972,14 @@ class _SelectRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    // At large text a badge beside the name squeezes the name until it breaks
+    // mid-word ("Engl/ish"): it goes under the name instead. At the designed
+    // size it stays in the row.
+    final large = BalsmWindow.isLargeText(context);
+    final pill = switch (badge) {
+      final badge? => Pill(badge, kind: badgeOk ? PillKind.neutral : PillKind.warn, dot: false, ar: s.rtl),
+      null => null,
+    };
     // One choice in a list: a button that says whether it is the current one.
     // The code tile repeats the label ("EN" beside "English"), so it is not read.
     return MergeSemantics(
@@ -994,29 +1002,37 @@ class _SelectRow extends StatelessWidget {
                   if (code case final code?) ...[
                     ExcludeSemantics(
                       child: Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
+                        // At large text the code outgrows a fixed 44px tile
+                        // and is clipped: the tile grows around it instead.
+                        width: large ? null : 44,
+                        height: large ? null : 44,
+                        constraints: large ? const BoxConstraints(minWidth: 44, minHeight: 44) : null,
+                        padding: large ? const EdgeInsetsDirectional.all(6) : null,
+                        alignment: large ? null : Alignment.center,
                         decoration: BoxDecoration(
                           color: selected ? s.accent.bg : AppColors.ink50,
                           borderRadius: BorderRadius.circular(AppRadii.md),
                         ),
-                        child: codeMono
-                            ? Text(
-                                code,
-                                style: Typo.num(
-                                  size: 15,
-                                  color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+                        child: Center(
+                          widthFactor: 1,
+                          heightFactor: 1,
+                          child: codeMono
+                              ? Text(
+                                  code,
+                                  style: Typo.num(
+                                    size: 15,
+                                    color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+                                  ),
+                                )
+                              : Text(
+                                  code,
+                                  style: Typo.display(ar: s.rtl).copyWith(
+                                    fontSize: FontSizes.subheadSm,
+                                    fontWeight: FontWeight.w700,
+                                    color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+                                  ),
                                 ),
-                              )
-                            : Text(
-                                code,
-                                style: Typo.display(ar: s.rtl).copyWith(
-                                  fontSize: FontSizes.subheadSm,
-                                  fontWeight: FontWeight.w700,
-                                  color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
-                                ),
-                              ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -1032,20 +1048,19 @@ class _SelectRow extends StatelessWidget {
                         ),
                         if (sub case final sub?)
                           Padding(
-                            padding: const EdgeInsets.only(top: 3),
+                            padding: const EdgeInsetsDirectional.only(top: 3),
                             child: Text(
                               sub,
                               style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                             ),
                           ),
+                        if (pill != null && large)
+                          Padding(padding: const EdgeInsetsDirectional.only(top: 6), child: pill),
                       ],
                     ),
                   ),
-                  if (badge case final badge?)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8, start: 8),
-                      child: Pill(badge, kind: badgeOk ? PillKind.neutral : PillKind.warn, dot: false, ar: s.rtl),
-                    ),
+                  if (pill != null && !large)
+                    Padding(padding: const EdgeInsetsDirectional.only(end: 8, start: 8), child: pill),
                   if (selected)
                     Icon(LucideIcons.checkCircle2, size: 22, color: ContrastPalette.of(context).accent(s.accent).main),
                 ],
