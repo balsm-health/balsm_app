@@ -136,13 +136,20 @@ final class CloudKitBackupPlugin {
 
   /// Every record name whose `path` begins with [prefix], across all pages.
   private func queryNames(prefix: String, completion: @escaping (Result<[String], Error>) -> Void) {
-    let query = CKQuery(recordType: Self.recordType, predicate: NSPredicate(format: "path BEGINSWITH %@", prefix))
+    // CloudKit refuses a BEGINSWITH value longer than 30 characters ("Limit
+    // Exceeded"), and backup prefixes are longer. Query the first 30 and keep
+    // the names that carry the whole prefix: a record's name is its path.
+    let head = String(prefix.prefix(Self.maxBeginsWith))
+    let query = CKQuery(recordType: Self.recordType, predicate: NSPredicate(format: "path BEGINSWITH %@", head))
     // A container that has never held a backup has no `BackupObject` record
     // type yet, and CloudKit answers a query for it with `unknownItem`. That
     // means "no backups", not "iCloud unreachable".
     collect(operation: CKQueryOperation(query: query), names: []) { outcome in
-      if case .failure(let error) = outcome, Self.isUnknownItem(error) { return completion(.success([])) }
-      completion(outcome)
+      switch outcome {
+      case .success(let names): completion(.success(names.filter { $0.hasPrefix(prefix) }))
+      case .failure(let error) where Self.isUnknownItem(error): completion(.success([]))
+      case .failure: completion(outcome)
+      }
     }
   }
 
@@ -181,6 +188,9 @@ final class CloudKitBackupPlugin {
   }
 
   // MARK: Replies
+
+  /// CloudKit's limit on a BEGINSWITH query value.
+  private static let maxBeginsWith = 30
 
   private static let badArguments = FlutterError(code: "cloudkit", message: "Invalid arguments", details: nil)
 
