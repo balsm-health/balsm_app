@@ -71,6 +71,22 @@ class FakeAuthApi implements AuthApi {
   /// The social link calls made, by endpoint (`code`, `verify`, `separate`).
   final List<String> socialLinkCalls = [];
 
+  /// Every Apple/Google and link request sent, in order, as the DTOs the app
+  /// built — so a test can check what went on the wire (e.g. `time_zone`).
+  final List<Object> socialRequests = [];
+
+  /// The next Apple/Google sign-in answers 200 with `linked_existing: true`
+  /// (the Gmail / Workspace shortcut), then clears itself.
+  bool nextLinkedExisting = false;
+
+  /// Refusals for the next link-code / verify / separate calls, consumed in
+  /// order; an empty list answers with success. Build them as the transport
+  /// does, e.g. `ApiException(code: 'InvalidCode', statusCode: 401,
+  /// details: {'code': 'InvalidCode', 'attempts_left': 2})`.
+  final List<ApiException> linkCodeFailures = [];
+  final List<ApiException> linkVerifyFailures = [];
+  final List<ApiException> linkSeparateFailures = [];
+
   AuthTokensResponse _socialSession() {
     if (nextLinkRequired case final link?) {
       nextLinkRequired = null;
@@ -80,16 +96,32 @@ class FakeAuthApi implements AuthApi {
         details: {'code': 'AccountLinkRequired', 'link': link},
       );
     }
-    return _session();
+    final session = _session();
+    if (!nextLinkedExisting) return session;
+    nextLinkedExisting = false;
+    return AuthTokensResponse(
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      userId: session.userId,
+      linkedExisting: true,
+    );
+  }
+
+  static void _failNext(List<ApiException> failures) {
+    if (failures.isNotEmpty) throw failures.removeAt(0);
   }
 
   @override
-  Future<AuthTokensResponse> signInWithGoogle(GoogleSignInRequest request, {CancelToken? cancelToken}) async =>
-      _socialSession();
+  Future<AuthTokensResponse> signInWithGoogle(GoogleSignInRequest request, {CancelToken? cancelToken}) async {
+    socialRequests.add(request);
+    return _socialSession();
+  }
 
   @override
-  Future<AuthTokensResponse> signInWithApple(AppleSignInRequest request, {CancelToken? cancelToken}) async =>
-      _socialSession();
+  Future<AuthTokensResponse> signInWithApple(AppleSignInRequest request, {CancelToken? cancelToken}) async {
+    socialRequests.add(request);
+    return _socialSession();
+  }
 
   @override
   Future<SocialLinkCodeResponse> sendSocialLinkCode(
@@ -97,12 +129,16 @@ class FakeAuthApi implements AuthApi {
     CancelToken? cancelToken,
   }) async {
     socialLinkCalls.add('code');
+    socialRequests.add(request);
+    _failNext(linkCodeFailures);
     return const SocialLinkCodeResponse(expiresInSeconds: 600);
   }
 
   @override
   Future<AuthTokensResponse> verifySocialLink(SocialLinkVerifyRequest request, {CancelToken? cancelToken}) async {
     socialLinkCalls.add('verify');
+    socialRequests.add(request);
+    _failNext(linkVerifyFailures);
     return _session();
   }
 
@@ -112,6 +148,8 @@ class FakeAuthApi implements AuthApi {
     CancelToken? cancelToken,
   }) async {
     socialLinkCalls.add('separate');
+    socialRequests.add(request);
+    _failNext(linkSeparateFailures);
     final session = _session();
     return AuthTokensResponse(
       accessToken: session.accessToken,
