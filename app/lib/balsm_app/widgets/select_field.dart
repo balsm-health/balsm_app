@@ -47,10 +47,11 @@ class SelectField<V> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadii.md),
-      borderSide: BorderSide(color: AppColors.border, width: dense ? 1 : 1.5),
+      borderSide: BorderSide(color: palette.border, width: palette.outline(dense ? 1 : 1.5)),
     );
     final field = InputDecorator(
       decoration: InputDecoration(
@@ -68,19 +69,29 @@ class SelectField<V> extends StatelessWidget {
         child: DropdownButton<V>(
           value: value,
           isExpanded: true,
-          icon: Icon(LucideIcons.chevronDown, size: 15, color: enabled ? AppColors.textTertiary : AppColors.textHint),
-          style: Typo.body(ar: s.rtl).copyWith(color: enabled ? AppColors.textPrimary : AppColors.textHint),
+          // Rows as tall as their text (48 at the least), so a choice at large
+          // system text wraps instead of being clipped to one 48px line.
+          itemHeight: null,
+          icon: Icon(LucideIcons.chevronDown, size: 15, color: enabled ? palette.textTertiary : palette.textHint),
+          style: Typo.body(ar: s.rtl).copyWith(color: enabled ? AppColors.textPrimary : palette.textHint),
           // The open menu says which option is the current one; the closed
           // field shows the plain label (no "selected" on the field itself).
+          // Each label keeps a menu item's 48px minimum, so the closed field
+          // stays a full tap target with [itemHeight] null.
           selectedItemBuilder: (_) => [
-            ...items.map((e) => Text(e.$2, overflow: TextOverflow.ellipsis)),
+            ...items.map(
+              (e) => ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+                child: Align(alignment: AlignmentDirectional.centerStart, child: Text(e.$2)),
+              ),
+            ),
           ],
           items: [
             ...items.map((e) {
               final (v, label) = e;
               return DropdownMenuItem(
                 value: v,
-                child: Semantics(selected: v == value, child: Text(label, overflow: TextOverflow.ellipsis)),
+                child: Semantics(selected: v == value, child: Text(label)),
               );
             }),
           ],

@@ -141,7 +141,7 @@ class _PregnancyStartScreenState extends ConsumerState<PregnancyStartScreen> {
           padding: const EdgeInsets.only(bottom: 18),
           child: Text(
             owner == null ? p.start_note : p.start_note_of(owner.shortName, s.gender),
-            style: Typo.bodySm(ar: s.rtl),
+            style: Typo.bodySmOf(context, ar: s.rtl),
           ),
         ),
         Padding(
@@ -171,7 +171,7 @@ class _PregnancyStartScreenState extends ConsumerState<PregnancyStartScreen> {
             child: TextField(
               controller: _ob,
               maxLength: Pregnancy.maxTextLength,
-              decoration: fieldDecoration(s, p.ob_name_ph).copyWith(counterText: ''),
+              decoration: fieldDecoration(context, s, p.ob_name_ph).copyWith(counterText: ''),
             ),
           ),
         ),
@@ -185,7 +185,7 @@ class _PregnancyStartScreenState extends ConsumerState<PregnancyStartScreen> {
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
               maxLength: Pregnancy.maxTextLength,
-              decoration: fieldDecoration(s, '+20').copyWith(counterText: ''),
+              decoration: fieldDecoration(context, s, '+20').copyWith(counterText: ''),
             ),
           ),
         ),
@@ -245,7 +245,7 @@ class _BabyCountStepper extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.control),
-        border: Border.all(color: AppColors.border, width: 1.5),
+        border: Border.all(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       child: Row(
         children: [
@@ -265,7 +265,7 @@ class _BabyCountStepper extends ConsumerWidget {
                     Text(
                       type,
                       textAlign: TextAlign.center,
-                      style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+                      style: Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
                     ),
                 ],
               ),

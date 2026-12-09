@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/app_fonts.dart';
+
 /// Layout must survive every screen the app ships on, in both directions, at
 /// the largest text scale the shell allows.
 ///
@@ -20,6 +22,10 @@ import 'package:material_ui/material_ui.dart';
 /// Galaxy Fold cover screen (280pt) and the small end is an iPhone SE (320pt),
 /// which is where fixed-width rows break first.
 void main() {
+  // Measured in the app's own faces: at 2.0 the test font's em-wide glyphs
+  // would stand for text about four times the designed size.
+  setUpAll(loadAppFonts);
+
   /// (label, logical size). Widest is a desktop browser window.
   const devices = <(String, Size)>[
     ('fold-closed 280', Size(280, 653)),
@@ -39,9 +45,10 @@ void main() {
     ('ipad-landscape 1024', Size(1024, 768)),
   ];
 
-  /// The shell clamps Dynamic Type to 0.9–1.3 (see PatientApp.builder), so
-  /// 1.3 is the largest scale any layout has to survive.
-  const scales = <double>[1, 1.3];
+  /// The shell passes system text size through up to 200% (see
+  /// PatientApp.builder; MASTER.md §7.4), so 2.0 is the largest scale any
+  /// layout has to survive. 1.3 stays as the common "large" setting.
+  const scales = <double>[1, 1.3, 2];
 
   Widget host(
     Widget child, {

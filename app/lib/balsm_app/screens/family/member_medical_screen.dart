@@ -88,7 +88,7 @@ class _MemberMedicalScreenState extends ConsumerState<MemberMedicalScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
-          child: Text(f.medical_intro(m.shortName), style: Typo.bodySm(ar: s.rtl)),
+          child: Text(f.medical_intro(m.shortName), style: Typo.bodySmOf(context, ar: s.rtl)),
         ),
         _Head(icon: LucideIcons.droplet, label: f.f_blood),
         _BloodField(draftKey: _key, editable: editable),
@@ -101,9 +101,9 @@ class _MemberMedicalScreenState extends ConsumerState<MemberMedicalScreen> {
             padding: const EdgeInsets.only(top: 14),
             child: Row(
               children: [
-                const Icon(LucideIcons.lock, size: 13, color: AppColors.textTertiary),
+                Icon(LucideIcons.lock, size: 13, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 6),
-                Expanded(child: Text(f.medical_locked, style: Typo.meta(ar: s.rtl))),
+                Expanded(child: Text(f.medical_locked, style: Typo.metaOf(context, ar: s.rtl))),
               ],
             ),
           ),
@@ -184,11 +184,12 @@ class _Head extends StatelessWidget {
       padding: const EdgeInsets.only(top: 18, bottom: 10),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: s.accent.main),
+          Icon(icon, size: 16, color: ContrastPalette.of(context).accent(s.accent).main),
           const SizedBox(width: 8),
           Text(
             label,
-            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+            style: Typo.bodySm(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
           ),
         ],
       ),
@@ -251,7 +252,7 @@ class _ChipListCardState extends State<ChipListCard> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (widget.items.isEmpty) Text(widget.none, style: Typo.meta(ar: s.rtl)),
+              if (widget.items.isEmpty) Text(widget.none, style: Typo.metaOf(context, ar: s.rtl)),
               ...widget.items.indexed.map(
                 (e) => Container(
                   padding: EdgeInsetsDirectional.fromSTEB(12, 6, change == null ? 12 : 6, 6),
@@ -289,7 +290,8 @@ class _ChipListCardState extends State<ChipListCard> {
                       maxLength: 100,
                       onChanged: (_) => setState(() {}),
                       onSubmitted: (_) => _add(),
-                      decoration: fieldDecoration(s, null).copyWith(counterText: '').withUnspokenHint(widget.addHint),
+                      decoration:
+                          fieldDecoration(context, s, null).copyWith(counterText: '').withUnspokenHint(widget.addHint),
                     ),
                   ),
                 ),

@@ -231,6 +231,7 @@ class _HealthView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final p = _palette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -268,10 +269,10 @@ class _HealthView extends StatelessWidget {
           header: true,
           child: Text(
             coreMessagesOf(context).status.incidents,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: FontSizes.bodySm,
               fontWeight: FontWeight.w700,
-              color: AppColors.textTertiary,
+              color: palette.textTertiary,
               letterSpacing: 0.4,
             ),
           ),
@@ -280,7 +281,7 @@ class _HealthView extends StatelessWidget {
         if (health.incidents.isEmpty)
           Text(
             coreMessagesOf(context).status.no_incidents,
-            style: const TextStyle(fontSize: FontSizes.bodyLg, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: FontSizes.bodyLg, color: palette.textSecondary),
           )
         else
           ...health.incidents.expand(
@@ -300,13 +301,14 @@ class _IncidentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.borderStrong),
+        border: Border.all(color: palette.borderStrong),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,7 +336,7 @@ class _IncidentTile extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               detail,
-              style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: FontSizes.description, color: palette.textSecondary),
             ),
           ],
         ],
@@ -350,6 +352,7 @@ class _UnavailableView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -362,7 +365,7 @@ class _UnavailableView extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.cloud_off_outlined, color: AppColors.ink500, size: 26),
+              Icon(Icons.cloud_off_outlined, color: ContrastPalette.of(context).ink(AppColors.ink500), size: 26),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -379,7 +382,7 @@ class _UnavailableView extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             coreMessagesOf(context).status.unavailable_body,
-            style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: FontSizes.description, color: palette.textSecondary),
           ),
         ],
       ),
@@ -407,6 +410,7 @@ class _SupportFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -414,10 +418,10 @@ class _SupportFooter extends StatelessWidget {
           header: true,
           child: Text(
             coreMessagesOf(context).status.need_help,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: FontSizes.bodySm,
               fontWeight: FontWeight.w700,
-              color: AppColors.textTertiary,
+              color: palette.textTertiary,
               letterSpacing: 0.4,
             ),
           ),
@@ -430,24 +434,24 @@ class _SupportFooter extends StatelessWidget {
           child: InkWell(
             onTap: _emailSupport,
             borderRadius: BorderRadius.circular(AppRadii.md),
-            child: const Padding(
+            child: Padding(
               // 12 + 24 + 12: a 48 target (CODING_STANDARDS §15).
-              padding: EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
                 children: [
-                  Icon(Icons.mail_outline, size: 20, color: AppColors.hueBlue),
-                  SizedBox(width: 12),
+                  Icon(Icons.mail_outline, size: 20, color: ContrastPalette.of(context).ink(AppColors.hueBlue)),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       StatusScreen.supportEmail,
                       style: TextStyle(
-                        color: AppColors.hueBlue,
+                        color: ContrastPalette.of(context).ink(AppColors.hueBlue),
                         fontSize: FontSizes.bodyLg,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
-                  Icon(Icons.chevron_right, size: 20, color: AppColors.ink300),
+                  Icon(Icons.chevron_right, size: 20, color: ContrastPalette.of(context).ink(AppColors.ink300)),
                 ],
               ),
             ),

@@ -56,7 +56,7 @@ class DeleteAccountScreen extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Text(
                     m.dataIntro,
-                    style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+                    style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
                   ),
                   const SizedBox(height: 20),
                   _DisclosureTable(
@@ -152,7 +152,7 @@ class _DisclosureColumn extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
         boxShadow: AppShadows.xs,
       ),
       child: Column(
@@ -174,7 +174,7 @@ class _DisclosureColumn extends StatelessWidget {
               padding: const EdgeInsetsDirectional.only(bottom: 6),
               child: Text(
                 item,
-                style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textSecondary),
               ),
             ),
           ),

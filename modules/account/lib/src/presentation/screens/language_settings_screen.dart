@@ -88,9 +88,9 @@ class LanguageSettingsScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                         Text(
                           m.languageIntro,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: FontSizes.description,
-                            color: AppColors.textTertiary,
+                            color: ContrastPalette.of(context).textTertiary,
                           ),
                         ),
                         const SizedBox(height: 16),

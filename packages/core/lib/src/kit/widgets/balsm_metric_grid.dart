@@ -55,17 +55,18 @@ class _MetricTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final trendColor = tile.trend == BalsmMetricTrend.up
         ? AppColors.danger
-        : (tile.trend == BalsmMetricTrend.down ? AppColors.hueMintInk : AppColors.textTertiary);
+        : (tile.trend == BalsmMetricTrend.down ? AppColors.hueMintInk : palette.textTertiary);
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
         boxShadow: AppShadows.xs,
       ),
       child: Column(
@@ -74,16 +75,16 @@ class _MetricTile extends StatelessWidget {
           Row(
             children: [
               if (tile.icon != null) ...[
-                Icon(tile.icon, size: 15, color: AppColors.textTertiary),
+                Icon(tile.icon, size: 15, color: palette.textTertiary),
                 const SizedBox(width: 7),
               ],
               Expanded(
                 child: Text(
                   tile.label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: FontSizes.meta,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textTertiary,
+                    color: palette.textTertiary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -109,11 +110,11 @@ class _MetricTile extends StatelessWidget {
                 if (tile.unit != null)
                   TextSpan(
                     text: isRtl ? ' ${tile.unit}' : ' ${tile.unit}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'IBM Plex Sans',
                       fontWeight: FontWeight.w600,
                       fontSize: FontSizes.bodySm,
-                      color: AppColors.textTertiary,
+                      color: palette.textTertiary,
                     ),
                   ),
               ],

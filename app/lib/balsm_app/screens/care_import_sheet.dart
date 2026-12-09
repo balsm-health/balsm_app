@@ -174,7 +174,7 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                   children: [
                     Text(
                       picker.isAvailable ? c.care_import_note(s.gender) : c.care_import_unavailable,
-                      style: Typo.meta(ar: s.rtl).copyWith(height: 1.5),
+                      style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5),
                     ),
                     const SizedBox(height: 14),
                     // The design puts "choose more contacts" above the list, not under
@@ -213,7 +213,7 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                                   fontSize: FontSizes.meta,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: s.rtl ? 0 : 1.4,
-                                  color: AppColors.textTertiary,
+                                  color: ContrastPalette.of(context).textTertiary,
                                 ),
                               ),
                             ),
@@ -247,7 +247,11 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                       if (shown.isEmpty)
                         Padding(
                           padding: const EdgeInsetsDirectional.fromSTEB(0, 24, 0, 8),
-                          child: Text(c.care_import_no_match, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+                          child: Text(
+                            c.care_import_no_match,
+                            textAlign: TextAlign.center,
+                            style: Typo.metaOf(context, ar: s.rtl),
+                          ),
                         ),
                     ],
                   ],
@@ -307,15 +311,15 @@ class _SearchField extends StatelessWidget {
         onChanged: (_) => onChanged(),
         style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
         decoration: InputDecoration(
-          hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textHint),
+          hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
           filled: true,
           fillColor: AppColors.white,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 13),
-          prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textTertiary),
+          prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textTertiary),
           prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
-          border: _border(AppColors.border),
-          enabledBorder: _border(AppColors.border),
+          border: _border(ContrastPalette.of(context).border),
+          enabledBorder: _border(ContrastPalette.of(context).border),
           focusedBorder: _border(s.accent.main),
         ).withUnspokenHint(s.strings.care.care_import_search),
       ),
@@ -352,19 +356,20 @@ class _EmptyPick extends StatelessWidget {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: s.accent.bg, shape: BoxShape.circle),
-            child: Icon(LucideIcons.contactRound, size: 24, color: s.accent.main),
+            child: Icon(LucideIcons.contactRound, size: 24, color: ContrastPalette.of(context).accent(s.accent).main),
           ),
           const SizedBox(height: 12),
           Text(
             c.care_import_empty,
             textAlign: TextAlign.center,
-            style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+            style: Typo.body(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 4),
           Text(
             c.care_import_empty_h(s.gender),
             textAlign: TextAlign.center,
-            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5),
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
           ),
           if (onPick != null) ...[
             const SizedBox(height: 16),
@@ -464,8 +469,10 @@ class _ContactRow extends StatelessWidget {
                                 ar: s.rtl,
                                 child: Text(
                                   initials,
-                                  style: Typo.bodySm(ar: s.rtl)
-                                      .copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                                  style: Typo.bodySm(ar: s.rtl).copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: ContrastPalette.of(context).textSecondary,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -491,7 +498,8 @@ class _ContactRow extends StatelessWidget {
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                                            style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                                            style: Typo.meta(ar: s.rtl)
+                                                .copyWith(color: ContrastPalette.of(context).textTertiary),
                                           ),
                                         ),
                                       ),
@@ -561,7 +569,8 @@ class _OnTeamBadge extends StatelessWidget {
           s.strings.care.care_import_on_team,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textTertiary),
+          style: Typo.meta(ar: s.rtl)
+              .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textTertiary),
         ),
       );
 }
@@ -582,7 +591,10 @@ class _Tick extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadii.sm),
-          border: Border.all(color: on ? accent : AppColors.borderStrong, width: 1.5),
+          border: Border.all(
+            color: on ? accent : ContrastPalette.of(context).borderStrong,
+            width: ContrastPalette.of(context).outline(1.5),
+          ),
           color: on ? accent : AppColors.white,
         ),
         child: on ? const Icon(LucideIcons.check, size: 14, color: AppColors.white) : null,
@@ -614,7 +626,7 @@ class _TypeChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: s.accent.main),
+              border: Border.all(color: ContrastPalette.of(context).accent(s.accent).main),
               color: s.accent.bg,
             ),
             child: Row(

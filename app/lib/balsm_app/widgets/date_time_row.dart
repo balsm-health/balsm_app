@@ -52,7 +52,7 @@ class DateTimeWhen extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: bare ? BorderRadius.zero : BorderRadius.circular(AppRadii.lg),
-        border: bare ? null : Border.all(color: AppColors.border),
+        border: bare ? null : ContrastPalette.of(context).boxBorder,
       ),
       child: Column(
         children: [
@@ -74,7 +74,11 @@ class DateTimeWhen extends StatelessWidget {
               onChanged(DateTime(picked.year, picked.month, picked.day, when.hour, when.minute));
             },
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(
+            height: ContrastPalette.of(context).borderWidth,
+            thickness: ContrastPalette.of(context).borderWidth,
+            color: ContrastPalette.of(context).border,
+          ),
           _DateTimeRow(
             icon: LucideIcons.clock,
             chipBg: AppColors.hueBlue50,
@@ -92,7 +96,11 @@ class DateTimeWhen extends StatelessWidget {
             },
           ),
           if (onExpiryChanged case final onExpiryChanged?) ...[
-            const Divider(height: 1, color: AppColors.border),
+            Divider(
+              height: ContrastPalette.of(context).borderWidth,
+              thickness: ContrastPalette.of(context).borderWidth,
+              color: ContrastPalette.of(context).border,
+            ),
             _DateTimeRow(
               icon: LucideIcons.calendar,
               chipBg: AppColors.hueViolet50,
@@ -140,6 +148,7 @@ class _DateTimeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     // One button: "Date, 12 Mar" read together.
     return PressHighlight(
@@ -161,7 +170,7 @@ class _DateTimeRow extends StatelessWidget {
             Text(
               value,
               style: Typo.body(ar: s.rtl)
-                  .copyWith(fontWeight: FontWeight.w500, color: muted ? AppColors.textTertiary : AppColors.hueBlue),
+                  .copyWith(fontWeight: FontWeight.w500, color: muted ? palette.textTertiary : AppColors.hueBlue),
             ),
           ],
         ),

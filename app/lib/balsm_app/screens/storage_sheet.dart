@@ -110,7 +110,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink100))),
                     child: Row(
                       children: [
-                        const Icon(LucideIcons.hardDrive, size: 20, color: AppColors.textTertiary),
+                        Icon(LucideIcons.hardDrive, size: 20, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(st.storage, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
@@ -157,7 +157,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 0, 14),
-          child: Text(st.store_intro, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+          child: Text(st.store_intro, style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5)),
         ),
         _Eyebrow(st.store_accounts, ar: ar),
         const SizedBox(height: 10),
@@ -192,7 +192,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
           ],
         ),
         const SizedBox(height: 14),
-        Text(st.store_whole_journal, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+        Text(st.store_whole_journal, style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5)),
       ],
     );
   }
@@ -264,7 +264,11 @@ class CategorySyncBody extends ConsumerWidget {
               height: 42,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Icon(all ? LucideIcons.layers : categoryIcon(category!), size: 20, color: AppColors.textSecondary),
+              child: Icon(
+                all ? LucideIcons.layers : categoryIcon(category!),
+                size: 20,
+                color: ContrastPalette.of(context).textSecondary,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -277,7 +281,8 @@ class CategorySyncBody extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(all ? st.store_all_applies : locSummary(st, targets), style: Typo.meta(ar: ar)),
+                    child:
+                        Text(all ? st.store_all_applies : locSummary(st, targets), style: Typo.metaOf(context, ar: ar)),
                   ),
                 ],
               ),
@@ -309,11 +314,15 @@ class CategorySyncBody extends ConsumerWidget {
         if (careSwitch)
           // Not the blob-backup notes below: the care team syncs as rows, on
           // its own switch, and is not encrypted on the phone first.
-          Text(st.store_care_cloud_note, style: Typo.meta(ar: ar).copyWith(height: 1.5))
+          Text(st.store_care_cloud_note, style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5))
         else ...[
-          Text(st.store_whole_journal, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+          Text(st.store_whole_journal, style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5)),
           const SizedBox(height: 10),
-          Text(st.store_encrypted_note, textAlign: TextAlign.center, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+          Text(
+            st.store_encrypted_note,
+            textAlign: TextAlign.center,
+            style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
+          ),
         ],
       ],
     );
@@ -346,7 +355,7 @@ class _Eyebrow extends StatelessWidget {
           fontSize: FontSizes.meta,
           fontWeight: FontWeight.w700,
           letterSpacing: ar ? 0 : 1.4,
-          color: AppColors.textTertiary,
+          color: ContrastPalette.of(context).textTertiary,
         ),
       );
 }
@@ -361,7 +370,7 @@ class _Grouped extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
+          border: ContrastPalette.of(context).boxBorder,
           color: AppColors.white,
         ),
         child: Column(
@@ -432,7 +441,7 @@ class _CloudAccountRow extends StatelessWidget {
                           : available
                               ? st.store_not_connected
                               : st.store_available_soon,
-                      style: Typo.meta(ar: s.rtl),
+                      style: Typo.metaOf(context, ar: s.rtl),
                     ),
                   ),
                 ],
@@ -474,9 +483,9 @@ class _CategoryRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: s, builder: (context, _) => _row());
+  Widget build(BuildContext context) => ListenableBuilder(listenable: s, builder: (context, _) => _row(context));
 
-  Widget _row() {
+  Widget _row(BuildContext context) {
     final st = s.strings.storage;
     final targets = syncTargetsFor(category, s);
     return Semantics(
@@ -493,7 +502,7 @@ class _CategoryRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             child: Row(
               children: [
-                Icon(categoryIcon(category), size: 18, color: AppColors.textTertiary),
+                Icon(categoryIcon(category), size: 18, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -506,7 +515,7 @@ class _CategoryRow extends StatelessWidget {
                       ),
                       Padding(
                         padding: const EdgeInsets.only(top: 1),
-                        child: Text(locSummary(st, targets), style: Typo.meta(ar: s.rtl)),
+                        child: Text(locSummary(st, targets), style: Typo.metaOf(context, ar: s.rtl)),
                       ),
                     ],
                   ),
@@ -571,7 +580,7 @@ class _StoredInRow extends StatelessWidget {
                   child: StorageIcon(
                     target,
                     size: brand ? 20 : 18,
-                    color: on ? AppColors.white : AppColors.textTertiary,
+                    color: on ? AppColors.white : ContrastPalette.of(context).textTertiary,
                     muted: !on,
                   ),
                 ),
@@ -595,7 +604,7 @@ class _StoredInRow extends StatelessWidget {
                                 : available
                                     ? st.store_not_connected
                                     : st.store_available_soon,
-                        style: Typo.meta(ar: s.rtl),
+                        style: Typo.metaOf(context, ar: s.rtl),
                       ),
                     ),
                   ],
@@ -607,7 +616,11 @@ class _StoredInRow extends StatelessWidget {
               else
                 // The device row is locked in the design too — it is the one
                 // copy that always exists.
-                Icon(target.isLocal ? LucideIcons.lock : LucideIcons.minus, size: 16, color: AppColors.textTertiary),
+                Icon(
+                  target.isLocal ? LucideIcons.lock : LucideIcons.minus,
+                  size: 16,
+                  color: ContrastPalette.of(context).textTertiary,
+                ),
             ],
           ),
         ),

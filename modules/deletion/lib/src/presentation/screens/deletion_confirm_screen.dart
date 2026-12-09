@@ -132,9 +132,9 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                             ? (sentTo == null ? m.checkEmailBody : m.checkEmailSentTo('\u2066$sentTo\u2069'))
                             : m.confirmBody,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: FontSizes.description,
-                      color: AppColors.textTertiary,
+                      color: ContrastPalette.of(context).textTertiary,
                     ),
                   ),
                   if (scheduled) ...[
@@ -145,7 +145,7 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                       Text(
                         m.scheduledDateUnknown,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textSecondary),
+                        style: TextStyle(fontSize: FontSizes.bodySm, color: ContrastPalette.of(context).textSecondary),
                       ),
                   ],
                   if (info != null) ...[
@@ -153,7 +153,7 @@ class _DeletionConfirmScreenState extends ConsumerState<DeletionConfirmScreen> {
                     Text(
                       info,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: FontSizes.bodySm, color: ContrastPalette.of(context).textSecondary),
                     ),
                   ],
                   if (flow.failure case final failure?) ...[
@@ -349,7 +349,7 @@ class _GraceCountdownCardState extends ConsumerState<_GraceCountdownCard> {
         children: [
           Text(
             m.scheduledFor,
-            style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: FontSizes.bodySm, color: ContrastPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 4),
           Text(
@@ -363,7 +363,7 @@ class _GraceCountdownCardState extends ConsumerState<_GraceCountdownCard> {
           const SizedBox(height: 8),
           Text(
             _formatRemaining(m, remaining),
-            style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textTertiary),
+            style: TextStyle(fontSize: FontSizes.bodySm, color: ContrastPalette.of(context).textTertiary),
           ),
         ],
       ),
@@ -408,7 +408,7 @@ class _DeleteNowSheet extends StatelessWidget {
           const SizedBox(height: 16),
           Text(title, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          Text(body, style: Typo.body(ar: ar).copyWith(color: AppColors.textSecondary)),
+          Text(body, style: Typo.body(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary)),
           const SizedBox(height: 20),
           PButton(
             confirm,

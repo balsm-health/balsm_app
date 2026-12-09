@@ -516,12 +516,18 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
           ],
           locale: Locale(state.lang.value),
           theme: balsmTheme(),
-          // Clamp Dynamic Type so large system text never breaks layouts.
+          highContrastTheme: balsmTheme(highContrast: true),
+          // System text size, honoured up to 200% for low-vision users
+          // (MASTER.md §7.4: "Dynamic Type 200% — layout wraps, doesn't
+          // truncate"); every screen is swept at 2.0 by
+          // test/a11y/large_text_test.dart. Above 200% the OS's own zoom and
+          // magnifier take over. The 0.9 floor keeps the smallest system
+          // setting legible on the 12px meta text.
           builder: (context, child) {
             final mq = MediaQuery.of(context);
             return MediaQuery(
               data: mq.copyWith(
-                textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.3),
+                textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 2),
               ),
               // Shake anywhere → Dev Config (read-only in prod).
               child: BetaBanner(
@@ -623,11 +629,11 @@ class AdaptiveFrame extends StatelessWidget {
           child: Center(
             child: Container(
               width: BalsmWindow.appContentMax,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.surface,
                 border: BorderDirectional(
-                  start: BorderSide(color: AppColors.border),
-                  end: BorderSide(color: AppColors.border),
+                  start: ContrastPalette.of(context).side,
+                  end: ContrastPalette.of(context).side,
                 ),
               ),
               child: child,
@@ -893,33 +899,64 @@ class _ScreenSkeleton extends StatelessWidget {
 @visibleForTesting
 double tabBarBottomPadding(double inset) => math.max(22 + inset.clamp(0, 12), inset);
 
-/// The phone's bottom tab bar. Public only so its screen-reader contract can
-/// be tested on its own.
+/// The quick-log disc's slot in the phone bar at large text: the 52pt disc
+/// and 2pt either side.
+const _fabSlot = 56;
+
+/// The phone's bottom tab bar. Public only so layout tests and its
+/// screen-reader contract can pump it alone.
 @visibleForTesting
 class ShellTabBar extends StatelessWidget {
   const ShellTabBar({super.key});
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final large = BalsmWindow.isLargeText(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final style = _Tab.labelStyle(context, s);
+    // The widest single word of [label] at the reader's text size. The slots
+    // drop their side padding at large text: on a 320pt phone the four words
+    // and the disc fit only edge to edge.
+    int slot(String label) {
+      final word = label.split(' ').map((word) {
+        final painter = TextPainter(
+          text: TextSpan(text: word, style: style),
+          textScaler: scaler,
+          textDirection: s.dir,
+          maxLines: 1,
+        )..layout();
+        final width = painter.width;
+        painter.dispose();
+        return width;
+      }).fold<double>(0, math.max);
+      return word.ceil() + 1;
+    }
+
+    _Tab tab(AppTab id, IconData icon, String label) =>
+        _Tab(id: id, icon: icon, label: label, flex: large ? slot(label) : 1, padX: large ? 0 : 4);
     // `.tabbar { background: var(--balsm-surface) }` — the design dropped the
     // frosted plate for the solid surface. Nothing here clips, so the centre
     // FAB still rides 22px above the bar.
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
+        border: Border(top: ContrastPalette.of(context).side),
       ),
       child: Padding(
         padding: EdgeInsetsDirectional.only(bottom: tabBarBottomPadding(MediaQuery.paddingOf(context).bottom)),
+        // MASTER.md Q5: at large text the labels wrap to two lines and the bar
+        // grows to hold them. Equal fifths would leave each label ~56pt on a
+        // small phone, splitting "Nearby" mid-word, so at large text each slot
+        // is as wide as its label's longest word needs instead.
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Tab(id: AppTab.home, icon: LucideIcons.home, label: s.strings.nav.tab_home),
-            _Tab(id: AppTab.map, icon: LucideIcons.mapPin, label: s.strings.nav.tab_map),
+            tab(AppTab.home, LucideIcons.home, s.strings.nav.tab_home),
+            tab(AppTab.map, LucideIcons.mapPin, s.strings.nav.tab_map),
             // Quick-log "+" — opens the daily check-in flow as a route (center slot).
-            const _QuickLog(),
-            _Tab(id: AppTab.meds, icon: LucideIcons.pill, label: s.strings.nav.tab_meds),
-            _Tab(id: AppTab.profile, icon: LucideIcons.user, label: s.strings.nav.tab_profile),
+            _QuickLog(flex: large ? _fabSlot : 1),
+            tab(AppTab.meds, LucideIcons.pill, s.strings.nav.tab_meds),
+            tab(AppTab.profile, LucideIcons.user, s.strings.nav.tab_profile),
           ],
         ),
       ),
@@ -928,16 +965,27 @@ class ShellTabBar extends StatelessWidget {
 }
 
 class _Tab extends StatelessWidget {
-  const _Tab({required this.id, required this.icon, required this.label});
+  const _Tab({required this.id, required this.icon, required this.label, this.flex = 1, this.padX = 4});
   final AppTab id;
   final IconData icon;
   final String label;
+
+  /// The slot's share of the bar: equal by default, by label at large text.
+  final int flex;
+
+  /// Space either side of the label.
+  final double padX;
+
+  static TextStyle labelStyle(BuildContext context, PatientAppState s) =>
+      Typo.bodyOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600);
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final active = s.tab == id;
-    final color = active ? s.accent.main : AppColors.textHint;
+    final color = active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).textHint;
     return Expanded(
+      flex: flex,
       // A tab reads as a button that says whether it is the current one; the
       // accent colour alone said nothing.
       child: Semantics(
@@ -948,17 +996,14 @@ class _Tab extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: () => s.setTab(id),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 6),
+            padding: EdgeInsetsDirectional.fromSTEB(padX, 10, padX, 6),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: 24, color: color),
                 const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: Typo.body(ar: s.rtl)
-                      .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600, color: color),
-                ),
+                // Centred, so a label that wraps at large text stays under its icon.
+                Text(label, textAlign: TextAlign.center, style: labelStyle(context, s).copyWith(color: color)),
               ],
             ),
           ),
@@ -975,9 +1020,12 @@ class _Tab extends StatelessWidget {
 /// In read-only maintenance it is washed out with a lock badge and announces
 /// "Adding is paused during maintenance"; a tap still reaches the guard.
 class _QuickLog extends StatelessWidget {
-  const _QuickLog({this.rail = false, this.wide = false});
+  const _QuickLog({this.rail = false, this.wide = false, this.flex = 1});
   final bool rail;
   final bool wide;
+
+  /// The bar slot's share, as [_Tab.flex].
+  final int flex;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -1056,6 +1104,7 @@ class _QuickLog extends StatelessWidget {
     // `.tabbar .tab-fab { align-self: center }` — level with the tabs (58
     // tall), not raised above the bar.
     return Expanded(
+      flex: flex,
       child: Padding(
         padding: const EdgeInsetsDirectional.only(top: 3),
         child: Center(child: button),
@@ -1085,9 +1134,9 @@ class _SideNav extends StatelessWidget {
       padding: expanded
           ? const EdgeInsetsDirectional.fromSTEB(12, 16, 12, 20)
           : const EdgeInsetsDirectional.fromSTEB(6, 12, 6, 16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        border: BorderDirectional(end: BorderSide(color: AppColors.border)),
+        border: BorderDirectional(end: ContrastPalette.of(context).side),
       ),
       child: SafeArea(
         child: Column(
@@ -1177,7 +1226,7 @@ class _RailItem extends StatelessWidget {
     final child = wide
         ? Row(
             children: [
-              Icon(icon, size: 20, color: active ? s.accent.d : AppColors.textSecondary),
+              Icon(icon, size: 20, color: active ? s.accent.d : ContrastPalette.of(context).textSecondary),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -1187,7 +1236,7 @@ class _RailItem extends StatelessWidget {
                   style: Typo.body(ar: s.rtl).copyWith(
                     fontSize: FontSizes.bodySm,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    color: active ? s.accent.d : AppColors.textSecondary,
+                    color: active ? s.accent.d : ContrastPalette.of(context).textSecondary,
                   ),
                 ),
               ),
@@ -1196,7 +1245,12 @@ class _RailItem extends StatelessWidget {
         : Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 24, color: active ? s.accent.main : AppColors.textHint),
+              Icon(
+                icon,
+                size: 24,
+                color:
+                    active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).textHint,
+              ),
               const SizedBox(height: 4),
               Text(
                 label,
@@ -1207,7 +1261,7 @@ class _RailItem extends StatelessWidget {
                   fontSize: FontSizes.eyebrow,
                   fontWeight: FontWeight.w600,
                   height: 1.2,
-                  color: active ? s.accent.main : AppColors.textHint,
+                  color: active ? s.accent.main : ContrastPalette.of(context).textHint,
                 ),
               ),
             ],

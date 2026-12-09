@@ -89,7 +89,9 @@ class PButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = accent ?? AccentScope.of(context);
+    final palette = ContrastPalette.of(context);
+    // Increase Contrast swaps the accent for its ink shade, whether it came from the scope or the caller.
+    final a = palette.accent(accent ?? AccentScope.of(context));
     // `.b-btn:disabled { opacity: .4; pointer-events: none }`
     final enabled = onTap != null && !loading;
     Color bg;
@@ -105,13 +107,13 @@ class PButton extends StatelessWidget {
         shadow = a.boxShadow;
       case BtnVariant.secondary:
         bg = AppColors.white;
-        fg = color ?? AppColors.textPrimary;
-        border = Border.all(color: AppColors.border);
+        fg = palette.ink(color ?? AppColors.textPrimary);
+        border = Border.all(color: palette.border, width: palette.borderWidth);
       case BtnVariant.ghost:
         bg = Colors.transparent;
         // The darker shade by default: the bright accent is 3.7:1 on white,
         // under the 4.5:1 a label needs.
-        fg = color ?? a.d;
+        fg = palette.ink(color ?? a.d);
       case BtnVariant.soft:
         bg = a.bg;
         fg = a.d;
@@ -120,7 +122,7 @@ class PButton extends StatelessWidget {
         fg = ColorContrast.onFill(AppColors.danger);
       case BtnVariant.link:
         bg = Colors.transparent;
-        fg = color ?? a.d; // as ghost: readable on white
+        fg = palette.ink(color ?? a.d); // as ghost: readable on white
     }
 
     // `.b-btn-link` is text, not a slab: auto height, underlined, 2px inset.
@@ -146,7 +148,8 @@ class PButton extends StatelessWidget {
       );
     }
 
-    final useGrad = gradient && variant == BtnVariant.primary;
+    // The gradient's light end thins the label's contrast, so Increase Contrast draws the solid fill.
+    final useGrad = gradient && variant == BtnVariant.primary && !palette.highContrast;
     // At the default text size the button keeps its fixed height and a long
     // label ellipsizes, as designed. With larger system text the height is a
     // minimum and the label wraps, so nothing is cut off.
@@ -178,7 +181,7 @@ class PButton extends StatelessWidget {
           if (icon != null && !loading) ...[Icon(icon, size: 20, color: fg), SizedBox(width: _gap)],
           // Flexible, not a bare Text: inside an Expanded, a `block` button or
           // a narrow screen the row is width-constrained, and an unyielding
-          // label overflows sideways instead of ellipsizing. Arabic runs longer
+          // label overflows sideways instead of wrapping. Arabic runs longer
           // than English for the same string, so it hits this first.
           if (loading)
             SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: fg))

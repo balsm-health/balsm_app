@@ -113,6 +113,8 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
 
     final all = trendSeries(history, growth: growth);
     final offered = member == null ? _selfMetrics : all.keys.toList();
+    final large = BalsmWindow.isLargeText(context);
+    final metrics = _MetricsDropdown(offered: offered, hidden: _hidden, onToggle: (m) => _toggle(m, offered));
     final cutoff = DateTime.now().subtract(Duration(days: _range.days));
     List<TrendPoint> inRange(TrendMetric m) =>
         _hidden.contains(m) ? const [] : (all[m] ?? const <TrendPoint>[]).where((p) => p.at.isAfter(cutoff)).toList();
@@ -204,9 +206,16 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: RouteTitle(child: Text(s.strings.checkin.trends, style: Typo.heading(ar: s.rtl))),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RouteTitle(child: Text(s.strings.checkin.trends, style: Typo.heading(ar: s.rtl))),
+                  // Large text: the storage pill under the title, not beside it.
+                  if (large) ...[const SizedBox(height: 6), const DataLocPill(category: DataCategory.vitals)],
+                ],
+              ),
             ),
-            const DataLocPill(category: DataCategory.vitals),
+            if (!large) const DataLocPill(category: DataCategory.vitals),
           ],
         ),
         if (member != null) const Padding(padding: EdgeInsetsDirectional.fromSTEB(20, 0, 20, 14), child: ProfileBar()),
@@ -216,21 +225,19 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
         // in Arabic where "الرسوم البيانية" is long.
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 14),
-          child: Row(
+          // Large text: the tabs and the filter each get their own line, so
+          // neither is squeezed into a few letters.
+          child: Flex(
+            direction: large ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            spacing: 8,
             children: [
               _RangeTabs(value: _range, onChange: (r) => setState(() => _range = r)),
-              const SizedBox(width: 8),
               // Metric filter — a dropdown selector (the design replaced the
               // chip row with one): trigger summarising the selection, opening
               // a checkbox panel that closes on an outside tap.
               if (offered.isNotEmpty)
-                Expanded(
-                  child: _MetricsDropdown(
-                    offered: offered,
-                    hidden: _hidden,
-                    onToggle: (m) => _toggle(m, offered),
-                  ),
-                ),
+                if (large) SizedBox(width: double.infinity, child: metrics) else Expanded(child: metrics),
             ],
           ),
         ),
@@ -246,12 +253,13 @@ class _TrendsScreenState extends ConsumerState<TrendsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 36),
             child: Column(
               children: [
-                const Icon(LucideIcons.clipboardList, size: 36, color: AppColors.textHint),
+                Icon(LucideIcons.clipboardList, size: 36, color: ContrastPalette.of(context).textHint),
                 const SizedBox(height: 14),
                 Text(
                   member == null ? s.strings.checkin.no_checkins : s.strings.family.trends_nothing(member.shortName),
                   textAlign: TextAlign.center,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
                 ),
               ],
             ),
@@ -294,47 +302,49 @@ class _RangeTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // A Wrap, not a Row: at large text on a small phone the tabs take two lines.
+    return Wrap(
+      spacing: 6,
       children: [
-        ...TrendRange.values.expand(
-          (r) => [
-            // A 48 target around the 27 pill; to a screen reader, one of three
-            // tabs with the chosen one selected — not only a grey fill.
-            Semantics(
-              button: true,
-              inMutuallyExclusiveGroup: true,
-              selected: r == value,
-              label: r.label(s),
-              excludeSemantics: true,
+        ...TrendRange.values.map(
+          (r) =>
+              // A 48 target around the 27 pill; to a screen reader, one of three
+              // tabs with the chosen one selected — not only a grey fill.
+              Semantics(
+            button: true,
+            inMutuallyExclusiveGroup: true,
+            selected: r == value,
+            label: r.label(s),
+            excludeSemantics: true,
+            onTap: () => onChange(r),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => onChange(r),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChange(r),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
-                  child: Align(
-                    widthFactor: 1,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: r == value ? AppColors.ink100 : Colors.transparent,
-                        borderRadius: BorderRadius.circular(AppRadii.pill),
-                      ),
-                      child: Text(
-                        r.label(s),
-                        style: Typo.meta(ar: s.rtl).copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: r == value ? AppColors.textPrimary : AppColors.textTertiary,
-                        ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: BalsmWindow.touchTarget,
+                  minHeight: BalsmWindow.touchTarget,
+                ),
+                child: Align(
+                  widthFactor: 1,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: r == value ? AppColors.ink100 : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
+                    child: Text(
+                      r.label(s),
+                      style: Typo.meta(ar: s.rtl).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: r == value ? AppColors.textPrimary : ContrastPalette.of(context).textTertiary,
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            if (r != TrendRange.values.last) const SizedBox(width: 6),
-          ],
+          ),
         ),
       ],
     );
@@ -390,17 +400,27 @@ class _ChartCard extends StatelessWidget {
                       title,
                       style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, fontSize: FontSizes.body),
                     ),
-                    Row(
-                      children: [
-                        if (showAvg)
-                          Text(
-                            '${s.strings.checkin.avg} ',
-                            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
-                          ),
-                        Text(value, textDirection: TextDirection.ltr, style: Typo.num(size: FontSizes.bodySm)),
-                        if (unit.isNotEmpty)
-                          Text(' $unit', style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                      ],
+                    // A full-width line, as the Row it replaces; a Wrap, so
+                    // the reading takes a second line at large text rather
+                    // than running off the card.
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (showAvg)
+                            Text(
+                              '${s.strings.checkin.avg} ',
+                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                            ),
+                          Text(value, textDirection: TextDirection.ltr, style: Typo.num(size: FontSizes.bodySm)),
+                          if (unit.isNotEmpty)
+                            Text(
+                              ' $unit',
+                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -425,7 +445,7 @@ class _ChartCard extends StatelessWidget {
                     return [
                       Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
                       const SizedBox(width: 6),
-                      Text(label, style: Typo.meta(ar: s.rtl)),
+                      Text(label, style: Typo.metaOf(context, ar: s.rtl)),
                       const SizedBox(width: 16),
                     ];
                   }),
@@ -451,12 +471,13 @@ class _NoReadings extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 36),
       child: Column(
         children: [
-          const Icon(LucideIcons.activity, size: 36, color: AppColors.textHint),
+          Icon(LucideIcons.activity, size: 36, color: ContrastPalette.of(context).textHint),
           const SizedBox(height: 14),
           Text(
             s.strings.checkin.no_readings,
             textAlign: TextAlign.center,
-            style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+            style: Typo.body(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
           ),
         ],
       ),
@@ -496,7 +517,7 @@ class _NoMemberData extends StatelessWidget {
           Text(
             f.trends_empty_b(member.shortName, s.gender),
             textAlign: TextAlign.center,
-            style: Typo.bodySm(ar: s.rtl),
+            style: Typo.bodySmOf(context, ar: s.rtl),
           ),
         ],
       ),
@@ -516,6 +537,7 @@ class _MetricsDropdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final shown = offered.where((m) => !hidden.contains(m)).length;
+    final large = BalsmWindow.isLargeText(context);
     final label =
         shown == offered.length ? s.strings.checkin.trend_all_metrics : s.strings.checkin.trend_n_metrics('$shown');
 
@@ -530,7 +552,7 @@ class _MetricsDropdown extends StatelessWidget {
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            side: const BorderSide(color: AppColors.border),
+            side: ContrastPalette.of(context).side,
           ),
         ),
       ),
@@ -558,12 +580,16 @@ class _MetricsDropdown extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
             child: Center(
               child: Container(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                // 40 tall as designed; taller when its label wraps at large text.
+                constraints: const BoxConstraints(minHeight: 40),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
                 // Fills the row (`width: 100%` in the design) rather than shrink-
                 // wrapping, so the tabs beside it keep a stable width.
@@ -573,14 +599,14 @@ class _MetricsDropdown extends StatelessWidget {
                   builder: (context, box) => Row(
                     children: [
                       if (box.maxWidth >= 96) ...[
-                        const Icon(LucideIcons.slidersHorizontal, size: 15, color: AppColors.textTertiary),
+                        Icon(LucideIcons.slidersHorizontal, size: 15, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 8),
                       ],
                       Expanded(
                         child: Text(
                           label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: large ? null : 1,
+                          overflow: large ? null : TextOverflow.ellipsis,
                           style: Typo.bodySm(ar: s.rtl)
                               .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                         ),
@@ -590,7 +616,7 @@ class _MetricsDropdown extends StatelessWidget {
                         turns: controller.isOpen ? 0.5 : 0,
                         duration: Motion.base,
                         curve: Motion.easeOut,
-                        child: const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+                        child: Icon(LucideIcons.chevronDown, size: 15, color: ContrastPalette.of(context).textTertiary),
                       ),
                     ],
                   ),
@@ -625,7 +651,12 @@ class _MetricsDropdown extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: !hidden.contains(m) ? s.accent.main : Colors.transparent,
                       borderRadius: BorderRadius.circular(AppRadii.checkbox),
-                      border: !hidden.contains(m) ? null : Border.all(color: AppColors.borderStrong, width: 1.5),
+                      border: !hidden.contains(m)
+                          ? null
+                          : Border.all(
+                              color: ContrastPalette.of(context).borderStrong,
+                              width: ContrastPalette.of(context).outline(1.5),
+                            ),
                     ),
                     child: !hidden.contains(m) ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
                   ),

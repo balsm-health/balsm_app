@@ -40,7 +40,7 @@ class BalsmStepDots extends StatelessWidget {
             width: isCurrent ? 22 : 7,
             height: 7,
             decoration: BoxDecoration(
-              color: isActive ? AppColors.hueBlue : AppColors.ink200,
+              color: ContrastPalette.of(context).ink(isActive ? AppColors.hueBlue : AppColors.ink200),
               borderRadius: BorderRadius.circular(AppRadii.pill),
             ),
           );

@@ -1,6 +1,9 @@
-import 'package:flutter/painting.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
 
 import 'app_colors.dart';
+import 'contrast_palette.dart';
 import 'font_sizes.dart';
 
 /// Typography helpers. `ar` switches the family to IBM Plex Sans Arabic.
@@ -62,8 +65,59 @@ class Typo {
       bodyFace(ar).copyWith(fontSize: FontSizes.bodySm, height: 1.5, color: AppColors.textSecondary);
   static TextStyle meta({bool ar = false}) =>
       bodyFace(ar).copyWith(fontSize: FontSizes.meta, height: 1.4, color: AppColors.textTertiary);
+
+  /// [body] in the reader's body ink: [ContrastPalette.textSecondary], which is [AppColors.textSecondary] unless
+  /// Increase Contrast is on. Use it in a build method wherever [body] keeps its default colour.
+  static TextStyle bodyOf(BuildContext context, {bool ar = false}) =>
+      body(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary);
+
+  /// [bodySm] in the reader's body ink ([ContrastPalette.textSecondary]).
+  static TextStyle bodySmOf(BuildContext context, {bool ar = false}) =>
+      bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary);
+
+  /// [meta] in the reader's meta ink: [ContrastPalette.textTertiary], 7:1 or more under Increase Contrast.
+  static TextStyle metaOf(BuildContext context, {bool ar = false}) =>
+      meta(ar: ar).copyWith(color: ContrastPalette.of(context).textTertiary);
   static TextStyle eyebrow(Color color, {bool ar = false}) => bodyFace(ar)
       .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w700, letterSpacing: ar ? 0 : 1.76, color: color);
+
+  /// [style] adjusted for the reader's low-vision settings: [bolder] under Bold Text, and its colour moved to the
+  /// darker step ([ContrastPalette.ink]) under Increase Contrast. With both off it returns [style] unchanged.
+  ///
+  /// Shared widgets pass their text styles through this, so `Typo.body(ar: ar)` drawn by a kit widget follows the
+  /// system settings without the screen doing anything.
+  static TextStyle adapt(BuildContext context, TextStyle style) {
+    final palette = ContrastPalette.of(context);
+    final bold = MediaQuery.maybeBoldTextOf(context) ?? false;
+    final inked = switch (style.color) {
+      final Color c when palette.highContrast => style.copyWith(color: palette.ink(c)),
+      _ => style,
+    };
+    return bold ? bolder(inked) : inked;
+  }
+
+  /// [style] one step heavier, for Bold Text (iOS) / Bold text (Android).
+  ///
+  /// Flutter's `Text` already merges `FontWeight.bold` into every style when `MediaQuery.boldTextOf` is on, which
+  /// lifts anything lighter than w700 but caps everything at w700: a w700 heading stays as it was and the w800 display
+  /// style gets lighter, so headings lose their edge over the body just as the body thickens. This adds two steps,
+  /// never lands below w700, and tops out at w900. Above w700 it also sets the variable `wght` axis, which the
+  /// framework's merge leaves alone, so Montserrat headings render at w800–w900. IBM Plex Sans (variable, 100–700),
+  /// IBM Plex Sans Arabic and IBM Plex Mono (static, 400–700) stop at their Bold face.
+  static TextStyle bolder(TextStyle style) {
+    final from = (style.fontWeight ?? FontWeight.w400).value;
+    final to = math.min(math.max(from + 200, FontWeight.w700.value), FontWeight.w900.value);
+    final weight = FontWeight(to);
+    if (to <= FontWeight.w700.value) return style.copyWith(fontWeight: weight);
+    return style.copyWith(
+      fontWeight: weight,
+      fontVariations: [
+        ...?style.fontVariations?.where((v) => v.axis != 'wght'),
+        FontVariation.weight(to.toDouble()),
+      ],
+    );
+  }
+
   static TextStyle num({
     double size = FontSizes.body,
     FontWeight weight = FontWeight.w600,
