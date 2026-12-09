@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="74.939" timestamp="2026-12-09T03:48:05">
+    <testcase id="consent-after-signup" name="consent-after-signup" classname="consent-after-signup" file="app/.maestro/cloud_backup/consent-after-signup.yaml" time="74.926" timestamp="2026-12-09T03:48:05" status="SUCCESS"/>
+  </testsuite>
+</testsuites>
