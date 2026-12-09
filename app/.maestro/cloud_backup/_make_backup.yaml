@@ -7,7 +7,10 @@ appId: app.balsm.health
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 20000
-- runFlow: _add_fake_med.yaml
+- runFlow:
+    file: _add_fake_med.yaml
+    env:
+      MED_NAME: "TestMedAlpha"
 - runFlow: _open_backup_settings.yaml
 - tapOn:
     id: "backup.backUpNow"

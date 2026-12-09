@@ -36,10 +36,16 @@ appId: app.balsm.health
     timeout: 10000
 - assertVisible:
     id: "backup.backUpNow"
-- assertVisible:
-    id: "backup.cellular"
-- assertVisible:
-    id: "backup.changePassword"
+# The restore check, history and how often come first (design 4-6); the
+# mobile-data switch and the password sit below them.
+- scrollUntilVisible:
+    element:
+      id: "backup.cellular"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "backup.changePassword"
+    direction: DOWN
 - scrollUntilVisible:
     element: ".*In Google Drive.*"
     direction: DOWN

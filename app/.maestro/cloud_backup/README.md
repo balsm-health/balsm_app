@@ -56,7 +56,7 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `_setup_device_account.yaml` | fresh install -> device-only account (Start fresh when a backup is found first) -> privacy consent |
 | `_device_only_start_fresh.yaml` | right after "Use on this device only": waits for the "Account on this device" form (`emailField`), which opens at once; a backup found quietly shows as a card above it (`deviceOnly.found`, screenshot only) and is left alone |
 | `_enable_backup_drive.yaml` | consent sheet -> Back up -> Google account (optional: Google skips the chooser once access is granted) -> backup password |
-| `_add_fake_med.yaml` | adds the `TestMedAlpha` marker medication (`-e MED_NAME=TestMedBeta` for a second one) |
+| `_add_fake_med.yaml` | adds the fake medication named by `MED_NAME` (required, no default: a flow's own `env` would win over `-e` and `runFlow` env); `_make_backup` passes `TestMedAlpha`, rows 36 and 39 `TestMedBeta` |
 | `_make_backup.yaml` | the three above + Back up now, waits for "Your backup is up to date" |
 | `_unlock.yaml` | relaunch + app-lock password |
 | `_open_backup_settings.yaml` | Profile -> Storage & sync (the screen, flag on) |
@@ -75,9 +75,9 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `24-someone-elses-backup.yaml` | a backup made by `qa.test.user`, restored from Storage & sync while `qa.other.user` is signed in: listed under "Other backups in the same cloud" (`restore.otherBackups`), then "This is <name>'s backup" before anything is restored (only ever a separate profile, no "Sign in as"), Cancel (back to the list), then Add as a separate profile -> "... is now a separate profile" (added beside this phone's journal, nothing replaced) |
 | `36-restore-add-missing.yaml` | row 03's end state + `TestMedBeta` -> Restore from a backup -> Add what's missing -> both medicines are there |
 | `37-replace-saved-copy.yaml` | row 03's end state -> Replace: the "we save a copy of this phone" note, then the save and the replace; the saved copy in Google Drive's backup history. "We couldn't save this phone first" fails the row |
-| `38a-recovery-key-make.yaml`, `38b-recovery-key-restore.yaml` | **Precondition: the phone has no screen lock** before the backup is made (Android offers a recovery key only when the backup's key cannot sync). 38a shows the key (`backup.recoveryKeyCard` -> `backup.recoveryKey`) and screenshots it; read the key from it and delete the screenshot. On a new phone 38b: password -> Forgot the password? -> Use your recovery key -> a wrong key's error -> the key (`-e RECOVERY_KEY=...`, never stored in the repo) -> restored |
+| `38a-recovery-key-make.yaml`, `38b-recovery-key-restore.yaml` | **Precondition: the phone has no screen lock** before the backup is made (Android offers a recovery key only when the backup's key cannot sync). 38a shows the key (`backup.recoveryKeyCard` -> `backup.recoveryKey`) and screenshots it; read the key from it and delete the screenshot. On a new phone 38b: password -> Forgot the password? -> Use your recovery key -> a wrong key's error -> Back (to "Forgot your backup password?") and in again with an empty field -> the key (`-e RECOVERY_KEY=...`, never stored in the repo) -> restored |
 | `39-history-older-copy-add.yaml` | two copies (backup, `TestMedBeta`, backup) -> Google Drive -> Backup history -> the older copy -> Cancel, then Continue -> Add what's missing -> both medicines are there. Fails at the second copy if the history lists only one |
-| `40-cloud-health-frequency.yaml` | Google Drive's screen: restore check (`backup.health`, Check now), how often (`backup.frequency.*`, back to Daily), the key row, Use another account (not tapped) |
+| `40-cloud-health-frequency.yaml` | Google Drive's screen: restore check (`backup.health`, Check now), how often (`backup.frequency.*`, back to Daily), the key row (`backup.keyRow`, or `backup.recoveryKey` on a phone with no screen lock). "Use another account" is iPhone only |
 
 Not automated here (they need an online test account with a backup made by
 it, and the flows use device-only accounts only): the restore offered right

@@ -4,10 +4,12 @@ appId: app.balsm.health
 # `backup.healthCheck`; Back up now `backup.healthBackUpNow` when it needs
 # one), how often it backs up (`backup.frequency` ->
 # `backup.frequency.<daily|weekly|monthly|manual>`), the backup's key
-# (`backup.keyRow`) and "Use another account" (`backup.useAnotherAccount`,
-# looked at, not tapped). Runs after `_make_backup.yaml`. Leaves the pace on
-# Daily.
+# (`backup.keyRow`, or `backup.recoveryKey` on a phone with no screen lock).
+# "Use another account" is iPhone only. Runs after `_make_backup.yaml`.
+# Leaves the pace on Daily.
 ---
+# _make_backup ends on Storage & sync: relaunch to the tab bar.
+- runFlow: _unlock.yaml
 - runFlow: _open_backup_settings.yaml
 - tapOn:
     id: "backup.cloud.gdrive"
@@ -18,9 +20,9 @@ appId: app.balsm.health
 - takeScreenshot: 40-health
 - tapOn:
     id: "backup.healthCheck"
+# "Checking your backup…" while it downloads and opens a test copy.
 - extendedWaitUntil:
-    visible:
-      id: "backup.health"
+    notVisible: "Checking your backup.*"
     timeout: 120000
 - takeScreenshot: 40-health-checked
 - runFlow:
@@ -58,12 +60,11 @@ appId: app.balsm.health
     id: "backup.frequency"
 - tapOn:
     id: "backup.frequency.daily"
+# The key row: "Backup key" (`backup.keyRow`) when the key syncs by itself
+# (a phone with a screen lock), else "Recovery key" (`backup.recoveryKey`).
+# "Use another account" is iPhone only (moves the backup to the other cloud).
 - scrollUntilVisible:
     element:
-      id: "backup.keyRow"
+      id: "backup.(keyRow|recoveryKey)"
     direction: DOWN
-- scrollUntilVisible:
-    element:
-      id: "backup.useAnotherAccount"
-    direction: DOWN
-- takeScreenshot: 40-key-and-account
+- takeScreenshot: 40-key-row

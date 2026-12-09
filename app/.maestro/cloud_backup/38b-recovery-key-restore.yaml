@@ -40,9 +40,22 @@ env:
     visible: "That key doesn.t open this backup.*"
     timeout: 60000
 - takeScreenshot: 38b-wrong-key
+# Tapping the field puts the cursor where it lands, so eraseText would leave
+# the wrong key's tail behind it. Back to "Forgot your backup password?" and
+# in again gives an empty field.
+- back
+- extendedWaitUntil:
+    visible:
+      id: "restore.useRecoveryKey"
+    timeout: 10000
+- tapOn:
+    id: "restore.useRecoveryKey"
+- extendedWaitUntil:
+    visible:
+      id: "restore.recoveryKeyField"
+    timeout: 10000
 - tapOn:
     id: "restore.recoveryKeyField"
-- eraseText: 40
 - inputText: ${RECOVERY_KEY}
 - hideKeyboard
 - tapOn:

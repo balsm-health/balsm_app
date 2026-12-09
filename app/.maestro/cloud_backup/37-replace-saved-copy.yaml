@@ -63,7 +63,12 @@ env:
 - extendedWaitUntil:
     visible: "Storage & sync"
     timeout: 60000
-# The copy saved before the replace is in the history.
+# The copy saved before the replace is in the history. Storage & sync is
+# still scrolled down to Restore: Google Drive's row is above.
+- scrollUntilVisible:
+    element:
+      id: "backup.cloud.gdrive"
+    direction: UP
 - tapOn:
     id: "backup.cloud.gdrive"
 - scrollUntilVisible:
@@ -75,4 +80,12 @@ env:
 - extendedWaitUntil:
     visible: "Backup history"
     timeout: 30000
+# The list loads from Google Drive; the copy saved first is marked.
+- extendedWaitUntil:
+    visible:
+      id: "backup.history.version.[0-9]+"
+    timeout: 60000
+- scrollUntilVisible:
+    element: ".*Saved before a restore.*"
+    direction: DOWN
 - takeScreenshot: 37-history-after-replace

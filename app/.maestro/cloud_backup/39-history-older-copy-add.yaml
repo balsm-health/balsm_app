@@ -10,6 +10,8 @@ appId: app.balsm.health
 env:
   BACKUP_PASSWORD: "BackupPw2026x"
 ---
+# run.sh ends the setup on Storage & sync: relaunch to the tab bar.
+- runFlow: _unlock.yaml
 - runFlow: _open_backup_settings.yaml
 - tapOn:
     id: "backup.cloud.gdrive"
@@ -42,8 +44,14 @@ env:
 - tapOn:
     id: "backup.historyRestore"
 - runFlow: _restore_add.yaml
-- back
-- back
+# Continue goes back to where the restore started (Backup history, under
+# Google Drive's screen and Storage & sync): back out to the tab bar.
+- repeat:
+    while:
+      notVisible: "Meds"
+    times: 4
+    commands:
+      - back
 - tapOn: "Meds"
 - extendedWaitUntil:
     visible: ".*TestMedAlpha.*"

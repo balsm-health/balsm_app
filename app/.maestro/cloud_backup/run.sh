@@ -146,9 +146,10 @@ row() {
       fi
       reinstall; flow 38b-recovery-key-restore.yaml -e RECOVERY_KEY="$RECOVERY_KEY" ;;
     # 39: two copies in the history (backup, TestMedBeta, backup again), then the older one.
+    # _make_backup ends on Storage & sync (no tab bar): relaunch first.
     39)
       reinstall; flow _make_backup.yaml
-      flow _add_fake_med.yaml -e MED_NAME=TestMedBeta; flow 00-back-up-now.yaml
+      flow _unlock.yaml; flow _add_fake_med.yaml -e MED_NAME=TestMedBeta; flow 00-back-up-now.yaml
       flow 39-history-older-copy-add.yaml ;;
     40) reinstall; flow _make_backup.yaml; flow 40-cloud-health-frequency.yaml ;;
     *) echo "no flow for row $1 (see README: N/A or not automatable)"; return 2 ;;

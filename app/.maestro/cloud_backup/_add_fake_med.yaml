@@ -1,8 +1,8 @@
 appId: app.balsm.health
 # Adds one clearly fake medication ("TestMedAlpha") as restore marker data.
-# Starts from any tab-bar screen. MED_NAME picks another fake name (row 36).
-env:
-  MED_NAME: "TestMedAlpha"
+# Starts from any tab-bar screen. MED_NAME is the fake name, required: no
+# default here, because a flow's own `env` wins over the caller's (runFlow env
+# or -e), which made "TestMedBeta" a second "TestMedAlpha" (rows 36, 39).
 ---
 - tapOn: "Meds"
 - extendedWaitUntil:

@@ -8,6 +8,8 @@ appId: app.balsm.health
 # (evidence/.../38a-recovery-key-make/38a-recovery-key.png, delete it after the
 # run) and pass it to 38b as RECOVERY_KEY.
 ---
+# _make_backup ends on Storage & sync: relaunch to the tab bar.
+- runFlow: _unlock.yaml
 - runFlow: _open_backup_settings.yaml
 - extendedWaitUntil:
     visible:
@@ -18,7 +20,7 @@ appId: app.balsm.health
     id: "backup.cloud.gdrive"
 - scrollUntilVisible:
     element:
-      id: "backup.keyRow"
+      id: "backup.recoveryKey"
     direction: DOWN
 - tapOn:
     id: "backup.recoveryKey"
