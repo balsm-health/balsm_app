@@ -130,8 +130,14 @@ class ScreenHarness {
 
   Future<void> setUp() async {
     _semantics = tester.ensureSemantics();
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1.0;
+    // A phone's pixel density, not 1×: the contrast guideline samples the
+    // drawn glyphs, and at 1× an 11–12 pt stroke is a hairline that Linux's
+    // rasterizer (CI) greys out to ~2:1 while macOS darkens it, so the same
+    // colors passed locally and failed on CI. At 3× strokes cover whole
+    // pixels on both, as on a real device. [size] stays in logical pixels.
+    const dpr = 3.0;
+    tester.view.physicalSize = size * dpr;
+    tester.view.devicePixelRatio = dpr;
     addTearDown(tester.view.reset);
     db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
