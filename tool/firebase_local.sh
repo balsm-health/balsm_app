@@ -409,7 +409,9 @@ if has android; then
   if grep -q 'certificate DN: .*CN=Android Debug' "$WORK/apk.certs"; then
     die "$(basename "$APK") is signed with the debug key; testers must get the upload-key build"
   fi
-  GOT="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$WORK/apk.certs" | tr 'A-F' 'a-f')"
+  GOT="$(sed -nE 's/^(Signer #1|V[0-9]+ Signer:?) certificate SHA-256 digest: //p' "$WORK/apk.certs" | head -1 | tr 'A-F' 'a-f')"
+  # apksigner up to build-tools 36 prints "Signer #1 certificate ...", 37+
+  # "V2 Signer: certificate ..."; the first signer's digest either way.
   [ "$GOT" = "$WANT" ] || die "$(basename "$APK") is not signed with the upload key (alias $ANDROID_KEY_ALIAS)"
   note "signed with the upload key ($ANDROID_KEY_ALIAS)"
 fi
