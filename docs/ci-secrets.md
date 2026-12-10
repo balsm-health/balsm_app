@@ -217,8 +217,9 @@ Distribution somewhere to put builds. Run with an account that owns
    IAM changes take a few minutes to apply.
 
 5. **GitHub environment** `firebase-distribution`, deployable from tags `v*`
-   only, no required reviewers (alpha builds go straight to QA), and its
-   variables:
+   (release.yml) and the branches `develop`, `feat/*` and `fix/*`
+   (firebase-develop.yml, which only sends to `alpha-testers`), no required
+   reviewers (alpha builds go straight to QA), and its variables:
 
    ```bash
    R=balsm-health/balsm_app
@@ -226,6 +227,9 @@ Distribution somewhere to put builds. Run with an account that owns
    {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
    JSON
    gh api -X POST repos/$R/environments/firebase-distribution/deployment-branch-policies -f name='v*' -f type=tag
+   for b in develop 'feat/*' 'fix/*'; do
+     gh api -X POST repos/$R/environments/firebase-distribution/deployment-branch-policies -f name="$b" -f type=branch
+   done
    gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER -R $R --env firebase-distribution \
      --body projects/398864750921/locations/global/workloadIdentityPools/github/providers/balsm-app
    gh variable set GCP_FIREBASE_SERVICE_ACCOUNT -R $R --env firebase-distribution \

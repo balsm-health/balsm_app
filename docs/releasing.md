@@ -383,6 +383,26 @@ source). A debug-signed APK cannot update an install signed with the upload
 key (or the other way round): uninstall the old one first, which clears its
 data.
 
+## Develop builds on Firebase (CI)
+
+`.github/workflows/firebase-develop.yml` sends a test build to Firebase App
+Distribution's **`alpha-testers`** group without a release: the signed
+Android APK and the ad-hoc iOS IPA, against the **staging** backend. No store
+upload, no tag, no GitHub Release, and `version:` is not raised.
+
+- **On its own:** every push to `develop` that touches the app (`app/`,
+  `packages/`, `modules/`, the lockfiles, `bin/`, `tool/build.dart`). A newer
+  push cancels the build in flight.
+- **By hand:** Actions → *Firebase (develop build)* → Run workflow, pick
+  `develop`, a `feat/*` or a `fix/*` branch, optionally add notes for testers.
+
+The notes say it is a develop build and list the branch, commit, version,
+build number and the last ten commit subjects. Build numbers use the
+[same scheme](#build-numbers) as releases, so testers' phones update between
+develop builds and alpha releases in either order. Only signed builds are
+sent; without the signing secrets the job fails. Releases still go through
+Promote.
+
 ## Sending a test build from a Mac (Firebase)
 
 To put a branch in testers' hands without a release, `tool/firebase_local.sh`

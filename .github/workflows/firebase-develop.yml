@@ -1,0 +1,280 @@
+name: Firebase (develop build)
+
+# Sends a test build of develop (or of any branch, run by hand) to Firebase App
+# Distribution's alpha-testers group: the signed Android APK and the ad-hoc
+# iOS IPA, against the staging backend. Nothing goes to a store, no tag or
+# GitHub Release is made, and the version in app/pubspec.yaml is not raised;
+# releases still go through Promote (docs/releasing.md).
+#
+#   push to develop that touches the app  → sent on its own
+#   Actions → Run workflow, pick a branch → sent on demand
+#
+# Same building blocks as release.yml (bin/balsm, the signing secrets, the
+# keyless firebase-distribution environment) and the same YYDDDHHMM build
+# number, so a tester's phone takes a develop build over an older alpha and
+# the other way round. Only signed builds are sent: without the signing
+# secrets the job fails instead of sending a debug-signed APK.
+#
+# The firebase-distribution environment admits `v*` tags and branches (see
+# docs/ci-secrets.md → Firebase App Distribution).
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'app/**'
+      - 'packages/**'
+      - 'modules/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'bin/**'
+      - 'tool/build.dart'
+      - '.github/workflows/firebase-develop.yml'
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: 'Added to the testers’ release notes (optional)'
+        required: false
+        default: ''
+
+# A newer push replaces the build in flight; a manual run of another branch
+# runs on its own.
+concurrency:
+  group: firebase-develop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GROUP: alpha-testers
+  ENV_FILE: staging
+
+jobs:
+  setup:
+    name: Version and notes
+    runs-on: ubuntu-latest
+    outputs:
+      build_name: ${{ steps.v.outputs.build_name }}
+      build_number: ${{ steps.v.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+      - id: v
+        run: |
+          set -e
+          # The scheme release.yml, tool/firebase_local.sh and
+          # tool/release_local.sh use: the UTC time as YYDDDHHMM.
+          BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
+          BUILD_NAME=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)
+          [ -n "$BUILD_NAME" ] || { echo "::error::no version in app/pubspec.yaml"; exit 1; }
+          echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+      # Commit subjects only (pull request titles on develop): never anything
+      # a person typed into the app.
+      - name: Release notes
+        env:
+          NOTES: ${{ inputs.notes }}
+          BUILD_NAME: ${{ steps.v.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.v.outputs.build_number }}
+        run: |
+          {
+            echo "Develop build (not a release) — staging backend"
+            echo "Branch: $GITHUB_REF_NAME @ ${GITHUB_SHA::8}"
+            echo "Version: $BUILD_NAME (build $BUILD_NUMBER)"
+            if [ -n "$NOTES" ]; then echo; echo "$NOTES"; fi
+            echo
+            echo "Latest changes:"
+            git log --first-parent -10 --format='- %s'
+          } > release-notes.txt
+          cat release-notes.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.txt
+          if-no-files-found: error
+
+  android:
+    name: Android APK (signed)
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the upload key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$KEYSTORE" ] || { echo "::error::ANDROID_KEYSTORE_BASE64 is not set: testers only get a signed APK. See docs/ci-secrets.md."; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: ./.github/actions/setup-flutter
+      - name: Generate drift code (core)
+        run: (cd packages/core && flutter pub get && dart run build_runner build)
+      - name: Provision server list (env/shared.json)
+        env:
+          SHARED_ENV_JSON: ${{ secrets.SHARED_ENV_JSON }}
+        run: |
+          if [ -n "$SHARED_ENV_JSON" ]; then
+            printf '%s' "$SHARED_ENV_JSON" > app/env/shared.json
+          else
+            cp app/env/shared.example.json app/env/shared.json
+          fi
+      - name: Provision release keystore
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > app/android/keystore.jks
+          cat > app/android/key.properties <<EOF
+          storeFile=../keystore.jks
+          storePassword=${{ secrets.ANDROID_STORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+      - name: Build APK
+        run: |
+          ./bin/balsm apk balsm "$ENV_FILE" \
+            --build-name=${{ needs.setup.outputs.build_name }} \
+            --build-number=${{ needs.setup.outputs.build_number }}
+          mkdir -p dist
+          cp app/build/app/outputs/flutter-apk/*.apk dist/balsm-develop.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/balsm-develop.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: iOS IPA (ad-hoc)
+    needs: setup
+    runs-on: macos-latest
+    steps:
+      - name: Require the signing secrets
+        env:
+          CERT: ${{ secrets.APPLE_CERT_P12 }}
+          PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
+        run: |
+          [ -n "$CERT" ] && [ -n "$PROFILE" ] || { echo "::error::APPLE_CERT_P12 / APPLE_PROVISIONING_PROFILE are not set: testers only get a signed IPA. See docs/ci-secrets.md."; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-flutter
+      - name: Generate drift code (core)
+        run: (cd packages/core && flutter pub get && dart run build_runner build)
+      - name: Provision server list (env/shared.json)
+        env:
+          SHARED_ENV_JSON: ${{ secrets.SHARED_ENV_JSON }}
+        run: |
+          if [ -n "$SHARED_ENV_JSON" ]; then
+            printf '%s' "$SHARED_ENV_JSON" > app/env/shared.json
+          else
+            cp app/env/shared.example.json app/env/shared.json
+          fi
+      - name: Import signing certificate
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.APPLE_CERT_P12 }}
+          p12-password: ${{ secrets.APPLE_CERT_PASSWORD }}
+      - name: Install provisioning profile
+        run: |
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "${{ secrets.APPLE_PROVISIONING_PROFILE }}" | base64 --decode \
+            > ~/Library/MobileDevice/Provisioning\ Profiles/balsm.mobileprovision
+      - name: Write export options (ios/signing/adhoc.plist)
+        working-directory: app/ios/signing
+        run: |
+          cat > adhoc.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>${{ secrets.IOS_EXPORT_METHOD || 'ad-hoc' }}</string>
+            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>compileBitcode</key><false/>
+          </dict></plist>
+          EOF
+      - name: Build IPA
+        run: |
+          ./bin/balsm ipa balsm "$ENV_FILE" \
+            --build-name=${{ needs.setup.outputs.build_name }} \
+            --build-number=${{ needs.setup.outputs.build_number }}
+          mkdir -p dist
+          cp app/build/ios/ipa/*.ipa dist/balsm-develop.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: dist/balsm-develop.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+  # Keyless, like release.yml: GitHub's OIDC token is exchanged through
+  # Workload Identity Federation for the firebase-distributor service account,
+  # which Google lets only the firebase-distribution environment act as. Each
+  # platform is sent when its build succeeded, so one failing platform does
+  # not hold back the other.
+  distribute:
+    name: Send to Firebase (alpha-testers)
+    needs: [setup, android, ios]
+    if: >-
+      !cancelled() && needs.setup.result == 'success'
+      && (needs.android.result == 'success' || needs.ios.result == 'success')
+    runs-on: ubuntu-latest
+    environment: firebase-distribution
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: firebase-distribution
+      cancel-in-progress: false
+    env:
+      FIREBASE_TOOLS: firebase-tools@15.36.0
+    steps:
+      - name: Check configuration
+        env:
+          WIP: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          SA: ${{ vars.GCP_FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          [ -n "$WIP" ] && [ -n "$SA" ] || { echo "::error::GCP_WORKLOAD_IDENTITY_PROVIDER / GCP_FIREBASE_SERVICE_ACCOUNT are not set in firebase-distribution. See docs/ci-secrets.md."; exit 1; }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-notes
+          path: notes
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.android.result == 'success'
+        with:
+          name: android-apk
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.ios.result == 'success'
+        with:
+          name: ios-ipa
+          path: dist
+      - name: Authenticate to Google Cloud (keyless)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_FIREBASE_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+      - name: Send Android (APK)
+        if: needs.android.result == 'success'
+        env:
+          APP_ID: ${{ vars.FIREBASE_APP_ID_ANDROID }}
+        run: |
+          set -euo pipefail
+          [ -n "$APP_ID" ] || { echo "::error::FIREBASE_APP_ID_ANDROID is not set in firebase-distribution"; exit 1; }
+          npx --yes "$FIREBASE_TOOLS" appdistribution:distribute dist/balsm-develop.apk \
+            --app "$APP_ID" --groups "$GROUP" --release-notes-file notes/release-notes.txt
+          echo "Sent Android build ${{ needs.setup.outputs.build_number }} to **$GROUP**." >> "$GITHUB_STEP_SUMMARY"
+      - name: Send iOS (ad-hoc IPA)
+        if: needs.ios.result == 'success'
+        env:
+          APP_ID: ${{ vars.FIREBASE_APP_ID_IOS }}
+        run: |
+          set -euo pipefail
+          [ -n "$APP_ID" ] || { echo "::error::FIREBASE_APP_ID_IOS is not set in firebase-distribution"; exit 1; }
+          npx --yes "$FIREBASE_TOOLS" appdistribution:distribute dist/balsm-develop.ipa \
+            --app "$APP_ID" --groups "$GROUP" --release-notes-file notes/release-notes.txt
+          echo "Sent iOS build ${{ needs.setup.outputs.build_number }} to **$GROUP**." >> "$GITHUB_STEP_SUMMARY"
+      - name: Fail when a platform was not built
+        if: needs.android.result != 'success' || needs.ios.result != 'success'
+        run: |
+          echo "::error::Android: ${{ needs.android.result }}, iOS: ${{ needs.ios.result }}. The other platform was sent."
+          exit 1
