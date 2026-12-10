@@ -63,7 +63,11 @@ class Copy {
 
 /// A widget by the Semantics identifier Maestro also uses. Needs the
 /// semantics tree, which [cloudBackupTest] turns on.
-Finder byId(String id) => find.bySemanticsIdentifier(id);
+/// The widget carrying Semantics identifier [id]. Matches the `Semantics`
+/// widget itself rather than using `find.bySemanticsIdentifier`, which reads
+/// `RenderObject.debugSemantics`: that is null in release builds, and Patrol
+/// runs only release builds on a physical iPhone.
+Finder byId(String id) => find.byWidgetPredicate((w) => w is Semantics && w.properties.identifier == id);
 
 /// A [patrolTest] with the semantics tree built, so [byId] can find widgets.
 /// The handle is released inside the test body: the end-of-test check runs
@@ -240,7 +244,15 @@ Future<void> openStorageAndSync(WidgetTester tester, Copy c) async {
 Future<void> goBack(WidgetTester tester, Copy c) {
   final material = MaterialLocalizations.of(tester.element(find.byType(Navigator).first)).backButtonTooltip;
   final label = RegExp('^(${RegExp.escape(c.app.common.a11y_back)}|${RegExp.escape(material)})\$');
-  return tapWhenReady(tester, find.bySemanticsLabel(label));
+  // Matched on the widgets, not `find.bySemanticsLabel` (debug builds only,
+  // like [byId]): the app's button is a labelled Semantics, the framework's a
+  // Tooltip.
+  final back = find.byWidgetPredicate(
+    (w) =>
+        (w is Semantics && label.hasMatch(w.properties.label ?? '')) ||
+        (w is Tooltip && label.hasMatch(w.message ?? '')),
+  );
+  return tapWhenReady(tester, back.first);
 }
 
 /// Saves a screenshot as `<name>.png` through the host watcher
