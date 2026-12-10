@@ -142,7 +142,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink100))),
                     child: Row(
                       children: [
-                        const Icon(LucideIcons.hardDrive, size: 20, color: AppColors.textTertiary),
+                        Icon(LucideIcons.hardDrive, size: 20, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Semantics(
@@ -200,7 +200,10 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.only(top: 12),
-          child: Text(flagsOn ? st.store_backup_intro : st.store_intro, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+          child: Text(
+            flagsOn ? st.store_backup_intro : st.store_intro,
+            style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
+          ),
         ),
         StorageOverview(s: s, inSheet: true),
         if (flagsOn) ...[
@@ -264,11 +267,15 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         const SizedBox(height: 14),
         Text(
           careSwitch ? st.store_care_cloud_note : st.store_whole_journal,
-          style: Typo.meta(ar: ar).copyWith(height: 1.5),
+          style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
         ),
         if (!careSwitch) ...[
           const SizedBox(height: 10),
-          Text(st.store_encrypted_note, textAlign: TextAlign.center, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+          Text(
+            st.store_encrypted_note,
+            textAlign: TextAlign.center,
+            style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
+          ),
         ],
       ],
     );
@@ -311,7 +318,10 @@ class _Eyebrow extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
         child: Semantics(
           header: true,
-          child: Text(s.rtl ? text : text.toUpperCase(), style: Typo.eyebrow(AppColors.textTertiary, ar: s.rtl)),
+          child: Text(
+            s.rtl ? text : text.toUpperCase(),
+            style: Typo.eyebrow(ContrastPalette.of(context).textTertiary, ar: s.rtl),
+          ),
         ),
       );
 }
@@ -326,7 +336,7 @@ class _AccountsCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
+          border: ContrastPalette.of(context).boxBorder,
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -372,15 +382,17 @@ class _AccountRow extends StatelessWidget {
     final st = s.strings.storage;
     final cfg = storageCfg(target);
     final comingSoon = !available;
-    return Opacity(
-      opacity: comingSoon ? 0.6 : 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 10),
-          child: Row(
-            children: [
-              Container(
+    // Only the mark is dimmed for a cloud that cannot connect yet: faded text
+    // fell below the 4.5:1 floor against the sheet.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 10),
+        child: Row(
+          children: [
+            Opacity(
+              opacity: comingSoon ? 0.6 : 1,
+              child: Container(
                 width: 36,
                 height: 36,
                 alignment: Alignment.center,
@@ -391,62 +403,62 @@ class _AccountRow extends StatelessWidget {
                 ),
                 child: StorageIcon(target, size: 20, muted: !active),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: MergeSemantics(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            target.label(st),
-                            style: Typo.bodySm(ar: s.rtl)
-                                .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                          ),
-                          if (comingSoon) Pill(st.store_coming_soon, dot: false, small: true, ar: s.rtl),
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(top: 1),
-                        child: Text(
-                          subtitle,
-                          style: Typo.meta(ar: s.rtl).copyWith(
-                            color: warn
-                                ? AppColors.danger
-                                : active
-                                    ? cfg.color
-                                    : AppColors.textTertiary,
-                            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                          ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          target.label(st),
+                          style: Typo.bodySm(ar: s.rtl)
+                              .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                        if (comingSoon) Pill(st.store_coming_soon, dot: false, small: true, ar: s.rtl),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 1),
+                      child: Text(
+                        subtitle,
+                        style: Typo.meta(ar: s.rtl).copyWith(
+                          color: warn
+                              ? AppColors.danger
+                              : active
+                                  ? cfg.color
+                                  : ContrastPalette.of(context).textTertiary,
+                          fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              if (active)
-                _RowButton(
-                  s: s,
-                  id: 'storage.disconnect',
-                  label: st.store_disconnect,
-                  variant: BtnVariant.ghost,
-                  onTap: onDisconnect,
-                )
-              else if (available)
-                _RowButton(
-                  s: s,
-                  id: 'storage.connect.${target.id}',
-                  label: st.store_connect,
-                  variant: BtnVariant.secondary,
-                  onTap: onConnect,
-                ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            if (active)
+              _RowButton(
+                s: s,
+                id: 'storage.disconnect',
+                label: st.store_disconnect,
+                variant: BtnVariant.ghost,
+                onTap: onDisconnect,
+              )
+            else if (available)
+              _RowButton(
+                s: s,
+                id: 'storage.connect.${target.id}',
+                label: st.store_connect,
+                variant: BtnVariant.secondary,
+                onTap: onConnect,
+              ),
+          ],
         ),
       ),
     );
@@ -478,7 +490,7 @@ class _RowButton extends StatelessWidget {
           variant: variant,
           accent: s.accent,
           ar: s.rtl,
-          color: variant == BtnVariant.ghost ? AppColors.textTertiary : null,
+          color: variant == BtnVariant.ghost ? ContrastPalette.of(context).textTertiary : null,
           onTap: onTap,
         ),
       );
@@ -543,7 +555,7 @@ class _Working extends StatelessWidget {
                     ? target.label(st)
                     : st.store_connecting_sub,
             textAlign: TextAlign.center,
-            style: Typo.meta(ar: s.rtl),
+            style: Typo.metaOf(context, ar: s.rtl),
           ),
         ],
       ),
@@ -573,7 +585,7 @@ class _KeptRow extends StatelessWidget {
           padding: const EdgeInsetsDirectional.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
+            border: ContrastPalette.of(context).boxBorder,
           ),
           child: Row(
             children: [
@@ -631,7 +643,7 @@ class _CareCloudRow extends StatelessWidget {
         padding: const EdgeInsetsDirectional.all(14),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
+          border: ContrastPalette.of(context).boxBorder,
           color: on ? storageCfg(StorageTarget.balsmCloud).bg : AppColors.white,
         ),
         child: Row(
@@ -648,7 +660,10 @@ class _CareCloudRow extends StatelessWidget {
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.only(top: 1),
-                    child: Text(on ? st.store_care_cloud_on : st.store_care_cloud_off, style: Typo.meta(ar: s.rtl)),
+                    child: Text(
+                      on ? st.store_care_cloud_on : st.store_care_cloud_off,
+                      style: Typo.metaOf(context, ar: s.rtl),
+                    ),
                   ),
                 ],
               ),
@@ -676,6 +691,7 @@ class _LinkRow extends StatelessWidget {
         identifier: 'storage.backupSettings',
         button: true,
         label: label,
+        onTap: onTap,
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -684,7 +700,7 @@ class _LinkRow extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 52),
             child: Row(
               children: [
-                Icon(icon, size: 18, color: AppColors.textTertiary),
+                Icon(icon, size: 18, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(

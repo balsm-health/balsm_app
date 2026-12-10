@@ -304,6 +304,8 @@ class _CloudRow extends StatelessWidget {
       container: true,
       button: true,
       label: [name, if (holds) m.cloudBadge, subtitle].join(', '),
+      // The excluded InkWell's tap goes with it; the node carries its own.
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         color: Colors.transparent,

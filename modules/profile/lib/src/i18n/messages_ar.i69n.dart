@@ -19,6 +19,7 @@ class Messages_ar extends Messages {
   String get noAllergies => "لم تُضف أي حساسية";
   String get controlled => "خاضع للرقابة";
   String get remove => "إزالة";
+  String removeNamed(String name) => "إزالة $name";
   String get chronicConditions => "الأمراض المزمنة";
   String get noConditions => "لم تُضف أي حالات";
   String get noContacts => "لم تُضف جهات اتصال للطوارئ";
@@ -61,6 +62,8 @@ class Messages_ar extends Messages {
         return controlled;
       case 'remove':
         return remove;
+      case 'removeNamed':
+        return removeNamed;
       case 'chronicConditions':
         return chronicConditions;
       case 'noConditions':

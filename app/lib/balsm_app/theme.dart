@@ -32,7 +32,13 @@ import 'tokens.dart';
 /// Lives in its own file so `previews/preview_harness.dart` can mount the same
 /// theme the shell does — a preview that is not the app's colour is a preview
 /// that lies.
-ThemeData balsmTheme() => ThemeData(
+///
+/// [highContrast] is the variant `MaterialApp.highContrastTheme` takes, which Flutter picks when the system asks for
+/// more contrast (iOS Increase Contrast, Android high-contrast text). It adds only what Material draws itself:
+/// the colour scheme, dividers, the outline of a stock text field and its focus ring, at the widths and inks of
+/// [ContrastPalette.high] (MASTER.md §7.5: border weights to 2px). The standard theme leaves them at Material's
+/// defaults, unchanged.
+ThemeData balsmTheme({bool highContrast = false}) => ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.surface,
       canvasColor: AppColors.surface,
@@ -61,4 +67,19 @@ ThemeData balsmTheme() => ThemeData(
         backgroundColor: AppColors.surface,
         dialBackgroundColor: AppColors.surfaceMuted,
       ),
+      // Material's own buttons and links (TextButton, FilledButton) take the scheme's primary. The stock scheme's
+      // purple reads at about 6:1 on cream; a scheme seeded from the app accent at full contrast clears 7:1.
+      colorScheme: highContrast ? ColorScheme.fromSeed(seedColor: AppColors.hueViolet, contrastLevel: 1) : null,
+      dividerTheme: highContrast
+          ? DividerThemeData(color: ContrastPalette.high.hairline, thickness: ContrastPalette.high.borderWidth)
+          : null,
+      inputDecorationTheme: highContrast ? _highContrastInputs : null,
     );
+
+final _highContrastInputs = InputDecorationTheme(
+  hintStyle: TextStyle(color: ContrastPalette.high.textHint),
+  enabledBorder: OutlineInputBorder(borderSide: ContrastPalette.high.side),
+  focusedBorder: OutlineInputBorder(
+    borderSide: BorderSide(color: ContrastPalette.high.borderFocus, width: ContrastPalette.high.focusWidth),
+  ),
+);

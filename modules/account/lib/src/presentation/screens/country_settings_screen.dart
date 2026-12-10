@@ -183,7 +183,7 @@ class _Warning extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                style: const TextStyle(fontSize: FontSizes.bodySm, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: FontSizes.bodySm, color: ContrastPalette.of(context).textSecondary),
               ),
             ),
           ],

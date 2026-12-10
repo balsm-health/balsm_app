@@ -18,6 +18,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get noAllergies => "No allergies added";
   String get controlled => "Controlled";
   String get remove => "Remove";
+  String removeNamed(String name) => "Remove $name";
   String get chronicConditions => "Chronic Conditions";
   String get noConditions => "No conditions added";
   String get noContacts => "No emergency contacts added";
@@ -60,6 +61,8 @@ class Messages implements i69n.I69nMessageBundle {
         return controlled;
       case 'remove':
         return remove;
+      case 'removeNamed':
+        return removeNamed;
       case 'chronicConditions':
         return chronicConditions;
       case 'noConditions':

@@ -1,3 +1,4 @@
+import 'package:core/core.dart' show BalsmWindow;
 import 'package:flutter/widgets.dart';
 
 /// Responsive + adaptive layer, ported 1:1 from the prototype's `adaptive.css`
@@ -89,7 +90,9 @@ class AdaptiveRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final row = c.maxWidth >= breakpoint;
+        // Large system text stacks too: side by side, each label would be
+        // split mid-word.
+        final row = c.maxWidth >= breakpoint && !BalsmWindow.isLargeText(context);
         // Flex.spacing runs along the main axis, which is the axis the gap was
         // always meant for — horizontal as a Row, vertical as a Column.
         final laid = children.map<Widget>((child) => row && expand ? Expanded(child: child) : child).toList();

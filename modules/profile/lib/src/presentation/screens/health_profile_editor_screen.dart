@@ -135,7 +135,7 @@ class _AllergiesSection extends ConsumerWidget {
       children: [
         _SectionHeader(
           title: m.allergies.label,
-          trailing: _AddButton(onTap: () => unawaited(_add(context, ref))),
+          trailing: _AddButton(label: m.allergies.add, onTap: () => unawaited(_add(context, ref))),
         ),
         const SizedBox(height: 8),
         if (allergies.isEmpty)
@@ -163,9 +163,9 @@ class _AllergiesSection extends ConsumerWidget {
                         variant: _severityVariant(a.severity),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, size: 18, color: AppColors.textHint),
+                        icon: Icon(Icons.close, size: 18, color: ContrastPalette.of(context).textHint),
                         onPressed: () => unawaited(ref.read(profileEditProvider.notifier).removeAllergy(a.id)),
-                        tooltip: m.remove,
+                        tooltip: m.removeNamed(a.name),
                       ),
                     ],
                   ),
@@ -202,7 +202,7 @@ class _ConditionsSection extends ConsumerWidget {
       children: [
         _SectionHeader(
           title: m.chronicConditions,
-          trailing: _AddButton(onTap: () => unawaited(_add(context, ref))),
+          trailing: _AddButton(label: m.addCondition, onTap: () => unawaited(_add(context, ref))),
         ),
         const SizedBox(height: 8),
         if (conditions.isEmpty)
@@ -215,9 +215,9 @@ class _ConditionsSection extends ConsumerWidget {
                   label: c.name,
                   showChevron: false,
                   trailing: IconButton(
-                    icon: const Icon(Icons.close, size: 18, color: AppColors.textHint),
+                    icon: Icon(Icons.close, size: 18, color: ContrastPalette.of(context).textHint),
                     onPressed: () => unawaited(ref.read(profileEditProvider.notifier).removeCondition(c.id)),
-                    tooltip: m.remove,
+                    tooltip: m.removeNamed(c.name),
                   ),
                 ),
               ),
@@ -259,7 +259,7 @@ class _ContactsSection extends ConsumerWidget {
           title: m.contacts,
           trailing: contacts.length >= AddEmergencyContactUseCase.maxContacts
               ? null
-              : _AddButton(onTap: () => unawaited(_add(context, ref))),
+              : _AddButton(label: m.addContact, onTap: () => unawaited(_add(context, ref))),
         ),
         const SizedBox(height: 8),
         if (contacts.isEmpty)
@@ -301,12 +301,16 @@ class _SectionHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              fontSize: FontSizes.body,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+          child: Semantics(
+            container: true,
+            header: true,
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: FontSizes.body,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         ),
@@ -317,7 +321,10 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _AddButton extends ConsumerWidget {
-  const _AddButton({required this.onTap});
+  const _AddButton({required this.label, required this.onTap});
+
+  /// What is added ("Add allergy"): read instead of the bare "Add" shown.
+  final String label;
   final VoidCallback onTap;
 
   @override
@@ -328,6 +335,7 @@ class _AddButton extends ConsumerWidget {
       icon: const Icon(Icons.add, size: 18, color: AppColors.hueBlue),
       label: Text(
         m.addShort,
+        semanticsLabel: label,
         style: const TextStyle(
           color: AppColors.hueBlue,
           fontWeight: FontWeight.w600,
@@ -345,7 +353,7 @@ class _EmptyHint extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textHint),
+      style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textHint),
     );
   }
 }
@@ -363,7 +371,7 @@ class _BloodTypeDropdown extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.border, width: 1.5),
+        border: Border.all(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<BloodType?>(
@@ -371,13 +379,13 @@ class _BloodTypeDropdown extends ConsumerWidget {
           value: value,
           hint: Text(
             m.selectBloodType,
-            style: const TextStyle(color: AppColors.textHint, fontSize: FontSizes.subhead),
+            style: TextStyle(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
           ),
-          icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.textTertiary),
+          icon: Icon(Icons.keyboard_arrow_down, color: ContrastPalette.of(context).textTertiary),
           style: const TextStyle(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
           items: [
             DropdownMenuItem<BloodType?>(
-              child: Text(m.unknown, style: const TextStyle(color: AppColors.textTertiary)),
+              child: Text(m.unknown, style: TextStyle(color: ContrastPalette.of(context).textTertiary)),
             ),
             ...BloodType.values.map(
               (bt) => DropdownMenuItem<BloodType?>(value: bt, child: Text(bt.label)),
@@ -437,10 +445,10 @@ class _AddAllergySheetState extends ConsumerState<_AddAllergySheet> {
         const SizedBox(height: 16),
         Text(
           m.severityLabel,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: FontSizes.bodySm,
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+            color: ContrastPalette.of(context).textSecondary,
           ),
         ),
         const SizedBox(height: 8),

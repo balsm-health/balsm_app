@@ -47,44 +47,54 @@ class DataLocPill extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final st = s.strings.storage;
     final loc = dataLocFor(s, ref.watch(syncStatusProvider));
     final (icon, label, color) = _look(st, loc, AccentScope.of(context).d);
 
+    // `container:` keeps it a node of its own, the pill's size: without it the
+    // button merged into the header row and covered the title and Back,
+    // read before both.
     return Semantics(
       identifier: 'storage.locPill',
       container: true,
       button: true,
       label: st.loc_a11y(label),
+      // The excluded Pressable's tap goes with it; the node carries its own.
+      onTap: () => showWhereKept(context, s, category),
       excludeSemantics: true,
       child: MinTapTarget(
         child: Pressable(
           onTap: () => showWhereKept(context, s, category),
           child: Container(
-            height: 30,
+            // 30 tall as designed; taller when large system text needs it.
+            constraints: const BoxConstraints(minHeight: 30),
             padding: compact
-                ? const EdgeInsetsDirectional.symmetric(horizontal: 7)
-                : const EdgeInsetsDirectional.fromSTEB(8, 0, 10, 0),
+                ? const EdgeInsetsDirectional.symmetric(horizontal: 7, vertical: 3)
+                : const EdgeInsetsDirectional.fromSTEB(8, 3, 10, 3),
             // The tap target stretches the pill to its minimum width; keep the
             // content centred in it rather than hugging the start edge.
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: AppColors.ink100),
+              // Increase Contrast: the palette's heavier outline.
+              border: palette.highContrast ? palette.boxBorder : Border.all(color: AppColors.ink100),
               color: AppColors.surface,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 14, color: color),
+                Icon(icon, size: 14, color: palette.ink(color)),
                 if (!compact) ...[
                   const SizedBox(width: 6),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  // Flexible: at large text the words wrap inside the pill
+                  // rather than running past the header's edge.
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: palette.textSecondary),
+                    ),
                   ),
                 ],
               ],
@@ -254,7 +264,7 @@ class _SheetChrome extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 16, 12),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.hardDrive, size: 19, color: AppColors.textTertiary),
+                    Icon(LucideIcons.hardDrive, size: 19, color: ContrastPalette.of(context).textTertiary),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(

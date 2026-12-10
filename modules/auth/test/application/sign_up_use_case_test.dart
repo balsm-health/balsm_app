@@ -39,8 +39,9 @@ void main() {
 
   group('verifyEmailOtp', () {
     test('success persists tokens and publishes UserSignedUp(email, country)', () async {
-      when(() => adapter.verifyOtp('a@b.com', '123456', 'dev-1', _label))
-          .thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U1', isNewUser: true));
+      when(() => adapter.verifyOtp('a@b.com', '123456', 'dev-1', _label)).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U1', isNewUser: true, linkedExisting: false),
+      );
 
       final r = await usecase.verifyEmailOtp(email: 'a@b.com', code: '123456', countryCode: 'EG');
       await flush();
@@ -99,8 +100,9 @@ void main() {
 
   group('signUpWithGoogle', () {
     test('success persists tokens and publishes UserSignedUp(google)', () async {
-      when(() => adapter.signInWithGoogle('idtok', 'dev-1', _label, 'SA'))
-          .thenAnswer((_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U9', isNewUser: true));
+      when(() => adapter.signInWithGoogle('idtok', 'dev-1', _label, 'SA')).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U9', isNewUser: true, linkedExisting: false),
+      );
 
       final r = await usecase.signUpWithGoogle(idToken: 'idtok', countryCode: 'SA', email: 'g@b.com');
       await flush();

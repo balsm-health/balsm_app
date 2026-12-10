@@ -79,7 +79,7 @@ class _PreConfirm extends ConsumerWidget {
       children: [
         Text(
           m.publicConfirmBody,
-          style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+          style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
         ),
         if (failure case final failure?) ...[
           const SizedBox(height: 16),
@@ -129,7 +129,7 @@ class _Done extends ConsumerWidget {
         Text(
           m.deletedOn(dateText),
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+          style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
         ),
       ],
     );

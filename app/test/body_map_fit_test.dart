@@ -151,7 +151,8 @@ void main() {
       final handle = tester.ensureSemantics();
       await pumpScoped(tester, harness());
       await tester.pump();
-      expect(find.bySemanticsLabel('Layer'), findsOneWidget);
+      // The field's name is read with its value, as one button.
+      expect(find.bySemanticsLabel(RegExp(r'^Layer\n')), findsOneWidget);
       handle.dispose();
     });
 

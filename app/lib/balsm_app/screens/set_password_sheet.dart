@@ -83,7 +83,11 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: controller.toggleObscured,
-        child: Icon(state.obscured ? LucideIcons.eye : LucideIcons.eyeOff, size: 18, color: AppColors.textTertiary),
+        child: Icon(
+          state.obscured ? LucideIcons.eye : LucideIcons.eyeOff,
+          size: 18,
+          color: ContrastPalette.of(context).textTertiary,
+        ),
       ),
     );
     final label = Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary);
@@ -110,12 +114,17 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
                   const SizedBox(height: 16),
                   Text(p.pv_set_pw_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  Text(p.pv_set_pw_help, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+                  Text(
+                    p.pv_set_pw_help,
+                    style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+                  ),
                   const SizedBox(height: 16),
-                  Text(p.pv_email_add_pw_label, style: label),
+                  // The field below carries this as its own name.
+                  ExcludeSemantics(child: Text(p.pv_email_add_pw_label, style: label)),
                   const SizedBox(height: 8),
                   AuthInput(
                     id: 'setPasswordField',
+                    semanticsLabel: p.pv_email_add_pw_label,
                     controller: _password,
                     hint: s.strings.auth.pw_ph,
                     obscure: state.obscured,
@@ -125,12 +134,14 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
                     suffixIcon: eye,
                   ),
                   const SizedBox(height: 6),
-                  Text(s.strings.auth.pw_min_hint, style: Typo.meta(ar: s.rtl)),
+                  Text(s.strings.auth.pw_min_hint, style: Typo.metaOf(context, ar: s.rtl)),
                   const SizedBox(height: 16),
-                  Text(p.pv_set_pw_confirm_label, style: label),
+                  // The field below carries this as its own name.
+                  ExcludeSemantics(child: Text(p.pv_set_pw_confirm_label, style: label)),
                   const SizedBox(height: 8),
                   AuthInput(
                     id: 'setPasswordConfirmField',
+                    semanticsLabel: p.pv_set_pw_confirm_label,
                     controller: _confirm,
                     hint: s.strings.auth.pw_ph,
                     obscure: state.obscured,
@@ -141,16 +152,21 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
                   if (mismatch)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(top: 6),
-                      child: Text(
-                        p.pv_set_pw_mismatch,
-                        style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger),
+                      // Said once as it appears, not only drawn in red.
+                      child: LiveMessage(
+                        message: p.pv_set_pw_mismatch,
+                        child: Text(
+                          p.pv_set_pw_mismatch,
+                          style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger),
+                        ),
                       ),
                     ),
                   if (state.error case final error?)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(top: 12),
-                      child: Semantics(
-                        liveRegion: true,
+                      child: LiveMessage(
+                        message: _message(error),
+                        assertive: true,
                         child: Text(
                           _message(error),
                           style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
@@ -167,6 +183,12 @@ class _SetPasswordSheetState extends ConsumerState<SetPasswordSheet> {
                       accent: s.accent,
                       ar: s.rtl,
                       onTap: enabled ? () => unawaited(controller.save(_password.text)) : null,
+                      // Disabled while a rule is unmet; a screen reader hears which.
+                      blockedReason: switch ((_longEnough, _matches)) {
+                        (false, _) => s.strings.auth.a11y_need_password('${OfflineAccountService.minPasswordLength}'),
+                        (true, false) => p.pv_set_pw_mismatch,
+                        _ => null,
+                      },
                     ),
                   ),
                 ],

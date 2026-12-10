@@ -26,6 +26,12 @@ class Messages_ar extends Messages {
   String get trust_offline => "يعمل دون اتصال";
   String get calendar_months => "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر";
   String get calendar_weekdays => "أحد|إثن|ثلا|أرب|خمي|جمع|سبت";
+  String get calendar_weekdays_full => "الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت";
+  String get calendar_prev_month => "الشهر السابق";
+  String get calendar_next_month => "الشهر التالي";
+  String get calendar_choose_year => "اختيار السنة";
+  String get sheet_scrim => "إغلاق النافذة";
+  String step_of(int current, int total) => "الخطوة $current من $total";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -66,6 +72,18 @@ class Messages_ar extends Messages {
         return calendar_months;
       case 'calendar_weekdays':
         return calendar_weekdays;
+      case 'calendar_weekdays_full':
+        return calendar_weekdays_full;
+      case 'calendar_prev_month':
+        return calendar_prev_month;
+      case 'calendar_next_month':
+        return calendar_next_month;
+      case 'calendar_choose_year':
+        return calendar_choose_year;
+      case 'sheet_scrim':
+        return sheet_scrim;
+      case 'step_of':
+        return step_of;
       default:
         return super[key];
     }
@@ -137,6 +155,7 @@ class CommonMessages_ar extends CommonMessages {
   String get skip => "تخطٍّ";
   String get clear => "مسح";
   String get dismiss => "تجاهل";
+  String get loading => "جارٍ التحميل";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -171,6 +190,8 @@ class CommonMessages_ar extends CommonMessages {
         return clear;
       case 'dismiss':
         return dismiss;
+      case 'loading':
+        return loading;
       default:
         return super[key];
     }

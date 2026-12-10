@@ -143,7 +143,7 @@ class _SessionsList extends ConsumerWidget {
       return Center(
         child: Text(
           m.empty,
-          style: const TextStyle(color: AppColors.textTertiary),
+          style: TextStyle(color: ContrastPalette.of(context).textTertiary),
         ),
       );
     }
@@ -164,10 +164,10 @@ class _SessionsList extends ConsumerWidget {
                         label: m.thisDevice,
                         variant: BalsmPillVariant.success,
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.logout,
                         size: 18,
-                        color: AppColors.textHint,
+                        color: ContrastPalette.of(context).textHint,
                       ),
               ),
             ),

@@ -110,16 +110,22 @@ class GoogleSignInRequest {
     required this.deviceId,
     required this.deviceLabel,
     required this.countryCode,
+    this.timeZone,
   });
   final String idToken;
   final String deviceId;
   final String deviceLabel;
   final String countryCode;
+
+  /// The device's IANA time zone (`Africa/Cairo`), so the "Google/Apple was
+  /// linked" email states the time where the person is. Omitted when unknown.
+  final String? timeZone;
   Map<String, dynamic> toJson() => {
         'id_token': idToken,
         'device_id': deviceId,
         'device_label': deviceLabel,
         'country_code': countryCode,
+        if (timeZone != null) 'time_zone': timeZone,
       };
 }
 
@@ -138,6 +144,7 @@ class AppleSignInRequest {
     required this.countryCode,
     this.givenName,
     this.familyName,
+    this.timeZone,
   });
   final String idToken;
   final String authorizationCode;
@@ -154,6 +161,10 @@ class AppleSignInRequest {
   /// creates the account. Omitted when Apple gave none.
   final String? givenName;
   final String? familyName;
+
+  /// The device's IANA time zone (`Africa/Cairo`), so the "Google/Apple was
+  /// linked" email states the time where the person is. Omitted when unknown.
+  final String? timeZone;
   Map<String, dynamic> toJson() => {
         'id_token': idToken,
         'authorization_code': authorizationCode,
@@ -163,6 +174,7 @@ class AppleSignInRequest {
         'country_code': countryCode,
         if (givenName case final given? when given.trim().isNotEmpty) 'given_name': given,
         if (familyName case final family? when family.trim().isNotEmpty) 'family_name': family,
+        if (timeZone != null) 'time_zone': timeZone,
       };
 }
 
@@ -269,4 +281,65 @@ class CompleteEmailIdentityRequest {
   final String code;
   final String password;
   Map<String, dynamic> toJson() => {'email': email, 'code': code, 'password': password};
+}
+
+/// POST /auth/social/link/code — email a code that proves the person owns the
+/// existing account the [ticket] points at.
+///
+/// [email] only for a `hidden_email` ticket (Apple's Hide My Email): the address
+/// the person says their account uses. The server answers the same whether or
+/// not an account uses it, and sends nothing when none does.
+class SocialLinkCodeRequest {
+  const SocialLinkCodeRequest({required this.ticket, this.email, this.language});
+  final String ticket;
+  final String? email;
+
+  /// The app's language (`ar`, `en`), which the email is written in.
+  final String? language;
+  Map<String, dynamic> toJson() => {
+        'ticket': ticket,
+        if (email != null) 'email': email,
+        if (language != null) 'language': language,
+      };
+}
+
+/// POST /auth/social/link/verify — redeem the emailed code: links the provider
+/// to the existing account and signs this device in to it.
+class SocialLinkVerifyRequest {
+  const SocialLinkVerifyRequest({
+    required this.ticket,
+    required this.code,
+    required this.deviceId,
+    required this.deviceLabel,
+    this.timeZone,
+  });
+  final String ticket;
+  final String code;
+  final String deviceId;
+  final String deviceLabel;
+
+  /// The device's IANA time zone (`Africa/Cairo`), so the "Google/Apple was
+  /// linked" email states the time where the person is. Omitted when unknown.
+  final String? timeZone;
+  Map<String, dynamic> toJson() => {
+        'ticket': ticket,
+        'code': code,
+        'device_id': deviceId,
+        'device_label': deviceLabel,
+        if (timeZone != null) 'time_zone': timeZone,
+      };
+}
+
+/// POST /auth/social/link/separate — create a new, empty account that signs in
+/// with the provider only; the existing account is not touched.
+class SocialLinkSeparateRequest {
+  const SocialLinkSeparateRequest({required this.ticket, required this.deviceId, required this.deviceLabel});
+  final String ticket;
+  final String deviceId;
+  final String deviceLabel;
+  Map<String, dynamic> toJson() => {
+        'ticket': ticket,
+        'device_id': deviceId,
+        'device_label': deviceLabel,
+      };
 }

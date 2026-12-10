@@ -61,6 +61,10 @@ const Set<String> kNonPhiAllowlist = {
   // met the phone's data ('mode': 'add' | 'replace'). Never names or counts
   // of medical items.
   'target', 'size_bucket', 'files_bucket', 'error_class', 'key_source', 'mode',
+  // How a Google/Apple sign-in ended when it found an existing account: one of
+  // the constants auto_linked, linked_by_code, replaced, separate. Never an
+  // address or an id.
+  'link_outcome',
   // Support-only session replay (super properties while it runs): a flag, when
   // the consent runs out, and a random code with no link to the person.
   'support_recording', 'support_recording_expires_at', 'support_code',

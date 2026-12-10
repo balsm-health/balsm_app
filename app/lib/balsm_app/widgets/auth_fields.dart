@@ -141,7 +141,11 @@ class OtpBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: active || filled ? accent.main : AppColors.border, width: 1.5),
+        border: Border.all(
+          color:
+              active || filled ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).border,
+          width: ContrastPalette.of(context).outline(1.5, focused: active),
+        ),
         boxShadow: active ? [BoxShadow(color: accent.bg, spreadRadius: 4)] : null,
       ),
       child: Text(char, style: Typo.num(size: FontSizes.title)),

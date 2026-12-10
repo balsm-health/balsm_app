@@ -86,7 +86,7 @@ class _HandleClaimScreenState extends ConsumerState<HandleClaimScreen> {
                   const SizedBox(height: 8),
                   Text(
                     m.claimIntro,
-                    style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+                    style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
                   ),
                   const SizedBox(height: 20),
                   _HandleField(
@@ -150,23 +150,34 @@ class _Suggestions extends ConsumerWidget {
         const SizedBox(height: 20),
         Text(
           m.suggestions,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: FontSizes.bodySm,
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+            color: ContrastPalette.of(context).textSecondary,
           ),
         ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
           children: [
             ...suggestions.map(
-              (s) => GestureDetector(
-                onTap: () => onPick(s),
-                child: BalsmPill(
-                  label: '@$s',
-                  variant: BalsmPillVariant.info,
+              // A suggestion is a button; the pill is centred in a 48dp target.
+              (s) => Semantics(
+                container: true,
+                button: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onPick(s),
+                  child: SizedBox(
+                    height: BalsmWindow.touchTarget,
+                    child: Center(
+                      widthFactor: 1,
+                      child: BalsmPill(
+                        label: '@$s',
+                        variant: BalsmPillVariant.info,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -221,33 +232,39 @@ class _HandleField extends ConsumerWidget {
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: _borderColor(status), width: 1.5),
+            border: Border.all(
+              color: ContrastPalette.of(context).ink(_borderColor(status)),
+              width: ContrastPalette.of(context).outline(1.5),
+            ),
           ),
           child: Row(
             children: [
-              const Text(
+              Text(
                 '@',
                 style: TextStyle(
                   fontSize: FontSizes.subhead,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textTertiary,
+                  color: ContrastPalette.of(context).textTertiary,
                 ),
               ),
               Expanded(
-                child: TextField(
-                  controller: controller,
-                  autofocus: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  style: const TextStyle(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
-                  decoration: const InputDecoration(
-                    hintText: 'yourhandle',
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 4),
+                child: Semantics(
+                  label: m.handle.title,
+                  child: TextField(
+                    controller: controller,
+                    autofocus: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: const TextStyle(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
+                    decoration: const InputDecoration(
+                      hintText: 'yourhandle',
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    onChanged: onChanged,
+                    onSubmitted: onSubmitted,
                   ),
-                  onChanged: onChanged,
-                  onSubmitted: onSubmitted,
                 ),
               ),
               _StatusIcon(status: status),

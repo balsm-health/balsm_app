@@ -75,7 +75,7 @@ class _Cancelled extends ConsumerWidget {
         Text(
           m.safeBody,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+          style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
         ),
       ],
     );

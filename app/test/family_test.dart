@@ -305,7 +305,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(c.read(currentProfileIdProvider), child.id);
-      expect(find.textContaining('Test · ${f.rel_daughter}', findRichText: true), findsOne);
+      // Spoken without the "·" (read aloud as "dot").
+      expect(find.textContaining('Test ${f.rel_daughter}', findRichText: true), findsOne);
 
       await tester.tap(find.byType(ProfileBar));
       await tester.pumpAndSettle();

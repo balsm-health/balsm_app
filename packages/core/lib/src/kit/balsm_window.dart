@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 /// Window class — the Tier 5 responsive layer (`responsive.css` +
 /// `RESPONSIVE.md` in `Balsm-Core/brand/design-system`). The CSS side keeps
 /// these thresholds as unitless px precisely so Flutter can resolve the same
@@ -125,6 +127,16 @@ class BalsmWindow {
         BalsmDensity.standard => rowHDefault,
         BalsmDensity.comfortable => rowHComfortable,
       };
+
+  // ── Text size ──────────────────────────────────────────────
+  /// The system text scale up to which every layout keeps its designed shape
+  /// (it was the app's cap before 200% text was honoured). Above it, rows of
+  /// side-by-side labels stack, so large text wraps instead of being cut.
+  static const largeTextMin = 1.3;
+
+  /// Whether the reader's text is larger than the designed layouts hold
+  /// side by side ([largeTextMin]).
+  static bool isLargeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(1) > largeTextMin;
 
   // ── Input modality ─────────────────────────────────────────
   /// Minimum target on a coarse pointer: Android asks 48, iOS 44, so 48 satisfies both. Hit area only;

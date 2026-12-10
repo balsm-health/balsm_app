@@ -54,7 +54,7 @@ class OwnCardScreen extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 4, 14),
-          child: Text(s.strings.family.own_card_note, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+          child: Text(s.strings.family.own_card_note, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
         ),
       ],
     );

@@ -18,6 +18,9 @@ class ColorContrast {
   static Color onFill(Color fill) =>
       _contrast(AppColors.ink900, fill) >= _contrast(AppColors.white, fill) ? AppColors.ink900 : AppColors.white;
 
+  /// The WCAG contrast ratio between [a] and [b], from 1 (identical) to 21 (black on white).
+  static double ratio(Color a, Color b) => _contrast(a, b);
+
   static double _relativeLuminance(Color c) {
     double channel(double v) => v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
     return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);

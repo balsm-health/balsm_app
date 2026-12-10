@@ -83,3 +83,10 @@ Format — one entry per lesson, newest first:
   instead of relying on the sentence in the standards.
 
 - **Rule (2026-12-06, replaces the 2026-12-04 no-`for` rule):** converting every loop (#198) made side-effect code harder to read: futures folded together, `Future.forEach` closures with `continue` turned into `return`, local functions declared only to satisfy the `forEach` lint. Use collection methods for transforms that build a new value; use `for-in` for side effects (sequential awaits, writes, disposals, test registration, early exits); collection-`for`/`if` in literals is fine. `.forEach` only with an existing tear-off. See `CODING_STANDARDS.md` §2. Brief every subagent with this rule.
+
+- **Rule (2026-12-06):** the user asked for accessibility in every change after #200 found whole features (meds,
+  logging, profile, settings, the body map) that TalkBack / VoiceOver could not use, plus ~15 contrast failures and
+  many sub-48dp targets that no test had looked at. Treat accessibility as part of "done" for any UI change, not a
+  later pass: add roles, labels, state and a guideline test in the same PR (see `CLAUDE.md`, Working Rules, and
+  `CODING_STANDARDS.md` §15). Nested `Semantics` that set the same flag don't merge — use the shared widgets'
+  `button:` / `semanticLabel:` parameters or wrap the call site, not both.

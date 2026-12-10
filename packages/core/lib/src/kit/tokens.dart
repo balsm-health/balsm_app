@@ -8,6 +8,7 @@ export 'app_radii.dart';
 export 'app_shadows.dart';
 export 'balsm_window.dart';
 export 'color_contrast.dart';
+export 'contrast_palette.dart';
 export 'font_sizes.dart';
 export 'motion.dart';
 export 'typo.dart';

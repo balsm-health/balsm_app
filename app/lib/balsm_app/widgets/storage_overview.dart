@@ -511,6 +511,7 @@ class StorageSyncList extends StatelessWidget {
                 container: true,
                 button: true,
                 label: '${c.label(st)}, $summary',
+                onTap: () => showCategoryStorage(context, s, c),
                 excludeSemantics: true,
                 child: Material(
                   color: Colors.transparent,

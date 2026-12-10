@@ -317,8 +317,8 @@ class _UpdateSheetState extends State<UpdateSheet> with SingleTickerProviderStat
                                         child: Text(
                                           required ? u.requiredBody : u.availableBody,
                                           textAlign: TextAlign.center,
-                                          style:
-                                              Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.5),
+                                          style: Typo.bodySm(ar: ar)
+                                              .copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.5),
                                         ),
                                       ),
                                     ],
@@ -348,7 +348,11 @@ class _UpdateSheetState extends State<UpdateSheet> with SingleTickerProviderStat
                               child: Row(
                                 children: [
                                   Expanded(child: _version(u.current, info.installed, on: false)),
-                                  Icon(forwardArrow(context), size: 18, color: AppColors.textTertiary),
+                                  Icon(
+                                    forwardArrow(context),
+                                    size: 18,
+                                    color: ContrastPalette.of(context).textTertiary,
+                                  ),
                                   Expanded(child: _version(u.newVersion, info.latest, on: true)),
                                 ],
                               ),
@@ -407,7 +411,7 @@ class _UpdateSheetState extends State<UpdateSheet> with SingleTickerProviderStat
                                 variant: BtnVariant.ghost,
                                 block: true,
                                 ar: ar,
-                                color: AppColors.textSecondary,
+                                color: ContrastPalette.of(context).textSecondary,
                                 onTap: widget.onSkip,
                               ),
                             ],
@@ -428,13 +432,17 @@ class _UpdateSheetState extends State<UpdateSheet> with SingleTickerProviderStat
   Widget _version(String label, String v, {required bool on}) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: Typo.meta(ar: widget.look.rtl).copyWith(fontWeight: FontWeight.w600)),
+          Text(label, style: Typo.metaOf(context, ar: widget.look.rtl).copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           // Version numbers read left to right in Arabic too.
           Text(
             v.isEmpty ? '—' : 'v$v',
             textDirection: TextDirection.ltr,
-            style: Typo.num(color: on ? widget.look.accent.main : AppColors.textSecondary),
+            style: Typo.num(
+              color: on
+                  ? ContrastPalette.of(context).accent(widget.look.accent).main
+                  : ContrastPalette.of(context).textSecondary,
+            ),
           ),
         ],
       );
@@ -454,7 +462,7 @@ class _Notes extends StatelessWidget {
       fontSize: FontSizes.meta,
       fontWeight: FontWeight.w700,
       letterSpacing: ar ? 0 : 1.9,
-      color: AppColors.textTertiary,
+      color: ContrastPalette.of(context).textTertiary,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -479,12 +487,16 @@ class _Notes extends StatelessWidget {
                             style: Typo.num(
                               size: FontSizes.meta,
                               weight: FontWeight.w700,
-                              color: AppColors.textTertiary,
+                              color: ContrastPalette.of(context).textTertiary,
                             ),
                           ),
                   ),
                   if (notes[n].date != null)
-                    Text(formatReleaseDate(notes[n]), textDirection: TextDirection.ltr, style: Typo.meta(ar: ar)),
+                    Text(
+                      formatReleaseDate(notes[n]),
+                      textDirection: TextDirection.ltr,
+                      style: Typo.metaOf(context, ar: ar),
+                    ),
                 ],
               ),
             ),
@@ -523,8 +535,11 @@ class _Item extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   it.body,
-                  style: Typo.bodySm(ar: ar)
-                      .copyWith(fontSize: FontSizes.meta, color: AppColors.textSecondary, height: 1.5),
+                  style: Typo.bodySm(ar: ar).copyWith(
+                    fontSize: FontSizes.meta,
+                    color: ContrastPalette.of(context).textSecondary,
+                    height: 1.5,
+                  ),
                 ),
               ),
           ],

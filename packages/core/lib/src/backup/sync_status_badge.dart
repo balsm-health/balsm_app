@@ -33,13 +33,14 @@ class SyncStatusBadge extends ConsumerWidget {
         SyncState.synced => (Icons.cloud_done, AppColors.hueMintInk, 'Synced${_ago(s.lastSyncedAt)}'),
         SyncState.offline => (Icons.cloud_off, AppColors.sun600, 'Offline — will sync'),
         SyncState.error => (Icons.error_outline, AppColors.danger, 'Sync error'),
-        SyncState.idle => (Icons.smartphone, AppColors.ink500, 'Local only'),
+        // ink600, not ink500: 11px ink500 measured 3.9:1, under the 4.5:1 text needs.
+        SyncState.idle => (Icons.smartphone, AppColors.ink600, 'Local only'),
         // Interim labels; Task 12's backup screen replaces them with i69n strings.
         SyncState.quotaFull => (Icons.cloud_off, AppColors.danger, 'Cloud storage full'),
-        SyncState.ownedElsewhere => (Icons.phonelink_erase, AppColors.ink500, 'Used by another phone'),
+        SyncState.ownedElsewhere => (Icons.phonelink_erase, AppColors.ink600, 'Used by another phone'),
         SyncState.needsPassword => (Icons.lock_outline, AppColors.sun600, 'Password needed'),
         SyncState.lowSpace => (Icons.sd_card_alert_outlined, AppColors.sun600, 'Low space on phone'),
-        SyncState.paused => (Icons.pause_circle_outline, AppColors.ink500, 'Paused'),
+        SyncState.paused => (Icons.pause_circle_outline, AppColors.ink600, 'Paused'),
       };
 
   String _ago(DateTime? t) {

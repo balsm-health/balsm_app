@@ -27,7 +27,8 @@ class MedicationListScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.goNamed('medications.add'),
-        backgroundColor: AppColors.hueBlue,
+        // White on hueBlue is 3.7:1; the 600 shade clears 4.5.
+        backgroundColor: AppColors.hueBlue600,
         foregroundColor: AppColors.white,
         icon: const Icon(Icons.add),
         label: Text(m.addShort),
@@ -65,31 +66,36 @@ class _MedicationTile extends ConsumerWidget {
             ? BalsmMedTone.success
             : BalsmMedTone.info;
 
-    return BalsmMedRow(
-      name: med.name,
-      dose: _doseLine(m, med),
-      tone: tone,
-      onTap: () => context.goNamed(
-        'medications.detail',
-        pathParameters: {'id': med.id.storeKey()},
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (med.isControlled) ...[
+    // A button that opens the history; its name, dose, schedule, "Controlled"
+    // and "Active" are read as one stop.
+    return Semantics(
+      button: true,
+      child: BalsmMedRow(
+        name: med.name,
+        dose: _doseLine(m, med),
+        tone: tone,
+        onTap: () => context.goNamed(
+          'medications.detail',
+          pathParameters: {'id': med.id.storeKey()},
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (med.isControlled) ...[
+              BalsmPill(
+                label: m.controlled,
+                variant: BalsmPillVariant.controlled,
+                showDot: true,
+              ),
+              const SizedBox(width: 8),
+            ],
             BalsmPill(
-              label: m.controlled,
-              variant: BalsmPillVariant.controlled,
+              label: expired ? m.inactive : m.active,
+              variant: expired ? BalsmPillVariant.neutral : BalsmPillVariant.success,
               showDot: true,
             ),
-            const SizedBox(width: 8),
           ],
-          BalsmPill(
-            label: expired ? m.inactive : m.active,
-            variant: expired ? BalsmPillVariant.neutral : BalsmPillVariant.success,
-            showDot: true,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -114,7 +120,7 @@ class _EmptyState extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.medication_outlined, size: 48, color: AppColors.ink400),
+            const ExcludeSemantics(child: Icon(Icons.medication_outlined, size: 48, color: AppColors.ink400)),
             const SizedBox(height: 16),
             Text(
               m.list.empty,
@@ -128,7 +134,7 @@ class _EmptyState extends ConsumerWidget {
             Text(
               m.listEmptyBody,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+              style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
             ),
           ],
         ),

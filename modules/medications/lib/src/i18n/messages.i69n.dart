@@ -59,6 +59,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get recordError => "Could not record dose";
   String get snooze => "Snooze";
   String get skip => "Skip";
+  String get due => "Due";
   String get take => "Take";
   String get missedBanner => "You have missed doses today. Review and update them below.";
   String get dedupBody => "Some dose entries appeared twice and were merged. Review your today list.";
@@ -164,6 +165,8 @@ class Messages implements i69n.I69nMessageBundle {
         return snooze;
       case 'skip':
         return skip;
+      case 'due':
+        return due;
       case 'take':
         return take;
       case 'missedBanner':

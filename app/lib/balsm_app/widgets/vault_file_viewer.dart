@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +32,39 @@ VaultFileKind vaultFileKind(String path, Uint8List bytes) {
 int vaultViewerCacheWidth(double logicalWidth, double devicePixelRatio) =>
     (logicalWidth * devicePixelRatio * 2).round();
 
+/// What a screen reader says for one attachment: its kind, where it sits in
+/// the set, and the record it belongs to — "Photo attachment, 2 of 5, from
+/// Blood test, 3 December 2026". [index] is zero-based; a single file leaves
+/// the position out, and an unknown [title] or [date] is left out too.
+String attachmentSpokenLabel(
+  PatientAppState s,
+  String path, {
+  int index = 0,
+  int total = 1,
+  String? title,
+  DateTime? date,
+}) {
+  final r = s.strings.records;
+  final kind = path.toLowerCase().endsWith('.pdf') ? r.att_a11y_pdf : r.att_a11y_photo;
+  final name = title?.trim() ?? '';
+  final day = switch (date) { final d? => _spokenDate(d, s), _ => null };
+  final owner = switch ((name.isEmpty, day)) {
+    (false, final day?) => r.att_a11y_from_on(name, day),
+    (false, null) => r.att_a11y_from(name),
+    (true, final day?) => r.att_a11y_on(day),
+    (true, null) => null,
+  };
+  return [kind, if (total > 1) r.att_a11y_of('${index + 1}', '$total'), if (owner != null) owner].join(', ');
+}
+
+/// "3 December 2026": the whole month name, which a screen reader says the
+/// same way in both languages.
+String _spokenDate(DateTime d, PatientAppState s) {
+  final local = d.toLocal();
+  final months = s.strings.settings.cal_months.split('|');
+  return '${local.day} ${months[local.month - 1]} ${local.year}';
+}
+
 /// Full-screen viewer for encrypted vault attachments (records, prescriptions).
 ///
 /// Decrypts through [vaultBlobProvider] (autoDispose — plaintext leaves memory
@@ -39,7 +73,7 @@ int vaultViewerCacheWidth(double logicalWidth, double devicePixelRatio) =>
 /// bytes NEVER touch disk — no temp files, no share/export — so the vault's
 /// at-rest encryption holds for the whole preview path. Bytes are never logged.
 class VaultFileViewer extends ConsumerStatefulWidget {
-  const VaultFileViewer({required this.paths, super.key, this.index = 0, this.title});
+  const VaultFileViewer({required this.paths, super.key, this.index = 0, this.title, this.date});
 
   /// Every file in the set being viewed; the design pages a record's files in
   /// place rather than closing and reopening (`AttachmentViewer`).
@@ -48,20 +82,31 @@ class VaultFileViewer extends ConsumerStatefulWidget {
   /// Where to start in [paths].
   final int index;
 
+  /// The record the files belong to, shown on top and said with each file.
   final String? title;
 
+  /// The record's date, said with each file so a screen reader can tell one
+  /// record's photos from another's. Null when the files have no record date.
+  final DateTime? date;
+
   /// Pushes the viewer as a full-screen route on one file.
-  static Future<void> open(BuildContext context, {required String path, String? title}) {
-    return openAll(context, paths: [path], title: title);
+  static Future<void> open(BuildContext context, {required String path, String? title, DateTime? date}) {
+    return openAll(context, paths: [path], title: title, date: date);
   }
 
   /// Pushes the viewer on a whole set, starting at [index].
-  static Future<void> openAll(BuildContext context, {required List<String> paths, int index = 0, String? title}) {
+  static Future<void> openAll(
+    BuildContext context, {
+    required List<String> paths,
+    int index = 0,
+    String? title,
+    DateTime? date,
+  }) {
     if (paths.isEmpty) return Future<void>.value();
     return Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: 'vault/file_viewer'),
-        builder: (_) => VaultFileViewer(paths: paths, index: index, title: title),
+        builder: (_) => VaultFileViewer(paths: paths, index: index, title: title, date: date),
       ),
     );
   }
@@ -90,21 +135,30 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
       backgroundColor: AppColors.black,
       body: Stack(
         children: [
+          // The stage is drawn first but read after the title and Close
+          // above it: the sort keys give a screen reader the visual order —
+          // title, Close, the file, previous, next, the strip.
           Positioned.fill(
-            child: blob.when(
-              loading: () => const Center(child: MarkSpinner(size: 44)),
-              // The reason is not something to render over PHI — keep it generic.
-              error: (_, __) => _CantOpen(s: s),
-              data: (bytes) => bytes == null ? _CantOpen(s: s) : _content(context, bytes),
+            child: _ReadOrder(
+              2,
+              child: blob.when(
+                loading: () => const Center(child: MarkSpinner(size: 44)),
+                // The reason is not something to render over PHI — keep it generic.
+                error: (_, __) => _CantOpen(s: s),
+                data: (bytes) => bytes == null ? _CantOpen(s: s) : _content(context, bytes),
+              ),
             ),
           ),
           PositionedDirectional(
             top: MediaQuery.paddingOf(context).top + 8,
             start: 12,
-            child: RoundBtn(
-              icon: LucideIcons.x,
-              semanticLabel: s.strings.common.a11y_close,
-              onTap: () => Navigator.of(context).pop(),
+            child: _ReadOrder(
+              1,
+              child: RoundBtn(
+                icon: LucideIcons.x,
+                semanticLabel: s.strings.common.a11y_close,
+                onTap: () => Navigator.of(context).pop(),
+              ),
             ),
           ),
           if (title case final titleValue? when title!.isNotEmpty)
@@ -112,25 +166,30 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
               top: MediaQuery.paddingOf(context).top + 10,
               start: 64,
               end: 64,
-              child: Column(
-                children: [
-                  Text(
-                    titleValue,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white, fontWeight: FontWeight.w600),
-                  ),
-                  // Kind · size meta (design att-bar) — derived from the decrypted
-                  // bytes; nothing else about the file is disclosed.
-                  if (blob.value case final b?)
-                    Text(
-                      '${vaultFileKind(path, b) == VaultFileKind.pdf ? 'PDF' : s.strings.settings.add_photo} · ${_fmtSize(b.length)}'
-                      '${many ? ' · ${_i + 1}/${widget.paths.length}' : ''}',
-                      textAlign: TextAlign.center,
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white54, fontSize: FontSizes.meta),
+              child: _ReadOrder(
+                0,
+                child: Column(
+                  children: [
+                    RouteTitle(
+                      child: Text(
+                        titleValue,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white, fontWeight: FontWeight.w600),
+                      ),
                     ),
-                ],
+                    // Kind · size meta (design att-bar) — derived from the decrypted
+                    // bytes; nothing else about the file is disclosed.
+                    if (blob.value case final b?)
+                      Text(
+                        '${vaultFileKind(path, b) == VaultFileKind.pdf ? 'PDF' : s.strings.settings.add_photo} · ${_fmtSize(b.length)}'
+                        '${many ? ' · ${_i + 1}/${widget.paths.length}' : ''}',
+                        textAlign: TextAlign.center,
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white54, fontSize: FontSizes.meta),
+                      ),
+                  ],
+                ),
               ),
             ),
           // `.att-nav` — 44px discs pinned to the stage's edges. Directional
@@ -143,9 +202,13 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
               // Chevrons, as `.att-nav` draws them — and they point toward the
               // edge they sit on, which RTL flips along with the position.
               child: Center(
-                child: _NavDisc(
-                  icon: backChevron(context),
-                  onTap: () => _step(-1),
+                child: _ReadOrder(
+                  3,
+                  child: _NavDisc(
+                    icon: backChevron(context),
+                    label: s.strings.records.att_a11y_prev,
+                    onTap: () => _step(-1),
+                  ),
                 ),
               ),
             ),
@@ -154,9 +217,13 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
               top: 0,
               bottom: 0,
               child: Center(
-                child: _NavDisc(
-                  icon: forwardChevron(context),
-                  onTap: () => _step(1),
+                child: _ReadOrder(
+                  4,
+                  child: _NavDisc(
+                    icon: forwardChevron(context),
+                    label: s.strings.records.att_a11y_next,
+                    onTap: () => _step(1),
+                  ),
                 ),
               ),
             ),
@@ -164,11 +231,16 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
               start: 0,
               end: 0,
               bottom: 0,
-              child: _ThumbStrip(
-                paths: widget.paths,
-                current: _i,
-                bottomInset: MediaQuery.paddingOf(context).bottom,
-                onPick: (n) => _step(n - _i),
+              child: _ReadOrder(
+                5,
+                child: _ThumbStrip(
+                  paths: widget.paths,
+                  current: _i,
+                  bottomInset: MediaQuery.paddingOf(context).bottom,
+                  onPick: (n) => _step(n - _i),
+                  title: title,
+                  date: widget.date,
+                ),
               ),
             ),
           ],
@@ -193,6 +265,15 @@ class _VaultFileViewerState extends ConsumerState<VaultFileViewer> {
           child: Center(
             child: Image.memory(
               bytes,
+              // The picture is the record; say what it is and whose, not nothing.
+              semanticLabel: attachmentSpokenLabel(
+                AppScope.of(context),
+                path,
+                index: _i,
+                total: widget.paths.length,
+                title: title,
+                date: widget.date,
+              ),
               fit: BoxFit.contain,
               width: double.infinity,
               // Decode for the screen, not for the sensor: a full camera frame
@@ -230,22 +311,38 @@ class _CantOpen extends StatelessWidget {
 }
 
 /// `.att-nav` — a 44px translucent disc over the stage.
+///
+/// A chevron says nothing to a screen reader, so the disc carries [label]
+/// ("Next file"); its target is 48 around the drawn 44.
 class _NavDisc extends StatelessWidget {
-  const _NavDisc({required this.icon, required this.onTap});
+  const _NavDisc({required this.icon, required this.label, required this.onTap});
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: AppColors.scrimHeavy,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 24, color: AppColors.white),
+          child: MinTapTarget(
+            child: Material(
+              color: AppColors.scrimHeavy,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onTap,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(icon, size: 24, color: AppColors.white),
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -259,23 +356,37 @@ class _ThumbStrip extends StatelessWidget {
     required this.current,
     required this.onPick,
     required this.bottomInset,
+    this.title,
+    this.date,
   });
 
   final List<String> paths;
   final int current;
   final ValueChanged<int> onPick;
   final double bottomInset;
+  final String? title;
+  final DateTime? date;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsetsDirectional.fromSTEB(14, 12, 14, bottomInset + 18),
-        child: Row(
-          children: [
-            ...paths.indexed.map((e) {
-              final (n, p) = e;
-              return Padding(
-                padding: EdgeInsetsDirectional.only(end: n == paths.length - 1 ? 0 : 8),
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsetsDirectional.fromSTEB(14, 12, 14, bottomInset + 18),
+      child: Row(
+        children: [
+          ...paths.indexed.map((e) {
+            final (n, p) = e;
+            return Padding(
+              padding: EdgeInsetsDirectional.only(end: n == paths.length - 1 ? 0 : 8),
+              // "Photo attachment, 2 of 5, from Blood test, …", and which one
+              // is on screen — the white ring is the only other sign.
+              child: Semantics(
+                button: true,
+                selected: n == current,
+                label: attachmentSpokenLabel(s, p, index: n, total: paths.length, title: title, date: date),
+                onTap: () => onPick(n),
+                excludeSemantics: true,
                 child: GestureDetector(
                   onTap: () => onPick(n),
                   child: Container(
@@ -292,9 +403,23 @@ class _ThumbStrip extends StatelessWidget {
                         : VaultImage(path: p, height: 54),
                   ),
                 ),
-              );
-            }),
-          ],
-        ),
-      );
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+/// Puts [child] at [order] in a screen reader's reading order among the
+/// viewer's layers, which are stacked in a different order than they are seen.
+class _ReadOrder extends StatelessWidget {
+  const _ReadOrder(this.order, {required this.child});
+  final double order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, sortKey: OrdinalSortKey(order), explicitChildNodes: true, child: child);
 }

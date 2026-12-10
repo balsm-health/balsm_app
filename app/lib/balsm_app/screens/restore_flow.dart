@@ -3824,9 +3824,10 @@ class _FieldState extends State<_Field> {
             builder: (context, shown, _) => Semantics(
               identifier: widget.id,
               container: true,
-              label: widget.label,
               child: AuthInput(
                 controller: widget.controller,
+                // The field's own node carries its name, so it outlives typing.
+                semanticsLabel: widget.label,
                 hint: widget.hint,
                 accent: s.accent,
                 // `.b-input`: the control border, as the backup password sheet.

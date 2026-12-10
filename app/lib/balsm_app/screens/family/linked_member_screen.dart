@@ -66,7 +66,7 @@ class LinkedMemberScreen extends ConsumerWidget {
                 Text(
                   sub,
                   textAlign: TextAlign.center,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                 ),
               ],
               const SizedBox(height: 10),
@@ -155,7 +155,8 @@ class _SharedCard extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 0),
-          child: Text(f.link_card_updated(formatDay(shared.updatedAt.toLocal())), style: Typo.meta(ar: s.rtl)),
+          child:
+              Text(f.link_card_updated(formatDay(shared.updatedAt.toLocal())), style: Typo.metaOf(context, ar: s.rtl)),
         ),
       ],
     );
@@ -213,12 +214,14 @@ class _ShareSwitchState extends ConsumerState<_ShareSwitch> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Icon(LucideIcons.lock, size: 14, color: AppColors.textTertiary),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(LucideIcons.lock, size: 14, color: ContrastPalette.of(context).textTertiary),
               ),
               const SizedBox(width: 8),
-              Expanded(child: Text(f.link_share_b(s.gender), style: Typo.meta(ar: s.rtl).copyWith(height: 1.5))),
+              Expanded(
+                child: Text(f.link_share_b(s.gender), style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
+              ),
             ],
           ),
         ],
@@ -240,7 +243,7 @@ class _Note extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IconSquare(icon, bg: AppColors.ink50, fg: AppColors.textTertiary, iconSize: 18),
+          IconSquare(icon, bg: AppColors.ink50, fg: ContrastPalette.of(context).textTertiary, iconSize: 18),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -251,7 +254,7 @@ class _Note extends StatelessWidget {
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
                 if (body case final body?)
-                  Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                  Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
               ],
             ),
           ),

@@ -89,6 +89,7 @@ class _Harness extends StatelessWidget {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: const [Locale('en'), Locale('ar', 'EG')],
           theme: balsmTheme(),
+          highContrastTheme: balsmTheme(highContrast: true),
           home: Directionality(
             textDirection: state.dir,
             // Publishes `--app-accent` to the kit, the same as the real shell —

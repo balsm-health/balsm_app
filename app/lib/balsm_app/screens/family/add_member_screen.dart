@@ -141,6 +141,8 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
     final (ok, adult) = ref.watch(
       memberFormProvider(_key).select((m) => (m.canSave(now), m.needsConsent(now, editing: _editing))),
     );
+    // The first rule Save waits on, for a screen reader.
+    final firstGap = ref.watch(memberFormProvider(_key).select((m) => m.draft.violations(now).firstOrNull));
     if (_step == 2) {
       return _ConsentStep(
         formKey: _key,
@@ -153,11 +155,15 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
     final relation = _Labeled(label: f.f_relation, child: _RelationChips(formKey: _key));
     final name = _Labeled(
       label: f.f_name,
-      child: TextField(
-        controller: _name,
-        onChanged: (v) => ref.read(memberFormProvider(_key).notifier).setName(v),
-        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-        decoration: _memberInputDecoration(s, f.f_name_ph(s.gender)),
+      labelsChild: true,
+      child: Semantics(
+        label: f.f_name,
+        child: TextField(
+          controller: _name,
+          onChanged: (v) => ref.read(memberFormProvider(_key).notifier).setName(v),
+          style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+          decoration: _memberInputDecoration(context, s, f.f_name_ph(s.gender)),
+        ),
       ),
     );
     return FamilyScaffold(
@@ -169,11 +175,15 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
         accent: s.accent,
         ar: s.rtl,
         onTap: ok && !_saving ? (adult ? () => setState(() => _step = 2) : _save) : null,
+        blockedReason: switch (firstGap) {
+          final gap? when !_saving => memberGapText(s, gap),
+          _ => null,
+        },
       ),
       children: [
         if (editing == null) ...[_Steps(step: 1, two: adult), relation, name] else ...[name, relation],
         _Labeled(label: f.f_group, child: _GroupPicker(formKey: _key, newGroupName: _newGroupName)),
-        _Labeled(label: f.f_dob, child: _DobField(formKey: _key)),
+        _Labeled(label: f.f_dob, labelsChild: true, child: _DobField(formKey: _key)),
         _Labeled(label: f.f_sex, child: _SexField(formKey: _key)),
         if (editing == null)
           _Labeled(label: '${f.f_blood} · ${f.optional}', child: _BloodField(formKey: _key))
@@ -233,7 +243,7 @@ class _MedicalRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              Icon(LucideIcons.clipboardList, size: 18, color: s.accent.main),
+              Icon(LucideIcons.clipboardList, size: 18, color: ContrastPalette.of(context).accent(s.accent).main),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -243,11 +253,11 @@ class _MedicalRow extends StatelessWidget {
                       f.tile_medical,
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    Text(f.medical_row_sub, style: Typo.meta(ar: s.rtl)),
+                    Text(f.medical_row_sub, style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),
-              Icon(forwardChevron(context), size: 18, color: AppColors.textTertiary),
+              Icon(forwardChevron(context), size: 18, color: ContrastPalette.of(context).textTertiary),
             ],
           ),
         ),
@@ -258,9 +268,13 @@ class _MedicalRow extends StatelessWidget {
 
 /// A form field with its label above.
 class _Labeled extends StatelessWidget {
-  const _Labeled({required this.label, required this.child});
+  const _Labeled({required this.label, required this.child, this.labelsChild = false});
   final String label;
   final Widget child;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
 
   @override
   Widget build(BuildContext context) {
@@ -270,9 +284,13 @@ class _Labeled extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          ExcludeSemantics(
+            excluding: labelsChild,
+            child: Text(
+              label,
+              style: Typo.meta(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+            ),
           ),
           const SizedBox(height: 8),
           child,
@@ -292,14 +310,11 @@ class _RelationChips extends ConsumerWidget {
     final selected = ref.watch(memberFormProvider(formKey).select((m) => _Rel.of(m.draft.relationship, m.draft.sex)));
     return Wrap(
       spacing: 8,
-      runSpacing: 8,
       children: _Rel.values
           .map(
-            (r) => BChip(
+            (r) => _ChoiceChip(
               r.label(s),
               active: selected == r,
-              accent: s.accent.main,
-              ar: s.rtl,
               onTap: () =>
                   ref.read(memberFormProvider(formKey).notifier).pickRelation(r.relationship, impliedSex: r.sex),
             ),
@@ -329,35 +344,34 @@ class _GroupPicker extends ConsumerWidget {
       children: [
         Wrap(
           spacing: 8,
-          runSpacing: 8,
           children: [
             ...groups.map(
-              (g) => BChip(
+              (g) => _ChoiceChip(
                 groupLabel(s, g),
                 active: !newGroup && current == g.id,
-                accent: s.accent.main,
-                ar: s.rtl,
                 onTap: () => notifier().selectGroup(g.id),
               ),
             ),
-            BChip(
+            _ChoiceChip(
               '+ ${f.new_group}',
+              spoken: f.new_group,
               active: newGroup,
-              accent: s.accent.main,
-              ar: s.rtl,
               onTap: () => notifier().startNewGroup(newGroupName.text),
             ),
           ],
         ),
         if (newGroup) ...[
           const SizedBox(height: 10),
-          TextField(
-            controller: newGroupName,
-            autofocus: true,
-            maxLength: MemberGroup.maxNameLength,
-            onChanged: (v) => notifier().setNewGroupName(v),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-            decoration: _memberInputDecoration(s, f.new_group_ph).copyWith(counterText: ''),
+          Semantics(
+            label: f.new_group,
+            child: TextField(
+              controller: newGroupName,
+              autofocus: true,
+              maxLength: MemberGroup.maxNameLength,
+              onChanged: (v) => notifier().setNewGroupName(v),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+              decoration: _memberInputDecoration(context, s, f.new_group_ph).copyWith(counterText: ''),
+            ),
           ),
         ],
       ],
@@ -402,31 +416,42 @@ class _DobField extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
+        // "Date of birth, not set" or with the date: the placeholder
+        // "DD / MM / YYYY" alone said neither what nor whether. One label,
+        // name first: Android reads a `value:` before the label.
+        Semantics(
+          container: true,
+          button: true,
+          label: s.strings.common.a11y_named(f.f_dob, dob == null ? s.strings.common.a11y_not_set : formatDay(dob)),
+          excludeSemantics: true,
           onTap: () => _pick(context, ref, dob),
-          child: InputDecorator(
-            decoration: _memberInputDecoration(s, null),
-            child: Row(
-              children: [
-                const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    dob == null ? f.f_dob_ph : formatDay(dob),
-                    textDirection: TextDirection.ltr,
-                    textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                    style: Typo.body(ar: s.rtl)
-                        .copyWith(color: dob == null ? AppColors.textTertiary : AppColors.textPrimary),
+          child: GestureDetector(
+            onTap: () => _pick(context, ref, dob),
+            child: InputDecorator(
+              decoration: _memberInputDecoration(context, s, null),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.calendar, size: 17, color: ContrastPalette.of(context).textTertiary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      dob == null ? f.f_dob_ph : formatDay(dob),
+                      textDirection: TextDirection.ltr,
+                      textAlign: s.rtl ? TextAlign.right : TextAlign.left,
+                      style: Typo.body(ar: s.rtl).copyWith(
+                        color: dob == null ? ContrastPalette.of(context).textTertiary : AppColors.textPrimary,
+                      ),
+                    ),
                   ),
-                ),
-                const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
-              ],
+                  Icon(LucideIcons.chevronDown, size: 15, color: ContrastPalette.of(context).textTertiary),
+                ],
+              ),
             ),
           ),
         ),
         if (age != null) ...[
           const SizedBox(height: 6),
-          Text([ageLabel(s, age), if (adult) f.consent_next].join(' · '), style: Typo.meta(ar: s.rtl)),
+          Text([ageLabel(s, age), if (adult) f.consent_next].join(' · '), style: Typo.metaOf(context, ar: s.rtl)),
         ],
       ],
     );
@@ -511,7 +536,7 @@ class _ConsentStep extends ConsumerWidget {
         const SizedBox(height: 8),
         Text(
           female ? f.consent_body_f(first, s.gender) : f.consent_body_m(first, s.gender),
-          style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+          style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
         ),
         const SizedBox(height: 16),
         ...[f.consent_stays, f.consent_close(s.gender)].map(
@@ -522,7 +547,12 @@ class _ConsentStep extends ConsumerWidget {
               children: [
                 const Icon(LucideIcons.check, size: 18, color: AppColors.hueEmerald),
                 const SizedBox(width: 10),
-                Expanded(child: Text(line, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary))),
+                Expanded(
+                  child: Text(
+                    line,
+                    style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+                  ),
+                ),
               ],
             ),
           ),
@@ -543,7 +573,7 @@ class _ConsentStep extends ConsumerWidget {
               ),
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 32, top: 4),
-                child: Text(f.consent_hint, style: Typo.meta(ar: s.rtl)),
+                child: Text(f.consent_hint, style: Typo.metaOf(context, ar: s.rtl)),
               ),
             ],
           ),
@@ -553,23 +583,25 @@ class _ConsentStep extends ConsumerWidget {
   }
 }
 
-InputDecoration _memberInputDecoration(PatientAppState s, String? hint) => InputDecoration(
+InputDecoration _memberInputDecoration(BuildContext context, PatientAppState s, String? hint) => InputDecoration(
       hintText: hint,
-      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
+      hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
       filled: true,
       fillColor: AppColors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: BorderSide(color: s.accent.main, width: 1.5),
+        borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
       ),
     );
 
@@ -607,9 +639,65 @@ class _Steps extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(step == 2 ? f.step_2_of_2 : (two ? f.step_1_of_2 : f.step_basic), style: Typo.meta(ar: s.rtl)),
+          Text(
+            step == 2 ? f.step_2_of_2 : (two ? f.step_1_of_2 : f.step_basic),
+            style: Typo.metaOf(context, ar: s.rtl),
+          ),
         ],
       ),
     );
   }
+}
+
+/// A [BChip] choice, read as a button that says whether it is chosen, with a
+/// 48dp-tall target around the 36dp pill (the rows above drop their run
+/// spacing to keep the same rhythm).
+class _ChoiceChip extends StatelessWidget {
+  const _ChoiceChip(this.label, {required this.active, required this.onTap, this.spoken});
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  /// Read instead of [label] ("New group" for "+ New group").
+  final String? spoken;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      inMutuallyExclusiveGroup: true,
+      label: spoken ?? label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        // A floor, not a fixed height: the chip grows with large system text.
+        child: ConstrainedBox(
+          // A short label ("أخ") still leaves a 48-wide target.
+          constraints: const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
+          child: Center(
+            widthFactor: 1,
+            child: BChip(label, active: active, accent: s.accent.main, ar: s.rtl, onTap: onTap),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a screen reader hears for the first rule a member's Save waits on.
+String memberGapText(PatientAppState s, MemberDraftViolation gap) {
+  final f = s.strings.family;
+  return switch (gap) {
+    MemberDraftViolation.nameRequired => f.f_a11y_need_name,
+    MemberDraftViolation.nameTooLong => f.f_a11y_name_long,
+    MemberDraftViolation.relationshipRequired => f.f_a11y_need_relation,
+    MemberDraftViolation.birthDateRequired => f.f_a11y_need_dob,
+    MemberDraftViolation.birthDateInFuture => f.f_a11y_dob_future,
+    MemberDraftViolation.sexRequired => f.f_a11y_need_sex,
+  };
 }

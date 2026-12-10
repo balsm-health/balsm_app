@@ -274,7 +274,7 @@ class MaintenanceSheet extends ConsumerWidget {
                       const SizedBox(height: 12),
                       Text(
                         paused ? m.paused_body(s.gender) : m.ro_body,
-                        style: Typo.bodySm(ar: s.rtl).copyWith(height: 1.55),
+                        style: Typo.bodySmOf(context, ar: s.rtl).copyWith(height: 1.55),
                       ),
                       const SizedBox(height: 14),
                       MaintenanceCountdown(s: s),
@@ -297,7 +297,7 @@ class MaintenanceSheet extends ConsumerWidget {
                         children: [
                           const Icon(LucideIcons.shieldCheck, size: 14, color: AppColors.hueMint600),
                           const SizedBox(width: 6),
-                          Expanded(child: Text(m.data_safe, style: Typo.meta(ar: s.rtl))),
+                          Expanded(child: Text(m.data_safe, style: Typo.metaOf(context, ar: s.rtl))),
                         ],
                       ),
                       const SizedBox(height: 18),
@@ -418,9 +418,9 @@ class _MessageCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsetsDirectional.only(top: 2),
-              child: Icon(LucideIcons.megaphone, size: 17, color: AppColors.textSecondary),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 2),
+              child: Icon(LucideIcons.megaphone, size: 17, color: ContrastPalette.of(context).textSecondary),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -429,7 +429,7 @@ class _MessageCard extends StatelessWidget {
                 children: [
                   Text(
                     s.strings.maintenance.message_title,
-                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                    style: Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 2),
                   // `dir="auto"`: the admin writes one text for every language,
@@ -489,7 +489,7 @@ class MaintenanceCountdown extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  Text(maintenanceEndText(context, s, status.endsAt, now), style: Typo.meta(ar: s.rtl)),
+                  Text(maintenanceEndText(context, s, status.endsAt, now), style: Typo.metaOf(context, ar: s.rtl)),
                 ],
               ),
               if (pct != null) ...[
@@ -855,7 +855,8 @@ class MaintenanceScreen extends ConsumerWidget {
                               const SizedBox(height: 12),
                               ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 320),
-                                child: Text(body, textAlign: TextAlign.center, style: Typo.bodySm(ar: s.rtl)),
+                                child:
+                                    Text(body, textAlign: TextAlign.center, style: Typo.bodySmOf(context, ar: s.rtl)),
                               ),
                               const SizedBox(height: 12),
                               Container(
@@ -868,7 +869,7 @@ class MaintenanceScreen extends ConsumerWidget {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(LucideIcons.clock, size: 15, color: AppColors.textTertiary),
+                                    Icon(LucideIcons.clock, size: 15, color: ContrastPalette.of(context).textTertiary),
                                     const SizedBox(width: 6),
                                     Flexible(
                                       child: Text(

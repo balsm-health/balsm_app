@@ -14,6 +14,7 @@ import 'package:vaccinations/vaccinations.dart';
 import '../../app_state.dart';
 import '../../kit.dart';
 import '../../routes.dart';
+import '../emergency_card_speech.dart';
 import '../pregnancy/pregnancy_kit.dart' show dueLine;
 import '../pregnancy/pregnancy_screen.dart';
 import '../profile_subscreens.dart' show memberHealthProfileProvider;
@@ -80,7 +81,7 @@ Future<void> _showMemberMenu(BuildContext context, WidgetRef ref, FamilyMember m
           final (icon, label, danger, action) = e;
           return ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(icon, color: danger ? AppColors.danger : AppColors.textSecondary),
+            leading: Icon(icon, color: danger ? AppColors.danger : ContrastPalette.of(context).textSecondary),
             title: Text(
               label,
               style: Typo.body(ar: s.rtl).copyWith(color: danger ? AppColors.danger : AppColors.textPrimary),
@@ -203,18 +204,24 @@ class MemberBody extends ConsumerWidget {
           padding: const EdgeInsetsDirectional.only(top: 8, bottom: 16),
           child: Column(
             children: [
-              MemberAvatar(m, size: 84),
+              // The face of the screen: read as who they are to you ("Daughter,
+              // 4 years"); the name under it is the screen's heading.
+              MemberAvatar(m, size: 84, semanticLabel: memberRoleLabel(s, m, now)),
               const SizedBox(height: 12),
-              Text(
-                m.displayName,
-                textAlign: TextAlign.center,
-                style: Typo.title(ar: s.rtl).copyWith(fontWeight: FontWeight.w800, height: 1.3),
+              Semantics(
+                container: true,
+                header: true,
+                child: Text(
+                  m.displayName,
+                  textAlign: TextAlign.center,
+                  style: Typo.title(ar: s.rtl).copyWith(fontWeight: FontWeight.w800, height: 1.3),
+                ),
               ),
               const SizedBox(height: 6),
               Text(
                 meta,
                 textAlign: TextAlign.center,
-                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
               if (blood != null || (health?.conditions.isNotEmpty ?? false)) ...[
                 const SizedBox(height: 10),
@@ -223,7 +230,8 @@ class MemberBody extends ConsumerWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    if (blood != null) _Badge(blood, ltr: true),
+                    if (blood != null)
+                      _Badge(blood, ltr: true, spoken: bloodSentence(s.strings.emergency, blood.replaceAll('−', '-'))),
                     ...(health?.conditions ?? const <ChronicCondition>[]).map((c) => _Badge(c.name)),
                   ],
                 ),
@@ -234,7 +242,8 @@ class MemberBody extends ConsumerWidget {
         LayoutBuilder(
           builder: (context, c) {
             const gap = 10.0;
-            final w = (c.maxWidth - gap) / 2;
+            // One tile per row at large text, so a title is not split mid-word.
+            final w = BalsmWindow.isLargeText(context) ? c.maxWidth : (c.maxWidth - gap) / 2;
             return Wrap(
               spacing: gap,
               runSpacing: gap,
@@ -291,25 +300,30 @@ class MemberBody extends ConsumerWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.label, {this.ltr = false});
+  const _Badge(this.label, {this.ltr = false, this.spoken});
   final String label;
   final bool ltr;
+
+  /// Read instead of [label] ("Blood type O positive." for "O+").
+  final String? spoken;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     // Canvas chip: 26 high, 10 either side; the blood type bold in the
     // display face, a condition in regular body text.
     return Container(
-      height: 26,
+      // 26 tall as designed; taller when large system text needs it.
+      constraints: const BoxConstraints(minHeight: 26),
       alignment: Alignment.center,
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(color: AppColors.neutralBackground, borderRadius: BorderRadius.circular(AppRadii.pill)),
       child: Text(
         label,
+        semanticsLabel: spoken,
         textDirection: ltr ? TextDirection.ltr : null,
         style: ltr
             ? Typo.num(size: FontSizes.meta, weight: FontWeight.w700)
-            : Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+            : Typo.meta(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../a11y/screen_reader.dart';
 import '../tokens.dart';
 import 'accent_scope.dart';
 import 'min_tap_target.dart';
@@ -29,6 +30,7 @@ class PButton extends StatelessWidget {
     this.gradient = false,
     this.animateLabel = false,
     this.loading = false,
+    this.blockedReason,
   });
   final String label;
   final IconData? icon;
@@ -41,6 +43,12 @@ class PButton extends StatelessWidget {
   /// A spinner in place of the label while the action runs. The button stops
   /// taking taps but keeps full opacity, so it reads as busy, not disabled.
   final bool loading;
+
+  /// Why the button is disabled, in words ("Enter the medication name"), for a
+  /// form whose Save waits on a required field. A screen reader reads it with
+  /// the button and speaks it when the disabled button is activated, so a
+  /// blocked Save is never silent. Ignored while the button is enabled.
+  final String? blockedReason;
 
   /// An icon after the label (a "Next" arrow); use the app kit's `forwardArrow` so it follows reading order.
   final IconData? trailingIcon;
@@ -69,17 +77,21 @@ class PButton extends StatelessWidget {
       switch (_size) { BtnSize.sm => AppRadii.sm, BtnSize.md => AppRadii.md, BtnSize.lg => AppRadii.lg };
   double get _gap => switch (_size) { BtnSize.sm => 6, BtnSize.md => 9, BtnSize.lg => 10 };
 
-  Widget labelText(Color fg) => Text(
+  /// [wrap]: under enlarged system text a label that no longer fits on one
+  /// line wraps (and the button grows) instead of being cut off with "…".
+  Widget labelText(Color fg, {bool wrap = false}) => Text(
         label,
         key: ValueKey(label),
         textAlign: TextAlign.center,
-        overflow: TextOverflow.ellipsis,
+        overflow: wrap ? null : TextOverflow.ellipsis,
         style: Typo.bodyFace(ar).copyWith(fontSize: _fontSize, fontWeight: FontWeight.w600, color: fg),
       );
 
   @override
   Widget build(BuildContext context) {
-    final a = accent ?? AccentScope.of(context);
+    final palette = ContrastPalette.of(context);
+    // Increase Contrast swaps the accent for its ink shade, whether it came from the scope or the caller.
+    final a = palette.accent(accent ?? AccentScope.of(context));
     // `.b-btn:disabled { opacity: .4; pointer-events: none }`
     final enabled = onTap != null && !loading;
     Color bg;
@@ -95,11 +107,13 @@ class PButton extends StatelessWidget {
         shadow = a.boxShadow;
       case BtnVariant.secondary:
         bg = AppColors.white;
-        fg = color ?? AppColors.textPrimary;
-        border = Border.all(color: AppColors.border);
+        fg = palette.ink(color ?? AppColors.textPrimary);
+        border = Border.all(color: palette.border, width: palette.borderWidth);
       case BtnVariant.ghost:
         bg = Colors.transparent;
-        fg = color ?? a.main;
+        // The darker shade by default: the bright accent is 3.7:1 on white,
+        // under the 4.5:1 a label needs.
+        fg = palette.ink(color ?? a.d);
       case BtnVariant.soft:
         bg = a.bg;
         fg = a.d;
@@ -108,7 +122,7 @@ class PButton extends StatelessWidget {
         fg = ColorContrast.onFill(AppColors.danger);
       case BtnVariant.link:
         bg = Colors.transparent;
-        fg = color ?? a.main;
+        fg = palette.ink(color ?? a.d); // as ghost: readable on white
     }
 
     // `.b-btn-link` is text, not a slab: auto height, underlined, 2px inset.
@@ -134,11 +148,17 @@ class PButton extends StatelessWidget {
       );
     }
 
-    final useGrad = gradient && variant == BtnVariant.primary;
+    // The gradient's light end thins the label's contrast, so Increase Contrast draws the solid fill.
+    final useGrad = gradient && variant == BtnVariant.primary && !palette.highContrast;
+    // At the default text size the button keeps its fixed height and a long
+    // label ellipsizes, as designed. With larger system text the height is a
+    // minimum and the label wraps, so nothing is cut off.
+    final wrap = MediaQuery.textScalerOf(context).scale(1) > 1;
     final child = Container(
-      height: _height,
+      height: wrap ? null : _height,
+      constraints: wrap ? BoxConstraints(minHeight: _height) : null,
       width: block ? double.infinity : null,
-      padding: EdgeInsets.symmetric(horizontal: _padX),
+      padding: EdgeInsets.symmetric(horizontal: _padX, vertical: wrap ? 8 : 0),
       decoration: BoxDecoration(
         color: useGrad ? null : bg,
         gradient: useGrad
@@ -161,7 +181,7 @@ class PButton extends StatelessWidget {
           if (icon != null && !loading) ...[Icon(icon, size: 20, color: fg), SizedBox(width: _gap)],
           // Flexible, not a bare Text: inside an Expanded, a `block` button or
           // a narrow screen the row is width-constrained, and an unyielding
-          // label overflows sideways instead of ellipsizing. Arabic runs longer
+          // label overflows sideways instead of wrapping. Arabic runs longer
           // than English for the same string, so it hits this first.
           if (loading)
             SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
@@ -172,9 +192,9 @@ class PButton extends StatelessWidget {
                       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.base,
                       switchInCurve: Motion.easeOut,
                       switchOutCurve: Motion.easeOut,
-                      child: labelText(fg),
+                      child: labelText(fg, wrap: wrap),
                     )
-                  : labelText(fg),
+                  : labelText(fg, wrap: wrap),
             ),
           if (trailingIcon != null && !loading) ...[SizedBox(width: _gap), Icon(trailingIcon, size: 20, color: fg)],
         ],
@@ -186,10 +206,19 @@ class PButton extends StatelessWidget {
     // bare GestureDetector and announces nothing on its own. The label is
     // already on screen, so the children are excluded to stop a screen reader
     // reading it twice.
+    final blocked = enabled || loading ? null : blockedReason;
     return Semantics(
       button: true,
       enabled: enabled,
       label: label,
+      hint: blocked,
+      // Excluding the children drops the GestureDetector's tap with them, so
+      // the node carries the action itself — otherwise a screen reader's
+      // double-tap has nothing to invoke. A blocked Save says why instead.
+      onTap: switch (blocked) {
+        final reason? => () => ScreenReader.announce(context, reason, assertive: true),
+        _ => enabled ? onTap : null,
+      },
       excludeSemantics: true,
       child: MinTapTarget(
         child: Opacity(

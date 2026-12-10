@@ -240,7 +240,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
           onTap: _load,
           child: Padding(
             padding: const EdgeInsetsDirectional.all(16),
-            child: Text(p.pv_signin_load_failed, style: Typo.meta(ar: s.rtl)),
+            child: Text(p.pv_signin_load_failed, style: Typo.metaOf(context, ar: s.rtl)),
           ),
         ),
       );
@@ -274,7 +274,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
+            border: ContrastPalette.of(context).boxBorder,
             boxShadow: AppShadows.sm,
           ),
           clipBehavior: Clip.antiAlias,
@@ -408,7 +408,7 @@ class _SignInMethodsSectionState extends ConsumerState<SignInMethodsSection> {
                       )
                     else
                       // The account's only way in: no Remove, only why.
-                      Text(p.pv_signin_last, style: Typo.meta(ar: s.rtl)),
+                      Text(p.pv_signin_last, style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ],
               ),

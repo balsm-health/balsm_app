@@ -25,6 +25,12 @@ class Messages implements i69n.I69nMessageBundle {
   String get trust_offline => "Offline-ready";
   String get calendar_months => "January|February|March|April|May|June|July|August|September|October|November|December";
   String get calendar_weekdays => "Sun|Mon|Tue|Wed|Thu|Fri|Sat";
+  String get calendar_weekdays_full => "Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday";
+  String get calendar_prev_month => "Previous month";
+  String get calendar_next_month => "Next month";
+  String get calendar_choose_year => "Choose year";
+  String get sheet_scrim => "Close sheet";
+  String step_of(int current, int total) => "Step $current of $total";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -65,6 +71,18 @@ class Messages implements i69n.I69nMessageBundle {
         return calendar_months;
       case 'calendar_weekdays':
         return calendar_weekdays;
+      case 'calendar_weekdays_full':
+        return calendar_weekdays_full;
+      case 'calendar_prev_month':
+        return calendar_prev_month;
+      case 'calendar_next_month':
+        return calendar_next_month;
+      case 'calendar_choose_year':
+        return calendar_choose_year;
+      case 'sheet_scrim':
+        return sheet_scrim;
+      case 'step_of':
+        return step_of;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -136,6 +154,7 @@ class CommonMessages implements i69n.I69nMessageBundle {
   String get skip => "Skip";
   String get clear => "Clear";
   String get dismiss => "Dismiss";
+  String get loading => "Loading";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -170,6 +189,8 @@ class CommonMessages implements i69n.I69nMessageBundle {
         return clear;
       case 'dismiss':
         return dismiss;
+      case 'loading':
+        return loading;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

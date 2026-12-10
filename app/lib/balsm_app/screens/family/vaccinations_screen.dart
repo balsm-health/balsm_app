@@ -61,9 +61,9 @@ class VaccinationsScreen extends ConsumerWidget {
           const _Empty()
         else ...[
           if (next != null) _NextDose(record: next, today: today),
-          if (status.pastDue.isNotEmpty) FamilySecHead(v.past_due),
+          if (status.pastDue.isNotEmpty) _Head(v.past_due),
           ...status.pastDue.map((r) => _PastDueRow(record: r, today: today, onRecord: () => _record(context, r))),
-          FamilySecHead(v.given),
+          _Head(v.given),
           PCard(
             padding: EdgeInsets.zero,
             child: ClipRRect(
@@ -88,6 +88,14 @@ class VaccinationsScreen extends ConsumerWidget {
 
   void _record(BuildContext context, VaccinationRecord r) =>
       openAddVaccination(context, id, vaccine: r.vaccine, dose: r.doseNumber + 1);
+}
+
+/// A section title announced as a heading.
+class _Head extends StatelessWidget {
+  const _Head(this.title);
+  final String title;
+  @override
+  Widget build(BuildContext context) => Semantics(header: true, container: true, child: FamilySecHead(title));
 }
 
 class _Empty extends StatelessWidget {
@@ -120,7 +128,7 @@ class _Empty extends StatelessWidget {
             child: Text(
               v.empty_b(s.gender),
               textAlign: TextAlign.center,
-              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
             ),
           ),
         ],
@@ -139,44 +147,47 @@ class _NextDose extends StatelessWidget {
     final s = AppScope.of(context);
     final v = s.strings.vacc;
     final due = record.nextDueOn!;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.lg)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(v.next_dose, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: s.accent.d)),
-          const SizedBox(height: 2),
-          Text(
-            '${record.vaccine} · ${v.dose(record.doseNumber + 1)}',
-            style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              const Icon(LucideIcons.calendar, size: 14, color: AppColors.textSecondary),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: formatDay(due),
-                        style: Typo.num(
-                          size: FontSizes.bodySm,
-                          weight: FontWeight.w500,
-                          color: AppColors.textSecondary,
+    // "Next dose, Test Alpha · Dose 2, 12 Dec 2026 · in 10 days" as one stop.
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.lg)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(v.next_dose, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: s.accent.d)),
+            const SizedBox(height: 2),
+            Text(
+              '${record.vaccine} · ${v.dose(record.doseNumber + 1)}',
+              style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+            ),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Icon(LucideIcons.calendar, size: 14, color: ContrastPalette.of(context).textSecondary),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: formatDay(due),
+                          style: Typo.num(
+                            size: FontSizes.bodySm,
+                            weight: FontWeight.w500,
+                            color: ContrastPalette.of(context).textSecondary,
+                          ),
                         ),
-                      ),
-                      TextSpan(text: ' · ${v.in_days(VaccinationStatus.daysBetween(today, due))}'),
-                    ],
+                        TextSpan(text: ' · ${v.in_days(VaccinationStatus.daysBetween(today, due))}'),
+                      ],
+                    ),
+                    style: Typo.bodySmOf(context, ar: s.rtl),
                   ),
-                  style: Typo.bodySm(ar: s.rtl),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -193,30 +204,40 @@ class _PastDueRow extends StatelessWidget {
     final v = s.strings.vacc;
     final due = record.nextDueOn!;
     final ago = VaccinationStatus.daysBetween(due, today);
+    final large = BalsmWindow.isLargeText(context);
+    final recordButton = PButton(v.record, variant: BtnVariant.secondary, size: BtnSize.sm, ar: s.rtl, onTap: onRecord);
     return PCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          const IconSquare(LucideIcons.clock, bg: AppColors.ink50, fg: AppColors.textSecondary, iconSize: 18),
+          IconSquare(
+            LucideIcons.clock,
+            bg: AppColors.ink50,
+            fg: ContrastPalette.of(context).textSecondary,
+            iconSize: 18,
+          ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${record.vaccine} · ${v.dose(record.doseNumber + 1)}',
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                ),
-                Text(
-                  '${v.was_due(formatDay(due))} · ${ago == 0 ? v.due_today : v.days_ago(ago)}',
-                  style: Typo.meta(ar: s.rtl),
-                ),
-              ],
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${record.vaccine} · ${v.dose(record.doseNumber + 1)}',
+                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                  ),
+                  Text(
+                    '${v.was_due(formatDay(due))} · ${ago == 0 ? v.due_today : v.days_ago(ago)}',
+                    style: Typo.metaOf(context, ar: s.rtl),
+                  ),
+                  // Large text: the button under the words, which keep the width.
+                  if (large) ...[const SizedBox(height: 8), recordButton],
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: 8),
-          PButton(v.record, variant: BtnVariant.secondary, size: BtnSize.sm, ar: s.rtl, onTap: onRecord),
+          if (!large) ...[const SizedBox(width: 8), recordButton],
         ],
       ),
     );
@@ -264,19 +285,24 @@ class _GivenRow extends StatelessWidget {
                           TextSpan(text: '${v.dose(record.doseNumber)} · '),
                           TextSpan(
                             text: formatDay(record.administeredOn),
-                            style:
-                                Typo.num(size: FontSizes.meta, weight: FontWeight.w500, color: AppColors.textTertiary),
+                            style: Typo.num(
+                              size: FontSizes.meta,
+                              weight: FontWeight.w500,
+                              color: ContrastPalette.of(context).textTertiary,
+                            ),
                           ),
                           if (record.clinic != null) TextSpan(text: ' · ${record.clinic}'),
                         ],
                       ),
-                      style: Typo.meta(ar: s.rtl),
+                      style: Typo.metaOf(context, ar: s.rtl),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(LucideIcons.pencil, size: 15, color: AppColors.textTertiary),
+              ExcludeSemantics(
+                child: Icon(LucideIcons.pencil, size: 15, color: ContrastPalette.of(context).textTertiary),
+              ),
             ],
           ),
         ),
@@ -405,24 +431,32 @@ class _AddVaccinationScreenState extends ConsumerState<AddVaccinationScreen> {
       children: [
         LogField(
           label: v.f_name,
-          child: TextField(
-            controller: _name,
-            maxLength: VaccinationRecord.maxVaccineLength,
-            onChanged: (_) => setState(() {}),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-            decoration: logInputDecoration(s, v.f_name_ph),
+          labelsChild: true,
+          child: Semantics(
+            label: v.f_name,
+            child: TextField(
+              controller: _name,
+              maxLength: VaccinationRecord.maxVaccineLength,
+              onChanged: (_) => setState(() {}),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+              decoration: logInputDecoration(context, s, v.f_name_ph),
+            ),
           ),
         ),
         LogField(label: v.f_dose, child: _DoseField(draftKey: _key)),
         LogField(label: v.f_date, child: _GivenField(draftKey: _key)),
         LogField(
           label: v.f_clinic,
-          child: TextField(
-            controller: _clinic,
-            maxLength: VaccinationRecord.maxClinicLength,
-            onChanged: (_) => setState(() {}),
-            style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-            decoration: logInputDecoration(s, v.f_clinic_ph),
+          labelsChild: true,
+          child: Semantics(
+            label: v.f_clinic,
+            child: TextField(
+              controller: _clinic,
+              maxLength: VaccinationRecord.maxClinicLength,
+              onChanged: (_) => setState(() {}),
+              style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+              decoration: logInputDecoration(context, s, v.f_clinic_ph),
+            ),
           ),
         ),
         LogField(
@@ -533,13 +567,16 @@ class _DoseChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: active ? s.accent.main : AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(color: active ? s.accent.main : AppColors.border, width: 1.5),
+            border: Border.all(
+              color: active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+              width: ContrastPalette.of(context).outline(1.5),
+            ),
           ),
           child: Text(
             '$n',
             style: Typo.num(
               weight: FontWeight.w700,
-              color: active ? ColorContrast.onFill(s.accent.main) : AppColors.textSecondary,
+              color: active ? ColorContrast.onFill(s.accent.main) : ContrastPalette.of(context).textSecondary,
             ),
           ),
         ),

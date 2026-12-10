@@ -253,6 +253,8 @@ class _Option extends StatelessWidget {
       checked: selected,
       button: true,
       label: '$title. $body',
+      // The excluded InkWell's tap goes with it; the node carries its own.
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         color: selected ? s.accent.bg : AppColors.surface,

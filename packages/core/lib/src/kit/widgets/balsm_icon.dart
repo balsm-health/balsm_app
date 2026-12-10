@@ -39,10 +39,11 @@ class BalsmIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Icon(
       icon,
       size: size.pt,
-      color: color ?? AppColors.textSecondary,
+      color: color ?? palette.textSecondary,
       semanticLabel: semanticLabel,
       // Stroke weight emulated via opticalSize (best-effort on Material icons)
       opticalSize: weight == BalsmIconWeight.emphasis ? 24 : 20,

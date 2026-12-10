@@ -94,7 +94,7 @@ class _ReauthFormState extends ConsumerState<ReauthForm> {
         const SizedBox(height: 6),
         Text(
           m.verifyBody,
-          style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+          style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
         ),
         const SizedBox(height: 16),
         BalsmSegmented<ReauthChannel>(
@@ -106,6 +106,7 @@ class _ReauthFormState extends ConsumerState<ReauthForm> {
         const SizedBox(height: 16),
         AuthInput(
           id: 'deletion-reauth-identifier',
+          semanticsLabel: channel.label,
           hint: channel.label,
           controller: _identifier,
           accent: accent,
@@ -124,6 +125,7 @@ class _ReauthFormState extends ConsumerState<ReauthForm> {
           const SizedBox(height: 12),
           AuthInput(
             id: 'deletion-reauth-otp',
+            semanticsLabel: m.otpLabel,
             hint: m.otpLabel,
             controller: _secret,
             accent: accent,

@@ -37,7 +37,7 @@ class NotFoundScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 56, color: AppColors.ink400),
+              Icon(Icons.error_outline, size: 56, color: ContrastPalette.of(context).textHint),
               const SizedBox(height: 16),
               Text(
                 m.notfound.title,
@@ -48,7 +48,7 @@ class NotFoundScreen extends StatelessWidget {
               Text(
                 m.notfound.body,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.ink600),
+                style: TextStyle(color: ContrastPalette.of(context).textTertiary),
               ),
               if (onGoHome != null) ...[
                 const SizedBox(height: 24),

@@ -83,9 +83,12 @@ class PregnancyScreen extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  multi ? p.babies : p.baby,
-                  style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    multi ? p.babies : p.baby,
+                    style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
               _LinkButton(
@@ -119,9 +122,9 @@ class PregnancyScreen extends ConsumerWidget {
               child: _LinkButton(icon: LucideIcons.plus, label: p.add_baby, onTap: () => _addBaby(context, ref, preg)),
             ),
           ),
-        FamilySecHead(owner == null ? p.my_records : p.records_of(owner.shortName)),
+        _Head(owner == null ? p.my_records : p.records_of(owner.shortName)),
         if (mine.isEmpty)
-          Text(owner == null ? p.my_records_empty : p.records_of_empty, style: Typo.bodySm(ar: s.rtl))
+          Text(owner == null ? p.my_records_empty : p.records_of_empty, style: Typo.bodySmOf(context, ar: s.rtl))
         else
           RowsCard(
             children: mine.map<Widget>((it) => PregnancyItemRow(item: it, pregnancy: preg, babies: babies)).toList(),
@@ -136,7 +139,7 @@ class PregnancyScreen extends ConsumerWidget {
             ),
           ],
         ),
-        FamilySecHead(p.birth_sec),
+        _Head(p.birth_sec),
         RowsCard(
           children: [
             if (active.isNotEmpty)
@@ -189,7 +192,7 @@ Future<bool?> _confirmSheet(
     builder: (ctx) => FamilySheet(
       title: title,
       children: [
-        Text(body, style: Typo.body(ar: s.rtl)),
+        Text(body, style: Typo.bodyOf(context, ar: s.rtl)),
         const SizedBox(height: 18),
         PButton(
           cta,
@@ -213,6 +216,14 @@ Future<bool?> _confirmSheet(
   );
 }
 
+/// A section title announced as a heading.
+class _Head extends StatelessWidget {
+  const _Head(this.title);
+  final String title;
+  @override
+  Widget build(BuildContext context) => Semantics(header: true, container: true, child: FamilySecHead(title));
+}
+
 class _LinkButton extends StatelessWidget {
   const _LinkButton({required this.icon, required this.label, required this.onTap});
   final IconData icon;
@@ -225,8 +236,11 @@ class _LinkButton extends StatelessWidget {
       button: true,
       child: Pressable(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        child: Container(
+          // At least 48 tall to hit; the text keeps the design's spacing.
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: AlignmentDirectional.centerStart,
+          padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -259,7 +273,12 @@ class _Hero extends StatelessWidget {
       ((w - 27) / 13).clamp(0.0, 1.0),
     ];
     final shorts = [p.tri_short_1, p.tri_short_2, p.tri_short_3];
-    Widget tile(String big, String small, {bool large = true}) => Expanded(
+    // Large system text: the pieces set side by side stack, so the day line
+    // and the due date are read whole rather than split mid-word.
+    final stack = BalsmWindow.isLargeText(context);
+    Widget tile(String big, String small, {bool large = true}) => Flexible(
+          flex: stack ? 0 : 1,
+          fit: FlexFit.tight,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(AppRadii.control)),
@@ -273,95 +292,113 @@ class _Hero extends StatelessWidget {
                       ? Typo.num(size: FontSizes.heading, weight: FontWeight.w800)
                       : Typo.num().copyWith(height: 1.6),
                 ),
-                Text(small, style: Typo.meta(ar: s.rtl)),
+                Text(small, style: Typo.metaOf(context, ar: s.rtl)),
               ],
             ),
           ),
         );
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: babyWash, borderRadius: BorderRadius.circular(AppRadii.xl)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(p.week, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: babyInk)),
-                  Text('$w', style: Typo.num(size: 56, weight: FontWeight.w800).copyWith(height: 1)),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    '${p.day_n(info.day)} · ${trimesterLabel(s, info.trimester)}',
-                    style: Typo.bodySm(ar: s.rtl),
+    // Read as one sentence — "Week 24, Day 3, Second trimester. 110 days to
+    // go. Due date 26 Mar 2027." — not as a bare "24", bars and tiles.
+    final spoken = [
+      '${p.week_n(w)}, ${p.day_n(info.day)}, ${trimesterLabel(s, info.trimester)}',
+      dueLine(s, info),
+      p.card_due(formatDay(pregnancy.dueDate)),
+    ].join('. ');
+    return Semantics(
+      container: true,
+      label: '$spoken.',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: babyWash, borderRadius: BorderRadius.circular(AppRadii.xl)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flex(
+              direction: stack ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: stack ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+              spacing: stack ? 0 : 12,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.week, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: babyInk)),
+                    Text('$w', style: Typo.num(size: 56, weight: FontWeight.w800).copyWith(height: 1)),
+                  ],
+                ),
+                Flexible(
+                  flex: stack ? 0 : 1,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '${p.day_n(info.day)} · ${trimesterLabel(s, info.trimester)}',
+                      style: Typo.bodySmOf(context, ar: s.rtl),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              ...Iterable<int>.generate(3).expand(
-                (i) => [
-                  if (i > 0) const SizedBox(width: 4),
-                  Expanded(
-                    flex: _flex[i],
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                      child: Container(
-                        height: 6,
-                        color: AppColors.white,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: FractionallySizedBox(
-                          widthFactor: fill[i],
-                          child: Container(color: AppColors.hueAqua),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                ...Iterable<int>.generate(3).expand(
+                  (i) => [
+                    if (i > 0) const SizedBox(width: 4),
+                    Expanded(
+                      flex: _flex[i],
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                        child: Container(
+                          height: 6,
+                          color: AppColors.white,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FractionallySizedBox(
+                            widthFactor: fill[i],
+                            child: Container(color: AppColors.hueAqua),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              ...Iterable<int>.generate(3).expand(
-                (i) => [
-                  if (i > 0) const SizedBox(width: 4),
-                  Expanded(
-                    flex: _flex[i],
-                    child: Text(
-                      shorts[i],
-                      style: Typo.meta(ar: s.rtl).copyWith(
-                        fontSize: FontSizes.eyebrow,
-                        color: i + 1 == info.trimester ? AppColors.textPrimary : AppColors.textTertiary,
-                        fontWeight: i + 1 == info.trimester ? FontWeight.w700 : FontWeight.w400,
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                ...Iterable<int>.generate(3).expand(
+                  (i) => [
+                    if (i > 0) const SizedBox(width: 4),
+                    Expanded(
+                      flex: _flex[i],
+                      child: Text(
+                        shorts[i],
+                        style: Typo.meta(ar: s.rtl).copyWith(
+                          fontSize: FontSizes.eyebrow,
+                          color: i + 1 == info.trimester
+                              ? AppColors.textPrimary
+                              : ContrastPalette.of(context).textTertiary,
+                          fontWeight: i + 1 == info.trimester ? FontWeight.w700 : FontWeight.w400,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              // Past the due date the count goes up again, labelled as such.
-              tile('${info.daysLeft.abs()}', info.daysLeft < 0 ? p.days_past_due_label : p.days_to_due),
-              const SizedBox(width: 8),
-              tile(formatDay(pregnancy.dueDate), p.due_date, large: false),
-            ],
-          ),
-        ],
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Flex(
+              direction: stack ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: stack ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+              spacing: 8,
+              children: [
+                // Past the due date the count goes up again, labelled as such.
+                tile('${info.daysLeft.abs()}', info.daysLeft < 0 ? p.days_past_due_label : p.days_to_due),
+                tile(formatDay(pregnancy.dueDate), p.due_date, large: false),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -399,14 +436,14 @@ class _NextVisitCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(p.next_visit_t, style: Typo.meta(ar: s.rtl)),
+                  Text(p.next_visit_t, style: Typo.metaOf(context, ar: s.rtl)),
                   Text(
                     when,
                     textDirection: TextDirection.ltr,
                     textAlign: s.rtl ? TextAlign.right : TextAlign.left,
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
-                  if (who.isNotEmpty) Text(who, style: Typo.meta(ar: s.rtl)),
+                  if (who.isNotEmpty) Text(who, style: Typo.metaOf(context, ar: s.rtl)),
                 ],
               ),
             ),
@@ -476,16 +513,24 @@ class _VisitSheetState extends ConsumerState<_VisitSheet> {
         ),
         LabelledField(
           label: p.visit_time,
-          child: TextField(
-            controller: _time,
-            keyboardType: TextInputType.datetime,
-            textDirection: TextDirection.ltr,
-            decoration: fieldDecoration(s, p.visit_time_ph),
+          labelsChild: true,
+          child: Semantics(
+            label: p.visit_time,
+            child: TextField(
+              controller: _time,
+              keyboardType: TextInputType.datetime,
+              textDirection: TextDirection.ltr,
+              decoration: fieldDecoration(context, s, p.visit_time_ph),
+            ),
           ),
         ),
         LabelledField(
           label: p.visit_clinic,
-          child: TextField(controller: _clinic, decoration: fieldDecoration(s, null)),
+          labelsChild: true,
+          child: Semantics(
+            label: p.visit_clinic,
+            child: TextField(controller: _clinic, decoration: fieldDecoration(context, s, null)),
+          ),
         ),
         PButton(
           s.strings.family.save,
@@ -571,11 +616,11 @@ class _BabyCard extends ConsumerWidget {
               s.strings.family.records_n(its.length),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Typo.meta(ar: s.rtl),
+              style: Typo.metaOf(context, ar: s.rtl),
             ),
             if (last != null) ...[
               const SizedBox(height: 10),
-              Text('${p.last_measure} · ${formatDay(last.recordedOn)}', style: Typo.meta(ar: s.rtl)),
+              Text('${p.last_measure} · ${formatDay(last.recordedOn)}', style: Typo.metaOf(context, ar: s.rtl)),
               if (last.fetalHeartRateBpm != null)
                 Text.rich(
                   TextSpan(
@@ -585,7 +630,7 @@ class _BabyCard extends ConsumerWidget {
                       TextSpan(text: ' ${p.bpm}'),
                     ],
                   ),
-                  style: Typo.bodySm(ar: s.rtl),
+                  style: Typo.bodySmOf(context, ar: s.rtl),
                 ),
               if (last.estimatedFetalWeightG != null)
                 Text.rich(
@@ -596,7 +641,7 @@ class _BabyCard extends ConsumerWidget {
                       TextSpan(text: ' ${p.grams}'),
                     ],
                   ),
-                  style: Typo.bodySm(ar: s.rtl),
+                  style: Typo.bodySmOf(context, ar: s.rtl),
                 ),
             ],
           ],
@@ -631,7 +676,7 @@ Future<void> _babyMenu(
           final (icon, text, action) = e;
           return ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(icon, color: AppColors.textSecondary),
+            leading: Icon(icon, color: ContrastPalette.of(context).textSecondary),
             title: Text(text, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary)),
             onTap: () {
               Navigator.pop(ctx);
@@ -700,11 +745,12 @@ class _BornRow extends ConsumerWidget {
                       name,
                       style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                     ),
-                    if (dob != null) Text(s.strings.pregnancy.born_on(formatDay(dob)), style: Typo.meta(ar: s.rtl)),
+                    if (dob != null)
+                      Text(s.strings.pregnancy.born_on(formatDay(dob)), style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),
-              Icon(forwardChevron(context), size: 18, color: AppColors.textHint),
+              Icon(forwardChevron(context), size: 18, color: ContrastPalette.of(context).textHint),
             ],
           ),
         ),

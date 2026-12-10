@@ -24,6 +24,7 @@ import '../routes.dart';
 import '../widgets/auth_fields.dart';
 import '../widgets/language_pill.dart';
 import '../widgets/legal_sheet.dart';
+import 'a11y_announce.dart';
 import 'device_only_detect.dart';
 import 'remove_device_account.dart';
 import 'restore_after_sign_in.dart';
@@ -90,6 +91,29 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
     // column is taller than the space, scrolls up, and the logo ends up pinned
     // under the status bar. A smaller lockup and a tighter gap give it room.
     final short = MediaQuery.sizeOf(context).height < 860;
+    // At large text the trust strip and the corner language pill take the
+    // space the title and the sign-up buttons need: the strip goes into the
+    // scroll, after the buttons, and the pill heads the scroll instead of
+    // floating over it, so nothing scrolls under it. At the designed size both stay as drawn.
+    final large = BalsmWindow.isLargeText(context);
+    final trust = Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(large ? 0 : 24, 0, large ? 0 : 24, 22),
+      // A Wrap, not a Row: on a small phone or at large text
+      // the three go onto as many lines as they need.
+      child: Wrap(
+        key: const Key('welcomeTrust'),
+        alignment: WrapAlignment.center,
+        // Labels are translated and wrap to different line counts;
+        // top alignment keeps the three icons on one baseline.
+        spacing: 22,
+        runSpacing: 12,
+        children: [
+          _Trust(s, LucideIcons.smartphone, s.strings.settings.trust_device),
+          _Trust(s, LucideIcons.lock, s.strings.settings.trust_private),
+          _Trust(s, LucideIcons.cloudOff, s.strings.settings.trust_offline),
+        ],
+      ),
+    );
     return BalsmWelcomeBackground(
       child: SafeArea(
         child: Stack(
@@ -116,6 +140,12 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
                           padding: EdgeInsetsDirectional.fromSTEB(28, 0, 28, short ? 20 : 36),
                           child: Column(
                             children: [
+                              if (large)
+                                const Padding(
+                                  padding: EdgeInsetsDirectional.fromSTEB(0, 12, 0, 12),
+                                  // A Row, not an Align: the pill fills a bounded width.
+                                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [LanguagePill()]),
+                                ),
                               SvgPicture.asset(
                                 Assets.brand_logo_vertical,
                                 width: short ? 120 : 168,
@@ -139,11 +169,12 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
                                 constraints: const BoxConstraints(maxWidth: 326),
                                 child: _SteadyLines(
                                   lines: 3,
-                                  style: Typo.body(ar: s.rtl),
+                                  style: Typo.bodyOf(context, ar: s.rtl),
                                   child: Text(
                                     s.strings.onboarding.w_sub,
                                     textAlign: TextAlign.center,
-                                    style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                                    style:
+                                        Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
                                   ),
                                 ),
                               ),
@@ -192,27 +223,13 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
                                 ),
                               ),
                               const SizedBox(height: 16),
+                              if (large) ...[const SizedBox(height: 8), trust],
                             ],
                           ),
                         ),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 22),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        // Labels are translated and wrap to different line counts;
-                        // top alignment keeps the three icons on one baseline.
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _Trust(s, LucideIcons.smartphone, s.strings.settings.trust_device),
-                          const SizedBox(width: 22),
-                          _Trust(s, LucideIcons.lock, s.strings.settings.trust_private),
-                          const SizedBox(width: 22),
-                          _Trust(s, LucideIcons.cloudOff, s.strings.settings.trust_offline),
-                        ],
-                      ),
-                    ),
+                    if (!large) trust,
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -235,7 +252,7 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
             ),
             // auth.jsx WelcomeScreen: the language switch rides the top end
             // corner, a light pill over the watercolour.
-            const PositionedDirectional(top: 12, end: 16, child: LanguagePill()),
+            if (!large) const PositionedDirectional(top: 12, end: 16, child: LanguagePill()),
           ],
         ),
       ),
@@ -462,7 +479,11 @@ class _UnderEighteenScreen extends StatelessWidget {
                       height: 84,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: s.accent.bg, shape: BoxShape.circle),
-                      child: Icon(LucideIcons.shieldAlert, size: 38, color: s.accent.main),
+                      child: Icon(
+                        LucideIcons.shieldAlert,
+                        size: 38,
+                        color: ContrastPalette.of(context).accent(s.accent).main,
+                      ),
                     ),
                     const SizedBox(height: 22),
                     Text(
@@ -474,7 +495,7 @@ class _UnderEighteenScreen extends StatelessWidget {
                     Text(
                       s.strings.onboarding.age_gate_body,
                       textAlign: TextAlign.center,
-                      style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                      style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
                     ),
                     const SizedBox(height: 28),
                     PButton(
@@ -596,6 +617,16 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
   bool get ok {
     final emailOk = isPlausibleEmail(ctrl.text);
     return emailOk && pwCtrl.text.length >= OfflineAccountService.minPasswordLength;
+  }
+
+  /// Why Continue is disabled, first unmet rule first; null when nothing is
+  /// missing.
+  String? _blockedReason(PatientAppState s) {
+    if (!isPlausibleEmail(ctrl.text)) return s.strings.auth.a11y_need_email;
+    if (pwCtrl.text.length < OfflineAccountService.minPasswordLength) {
+      return s.strings.auth.a11y_need_password('${OfflineAccountService.minPasswordLength}');
+    }
+    return null;
   }
 
   bool get _busy => ref.read(credentialsControllerProvider).submitting;
@@ -731,6 +762,69 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
       AuthIntent.signIn => (a.signin_title, a.signin_help, busy ? a.pw_signing_in : a.pw_signin),
       AuthIntent.deviceOnly => (a.device_title, a.device_help, a.device_create),
     };
+    // Pinned under the form as designed; at large text it scrolls with the
+    // form instead, or it would cover most of a small phone's screen.
+    final large = BalsmWindow.isLargeText(context);
+    final actions = Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(large ? 0 : 24, 14, large ? 0 : 24, 24),
+      child: Column(
+        children: [
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: LiveMessage(
+                message: error,
+                assertive: true,
+                child: Text(
+                  error,
+                  textAlign: TextAlign.center,
+                  style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          Opacity(
+            opacity: ok && !busy ? 1 : 0.4,
+            child: PButton(
+              cta,
+              large: true,
+              block: true,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: ok && !busy ? () => _submit(s) : null,
+              // A screen reader hears what the button waits for.
+              blockedReason: busy ? null : _blockedReason(s),
+            ),
+          ),
+          const SizedBox(height: 8),
+          switch (s.authIntent) {
+            AuthIntent.signUp => _SwitchLine(
+                prompt: a.have_account,
+                action: a.pw_signin,
+                onTap: busy ? null : () => _switchTo(s, AuthIntent.signIn),
+              ),
+            AuthIntent.signIn => _SwitchLine(
+                prompt: a.new_here,
+                action: a.create_account,
+                onTap: busy ? null : () => _switchTo(s, AuthIntent.signUp),
+              ),
+            AuthIntent.deviceOnly => deviceOnlyRestoreLinkShown(s.backup)
+                ? FutureBuilder<DeviceOnlyDetection>(
+                    future: _detection,
+                    builder: (context, snap) => _RestoreLink(
+                      // With iCloud's backup above, the link is for Google Drive.
+                      label: snap.data is ICloudBackupsDetected
+                          ? s.strings.restore.setup_drive_link
+                          : s.strings.restore.setup_restore_link,
+                      onTap:
+                          busy ? null : () => unawaited(_restoreFromSetup(s, target: deviceOnlyLinkTarget(snap.data))),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          },
+          if (s.authIntent != AuthIntent.signIn) ...[const SizedBox(height: 8), TermsLine(s: s)],
+        ],
+      ),
+    );
     return ColoredBox(
       color: AppColors.cream50,
       // Groups the email and password fields into one credential set, so the
@@ -753,7 +847,7 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                         const SizedBox(height: 8),
                         Text(title, style: Typo.title(ar: s.rtl)),
                         const SizedBox(height: 8),
-                        Text(help, style: Typo.body(ar: s.rtl)),
+                        Text(help, style: Typo.bodyOf(context, ar: s.rtl)),
                         const SizedBox(height: 24),
                         // auth.jsx PhoneScreen: the providers above the email field,
                         // for an account that lives on the server (not device-only).
@@ -780,6 +874,7 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                         const SizedBox(height: 8),
                         AuthInput(
                           controller: ctrl,
+                          semanticsLabel: s.strings.emergency.em_label,
                           id: 'emailField',
                           hint: s.strings.emergency.em_ph,
                           keyboard: TextInputType.emailAddress,
@@ -789,36 +884,45 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                           onChanged: (_) => setState(() {}),
                         ),
                         const SizedBox(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _Label(_device ? a.device_pw_label : a.pw_label, ar: s.rtl),
-                            // Sign in only: a new account has no password to forget yet,
-                            // and a device-only account has no server-side record to
-                            // recover one from (see the warning card below).
-                            if (s.authIntent == AuthIntent.signIn)
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: busy ? null : () => _showForgotPassword(ctrl.text.trim()),
-                                // 48pt target around 13pt text: the label row grows, the
-                                // link does not look any bigger.
-                                child: MinTapTarget(
-                                  child: Text(
-                                    a.forgot_pw,
-                                    style: Typo.meta(ar: s.rtl)
-                                        .copyWith(color: s.accent.main, fontWeight: FontWeight.w700),
+                        // The label and the link share a line while they fit,
+                        // and take one each when large text makes them wide.
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              _Label(_device ? a.device_pw_label : a.pw_label, ar: s.rtl),
+                              // Sign in only: a new account has no password to forget yet,
+                              // and a device-only account has no server-side record to
+                              // recover one from (see the warning card below).
+                              if (s.authIntent == AuthIntent.signIn)
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: busy ? null : () => _showForgotPassword(ctrl.text.trim()),
+                                  // 48pt target around 13pt text: the label row grows, the
+                                  // link does not look any bigger.
+                                  child: MinTapTarget(
+                                    child: Text(
+                                      a.forgot_pw,
+                                      style: Typo.meta(ar: s.rtl)
+                                          .copyWith(color: s.accent.main, fontWeight: FontWeight.w700),
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 8),
                         AuthInput(
                           controller: pwCtrl,
+                          semanticsLabel: _device ? a.device_pw_label : a.pw_label,
                           id: 'passwordField',
                           // D5: 8 characters minimum in every mode — shown as the
-                          // hint instead of a generic placeholder.
-                          hint: a.pw_min_hint,
+                          // hint instead of a generic placeholder. At large text a
+                          // one-line hint is cut short ("At least 8 ch…"), so the
+                          // rule moves under the field, where it wraps.
+                          hint: large ? '' : a.pw_min_hint,
                           obscure: !_showPw,
                           forceLtr: true,
                           accent: s.accent,
@@ -843,79 +947,31 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                               child: Icon(
                                 _showPw ? LucideIcons.eyeOff : LucideIcons.eye,
                                 size: 17,
-                                color: AppColors.textTertiary,
+                                color: ContrastPalette.of(context).textTertiary,
                               ),
                             ),
                           ),
                           onChanged: (_) => setState(() {}),
                         ),
+                        if (large)
+                          Padding(
+                            key: const Key('passwordRule'),
+                            padding: const EdgeInsetsDirectional.fromSTEB(4, 6, 4, 0),
+                            child: Text(
+                              a.pw_min_hint,
+                              style: Typo.metaOf(context, ar: s.rtl),
+                            ),
+                          ),
                         if (_device) ...[
                           const SizedBox(height: 12),
                           _DeviceOnlyWarning(text: a.device_warning, ar: s.rtl),
                         ],
+                        if (large) actions,
                       ],
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(24, 14, 24, 24),
-                  child: Column(
-                    children: [
-                      if (error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              error,
-                              textAlign: TextAlign.center,
-                              style:
-                                  Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ),
-                      Opacity(
-                        opacity: ok && !busy ? 1 : 0.4,
-                        child: PButton(
-                          cta,
-                          large: true,
-                          block: true,
-                          accent: s.accent,
-                          ar: s.rtl,
-                          onTap: ok && !busy ? () => _submit(s) : null,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      switch (s.authIntent) {
-                        AuthIntent.signUp => _SwitchLine(
-                            prompt: a.have_account,
-                            action: a.pw_signin,
-                            onTap: busy ? null : () => _switchTo(s, AuthIntent.signIn),
-                          ),
-                        AuthIntent.signIn => _SwitchLine(
-                            prompt: a.new_here,
-                            action: a.create_account,
-                            onTap: busy ? null : () => _switchTo(s, AuthIntent.signUp),
-                          ),
-                        AuthIntent.deviceOnly => deviceOnlyRestoreLinkShown(s.backup)
-                            ? FutureBuilder<DeviceOnlyDetection>(
-                                future: _detection,
-                                builder: (context, snap) => _RestoreLink(
-                                  // With iCloud's backup above, the link is for Google Drive.
-                                  label: snap.data is ICloudBackupsDetected
-                                      ? s.strings.restore.setup_drive_link
-                                      : s.strings.restore.setup_restore_link,
-                                  onTap: busy
-                                      ? null
-                                      : () => unawaited(_restoreFromSetup(s, target: deviceOnlyLinkTarget(snap.data))),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      },
-                      if (s.authIntent != AuthIntent.signIn) ...[const SizedBox(height: 8), TermsLine(s: s)],
-                    ],
-                  ),
-                ),
+                if (!large) actions,
               ],
             ),
           ),
@@ -937,11 +993,14 @@ class _SwitchLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final style = Typo.meta(ar: s.rtl);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    final style = Typo.metaOf(context, ar: s.rtl);
+    // A Wrap: at large text the link goes under the prompt rather than
+    // squeezing it.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Flexible(child: Text('$prompt ', style: style)),
+        Text('$prompt ', style: style),
         Semantics(
           button: true,
           child: GestureDetector(
@@ -1117,12 +1176,13 @@ class _UnlockScreenState extends ConsumerState<_UnlockScreen> {
                         child: Text(s.strings.auth.unlock_title, style: Typo.title(ar: s.rtl)),
                       ),
                       const SizedBox(height: 8),
-                      Text(s.strings.auth.unlock_help, style: Typo.body(ar: s.rtl)),
+                      Text(s.strings.auth.unlock_help, style: Typo.bodyOf(context, ar: s.rtl)),
                       const SizedBox(height: 24),
                       _Label(s.strings.auth.pw_label, ar: s.rtl),
                       const SizedBox(height: 8),
                       AuthInput(
                         controller: _pwCtrl,
+                        semanticsLabel: s.strings.auth.pw_label,
                         id: 'unlockPasswordField',
                         hint: s.strings.auth.pw_ph,
                         obscure: !_showPw,
@@ -1138,7 +1198,7 @@ class _UnlockScreenState extends ConsumerState<_UnlockScreen> {
                             child: Icon(
                               _showPw ? LucideIcons.eyeOff : LucideIcons.eye,
                               size: 17,
-                              color: AppColors.textTertiary,
+                              color: ContrastPalette.of(context).textTertiary,
                             ),
                           ),
                         ),
@@ -1169,8 +1229,9 @@ class _UnlockScreenState extends ConsumerState<_UnlockScreen> {
                     else if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
+                        child: LiveMessage(
+                          message: error,
+                          assertive: true,
                           child: Text(
                             error,
                             textAlign: TextAlign.center,
@@ -1284,7 +1345,7 @@ class _MergeOrDiscardScreenState extends ConsumerState<_MergeOrDiscardScreen> {
                         child: Text(st.merge_title, style: Typo.title(ar: s.rtl)),
                       ),
                       const SizedBox(height: 8),
-                      Text(st.merge_help(s.gender), style: Typo.body(ar: s.rtl)),
+                      Text(st.merge_help(s.gender), style: Typo.bodyOf(context, ar: s.rtl)),
                       const SizedBox(height: 24),
                       _DeviceOnlyWarning(text: st.merge_note, ar: s.rtl),
                     ],
@@ -1298,8 +1359,9 @@ class _MergeOrDiscardScreenState extends ConsumerState<_MergeOrDiscardScreen> {
                     if (state.error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
+                        child: LiveMessage(
+                          message: st.merge_failed(s.gender),
+                          assertive: true,
                           child: Text(
                             st.merge_failed(s.gender),
                             textAlign: TextAlign.center,
@@ -1377,7 +1439,7 @@ class _DiscardConfirmSheet extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   st.discard_confirm_body,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5),
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
                 ),
                 const SizedBox(height: 20),
                 PButton(
@@ -1528,7 +1590,7 @@ class _AdoptPasswordSheet extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   c.em_adopt_help,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5),
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
                 ),
                 const SizedBox(height: 20),
                 PButton(
@@ -1715,7 +1777,7 @@ class _OtpScreenState extends ConsumerState<_OtpScreen> with WidgetsBindingObser
                       const SizedBox(height: 8),
                       RichText(
                         text: TextSpan(
-                          style: Typo.body(ar: s.rtl),
+                          style: Typo.bodyOf(context, ar: s.rtl),
                           children: [
                             // Says nothing about whether this address has an account.
                             // The screen is reached identically either way, and the copy
@@ -1729,7 +1791,10 @@ class _OtpScreenState extends ConsumerState<_OtpScreen> with WidgetsBindingObser
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(s.strings.auth.otp_existing_note, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+                      Text(
+                        s.strings.auth.otp_existing_note,
+                        style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5),
+                      ),
                       if (notice != null) ...[
                         const SizedBox(height: 12),
                         Text(
@@ -1782,8 +1847,9 @@ class _OtpScreenState extends ConsumerState<_OtpScreen> with WidgetsBindingObser
                       if (error != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 16),
-                          child: Semantics(
-                            liveRegion: true,
+                          child: LiveMessage(
+                            message: error,
+                            assertive: true,
                             child: Text(
                               error,
                               textAlign: TextAlign.center,
@@ -1837,12 +1903,16 @@ class _OtpResendLine extends ConsumerWidget {
     if (secs > 0) {
       return RichText(
         text: TextSpan(
-          style: Typo.meta(ar: s.rtl),
+          style: Typo.metaOf(context, ar: s.rtl),
           children: [
             TextSpan(text: '${s.strings.auth.otp_in} '),
             TextSpan(
               text: '${secs}s',
-              style: Typo.num(size: FontSizes.meta, weight: FontWeight.w700, color: AppColors.textTertiary),
+              style: Typo.num(
+                size: FontSizes.meta,
+                weight: FontWeight.w700,
+                color: ContrastPalette.of(context).textTertiary,
+              ),
             ),
           ],
         ),
@@ -1961,14 +2031,18 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                         height: 72,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(color: s.accent.bg, shape: BoxShape.circle),
-                        child: Icon(LucideIcons.shieldCheck, size: 34, color: s.accent.main),
+                        child: Icon(
+                          LucideIcons.shieldCheck,
+                          size: 34,
+                          color: ContrastPalette.of(context).accent(s.accent).main,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       Text(s.strings.privacy.pv_title, style: Typo.display(ar: s.rtl)),
                       const SizedBox(height: 10),
                       Text(
                         s.strings.privacy.pv_intro_body,
-                        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                        style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
                       ),
                       const SizedBox(height: 20),
                       _GateSection(
@@ -2005,7 +2079,7 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                       const SizedBox(height: 8),
                       if (!_readToEnd)
                         Center(
-                          child: Text(s.strings.privacy.pv_scroll_hint, style: Typo.meta(ar: s.rtl)),
+                          child: Text(s.strings.privacy.pv_scroll_hint, style: Typo.metaOf(context, ar: s.rtl)),
                         ),
                     ],
                   ),
@@ -2018,8 +2092,9 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                     if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
+                        child: LiveMessage(
+                          message: error,
+                          assertive: true,
                           child: Text(
                             error,
                             textAlign: TextAlign.center,
@@ -2148,6 +2223,21 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     unawaited(enterAfterSignIn(context, ref, s));
   }
 
+  /// Why Create is disabled, first missing field first; null when nothing is.
+  String? _blockedReason(PatientAppState s, Object? dob) {
+    final f = s.strings.family;
+    final handle = ref.watch(handleCheckProvider(_handleKey).select((h) => h.status));
+    if ('${first.text} ${last.text}'.trim().length <= 1) return f.f_a11y_need_name;
+    if (dob == null) return f.f_a11y_need_dob;
+    return switch (handle) {
+      UsernameStatus.taken => s.strings.auth.un_taken,
+      UsernameStatus.invalid => s.strings.auth.un_invalid,
+      UsernameStatus.required => s.strings.auth.un_required,
+      UsernameStatus.checking => s.strings.auth.un_checking,
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -2172,7 +2262,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                       const SizedBox(height: 8),
                       Text(s.strings.onboarding.pf_title, style: Typo.title(ar: s.rtl)),
                       const SizedBox(height: 8),
-                      Text(s.strings.onboarding.pf_help, style: Typo.body(ar: s.rtl)),
+                      Text(s.strings.onboarding.pf_help, style: Typo.bodyOf(context, ar: s.rtl)),
                       const SizedBox(height: 24),
                       Row(
                         children: [
@@ -2182,6 +2272,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                               ar: s.rtl,
                               child: AuthInput(
                                 controller: first,
+                                semanticsLabel: s.strings.onboarding.pf_fname,
                                 hint: s.strings.onboarding.pf_fname_ph,
                                 accent: s.accent,
                                 onChanged: (_) => setState(() {}),
@@ -2195,6 +2286,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                               ar: s.rtl,
                               child: AuthInput(
                                 controller: last,
+                                semanticsLabel: s.strings.onboarding.pf_lname,
                                 hint: s.strings.onboarding.pf_lname_ph,
                                 accent: s.accent,
                                 onChanged: (_) => setState(() {}),
@@ -2214,12 +2306,15 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                           child: AbsorbPointer(
                             child: AuthInput(
                               controller: dob,
+                              semanticsLabel: s.strings.onboarding.pf_dob,
                               hint: 'DD / MM / YYYY',
                               mono: true,
                               forceLtr: true,
                               accent: s.accent,
-                              prefixIcon: const Icon(LucideIcons.calendar, size: 18, color: AppColors.textTertiary),
-                              suffixIcon: const Icon(LucideIcons.chevronDown, size: 18, color: AppColors.textHint),
+                              prefixIcon:
+                                  Icon(LucideIcons.calendar, size: 18, color: ContrastPalette.of(context).textTertiary),
+                              suffixIcon:
+                                  Icon(LucideIcons.chevronDown, size: 18, color: ContrastPalette.of(context).textHint),
                             ),
                           ),
                         ),
@@ -2228,6 +2323,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                       _Field(
                         label: s.strings.onboarding.pf_gender,
                         ar: s.rtl,
+                        labelsChild: false,
                         child: _Segmented<Gender>(
                           left: s.strings.onboarding.pf_female,
                           right: s.strings.onboarding.pf_male,
@@ -2254,15 +2350,17 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                         accent: s.accent,
                         ar: s.rtl,
                         onTap: ok && !_creating ? _createAccount : null,
+                        // A screen reader hears what the button waits for.
+                        blockedReason: _creating ? null : _blockedReason(s, draft.dob),
                       ),
                     ),
                     const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(LucideIcons.shieldCheck, size: 14, color: AppColors.textTertiary),
+                        Icon(LucideIcons.shieldCheck, size: 14, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 6),
-                        Text(s.strings.onboarding.pf_secure, style: Typo.meta(ar: s.rtl)),
+                        Text(s.strings.onboarding.pf_secure, style: Typo.metaOf(context, ar: s.rtl)),
                       ],
                     ),
                   ],
@@ -2296,11 +2394,15 @@ class _UsernameField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(handleCheckProvider(checkKey).select((h) => h.status));
     final (icon, col, msg) = switch (status) {
-      UsernameStatus.checking => (LucideIcons.loader, AppColors.textTertiary, s.strings.auth.un_checking),
+      UsernameStatus.checking => (
+          LucideIcons.loader,
+          ContrastPalette.of(context).textTertiary,
+          s.strings.auth.un_checking
+        ),
       UsernameStatus.available => (LucideIcons.checkCircle2, AppColors.hueMint600, s.strings.auth.un_avail),
       UsernameStatus.taken => (LucideIcons.xCircle, AppColors.danger, s.strings.auth.un_taken),
       UsernameStatus.invalid => (LucideIcons.alertCircle, AppColors.sun500, s.strings.auth.un_invalid),
-      _ => (null, AppColors.textHint, ''),
+      _ => (null, ContrastPalette.of(context).textHint, ''),
     };
     return _Field(
       label: s.strings.auth.un_label,
@@ -2314,6 +2416,7 @@ class _UsernameField extends ConsumerWidget {
               AuthInput(
                 controller: controller,
                 hint: s.strings.auth.un_ph,
+                semanticsLabel: s.strings.auth.un_label,
                 mono: true,
                 forceLtr: true,
                 accent: s.accent,
@@ -2321,7 +2424,10 @@ class _UsernameField extends ConsumerWidget {
                 onChanged: (raw) => _onChanged(ref, raw),
               ),
               if (status == UsernameStatus.checking)
-                const PositionedDirectional(end: 12, child: Spinner(size: 16, stroke: 2, color: AppColors.textTertiary))
+                PositionedDirectional(
+                  end: 12,
+                  child: Spinner(size: 16, stroke: 2, color: ContrastPalette.of(context).textTertiary),
+                )
               else if (icon != null)
                 PositionedDirectional(end: 12, child: Icon(icon, size: 17, color: col)),
             ],
@@ -2329,9 +2435,12 @@ class _UsernameField extends ConsumerWidget {
           if (msg.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(
+              // The result of a check is said once as it arrives ("That handle
+              // is taken"); "Checking…" between keystrokes is not.
+              child: handleStatusText(
+                status,
+                Text(msg, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: col)),
                 msg,
-                style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: col),
               ),
             ),
           if (controller.text.isNotEmpty)
@@ -2339,11 +2448,11 @@ class _UsernameField extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.link, size: 12, color: AppColors.textHint),
+                  Icon(LucideIcons.link, size: 12, color: ContrastPalette.of(context).textHint),
                   const SizedBox(width: 5),
                   Text(
                     s.strings.profile.pd_handle_hint,
-                    style: Typo.num(size: FontSizes.meta, color: AppColors.textTertiary),
+                    style: Typo.num(size: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
                   ),
                 ],
               ),
@@ -2417,14 +2526,18 @@ class _Segmented<V> extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (icon != null) ...[
-                        Icon(icon, size: 14, color: active ? AppColors.textPrimary : AppColors.textTertiary),
+                        Icon(
+                          icon,
+                          size: 14,
+                          color: active ? AppColors.textPrimary : ContrastPalette.of(context).textTertiary,
+                        ),
                         const SizedBox(width: 5),
                       ],
                       Text(
                         label,
                         style: Typo.bodySm(ar: s.rtl).copyWith(
                           fontWeight: FontWeight.w600,
-                          color: active ? AppColors.textPrimary : AppColors.textTertiary,
+                          color: active ? AppColors.textPrimary : ContrastPalette.of(context).textTertiary,
                         ),
                       ),
                     ],
@@ -2439,7 +2552,7 @@ class _Segmented<V> extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.ink50,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
       ),
       child: Row(
         children: [
@@ -2453,26 +2566,40 @@ class _Segmented<V> extends StatelessWidget {
 }
 
 class _Label extends StatelessWidget {
-  const _Label(this.text, {required this.ar});
+  const _Label(this.text, {required this.ar, this.excludeSemantics = true});
   final String text;
   final bool ar;
+
+  /// False when the control below does not carry this text as its own name
+  /// (the gender segments), so the label stays a node of its own.
+  final bool excludeSemantics;
   @override
-  Widget build(BuildContext context) => Text(
-        text,
-        style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+  // Every label here names the field under it, which carries the same words
+  // as its own semantics label: drawn, not read a second time.
+  Widget build(BuildContext context) => ExcludeSemantics(
+        excluding: excludeSemantics,
+        child: Text(
+          text,
+          style: Typo.bodySm(ar: ar)
+              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+        ),
       );
 }
 
 class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.child, required this.ar});
+  const _Field({required this.label, required this.child, required this.ar, this.labelsChild = true});
   final String label;
   final Widget child;
   final bool ar;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Label(label, ar: ar),
+          _Label(label, ar: ar, excludeSemantics: labelsChild),
           const SizedBox(height: 8),
           child,
         ],
@@ -2492,15 +2619,15 @@ class _DeviceOnlyWarning extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Icon(LucideIcons.info, size: 16, color: AppColors.textTertiary),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(LucideIcons.info, size: 16, color: ContrastPalette.of(context).textTertiary),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 text,
-                style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.45),
+                style: Typo.bodySm(ar: ar).copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.45),
               ),
             ),
           ],
@@ -2583,11 +2710,12 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
               if (_step == ResetStep.email) ...[
                 Text(
                   s.strings.auth.fp_help,
-                  style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                  style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
                 ),
                 const SizedBox(height: 16),
                 AuthInput(
                   controller: _email,
+                  semanticsLabel: s.strings.emergency.em_label,
                   hint: s.strings.emergency.em_ph,
                   keyboard: TextInputType.emailAddress,
                   forceLtr: true,
@@ -2597,7 +2725,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
               ] else if (_step == ResetStep.code) ...[
                 RichText(
                   text: TextSpan(
-                    style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                    style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
                     children: [
                       TextSpan(text: '${s.strings.auth.fp_sent_help} '),
                       TextSpan(
@@ -2612,6 +2740,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
                 const SizedBox(height: 8),
                 AuthInput(
                   controller: _code,
+                  semanticsLabel: s.strings.auth.fp_code_label,
                   hint: '••••••',
                   keyboard: TextInputType.number,
                   mono: true,
@@ -2624,6 +2753,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
                 const SizedBox(height: 8),
                 AuthInput(
                   controller: _newPw,
+                  semanticsLabel: s.strings.auth.fp_new_pw,
                   hint: s.strings.auth.pw_ph,
                   obscure: !_showPw,
                   forceLtr: true,
@@ -2637,7 +2767,7 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
                       child: Icon(
                         _showPw ? LucideIcons.eyeOff : LucideIcons.eye,
                         size: 18,
-                        color: AppColors.textTertiary,
+                        color: ContrastPalette.of(context).textTertiary,
                       ),
                     ),
                   ),
@@ -2647,8 +2777,9 @@ class _ForgotPasswordSheetState extends ConsumerState<_ForgotPasswordSheet> {
               if (_error case final error?)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Semantics(
-                    liveRegion: true,
+                  child: LiveMessage(
+                    message: error,
+                    assertive: true,
                     child: Text(
                       error,
                       style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
@@ -2728,21 +2859,26 @@ class _Trust extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 84,
+        // 84 at the designed text size, wider with large system text so a
+        // word is not split across lines.
+        width: MediaQuery.textScalerOf(context).scale(84),
         child: Column(
           children: [
-            Icon(icon, size: 22, color: s.accent.main),
+            Icon(icon, size: 22, color: ContrastPalette.of(context).accent(s.accent).main),
             const SizedBox(height: 6),
             // Two lines held in both languages ("Private by / default" wraps in
             // English only), so the row does not change height on a switch.
             _SteadyLines(
               lines: 2,
-              style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow),
+              style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow),
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: Typo.meta(ar: s.rtl)
-                    .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+                style: Typo.meta(ar: s.rtl).copyWith(
+                  fontSize: FontSizes.eyebrow,
+                  fontWeight: FontWeight.w600,
+                  color: ContrastPalette.of(context).textTertiary,
+                ),
               ),
             ),
           ],
@@ -2765,12 +2901,12 @@ class _GateSection extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: s.accent.main),
+          Icon(icon, size: 20, color: ContrastPalette.of(context).accent(s.accent).main),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -2783,7 +2919,7 @@ class _GateSection extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   body,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
                 ),
               ],
             ),

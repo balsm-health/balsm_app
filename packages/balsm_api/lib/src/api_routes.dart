@@ -27,6 +27,13 @@ class ApiRoutes {
   // Which social providers this server accepts (anonymous; 404 on servers
   // older than the route).
   static const auth_providers = '$_auth/providers';
+  // Link Apple/Google to an existing account at sign-in (after a 409
+  // AccountLinkRequired from /auth/google or /auth/apple): email a code, redeem
+  // it, or create a separate account instead.
+  static const _auth_social_link = '$_auth/social/link';
+  static const auth_social_link_code = '$_auth_social_link/code';
+  static const auth_social_link_verify = '$_auth_social_link/verify';
+  static const auth_social_link_separate = '$_auth_social_link/separate';
 
   // ── Account ───────────────────────────────────────────────────────────────
   static const _account = '/account';

@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app_state.dart';
 import '../../assets.dart';
 import '../../kit.dart';
+import '../emergency_card_speech.dart';
 import '../pregnancy/pregnancy_card_screen.dart';
 import '../profile_subscreens.dart';
 import 'family_kit.dart';
@@ -56,7 +57,7 @@ class MemberCardScreen extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 4, 14),
-          child: Text(f.card_note(s.gender), style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+          child: Text(f.card_note(s.gender), style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
         ),
         // Stacked, full width: side by side on a phone both labels were cut
         // to "البيانات ال…" / "إضافة جه…".
@@ -205,9 +206,22 @@ class EmergencyCardBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final f = s.strings.family;
+    final e = s.strings.emergency;
     final blood = bloodType?.replaceAll('-', '−');
     final sep = s.lang.listSeparator;
     const line = BorderSide(color: AppColors.ink100);
+    final allergiesCell = _Cell(
+      s,
+      f.card_allergies,
+      allergies.isEmpty ? f.card_none : allergies.join(sep),
+      spoken: allergiesSentence(e, allergies, sep),
+    );
+    final conditionsCell = _Cell(
+      s,
+      f.card_conditions,
+      conditions.isEmpty ? f.card_none : conditions.join(sep),
+      spoken: conditionsSentence(e, conditions, sep),
+    );
     return PCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -222,19 +236,39 @@ class EmergencyCardBody extends StatelessWidget {
                   children: [
                     SvgPicture.asset(Assets.brand_icon, width: 16, height: 16),
                     const SizedBox(width: 6),
-                    Text(f.card_brand, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600)),
+                    Flexible(
+                      child: Text(
+                        f.card_brand,
+                        style: Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(name, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
-                if (meta.isNotEmpty) Text(meta, style: Typo.meta(ar: s.rtl)),
+                Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(name, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                ),
+                if (meta.isNotEmpty) Text(meta, style: Typo.metaOf(context, ar: s.rtl)),
                 const SizedBox(height: 12),
-                Text(f.f_blood, style: Typo.meta(ar: s.rtl)),
-                Text(
-                  blood ?? '—',
-                  textDirection: TextDirection.ltr,
-                  style:
-                      Typo.num(size: 32, weight: FontWeight.w800).copyWith(height: 1.05, color: AppColors.textPrimary),
+                // "Blood type O positive." as one sentence, not "Blood type"
+                // then "O plus".
+                Semantics(
+                  label: bloodSentence(e, bloodType),
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(f.f_blood, style: Typo.metaOf(context, ar: s.rtl)),
+                      Text(
+                        blood ?? '—',
+                        textDirection: TextDirection.ltr,
+                        style: Typo.num(size: 32, weight: FontWeight.w800)
+                            .copyWith(height: 1.05, color: AppColors.textPrimary),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -243,16 +277,27 @@ class EmergencyCardBody extends StatelessWidget {
           ...extraRows,
           Container(
             decoration: const BoxDecoration(border: Border(top: line)),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: _Cell(s, f.card_allergies, allergies.isEmpty ? f.card_none : allergies.join(sep))),
-                  const VerticalDivider(width: 1, thickness: 1, color: AppColors.ink100),
-                  Expanded(child: _Cell(s, f.card_conditions, conditions.isEmpty ? f.card_none : conditions.join(sep))),
-                ],
-              ),
-            ),
+            // Allergies beside conditions; one above the other at large text,
+            // so an allergy is never split mid-word.
+            child: BalsmWindow.isLargeText(context)
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      allergiesCell,
+                      const Divider(height: 1, thickness: 1, color: AppColors.ink100),
+                      conditionsCell,
+                    ],
+                  )
+                : IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: allergiesCell),
+                        const VerticalDivider(width: 1, thickness: 1, color: AppColors.ink100),
+                        Expanded(child: conditionsCell),
+                      ],
+                    ),
+                  ),
           ),
           Container(
             decoration: const BoxDecoration(border: Border(top: line)),
@@ -260,12 +305,14 @@ class EmergencyCardBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(f.card_contacts, style: Typo.meta(ar: s.rtl)),
+                Semantics(header: true, child: Text(f.card_contacts, style: Typo.metaOf(context, ar: s.rtl))),
                 if (contacts.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child:
-                        Text(f.card_no_contacts, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                    child: Text(
+                      f.card_no_contacts,
+                      style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                    ),
                   ),
                 ...contacts.indexed.map(
                   (e) => _ContactRow(
@@ -300,29 +347,35 @@ class _ContactRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: c.name),
-                      if (c.relation != null)
-                        TextSpan(
-                          text: ' · ${c.relation}',
-                          style: const TextStyle(fontWeight: FontWeight.w400, color: AppColors.textTertiary),
-                        ),
-                    ],
+            // Name, relation and number as one line read aloud.
+            child: Semantics(
+              label: [c.name, if (c.relation case final relation?) relation, c.phone].join(s.lang.listSeparator),
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: c.name),
+                        if (c.relation != null)
+                          TextSpan(
+                            text: ' · ${c.relation}',
+                            style:
+                                TextStyle(fontWeight: FontWeight.w400, color: ContrastPalette.of(context).textTertiary),
+                          ),
+                      ],
+                    ),
+                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                ),
-                Text(
-                  c.phone,
-                  textDirection: TextDirection.ltr,
-                  style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500)
-                      .copyWith(color: AppColors.textSecondary),
-                ),
-              ],
+                  Text(
+                    c.phone,
+                    textDirection: TextDirection.ltr,
+                    style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500)
+                        .copyWith(color: ContrastPalette.of(context).textSecondary),
+                  ),
+                ],
+              ),
             ),
           ),
           RoundBtn(
@@ -339,7 +392,7 @@ class _ContactRow extends StatelessWidget {
               icon: LucideIcons.x,
               semanticLabel: s.strings.family.a11y_remove_contact(c.name),
               ghost: true,
-              fg: AppColors.textTertiary,
+              fg: ContrastPalette.of(context).textTertiary,
               iconSize: 16,
               onTap: onRemove,
             ),
@@ -430,23 +483,31 @@ class _ContactSheetState extends ConsumerState<_ContactSheet> {
 }
 
 class _Cell extends StatelessWidget {
-  const _Cell(this.s, this.label, this.value);
+  const _Cell(this.s, this.label, this.value, {required this.spoken});
   final PatientAppState s;
   final String label;
   final String value;
 
+  /// The cell as a sentence ("Allergies: penicillin."), read in place of the
+  /// label and value.
+  final String spoken;
+
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Typo.meta(ar: s.rtl)),
-            Text(
-              value,
-              style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-            ),
-          ],
+  Widget build(BuildContext context) => Semantics(
+        label: spoken,
+        excludeSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: Typo.metaOf(context, ar: s.rtl)),
+              Text(
+                value,
+                style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              ),
+            ],
+          ),
         ),
       );
 }

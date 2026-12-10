@@ -221,16 +221,19 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(0, 4, 0, 14),
-          child: Text(c.care_intro, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5)),
+          child: Text(
+            c.care_intro,
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
+          ),
         ),
         if (imported > 0) _ImportedBanner(s: s, count: imported),
         if (team.isNotEmpty) ...[
           _CareSearchField(controller: _query, hint: c.care_search_ph, onChanged: () => setState(() {})),
           if (present.length > 1) ...[
             const SizedBox(height: 12),
+            // Each chip sits in a 48dp-tall target, so the rows need no gap.
             Wrap(
               spacing: 7,
-              runSpacing: 7,
               children: [
                 _TypeChip(
                   icon: LucideIcons.users,
@@ -274,13 +277,14 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
                 Text(
                   c.care_empty,
                   textAlign: TextAlign.center,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   c.care_add_help(s.gender),
                   textAlign: TextAlign.center,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5),
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
                 ),
               ],
             ),
@@ -294,12 +298,17 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
                 const SizedBox(height: 10),
                 Text(
                   c.care_no_match,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
                 ),
                 const SizedBox(height: 6),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 240),
-                  child: Text(c.care_no_match_h(s.gender), textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+                  child: Text(
+                    c.care_no_match_h(s.gender),
+                    textAlign: TextAlign.center,
+                    style: Typo.metaOf(context, ar: s.rtl),
+                  ),
                 ),
               ],
             ),
@@ -431,7 +440,7 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Icon(icon, size: 12, color: AppColors.textTertiary),
+                child: Icon(icon, size: 12, color: ContrastPalette.of(context).textTertiary),
               ),
               const SizedBox(width: 4),
               // Flexible, not Expanded: an LTR run (a phone number, an email) in
@@ -443,7 +452,7 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
                   textDirection: ltr ? TextDirection.ltr : null,
                   style: Typo.bodySm(ar: s.rtl).copyWith(
                     fontSize: FontSizes.meta,
-                    color: AppColors.textTertiary,
+                    color: ContrastPalette.of(context).textTertiary,
                     height: 1.45,
                     fontStyle: italic ? FontStyle.italic : null,
                   ),
@@ -461,68 +470,96 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                child: Icon(careTypeIcon(provider.type), size: 22, color: AppColors.textTertiary),
-              ),
-              const SizedBox(width: 14),
+              // The type glyph repeats the chip by the name; at large text the
+              // name gets its room instead.
+              if (!BalsmWindow.isLargeText(context)) ...[
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
+                  child: Icon(careTypeIcon(provider.type), size: 22, color: ContrastPalette.of(context).textTertiary),
+                ),
+                const SizedBox(width: 14),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          provider.name,
-                          style:
-                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration:
-                              BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.pill)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(careTypeIcon(provider.type), size: 11, color: AppColors.textTertiary),
-                              const SizedBox(width: 4),
-                              Text(
-                                careTypeLabel(c, provider.type),
-                                style: Typo.meta(ar: s.rtl)
-                                    .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w700),
+                    // "Dr. Test, Doctor" — the name and what kind of provider,
+                    // as one heading for the card.
+                    MergeSemantics(
+                      child: Semantics(
+                        header: true,
+                        child: Wrap(
+                          spacing: 7,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              provider.name,
+                              style: Typo.body(ar: s.rtl)
+                                  .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.ink50,
+                                borderRadius: BorderRadius.circular(AppRadii.pill),
                               ),
-                            ],
-                          ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    careTypeIcon(provider.type),
+                                    size: 11,
+                                    color: ContrastPalette.of(context).textTertiary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    careTypeLabel(c, provider.type),
+                                    style: Typo.metaOf(context, ar: s.rtl)
+                                        .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                     if (provider.specialty case final String v when v.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(v, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                        child: Text(
+                          v,
+                          style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                        ),
                       ),
                     if (provider.placeLine case final String v?) line(LucideIcons.mapPin, v),
                     if (widget.onDirections != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
+                      Semantics(
+                        container: true,
+                        link: true,
                         child: Pressable(
                           onTap: widget.onDirections,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(LucideIcons.navigation, size: 12, color: s.accent.d),
-                              const SizedBox(width: 4),
-                              Text(
-                                c.care_directions,
-                                style: Typo.bodySm(ar: s.rtl)
-                                    .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w700, color: s.accent.d),
-                              ),
-                            ],
+                          // A 12dp text link with a 48dp-tall target.
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(LucideIcons.navigation, size: 12, color: s.accent.d),
+                                const SizedBox(width: 4),
+                                Text(
+                                  c.care_directions,
+                                  style: Typo.bodySm(ar: s.rtl).copyWith(
+                                    fontSize: FontSizes.meta,
+                                    fontWeight: FontWeight.w700,
+                                    color: s.accent.d,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -569,6 +606,9 @@ class _ProviderCardState extends ConsumerState<_ProviderCard> {
                     path: thumbs[i],
                     compact: true,
                     height: 64,
+                    // "Photo attachment, 2 of 3, from Dr Sample": whose file it is.
+                    semanticLabel:
+                        attachmentSpokenLabel(s, thumbs[i], index: i, total: thumbs.length, title: provider.name),
                     onOpen: () => VaultFileViewer.openAll(context, paths: thumbs, index: i, title: provider.name),
                   ),
                 ),
@@ -609,41 +649,56 @@ class _CareSearchField extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadii.md),
           borderSide: BorderSide(color: color, width: 1.5),
         );
-    return TextField(
-      controller: controller,
-      onChanged: (_) => onChanged(),
-      style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.body),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
-        filled: true,
-        fillColor: AppColors.white,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 13),
-        prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textHint),
-        prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 40),
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: GestureDetector(
-                  onTap: () {
-                    controller.clear();
-                    onChanged();
-                  },
-                  child: Container(
-                    width: 24,
-                    height: 24,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                    child: const Icon(LucideIcons.x, size: 13, color: AppColors.textTertiary),
+    return Semantics(
+      label: hint,
+      child: TextField(
+        controller: controller,
+        onChanged: (_) => onChanged(),
+        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.body),
+        decoration: InputDecoration(
+          hintStyle:
+              Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
+          filled: true,
+          fillColor: AppColors.white,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 13),
+          prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textHint),
+          prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 40),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: Semantics(
+                    container: true,
+                    button: true,
+                    label: s.strings.care.map_clear,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        controller.clear();
+                        onChanged();
+                      },
+                      // The 24dp circle, centred in a 48dp target.
+                      child: SizedBox.square(
+                        dimension: BalsmWindow.touchTarget,
+                        child: Center(
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
+                            child: Icon(LucideIcons.x, size: 13, color: ContrastPalette.of(context).textTertiary),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-        suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-        border: border(AppColors.border),
-        enabledBorder: border(AppColors.border),
-        focusedBorder: border(s.accent.main),
+          suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+          border: border(ContrastPalette.of(context).border),
+          enabledBorder: border(ContrastPalette.of(context).border),
+          focusedBorder: border(s.accent.main),
+        ).withUnspokenHint(hint),
       ),
     );
   }
@@ -670,32 +725,60 @@ class _TypeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Pressable(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: Motion.fast,
-        curve: Motion.easeOut,
-        height: tall ? 38 : 32,
-        padding: EdgeInsets.symmetric(horizontal: tall ? 13 : 11),
-        decoration: BoxDecoration(
-          color: active ? s.accent.bg : AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(color: active ? s.accent.main : AppColors.border, width: tall ? 1.5 : 1),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: tall ? 15 : 13, color: active ? s.accent.d : AppColors.textTertiary),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: Typo.body(ar: s.rtl).copyWith(
-                fontSize: tall ? FontSizes.bodySm : FontSizes.meta,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                color: active ? s.accent.d : (tall ? AppColors.textSecondary : AppColors.textTertiary),
+    // A filter: a button that says whether it is the one applied. The 32/38dp
+    // pill is drawn centred in a 48dp touch target.
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      inMutuallyExclusiveGroup: true,
+      child: Pressable(
+        onTap: onTap,
+        // Floors, not fixed heights: at large system text the pill and its
+        // target grow with the label instead of clipping it.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+          child: Center(
+            widthFactor: 1,
+            child: AnimatedContainer(
+              duration: Motion.fast,
+              curve: Motion.easeOut,
+              constraints: BoxConstraints(minHeight: tall ? 38 : 32),
+              padding: EdgeInsets.symmetric(horizontal: tall ? 13 : 11, vertical: 3),
+              decoration: BoxDecoration(
+                color: active ? s.accent.bg : AppColors.white,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                border: Border.all(
+                  color:
+                      active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+                  width: ContrastPalette.of(context).outline(tall ? 1.5 : 1),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: tall ? 15 : 13,
+                    color: active ? s.accent.d : ContrastPalette.of(context).textTertiary,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: Typo.body(ar: s.rtl).copyWith(
+                      fontSize: tall ? FontSizes.bodySm : FontSizes.meta,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                      color: active
+                          ? s.accent.d
+                          : (tall
+                              ? ContrastPalette.of(context).textSecondary
+                              : ContrastPalette.of(context).textTertiary),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1010,7 +1093,7 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(c.care_add_note, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+                  Text(c.care_add_note, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
                   const SizedBox(height: 16),
                   _Eyebrow(c.care_f_type, s: s),
                   const SizedBox(height: 10),
@@ -1188,8 +1271,11 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
                             const SizedBox(height: 4),
                             Text(
                               c.care_delete_h,
-                              style: Typo.meta(ar: s.rtl)
-                                  .copyWith(fontSize: FontSizes.meta, color: AppColors.textSecondary, height: 1.5),
+                              style: Typo.meta(ar: s.rtl).copyWith(
+                                fontSize: FontSizes.meta,
+                                color: ContrastPalette.of(context).textSecondary,
+                                height: 1.5,
+                              ),
                             ),
                             const SizedBox(height: 12),
                             Row(
@@ -1246,7 +1332,7 @@ class _LinkRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
       ),
       child: Row(
         children: [
@@ -1255,6 +1341,7 @@ class _LinkRow extends StatelessWidget {
               button: true,
               label: '${s.strings.care.care_link_opens(s.gender)} $host',
               excludeSemantics: true,
+              onTap: onOpen,
               child: GestureDetector(
                 onTap: onOpen,
                 behavior: HitTestBehavior.opaque,
@@ -1264,7 +1351,7 @@ class _LinkRow extends StatelessWidget {
                     padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
                     child: Row(
                       children: [
-                        const Icon(LucideIcons.link, size: 16, color: AppColors.textTertiary),
+                        Icon(LucideIcons.link, size: 16, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -1276,7 +1363,7 @@ class _LinkRow extends StatelessWidget {
                                 .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                           ),
                         ),
-                        const Icon(LucideIcons.externalLink, size: 14, color: AppColors.textTertiary),
+                        Icon(LucideIcons.externalLink, size: 14, color: ContrastPalette.of(context).textTertiary),
                       ],
                     ),
                   ),
@@ -1311,6 +1398,7 @@ class _AttachEmpty extends StatelessWidget {
       button: true,
       label: '${c.care_attach_empty}. ${c.care_attach_empty_h}',
       excludeSemantics: true,
+      onTap: onTap,
       child: Pressable(
         onTap: onTap,
         child: DashedBorder(
@@ -1320,7 +1408,7 @@ class _AttachEmpty extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             child: Row(
               children: [
-                const Icon(LucideIcons.paperclip, size: 16, color: AppColors.textTertiary),
+                Icon(LucideIcons.paperclip, size: 16, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -1329,11 +1417,11 @@ class _AttachEmpty extends StatelessWidget {
                       Text(
                         c.care_attach_empty,
                         style: Typo.bodySm(ar: s.rtl)
-                            .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                            .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(c.care_attach_empty_h, style: Typo.meta(ar: s.rtl)),
+                        child: Text(c.care_attach_empty_h, style: Typo.metaOf(context, ar: s.rtl)),
                       ),
                     ],
                   ),
@@ -1360,12 +1448,16 @@ class _LabelledPhone extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          // The number field carries this as its own name: drawn, read once.
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: Typo.bodySm(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+            ),
           ),
           const SizedBox(height: 6),
-          PhoneField(controller: controller, hint: hint ?? kPhoneHintExample),
+          PhoneField(controller: controller, hint: hint ?? kPhoneHintExample, semanticsLabel: label),
         ],
       );
 }
@@ -1378,7 +1470,7 @@ class _Eyebrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text(label.toUpperCase(), style: Typo.eyebrow(AppColors.textTertiary, ar: s.rtl));
+      Text(label.toUpperCase(), style: Typo.eyebrow(ContrastPalette.of(context).textTertiary, ar: s.rtl));
 }
 
 /// Labelled `.b-input`, single- or multi-line.
@@ -1412,30 +1504,38 @@ class _Field extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+        // Spoken as the field's own name (below), not as a second node.
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: Typo.bodySm(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+          ),
         ),
         const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          autofocus: autofocus,
-          maxLines: lines,
-          minLines: lines,
-          onChanged: switch (onChanged) { final onChanged? => (_) => onChanged(), _ => null },
-          textDirection: ltr ? TextDirection.ltr : null,
-          keyboardType: keyboard ?? TextInputType.text,
-          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
-            isDense: true,
-            filled: true,
-            fillColor: AppColors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            border: border(AppColors.border),
-            enabledBorder: border(AppColors.border),
-            focusedBorder: border(s.accent.main),
+        Semantics(
+          label: label,
+          child: TextField(
+            controller: controller,
+            autofocus: autofocus,
+            maxLines: lines,
+            minLines: lines,
+            onChanged: switch (onChanged) { final onChanged? => (_) => onChanged(), _ => null },
+            textDirection: ltr ? TextDirection.ltr : null,
+            keyboardType: keyboard ?? TextInputType.text,
+            style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: Typo.body(ar: s.rtl)
+                  .copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: border(ContrastPalette.of(context).border),
+              enabledBorder: border(ContrastPalette.of(context).border),
+              focusedBorder: border(s.accent.main),
+            ),
           ),
         ),
       ],
@@ -1464,61 +1564,72 @@ class _MapLinkField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          c.care_f_map,
-          style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+        // Spoken as the field's own name (below), not as a second node.
+        ExcludeSemantics(
+          child: Text(
+            c.care_f_map,
+            style: Typo.bodySm(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+          ),
         ),
         const SizedBox(height: 6),
         // Paste rides in the decoration, not in a Stack over it. A Stack sizes to
         // its children, and a TextField given loose constraints shrink-wraps to
         // its hint — which put the button in the middle of the field, on top of
         // the text. As a suffix the field also reserves the room itself.
-        TextField(
-          controller: controller,
-          onChanged: (_) => onChanged(),
-          keyboardType: TextInputType.url,
-          textDirection: TextDirection.ltr,
-          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: c.care_ph_map,
-            hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
-            isDense: true,
-            filled: true,
-            fillColor: AppColors.white,
-            contentPadding: const EdgeInsets.symmetric(vertical: 15),
-            prefixIcon: const Icon(LucideIcons.mapPinned, size: 16, color: AppColors.textTertiary),
-            prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: BalsmWindow.touchTarget),
-            // IntrinsicWidth, not a bare Padding: [MinTapTarget] centres its
-            // child, and a Center under loose constraints expands to fill them —
-            // so the suffix took the whole field, the button floated to the
-            // middle of it and the content area collapsed to nothing. Sizing the
-            // suffix to the button's own width pins it back to the edge.
-            suffixIcon: IntrinsicWidth(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 6),
-                child: PButton(
-                  c.care_paste,
-                  icon: LucideIcons.clipboardPaste,
-                  variant: BtnVariant.ghost,
-                  size: BtnSize.sm,
-                  accent: s.accent,
-                  ar: s.rtl,
-                  onTap: onPaste,
+        Semantics(
+          label: c.care_f_map,
+          child: TextField(
+            controller: controller,
+            onChanged: (_) => onChanged(),
+            keyboardType: TextInputType.url,
+            textDirection: TextDirection.ltr,
+            style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: c.care_ph_map,
+              hintStyle: Typo.body(ar: s.rtl)
+                  .copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 15),
+              prefixIcon: Icon(LucideIcons.mapPinned, size: 16, color: ContrastPalette.of(context).textTertiary),
+              prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: BalsmWindow.touchTarget),
+              // IntrinsicWidth, not a bare Padding: [MinTapTarget] centres its
+              // child, and a Center under loose constraints expands to fill them —
+              // so the suffix took the whole field, the button floated to the
+              // middle of it and the content area collapsed to nothing. Sizing the
+              // suffix to the button's own width pins it back to the edge.
+              suffixIcon: IntrinsicWidth(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: PButton(
+                    c.care_paste,
+                    icon: LucideIcons.clipboardPaste,
+                    variant: BtnVariant.ghost,
+                    size: BtnSize.sm,
+                    accent: s.accent,
+                    ar: s.rtl,
+                    onTap: onPaste,
+                  ),
                 ),
               ),
-            ),
-            suffixIconConstraints:
-                const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
-            // The same outline every other field in this form carries; without
-            // it Material falls back to an underline and the prefix icon sits
-            // outside the box.
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: BorderSide(color: s.accent.main, width: 1.5),
+              suffixIconConstraints:
+                  const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
+              // The same outline every other field in this form carries; without
+              // it Material falls back to an underline and the prefix icon sits
+              // outside the box.
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(
+                  color: ContrastPalette.of(context).border,
+                  width: ContrastPalette.of(context).outline(1.5),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+              ),
             ),
           ),
         ),
@@ -1526,7 +1637,7 @@ class _MapLinkField extends StatelessWidget {
         if (looksWrong)
           Text(c.care_map_bad, style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, color: AppColors.danger))
         else if (controller.text.trim().isEmpty)
-          Text(c.care_map_help, style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, height: 1.5)),
+          Text(c.care_map_help, style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.meta, height: 1.5)),
       ],
     );
   }

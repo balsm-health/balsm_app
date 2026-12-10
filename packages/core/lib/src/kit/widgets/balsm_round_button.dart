@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens.dart';
+import 'min_tap_target.dart';
 
 enum BalsmRoundButtonVariant { default_, ghost }
 
@@ -13,6 +14,7 @@ class BalsmRoundButton extends StatefulWidget {
     this.variant = BalsmRoundButtonVariant.default_,
     this.size = 44,
     this.semanticLabel,
+    this.enabled = true,
   });
 
   const BalsmRoundButton.ghost({
@@ -21,13 +23,21 @@ class BalsmRoundButton extends StatefulWidget {
     super.key,
     this.size = 44,
     this.semanticLabel,
+    this.enabled = true,
   }) : variant = BalsmRoundButtonVariant.ghost;
 
   final Widget icon;
   final VoidCallback onTap;
   final BalsmRoundButtonVariant variant;
   final double size;
+
+  /// What a screen reader announces. The control is a glyph in a circle, so
+  /// pass one wherever the icon has no text beside it.
   final String? semanticLabel;
+
+  /// False dims nothing but tells a screen reader the button does nothing
+  /// right now (a calendar arrow at the end of the range). Taps are ignored.
+  final bool enabled;
 
   @override
   State<BalsmRoundButton> createState() => _BalsmRoundButtonState();
@@ -65,7 +75,7 @@ class _BalsmRoundButtonState extends State<BalsmRoundButton> with SingleTickerPr
   void _onUp(TapUpDetails _) {
     setState(() => _pressed = false);
     _ctrl.reverse();
-    widget.onTap();
+    if (widget.enabled) widget.onTap();
   }
 
   void _onCancel() {
@@ -76,24 +86,33 @@ class _BalsmRoundButtonState extends State<BalsmRoundButton> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final isGhost = widget.variant == BalsmRoundButtonVariant.ghost;
+    // The circle keeps its drawn size inside a 48 target (CODING_STANDARDS §15).
     return Semantics(
       button: true,
+      enabled: widget.enabled,
       label: widget.semanticLabel,
+      onTap: widget.enabled ? widget.onTap : null,
+      // With a label the glyph has nothing to add; without one, an icon that
+      // carries its own `semanticLabel` still speaks.
+      excludeSemantics: widget.semanticLabel != null,
       child: ScaleTransition(
         scale: _scale,
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTapDown: _onDown,
           onTapUp: _onUp,
           onTapCancel: _onCancel,
-          child: Container(
-            width: widget.size,
-            height: widget.size,
-            decoration: BoxDecoration(
-              color: isGhost ? Colors.transparent : (_pressed ? AppColors.ink100 : AppColors.ink50),
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: isGhost ? null : Border.all(color: AppColors.border),
+          child: MinTapTarget(
+            child: Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                color: isGhost ? Colors.transparent : (_pressed ? AppColors.ink100 : AppColors.ink50),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                border: isGhost ? null : ContrastPalette.of(context).boxBorder,
+              ),
+              child: widget.icon,
             ),
-            child: widget.icon,
           ),
         ),
       ),

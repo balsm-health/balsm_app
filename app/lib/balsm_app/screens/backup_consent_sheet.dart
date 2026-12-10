@@ -400,6 +400,8 @@ class _CloudOption extends StatelessWidget {
       enabled: !soon,
       button: true,
       label: '${target.label(st)}. $subtitle',
+      // The excluded InkWell's tap goes with it; the node carries its own.
+      onTap: onTap,
       excludeSemantics: true,
       child: Opacity(
         opacity: soon ? 0.6 : 1,

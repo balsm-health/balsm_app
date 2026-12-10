@@ -76,20 +76,19 @@ class ProfileScreen extends ConsumerWidget {
           AppBarRow(
             children: [
               Expanded(
-                child: Text(
-                  s.strings.common.profile,
-                  style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                child: RouteTitle(
+                  child: Text(
+                    s.strings.common.profile,
+                    style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                  ),
                 ),
               ),
-              // `home.jsx` moved QR sharing here from Account details.
-              Semantics(
-                label: s.strings.profile.pd_share_qr,
-                button: true,
-                child: RoundBtn(
-                  icon: LucideIcons.qrCode,
-                  semanticLabel: s.strings.common.a11y_qr,
-                  onTap: () => openQrShare(context, s: s, name: displayName),
-                ),
+              // `home.jsx` moved QR sharing here from Account details. One
+              // label: wrapping it in a second one read "Share QR, QR code".
+              RoundBtn(
+                icon: LucideIcons.qrCode,
+                semanticLabel: s.strings.profile.pd_share_qr,
+                onTap: () => openQrShare(context, s: s, name: displayName),
               ),
             ],
           ),
@@ -102,13 +101,16 @@ class ProfileScreen extends ConsumerWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 20),
             child: Column(
               children: [
-                Avatar(
-                  initials: accountInitials(displayName),
-                  color: AppColors.hueAqua,
-                  size: 84,
-                  fontSize: FontSizes.display,
-                  ar: s.rtl,
-                  semanticLabel: s.strings.home.a11y_self_avatar,
+                // Decorative: the screen's title and the name under it say
+                // whose profile this is; "Your account, image" added nothing.
+                ExcludeSemantics(
+                  child: Avatar(
+                    initials: accountInitials(displayName),
+                    color: AppColors.hueAqua,
+                    size: 84,
+                    fontSize: FontSizes.display,
+                    ar: s.rtl,
+                  ),
                 ),
                 if (displayName.isNotEmpty) ...[
                   const SizedBox(height: 14),
@@ -125,7 +127,7 @@ class ProfileScreen extends ConsumerWidget {
                   Text(
                     s.strings.profile.acct_load_failed,
                     textAlign: TextAlign.center,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                    style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                   ),
                   const SizedBox(height: 8),
                   PButton(
@@ -141,7 +143,8 @@ class ProfileScreen extends ConsumerWidget {
                 // The handle doubles as the QR entry point — tapping it opens
                 // the same sheet as the app-bar button.
                 if (summary?.handle != null && summary!.handle!.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  // 3, not 10: the pill sits centred in a 48dp target.
+                  const SizedBox(height: 3),
                   _HandleQrPill(handle: summary.handle!, name: displayName),
                 ],
                 // `.profile-head .chip-wrap` — the patient's own chronic
@@ -644,41 +647,59 @@ class _ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    // `.list-row:active { background: ink50 }`.
-    return PressHighlight(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(border: first ? null : const Border(top: BorderSide(color: AppColors.ink100))),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-        child: Row(
-          children: [
-            IconSquare(icon, bg: iconBg ?? s.accent.bg, fg: iconFg ?? s.accent.d, size: 34, radius: AppRadii.sm),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: Typo.body(ar: s.rtl)
-                        .copyWith(fontWeight: FontWeight.w500, color: labelColor ?? AppColors.textPrimary),
+    final large = BalsmWindow.isLargeText(context);
+    final value = switch (trailing) {
+      final trailing? => Text(
+          trailing,
+          style: Typo.bodySm(ar: s.rtl)
+              .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
+        ),
+      null => null,
+    };
+    // `.list-row:active { background: ink50 }`. One button that reads its
+    // label and current value together ("Language, English").
+    return MergeSemantics(
+      child: Semantics(
+        container: true,
+        button: true,
+        child: PressHighlight(
+          onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(border: first ? null : const Border(top: BorderSide(color: AppColors.ink100))),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+            child: Row(
+              children: [
+                IconSquare(icon, bg: iconBg ?? s.accent.bg, fg: iconFg ?? s.accent.d, size: 34, radius: AppRadii.sm),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: Typo.body(ar: s.rtl)
+                            .copyWith(fontWeight: FontWeight.w500, color: labelColor ?? AppColors.textPrimary),
+                      ),
+                      if (sub case final sub?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(sub, style: Typo.metaOf(context, ar: s.rtl)),
+                        ),
+                      // Large text: the value goes under the label instead of
+                      // squeezing it from the end.
+                      if (large && value != null) Padding(padding: const EdgeInsets.only(top: 2), child: value),
+                      if (trailingWidget case final trailingWidget? when large)
+                        Padding(padding: const EdgeInsets.only(top: 4), child: trailingWidget),
+                    ],
                   ),
-                  if (sub case final sub?)
-                    Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, style: Typo.meta(ar: s.rtl))),
-                ],
-              ),
-            ),
-            if (trailingWidget case final trailingWidget?) trailingWidget,
-            if (trailing case final trailing?)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8, start: 8),
-                child: Text(
-                  trailing,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
                 ),
-              ),
-            Chevron(rtl: s.rtl),
-          ],
+                if (trailingWidget case final trailingWidget? when !large) trailingWidget,
+                if (!large && value != null)
+                  Padding(padding: const EdgeInsetsDirectional.only(end: 8, start: 8), child: value),
+                Chevron(rtl: s.rtl),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -718,35 +739,43 @@ class _CompleteProfileCard extends StatelessWidget {
       child: Material(
         color: s.accent.bg,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          onTap: () => onlyBlood ? openMedicalProfile(context) : openPersonalDetails(context),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: s.accent.main, borderRadius: BorderRadius.circular(AppRadii.md)),
-                  child: const Icon(LucideIcons.userRoundPen, size: 20, color: AppColors.white),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.strings.profile.pc_title(s.gender),
-                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(missing, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
-                    ],
+        child: Semantics(
+          container: true,
+          button: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            onTap: () => onlyBlood ? openMedicalProfile(context) : openPersonalDetails(context),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: s.accent.main, borderRadius: BorderRadius.circular(AppRadii.md)),
+                    child: const Icon(LucideIcons.userRoundPen, size: 20, color: AppColors.white),
                   ),
-                ),
-                Icon(forwardChevron(context), size: 18, color: AppColors.textTertiary),
-              ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.strings.profile.pc_title(s.gender),
+                          style:
+                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          missing,
+                          style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(forwardChevron(context), size: 18, color: ContrastPalette.of(context).textTertiary),
+                ],
+              ),
             ),
           ),
         ),
@@ -800,7 +829,12 @@ void _showLanguageSheet(BuildContext context) {
           ...LanguageCode.supported.indexed.map(
             (e) => _SelectRow(
               label: e.$2.nativeName,
-              sub: e.$2.name(kCatalog),
+              // The language's name in the app's language, under its own
+              // name; left out where they are the same word ("English").
+              sub: switch (e.$2.name(kCatalog, locale: s.lang.value)) {
+                final n when n == e.$2.nativeName => null,
+                final n => n,
+              },
               code: e.$2.value.toUpperCase(),
               selected: e.$2 == s.lang,
               last: e.$1 == LanguageCode.supported.length - 1,
@@ -878,7 +912,13 @@ class _SheetShell extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                Expanded(child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700))),
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    header: true,
+                    child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                  ),
+                ),
               ],
             ),
           ),
@@ -887,7 +927,10 @@ class _SheetShell extends StatelessWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 0),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                child: Text(
+                  subtitle,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                ),
               ),
             ),
           const SizedBox(height: 8),
@@ -930,64 +973,100 @@ class _SelectRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: PressHighlight(
-        onTap: onTap,
-        radius: AppRadii.md,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-          decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink50))),
-          child: Row(
-            children: [
-              if (code case final code?) ...[
-                Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected ? s.accent.bg : AppColors.ink50,
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                  ),
-                  child: codeMono
-                      ? Text(
-                          code,
-                          style: Typo.num(size: 15, color: selected ? s.accent.d : AppColors.textSecondary),
-                        )
-                      : Text(
-                          code,
-                          style: Typo.display(ar: s.rtl).copyWith(
-                            fontSize: FontSizes.subheadSm,
-                            fontWeight: FontWeight.w700,
-                            color: selected ? s.accent.d : AppColors.textSecondary,
-                          ),
+    // At large text a badge beside the name squeezes the name until it breaks
+    // mid-word ("Engl/ish"): it goes under the name instead. At the designed
+    // size it stays in the row.
+    final large = BalsmWindow.isLargeText(context);
+    final pill = switch (badge) {
+      final badge? => Pill(badge, kind: badgeOk ? PillKind.neutral : PillKind.warn, dot: false, ar: s.rtl),
+      null => null,
+    };
+    // One choice in a list: a button that says whether it is the current one.
+    // The code tile repeats the label ("EN" beside "English"), so it is not read.
+    return MergeSemantics(
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: selected,
+        enabled: enabled,
+        inMutuallyExclusiveGroup: true,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.5,
+          child: PressHighlight(
+            onTap: onTap,
+            radius: AppRadii.md,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink50))),
+              child: Row(
+                children: [
+                  if (code case final code?) ...[
+                    ExcludeSemantics(
+                      child: Container(
+                        // At large text the code outgrows a fixed 44px tile
+                        // and is clipped: the tile grows around it instead.
+                        width: large ? null : 44,
+                        height: large ? null : 44,
+                        constraints: large ? const BoxConstraints(minWidth: 44, minHeight: 44) : null,
+                        padding: large ? const EdgeInsetsDirectional.all(6) : null,
+                        alignment: large ? null : Alignment.center,
+                        decoration: BoxDecoration(
+                          color: selected ? s.accent.bg : AppColors.ink50,
+                          borderRadius: BorderRadius.circular(AppRadii.md),
                         ),
-                ),
-                const SizedBox(width: 14),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                    ),
-                    if (sub case final sub?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                        child: Center(
+                          widthFactor: 1,
+                          heightFactor: 1,
+                          child: codeMono
+                              ? Text(
+                                  code,
+                                  style: Typo.num(
+                                    size: 15,
+                                    color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+                                  ),
+                                )
+                              : Text(
+                                  code,
+                                  style: Typo.display(ar: s.rtl).copyWith(
+                                    fontSize: FontSizes.subheadSm,
+                                    fontWeight: FontWeight.w700,
+                                    color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+                                  ),
+                                ),
+                        ),
                       ),
+                    ),
+                    const SizedBox(width: 14),
                   ],
-                ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          style:
+                              Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                        ),
+                        if (sub case final sub?)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(top: 3),
+                            child: Text(
+                              sub,
+                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                            ),
+                          ),
+                        if (pill != null && large)
+                          Padding(padding: const EdgeInsetsDirectional.only(top: 6), child: pill),
+                      ],
+                    ),
+                  ),
+                  if (pill != null && !large)
+                    Padding(padding: const EdgeInsetsDirectional.only(end: 8, start: 8), child: pill),
+                  if (selected)
+                    Icon(LucideIcons.checkCircle2, size: 22, color: ContrastPalette.of(context).accent(s.accent).main),
+                ],
               ),
-              if (badge case final badge?)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8, start: 8),
-                  child: Pill(badge, kind: badgeOk ? PillKind.neutral : PillKind.warn, dot: false, ar: s.rtl),
-                ),
-              if (selected) Icon(LucideIcons.checkCircle2, size: 22, color: s.accent.main),
-            ],
+            ),
           ),
         ),
       ),
@@ -1006,34 +1085,45 @@ class _HandleQrPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Semantics(
+      container: true,
       label: s.strings.profile.pd_share_qr,
       button: true,
       child: Pressable(
         onTap: () => openQrShare(context, s: s, name: name),
-        child: Container(
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: s.accent.bg,
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(color: AppColors.ink100),
-          ),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(LucideIcons.qrCode, size: 15, color: s.accent.d),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    '@$handle',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Typo.num(size: FontSizes.bodySm, color: s.accent.d).copyWith(fontWeight: FontWeight.w600),
-                  ),
+        // The 34dp pill, centred in a 48dp touch target.
+        // Floors, not fixed heights, so the handle is not clipped at large
+        // system text.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 34),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+              decoration: BoxDecoration(
+                color: s.accent.bg,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                border: Border.all(color: AppColors.ink100),
+              ),
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.qrCode, size: 15, color: s.accent.d),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        '@$handle',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            Typo.num(size: FontSizes.bodySm, color: s.accent.d).copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
