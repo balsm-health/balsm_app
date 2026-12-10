@@ -40,13 +40,12 @@ void main() {
     );
   });
 
-  const languages = [('en', false), ('ar', true)];
-
   group('Increase Contrast on every screen', () {
     for (final (screen, run) in sweepScreens) {
-      for (final (language, ar) in languages) {
-        testWidgets('$screen · $language', (tester) async {
-          final h = ScreenHarness(tester, size: const Size(360, 800), ar: ar, textScale: 1, highContrast: true);
+      for (final language in sweepLanguages) {
+        testWidgets('$screen · ${language.name}', (tester) async {
+          final h =
+              ScreenHarness(tester, size: const Size(360, 800), language: language, textScale: 1, highContrast: true);
           await h.setUp();
           final failures = <String>{};
           try {
@@ -141,61 +140,76 @@ final _greyInks = <Color>{
 /// (`ColoredBox`, a `DecoratedBox` colour, `Material`, `PhysicalModel`), with
 /// translucent washes above it blended in. Text under an `Opacity` below 1 is
 /// left out: it is dimmed on purpose (disabled, past).
-Set<String> aaaFailures(WidgetTester tester) {
-  final failures = <String>{};
-  for (final e in find.byType(RichText).evaluate()) {
-    final p = e.renderObject;
-    if (p is! RenderParagraph || !p.attached || !p.hasSize || p.size.isEmpty) continue;
-    final surface = _surface(e);
-    if (surface == null) continue;
-    void walk(InlineSpan span, TextStyle? inherited) {
-      final style = inherited?.merge(span.style) ?? span.style;
-      if (span is! TextSpan) return;
-      final text = span.text ?? '';
-      final color = style?.color;
-      // An icon is a glyph in a private-use code point: not text, and held to 3:1 by its own rules.
-      final isText = text.trim().runes.any((r) => r < 0xE000 || (r > 0xF8FF && r < 0xF0000));
-      if (isText && color != null && _greyInks.contains(color.withValues(alpha: 1))) {
-        final ratio = ColorContrast.ratio(Color.alphaBlend(color, surface), surface);
-        if (ratio < 7) {
-          failures.add('"${text.trim()}" ${_hex(color)} on ${_hex(surface)} = ${ratio.toStringAsFixed(2)}');
-        }
-      }
-      for (final child in span.children ?? const <InlineSpan>[]) {
-        walk(child, style);
-      }
-    }
+Set<String> aaaFailures(WidgetTester tester) => find
+    .byType(RichText)
+    .evaluate()
+    .map((e) => (e, e.renderObject))
+    .whereType<(Element, RenderParagraph)>()
+    .where((r) => r.$2.attached && r.$2.hasSize && !r.$2.size.isEmpty)
+    .expand((r) => _surface(r.$1).expand((surface) => _greyRunsUnder7(r.$2.text, surface)))
+    .toSet();
 
-    walk(p.text, null);
-  }
-  return failures;
+/// The runs of [text] in a grey ink below 7:1 against [surface].
+Iterable<String> _greyRunsUnder7(InlineSpan text, Color surface) => _runs(text, const TextStyle())
+    // An icon is a glyph in a private-use code point: not text, and held to 3:1 by its own rules.
+    .where((run) => run.text.trim().runes.any((r) => r < 0xE000 || (r > 0xF8FF && r < 0xF0000)))
+    .where((run) => _greyInks.contains(run.color.withValues(alpha: 1)))
+    .map((run) => (run: run, ratio: ColorContrast.ratio(Color.alphaBlend(run.color, surface), surface)))
+    .where((r) => r.ratio < 7)
+    .map((r) => '"${r.run.text.trim()}" ${_hex(r.run.color)} on ${_hex(surface)} = ${r.ratio.toStringAsFixed(2)}');
+
+/// Every text span in [span] that has a colour, with that colour: its own
+/// style merged onto [inherited], down the spans.
+Iterable<({String text, Color color})> _runs(InlineSpan span, TextStyle inherited) {
+  final style = inherited.merge(span.style);
+  return [span].whereType<TextSpan>().expand(
+        (t) => [
+          ...[t.text].whereType<String>().expand(
+                (text) => [style.color].whereType<Color>().map((color) => (text: text, color: color)),
+              ),
+          ...[t.children].whereType<List<InlineSpan>>().expand((c) => c).expand((child) => _runs(child, style)),
+        ],
+      );
 }
 
-/// The opaque colour behind [e], or null when [e] is dimmed by an [Opacity].
-Color? _surface(Element e) {
-  final washes = <Color>[];
-  var dimmed = false;
-  e.visitAncestorElements((a) {
-    final w = a.widget;
-    if (w is Opacity && w.opacity < 1) {
-      dimmed = true;
-      return false;
-    }
-    final fill = switch (w) {
-      ColoredBox(:final color) => color,
-      DecoratedBox(:final BoxDecoration decoration) when decoration.gradient == null => decoration.color,
-      Material(:final type) when type == MaterialType.transparency => null,
-      Material(:final color) => color ?? Theme.of(a).canvasColor,
-      PhysicalModel(:final color) => color,
-      PhysicalShape(:final color) => color,
-      _ => null,
-    };
-    if (fill == null || fill.a == 0) return true;
-    washes.add(fill);
-    return fill.a < 1;
-  });
-  if (dimmed) return null;
-  return washes.reversed.fold<Color>(AppColors.white, (under, wash) => Color.alphaBlend(wash, under));
+/// The opaque colour behind [e]: one, or none when [e] is dimmed by an
+/// [Opacity] before an opaque fill.
+Iterable<Color> _surface(Element e) {
+  // Nearest first, ending on the white page in case no ancestor is opaque.
+  final layers = [
+    ...e.debugGetDiagnosticChain().skip(1).map(_layer),
+    (dims: false, fill: [AppColors.white]),
+  ];
+  final end = layers.indexWhere((l) => l.dims || l.fill.any((c) => c.a >= 1));
+  final washes = layers.take(end + 1).expand((l) => l.fill).toList();
+  return [layers[end]]
+      .where((l) => !l.dims)
+      .map((_) => washes.reversed.fold<Color>(AppColors.white, (under, wash) => Color.alphaBlend(wash, under)));
+}
+
+/// Whether [a] dims what is under it, and the colour it fills with (none,
+/// or one that is not fully transparent).
+({bool dims, List<Color> fill}) _layer(Element a) {
+  final w = a.widget;
+  return (
+    dims: [w].whereType<Opacity>().any((o) => o.opacity < 1),
+    fill: [
+      ...[w].whereType<ColoredBox>().map((b) => b.color),
+      ...[w]
+          .whereType<DecoratedBox>()
+          .map((b) => b.decoration)
+          .whereType<BoxDecoration>()
+          .where((d) => d.gradient == null)
+          .map((d) => d.color)
+          .whereType<Color>(),
+      ...[w]
+          .whereType<Material>()
+          .where((m) => m.type != MaterialType.transparency)
+          .map((m) => [m.color, Theme.of(a).canvasColor].whereType<Color>().first),
+      ...[w].whereType<PhysicalModel>().map((m) => m.color),
+      ...[w].whereType<PhysicalShape>().map((m) => m.color),
+    ].where((c) => c.a > 0).toList(),
+  );
 }
 
 String _hex(Color c) => '#${c.toARGB32().toRadixString(16).padLeft(8, '0')}';

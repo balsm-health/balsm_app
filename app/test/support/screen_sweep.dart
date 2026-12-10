@@ -88,24 +88,71 @@ class _Snapshot implements EmergencySnapshotReader {
   Future<EmergencyCardSnapshot?> readSnapshot() async => snapshot;
 }
 
+/// The first element [parent] finds, or none; [Finder.first] throws when
+/// there is none.
+class _FirstFound extends ChainedFinder {
+  _FirstFound(super.parent);
+
+  @override
+  String get description => describeMatch(Plurality.many);
+
+  @override
+  String describeMatch(Plurality plurality) => '${parent.describeMatch(plurality)} (the first, if any)';
+
+  @override
+  Iterable<Element> filter(Iterable<Element> parentCandidates) => parentCandidates.take(1);
+}
+
 // ── Harness ─────────────────────────────────────────────────────────────────
 
 const _user = UserId.value('u-large-text');
 const _self = HealthProfileId.value('hp-large-text');
+
+/// A language the sweeps run in: its name in test titles, the app's language
+/// and the locale the app is pumped in.
+typedef SweepLanguage = ({String name, LanguageCode code, Locale locale});
+
+/// English and Arabic.
+const sweepLanguages = <SweepLanguage>[
+  (name: 'en', code: LanguageCode.en, locale: Locale('en')),
+  (name: 'ar', code: LanguageCode.ar, locale: Locale('ar', 'EG')),
+];
+
+/// How a screen is left to come to rest after a pump or a tap.
+typedef Wait = Future<void> Function(WidgetTester tester);
+
+/// Until nothing is scheduled.
+Future<void> settle(WidgetTester tester) => tester.pumpAndSettle();
+
+/// A frame and 400 ms, for a screen that never settles (a looping animation,
+/// a map loading tiles).
+Future<void> briefly(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// What the screen under test is put in as the app's home.
+typedef Frame = Widget Function(Widget screen);
+
+/// In a bare [Scaffold], for a widget that is part of a page.
+Widget inScaffold(Widget screen) => Scaffold(body: screen);
+
+/// As it is, for a screen that brings its own [Scaffold].
+Widget asPage(Widget screen) => screen;
 
 /// One screen at 200% text: pumps it, scrolls it through, and checks it.
 class ScreenHarness {
   ScreenHarness(
     this.tester, {
     required this.size,
-    required this.ar,
+    required this.language,
     this.textScale = largeTextScale,
     this.highContrast = false,
   });
 
   final WidgetTester tester;
   final Size size;
-  final bool ar;
+  final SweepLanguage language;
 
   /// The system text size the screens are pumped at.
   final double textScale;
@@ -117,16 +164,14 @@ class ScreenHarness {
   late final AppDatabase db;
   late final GlobalKVDataSource kv;
   late final SemanticsHandle _semantics;
-  final _errors = <String>[];
+  final _errors = <({String library, String error})>[];
   final _truncated = <String>{};
   final _overlaps = <String>{};
 
-  PatientAppState _newState() {
-    final s = PatientAppState()..attachFlags(flagsWith({AppFlags.motherChild: true}));
-    // Assigned rather than setLang(), which also writes prefs.
-    if (ar) s.lang = LanguageCode.ar;
-    return s;
-  }
+  // The language is assigned rather than set with setLang(), which also writes prefs.
+  PatientAppState _newState() => PatientAppState()
+    ..attachFlags(flagsWith({AppFlags.motherChild: true}))
+    ..lang = language.code;
 
   Future<void> setUp() async {
     _semantics = tester.ensureSemantics();
@@ -140,12 +185,11 @@ class ScreenHarness {
 
     _report = FlutterError.onError;
     FlutterError.onError = (d) {
-      // Tests have no network: map tiles and remote images fail to load. Those
-      // are the images, not the layout under test.
-      if (d.library == 'image resource service') return;
       // The error and the line of app code that built the widget at fault.
       final where = d.toString().split('\n').where((l) => l.contains('file:///') && !l.contains('/test/'));
-      _errors.add('${d.exceptionAsString().split('\n').first} ${where.take(1).join()}'.trim());
+      _errors.add(
+        (library: '${d.library}', error: '${d.exceptionAsString().split('\n').first} ${where.take(1).join()}'.trim()),
+      );
     };
   }
 
@@ -177,22 +221,26 @@ class ScreenHarness {
     return c;
   }
 
-  late ProviderContainer _container = container();
-
-  /// Pumps [screen] at [textScale] (200% by default). [seeded] is a [container] already holding
-  /// data; [overrides] gets a fresh one.
+  /// Pumps [screen] at [textScale] (200% by default) in a fresh [container]
+  /// with [overrides], put in the app by [frame] and left to rest by [wait].
   Future<void> pump(
     Widget screen, {
-    List<Override>? overrides,
-    ProviderContainer? seeded,
-    bool settle = true,
-    bool scaffold = true,
+    List<Override> overrides = const [],
+    Wait wait = settle,
+    Frame frame = inScaffold,
+  }) =>
+      pumpSeeded(screen, container(overrides), wait: wait, frame: frame);
+
+  /// Pumps [screen] like [pump], in [seeded], a [container] already holding data.
+  Future<void> pumpSeeded(
+    Widget screen,
+    ProviderContainer seeded, {
+    Wait wait = settle,
+    Frame frame = inScaffold,
   }) async {
-    if (overrides != null) _container = container(overrides);
-    if (seeded != null) _container = seeded;
     await tester.pumpWidget(
       UncontrolledProviderScope(
-        container: _container,
+        container: seeded,
         child: AppScope(
           state: state,
           child: AccentScope(
@@ -200,50 +248,48 @@ class ScreenHarness {
             child: MaterialApp(
               theme: balsmTheme(),
               highContrastTheme: balsmTheme(highContrast: true),
-              locale: ar ? const Locale('ar', 'EG') : const Locale('en'),
+              locale: language.locale,
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              supportedLocales: const [Locale('en'), Locale('ar', 'EG')],
+              supportedLocales: sweepLanguages.map((l) => l.locale),
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: TextScaler.linear(textScale), highContrast: highContrast),
                 child: Directionality(textDirection: state.dir, child: child!),
               ),
-              home: scaffold ? Scaffold(body: screen) : screen,
+              home: frame(screen),
             ),
           ),
         ),
       ),
     );
-    await frames(settle: settle);
+    await frames(wait);
   }
 
   /// Pumps a button that opens a sheet, and opens it.
-  Future<void> pumpSheet(void Function(BuildContext context) open, {List<Override>? overrides}) async {
+  Future<void> pumpSheet(void Function(BuildContext context) open, {List<Override> overrides = const []}) async {
     await pump(
       Builder(builder: (c) => Center(child: TextButton(onPressed: () => open(c), child: const Text('open')))),
       overrides: overrides,
     );
     await tester.tap(find.text('open'));
-    await frames();
+    await frames(settle);
   }
 
-  Future<void> frames({bool settle = true}) async {
-    if (settle) {
-      await tester.pumpAndSettle();
-    } else {
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-    }
+  /// Lets the screen come to rest by [wait], then collects what it shows.
+  Future<void> frames(Wait wait) async {
+    await wait(tester);
     _collectTruncated();
   }
 
-  Future<void> tap(Finder f, {bool settle = true}) async {
-    // A row below the fold of a lazy list is not built until scrolled to.
-    if (f.evaluate().isEmpty) await tester.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
+  /// Taps the first of [f], scrolling the first list down to it. A row below
+  /// the fold of a lazy list is not built until scrolled to; one already
+  /// built is only brought into view.
+  Future<void> tap(Finder f, {Wait wait = settle}) async {
+    await tester.scrollUntilVisible(_FirstFound(f), 200, scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(f.first);
     await tester.pump();
     await tester.tap(f.first);
-    await frames(settle: settle);
+    await frames(wait);
   }
 
   /// Every text on screen that was cut short, with the line of app code that
@@ -253,91 +299,100 @@ class ScreenHarness {
   /// characters") that the field's label does not repeat.
   void _collectTruncated() {
     _collectOverlaps();
-    for (final e in find.byType(RichText, skipOffstage: false).evaluate()) {
-      final p = e.renderObject;
-      if (p is! RenderParagraph || !p.hasSize || !p.attached) continue;
-      final text = p.text.toPlainText();
-      // Icon glyphs are one-character paragraphs in a fixed box.
-      if (text.trim().length < 2) continue;
-      // Measured a pixel wider, so a line that fits exactly is not taken for a wrap.
-      final clipped = p.size.height + 1 < p.getMaxIntrinsicHeight(p.size.width + 1);
-      // A word wider than its box is split across lines mid-word ("Profi/le").
-      // Counted where a reflow can fix it: the word fits the screen's content
-      // width but the layout squeezed it into a narrow column (under 60% of the
-      // screen). A heading that keeps most of the width beside a back button
-      // can still break a long word on a 320pt phone; so can a web address.
-      final word = p.getMinIntrinsicWidth(double.infinity);
-      final split = word > p.size.width + 1 &&
-          word <= size.width - 40 &&
-          p.size.width < size.width * 0.6 &&
-          !text.startsWith('http');
-      if (p.didExceedMaxLines || clipped || split) {
-        final source = debugTransformDebugCreator([DiagnosticsDebugCreator(DebugCreator(e))])
-            .map((n) => n.toStringDeep())
-            .join(' ')
-            .split(RegExp(r'\s'))
-            .where((w) => w.contains('file:///'))
-            .take(1)
-            .join();
-        // A package's own text (the map's attribution) is not ours to lay out.
-        if (source.contains('.pub-cache')) continue;
-        final where = source.split('/lib/').last;
-        final how = p.didExceedMaxLines
-            ? 'ellipsised'
-            : clipped
-                ? 'clipped'
-                : 'split mid-word';
-        _truncated.add('"$text" ($how, ${p.size}) $where');
-      }
-    }
+    _truncated.addAll(
+      _paragraphs(find.byType(RichText, skipOffstage: false))
+          .expand((r) => _howCutShort(r.$2).take(1).map((how) => (element: r.$1, paragraph: r.$2, how: how)))
+          .map((cut) => (cut: cut, source: _sourceOf(cut.element)))
+          // A package's own text (the map's attribution) is not ours to lay out.
+          .where((r) => !r.source.contains('.pub-cache'))
+          .map(
+            (r) => '"${r.cut.paragraph.text.toPlainText()}" (${r.cut.how}, ${r.cut.paragraph.size}) '
+                '${r.source.split('/lib/').last}',
+          ),
+    );
   }
+
+  /// The laid-out paragraphs [f] finds, leaving out icon glyphs (one-character
+  /// paragraphs in a fixed box).
+  Iterable<(Element, RenderParagraph)> _paragraphs(Finder f) => f
+      .evaluate()
+      .map((e) => (e, e.renderObject))
+      .whereType<(Element, RenderParagraph)>()
+      .where((r) => r.$2.hasSize && r.$2.attached && r.$2.text.toPlainText().trim().length > 1);
+
+  /// How [p] was cut short, the first that applies: ellipsised at its
+  /// `maxLines`, clipped by a box shorter than its text, or split mid-word.
+  Iterable<String> _howCutShort(RenderParagraph p) => [
+        ('ellipsised', _ellipsised),
+        ('clipped', _clipped),
+        ('split mid-word', _splitMidWord),
+      ].where((r) => r.$2(p)).map((r) => r.$1);
+
+  bool _ellipsised(RenderParagraph p) => p.didExceedMaxLines;
+
+  // Measured a pixel wider, so a line that fits exactly is not taken for a wrap.
+  bool _clipped(RenderParagraph p) => p.size.height + 1 < p.getMaxIntrinsicHeight(p.size.width + 1);
+
+  // A word wider than its box is split across lines mid-word ("Profi/le").
+  // Counted where a reflow can fix it: the word fits the screen's content
+  // width but the layout squeezed it into a narrow column (under 60% of the
+  // screen). A heading that keeps most of the width beside a back button
+  // can still break a long word on a 320pt phone; so can a web address.
+  bool _splitMidWord(RenderParagraph p) {
+    final word = p.getMinIntrinsicWidth(double.infinity);
+    return word > p.size.width + 1 &&
+        word <= size.width - 40 &&
+        p.size.width < size.width * 0.6 &&
+        !p.text.toPlainText().startsWith('http');
+  }
+
+  /// The first `file:///` location in the creation chain of [e].
+  String _sourceOf(Element e) => debugTransformDebugCreator([DiagnosticsDebugCreator(DebugCreator(e))])
+      .map((n) => n.toStringDeep())
+      .join(' ')
+      .split(RegExp(r'\s'))
+      .where((w) => w.contains('file:///'))
+      .take(1)
+      .join();
 
   /// Text the corner language pill sits on: a floating control over the
   /// screen's own text (the welcome title scrolling under the pill at large
   /// text). Only the part of a text inside its scroll viewport counts.
-  void _collectOverlaps() {
-    final pills = find.byType(LanguagePill).evaluate().toList();
-    if (pills.isEmpty) return;
-    final pill = pills.first;
-    final box = pill.renderObject! as RenderBox;
-    if (!box.hasSize || !box.attached) return;
-    final pillRect = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+  void _collectOverlaps() => _overlaps.addAll(
+        find
+            .byType(LanguagePill)
+            .evaluate()
+            .take(1)
+            .map((pill) => (pill: pill, box: pill.renderObject! as RenderBox))
+            .where((p) => p.box.hasSize && p.box.attached)
+            .expand((p) => _textUnder(p.pill, _globalRect(p.box))),
+      );
+
+  /// Every text [pill] (drawn at [pillRect]) covers, outside the pill itself.
+  Iterable<String> _textUnder(Element pill, Rect pillRect) {
     final inPill = find.descendant(of: find.byWidget(pill.widget), matching: find.byType(RichText)).evaluate().toSet();
-    find
-        .byType(RichText)
-        .evaluate()
-        .where((e) => !inPill.contains(e))
-        .map((e) => (e, e.renderObject))
-        .whereType<(Element, RenderParagraph)>()
-        .where((r) => r.$2.hasSize && r.$2.attached && r.$2.text.toPlainText().trim().length > 1)
-        .forEach(_checkOverlap(pillRect));
+    return _paragraphs(find.byType(RichText))
+        .where((r) => !inPill.contains(r.$1))
+        .map((r) => (paragraph: r.$2, rect: _visibleRect(r.$2)))
+        .where((r) => r.rect.width > 0 && r.rect.height > 0)
+        .map((r) => (paragraph: r.paragraph, overlap: r.rect.intersect(pillRect)))
+        .where((r) => r.overlap.width > 1 && r.overlap.height > 1)
+        .map((r) => '"${r.paragraph.text.toPlainText()}" under the language pill at $pillRect');
   }
 
-  void Function((Element, RenderParagraph)) _checkOverlap(Rect pillRect) => (r) {
-        final p = r.$2;
-        var rect = MatrixUtils.transformRect(p.getTransformTo(null), Offset.zero & p.size);
-        if (RenderAbstractViewport.maybeOf(p) case final RenderBox viewport when viewport.hasSize) {
-          rect = rect.intersect(
-            MatrixUtils.transformRect(viewport.getTransformTo(null), Offset.zero & viewport.size),
-          );
-        }
-        if (rect.width <= 0 || rect.height <= 0) return;
-        final overlap = rect.intersect(pillRect);
-        if (overlap.width > 1 && overlap.height > 1) {
-          _overlaps.add('"${p.text.toPlainText()}" under the language pill at $pillRect');
-        }
-      };
+  /// Where [p] is on screen, cut to its scroll viewport when it has one.
+  Rect _visibleRect(RenderParagraph p) => [RenderAbstractViewport.maybeOf(p)]
+      .whereType<RenderBox>()
+      .where((viewport) => viewport.hasSize)
+      .map(_globalRect)
+      .fold(_globalRect(p), (rect, viewport) => rect.intersect(viewport));
+
+  Rect _globalRect(RenderBox box) => MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
 
   /// Scrolls every vertical list on screen from top to bottom, so rows built
-  /// lazily are laid out (and checked) too.
+  /// lazily are laid out (and checked) too. At most 60 steps.
   Future<void> scrollThrough() async {
-    for (var step = 0; step < 60; step++) {
-      final open = tester
-          .stateList<ScrollableState>(find.byType(Scrollable))
-          .map((s) => s.position)
-          .where((p) => p.axis == Axis.vertical && p.hasContentDimensions && p.pixels < p.maxScrollExtent - 1)
-          .toList();
-      if (open.isEmpty) return;
+    for (var step = 0, open = _unfinishedLists(); step < 60 && open.isNotEmpty; step++, open = _unfinishedLists()) {
       for (final p in open) {
         p.jumpTo(math.min(p.pixels + p.viewportDimension * 0.6, p.maxScrollExtent));
       }
@@ -345,6 +400,13 @@ class ScreenHarness {
       _collectTruncated();
     }
   }
+
+  /// The vertical lists on screen not yet scrolled to their end.
+  List<ScrollPosition> _unfinishedLists() => tester
+      .stateList<ScrollableState>(find.byType(Scrollable))
+      .map((s) => s.position)
+      .where((p) => p.axis == Axis.vertical && p.hasContentDimensions && p.pixels < p.maxScrollExtent - 1)
+      .toList();
 
   /// Takes the screen down and lets its timers and queries finish while the
   /// test clock still runs, so the database can close after it.
@@ -358,7 +420,13 @@ class ScreenHarness {
   /// floating control.
   Future<void> verifyLayout() async {
     await _settleAtTop();
-    expect(_errors, isEmpty, reason: 'layout errors at ${size.width}×${size.height}, text ×$textScale');
+    expect(
+      // Tests have no network: map tiles and remote images fail to load. Those
+      // are the images, not the layout under test.
+      _errors.where((e) => e.library != 'image resource service').map((e) => e.error).toList(),
+      isEmpty,
+      reason: 'layout errors at ${size.width}×${size.height}, text ×$textScale',
+    );
     expect(
       _overlaps,
       isEmpty,
@@ -457,25 +525,28 @@ final _profile = HealthProfile(
   displayName: 'Jane Doe',
 );
 
-/// A week of readings, newest first as the store gives them.
-List<CheckIn> _week() => List.generate(
-      7,
-      (d) => CheckIn(
-        id: CheckInId.value('chk-$d'),
-        healthProfileId: _self,
-        recordedAt: DateTime(_now.year, _now.month, _now.day - d, 9),
-        mood: Mood(d % 5 + 1),
-        painLevel: PainLevel(d % 4),
-        painSites: const {},
-        symptoms: d == 0 ? {SymptomId.headache} : const {},
-        vitals: Vitals(
-          systolic: 150 + d,
-          diastolic: 85,
-          glucoseFasting: 98 + d,
-          spo2: 97,
-          heartRate: 72,
-          weightKg: double.parse((70.4 + d * 0.1).toStringAsFixed(1)),
-        ),
+/// A week of readings, newest first as the store gives them; a headache today.
+List<CheckIn> _week() => [
+      _reading(0, symptoms: {SymptomId.headache}),
+      ...List.generate(6, (d) => _reading(d + 1)),
+    ];
+
+/// The reading taken [d] days ago.
+CheckIn _reading(int d, {Set<SymptomId> symptoms = const {}}) => CheckIn(
+      id: CheckInId.value('chk-$d'),
+      healthProfileId: _self,
+      recordedAt: DateTime(_now.year, _now.month, _now.day - d, 9),
+      mood: Mood(d % 5 + 1),
+      painLevel: PainLevel(d % 4),
+      painSites: const {},
+      symptoms: symptoms,
+      vitals: Vitals(
+        systolic: 150 + d,
+        diastolic: 85,
+        glucoseFasting: 98 + d,
+        spo2: 97,
+        heartRate: 72,
+        weightKg: double.parse((70.4 + d * 0.1).toStringAsFixed(1)),
       ),
     );
 
@@ -514,10 +585,21 @@ List<TodayDose> _doses() => [
       TodayDose(medication: _beta, scheduledAt: _today(23, 30)),
     ];
 
-List<Override> _medsOverrides({bool data = true}) => [
-      todayDosesProvider.overrideWith((ref) async => data ? _doses() : const <TodayDose>[]),
-      medicationListProvider.overrideWith((ref) => Stream.value(data ? [_alpha, _beta] : const <Medication>[])),
-      prescriptionListProvider.overrideWith((ref) => Stream.value(data ? [_clinicRx] : const <Prescription>[])),
+/// Today's doses, two medications and a prescription.
+List<Override> _meds() => _medsWith(doses: _doses(), medications: [_alpha, _beta], prescriptions: [_clinicRx]);
+
+/// No doses, medications or prescriptions.
+List<Override> _noMeds() => _medsWith(doses: const [], medications: const [], prescriptions: const []);
+
+List<Override> _medsWith({
+  required List<TodayDose> doses,
+  required List<Medication> medications,
+  required List<Prescription> prescriptions,
+}) =>
+    [
+      todayDosesProvider.overrideWith((ref) async => doses),
+      medicationListProvider.overrideWith((ref) => Stream.value(medications)),
+      prescriptionListProvider.overrideWith((ref) => Stream.value(prescriptions)),
       weekAdherenceProvider.overrideWith((ref) async => const WeekAdherence(scheduled: 14, taken: 12)),
     ];
 
@@ -623,12 +705,12 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
           const HomeScreen(),
           overrides: [
             checkInHistoryProvider.overrideWith((ref) => Stream.value(_week())),
-            ..._medsOverrides(),
+            ..._meds(),
             emergencySnapshotReaderProvider.overrideWithValue(
               _Snapshot(EmergencyCardSnapshot(createdAt: _at, bloodType: BloodType.oPositive)),
             ),
           ],
-          settle: false,
+          wait: briefly,
         ),
   ),
   // MASTER.md Q5: at 200% the labels wrap to two lines and the bar grows.
@@ -651,7 +733,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
     (h) => h.pump(
           Builder(builder: (c) => ReportFlow(s: AppScope.of(c))),
           overrides: [trackedCheckInMetricsProvider.overrideWithValue(CheckInMetric.defaultFullCheckup)],
-          scaffold: false,
+          frame: asPage,
         ),
   ),
   (
@@ -663,7 +745,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
           trackedCheckInMetricsProvider.overrideWithValue(const [CheckInMetric.mood]),
           medicationListProvider.overrideWith((ref) => Stream.value([_alpha, _beta])),
         ],
-        scaffold: false,
+        frame: asPage,
       );
       await h.tap(find.byType(MoodCell).at(3));
       await h.tap(find.text(h.state.strings.common.continue_));
@@ -673,7 +755,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
     'check-in: summary',
     (h) => h.pump(
           Builder(builder: (c) => ReportFlow(s: AppScope.of(c), debugShowSummary: true)),
-          scaffold: false,
+          frame: asPage,
         ),
   ),
   (
@@ -701,25 +783,25 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
       return h.pump(
         RecordDetailScreen(record: record),
         overrides: [recordDocumentProvider(record.id).overrideWith((ref) => Stream.value(record))],
-        scaffold: false,
+        frame: asPage,
       );
     },
   ),
 
   // Medications.
-  ('meds tab: today', (h) => h.pump(const MedsScreen(), overrides: _medsOverrides())),
-  ('meds tab: empty', (h) => h.pump(const MedsScreen(), overrides: _medsOverrides(data: false))),
+  ('meds tab: today', (h) => h.pump(const MedsScreen(), overrides: _meds())),
+  ('meds tab: empty', (h) => h.pump(const MedsScreen(), overrides: _noMeds())),
   (
     'meds tab: add medication',
     (h) async {
-      await h.pump(const MedsScreen(), overrides: _medsOverrides(data: false));
+      await h.pump(const MedsScreen(), overrides: _noMeds());
       await h.tap(find.bySemanticsLabel(h.state.strings.meds.med_add_title));
     },
   ),
   (
     'meds tab: dose actions',
     (h) async {
-      await h.pump(const MedsScreen(), overrides: _medsOverrides());
+      await h.pump(const MedsScreen(), overrides: _meds());
       await h.tap(find.text('Placebex'));
     },
   ),
@@ -748,7 +830,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
         now: _now,
         obName: 'Test Doctor',
       );
-      await h.pump(const PregnancyScreen(), seeded: c);
+      await h.pumpSeeded(const PregnancyScreen(), c);
     },
   ),
   (
@@ -770,7 +852,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
           profileId: k.id,
         );
       }
-      await h.pump(VaccinationsScreen(id: k.id), seeded: c);
+      await h.pumpSeeded(VaccinationsScreen(id: k.id), c);
     },
   ),
   (
@@ -778,7 +860,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
     (h) async {
       final c = h.container();
       final k = await _kid(c);
-      await h.pump(AddVaccinationScreen(id: k.id), seeded: c);
+      await h.pumpSeeded(AddVaccinationScreen(id: k.id), c);
     },
   ),
   (
@@ -795,7 +877,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
           profileId: k.id,
         );
       }
-      await h.pump(GrowthScreen(id: k.id), seeded: c);
+      await h.pumpSeeded(GrowthScreen(id: k.id), c);
     },
   ),
 
@@ -837,7 +919,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
     (h) async {
       final c = h.container();
       await _kid(c);
-      await h.pump(const FamilyScreen(), seeded: c);
+      await h.pumpSeeded(const FamilyScreen(), c);
     },
   ),
   (
@@ -845,7 +927,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
     (h) async {
       final c = h.container();
       final k = await _kid(c);
-      await h.pump(MemberScreen(id: k.id), seeded: c);
+      await h.pumpSeeded(MemberScreen(id: k.id), c);
     },
   ),
   (
@@ -853,7 +935,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
     (h) async {
       final c = h.container();
       final k = await _kid(c);
-      await h.pump(MemberCardScreen(id: k.id), seeded: c);
+      await h.pumpSeeded(MemberCardScreen(id: k.id), c);
     },
   ),
   ('family: add member', (h) => h.pump(const AddMemberScreen())),
@@ -874,8 +956,8 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
   (
     'map: list mode',
     (h) async {
-      await h.pump(const MapScreen(), overrides: _careDirectory(), settle: false);
-      await h.tap(find.text(h.state.strings.care.map_list), settle: false);
+      await h.pump(const MapScreen(), overrides: _careDirectory(), wait: briefly);
+      await h.tap(find.text(h.state.strings.care.map_list), wait: briefly);
     },
   ),
   (
@@ -923,7 +1005,7 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
         ),
   ),
   // The aura loops forever, so the walkthrough never settles.
-  ('walkthrough', (h) => h.pump(const WalkthroughScreen(), settle: false)),
+  ('walkthrough', (h) => h.pump(const WalkthroughScreen(), wait: briefly)),
 
   // Signing in.
   ('auth: welcome', (h) => h.pump(const AuthRouter(), overrides: _auth())),

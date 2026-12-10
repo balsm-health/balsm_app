@@ -48,14 +48,13 @@ void main() {
     );
   });
 
-  const languages = [('en', false), ('ar', true)];
   const phones = <(String, Size)>[('360×800', Size(360, 800)), ('320×568', Size(320, 568))];
 
   for (final (screen, run) in sweepScreens) {
     for (final (phone, size) in phones) {
-      for (final (language, ar) in languages) {
-        testWidgets('$screen · $phone · $language', (tester) async {
-          final h = ScreenHarness(tester, size: size, ar: ar);
+      for (final language in sweepLanguages) {
+        testWidgets('$screen · $phone · ${language.name}', (tester) async {
+          final h = ScreenHarness(tester, size: size, language: language);
           await h.setUp();
           try {
             await run(h);
