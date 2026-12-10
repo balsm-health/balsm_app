@@ -12,6 +12,69 @@ Entries are grouped as **Added**, **Changed**, **Fixed**, **Removed** and
 **Security**, one line each, written so someone who was not there understands
 what changed and why it matters.
 
+## [0.9.0] - Unreleased
+
+### Added
+
+- Medications and the patient's own prescriptions can be deleted by swiping a row, from its menu, or several at once with Select, each after a confirmation; a deleted medication leaves today's schedule and keeps its dose history, and Arabic counts now use the right plural forms. ([#145](https://github.com/balsm-health/balsm_app/pull/145))
+- Records, medicines and readings that someone else added, changed or shared now show who it was, and open a history of every change that cannot be edited. ([#165](https://github.com/balsm-health/balsm_app/pull/165))
+- A family member's profile now has a medical profile for her blood type, allergies and long-term conditions, a Trends screen drawn from her own readings and growth, and pregnancy tracking for a woman whose profile you manage, kept on her own profile. ([#165](https://github.com/balsm-health/balsm_app/pull/165))
+- When Balsm is under maintenance, the app now says so: a card above the tab bar counts down to the end and shows what still works, actions that need the server explain they are paused, and during a full outage your emergency card and the emergency number stay one tap away. ([#165](https://github.com/balsm-health/balsm_app/pull/165))
+- The first-run walkthrough now has the same English / Arabic switch as the welcome screen, so you can change language before reading the story. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+
+### Changed
+
+- On first launch Balsm now opens in your phone's language when it is Arabic or English, and in Arabic for any other language, instead of always opening in English. A language you have chosen is still kept. ([#100](https://github.com/balsm-health/balsm_app/issues/100))
+- Recent reports on the home screen, and the reports list in Trends, show one row per date instead of one per check-in, and tapping it opens every reading logged that day, each at its own time. ([#144](https://github.com/balsm-health/balsm_app/pull/144))
+- You can now edit a reading you logged: tap it on the day's records to open it in the same form, already filled in. Records open in the full add-record form to edit, and the records list shows each record's date on its own line. ([#165](https://github.com/balsm-health/balsm_app/pull/165))
+- On an adult family member's Home, "Log for {name}" opens the full check-in for them; a child's still opens Quick log with the child readings ([#165](https://github.com/balsm-health/balsm_app/pull/165))
+- Quick log for a child family member drops blood pressure, glucose and the full check-in, and files a child's weight in the growth log ([#165](https://github.com/balsm-health/balsm_app/pull/165))
+- The full check-in names the active family member ("How is Sara feeling today?", «كيف حال سارة اليوم؟») instead of speaking to the account holder, and shows Quick log's "Logging for" banner. ([#165](https://github.com/balsm-health/balsm_app/pull/165))
+- Vitals entry (blood pressure, glucose, weight, SpO₂, pulse) refuses a value that cannot be real, such as a mistyped `999`. Digits typed on an Arabic or Persian keyboard are read as numbers in the phone, date-of-birth and health-profile fields, and email addresses are checked for shape before sign-in. Under the hood the app moves to Flutter 3.50, Riverpod 3 and go_router 18, and every screen reads one shared set of colours, corner radii and type sizes. ([#167](https://github.com/balsm-health/balsm_app/pull/167))
+- Choosing a blood type looks and works the same on every screen (your profile, a family member and a newborn): the eight standard types plus "Not sure". A blood type you already saved, including a rare one, is still shown. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- On Android, pressing back on the last screen now asks "Exit Balsm?" before closing the app, so it is no longer closed by an accidental back press; Records, Trends and Prescriptions go back up to Home or Meds first. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- Starting pregnancy tracking now chooses the number of babies with a − / + stepper from 1 to 8 that names the pregnancy as you go (twins, triplets…), and the form can take the next antenatal visit straight away, so a mother does not have to add it afterwards. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- Code health: the analyzer backlog is cleared, with no info-level issues left in any package, so new warnings stand out
+  and CI can fail on them. No change to what the app does.
+  ([#169](https://github.com/balsm-health/balsm_app/pull/169))
+- Each week of pregnancy guidance now shows the baby's size, the tests usually due, warning signs to call the doctor about, the week's topics and the sources behind it, compact on the Pregnancy screen and in full in Week by week; all of its wording comes with the guidance from the server ([#169](https://github.com/balsm-health/balsm_app/pull/169))
+- Pregnancy week guidance now shows the baby's illustration for the weeks that have one, loaded from Balsm's image server ([#170](https://github.com/balsm-health/balsm_app/pull/170))
+  Pregnancy week illustrations now come as media with variants: the app picks the light or dark rendition that fits the screen, shows the smaller thumbnail on the card, and fetches every variant together so the image server never learns which week or option is being viewed ([#170](https://github.com/balsm-health/balsm_app/pull/170))
+- The iOS app is now signed under the Al-Balsm Systems Apple team, and its universal links and saved-password association point at that team, so links to app.balsm.health keep opening the app; on Android, app.balsm.health now names the app's Play and upload signing keys, so its links open the app instead of the browser. ([#171](https://github.com/balsm-health/balsm_app/pull/171))
+
+### Fixed
+
+- Each reading on a check-in's day screen (mood, a vital, pain or symptoms) can now be deleted from its menu, by swiping it, or several at once with Select, after a confirmation, so a patient can remove an entry they logged by mistake; a check-in left empty is deleted with its photo. ([#142](https://github.com/balsm-health/balsm_app/pull/142))
+- A blood-pressure reading logged on its own no longer shows a 0/10 pain entry on its day screen, in the check-in history or in the pain trend. ([#143](https://github.com/balsm-health/balsm_app/pull/143))
+- The map no longer reloads its places and asks for the location again each time its tab is opened, returns to the view the patient left, and opens centred on their position instead of a fixed point. ([#147](https://github.com/balsm-health/balsm_app/pull/147))
+- Arabic copy now addresses the patient in their own gender — check-in prompts and mood words such as متعب/متعبة, and instructions across the app — where it was fixed in one form. ([#148](https://github.com/balsm-health/balsm_app/pull/148))
+- An account used on this device only can now save its profile details (name, gender, date of birth and the rest), kept on the phone and passed to the new online account when it is connected; before, every save failed as offline. ([#150](https://github.com/balsm-health/balsm_app/pull/150))
+- Directions on a nearby-care facility opens a route to the place again. On
+  Android the tap did nothing at all, and where a maps link did open, it
+  searched for the facility's English name, which the directory often does
+  not have.
+  ([#151](https://github.com/balsm-health/balsm_app/issues/151))
+- Adding a family member by hand no longer overflows at the bottom while the
+  keyboard is open. The form now scrolls under its title, so Add and "Scan a
+  QR code instead" can always be reached above the keyboard.
+  ([#156](https://github.com/balsm-health/balsm_app/issues/156))
+- A gender you change in Personal details now applies across the app as soon as you save it, so Arabic text addresses you correctly and the body map shows the right figure without reopening that screen. ([#158](https://github.com/balsm-health/balsm_app/issues/158))
+- If going online failed while your files were being moved, your medicines and records no longer disappear until you try again: the app now puts everything back as it was. ([#166](https://github.com/balsm-health/balsm_app/pull/166))
+- Baby cards on the pregnancy screen sit in a two-column grid and are all the same height, whether or not a baby has a measurement or a long name; a single baby keeps one column instead of stretching across the page. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- A family member's doctors stay on this phone: care-team cloud sync now covers only your own profile, so a member's doctors are never uploaded with your account and your care team is never pulled into a member's profile. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- The Emergency numbers screen now follows the country you are in, instead of always showing Egypt's numbers: Egypt keeps its four lines, other countries show their national emergency number, and a country with none on file says so. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- The first-run walkthrough now has a Back button beside Next on every slide after the first (the last one included) that slides in and out smoothly, "Next" fades into "Get started" within the same button, and the button's glow matches its own colour instead of the slide's green. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- The sign-in code screen no longer tells you a code was sent to "you@example.com" when it has no address to show; it says "your email" instead. The six code boxes read left to right in Arabic and English alike, from one shared component. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- Pregnancy tracking keeps to its limits: "Add a baby" stops at eight babies instead of adding a ninth, and the due-date picker no longer offers a day too far ahead late in the evening, which made "Start tracking" fail with "Couldn't save". ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- Upgrading to family profiles can no longer leave your own health profile treated as a family member's if the app is closed in the middle of the upgrade, and switching to a family member now finishes before anything you save goes to the new person. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- Editing a record's name, type, date or tags now shows on its detail page straight away instead of keeping the old values until you reopen it. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- Dev Config opens only for a deliberate shake of the phone, no longer for a small bump or a knock on the table. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- Swiping forward on the last walkthrough slide no longer jumps to the welcome screen; only Get started (or Skip) leaves the walkthrough. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- The web app builds again: saving data in the browser no longer uses a shortcut the web compiler rejects. ([#168](https://github.com/balsm-health/balsm_app/pull/168))
+- The iPhone prompt for saving your emergency QR code to Photos now says that is what it does, the privacy declaration lists the location used to find nearby places, and Android no longer asks for notification permissions the app doesn't use. ([#169](https://github.com/balsm-health/balsm_app/pull/169))
+- If this phone can no longer open the health record saved before an update, Balsm now says so when it starts and offers to start fresh, keeping the unreadable data aside, instead of staying stuck on sign-in. ([#172](https://github.com/balsm-health/balsm_app/issues/172))
+- When camera or photo access is turned off, taking a photo, scanning a QR code and saving your QR code to Photos now say so and offer a Settings shortcut, instead of doing nothing or showing a generic error. ([#56](https://github.com/balsm-health/balsm_app/issues/56))
+
 ## [0.8.0] - Unreleased
 
 ### Added
