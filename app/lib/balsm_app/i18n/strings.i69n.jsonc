@@ -139,10 +139,13 @@
     "resent_maybe": "If the email has an account, we sent a new code.",
     "use_other_email": "Use a different email",
     "new_create": "I'm new: create an account",
-    // The Gmail / Workspace shortcut's alert dialog, over the next screen after sign-in.
+    // The alert dialog over the next screen after the server linked Apple/Google on its own (a verified Gmail,
+    // iCloud or Outlook address). The account may have no password, so the body says "your email" only.
+    // _plain: Apple did not share the address this time.
     "dialog_title": "Signed in to your existing Balsm account",
-    "dialog_linked": "Google is now linked.",
-    "dialog_body(String email)": "You can sign in with Google or with your email and password. We sent a heads-up to $email.",
+    "dialog_linked(String p)": "$p is now linked.",
+    "dialog_body(String p, String email)": "You can sign in with $p or with your email. We sent a heads-up to $email.",
+    "dialog_body_plain(String p)": "You can sign in with $p or with your email. We sent a heads-up to your account’s email.",
     "ways_heading": "Ways to sign in",
     "new_badge": "New",
     "a11y_method_new(String method)": "$method, new",

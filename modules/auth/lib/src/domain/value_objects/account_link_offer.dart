@@ -5,6 +5,9 @@ enum LinkProvider {
 
   /// `google` / `apple` on the wire; anything else reads as Google.
   static LinkProvider fromWire(String raw) => raw == 'apple' ? apple : google;
+
+  /// The brand name people see ("Google", "Apple"), never translated.
+  String get displayName => switch (this) { google => 'Google', apple => 'Apple' };
 }
 
 /// A first Apple/Google sign-in whose person may already have a Balsm account

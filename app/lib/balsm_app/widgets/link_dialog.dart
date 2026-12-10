@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:auth/auth.dart' show LinkProvider;
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
@@ -13,23 +14,27 @@ import '../app_state.dart';
 import '../kit.dart';
 import '../routes.dart';
 
-/// The Gmail / Workspace shortcut (linking.jsx `LnLinkDialog`): Google signed
-/// the person straight in to the existing account that address uses, and the
-/// server linked it. [email] is that account's address, where the heads-up
-/// went. Display only — never logged.
+/// The verified-address shortcut (linking.jsx `LnLinkDialog`): [provider]
+/// (Google for a Gmail / Workspace address, Apple for iCloud, Gmail, Outlook…)
+/// signed the person straight in to the existing account that address uses,
+/// and the server linked it. [email] is that account's address, where the
+/// heads-up went; empty when Apple did not share it this time. Display only —
+/// never logged.
 @immutable
 class LinkNotice {
-  const LinkNotice({required this.email, required this.serial});
+  const LinkNotice({required this.provider, required this.email, required this.serial});
+  final LinkProvider provider;
   final String email;
 
   /// Tells one notice from the next.
   final int serial;
 
   @override
-  bool operator ==(Object other) => other is LinkNotice && other.email == email && other.serial == serial;
+  bool operator ==(Object other) =>
+      other is LinkNotice && other.provider == provider && other.email == email && other.serial == serial;
 
   @override
-  int get hashCode => Object.hash(email, serial);
+  int get hashCode => Object.hash(provider, email, serial);
 }
 
 /// A notice waiting to be shown. Set after sign-in; [LinkDialogHost] opens the
@@ -40,7 +45,8 @@ class LinkNoticeController extends Notifier<LinkNotice?> {
   @override
   LinkNotice? build() => null;
 
-  void show(String email) => state = LinkNotice(email: email, serial: ++_serial);
+  void show(LinkProvider provider, String email) =>
+      state = LinkNotice(provider: provider, email: email, serial: ++_serial);
 
   void dismiss() => state = null;
 }
@@ -64,14 +70,14 @@ bool _reduceMotion(BuildContext context) =>
 /// Opens the alert dialog over whatever [context]'s navigator shows. It is
 /// modal (the screen behind is inert and hidden from screen readers), closes
 /// on Continue, Escape or Back, and never on its own or by tapping outside.
-Future<void> showLinkDialog(BuildContext context, {required String email}) {
+Future<void> showLinkDialog(BuildContext context, {required LinkProvider provider, required String email}) {
   final reduce = _reduceMotion(context);
   return showGeneralDialog<void>(
     context: context,
     routeSettings: const RouteSettings(name: 'auth/link_dialog'),
     barrierColor: AppColors.scrimHeavy,
     transitionDuration: reduce ? _fadeDuration : _riseDuration,
-    pageBuilder: (_, __, ___) => LinkDialog(email: email),
+    pageBuilder: (_, __, ___) => LinkDialog(provider: provider, email: email),
     transitionBuilder: (context, animation, _, child) {
       if (reduce) return FadeTransition(opacity: animation, child: child);
       final curved = CurvedAnimation(parent: animation, curve: const Cubic(0.2, 0.8, 0.2, 1));
@@ -114,7 +120,7 @@ class _LinkDialogHostState extends ConsumerState<LinkDialogHost> {
         _open = false;
         return;
       }
-      await showLinkDialog(nav, email: notice.email);
+      await showLinkDialog(nav, provider: notice.provider, email: notice.email);
       _open = false;
       if (mounted) ref.read(linkNoticeProvider.notifier).dismiss();
     });
@@ -128,11 +134,12 @@ class _LinkDialogHostState extends ConsumerState<LinkDialogHost> {
   }
 }
 
-/// The dialog itself: the Google and Balsm marks linking with a check, what
-/// happened, where the heads-up went, and Continue. Read as a dialog named by
-/// its title; focus lands on Continue.
+/// The dialog itself: the provider's and Balsm's marks linking with a check,
+/// what happened, where the heads-up went, and Continue. Read as a dialog
+/// named by its title; focus lands on Continue.
 class LinkDialog extends StatefulWidget {
-  const LinkDialog({required this.email, super.key});
+  const LinkDialog({required this.provider, required this.email, super.key});
+  final LinkProvider provider;
   final String email;
 
   @override
@@ -200,7 +207,8 @@ class _LinkDialogState extends State<LinkDialog> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final t = s.strings.link;
-    final body = t.dialog_body('\u2066${widget.email}\u2069');
+    final p = widget.provider.displayName;
+    final body = widget.email.isEmpty ? t.dialog_body_plain(p) : t.dialog_body(p, '\u2066${widget.email}\u2069');
     final text = CurvedAnimation(parent: _marks, curve: const Interval(0.26, 0.52, curve: Curves.easeOut));
     return Directionality(
       textDirection: s.dir,
@@ -230,7 +238,7 @@ class _LinkDialogState extends State<LinkDialog> with SingleTickerProviderStateM
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          ExcludeSemantics(child: _LinkMarks(progress: _marks)),
+                          ExcludeSemantics(child: _LinkMarks(provider: widget.provider, progress: _marks)),
                           const SizedBox(height: 18),
                           FadeTransition(
                             opacity: text,
@@ -247,7 +255,7 @@ class _LinkDialogState extends State<LinkDialog> with SingleTickerProviderStateM
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  t.dialog_linked,
+                                  t.dialog_linked(p),
                                   textAlign: TextAlign.center,
                                   style: Typo.body(ar: s.rtl).copyWith(
                                     fontWeight: FontWeight.w600,
@@ -299,11 +307,13 @@ class _LinkDialogState extends State<LinkDialog> with SingleTickerProviderStateM
   }
 }
 
-/// Google and Balsm sliding together from either side, the link popping in
-/// between, then the check drawing on the Balsm mark. Mirrors in Arabic.
+/// The provider and Balsm sliding together from either side, the link popping
+/// in between, then the check drawing on the Balsm mark. Mirrors in Arabic.
 /// Decorative: the text says the same.
 class _LinkMarks extends AnimatedWidget {
-  const _LinkMarks({required Animation<double> progress}) : super(listenable: progress);
+  const _LinkMarks({required this.provider, required Animation<double> progress}) : super(listenable: progress);
+
+  final LinkProvider provider;
 
   Animation<double> get _t => listenable as Animation<double>;
 
@@ -339,17 +349,7 @@ class _LinkMarks extends AnimatedWidget {
                   opacity: slide,
                   child: Transform.translate(
                     offset: Offset(-28 * dir * (1 - slide), 0),
-                    child: Container(
-                      width: 46,
-                      height: 46,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.white,
-                        borderRadius: BorderRadius.circular(AppRadii.control),
-                        border: Border.all(color: AppColors.ink100),
-                      ),
-                      child: SvgPicture.string(kGoogleGSvg, width: 22, height: 22),
-                    ),
+                    child: _ProviderMark(provider),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -405,6 +405,29 @@ class _LinkMarks extends AnimatedWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The provider's mark as its sign-in button draws it: the Google "G" on
+/// white, the white Apple on near-black.
+class _ProviderMark extends StatelessWidget {
+  const _ProviderMark(this.provider);
+  final LinkProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final apple = provider == LinkProvider.apple;
+    return Container(
+      width: 46,
+      height: 46,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: apple ? AppColors.nearBlack : AppColors.white,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        border: apple ? null : Border.all(color: AppColors.ink100),
+      ),
+      child: SvgPicture.string(apple ? kAppleSvg : kGoogleGSvg, width: 22, height: 22),
     );
   }
 }

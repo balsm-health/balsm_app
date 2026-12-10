@@ -29,8 +29,9 @@ class SignInSuccess extends SignInResult {
   /// runs); returning users skip it.
   final bool isNewUser;
 
-  /// A first Google sign-in the server linked on its own to the existing
-  /// account its Gmail address already signs in to. The UI says so once.
+  /// A first Apple/Google sign-in the server linked on its own to the existing
+  /// account its verified address (Gmail, iCloud, Outlook…) already signs in
+  /// to. The UI says so once.
   final bool linkedExisting;
 }
 
@@ -397,10 +398,11 @@ class SignInUseCase {
           userId: UserId.value(tokens.userId),
           email: email,
           provider: 'apple',
+          linkOutcome: tokens.linkedExisting ? SignInLinkOutcome.autoLinked : null,
         ),
       );
 
-      return AppResult.success(SignInSuccess(isNewUser: tokens.isNewUser));
+      return AppResult.success(SignInSuccess(isNewUser: tokens.isNewUser, linkedExisting: tokens.linkedExisting));
     } on AuthException catch (e) {
       if (e.linkOffer case final offer?) return AppResult.success(SignInLinkRequired(offer));
       if (e.code == 'account_locked') return _handleLockout(e, email);

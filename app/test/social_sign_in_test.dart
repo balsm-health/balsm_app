@@ -763,6 +763,24 @@ void main() {
         await tapAndSettle(tester, googleButton());
         // The shell's LinkDialogHost opens the dialog over the app (link_dialog_a11y_test).
         expect(container.read(linkNoticeProvider)?.email, 'layla@example.com');
+        expect(container.read(linkNoticeProvider)?.provider, LinkProvider.google);
+      });
+
+      expect(state.route, 'app');
+    });
+
+    testWidgets('an address the server linked on its own at Apple sign-in is said too, as Apple', (tester) async {
+      stubApple(AppResult.success(const SignInSuccess(linkedExisting: true)));
+      acceptedDisclosure();
+
+      await onPlatform(TargetPlatform.iOS, () async {
+        await pump(tester, apple: _StubCredentials(_appleTokens));
+        final container = ProviderScope.containerOf(tester.element(find.byType(AuthRouter)));
+        await tapAndSettle(tester, appleButton());
+        final notice = container.read(linkNoticeProvider);
+        expect(notice?.provider, LinkProvider.apple);
+        // Apple did not share the address this time: the dialog words it without one.
+        expect(notice?.email, '');
       });
 
       expect(state.route, 'app');

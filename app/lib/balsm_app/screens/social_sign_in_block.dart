@@ -121,9 +121,16 @@ class _SocialSignInBlockState extends ConsumerState<SocialSignInBlock> {
               // authorization) — prefill Personal details.
               s.setSocialName(givenName: credentials.givenName, familyName: credentials.familyName);
             }
-            // Google signed in to the account its Gmail address already uses,
-            // and the server linked it: an alert dialog over the app says so.
-            if (linkedExisting) ref.read(linkNoticeProvider.notifier).show(credentials.email);
+            // Apple/Google signed in to the account its verified address
+            // already uses, and the server linked it: an alert dialog over the
+            // app says so.
+            if (linkedExisting) {
+              final linked = switch (provider) {
+                SocialProvider.apple => LinkProvider.apple,
+                SocialProvider.google => LinkProvider.google,
+              };
+              ref.read(linkNoticeProvider.notifier).show(linked, credentials.email);
+            }
             unawaited(enterAfterSignIn(context, ref, s));
           case SignInLinkRequired(:final offer):
             unawaited(_link(s, provider, offer, credentials));

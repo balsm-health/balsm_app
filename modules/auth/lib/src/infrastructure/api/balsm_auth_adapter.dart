@@ -10,8 +10,8 @@ import 'auth_exception.dart';
 /// ({String accessToken, String refreshToken, String userId, bool isNewUser,
 /// bool linkedExisting})
 ///
-/// [linkedExisting]: a first Google sign-in the server linked on its own to the
-/// account its Gmail address already signs in to.
+/// [linkedExisting]: a first Apple/Google sign-in the server linked on its own
+/// to the account its verified address already signs in to.
 typedef AuthTokens = ({
   String accessToken,
   String refreshToken,
