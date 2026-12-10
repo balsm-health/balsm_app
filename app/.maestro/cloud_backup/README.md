@@ -6,6 +6,13 @@ that one Android phone can run. A "new phone" is an uninstall + reinstall of
 the same phone. Maestro cannot uninstall an app, so `run.sh` does the adb
 steps (install, uninstall, flag override, logcat) between flows.
 
+**iPhone rows use Patrol, not Maestro.** Maestro's bundled XCTest driver
+targets iOS 14 and does not build with Xcode 27 (iOS 15 and up), so it cannot
+drive a physical iPhone; Patrol's runner is a target in our own Xcode project.
+See [integration_test/patrol/README.md](../../integration_test/patrol/README.md)
+(`cloud_backup/` suites, iOS simulator and physical iPhone). These Maestro
+flows stay for Android.
+
 ## Prerequisites
 
 - Maestro CLI 2.x (`~/.maestro/bin/maestro`) and a JDK. `run.sh` sets
