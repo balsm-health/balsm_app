@@ -104,7 +104,12 @@ Cancel) by `modules/account/test/backup_settings_screen_test.dart`.
 ## Physical iPhone
 
 Same commands with the phone's UDID (`xcrun xctrace list devices`) as
-`--device` (no screenshot watcher: it reads the simulator's files). The phone
+`--device`, plus **`--release`**: Patrol refuses debug builds on a physical
+iPhone ("possible only in release mode"). No screenshot watcher: it reads the
+simulator's files. Every test target in the `balsm` scheme, `RunnerTests`
+included, is signed with the team below; a device build fails without it. The
+first device build takes a long while, so set Auto-Lock to Never while it
+runs: a locked phone fails the launch ("Unlock … to Continue"). The phone
 must be unlocked,
 in Developer Mode, and trust this Mac. Signing uses team **56V9N23Y78**
 (automatic signing for both `Runner` and `RunnerUITests`; Xcode must be signed
