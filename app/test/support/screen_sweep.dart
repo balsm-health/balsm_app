@@ -43,6 +43,7 @@ import 'package:app/balsm_app/screens/walkthrough_screen.dart';
 import 'package:app/balsm_app/shell.dart' show ShellTabBar;
 import 'package:app/balsm_app/theme.dart';
 import 'package:app/balsm_app/vault/memory_file_store.dart';
+import 'package:app/balsm_app/widgets/language_pill.dart';
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:disclosure/disclosure.dart' show DisclosureAcceptance, DisclosureDao, disclosureDaoProvider;
@@ -118,6 +119,7 @@ class ScreenHarness {
   late final SemanticsHandle _semantics;
   final _errors = <String>[];
   final _truncated = <String>{};
+  final _overlaps = <String>{};
 
   PatientAppState _newState() {
     final s = PatientAppState()..attachFlags(flagsWith({AppFlags.motherChild: true}));
@@ -247,16 +249,16 @@ class ScreenHarness {
   /// Every text on screen that was cut short, with the line of app code that
   /// built it.
   ///
-  /// A field's placeholder is left out: it is an example that goes away on
-  /// typing, and the field's label carries its meaning.
+  /// A field's placeholder counts too: a hint can carry a rule ("At least 8
+  /// characters") that the field's label does not repeat.
   void _collectTruncated() {
+    _collectOverlaps();
     for (final e in find.byType(RichText, skipOffstage: false).evaluate()) {
       final p = e.renderObject;
       if (p is! RenderParagraph || !p.hasSize || !p.attached) continue;
       final text = p.text.toPlainText();
       // Icon glyphs are one-character paragraphs in a fixed box.
       if (text.trim().length < 2) continue;
-      if (e.findAncestorWidgetOfExactType<InputDecorator>()?.decoration.hintText == text) continue;
       // Measured a pixel wider, so a line that fits exactly is not taken for a wrap.
       final clipped = p.size.height + 1 < p.getMaxIntrinsicHeight(p.size.width + 1);
       // A word wider than its box is split across lines mid-word ("Profi/le").
@@ -289,6 +291,42 @@ class ScreenHarness {
       }
     }
   }
+
+  /// Text the corner language pill sits on: a floating control over the
+  /// screen's own text (the welcome title scrolling under the pill at large
+  /// text). Only the part of a text inside its scroll viewport counts.
+  void _collectOverlaps() {
+    final pills = find.byType(LanguagePill).evaluate().toList();
+    if (pills.isEmpty) return;
+    final pill = pills.first;
+    final box = pill.renderObject! as RenderBox;
+    if (!box.hasSize || !box.attached) return;
+    final pillRect = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+    final inPill = find.descendant(of: find.byWidget(pill.widget), matching: find.byType(RichText)).evaluate().toSet();
+    find
+        .byType(RichText)
+        .evaluate()
+        .where((e) => !inPill.contains(e))
+        .map((e) => (e, e.renderObject))
+        .whereType<(Element, RenderParagraph)>()
+        .where((r) => r.$2.hasSize && r.$2.attached && r.$2.text.toPlainText().trim().length > 1)
+        .forEach(_checkOverlap(pillRect));
+  }
+
+  void Function((Element, RenderParagraph)) _checkOverlap(Rect pillRect) => (r) {
+        final p = r.$2;
+        var rect = MatrixUtils.transformRect(p.getTransformTo(null), Offset.zero & p.size);
+        if (RenderAbstractViewport.maybeOf(p) case final RenderBox viewport when viewport.hasSize) {
+          rect = rect.intersect(
+            MatrixUtils.transformRect(viewport.getTransformTo(null), Offset.zero & viewport.size),
+          );
+        }
+        if (rect.width <= 0 || rect.height <= 0) return;
+        final overlap = rect.intersect(pillRect);
+        if (overlap.width > 1 && overlap.height > 1) {
+          _overlaps.add('"${p.text.toPlainText()}" under the language pill at $pillRect');
+        }
+      };
 
   /// Scrolls every vertical list on screen from top to bottom, so rows built
   /// lazily are laid out (and checked) too.
@@ -334,6 +372,11 @@ class ScreenHarness {
     if (textScale >= largeTextScale) {
       expect(_truncated, isEmpty, reason: 'text cut short at ${size.width}×${size.height}, text ×$textScale');
     }
+    expect(
+      _overlaps,
+      isEmpty,
+      reason: 'text under a floating control at ${size.width}×${size.height}, text ×$textScale',
+    );
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
@@ -733,6 +776,13 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
 
   // Profile and settings.
   ('profile', (h) => h.pump(const ProfileScreen())),
+  (
+    'profile: language sheet',
+    (h) async {
+      await h.pump(const ProfileScreen());
+      await h.tap(find.text(h.state.strings.profile.p_lang));
+    },
+  ),
   ('personal details', (h) => h.pump(PersonalDetailsScreen(s: h.state))),
   (
     'medical profile',
@@ -864,6 +914,13 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
     (h) async {
       await h.pump(const AuthRouter(), overrides: _auth());
       await h.tap(find.text(h.state.strings.onboarding.w_create));
+    },
+  ),
+  (
+    'auth: device only',
+    (h) async {
+      await h.pump(const AuthRouter(), overrides: _auth());
+      await h.tap(find.text(h.state.strings.onboarding.w_device));
     },
   ),
   (
