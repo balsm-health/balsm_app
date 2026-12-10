@@ -92,6 +92,18 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Announced as a "Back" button in the app's language (the framework's own
+    // localized label); the bare icon gave a screen reader nothing to read.
+    return Semantics(
+      button: true,
+      label: MaterialLocalizations.of(context).backButtonTooltip,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: _tapTarget(),
+    );
+  }
+
+  Widget _tapTarget() {
     return GestureDetector(
       onTap: onTap,
       child: Container(
