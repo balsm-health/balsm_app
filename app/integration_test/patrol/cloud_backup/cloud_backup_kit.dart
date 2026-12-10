@@ -84,8 +84,12 @@ Future<void> waitFor(WidgetTester tester, Finder finder, {Duration timeout = con
     pumpUntil(tester, finder.hitTestable(), timeout: timeout);
 
 /// Waits for either finder; returns true when [a] matched first.
-Future<bool> waitForEither(WidgetTester tester, Finder a, Finder b,
-    {Duration timeout = const Duration(seconds: 30)}) async {
+Future<bool> waitForEither(
+  WidgetTester tester,
+  Finder a,
+  Finder b, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
   final end = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(end)) {
     await tester.pump(const Duration(milliseconds: 100));
