@@ -23,3 +23,18 @@ Future<void> loadAppFonts() async {
   final plex = File('assets/fonts/IBMPlexSans-VariableFont_wdth_wght.ttf').readAsBytesSync();
   await (FontLoader('Roboto')..addFont(Future.value(plex.buffer.asByteData()))).load();
 }
+
+/// Registers `test/fonts/solid_test.ttf` (every glyph a full-em block, Latin
+/// and Arabic) under every family the app's styles name, and as the platform
+/// face, so all text is drawn as solid blocks of its color. For
+/// `contrast_sweep_test.dart`: see `make_solid_font.py` beside the font.
+Future<void> loadSolidFonts() async {
+  final solid = File('test/fonts/solid_test.ttf').readAsBytesSync().buffer.asByteData();
+  final pubspec = loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
+  final families = {
+    ...((pubspec['flutter'] as YamlMap)['fonts'] as YamlList).map((f) => (f as YamlMap)['family'] as String),
+    'Roboto',
+    'monospace',
+  };
+  await Future.wait(families.map((f) => (FontLoader(f)..addFont(Future.value(solid))).load()));
+}

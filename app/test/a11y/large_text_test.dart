@@ -63,7 +63,7 @@ void main() {
             h.restoreErrorHandler();
           }
           try {
-            await h.verify();
+            await h.verify(textContrast: false);
           } finally {
             await h.unmount();
           }

@@ -57,7 +57,7 @@ void main() {
           }
           try {
             expect(failures, isEmpty, reason: 'grey text under 7:1 with Increase Contrast on');
-            await h.verify();
+            await h.verify(textContrast: false);
           } finally {
             await h.unmount();
           }
