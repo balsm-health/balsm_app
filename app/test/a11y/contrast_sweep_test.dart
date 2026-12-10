@@ -44,12 +44,13 @@ void main() {
     );
   });
 
+  const modes = [('standard', false), ('Increase Contrast', true)];
+  const languages = [('en', false), ('ar', true)];
+
   for (final (screen, run) in sweepScreens) {
-    for (final highContrast in [false, true]) {
-      for (final ar in [false, true]) {
-        testWidgets('$screen · ${highContrast ? 'Increase Contrast' : 'standard'} · ${ar ? 'ar' : 'en'}', (
-          tester,
-        ) async {
+    for (final (mode, highContrast) in modes) {
+      for (final (language, ar) in languages) {
+        testWidgets('$screen · $mode · $language', (tester) async {
           final h = ScreenHarness(
             tester,
             size: const Size(360, 800),

@@ -40,10 +40,12 @@ void main() {
     );
   });
 
+  const languages = [('en', false), ('ar', true)];
+
   group('Increase Contrast on every screen', () {
     for (final (screen, run) in sweepScreens) {
-      for (final ar in [false, true]) {
-        testWidgets('$screen · ${ar ? 'ar' : 'en'}', (tester) async {
+      for (final (language, ar) in languages) {
+        testWidgets('$screen · $language', (tester) async {
           final h = ScreenHarness(tester, size: const Size(360, 800), ar: ar, textScale: 1, highContrast: true);
           await h.setUp();
           final failures = <String>{};
@@ -57,7 +59,8 @@ void main() {
           }
           try {
             expect(failures, isEmpty, reason: 'grey text under 7:1 with Increase Contrast on');
-            await h.verify(textContrast: false);
+            await h.verifyLayout();
+            await h.verifyTapTargets();
           } finally {
             await h.unmount();
           }

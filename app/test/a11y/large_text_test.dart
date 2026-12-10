@@ -48,12 +48,13 @@ void main() {
     );
   });
 
+  const languages = [('en', false), ('ar', true)];
   const phones = <(String, Size)>[('360×800', Size(360, 800)), ('320×568', Size(320, 568))];
 
   for (final (screen, run) in sweepScreens) {
     for (final (phone, size) in phones) {
-      for (final ar in [false, true]) {
-        testWidgets('$screen · $phone · ${ar ? 'ar' : 'en'}', (tester) async {
+      for (final (language, ar) in languages) {
+        testWidgets('$screen · $phone · $language', (tester) async {
           final h = ScreenHarness(tester, size: size, ar: ar);
           await h.setUp();
           try {
@@ -63,7 +64,9 @@ void main() {
             h.restoreErrorHandler();
           }
           try {
-            await h.verify(textContrast: false);
+            await h.verifyLayout();
+            h.verifyNotCutShort();
+            await h.verifyTapTargets();
           } finally {
             await h.unmount();
           }

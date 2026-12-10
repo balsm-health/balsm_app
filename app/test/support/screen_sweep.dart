@@ -354,52 +354,56 @@ class ScreenHarness {
     _semantics.dispose();
   }
 
-  /// Back to the top of every list, then: no layout error, no text cut short
-  /// (at large text), and the tap-target guidelines, plus text contrast
-  /// unless [textContrast] is false.
-  ///
-  /// Sweeps that load the app's real faces (see `loadAppFonts`) pass
-  /// `textContrast: false` and leave contrast to `contrast_sweep_test.dart`:
-  /// `textContrastGuideline` samples the screen at 1× and compares the most
-  /// frequent dark and light pixels, and at 1× a real 11–13 pt glyph is mostly
-  /// anti-aliased edge. macOS draws those edges darker than Linux, so the same
-  /// colors passed locally and failed on CI. In the solid test font every glyph
-  /// is a block of the text color, so the ratio is the ink against what is
-  /// behind it on any machine.
-  Future<void> verify({bool textContrast = true}) async {
+  /// Back to the top of every list, then no layout error and no text under a
+  /// floating control.
+  Future<void> verifyLayout() async {
     await _settleAtTop();
     expect(_errors, isEmpty, reason: 'layout errors at ${size.width}×${size.height}, text ×$textScale');
-    // Cut short is a large-text rule: at the designed size a one-line name
-    // ellipsises by design, and at 200% the same text must wrap instead.
-    if (textScale >= largeTextScale) {
-      expect(_truncated, isEmpty, reason: 'text cut short at ${size.width}×${size.height}, text ×$textScale');
-    }
     expect(
       _overlaps,
       isEmpty,
       reason: 'text under a floating control at ${size.width}×${size.height}, text ×$textScale',
     );
-    if (textContrast) await expectLater(tester, meetsGuideline(textContrastGuideline));
+  }
+
+  /// No text ellipsised, clipped or split mid-word. A large-text rule: at the
+  /// designed size a one-line name ellipsises by design, and at 200% the same
+  /// text must wrap instead, so only the large-text sweep asks for it.
+  void verifyNotCutShort() =>
+      expect(_truncated, isEmpty, reason: 'text cut short at ${size.width}×${size.height}, text ×$textScale');
+
+  /// The three tap-target guidelines.
+  Future<void> verifyTapTargets() async {
+    await _settleAtTop();
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   }
 
-  /// Back to the top, then text contrast alone: for the sweep in the test font,
-  /// where text is wider than the real faces, so layout is checked elsewhere.
+  /// Back to the top, then the text contrast guideline, for the sweep drawn in
+  /// the solid test font (`contrast_sweep_test.dart`).
+  ///
+  /// Not run by the sweeps in the app's real faces: `textContrastGuideline`
+  /// samples the screen at 1× and compares the most frequent dark and light
+  /// pixels, and at 1× a real 11–13 pt glyph is mostly anti-aliased edge.
+  /// macOS draws those edges darker than Linux, so the same colors passed
+  /// locally and failed on CI. In the solid test font every glyph is a block
+  /// of the text color, so the ratio is the ink against what is behind it on
+  /// any machine.
   Future<void> verifyTextContrast() async {
     await _settleAtTop();
     await expectLater(tester, meetsGuideline(textContrastGuideline));
   }
 
+  // The guidelines measure what is on screen: back to the top, so no target is
+  // half scrolled out of view, then long enough for anything the scroll set
+  // moving (a fading scroll hint, a collapsing header) to come to rest before
+  // pixels are sampled.
   Future<void> _settleAtTop() async {
-    // The guidelines measure what is on screen: back to the top, so no target
-    // is half scrolled out of view.
-    for (final p in tester.stateList<ScrollableState>(find.byType(Scrollable)).map((s) => s.position)) {
-      if (p.hasContentDimensions) p.jumpTo(p.minScrollExtent);
+    final positions = tester.stateList<ScrollableState>(find.byType(Scrollable)).map((s) => s.position);
+    for (final p in positions.where((p) => p.hasContentDimensions)) {
+      p.jumpTo(p.minScrollExtent);
     }
-    // Long enough for anything the scroll set moving (a fading scroll hint,
-    // a collapsing header) to come to rest before pixels are sampled.
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }
