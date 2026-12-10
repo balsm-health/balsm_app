@@ -37,6 +37,7 @@ class BalsmListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Semantics(
       container: true,
       button: onTap != null,
@@ -74,9 +75,9 @@ class BalsmListRow extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               sublabel,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: FontSizes.bodySm,
-                                color: AppColors.textTertiary,
+                                color: palette.textTertiary,
                               ),
                             ),
                           ],
@@ -87,10 +88,10 @@ class BalsmListRow extends StatelessWidget {
                       const SizedBox(width: 8),
                       if (mergeTrailing ?? onTap != null) trailing else Semantics(container: true, child: trailing),
                     ] else if (showChevron)
-                      const Icon(
+                      Icon(
                         Icons.chevron_right,
                         size: 18,
-                        color: AppColors.textHint,
+                        color: palette.textHint,
                       ),
                   ],
                 ),

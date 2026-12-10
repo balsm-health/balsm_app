@@ -36,7 +36,8 @@ void main() {
   }
 
   void answer(String handle, Future<HandleAvailabilityResponse> Function() reply) =>
-      when(() => api.checkHandleAvailability(handle, cancelToken: any(named: 'cancelToken'))).thenAnswer((_) => reply());
+      when(() => api.checkHandleAvailability(handle, cancelToken: any(named: 'cancelToken')))
+          .thenAnswer((_) => reply());
 
   /// Lets the debounce fire and the fake answer arrive.
   Future<void> settle() => Future<void>.delayed(HandleCheckNotifier.debounce + const Duration(milliseconds: 20));

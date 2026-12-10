@@ -107,7 +107,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     child: Center(
                       child: Text(
                         m.todayEmpty,
-                        style: const TextStyle(color: AppColors.textTertiary),
+                        style: TextStyle(color: ContrastPalette.of(context).textTertiary),
                       ),
                     ),
                   ),

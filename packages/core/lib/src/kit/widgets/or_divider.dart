@@ -10,16 +10,17 @@ class OrDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final ar = Directionality.maybeOf(context) == TextDirection.rtl;
     return ExcludeSemantics(
       child: Row(
         children: [
-          const Expanded(child: ColoredBox(color: AppColors.ink200, child: SizedBox(height: 1))),
+          Expanded(child: ColoredBox(color: palette.border, child: SizedBox(height: palette.borderWidth))),
           Padding(
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
             child: Text(label, style: Typo.meta(ar: ar)),
           ),
-          const Expanded(child: ColoredBox(color: AppColors.ink200, child: SizedBox(height: 1))),
+          Expanded(child: ColoredBox(color: palette.border, child: SizedBox(height: palette.borderWidth))),
         ],
       ),
     );

@@ -81,7 +81,7 @@ Future<void> _showMemberMenu(BuildContext context, WidgetRef ref, FamilyMember m
           final (icon, label, danger, action) = e;
           return ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(icon, color: danger ? AppColors.danger : AppColors.textSecondary),
+            leading: Icon(icon, color: danger ? AppColors.danger : ContrastPalette.of(context).textSecondary),
             title: Text(
               label,
               style: Typo.body(ar: s.rtl).copyWith(color: danger ? AppColors.danger : AppColors.textPrimary),
@@ -221,7 +221,7 @@ class MemberBody extends ConsumerWidget {
               Text(
                 meta,
                 textAlign: TextAlign.center,
-                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
               if (blood != null || (health?.conditions.isNotEmpty ?? false)) ...[
                 const SizedBox(height: 10),
@@ -242,7 +242,8 @@ class MemberBody extends ConsumerWidget {
         LayoutBuilder(
           builder: (context, c) {
             const gap = 10.0;
-            final w = (c.maxWidth - gap) / 2;
+            // One tile per row at large text, so a title is not split mid-word.
+            final w = BalsmWindow.isLargeText(context) ? c.maxWidth : (c.maxWidth - gap) / 2;
             return Wrap(
               spacing: gap,
               runSpacing: gap,
@@ -311,9 +312,10 @@ class _Badge extends StatelessWidget {
     // Canvas chip: 26 high, 10 either side; the blood type bold in the
     // display face, a condition in regular body text.
     return Container(
-      height: 26,
+      // 26 tall as designed; taller when large system text needs it.
+      constraints: const BoxConstraints(minHeight: 26),
       alignment: Alignment.center,
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(color: AppColors.neutralBackground, borderRadius: BorderRadius.circular(AppRadii.pill)),
       child: Text(
         label,
@@ -321,7 +323,7 @@ class _Badge extends StatelessWidget {
         textDirection: ltr ? TextDirection.ltr : null,
         style: ltr
             ? Typo.num(size: FontSizes.meta, weight: FontWeight.w700)
-            : Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+            : Typo.meta(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
       ),
     );
   }

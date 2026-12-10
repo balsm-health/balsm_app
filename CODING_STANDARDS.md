@@ -371,6 +371,7 @@ Arabic is a first-class language: layouts are written direction-neutral, never m
   | Duration and curve | `Motion` | `motion.dart` |
   | Accent hue | `Accent` | `accent.dart` |
   | Contrast helper | `ColorContrast` | `color_contrast.dart` |
+  | Inks and stroke widths for the contrast setting | `ContrastPalette` | `contrast_palette.dart` |
   | Window classes, layout measures, touch target | `BalsmWindow`, `BalsmWindowClass`, `BalsmDensity` | `balsm_window.dart` |
 
   Never declare a second class for a type that has a home, and never write the value at the call site.
@@ -423,6 +424,13 @@ Arabic is a first-class language: layouts are written direction-neutral, never m
   guidelines (`textContrastGuideline`, `androidTapTargetGuideline`, `iOSTapTargetGuideline`,
   `labeledTapTargetGuideline`) with data and empty, plus checks for the roles and labels the screen promises.
 - Support system text scaling without truncation or `RenderFlex` overflow; test large text on changed screens.
+- **Bold Text and Increase Contrast** (`MediaQuery.boldText` / `.highContrast`). Flutter's `Text` already lifts
+  every weight to w700 under Bold Text; pass heading styles through `Typo.adapt(context, style)` so they go heavier
+  still (w800–w900) instead of flattening to the body. For text inks, outlines and focus rings in shared widgets read
+  `ContrastPalette.of(context)` (`textTertiary`, `border`, `boxBorder`, `outline(1.5, focused: …)`, `ink(color)`,
+  `accent(accent)`) rather than the raw `AppColors` role, so Increase Contrast darkens them (≥ 7:1) and draws 2px
+  outlines. Screens do the same: `Typo.metaOf(context, ar:)` / `bodyOf` / `bodySmOf` where the style keeps its default colour, `ContrastPalette.of(context)` for any grey ink or outline, and `ContrastPalette.of(context).accent(s.accent).main` for accent text and thin lines (fills stay `s.accent`). `AccentScope.of` already returns the high-contrast accent. `app/test/a11y/low_vision_settings_test.dart`
+  pins both.
 - Tablets and wide windows: forms, readers and dialogs are constrained to a readable max width (~600–720 dp) and
   centered, not stretched edge to edge; grids add columns as width grows.
 

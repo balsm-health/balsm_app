@@ -18,8 +18,10 @@ class AccentScope extends InheritedWidget {
 
   final Accent accent;
 
-  static Accent of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AccentScope>()?.accent ?? Accent.blue;
+  /// The ambient accent, as the reader's contrast setting draws it: under Increase Contrast its ink shade
+  /// ([ContrastPalette.accent]), so accent fills and accent text stay legible.
+  static Accent of(BuildContext context) => ContrastPalette.of(context)
+      .accent(context.dependOnInheritedWidgetOfExactType<AccentScope>()?.accent ?? Accent.blue);
 
   @override
   bool updateShouldNotify(AccentScope oldWidget) => oldWidget.accent != accent;

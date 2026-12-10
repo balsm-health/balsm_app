@@ -94,11 +94,11 @@ class _BalsmOtpRowState extends State<BalsmOtpRow> {
     // the leftmost box, Arabic included.
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: _row(),
+      child: _row(ContrastPalette.of(context)),
     );
   }
 
-  Widget _row() {
+  Widget _row(ContrastPalette palette) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(widget.length, (i) {
@@ -125,8 +125,8 @@ class _BalsmOtpRowState extends State<BalsmOtpRow> {
                         color: AppColors.white,
                         borderRadius: BorderRadius.circular(AppRadii.md),
                         border: Border.all(
-                          color: isFocused ? AppColors.hueBlue : (isFilled ? AppColors.hueBlue : AppColors.border),
-                          width: 1.5,
+                          color: isFocused || isFilled ? palette.ink(AppColors.hueBlue) : palette.border,
+                          width: palette.outline(1.5, focused: isFocused),
                         ),
                         boxShadow: isFocused
                             ? [

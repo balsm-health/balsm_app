@@ -48,6 +48,7 @@ class _TrustItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -56,10 +57,10 @@ class _TrustItem extends StatelessWidget {
         Text(
           item.label,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: FontSizes.eyebrow,
             fontWeight: FontWeight.w600,
-            color: AppColors.textTertiary,
+            color: palette.textTertiary,
             height: 1.4,
           ),
         ),

@@ -161,10 +161,11 @@ class GroupHead extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                  style: Typo.bodySm(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
                 ),
               ),
-              Text('$count', style: Typo.meta(ar: s.rtl)),
+              Text('$count', style: Typo.metaOf(context, ar: s.rtl)),
             ],
           ),
         ),
@@ -227,7 +228,10 @@ class FamilySheet extends StatelessWidget {
                           Semantics(
                             container: true,
                             sortKey: const OrdinalSortKey(1),
-                            child: Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                            child: Text(
+                              sub,
+                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                            ),
                           ),
                         ],
                       ],
@@ -378,11 +382,10 @@ class FamilyScaffold extends StatelessWidget {
             ),
             children: [
               Expanded(
+                // A title wraps rather than being cut at large text.
                 child: RouteTitle(
                   child: Text(
                     title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
                   ),
                 ),
@@ -480,7 +483,7 @@ class FamilyTile extends StatelessWidget {
                     .copyWith(fontSize: FontSizes.bodyLg, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
               ),
               const SizedBox(height: 2),
-              Text(sub, style: Typo.meta(ar: s.rtl)),
+              Text(sub, style: Typo.metaOf(context, ar: s.rtl)),
             ],
           ),
         ),
@@ -501,9 +504,9 @@ class StaysLocalNote extends StatelessWidget {
       child: Row(
         mainAxisAlignment: center ? MainAxisAlignment.center : MainAxisAlignment.start,
         children: [
-          const Icon(LucideIcons.lock, size: 13, color: AppColors.textTertiary),
+          Icon(LucideIcons.lock, size: 13, color: ContrastPalette.of(context).textTertiary),
           const SizedBox(width: 6),
-          Flexible(child: Text(s.strings.family.stays_local, style: Typo.meta(ar: s.rtl))),
+          Flexible(child: Text(s.strings.family.stays_local, style: Typo.metaOf(context, ar: s.rtl))),
         ],
       ),
     );
@@ -551,7 +554,9 @@ class BloodTypeGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         const gap = 8.0;
-        final w = (c.maxWidth - gap * 3) / 4;
+        // Two per row at large text: four across leaves "AB+" no room.
+        final columns = BalsmWindow.isLargeText(context) ? 2 : 4;
+        final w = (c.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
           runSpacing: gap,
@@ -612,15 +617,18 @@ class _GridChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: active ? s.accent.main : AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(color: active ? s.accent.main : AppColors.border, width: 1.5),
+            border: Border.all(
+              color: active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+              width: ContrastPalette.of(context).outline(1.5),
+            ),
           ),
           child: Text(
             label,
             semanticsLabel: spoken,
             textDirection: ltr ? TextDirection.ltr : null,
-            style: (ltr ? Typo.num(weight: FontWeight.w700) : Typo.bodySm(ar: s.rtl)).copyWith(
+            style: (ltr ? Typo.num(weight: FontWeight.w700) : Typo.bodySmOf(context, ar: s.rtl)).copyWith(
               fontWeight: FontWeight.w600,
-              color: active ? ColorContrast.onFill(s.accent.main) : AppColors.textSecondary,
+              color: active ? ColorContrast.onFill(s.accent.main) : ContrastPalette.of(context).textSecondary,
             ),
           ),
         ),

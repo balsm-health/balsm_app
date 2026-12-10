@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../responsive.dart';
 import 'med_plan_draft.dart';
 import 'select_field.dart';
 
@@ -47,6 +48,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final m = s.strings.meds;
     final d = widget.draft;
@@ -202,7 +204,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                     width: 26,
                     height: 26,
                     decoration: const BoxDecoration(color: AppColors.ink50, shape: BoxShape.circle),
-                    child: const Icon(LucideIcons.x, size: 13, color: AppColors.textTertiary),
+                    child: Icon(LucideIcons.x, size: 13, color: palette.textTertiary),
                   ),
                 ),
               ),
@@ -244,24 +246,22 @@ class _Timing extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _FieldLabel(m.med_when, strong: true),
-            Row(
+            // Side by side; stacked at large text.
+            AdaptiveRow(
+              breakpoint: 0,
+              gap: 8,
               children: [
                 ...[
                   (false, LucideIcons.sunrise, m.morning),
                   (true, LucideIcons.moon, m.evening),
-                ].expand((e) {
+                ].map((e) {
                   final (evening, icon, label) = e;
-                  return [
-                    if (evening) const SizedBox(width: 8),
-                    Expanded(
-                      child: _Choice(
-                        selected: draft.evening == evening,
-                        icon: icon,
-                        label: label,
-                        onTap: () => onChanged(draft.copyWith(evening: evening)),
-                      ),
-                    ),
-                  ];
+                  return _Choice(
+                    selected: draft.evening == evening,
+                    icon: icon,
+                    label: label,
+                    onTap: () => onChanged(draft.copyWith(evening: evening)),
+                  );
                 }),
               ],
             ),
@@ -309,26 +309,31 @@ class _Choice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
-    final fg = selected ? s.accent.d : AppColors.textSecondary;
+    final fg = selected ? palette.accent(s.accent).d : palette.textSecondary;
     return Pressable(
       onTap: onTap,
       scale: 0.97,
       button: true,
       selected: selected,
-      // Drawn 44 high, tapped in 48 (the smallest target Android accepts);
-      // padding, not a centring box, so the width stays the parent's.
+      // Drawn 44 high (taller when a label wraps at large text), tapped in
+      // 48 at the least (the smallest target Android accepts); padding, not a
+      // centring box, so the width stays the parent's.
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(vertical: 2),
         child: AnimatedContainer(
           duration: Motion.base,
           curve: Motion.easeOut,
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             color: selected ? s.accent.bg : AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
+            border: Border.all(
+              color: selected ? palette.ink(s.accent.main) : palette.border,
+              width: palette.outline(1.5, focused: selected),
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -336,11 +341,13 @@ class _Choice extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: fg),
               const SizedBox(width: 7),
-              Text(
-                label,
-                style: numeric
-                    ? Typo.num(size: FontSizes.bodySm, color: fg)
-                    : Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: fg),
+              Flexible(
+                child: Text(
+                  label,
+                  style: numeric
+                      ? Typo.num(size: FontSizes.bodySm, color: fg)
+                      : Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: fg),
+                ),
               ),
             ],
           ),
@@ -357,22 +364,23 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     return Padding(
       padding: EdgeInsets.only(bottom: strong ? 8 : 6),
       child: Text(
         text,
         style: strong
-            ? Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary)
-            : Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
+            ? Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: palette.textSecondary)
+            : Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: palette.textTertiary),
       ),
     );
   }
 }
 
-OutlineInputBorder _border(Color color) => OutlineInputBorder(
+OutlineInputBorder _border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadii.md),
-      borderSide: BorderSide(color: color, width: 1.5),
+      borderSide: BorderSide(color: color, width: width),
     );
 
 class _Input extends StatelessWidget {
@@ -396,16 +404,17 @@ class _Input extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final decoration = InputDecoration(
       hintText: label == hint ? null : hint,
-      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+      hintStyle: Typo.body(ar: s.rtl).copyWith(color: palette.textHint, fontSize: FontSizes.subhead),
       filled: true,
       fillColor: AppColors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      border: _border(AppColors.border),
-      enabledBorder: _border(AppColors.border),
-      focusedBorder: _border(s.accent.main),
+      border: _border(palette.border, palette.outline(1.5)),
+      enabledBorder: _border(palette.border, palette.outline(1.5)),
+      focusedBorder: _border(palette.ink(s.accent.main), palette.outline(1.5, focused: true)),
     );
     return Semantics(
       label: label,

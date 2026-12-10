@@ -150,7 +150,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
               count == 1 ? r.rec_delete_1_title : r.rec_delete_n_title('$count'),
               style: Typo.subhead(ar: s.rtl),
             ),
-            content: Text(r.rec_delete_n_body, style: Typo.body(ar: s.rtl)),
+            content: Text(r.rec_delete_n_body, style: Typo.bodyOf(context, ar: s.rtl)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -338,12 +338,13 @@ class _SearchField extends StatelessWidget {
         onChanged: (_) => onChanged(),
         style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
         decoration: InputDecoration(
-          hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
+          hintStyle:
+              Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
           filled: true,
           fillColor: AppColors.white,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 15),
-          prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textHint),
+          prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textHint),
           prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
           suffixIcon: controller.text.isEmpty
               ? null
@@ -370,15 +371,15 @@ class _SearchField extends StatelessWidget {
                           height: 28,
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                          child: const Icon(LucideIcons.x, size: 15, color: AppColors.textSecondary),
+                          child: Icon(LucideIcons.x, size: 15, color: ContrastPalette.of(context).textSecondary),
                         ),
                       ),
                     ),
                   ),
                 ),
           suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-          border: _border(AppColors.border),
-          enabledBorder: _border(AppColors.border),
+          border: _border(ContrastPalette.of(context).border),
+          enabledBorder: _border(ContrastPalette.of(context).border),
           focusedBorder: _border(s.accent.main),
         ).withUnspokenHint(s.strings.records.rec_search_ph),
       ),
@@ -404,16 +405,15 @@ class _FilterChips extends StatelessWidget {
       (null, s.strings.records.all_records),
       ...RecordType.values.map((t) => (t, recordTypeLabel(s, t))),
     ];
-    // 48 high, so each 36 pill sits in a full-size target.
-    return SizedBox(
-      height: BalsmWindow.touchTarget,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
-        itemCount: entries.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final (type, label) = entries[i];
+    // At least 48 high, so each 36 pill sits in a full-size target; as tall as
+    // the pills when large system text makes them taller.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
+      child: Row(
+        spacing: 8,
+        children: entries.map((entry) {
+          final (type, label) = entry;
           final on = selected == type;
           return Semantics(
             button: true,
@@ -425,26 +425,36 @@ class _FilterChips extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => onSelect(type),
-              child: Center(
-                child: Container(
-                  height: 36,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: on ? s.accent.bg : AppColors.white,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
-                  ),
-                  child: Text(
-                    label,
-                    style: Typo.bodySm(ar: s.rtl)
-                        .copyWith(fontWeight: FontWeight.w600, color: on ? s.accent.d : AppColors.textSecondary),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                child: Center(
+                  widthFactor: 1,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 36),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: on ? s.accent.bg : AppColors.white,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      border: Border.all(
+                        color:
+                            on ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+                        width: ContrastPalette.of(context).outline(1.5),
+                      ),
+                    ),
+                    child: Text(
+                      label,
+                      style: Typo.bodySm(ar: s.rtl).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: on ? s.accent.d : ContrastPalette.of(context).textSecondary,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           );
-        },
+        }).toList(),
       ),
     );
   }
@@ -467,6 +477,9 @@ class _RecordCard extends StatelessWidget {
     final attributed = record.history.isAttributed;
     final source = record.source.isSelf ? (attributed ? null : s.strings.records.rec_self) : record.source.value;
     final isSelected = selected ?? false;
+    // One line each in the designed card; whole, on as many lines as they
+    // need, at large text.
+    final large = BalsmWindow.isLargeText(context);
     // A button that opens the record; while selecting, a checkbox that says
     // whether it is picked, not only the accent border.
     return Semantics(
@@ -488,7 +501,10 @@ class _RecordCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isSelected ? s.accent.main : AppColors.white,
                   borderRadius: BorderRadius.circular(AppRadii.sm),
-                  border: Border.all(color: isSelected ? s.accent.main : AppColors.ink300, width: 2),
+                  border: Border.all(
+                    color: isSelected ? ContrastPalette.of(context).accent(s.accent).main : AppColors.ink300,
+                    width: 2,
+                  ),
                 ),
                 child: isSelected ? const Icon(LucideIcons.check, size: 12, color: AppColors.white) : null,
               ),
@@ -508,8 +524,8 @@ class _RecordCard extends StatelessWidget {
                 children: [
                   Text(
                     record.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: large ? null : 1,
+                    overflow: large ? null : TextOverflow.ellipsis,
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
                   // records-mc.jsx: the date has its own line, under a calendar,
@@ -517,14 +533,12 @@ class _RecordCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      const Icon(LucideIcons.calendar, size: 12, color: AppColors.textTertiary),
+                      Icon(LucideIcons.calendar, size: 12, color: ContrastPalette.of(context).textTertiary),
                       const SizedBox(width: 5),
                       Flexible(
                         child: Text(
                           formatRecordDate(record.takenAt, s),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
+                          style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.meta),
                         ),
                       ),
                     ],
@@ -533,20 +547,24 @@ class _RecordCard extends StatelessWidget {
                   if (source != null)
                     Text(
                       source,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                      maxLines: large ? null : 1,
+                      overflow: large ? null : TextOverflow.ellipsis,
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                     ),
                   if (attributed)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(top: 4),
                       child: EntryAttributionChip(history: record.history),
                     ),
+                  if (large)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 6),
+                      child: StorageBadge(storage: s.storageProvider),
+                    ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            StorageBadge(storage: s.storageProvider),
+            if (!large) ...[const SizedBox(width: 8), StorageBadge(storage: s.storageProvider)],
             if (selected == null) ...[
               const SizedBox(width: 6),
               Chevron(rtl: s.rtl),
@@ -613,12 +631,17 @@ class _EmptyState extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 36),
         child: Column(
           children: [
-            Icon(filtering ? LucideIcons.searchX : LucideIcons.folderOpen, size: 36, color: AppColors.textHint),
+            Icon(
+              filtering ? LucideIcons.searchX : LucideIcons.folderOpen,
+              size: 36,
+              color: ContrastPalette.of(context).textHint,
+            ),
             const SizedBox(height: 14),
             Text(
               filtering ? r.rec_no_results : r.rec_empty,
               textAlign: TextAlign.center,
-              style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+              style: Typo.body(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
             ),
             const SizedBox(height: 8),
             Text(
@@ -626,7 +649,7 @@ class _EmptyState extends StatelessWidget {
                   ? (query.isNotEmpty ? '${r.rec_no_results_h} "$query"' : r.rec_no_results_h2)
                   : r.rec_empty_h(s.gender),
               textAlign: TextAlign.center,
-              style: Typo.meta(ar: s.rtl),
+              style: Typo.metaOf(context, ar: s.rtl),
             ),
             const SizedBox(height: 16),
             if (filtering)

@@ -40,6 +40,7 @@ class BalsmMedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final (bg, fg) = _toneColors;
     return Semantics(
       container: true,
@@ -85,9 +86,9 @@ class BalsmMedRow extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             dose,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: FontSizes.bodySm,
-                              color: AppColors.textTertiary,
+                              color: palette.textTertiary,
                             ),
                           ),
                         ],

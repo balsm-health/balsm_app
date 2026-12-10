@@ -13,6 +13,7 @@ export 'package:core/core.dart'
         BalsmWindow,
         BalsmWindowClass,
         ColorContrast,
+        ContrastPalette,
         FontSizes,
         Motion,
         Typo;

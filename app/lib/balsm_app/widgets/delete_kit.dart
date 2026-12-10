@@ -454,7 +454,7 @@ class SelectCheck extends StatelessWidget {
         decoration: BoxDecoration(
           color: on ? AccentScope.of(context).main : AppColors.white,
           borderRadius: BorderRadius.circular(_checkRadius),
-          border: on ? null : Border.all(color: AppColors.ink300, width: 2),
+          border: on ? null : Border.all(color: ContrastPalette.of(context).borderStrong, width: 2),
         ),
         child: on ? const Icon(LucideIcons.check, size: 16, color: AppColors.white) : null,
       );
@@ -473,7 +473,7 @@ class RowMoreButton extends StatelessWidget {
         semanticLabel: AppScope.of(context).strings.common.del_options(label),
         ghost: true,
         iconSize: 18,
-        fg: AppColors.textTertiary,
+        fg: ContrastPalette.of(context).textTertiary,
         onTap: () => onTap(context),
       );
 }
@@ -487,6 +487,7 @@ class ConfirmDeleteDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     return Dialog(
       backgroundColor: AppColors.white,
@@ -518,7 +519,7 @@ class ConfirmDeleteDialog extends StatelessWidget {
                     .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.35),
               ),
               const SizedBox(height: 6),
-              Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5)),
+              Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: palette.textSecondary, height: 1.5)),
               const SizedBox(height: 20),
               PButton(
                 s.strings.common.del,

@@ -34,6 +34,7 @@ class BalsmHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final isDone = variant == BalsmHeroCardVariant.done;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
@@ -49,7 +50,7 @@ class BalsmHeroCard extends StatelessWidget {
                 colors: [AppColors.hueBlue, AppColors.hueBlue600],
               ),
         borderRadius: BorderRadius.circular(AppRadii.xl),
-        border: isDone ? Border.all(color: AppColors.border) : null,
+        border: isDone ? ContrastPalette.of(context).boxBorder : null,
         boxShadow: isDone ? AppShadows.sm : AppShadows.brand,
       ),
       child: ClipRRect(
@@ -109,14 +110,14 @@ class BalsmHeroCard extends StatelessWidget {
                         const SizedBox(width: 6),
                         Text(
                           ctaLabel ?? '',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: FontSizes.description,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textTertiary,
+                            color: palette.textTertiary,
                           ),
                         ),
                         const Spacer(),
-                        const Icon(Icons.chevron_right, size: 18, color: AppColors.textHint),
+                        Icon(Icons.chevron_right, size: 18, color: palette.textHint),
                       ],
                     ),
                   if (clockMeta case final clockMeta?) ...[
@@ -125,7 +126,7 @@ class BalsmHeroCard extends StatelessWidget {
                       clockMeta,
                       style: TextStyle(
                         fontSize: FontSizes.meta,
-                        color: isDone ? AppColors.textTertiary : AppColors.white.withValues(alpha: 0.7),
+                        color: isDone ? palette.textTertiary : AppColors.white.withValues(alpha: 0.7),
                       ),
                     ),
                   ],

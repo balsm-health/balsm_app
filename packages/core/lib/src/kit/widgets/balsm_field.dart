@@ -96,7 +96,8 @@ class _BalsmFieldState extends State<BalsmField> {
   @override
   Widget build(BuildContext context) {
     final hasError = widget.errorText != null;
-    final borderColor = hasError ? AppColors.danger : (_focused ? AppColors.borderFocus : AppColors.border);
+    final palette = ContrastPalette.of(context);
+    final borderColor = hasError ? AppColors.danger : (_focused ? palette.borderFocus : palette.border);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,10 +108,10 @@ class _BalsmFieldState extends State<BalsmField> {
         ExcludeSemantics(
           child: Text(
             widget.label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: FontSizes.bodySm,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: palette.textSecondary,
             ),
           ),
         ),
@@ -124,7 +125,7 @@ class _BalsmFieldState extends State<BalsmField> {
             decoration: BoxDecoration(
               color: widget.enabled ? AppColors.white : AppColors.ink50,
               borderRadius: BorderRadius.circular(AppRadii.md),
-              border: Border.all(color: borderColor, width: 1.5),
+              border: Border.all(color: borderColor, width: palette.outline(1.5, focused: _focused || hasError)),
               boxShadow: _focused
                   ? [
                       BoxShadow(
@@ -151,7 +152,7 @@ class _BalsmFieldState extends State<BalsmField> {
                 ),
                 decoration: InputDecoration(
                   hintText: widget.hint,
-                  hintStyle: const TextStyle(color: AppColors.textHint),
+                  hintStyle: TextStyle(color: palette.textHint),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   border: InputBorder.none,
                   isDense: true,
@@ -176,7 +177,7 @@ class _BalsmFieldState extends State<BalsmField> {
           const SizedBox(height: 6),
           Text(
             helperText,
-            style: const TextStyle(fontSize: FontSizes.meta, color: AppColors.textTertiary),
+            style: TextStyle(fontSize: FontSizes.meta, color: palette.textTertiary),
           ),
         ],
       ],
@@ -189,16 +190,19 @@ class _BalsmFieldState extends State<BalsmField> {
 /// `Semantics(label: <the hint>)`, so the name survives typing, and draws the
 /// hint with this instead of `hintText`, or an empty field would read it twice.
 extension UnspokenHint on InputDecoration {
-  /// [text] drawn as the hint (in [hintStyle]), left out of the spoken name.
-  /// The decoration has no `hintText` of its own.
+  /// [text] drawn as the hint (in [hintStyle], else the placeholder ink of
+  /// the current [ContrastPalette]), left out of the spoken name. The
+  /// decoration has no `hintText` of its own.
   InputDecoration withUnspokenHint(String text) => copyWith(
         hint: ExcludeSemantics(
-          child: Text(
-            text,
-            style: hintStyle ?? const TextStyle(color: AppColors.textHint),
-            textDirection: hintTextDirection,
-            maxLines: hintMaxLines,
-            overflow: hintMaxLines == null ? null : TextOverflow.ellipsis,
+          child: Builder(
+            builder: (context) => Text(
+              text,
+              style: hintStyle ?? TextStyle(color: ContrastPalette.of(context).textHint),
+              textDirection: hintTextDirection,
+              maxLines: hintMaxLines,
+              overflow: hintMaxLines == null ? null : TextOverflow.ellipsis,
+            ),
           ),
         ),
       );

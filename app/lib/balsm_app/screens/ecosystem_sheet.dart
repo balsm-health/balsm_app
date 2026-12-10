@@ -227,7 +227,7 @@ class _EcosystemSheetState extends State<_EcosystemSheet> {
                       const SizedBox(height: 8),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 280),
-                        child: Text(e.eco_sub, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+                        child: Text(e.eco_sub, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: s.rtl)),
                       ),
                     ],
                   ),
@@ -244,7 +244,7 @@ class _EcosystemSheetState extends State<_EcosystemSheet> {
                     style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, fontSize: FontSizes.body),
                   ),
                   const SizedBox(height: 4),
-                  Text(e.eco_help_sub, style: Typo.meta(ar: s.rtl)),
+                  Text(e.eco_help_sub, style: Typo.metaOf(context, ar: s.rtl)),
                   const SizedBox(height: 12),
                   PCard(
                     child: Column(
@@ -270,14 +270,14 @@ class _EcosystemSheetState extends State<_EcosystemSheet> {
                     style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, fontSize: FontSizes.body),
                   ),
                   const SizedBox(height: 4),
-                  Text(e.eco_follow_sub, style: Typo.meta(ar: s.rtl)),
+                  Text(e.eco_follow_sub, style: Typo.metaOf(context, ar: s.rtl)),
                   const SizedBox(height: 12),
                   const _SocialGrid(),
                   const SizedBox(height: 20),
                   Text(
                     e.eco_tagline,
                     textAlign: TextAlign.center,
-                    style: Typo.eyebrow(AppColors.textTertiary, ar: s.rtl),
+                    style: Typo.eyebrow(ContrastPalette.of(context).textTertiary, ar: s.rtl),
                   ),
                 ],
               ),
@@ -338,14 +338,14 @@ class _PartRow extends StatelessWidget {
                             BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.pill)),
                         child: Text(
                           s.strings.common.roadmap,
-                          style: Typo.meta(ar: s.rtl)
+                          style: Typo.metaOf(context, ar: s.rtl)
                               .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w700, letterSpacing: 0.4),
                         ),
                       ),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(body, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+                Text(body, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
               ],
             ),
           ),
@@ -399,7 +399,7 @@ class _ActionRow extends StatelessWidget {
                   style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 2),
-                Text(body, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+                Text(body, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
                 if (kind == _RowAffordance.share) ...[
                   const SizedBox(height: 6),
                   // The URL is Latin either way, so it stays LTR in Arabic.
@@ -444,13 +444,13 @@ class _ActionRow extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.only(start: 8),
                 child: Chevron(rtl: s.rtl),
               ),
-            _RowAffordance.external => const Padding(
-                padding: EdgeInsetsDirectional.only(start: 8),
-                child: Icon(LucideIcons.externalLink, size: 16, color: AppColors.textTertiary),
+            _RowAffordance.external => Padding(
+                padding: const EdgeInsetsDirectional.only(start: 8),
+                child: Icon(LucideIcons.externalLink, size: 16, color: ContrastPalette.of(context).textTertiary),
               ),
-            _RowAffordance.share => const Padding(
-                padding: EdgeInsetsDirectional.only(start: 8),
-                child: Icon(LucideIcons.share, size: 16, color: AppColors.textTertiary),
+            _RowAffordance.share => Padding(
+                padding: const EdgeInsetsDirectional.only(start: 8),
+                child: Icon(LucideIcons.share, size: 16, color: ContrastPalette.of(context).textTertiary),
               ),
             _RowAffordance.none => const SizedBox.shrink(),
           },
@@ -513,7 +513,7 @@ class _SocialTile extends StatelessWidget {
               'stroke="#000" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">$glyph</svg>',
               width: 20,
               height: 20,
-              colorFilter: const ColorFilter.mode(AppColors.textSecondary, BlendMode.srcIn),
+              colorFilter: ColorFilter.mode(ContrastPalette.of(context).textSecondary, BlendMode.srcIn),
             ),
           ),
         ),

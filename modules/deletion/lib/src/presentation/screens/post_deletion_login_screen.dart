@@ -67,9 +67,9 @@ class PostDeletionLoginScreen extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             m.scheduledOn(dateText),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: FontSizes.description,
-                              color: AppColors.textSecondary,
+                              color: ContrastPalette.of(context).textSecondary,
                             ),
                           ),
                         ),
@@ -79,7 +79,7 @@ class PostDeletionLoginScreen extends ConsumerWidget {
                   const SizedBox(height: 16),
                   Text(
                     m.changedMind,
-                    style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textTertiary),
+                    style: TextStyle(fontSize: FontSizes.description, color: ContrastPalette.of(context).textTertiary),
                   ),
                   if (failure case final failure?) ...[
                     const SizedBox(height: 20),

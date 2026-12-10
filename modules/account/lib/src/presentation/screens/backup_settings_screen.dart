@@ -60,7 +60,11 @@ class BackupSettingsScreen extends ConsumerWidget {
                     padding: const EdgeInsetsDirectional.fromSTEB(4, 16, 4, 0),
                     child: Text(
                       m.backupExplainer,
-                      style: const TextStyle(fontSize: FontSizes.meta, height: 1.5, color: AppColors.textTertiary),
+                      style: TextStyle(
+                        fontSize: FontSizes.meta,
+                        height: 1.5,
+                        color: ContrastPalette.of(context).textTertiary,
+                      ),
                     ),
                   ),
                 ],

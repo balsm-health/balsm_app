@@ -187,7 +187,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         if (entries == null)
           const SizedBox.shrink()
         else if (entries.isEmpty)
-          Text(g.empty, style: Typo.bodySm(ar: s.rtl))
+          Text(g.empty, style: Typo.bodySmOf(context, ar: s.rtl))
         else
           PCard(
             padding: EdgeInsets.zero,
@@ -211,7 +211,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         if (entries != null && entries.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 10),
-            child: Text(g.tap_hint(s.gender), style: Typo.meta(ar: s.rtl)),
+            child: Text(g.tap_hint(s.gender), style: Typo.metaOf(context, ar: s.rtl)),
           ),
       ],
     );
@@ -238,7 +238,7 @@ class _MeasureField extends StatelessWidget {
           ],
           textDirection: TextDirection.ltr,
           style: Typo.num(weight: FontWeight.w500),
-          decoration: logInputDecoration(AppScope.of(context), null),
+          decoration: logInputDecoration(context, AppScope.of(context), null),
         ),
       );
 }
@@ -284,6 +284,26 @@ class _EntryRow extends StatelessWidget {
     final s = AppScope.of(context);
     final g = s.strings.growth;
     final value = Typo.num();
+    final large = BalsmWindow.isLargeText(context);
+    final day = ExcludeSemantics(
+      child: Text(
+        formatDay(entry.measuredOn),
+        textDirection: TextDirection.ltr,
+        textAlign: s.rtl ? TextAlign.right : TextAlign.left,
+        style:
+            Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: ContrastPalette.of(context).textTertiary),
+      ),
+    );
+    final weight = ExcludeSemantics(
+      child: Text(switch (entry.weightKg) { final weightKg? => g.kg(formatMeasure(weightKg)), _ => '—' }, style: value),
+    );
+    final height = ExcludeSemantics(
+      child: Text(
+        switch (entry.heightCm) { final heightCm? => g.cm(formatMeasure(heightCm)), _ => '—' },
+        textAlign: TextAlign.end,
+        style: value,
+      ),
+    );
     // "12 Nov 2026, 12 kg, 88 cm" — the dash of a missing number is not read.
     final spoken = [
       formatDay(entry.measuredOn),
@@ -304,39 +324,30 @@ class _EntryRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Expanded(
-                child: ExcludeSemantics(
-                  child: Text(
-                    formatDay(entry.measuredOn),
-                    textDirection: TextDirection.ltr,
-                    textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                    style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: AppColors.textTertiary),
+              // Large text: the day on its own line and the two numbers under
+              // it, instead of three columns squeezed beside the delete button.
+              if (large)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      day,
+                      Wrap(spacing: 16, children: [weight, height]),
+                    ],
                   ),
-                ),
-              ),
-              ExcludeSemantics(
-                child: Text(
-                  switch (entry.weightKg) { final weightKg? => g.kg(formatMeasure(weightKg)), _ => '—' },
-                  style: value,
-                ),
-              ),
-              ExcludeSemantics(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 86),
-                  child: Text(
-                    switch (entry.heightCm) { final heightCm? => g.cm(formatMeasure(heightCm)), _ => '—' },
-                    textAlign: TextAlign.end,
-                    style: value,
-                  ),
-                ),
-              ),
+                )
+              else ...[
+                Expanded(child: day),
+                weight,
+                ConstrainedBox(constraints: const BoxConstraints(minWidth: 86), child: height),
+              ],
               const SizedBox(width: 4),
               RoundBtn(
                 icon: LucideIcons.trash2,
                 semanticLabel: g.a11y_delete,
                 ghost: true,
                 iconSize: 16,
-                fg: AppColors.textTertiary,
+                fg: ContrastPalette.of(context).textTertiary,
                 onTap: onDelete,
               ),
             ],

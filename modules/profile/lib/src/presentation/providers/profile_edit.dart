@@ -92,7 +92,8 @@ class AllergyDraft {
   AllergyDraft withControlled({required bool value}) => AllergyDraft(severity: severity, controlled: value);
 
   @override
-  bool operator ==(Object other) => other is AllergyDraft && other.severity == severity && other.controlled == controlled;
+  bool operator ==(Object other) =>
+      other is AllergyDraft && other.severity == severity && other.controlled == controlled;
 
   @override
   int get hashCode => Object.hash(severity, controlled);
