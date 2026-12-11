@@ -125,7 +125,7 @@ class Strings_ar extends Strings {
 class AuthStrings_ar extends AuthStrings {
   final Strings_ar _parent;
   const AuthStrings_ar(this._parent) : super(_parent);
-  String get un_label => "المعرّف";
+  String get un_label => "اسم المستخدم";
   String get un_ph => "مثال: my_name_24";
   String get un_avail => "متاح";
   String un_taken(Gender gender) =>
@@ -173,7 +173,7 @@ class AuthStrings_ar extends AuthStrings {
       "بدون إنترنت وبدون رمز تحقق. تبقى بياناتك على هذا الجهاز فقط، ويمكنك الاتصال بالإنترنت لاحقًا من الإعدادات.";
   String get device_pw_label => "كلمة مرور لقفل التطبيق";
   String get device_warning =>
-      "بريدك غير مُتحقَّق منه بعد، لذا لا يمكن استعادة كلمة المرور حتى تتصل بالإنترنت. إن فقدت جهازك قبل ذلك، تُفقد بياناتك.";
+      "بريدك لم يُؤكَّد بعد، لذا لا يمكن استعادة كلمة المرور حتى تتصل بالإنترنت. إن فقدت جهازك قبل ذلك، تُفقد بياناتك.";
   String get device_create => "إنشاء الحساب على الجهاز";
   String get device_create_failed =>
       "تعذّر إنشاء الحساب على هذا الجهاز. حاول مرة أخرى.";
@@ -212,8 +212,7 @@ class AuthStrings_ar extends AuthStrings {
   String get unlock_title => "افتح بلسم";
   String get unlock_help => "أدخل كلمة المرور التي عيّنتها على هذا الجهاز.";
   String get unlock_wrong => "كلمة مرور غير صحيحة.";
-  String unlock_locked(String secs) =>
-      "محاولات كثيرة. أعد المحاولة بعد $secs ث.";
+  String unlock_locked(String secs) => "محاولات كثيرة. حاول بعد $secs ثانية.";
   String get unlock_btn => "فتح";
   String get unlock_failed => "تعذّر فتح التطبيق الآن. حاول مرة أخرى.";
   String get remove_device_account => "إزالة هذا الحساب من هذا الهاتف";
@@ -402,7 +401,7 @@ class LinkStrings_ar extends LinkStrings {
   String get m_sep => "، ";
   String a11y_account(String email) => "الحساب $email";
   String get choice_group => "ماذا تريد أن تفعل؟";
-  String get choice_link_title => "ربط هذا الحساب";
+  String get choice_link_title => "الربط بهذا الحساب";
   String choice_link_desc(String p) =>
       "سجّل الدخول بـ $p من الآن. تبقى يومياتك كما هي.";
   String get recommended => "مُوصى به";
@@ -477,7 +476,7 @@ class LinkStrings_ar extends LinkStrings {
   String get sep_title => "إنشاء حساب منفصل؟";
   String get sep_intro => "قبل أن نبدأ، هذا ما يعنيه:";
   String get sep_empty =>
-      "يبدأ فارغًا: لا ملفات ولا سجلات ولا أدوية ولا مرفقات.";
+      "يبدأ فارغًا: لا ملفات شخصية ولا سجلات ولا أدوية ولا مرفقات.";
   String sep_signin(String p) =>
       "يسجّل الدخول بـ $p فقط. حسابك الحالي يبقى كما هو، دون تغيير.";
   String get sep_apart => "يبقى الحسابان منفصلين. لا يُنقل شيء بينهما.";
@@ -502,7 +501,7 @@ class LinkStrings_ar extends LinkStrings {
   String get p_network_title => "تعذّر الاتصال";
   String get p_network_body =>
       "تحقق من الإنترنت ثم حاول مجددًا. لم نرسل رمزًا بعد.";
-  String get try_again => "المحاولة مجددًا";
+  String get try_again => "حاول مرة أخرى";
   String get nothing_changed => "لم يُربط شيء ولم يتغير شيء في حسابك.";
   String get ask_title => "هل استخدمت بلسم من قبل؟";
   String get ask_body =>
@@ -744,7 +743,7 @@ class BootStrings_ar extends BootStrings {
   String get lost_confirm_yes => "نعم، ابدأ من جديد";
   String get lost_cancel => "إلغاء";
   String get lost_unavailable =>
-      "تعذّر فتح سجلك الصحي على هذا الهاتف. يُرجى إغلاق التطبيق وفتحه مجددًا.";
+      "تعذّر فتح سجلك الصحي على هذا الهاتف. أغلق التطبيق وافتحه مجددًا.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -812,7 +811,8 @@ class CareStrings_ar extends CareStrings {
   String get map_no_res_h => "جرّب بحثًا أو تصنيفًا آخر.";
   String get map_search_area => "ابحث في هذه المنطقة";
   String get map_zoomed_out => "قرّب لعرض الأماكن";
-  String get map_zoomed_out_h => "يتم البحث في الدليل حول المنطقة التي تعرضها.";
+  String get map_zoomed_out_h =>
+      "نبحث عن الأماكن حول المنطقة المعروضة على الخريطة.";
   String map_n_types(String n) => "$n أنواع";
   String get map_clear => "مسح البحث";
   String get care_empty => "لا يوجد فريق رعاية بعد";
@@ -854,7 +854,7 @@ class CareStrings_ar extends CareStrings {
   String care_import_empty_h(Gender gender) => "افتح${_select(gender, {
             'female': 'ي',
             'other': ''
-          })} جهات اتصال هاتفك لاختيار من يرعاك.";
+          })} جهات اتصال هاتفك لاختيار الأشخاص والأماكن التي ترعاك.";
   String get care_import_search => "ابحث في جهات الاتصال";
   String care_import_count(String n) => "جهات الاتصال · $n";
   String get care_import_select_all => "تحديد الكل";
@@ -913,12 +913,12 @@ class CareStrings_ar extends CareStrings {
   String get care_f_branch => "الفرع أو المجموعة";
   String get care_ph_clinic => "مركز بلسم الطبي";
   String get care_f_address => "العنوان";
-  String get care_ph_address => "١٢ شارع ٩، المعادي، القاهرة";
+  String get care_ph_address => "12 شارع 9، المعادي، القاهرة";
   String get care_f_notes => "ملاحظات";
   String get care_ph_notes => "مواعيد العمل، كيف وصلت إليه…";
   String get care_save => "حفظ";
   String get care_saved => "أُضيف إلى فريق الرعاية";
-  String get care_removed => "أُزيل من فريق الرعاية";
+  String get care_removed => "حُذف من فريق الرعاية";
   String care_save_failed(Gender gender) =>
       "تعذّر الحفظ. حاول${_select(gender, {
             'female': 'ي',
@@ -937,7 +937,7 @@ class CareStrings_ar extends CareStrings {
   String get care_delete => "حذف من فريق الرعاية";
   String care_delete_q(String name) => "حذف $name من فريق رعايتك؟";
   String get care_delete_h => "سيتم حذف بياناته وملفاته المرفقة من جهازك.";
-  String get care_keep => "تراجع";
+  String get care_keep => "إبقاء";
   String get care_attach_file => "إرفاق ملف";
   String get care_manage_files => "إدارة الملفات";
   String get care_files_done => "تم";
@@ -945,7 +945,7 @@ class CareStrings_ar extends CareStrings {
   String get care_files_head => "بطاقة العمل والملفات";
   String get care_attach => "إرفاق";
   String get care_attach_empty => "أرفق بطاقة العمل أو صورة";
-  String get care_attach_empty_h => "صور، فيديو أو PDF";
+  String get care_attach_empty_h => "صور أو فيديو أو PDF";
   String care_link_opens(Gender gender) =>
       "افتح${_select(gender, {'female': 'ي', 'other': ''})} الرابط على";
   String get care_link_remove => "إزالة الرابط إلى";
@@ -1248,12 +1248,12 @@ class CareStrings_ar extends CareStrings {
 class CheckinStrings_ar extends CheckinStrings {
   final Strings_ar _parent;
   const CheckinStrings_ar(this._parent) : super(_parent);
-  String get latest => "آخر القياسات";
+  String get latest => "آخر القراءات";
   String get unit_bp => "ملم زئبق";
   String get unit_glu => "مجم/دل";
   String get unit_kg => "كجم";
   String get bp_normal => "ضمن المعدل";
-  String get bp_high => "أعلى قليلًا";
+  String get bp_high => "مرتفع قليلًا";
   String q_mood_h(Gender gender) => "${_select(gender, {
             'female': 'اختاري',
             'other': 'اختر'
@@ -1283,7 +1283,7 @@ class CheckinStrings_ar extends CheckinStrings {
             'female': 'ي',
             'other': ''
           })} القراءة من جهاز قياس السكر.";
-  String get glu_fast => "صائمة";
+  String get glu_fast => "على الريق";
   String get glu_meal => "بعد الأكل";
   String get glu_random => "عشوائي";
   String q_med_t(Gender gender) =>
@@ -1393,7 +1393,7 @@ class CheckinStrings_ar extends CheckinStrings {
   String get body_view_front => "أمامي";
   String get body_view_back => "خلفي";
   String body_tap(Gender gender) =>
-      "انقر${_select(gender, {'female': 'ي', 'other': ''})} لتحديد الموقع";
+      "اضغط${_select(gender, {'female': 'ي', 'other': ''})} لتحديد الموقع";
   String get body_layer => "الطبقة";
   String body_layer_locked(Gender gender) => "امسح${_select(gender, {
             'female': 'ي',
@@ -1423,12 +1423,12 @@ class CheckinStrings_ar extends CheckinStrings {
       "$n $unit · $ctx";
   String bp_pair(String sys, String dia) => "$sys/$dia";
   String get cond_icd10_hint => "رمز ICD-10 (اختياري)";
-  String get cond_onset_hint => "سنة البدء";
+  String get cond_onset_hint => "سنة البداية";
   String get q_vitals_t => "مؤشراتك الحيوية";
   String q_vitals_h(Gender gender) => "أدخل${_select(gender, {
             'female': 'ي',
             'other': ''
-          })} أي قياسات ${_select(gender, {
+          })} أي قراءات ${_select(gender, {
             'female': 'أخذتِها',
             'other': 'أخذتها'
           })} اليوم — كلها اختيارية.";
@@ -1438,15 +1438,15 @@ class CheckinStrings_ar extends CheckinStrings {
   String pulse_how(Gender gender) => "ضع${_select(gender, {
             'female': 'ي',
             'other': ''
-          })} إصبعين على معصمك أو جانب رقبتك، ثم انقر${_select(gender, {
+          })} إصبعين على معصمك أو جانب رقبتك، ثم اضغط${_select(gender, {
             'female': 'ي',
             'other': ''
-          })} الدائرة مع كل نبضة. يبدأ العدّ مع أول نقرة لمدة 15 ثانية.";
-  String get pulse_keep => "استمر في النقر مع كل نبضة.";
+          })} على الدائرة مع كل نبضة. يبدأ العدّ لمدة 15 ثانية عند أول ضغطة.";
+  String get pulse_keep => "استمر في الضغط على الدائرة مع كل نبضة.";
   String get pulse_beat => "نبضة";
   String pulse_left(String n) => "$n ث متبقية";
   String pulse_start(Gender gender) =>
-      "انقر${_select(gender, {'female': 'ي', 'other': ''})} للبدء";
+      "اضغط${_select(gender, {'female': 'ي', 'other': ''})} للبدء";
   String get pulse_type => "إدخال الرقم يدويًا";
   String get sym_headache => "صداع";
   String get sym_dizzy => "دوخة";
@@ -1480,7 +1480,7 @@ class CheckinStrings_ar extends CheckinStrings {
   String m_q_med_h(Gender gender, String name) => "اضغط${_select(gender, {
             'female': 'ي',
             'other': ''
-          })} على كل دواء أُخذ اليوم.";
+          })} على كل دواء أخذه $name اليوم.";
   String m_q_sym_t(String name) => "هل لدى $name ألم أو أعراض؟";
   String m_q_sym_h(Gender gender, String name) => "حرّك${_select(gender, {
             'female': 'ي',
@@ -1489,7 +1489,7 @@ class CheckinStrings_ar extends CheckinStrings {
             'female': 'اختاري',
             'other': 'اختر'
           })} أي أعراض.";
-  String m_q_vitals_t(String name) => "المؤشرات الحيوية لـ$name";
+  String m_q_vitals_t(String name) => "العلامات الحيوية لـ$name";
   String m_saved_t(String name) => "تم حفظ متابعة $name";
   String get sd_color => "اللون";
   String get sd_quantity => "الكمية";
@@ -1888,7 +1888,7 @@ class CommonStrings_ar extends CommonStrings {
   const CommonStrings_ar(this._parent) : super(_parent);
   String get continue_ => "متابعة";
   String get today_lbl => "متابعة اليوم";
-  String get done_lbl => "انتهيتِ لليوم";
+  String get done_lbl => "انتهيت لليوم";
   String get done_q => "اكتملت المتابعة";
   String get recent => "آخر التقارير";
   String get see_all => "عرض الكل";
@@ -1921,9 +1921,9 @@ class CommonStrings_ar extends CommonStrings {
   String get del_select => "تحديد";
   String get del_select_items => "حدد العناصر";
   String get del_select_done => "إنهاء التحديد";
-  String del_selected(int n) => "$n محدد";
+  String del_selected(int n) => "تم تحديد $n";
   String get del_select_all => "تحديد الكل";
-  String get del_clear_all => "إلغاء الكل";
+  String get del_clear_all => "إلغاء تحديد الكل";
   String get del => "حذف";
   String del_n(String what) => "حذف $what";
   String del_title(String what) => "حذف $what؟";
@@ -1950,7 +1950,7 @@ class CommonStrings_ar extends CommonStrings {
       "${_select(gender, {'female': 'اختاري', 'other': 'اختر'})} تاريخًا";
   String get roadmap => "قريبًا";
   String get member_name => "الاسم";
-  String get member_name_ph => "اسم فرد الأسرة";
+  String get member_name_ph => "اسم فرد العائلة";
   String get relation => "صلة القرابة";
   String select_relation(Gender gender) =>
       "${_select(gender, {'female': 'اختاري', 'other': 'اختر'})} صلة القرابة";
@@ -1961,9 +1961,10 @@ class CommonStrings_ar extends CommonStrings {
   String get fam_manual_sub => "لمن لا يملك حسابًا بعد.";
   String get fam_scan_title => "مسح رمز QR";
   String get fam_confirm_title => "تأكيد الإضافة";
-  String get fam_point_camera => "الكاميرا جاهزة لمسح رمز بلسم الخاص بهم";
+  String get fam_point_camera => "توجيه الكاميرا إلى رمز بلسم الخاص بهم";
   String get fam_code_found => "تم التعرّف على الرمز";
-  String get fam_code_hint => "يجد كل فرد رمزه في الملف الشخصي ← رمز المشاركة.";
+  String get fam_code_hint =>
+      "يجد كل فرد رمزه في الملف الشخصي ← رمز QR الخاص بي.";
   String get fam_manual_instead => "الإدخال يدويًا بدلًا من ذلك";
   String get fam_scan_instead => "مسح رمز QR بدلًا من ذلك";
   String get fam_scan_other => "مسح رمز آخر";
@@ -1976,7 +1977,7 @@ class CommonStrings_ar extends CommonStrings {
   String get fam_decline => "رفض";
   String get fam_approve => "موافقة";
   String get fam_self_add => "لا يمكنك إضافة نفسك — هذا رمزك أنت";
-  String get fam_self_add_manual => "هذا اسمك أنت — أفراد الأسرة أشخاص آخرون";
+  String get fam_self_add_manual => "هذا اسمك أنت — أفراد العائلة أشخاص آخرون";
   String get fam_scan_invalid => "هذا ليس رمز ملف بلسم";
   String fam_scan_a11y_start(Gender gender) => "وجّه${_select(gender, {
             'female': 'ي',
@@ -1998,7 +1999,7 @@ class CommonStrings_ar extends CommonStrings {
   String get perm_camera_denied => "لا يملك بلسم إذن استخدام الكاميرا.";
   String get perm_photos_denied => "لا يملك بلسم إذن الوصول إلى صورك.";
   String get perm_settings => "الإعدادات";
-  String get rel_default => "فرد من الأسرة";
+  String get rel_default => "فرد من العائلة";
   String get member_dob => "تاريخ الميلاد";
   String get member_dob_ph => "يوم / شهر / سنة";
   String get yrs => "سنة";
@@ -2012,7 +2013,7 @@ class CommonStrings_ar extends CommonStrings {
   String get rel_grandparent => "الجد/الجدة";
   String get rel_other => "أخرى";
   String get offline_banner => "لا يوجد اتصال — نعرض بيانات محفوظة";
-  String get beta_banner => "إطلاق تجريبي";
+  String get beta_banner => "نسخة تجريبية";
   String get offline_stale_places => "قد تكون هذه الأماكن غير محدّثة";
   String get offline_sessions => "يحتاج سجل الدخول إلى اتصال";
   String get offline_write => "لا يوجد اتصال. هذا يحتاج إلى إنترنت.";
@@ -2299,9 +2300,9 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String get em_adopt_no => "أبقِ الحالية";
   String get em_adopt_saved => "تم تحديث كلمة المرور.";
   String get em_adopt_failed =>
-      "تعذّر حفظ كلمة المرور. يمكنك ضبطها من الإعدادات.";
+      "تعذّر حفظ كلمة المرور. يمكنك تعيينها من الإعدادات.";
   String get em_pw_set_failed =>
-      "حسابك جاهز، لكن لم تُحفظ كلمة المرور. اضبطها من الإعدادات.";
+      "حسابك جاهز، لكن لم تُحفظ كلمة المرور. عيّنها من الإعدادات.";
   String get em_pw_title => "أهلًا بعودتك";
   String get em_pw_help => "أدخل كلمة المرور لتسجيل الدخول.";
   String get em_pw_signup_title => "أنشئ حسابك";
@@ -2312,7 +2313,7 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String get eqr_ttl_24h => "٢٤ س";
   String get eqr_ttl_7d => "٧ أيام";
   String eqr_help_empty(Gender gender) =>
-      "هذا الرمز هو هويّتك في بلسم — للطوارئ والحجوزات، ولكي يضيفك أحد أفراد أسرتك إلى حسابه. ${_select(gender, {
+      "هذا الرمز هو هويّتك في بلسم — للطوارئ والحجوزات، ولكي يضيفك أحد أفراد عائلتك إلى حسابه. ${_select(gender, {
             'female': 'أضيفي',
             'other': 'أضف'
           })} فصيلة الدم أو الحساسيات أو جهة اتصال طوارئ لتضمينها في البطاقة.";
@@ -2572,7 +2573,7 @@ class EmergencyStrings_ar extends EmergencyStrings {
 class HomeStrings_ar extends HomeStrings {
   final Strings_ar _parent;
   const HomeStrings_ar(this._parent) : super(_parent);
-  String get nudge_handle => "احجز معرّفك";
+  String get nudge_handle => "احجز اسم المستخدم";
   String nudge_handle_sub(Gender gender) =>
       "${_select(gender, {'female': 'ابدئي', 'other': 'ابدأ'})} الإعداد";
   String nudge_ec(Gender gender) =>
@@ -2594,7 +2595,7 @@ class HomeStrings_ar extends HomeStrings {
             'female': 'تابعتِ',
             'other': 'تابعت'
           })} ${checked} من آخر 7 أيام";
-  String get on_track => "ملتزمة";
+  String get on_track => "على المسار الصحيح";
   String get away_banner => "أنت خارج بلدك";
   String hero_q(Gender gender) => "${_select(gender, {
             'male': 'كيف تشعر اليوم؟',
@@ -2618,7 +2619,7 @@ class HomeStrings_ar extends HomeStrings {
       "${_plural(n, zero: 'أماكن قريبة', one: 'مكان قريب', two: 'مكانان قريبان', few: 'أماكن قريبة', many: 'مكانًا قريبًا', other: 'مكان قريب')}";
   String sc_documents_n(int n) =>
       "${_plural(n, zero: 'مستندات', one: 'مستند', two: 'مستندان', few: 'مستندات', many: 'مستندًا', other: 'مستند')}";
-  String viewing_member(String name) => "$name محدد";
+  String viewing_member(String name) => "تم تحديد $name";
   String member_ci_q(String name) => "كيف حال $name اليوم؟";
   String member_ci_note(Gender gender, String name) => "سجّل${_select(gender, {
             'female': 'ي',
@@ -2635,7 +2636,8 @@ class HomeStrings_ar extends HomeStrings {
   String get m_height => "الطول";
   String get unit_cm => "سم";
   String get sc_blood => "فصيلة الدم";
-  String sc_allergies(int n) => "$n حساسية";
+  String sc_allergies(int n) =>
+      "${_plural(n, one: 'حساسية واحدة', two: 'حساسيتان', few: '$n حساسيات', many: '$n حساسية', other: '$n حساسية')}";
   String get sc_conditions => "حالات مزمنة";
   String get sc_meds => "دواء";
   String get sc_measures => "مؤشرات";
@@ -2760,7 +2762,7 @@ class MedsStrings_ar extends MedsStrings {
   String get due => "مستحق";
   String get take => "أخذ";
   String get skip_q => "لم أقِس هذا اليوم";
-  String get skipped => "لم يُؤخذ";
+  String get skipped => "تم التخطّي";
   String get mark_skip => "لم آخذه";
   String get meds_taken => "مأخوذة";
   String get medications => "الأدوية";
@@ -2768,14 +2770,14 @@ class MedsStrings_ar extends MedsStrings {
   String get evening => "المساء";
   String get sec_pm => "بعد الظهر";
   String get adherence => "الالتزام";
-  String get regimen => "نظامك اليومي";
-  String get last_7d => "آخر ٧ أيام";
-  String get rx_manage => "الوصفات والملفات";
+  String get regimen => "أدويتك اليومية";
+  String get last_7d => "آخر 7 أيام";
+  String get rx_manage => "إدارة وصفاتك";
   String get rx_empty => "لا توجد وصفات بعد";
   String rx_empty_h(Gender gender) => "${_select(gender, {
             'female': 'أضيفي',
             'other': 'أضف'
-          })} وصفة للاحتفاظ بنسخك في مكان واحد.";
+          })} وصفة للاحتفاظ بوصفاتك في مكان واحد.";
   String get rx_active => "فعّالة";
   String get rx_expired => "منتهية";
   String get rx_valid_until => "صالحة حتى";
@@ -2790,15 +2792,15 @@ class MedsStrings_ar extends MedsStrings {
   String get rx_date => "تاريخ الإصدار";
   String get rx_expiry => "تاريخ الانتهاء";
   String get rx_added => "تمت إضافة الوصفة";
-  String get rx_upload => "رفع ملف";
+  String get rx_upload => "إرفاق ملف";
   String get rx_manual => "كتابتها يدويًا";
   String rx_or_paste_url(Gender gender) =>
-      "أو ${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} رابطًا";
+      "أو ${_select(gender, {'female': 'ألصقي', 'other': 'ألصق'})} رابطًا";
   String get rx_url_ph => "https://…";
   String get rx_a11y_need_content =>
       "يلزم إرفاق صورة أو رابط أو إدخال اسم دواء للحفظ.";
   String get rx_med_name_ph => "اسم الدواء";
-  String get rx_med_dose_ph => "الجرعة (مثال: 500 ملجم)";
+  String get rx_med_dose_ph => "الجرعة (مثال: 500 مجم)";
   String get rx_med_desc_ph => "ملاحظات (اختياري)";
   String get rx_frequency => "التكرار";
   String get freq_once => "مرة واحدة";
@@ -2835,7 +2837,7 @@ class MedsStrings_ar extends MedsStrings {
   String get rx_del_body_one => "ستُحذف من هذا الجهاز. لا يمكن التراجع عن ذلك.";
   String get rx_del_body_n => "ستُحذف من هذا الجهاز. لا يمكن التراجع عن ذلك.";
   String get rx_self_note => "أضفتها أنت — غير موثقة من صيدلية.";
-  String get rx_my_prescriptions => "روشتاتي";
+  String get rx_my_prescriptions => "وصفاتي";
   String get rx_take_photo => "التقاط صورة";
   String get rx_from_gallery => "الصور";
   String get rx_from_files => "اختيار ملف";
@@ -2876,7 +2878,7 @@ class MedsStrings_ar extends MedsStrings {
             'other': 'أضف'
           })} دواءً للبدء.";
   String get meds_none_today => "لا جرعات مجدولة اليوم.";
-  String regimen_of(String name) => "نظام $name اليومي";
+  String regimen_of(String name) => "أدوية $name اليومية";
   String member_meds_empty(String name) => "لا أدوية لـ$name بعد";
   String member_meds_empty_h(Gender gender, String name) => "${_select(gender, {
             'female': 'أضيفي',
@@ -2887,7 +2889,7 @@ class MedsStrings_ar extends MedsStrings {
   String get med_changes_saved => "تم حفظ التعديلات";
   String med_edit_hint(Gender gender) =>
       "اضغط${_select(gender, {'female': 'ي', 'other': ''})} على دواء لتعديله.";
-  String get controlled => "خاضع للرقابة";
+  String get controlled => "دواء خاضع للرقابة";
   String dose_count(int n) =>
       "${_plural(n, one: 'جرعة واحدة', two: 'جرعتين', few: '$n جرعات', many: '$n جرعة', other: '$n جرعة')}";
   String adherence_a11y(int taken, String doses) =>
@@ -3147,7 +3149,7 @@ class NavStrings_ar extends NavStrings {
   String get tab_profile => "الملف";
   String get menu_actions => "إجراءات";
   String get menu_go => "انتقال";
-  String get menu_checkin => "تسجيل حالة جديد";
+  String get menu_checkin => "متابعة جديدة";
   String get menu_quicklog => "تسجيل سريع";
   String get menu_emergency => "الطوارئ";
   String get menu_screenshot => "حفظ لقطة الشاشة…";
@@ -3237,7 +3239,7 @@ class OnboardingStrings_ar extends OnboardingStrings {
           })} حروفًا فقط. المسافات و - و ' مسموحة.";
   String pf_name_long(Gender gender) =>
       "استخدم${_select(gender, {'female': 'ي', 'other': ''})} حتى 50 حرفًا.";
-  String get pf_gender => "النوع";
+  String get pf_gender => "الجنس";
   String get pf_female => "أنثى";
   String get pf_male => "ذكر";
   String get pf_create => "إنشاء ملفّي";
@@ -3337,7 +3339,7 @@ class WalkthroughStrings_ar extends WalkthroughStrings {
   String get wt_eyebrow_2 => "يوم مع بلسم";
   String get wt_title_2 => "من قياس هذا الصباح إلى الصيدلية الليلة.";
   String get wt_body_2 =>
-      "سجلّ واحد، وتسجيل يومي، وخريطة رعاية واحدة — جرّبها في الأسفل، تمامًا كما تظهر في التطبيق.";
+      "سجلّ واحد، ومتابعة يومية واحدة، وخريطة واحدة للرعاية القريبة منك — جرّبها في الأسفل، تمامًا كما تظهر في التطبيق.";
   String get wt_eyebrow_3 => "ملكك دائمًا";
   String get wt_title_3 => "بياناتك تبقى ملكك.";
   String get wt_body_3 =>
@@ -3346,11 +3348,11 @@ class WalkthroughStrings_ar extends WalkthroughStrings {
   String get wt_next => "التالي";
   String get wt_start => "ابدأ الآن";
   String get wt_demo_record => "السجلّ";
-  String get wt_demo_checkin => "التسجيل";
+  String get wt_demo_checkin => "المتابعة";
   String get wt_demo_nearby => "قريب منك";
-  String get wt_demo_rec1_t => "تحليل دم شامل";
+  String get wt_demo_rec1_t => "صورة دم كاملة";
   String get wt_demo_rec1_d => "قبل يومين";
-  String get wt_demo_rec2_t => "تحويل قلب";
+  String get wt_demo_rec2_t => "تحويل إلى طبيب قلب";
   String get wt_demo_rec2_d => "قبل أسبوعين";
   String get wt_demo_mood_low => "منخفض";
   String get wt_demo_mood_okay => "عادي";
@@ -3466,7 +3468,7 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_signin_last =>
       "هذه طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى قبل فصلها.";
   String get pv_signin_load_failed =>
-      "تعذّر تحميل طرق تسجيل الدخول. انقر للمحاولة مرة أخرى.";
+      "تعذّر تحميل طرق تسجيل الدخول. اضغط للمحاولة مرة أخرى.";
   String get pv_signin_email_password => "البريد الإلكتروني وكلمة المرور";
   String get pv_signin_add => "إضافة";
   String get pv_signin_add_a11y => "إضافة بريد إلكتروني وكلمة مرور";
@@ -3500,11 +3502,13 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_set_pw_no_email =>
       "لا يوجد تسجيل دخول بالبريد الإلكتروني لهذا الحساب بعد. أغلق هذه النافذة وحدّث الحسابات المرتبطة.";
   String get pv_set_pw_signed_out =>
-      "انتهت جلستك. سجّل الدخول مرة أخرى، ثم عيّن كلمة المرور.";
+      "تم تسجيل خروجك. سجّل الدخول مرة أخرى، ثم عيّن كلمة المرور.";
   String get pv_security => "الأمان";
   String get pv_bio => "قفل بالبصمة / الوجه";
-  String pv_bio_h(Gender gender) =>
-      "افتح${_select(gender, {'female': 'ي', 'other': ''})} التطبيق ببصمتك";
+  String pv_bio_h(Gender gender) => "افتح${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} التطبيق ببصمة وجهك أو إصبعك";
   String get pv_pin => "طلب رمز PIN عند الفتح";
   String get pv_pin_h => "طبقة حماية إضافية";
   String get pv_yourdata => "بياناتك";
@@ -3513,7 +3517,8 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_download => "تحميل السجلات الصحية";
   String get pv_download_h => "جميع التحاليل والأشعة";
   String get pv_connected => "التطبيقات المتصلة";
-  String get pv_connected_h => "إدارة الوصول للطرف الثالث";
+  String get pv_connected_h =>
+      "اختر التطبيقات الأخرى التي يمكنها الوصول إلى بياناتك";
   String get pv_danger => "منطقة الخطر";
   String get pv_delete => "حذف حسابي";
   String get pv_delete_h => "حذف دائم لكل بياناتك";
@@ -3528,7 +3533,7 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_saving => "جارٍ الحفظ…";
   String get pv_agree => "أوافق وأتابع";
   String get pv_intro_body =>
-      "قبل المتابعة، يرجى مراجعة كيفية تعاملنا مع بياناتك. تبقى بياناتك الصحية على جهازك.";
+      "قبل المتابعة، راجع كيف نتعامل مع بياناتك. تبقى بياناتك الصحية على جهازك.";
   String get pv_collect_body =>
       "حساب أساسي غير صحي (البريد، البلد، اللغة). تبقى السجلات الصحية مشفّرة على جهازك.";
   String get pv_protect_body =>
@@ -3722,7 +3727,7 @@ class ProfileStrings_ar extends ProfileStrings {
   const ProfileStrings_ar(this._parent) : super(_parent);
   String get m_bp => "ضغط الدم";
   String get m_glucose => "سكر الدم";
-  String get m_mood => "الحالة";
+  String get m_mood => "المزاج";
   String get m_pain => "الألم";
   String get m_weight => "الوزن";
   String get m_o2 => "الأكسجين";
@@ -3736,11 +3741,11 @@ class ProfileStrings_ar extends ProfileStrings {
   String pc_missing(String fields) => "الناقص: $fields";
   String get pc_f_name => "الاسم";
   String get pc_f_dob => "تاريخ الميلاد";
-  String get pc_f_gender => "النوع";
+  String get pc_f_gender => "الجنس";
   String get pc_f_blood => "فصيلة الدم";
   String get p_personal => "تفاصيل الحساب";
   String get pd_account => "الحساب";
-  String get pd_handle_hint => "معرّفك الفريد على بلسم";
+  String get pd_handle_hint => "اسم المستخدم الفريد الخاص بك على بلسم";
   String get pd_share_qr => "رمز الطوارئ";
   String get pd_share_qr_h => "أظهر رمزًا للطاقم";
   String get pd_nationality => "الجنسية";
@@ -3753,7 +3758,7 @@ class ProfileStrings_ar extends ProfileStrings {
   String get pd_em_name => "الاسم";
   String get pd_em_rel => "صلة القرابة";
   String get pd_em_phone => "الهاتف";
-  String get pd_save => "حفظ التغييرات";
+  String get pd_save => "حفظ التعديلات";
   String get pd_saved => "تم الحفظ";
   String get pd_saving => "جارٍ الحفظ…";
   String pd_number_invalid(Gender gender) =>
@@ -3764,11 +3769,11 @@ class ProfileStrings_ar extends ProfileStrings {
   String get hc_from => "من";
   String get hc_to => "إلى";
   String get hc_confirm => "تغيير اسم المستخدم";
-  String get hc_cancel => "الإبقاء على الاسم الحالي";
+  String get hc_cancel => "الإبقاء على اسم المستخدم الحالي";
   String get conn_accounts => "الحسابات المرتبطة";
   String get conn_apple => "Apple ID";
   String get conn_google => "حساب Google";
-  String get conn_primary => "متصل";
+  String get conn_primary => "مرتبط";
   String get conn_remove => "إزالة";
   String get conn_connect => "ربط";
   String get p_cond => "الملف الطبي";
@@ -3790,7 +3795,7 @@ class ProfileStrings_ar extends ProfileStrings {
       "${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} حالة…";
   String pd_add_alg(Gender gender) =>
       "${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} حساسية…";
-  String get bmi_label => "كتلة الجسم";
+  String get bmi_label => "مؤشر كتلة الجسم";
   String get bmi_under => "نقص وزن";
   String get bmi_normal => "صحي";
   String get bmi_over => "زيادة وزن";
@@ -3969,7 +3974,7 @@ class EcosystemStrings_ar extends EcosystemStrings {
   String get eco_p1b => "سجلاتك وأدويتك ومواعيدك، كاملة وبلغتك.";
   String get eco_p2h => "بَلسَم برو — للصيدليات والعيادات";
   String get eco_p2b =>
-      "الصرف والمخزون والزيارات على النظام المفتوح نفسه — يعمل بلا إنترنت، وهو على خارطة الطريق.";
+      "الصرف والمخزون والزيارات على النظام المفتوح نفسه — يعمل بلا إنترنت، وهو مخطط له مستقبلًا.";
   String get eco_help_t => "ساعد بلسم على الانتشار";
   String get eco_help_sub =>
       "بلسم ملك لمن يستخدمه. وكل خطوة مما يلي تجعله أقوى.";
@@ -3994,7 +3999,7 @@ class EcosystemStrings_ar extends EcosystemStrings {
       "أستخدم بلسم لمتابعة صحتي — مجاني، ومفتوح، وبياناتك على جهازك. حمّله من هنا:";
   String get eco_link_copied => "تم نسخ الرابط";
   String get eco_follow_t => "تابع بلسم";
-  String get eco_follow_sub => "أخبار المشروع، الكود المفتوح، وطرق دعمه.";
+  String get eco_follow_sub => "أخبار المشروع، والشيفرة المفتوحة، وطرق دعمه.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4199,11 +4204,11 @@ class RecordsStrings_ar extends RecordsStrings {
   String get rec_take_photo => "التقاط صورة";
   String get rec_from_files => "اختيار ملف";
   String get rec_added => "تمت إضافة السجل";
-  String get rec_added_h => "محفوظ على جهازك. ملكك بالتصميم.";
+  String get rec_added_h => "محفوظ على جهازك. وهو ملكك وحدك.";
   String get tag_diabetes => "السكري";
   String get tag_cholesterol => "الكولسترول";
   String get tag_kidney => "الكلى";
-  String get tag_thyroid => "الغدة";
+  String get tag_thyroid => "الغدة الدرقية";
   String get tag_chest => "الصدر";
   String get tag_abdomen => "البطن";
   String get tag_bone => "العظام";
@@ -4248,7 +4253,7 @@ class RecordsStrings_ar extends RecordsStrings {
   String att_a11y_from(String title) => "من $title";
   String att_a11y_from_on(String title, String date) => "من $title، $date";
   String att_a11y_on(String date) => "بتاريخ $date";
-  String rec_n_selected(String n) => "$n محدد";
+  String rec_n_selected(String n) => "تم تحديد $n";
   String rec_delete_n_title(String n) => "حذف $n من السجلات؟";
   String get rec_delete_n_body =>
       "تُحذف السجلات وملفاتها من هذا الجهاز. لا يمكن التراجع.";
@@ -4445,7 +4450,7 @@ class SettingsStrings_ar extends SettingsStrings {
   String get trust_offline => "يعمل دون إنترنت";
   String get trust_device => "ملكك دائمًا";
   String get add_photo => "إضافة صورة";
-  String get add_member => "إضافة فرد من الأسرة";
+  String get add_member => "إضافة فرد من العائلة";
   String choose_lang(Gender gender) =>
       "${_select(gender, {'female': 'اختاري', 'other': 'اختر'})} اللغة";
   String get choose_country => "أين أنت الآن؟";
@@ -4534,22 +4539,22 @@ class StorageStrings_ar extends StorageStrings {
   String get cat_meds => "الأدوية";
   String get cat_checkins => "المتابعة اليومية";
   String get cat_symptoms => "الأعراض";
-  String get cat_vitals => "المؤشرات الحيوية";
+  String get cat_vitals => "العلامات الحيوية";
   String get cat_medical => "الحالات والحساسية";
   String get cat_care => "فريق الرعاية";
   String get cat_appts => "المواعيد";
   String get store_all_data => "كل بياناتك";
-  String get store_all_applies => "يُطبَق على كل الفئات";
+  String get store_all_applies => "ينطبق على كل الفئات";
   String get store_all_data_back => "كل البيانات";
   String get store_intro =>
-      "كل شيء محفوط على هذا الجهاز. يمكن مزامنة فريق رعايتك مع سحابة بلسم أيضًا؛ أما مزامنة بقية البيانات فغير متاحة بعد.";
+      "كل شيء محفوظ على هذا الجهاز. يمكن مزامنة فريق رعايتك مع سحابة بلسم أيضًا؛ أما مزامنة بقية البيانات فغير متاحة بعد.";
   String get store_accounts => "حسابات السحابة";
   String get store_your_data => "بياناتك";
-  String get store_stored_in => "أين تُحفز";
+  String get store_stored_in => "محفوظ في";
   String get store_connect => "ربط";
   String get store_disconnect => "فصل";
   String get store_not_connected => "غير مربوط";
-  String get store_local_always => "نسخة دائمة، تعمل دون إنترنت";
+  String get store_local_always => "محفوظ هنا دائمًا — يعمل دون إنترنت";
   String get store_device => "الجهاز";
   String get store_device_only_sum => "على هذا الجهاز فقط";
   String store_device_plus(String target) => "الجهاز و$target";
@@ -4562,7 +4567,7 @@ class StorageStrings_ar extends StorageStrings {
   String get store_encrypted_note =>
       "أي شيء يغادر هذا الهاتف يُشفَر هنا أولًا، وأنت من يختار مكانه.";
   String get store_whole_journal =>
-      "عند توفر النسخ الاحتياطي السحابي، سيكون للكل أو لا شيء: يُنسخ سجلك كاملًا لا جزءًا جزءًا.";
+      "عند توفر النسخ الاحتياطي السحابي، سيُنسخ كل شيء معًا أو لا يُنسخ شيء، وليس جزءًا جزءًا.";
   String get store_not_synced => "لم تتم المزامنة بعد";
   String get store_local => "على هذا الجهاز";
   String get store_icloud => "آي كلاود";
@@ -4576,12 +4581,13 @@ class StorageStrings_ar extends StorageStrings {
   String get store_step_rx => "نقل الوصفات…";
   String get store_step_verify => "التحقق والإنهاء…";
   String get store_choose_help =>
-      "يتوفر التخزين على الجهاز فقط حاليًا. آي كلاود وجوجل درايف وبلسم كلاود قادمون قريبًا.";
+      "يتوفر التخزين على الجهاز فقط حاليًا. آي كلاود وجوجل درايف وسحابة بلسم قادمة لاحقًا.";
   String get store_coming_soon => "قريبًا";
   String get store_available_soon => "متوفر قريبًا";
   String get store_care_cloud_on =>
       "مُفعلة — فريق رعايتك محفوظ في سحابة بلسم أيضًا";
-  String get store_care_cloud_off => "متوقفة — فريق رعايتك يبقى على هذا الجهاز";
+  String get store_care_cloud_off =>
+      "غير مفعّلة — فريق رعايتك يبقى على هذا الجهاز";
   String get store_care_cloud_note =>
       "يُزامَن فريق رعايتك مع سحابة بلسم حتى لا تفقده إن ضاع هاتفك. عند إيقافها تبقى التغييرات الجديدة على هذا الجهاز، وما سبق حفظه في سحابة بلسم يبقى كما هو.";
   String get store_always_on => "دائمًا";
@@ -4590,7 +4596,7 @@ class StorageStrings_ar extends StorageStrings {
   String get store_auto_start => "سيبدأ النسخ الاحتياطي تلقائيًا.";
   String get store_migrating => "جارٍ النقل";
   String get store_removed_done => "تم إيقاف النسخ الاحتياطي";
-  String get store_synced_done => "تمت المزامنة بنجاح";
+  String get store_synced_done => "تمت مزامنة كل شيء";
   String get store_device_only => "محفوظ على هذا الجهاز فقط";
   String store_synced_with(String target) => "مزامن مع $target";
   String get store_done => "تم";
@@ -4845,7 +4851,7 @@ class OfflineStrings_ar extends OfflineStrings {
             'female': 'ي',
             'other': ''
           })} مرة أخرى.";
-  String get merge_title => "هذا البريد لديه حساب في بلسم بالفعل";
+  String get merge_title => "هذا البريد مرتبط بحساب في بلسم بالفعل";
   String merge_help(Gender gender) =>
       "تم تسجيل دخولك إلى ذلك الحساب. ${_select(gender, {
             'female': 'اختاري',
@@ -4924,12 +4930,12 @@ class OfflineStrings_ar extends OfflineStrings {
 class UpdateStrings_ar extends UpdateStrings {
   final Strings_ar _parent;
   const UpdateStrings_ar(this._parent) : super(_parent);
-  String get upd_eyebrow_new => "تحديث جديد";
+  String get upd_eyebrow_new => "نسخة جديدة";
   String get upd_eyebrow_required => "تحديث مطلوب";
   String upd_available_t(String app) => "نسخة أحدث من $app متاحة";
   String get upd_available_b => "بياناتك تبقى على جهازك أثناء التحديث.";
   String upd_required_t(String app) => "حدّث $app للمتابعة";
-  String get upd_required_b => "هذه النسخة لازمة لمواصلة مزامنة سجلاتك بأمان.";
+  String get upd_required_b => "هذه النسخة لازمة ليستمر بلسم في العمل بأمان.";
   String get upd_current => "نسختك";
   String get upd_new => "الجديدة";
   String get upd_whats_new => "ما الجديد";
@@ -5034,7 +5040,7 @@ class VaccStrings_ar extends VaccStrings {
   String f_next_hint(Gender gender) => "حدّد${_select(gender, {
             'female': 'يه',
             'other': 'ه'
-          })} بنفسك كما هو مكتوب في كارت التطعيم أو حسب كلام الطبيب.";
+          })} بنفسك كما هو مكتوب في كارت التطعيم أو حسب نصيحة الطبيب.";
   String get f_next_clear => "مسح";
   String get save => "حفظ التطعيم";
   String get edit_t => "تعديل التطعيم";
@@ -5217,15 +5223,15 @@ class PregnancyStrings_ar extends PregnancyStrings {
   String get tri_short_3 => "الثالث";
   String days_to_go(int n) =>
       "${_plural(n, one: 'باقٍ يوم واحد', two: 'باقٍ يومان', few: 'باقٍ $n أيام', many: 'باقٍ $n يومًا', other: 'باقٍ $n يوم')}";
-  String get days_to_due => "يومًا على الموعد المتوقع";
+  String get days_to_due => "الأيام المتبقية على الموعد المتوقع";
   String get due_today => "الموعد المتوقع اليوم";
   String days_past_due(int n) =>
       "${_plural(n, one: 'مضى يوم واحد على الموعد المتوقع', two: 'مضى يومان على الموعد المتوقع', few: 'مضت $n أيام على الموعد المتوقع', many: 'مضى $n يومًا على الموعد المتوقع', other: 'مضى $n يوم على الموعد المتوقع')}";
-  String get days_past_due_label => "يومًا بعد الموعد المتوقع";
+  String get days_past_due_label => "الأيام بعد الموعد المتوقع";
   String get due_date => "الموعد المتوقع للولادة";
   String get next_visit => "الزيارة القادمة";
   String get prompt_b =>
-      "إن كنتِ حاملًا، سجّلي موعد الولادة المتوقع واسم طبيبتك";
+      "إن كنتِ حاملًا، سجّلي موعد الولادة المتوقع واسم طبيب أو طبيبة النساء والتوليد";
   String get hide_a11y => "إخفاء بطاقة متابعة الحمل";
   String get hide_title => "إخفاء بطاقة متابعة الحمل؟";
   String get hide_sub => "لن تظهر هذه البطاقة على الشاشة الرئيسية مرة أخرى.";
@@ -5257,7 +5263,7 @@ class PregnancyStrings_ar extends PregnancyStrings {
   String get my_records_empty => "نتائج تحاليلك أنتِ تظهر هنا.";
   String get card_row => "بطاقة الطوارئ في وضع الحمل";
   String get birth_sec => "الولادة وإنهاء المتابعة";
-  String get arrived_one => "وصل المولود";
+  String get arrived_one => "وصل مولودي";
   String get arrived_multi => "وصل مولود";
   String get end_t => "إنهاء متابعة الحمل";
   String get end_b => "تبقى سجلات هذا الحمل محفوظة فيه على جهازك.";
@@ -5269,7 +5275,7 @@ class PregnancyStrings_ar extends PregnancyStrings {
   String get stop_b =>
       "ستُحفظ سجلاته داخل هذا الحمل على جهازك، ولن تظهر بطاقته بعد ذلك.";
   String get stop_cta => "إيقاف المتابعة";
-  String get shared_all => "مشترك بين الجميع";
+  String get shared_all => "مشترك بين كل الأطفال";
   String get shared => "مشترك";
   String get list_sep => "، ";
   String get pregnant => "حامل";
@@ -5280,7 +5286,7 @@ class PregnancyStrings_ar extends PregnancyStrings {
   String card_due(String date) => "الموعد المتوقع للولادة $date";
   String get rh_neg => "العامل الريسوسي سالب";
   String get rh_pos => "العامل الريسوسي موجب";
-  String get ob => "طبيبة النساء والتوليد";
+  String get ob => "طبيب أو طبيبة النساء والتوليد";
   String get card_note => "اعرضي هذه البطاقة من هاتفك في حالة الطوارئ.";
   String get start_note =>
       "تظهر متابعة الحمل في ملفك أنتِ فقط، ولا تظهر في ملفات العائلة.";
@@ -5333,7 +5339,7 @@ class PregnancyStrings_ar extends PregnancyStrings {
   String get file_attached => "ملف مرفق";
   String birth_title(String baby) => "ملف $baby";
   String get birth_title_one => "ملف المولود";
-  String get arrived_t => "وصل مولودك بالسلامة";
+  String get arrived_t => "وصل مولودك";
   String get arrived_b_multi =>
       "أنشئي ملف كل طفل عند ولادته. تبقى متابعة الحمل مفتوحة للبقية.";
   String get arrived_b =>
@@ -5659,9 +5665,9 @@ class FamilyStrings_ar extends FamilyStrings {
   String get bar_a11y => "تغيير الملف المعروض";
   String picker_title(Gender gender) =>
       "ملف من ${_select(gender, {'female': 'تعرضين', 'other': 'تعرض'})}؟";
-  String picker_sub(Gender gender) => "اختار${_select(gender, {
-            'female': 'ي',
-            'other': ''
+  String picker_sub(Gender gender) => "${_select(gender, {
+            'female': 'اختاري',
+            'other': 'اختر'
           })} صاحب البيانات التي تظهر في التطبيق.";
   String picker_you(Gender gender) => "${_select(gender, {
             'female': 'أنتِ',
@@ -5684,8 +5690,8 @@ class FamilyStrings_ar extends FamilyStrings {
             'other': ''
           })} صورتك أعلى الشاشة الرئيسية.";
   String get acc_sub =>
-      "حسابات بلسم المسجّلة على هذا الجهاز. لكل حساب تسجيل دخول خاص به.";
-  String get acc_signed_in => "حساب مسجّل";
+      "حسابات بلسم المسجّل دخولها على هذا الجهاز. لكل حساب تسجيل دخول خاص به.";
+  String get acc_signed_in => "حساب مسجّل الدخول";
   String acc_family_t(Gender gender) => "${_select(gender, {
             'female': 'تبحثين',
             'other': 'تبحث'
@@ -5710,7 +5716,7 @@ class FamilyStrings_ar extends FamilyStrings {
             'other': ''
           })} ببطاقة طوارئ لكل منهم.";
   String get stays_local => "بيانات عائلتك محفوظة على هذا الجهاز وحده.";
-  String get manual_t => "الإدخال يدويًا";
+  String get manual_t => "إدخال البيانات يدويًا";
   String manual_b(Gender gender) =>
       "لطفلك، أو لمن لا يملك حسابًا على بلسم. ${_select(gender, {
             'female': 'تديرين',
@@ -5735,16 +5741,16 @@ class FamilyStrings_ar extends FamilyStrings {
   String get rel_husband => "زوجك";
   String get rel_partner => "شريك الحياة";
   String get rel_grandparent => "جدّك أو جدّتك";
-  String get rel_relative => "قريب";
-  String get rel_friend => "صديق";
-  String get rel_neighbour => "جار";
-  String get rel_guardian => "وصي";
+  String get rel_relative => "قريب أو قريبة";
+  String get rel_friend => "صديق أو صديقة";
+  String get rel_neighbour => "جار أو جارة";
+  String get rel_guardian => "ولي الأمر";
   String get rel_caregiver => "مقدّم رعاية";
   String get rel_other => "قريب";
   String get pick_son => "ابن";
   String get pick_daughter => "ابنة";
-  String get pick_mother => "الأم";
-  String get pick_father => "الأب";
+  String get pick_mother => "أم";
+  String get pick_father => "أب";
   String get pick_sister => "أخت";
   String get pick_brother => "أخ";
   String get pick_spouse => "زوج أو زوجة";
@@ -5766,7 +5772,7 @@ class FamilyStrings_ar extends FamilyStrings {
   String meds_n(int n) =>
       "${_plural(n, one: 'دواء واحد', two: 'دواءان', few: '$n أدوية', many: '$n دواءً', other: '$n دواء')}";
   String get tile_records => "السجلات";
-  String get no_records => "لا مستندات بعد";
+  String get no_records => "لا سجلات بعد";
   String records_n(int n) =>
       "${_plural(n, zero: 'لا سجلات', one: 'سجل واحد', two: 'سجلان', few: '$n سجلات', many: '$n سجلًا', other: '$n سجل')}";
   String get tile_medical => "الملف الطبي";
@@ -5809,7 +5815,7 @@ class FamilyStrings_ar extends FamilyStrings {
   String get close_profile => "إغلاق الملف";
   String close_confirm_t(String name) => "إغلاق ملف $name؟";
   String get close_confirm_b =>
-      "تبقى سجلاته على هذا الجهاز للعرض فقط، ولا يظهر الملف في قائمة الاختيار بعد الآن.";
+      "تبقى سجلاته على هذا الجهاز للعرض فقط، ولا يظهر الملف في قائمة الملفات بعد الآن.";
   String closed_toast(String name) => "أُغلق ملف $name";
   String close_member(String name) => "إغلاق ملف $name";
   String get edit_title => "تعديل الملف";
@@ -5886,8 +5892,8 @@ class FamilyStrings_ar extends FamilyStrings {
           })} مرة أخرى.";
   String get card_brand => "بطاقة طوارئ · بلسم";
   String get card_allergies => "الحساسية";
-  String get card_conditions => "أمراض مزمنة";
-  String get card_none => "لا يوجد";
+  String get card_conditions => "الحالات المزمنة";
+  String get card_none => "لا شيء مسجّل";
   String get card_contacts => "جهات الاتصال في الطوارئ";
   String get card_no_contacts => "لم تُضف جهة اتصال بعد";
   String card_note(Gender gender) => "اعرض${_select(gender, {
@@ -6448,13 +6454,14 @@ class MaintenanceStrings_ar extends MaintenanceStrings {
       "تحقّق${_select(gender, {'female': 'ي', 'other': ''})} مرة أخرى";
   String get checking => "جارٍ التحقق…";
   String until(String time) => "حتى $time تقريبًا";
-  String until_tomorrow(String time) => "حتى الغد $time تقريبًا";
+  String until_tomorrow(String time) => "حتى $time غدًا تقريبًا";
   String get end_unknown => "سنعلن موعد العودة قريبًا";
   String get sheet_eyebrow => "وضع العرض فقط";
   String get close => "إغلاق";
   String left_hm(int h, int m) => "يعود خلال $h س و$m د تقريبًا";
   String left_h(int h) => "يعود خلال $h س تقريبًا";
-  String left_m(int m) => "يعود خلال $m دقيقة تقريبًا";
+  String left_m(int m) =>
+      "يعود خلال ${_plural(m, one: 'دقيقة', two: 'دقيقتين', few: '$m دقائق', many: '$m دقيقة', other: '$m دقيقة')} تقريبًا";
   String get left_unknown => "المدة غير معلنة بعد";
   String get progress_label => "تقدّم الصيانة";
   String strip_a11y(String countdown) => "تفاصيل الصيانة. $countdown";

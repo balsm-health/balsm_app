@@ -151,7 +151,7 @@ void main() {
       expect(find.bySemanticsLabel('Testamol, 500 mg, 08:00, Taken'), findsOne);
       expect(find.bySemanticsLabel('Testamol, 500 mg, 20:00, Skipped'), findsOne);
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Placebex, 23:30, Due, Controlled')),
+        tester.getSemantics(find.bySemanticsLabel('Placebex, 23:30, Due, Controlled medicine')),
         isSemantics(isButton: true, hasTapAction: true),
         reason: 'a controlled medicine says so, not only in violet',
       );
