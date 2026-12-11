@@ -266,25 +266,37 @@ jobs:
         with:
           p12-file-base64: ${{ secrets.APPLE_CERT_P12 }}
           p12-password: ${{ secrets.APPLE_CERT_PASSWORD }}
-      - name: Install provisioning profile
+      # The Runner target uses automatic signing, which needs an Xcode account
+      # the runner doesn't have: install the ad-hoc profile and switch Runner to
+      # manual signing with it (tool/ios_manual_signing.py).
+      - name: Install provisioning profile, manual signing for Runner
         if: env.HAS_IOS_SIGNING == 'true'
+        env:
+          PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
         run: |
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          echo "${{ secrets.APPLE_PROVISIONING_PROFILE }}" | base64 --decode \
-            > ~/Library/MobileDevice/Provisioning\ Profiles/balsm.mobileprovision
+          set -euo pipefail
+          printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/adhoc.mobileprovision"
+          echo "PROFILE_NAME=$(python3 tool/ios_manual_signing.py "$RUNNER_TEMP/adhoc.mobileprovision")" >> "$GITHUB_ENV"
       # `balsm ipa` exports with ios/signing/adhoc.plist; overwrite the tracked
       # template with the secret-configured one for this runner only.
       - name: Write export options (ios/signing/adhoc.plist)
         if: env.HAS_IOS_SIGNING == 'true'
         working-directory: app/ios/signing
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          METHOD: ${{ secrets.IOS_EXPORT_METHOD || 'release-testing' }}
         run: |
           cat > adhoc.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
-            <key>method</key><string>${{ secrets.IOS_EXPORT_METHOD || 'ad-hoc' }}</string>
-            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>method</key><string>$METHOD</string>
+            <key>teamID</key><string>$TEAM_ID</string>
             <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict>
+              <key>app.balsm.health</key><string>$PROFILE_NAME</string>
+            </dict>
             <key>compileBitcode</key><false/>
           </dict></plist>
           EOF
@@ -832,6 +844,9 @@ jobs:
           done
           echo "PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
           echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
+          # Runner is set to automatic signing, which needs an Xcode account:
+          # switch it to manual with this profile (tool/ios_manual_signing.py).
+          python3 tool/ios_manual_signing.py "$RUNNER_TEMP/appstore.mobileprovision" > /dev/null
       # `balsm ipa-appstore` exports with ios/signing/appstore.plist; overwrite
       # the tracked template for this runner only.
       - name: Write export options (ios/signing/appstore.plist)
