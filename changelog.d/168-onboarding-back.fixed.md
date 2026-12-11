@@ -1,1 +1,0 @@
-The first-run walkthrough now has a Back button beside Next on every slide after the first (the last one included) that slides in and out smoothly, "Next" fades into "Get started" within the same button, and the button's glow matches its own colour instead of the slide's green. ([#168](https://github.com/balsm-health/balsm_app/pull/168))

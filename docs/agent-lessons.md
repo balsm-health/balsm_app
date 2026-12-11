@@ -13,6 +13,16 @@ Format — one entry per lesson, newest first:
 
 ---
 
+### No logical conditions in tests (2026-12-11)
+- **Mistake:** to split text contrast out of the real-font sweeps, `ScreenHarness.verify` grew a
+  `{bool textContrast = true}` flag checked with `if`, next to an existing `if (textScale >= largeTextScale)`, and the
+  new sweep built its names with `highContrast ? … : …` / `ar ? 'ar' : 'en'`. A test that branches can silently skip
+  the assertion it is meant to make.
+- **Rule:** no `if`, ternary or other branching in tests or in the assertions of test helpers. Give each check its own
+  method and have each test call exactly the checks it needs (`verifyLayout()`, `verifyNotCutShort()`,
+  `verifyTapTargets()`, `verifyTextContrast()`); build parameterised test names from records
+  (`for (final (language, ar) in [('en', false), ('ar', true)])`), and filter with `.where` rather than `if` in a loop.
+
 ### An `autoDispose` draft needs a holder that lives as long as the form (2026-11-27)
 - **Mistake:** the add-member sheet kept its draft in an `autoDispose` family, but only the child bodies for the manual
   and found modes watched it. Switching to the scan mode left no listener, so the draft was disposed and the typed name
