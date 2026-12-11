@@ -146,7 +146,6 @@ class AuthStrings_ar extends AuthStrings {
   String get legal_terms_t => "شروط الاستخدام";
   String get legal_priv_t => "سياسة الخصوصية";
   String get legal_updated => "إصدار الإشعار";
-  String get otp_title => "أدخل رمز التحقق";
   String get otp_resend => "إعادة إرسال الرمز";
   String get link_used_or_expired =>
       "استُخدم هذا الرابط من قبل أو انتهت صلاحيته. اطلب رمزًا جديدًا.";
@@ -155,9 +154,7 @@ class AuthStrings_ar extends AuthStrings {
   String get pw_label => "كلمة المرور";
   String get pw_ph => "أدخل كلمة المرور";
   String get forgot_pw => "نسيت كلمة المرور؟";
-  String get pw_continue => "متابعة";
   String get pw_signin => "تسجيل الدخول";
-  String get pw_signup => "إنشاء حساب";
   String get pw_signing_in => "جارٍ تسجيل الدخول…";
   String get otp_verifying => "جارٍ التحقق…";
   String get pw_invalid_creds =>
@@ -258,8 +255,6 @@ class AuthStrings_ar extends AuthStrings {
         return legal_priv_t;
       case 'legal_updated':
         return legal_updated;
-      case 'otp_title':
-        return otp_title;
       case 'otp_resend':
         return otp_resend;
       case 'link_used_or_expired':
@@ -274,12 +269,8 @@ class AuthStrings_ar extends AuthStrings {
         return pw_ph;
       case 'forgot_pw':
         return forgot_pw;
-      case 'pw_continue':
-        return pw_continue;
       case 'pw_signin':
         return pw_signin;
-      case 'pw_signup':
-        return pw_signup;
       case 'pw_signing_in':
         return pw_signing_in;
       case 'otp_verifying':
@@ -786,13 +777,10 @@ class CareStrings_ar extends CareStrings {
             'other': ''
           })} مرة أخرى في مكان مفتوح.";
   String get loc_settings => "الإعدادات";
-  String get map_sub => "مكان بالقرب منك";
   String get to_home => "العودة للرئيسية";
   String get care_intro =>
       "الأشخاص والأماكن التي ترعاك — أطباء وتمريض وصيدليات ومقدّمو رعاية وغيرهم.";
   String get care_find => "ابحث عن رعاية قريبة";
-  String get follow_up => "متابعة";
-  String get check_up => "فحص دوري";
   String get map_nearby => "رعاية قريبة";
   String get map_search_ph => "ابحث عن عيادة أو صيدلية…";
   String get map_all => "الكل";
@@ -878,8 +866,6 @@ class CareStrings_ar extends CareStrings {
   String get care_import_unavailable =>
       "جهات اتصال هاتفك غير متاحة هنا. يمكنك إضافة مقدّم رعاية يدويًا.";
   String care_import_cta(String n) => "إضافة $n إلى فريق الرعاية";
-  String care_import_done(String n) => "تمت إضافة $n إلى فريق الرعاية";
-  String care_import_skipped(String n) => "$n موجودون بالفعل في فريقك";
   String care_add(Gender gender) =>
       "${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} مقدّم رعاية";
   String get care_call => "اتصال";
@@ -941,7 +927,6 @@ class CareStrings_ar extends CareStrings {
   String get care_attach_file => "إرفاق ملف";
   String get care_manage_files => "إدارة الملفات";
   String get care_files_done => "تم";
-  String get care_files => "ملفات";
   String get care_files_head => "بطاقة العمل والملفات";
   String get care_attach => "إرفاق";
   String get care_attach_empty => "أرفق بطاقة العمل أو صورة";
@@ -981,18 +966,12 @@ class CareStrings_ar extends CareStrings {
         return loc_unavailable;
       case 'loc_settings':
         return loc_settings;
-      case 'map_sub':
-        return map_sub;
       case 'to_home':
         return to_home;
       case 'care_intro':
         return care_intro;
       case 'care_find':
         return care_find;
-      case 'follow_up':
-        return follow_up;
-      case 'check_up':
-        return check_up;
       case 'map_nearby':
         return map_nearby;
       case 'map_search_ph':
@@ -1083,10 +1062,6 @@ class CareStrings_ar extends CareStrings {
         return care_import_unavailable;
       case 'care_import_cta':
         return care_import_cta;
-      case 'care_import_done':
-        return care_import_done;
-      case 'care_import_skipped':
-        return care_import_skipped;
       case 'care_add':
         return care_add;
       case 'care_call':
@@ -1197,8 +1172,6 @@ class CareStrings_ar extends CareStrings {
         return care_manage_files;
       case 'care_files_done':
         return care_files_done;
-      case 'care_files':
-        return care_files;
       case 'care_files_head':
         return care_files_head;
       case 'care_attach':
@@ -1907,7 +1880,6 @@ class CommonStrings_ar extends CommonStrings {
   String get a11y_hide_pw => "إخفاء كلمة المرور";
   String get a11y_code_field => "رمز التحقق";
   String a11y_code_progress(String n) => "أُدخل $n من 6 أرقام";
-  String get a11y_error => "خطأ";
   String ph_country(Gender gender) =>
       "${_select(gender, {'female': 'اختاري', 'other': 'اختر'})} الدولة";
   String get ph_country_search => "ابحث بالاسم أو الرمز";
@@ -1932,10 +1904,8 @@ class CommonStrings_ar extends CommonStrings {
   String a11y_named(String name, String value) => "$name، $value";
   String get a11y_not_set => "غير محدد";
   String get a11y_locate => "تحديد موقعي";
-  String get a11y_download => "تنزيل";
   String get a11y_qr => "رمز QR";
   String get a11y_edit => "تعديل";
-  String get a11y_notifications => "الإشعارات";
   String get a11y_decimal => "فاصلة عشرية";
   String get a11y_delete_digit => "حذف رقم";
   String get cancel => "إلغاء";
@@ -2015,9 +1985,7 @@ class CommonStrings_ar extends CommonStrings {
   String get offline_banner => "لا يوجد اتصال — نعرض بيانات محفوظة";
   String get beta_banner => "نسخة تجريبية";
   String get offline_stale_places => "قد تكون هذه الأماكن غير محدّثة";
-  String get offline_sessions => "يحتاج سجل الدخول إلى اتصال";
   String get offline_write => "لا يوجد اتصال. هذا يحتاج إلى إنترنت.";
-  String get undo => "تراجع";
   String get offline_badge => "دون اتصال";
   String a11y_remove(String what) => "إزالة $what";
   Object operator [](String key) {
@@ -2069,8 +2037,6 @@ class CommonStrings_ar extends CommonStrings {
         return a11y_code_field;
       case 'a11y_code_progress':
         return a11y_code_progress;
-      case 'a11y_error':
-        return a11y_error;
       case 'ph_country':
         return ph_country;
       case 'ph_country_search':
@@ -2117,14 +2083,10 @@ class CommonStrings_ar extends CommonStrings {
         return a11y_not_set;
       case 'a11y_locate':
         return a11y_locate;
-      case 'a11y_download':
-        return a11y_download;
       case 'a11y_qr':
         return a11y_qr;
       case 'a11y_edit':
         return a11y_edit;
-      case 'a11y_notifications':
-        return a11y_notifications;
       case 'a11y_decimal':
         return a11y_decimal;
       case 'a11y_delete_digit':
@@ -2245,12 +2207,8 @@ class CommonStrings_ar extends CommonStrings {
         return beta_banner;
       case 'offline_stale_places':
         return offline_stale_places;
-      case 'offline_sessions':
-        return offline_sessions;
       case 'offline_write':
         return offline_write;
-      case 'undo':
-        return undo;
       case 'offline_badge':
         return offline_badge;
       case 'a11y_remove':
@@ -2266,7 +2224,6 @@ class EmergencyStrings_ar extends EmergencyStrings {
   const EmergencyStrings_ar(this._parent) : super(_parent);
   String get em_label => "البريد الإلكتروني";
   String get em_ph => "you@example.com";
-  String get em_otp_h => "أرسلنا رمزًا من 6 أرقام إلى";
   String em_intro(String country, Gender gender) =>
       "خطوط الطوارئ على مستوى $country. اضغط${_select(gender, {
             'female': 'ي',
@@ -2285,33 +2242,16 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String get em_fire => "الإطفاء والإنقاذ";
   String get em_tourist => "شرطة السياحة";
   String get emergency => "الطوارئ";
-  String get em_one_title => "تسجيل الدخول أو إنشاء حساب";
-  String get em_one_help =>
-      "أدخل بريدك وكلمة مرور. جديد هنا؟ سنرسل رمزًا إلى بريدك لتأكيده.";
-  String em_send_code_q(String email) =>
-      "تعذّر ذلك. نرسل رمزًا إلى $email للمتابعة؟";
-  String get em_send_code => "أرسل لي رمزًا";
-  String get em_otp_neutral_h =>
-      "أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى";
   String get em_adopt_title => "نستخدم كلمة المرور هذه من الآن؟";
   String get em_adopt_help =>
       "سجّلت الدخول برمز. احفظ كلمة المرور التي كتبتها لتعمل في المرة القادمة.";
   String get em_adopt_yes => "احفظ كلمة المرور";
   String get em_adopt_no => "أبقِ الحالية";
-  String get em_adopt_saved => "تم تحديث كلمة المرور.";
   String get em_adopt_failed =>
       "تعذّر حفظ كلمة المرور. يمكنك تعيينها من الإعدادات.";
   String get em_pw_set_failed =>
       "حسابك جاهز، لكن لم تُحفظ كلمة المرور. عيّنها من الإعدادات.";
-  String get em_pw_title => "أهلًا بعودتك";
-  String get em_pw_help => "أدخل كلمة المرور لتسجيل الدخول.";
-  String get em_pw_signup_title => "أنشئ حسابك";
-  String get em_pw_signup_help => "اختر كلمة مرور للبدء.";
   String get eqr_title => "رمز الطوارئ";
-  String get eqr_ttl_1h => "ساعة";
-  String get eqr_ttl_6h => "٦ س";
-  String get eqr_ttl_24h => "٢٤ س";
-  String get eqr_ttl_7d => "٧ أيام";
   String eqr_help_empty(Gender gender) =>
       "هذا الرمز هو هويّتك في بلسم — للطوارئ والحجوزات، ولكي يضيفك أحد أفراد عائلتك إلى حسابه. ${_select(gender, {
             'female': 'أضيفي',
@@ -2323,10 +2263,6 @@ class EmergencyStrings_ar extends EmergencyStrings {
           })} هذا الرمز لطاقم الطوارئ. يتوقف عن العمل تلقائيًا بعد فترة.";
   String get eqr_help_signin =>
       "سجّل الدخول لمشاركة بطاقة الطوارئ الصحية الخاصة بك.";
-  String eqr_help_incomplete(Gender gender) => "${_select(gender, {
-            'female': 'أضيفي',
-            'other': 'أضف'
-          })} فصيلة دمك أو الحساسية أو الحالات أو جهة اتصال للطوارئ لمشاركة بطاقة الطوارئ.";
   String eqr_help_create(Gender gender) => "أنشئ${_select(gender, {
             'female': 'ي',
             'other': ''
@@ -2364,7 +2300,6 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String get eqr_scan_client_unknown => "جهاز غير معروف";
   String get eqr_generate => "إنشاء رمز QR";
   String get eqr_generate_new => "إنشاء رمز جديد";
-  String get eqr_valid_for => "مدة الصلاحية";
   String get eqr_signin_required => "يلزم تسجيل الدخول";
   String get eqr_no_data => "لا توجد بيانات صحية بعد";
   String get a11y_qr => "رمز QR للطوارئ.";
@@ -2402,8 +2337,6 @@ class EmergencyStrings_ar extends EmergencyStrings {
         return em_label;
       case 'em_ph':
         return em_ph;
-      case 'em_otp_h':
-        return em_otp_h;
       case 'em_intro':
         return em_intro;
       case 'em_national':
@@ -2422,16 +2355,6 @@ class EmergencyStrings_ar extends EmergencyStrings {
         return em_tourist;
       case 'emergency':
         return emergency;
-      case 'em_one_title':
-        return em_one_title;
-      case 'em_one_help':
-        return em_one_help;
-      case 'em_send_code_q':
-        return em_send_code_q;
-      case 'em_send_code':
-        return em_send_code;
-      case 'em_otp_neutral_h':
-        return em_otp_neutral_h;
       case 'em_adopt_title':
         return em_adopt_title;
       case 'em_adopt_help':
@@ -2440,38 +2363,18 @@ class EmergencyStrings_ar extends EmergencyStrings {
         return em_adopt_yes;
       case 'em_adopt_no':
         return em_adopt_no;
-      case 'em_adopt_saved':
-        return em_adopt_saved;
       case 'em_adopt_failed':
         return em_adopt_failed;
       case 'em_pw_set_failed':
         return em_pw_set_failed;
-      case 'em_pw_title':
-        return em_pw_title;
-      case 'em_pw_help':
-        return em_pw_help;
-      case 'em_pw_signup_title':
-        return em_pw_signup_title;
-      case 'em_pw_signup_help':
-        return em_pw_signup_help;
       case 'eqr_title':
         return eqr_title;
-      case 'eqr_ttl_1h':
-        return eqr_ttl_1h;
-      case 'eqr_ttl_6h':
-        return eqr_ttl_6h;
-      case 'eqr_ttl_24h':
-        return eqr_ttl_24h;
-      case 'eqr_ttl_7d':
-        return eqr_ttl_7d;
       case 'eqr_help_empty':
         return eqr_help_empty;
       case 'eqr_help_active':
         return eqr_help_active;
       case 'eqr_help_signin':
         return eqr_help_signin;
-      case 'eqr_help_incomplete':
-        return eqr_help_incomplete;
       case 'eqr_help_create':
         return eqr_help_create;
       case 'eqr_expired':
@@ -2520,8 +2423,6 @@ class EmergencyStrings_ar extends EmergencyStrings {
         return eqr_generate;
       case 'eqr_generate_new':
         return eqr_generate_new;
-      case 'eqr_valid_for':
-        return eqr_valid_for;
       case 'eqr_signin_required':
         return eqr_signin_required;
       case 'eqr_no_data':
@@ -2608,10 +2509,6 @@ class HomeStrings_ar extends HomeStrings {
             'other': 'ابدأ المتابعة'
           })}";
   String get hero_disclaimer => "تقييمك الخاص — لا يعتمد على قياس طبي";
-  String get care_team_sub => "أطباء وصيدليات ومقدّمو رعاية";
-  String get care_team_n => "مقدّم رعاية يتابع حالتك";
-  String get sc_providers => "مقدّمو رعاية";
-  String get sc_places => "مكان قريب";
   String get sc_records => "السجلات";
   String sc_providers_n(int n) =>
       "${_plural(n, zero: 'مقدّمي رعاية', one: 'مقدّم رعاية', two: 'مقدّما رعاية', few: 'مقدّمي رعاية', many: 'مقدّم رعاية', other: 'مقدّم رعاية')}";
@@ -2692,14 +2589,6 @@ class HomeStrings_ar extends HomeStrings {
         return hero_cta;
       case 'hero_disclaimer':
         return hero_disclaimer;
-      case 'care_team_sub':
-        return care_team_sub;
-      case 'care_team_n':
-        return care_team_n;
-      case 'sc_providers':
-        return sc_providers;
-      case 'sc_places':
-        return sc_places;
       case 'sc_records':
         return sc_records;
       case 'sc_providers_n':
@@ -2814,9 +2703,6 @@ class MedsStrings_ar extends MedsStrings {
       "اكتب${_select(gender, {'female': 'ي', 'other': ''})} التكرار";
   String freq_n_per_day(String n) => "$n×/يوم";
   String get rx_duration => "المدة";
-  String get dur_days => "لعدد من الأيام";
-  String get dur_weeks => "لعدد من الأسابيع";
-  String get dur_months => "لعدد من الأشهر";
   String get unit_weeks => "أسابيع";
   String get unit_months => "أشهر";
   String get dur_until_empty => "حتى انتهاء العلبة";
@@ -2849,20 +2735,9 @@ class MedsStrings_ar extends MedsStrings {
   String get med_scheduled => "الموعد";
   String get med_snooze15 => "تأجيل 15 دقيقة";
   String get med_skip => "تخطّي";
-  String get tz_changed => "تغيّرت المنطقة الزمنية";
-  String get tz_keep => "الإبقاء كما هي";
   String get med_add_title => "إضافة دواء";
-  String get med_field_name => "الاسم";
-  String get med_ph_name => "اسم الدواء";
-  String get med_field_dose => "الجرعة (اختياري)";
-  String get med_ph_dose => "مثال: 500 ملجم";
-  String get med_reminder_time => "وقت التذكير اليومي";
   String get med_add_btn => "إضافة الدواء";
   String get med_a11y_need_name => "يلزم إدخال اسم الدواء للحفظ.";
-  String get med_time_morning => "صباحًا";
-  String get med_time_midday => "ظهرًا";
-  String get med_time_evening => "مساءً";
-  String get med_time_night => "ليلًا";
   String get med_self_note =>
       "لأدوية بدون وصفة طبية، مثل المسكنات والفيتامينات. تُحفظ على أنها أضفتها أنت.";
   String get med_when => "موعد الجرعة";
@@ -2870,7 +2745,6 @@ class MedsStrings_ar extends MedsStrings {
   String get med_first_dose => "الجرعة الأولى";
   String get med_added => "تمت إضافة الدواء";
   String get dur_period => "لفترة محددة";
-  String get dur_count => "العدد";
   String get meds_signin_help => "سجّل الدخول لعرض أدويتك.";
   String meds_empty_help(Gender gender) =>
       "لا توجد أدوية بعد. ${_select(gender, {
@@ -3004,12 +2878,6 @@ class MedsStrings_ar extends MedsStrings {
         return freq_n_per_day;
       case 'rx_duration':
         return rx_duration;
-      case 'dur_days':
-        return dur_days;
-      case 'dur_weeks':
-        return dur_weeks;
-      case 'dur_months':
-        return dur_months;
       case 'unit_weeks':
         return unit_weeks;
       case 'unit_months':
@@ -3064,34 +2932,12 @@ class MedsStrings_ar extends MedsStrings {
         return med_snooze15;
       case 'med_skip':
         return med_skip;
-      case 'tz_changed':
-        return tz_changed;
-      case 'tz_keep':
-        return tz_keep;
       case 'med_add_title':
         return med_add_title;
-      case 'med_field_name':
-        return med_field_name;
-      case 'med_ph_name':
-        return med_ph_name;
-      case 'med_field_dose':
-        return med_field_dose;
-      case 'med_ph_dose':
-        return med_ph_dose;
-      case 'med_reminder_time':
-        return med_reminder_time;
       case 'med_add_btn':
         return med_add_btn;
       case 'med_a11y_need_name':
         return med_a11y_need_name;
-      case 'med_time_morning':
-        return med_time_morning;
-      case 'med_time_midday':
-        return med_time_midday;
-      case 'med_time_evening':
-        return med_time_evening;
-      case 'med_time_night':
-        return med_time_night;
       case 'med_self_note':
         return med_self_note;
       case 'med_when':
@@ -3104,8 +2950,6 @@ class MedsStrings_ar extends MedsStrings {
         return med_added;
       case 'dur_period':
         return dur_period;
-      case 'dur_count':
-        return dur_count;
       case 'meds_signin_help':
         return meds_signin_help;
       case 'meds_empty_help':
@@ -3158,7 +3002,6 @@ class NavStrings_ar extends NavStrings {
   String get menu_prescriptions => "الوصفات";
   String get menu_records => "السجلات الصحية";
   String get menu_trends => "المؤشرات";
-  String get gov_sessions => "الأجهزة والجلسات";
   String get gov_status => "حالة الخدمة";
   String get gov_delete => "حذف الحساب";
   Object operator [](String key) {
@@ -3198,8 +3041,6 @@ class NavStrings_ar extends NavStrings {
         return menu_records;
       case 'menu_trends':
         return menu_trends;
-      case 'gov_sessions':
-        return gov_sessions;
       case 'gov_status':
         return gov_status;
       case 'gov_delete':
@@ -3216,7 +3057,6 @@ class OnboardingStrings_ar extends OnboardingStrings {
   String get w_title => "صحتك، دائمًا قريبة.";
   String get w_sub =>
       "متابعة يومية، تذكير بالدواء، ورسوم بيانية — محفوظة على هاتفك، وتُزامَن عند رغبتك.";
-  String get w_have => "لديّ حساب بالفعل";
   String get w_create => "إنشاء حساب";
   String get w_device => "استخدمه على هذا الجهاز فقط";
   String get w_signin => "تسجيل الدخول";
@@ -3249,11 +3089,6 @@ class OnboardingStrings_ar extends OnboardingStrings {
   String get dob_confirm => "تأكيد";
   String get age_gate_body =>
       "بلسم متاح حاليًا لمن هم في سن 18 وأكثر. نعمل على إصدار للمستخدمين الأصغر سنًا بموافقة ولي الأمر.";
-  String w_start(Gender gender) => "${_select(gender, {
-            'male': 'ابدأ الآن',
-            'female': 'ابدئي الآن',
-            'other': 'ابدأ الآن'
-          })}";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -3265,8 +3100,6 @@ class OnboardingStrings_ar extends OnboardingStrings {
         return w_title;
       case 'w_sub':
         return w_sub;
-      case 'w_have':
-        return w_have;
       case 'w_create':
         return w_create;
       case 'w_device':
@@ -3321,8 +3154,6 @@ class OnboardingStrings_ar extends OnboardingStrings {
         return dob_confirm;
       case 'age_gate_body':
         return age_gate_body;
-      case 'w_start':
-        return w_start;
       default:
         return super[key];
     }
@@ -3478,7 +3309,6 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_email_add_send => "إرسال الرمز";
   String get pv_email_add_code_help =>
       "أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى";
-  String get pv_email_add_code_label => "رمز التحقق";
   String get pv_email_add_next => "متابعة";
   String get pv_email_add_resend => "إرسال رمز جديد";
   String get pv_email_add_change => "تغيير البريد الإلكتروني";
@@ -3612,8 +3442,6 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_email_add_send;
       case 'pv_email_add_code_help':
         return pv_email_add_code_help;
-      case 'pv_email_add_code_label':
-        return pv_email_add_code_label;
       case 'pv_email_add_next':
         return pv_email_add_next;
       case 'pv_email_add_resend':
@@ -3734,10 +3562,6 @@ class ProfileStrings_ar extends ProfileStrings {
   String get m_pulse => "النبض";
   String pc_title(Gender gender) =>
       "أكمل${_select(gender, {'female': 'ي', 'other': ''})} ملفك الشخصي";
-  String pc_help(Gender gender) => "${_select(gender, {
-            'female': 'أضيفي',
-            'other': 'أضف'
-          })} اسمك وتاريخ ميلادك وبياناتك";
   String pc_missing(String fields) => "الناقص: $fields";
   String get pc_f_name => "الاسم";
   String get pc_f_dob => "تاريخ الميلاد";
@@ -3747,7 +3571,6 @@ class ProfileStrings_ar extends ProfileStrings {
   String get pd_account => "الحساب";
   String get pd_handle_hint => "اسم المستخدم الفريد الخاص بك على بلسم";
   String get pd_share_qr => "رمز الطوارئ";
-  String get pd_share_qr_h => "أظهر رمزًا للطاقم";
   String get pd_nationality => "الجنسية";
   String get pd_blood => "فصيلة الدم";
   String get pd_weight => "الوزن";
@@ -3778,7 +3601,6 @@ class ProfileStrings_ar extends ProfileStrings {
   String get conn_connect => "ربط";
   String get p_cond => "الملف الطبي";
   String get p_care => "فريق الرعاية";
-  String get p_notif => "التذكيرات";
   String get p_lang => "اللغة";
   String get p_privacy => "الخصوصية والبيانات";
   String get p_help => "المساعدة والدعم";
@@ -3828,8 +3650,6 @@ class ProfileStrings_ar extends ProfileStrings {
         return m_pulse;
       case 'pc_title':
         return pc_title;
-      case 'pc_help':
-        return pc_help;
       case 'pc_missing':
         return pc_missing;
       case 'pc_f_name':
@@ -3848,8 +3668,6 @@ class ProfileStrings_ar extends ProfileStrings {
         return pd_handle_hint;
       case 'pd_share_qr':
         return pd_share_qr;
-      case 'pd_share_qr_h':
-        return pd_share_qr_h;
       case 'pd_nationality':
         return pd_nationality;
       case 'pd_blood':
@@ -3906,8 +3724,6 @@ class ProfileStrings_ar extends ProfileStrings {
         return p_cond;
       case 'p_care':
         return p_care;
-      case 'p_notif':
-        return p_notif;
       case 'p_lang':
         return p_lang;
       case 'p_privacy':
@@ -4157,7 +3973,6 @@ class FeedbackStrings_ar extends FeedbackStrings {
 class RecordsStrings_ar extends RecordsStrings {
   final Strings_ar _parent;
   const RecordsStrings_ar(this._parent) : super(_parent);
-  String get rec_documents => "مستند";
   String get reports => "التقارير السابقة";
   String get rec_search_ph => "ابحث في السجلات والوسوم والنتائج…";
   String get rec_tags => "الوسوم";
@@ -4216,7 +4031,6 @@ class RecordsStrings_ar extends RecordsStrings {
   String get tag_cardiology => "القلب";
   String get tag_surgery => "جراحة";
   String get tag_referral => "تحويل";
-  String get att_section => "المرفقات";
   String get att_add => "إضافة ملف";
   String get att_source_title => "إضافة ملف";
   String get att_src_files => "الملفات";
@@ -4241,7 +4055,6 @@ class RecordsStrings_ar extends RecordsStrings {
   String get att_url_bad => "لا يبدو أن هذا عنوان ويب.";
   String get att_url_note =>
       "يحفظ بلسم العنوان فقط — لا يُنزَّل شيء، ويُفتح في المتصفح.";
-  String get att_paste_empty => "لا يوجد ما يُلصق.";
   String att_n_files(int n) =>
       "${_plural(n, one: 'ملف واحد', two: 'ملفان', few: '$n ملفات', many: '$n ملفًا', other: '$n ملف')}";
   String get att_a11y_photo => "مرفق صورة";
@@ -4273,8 +4086,6 @@ class RecordsStrings_ar extends RecordsStrings {
           as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
-      case 'rec_documents':
-        return rec_documents;
       case 'reports':
         return reports;
       case 'rec_search_ph':
@@ -4367,8 +4178,6 @@ class RecordsStrings_ar extends RecordsStrings {
         return tag_surgery;
       case 'tag_referral':
         return tag_referral;
-      case 'att_section':
-        return att_section;
       case 'att_add':
         return att_add;
       case 'att_source_title':
@@ -4397,8 +4206,6 @@ class RecordsStrings_ar extends RecordsStrings {
         return att_url_bad;
       case 'att_url_note':
         return att_url_note;
-      case 'att_paste_empty':
-        return att_paste_empty;
       case 'att_n_files':
         return att_n_files;
       case 'att_a11y_photo':
@@ -4460,8 +4267,6 @@ class SettingsStrings_ar extends SettingsStrings {
   String get lang_beta => "تجريبي";
   String get home_country => "بلدك";
   String get add_record => "إضافة سجل";
-  String add_calendar(Gender gender) =>
-      "${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} للتقويم";
   String get na_not_available => "غير متاح بعد";
   String get na_notify_me => "أبلغني عند التوفر";
   String get na_status_support => "حالة الخدمة والدعم";
@@ -4503,8 +4308,6 @@ class SettingsStrings_ar extends SettingsStrings {
         return home_country;
       case 'add_record':
         return add_record;
-      case 'add_calendar':
-        return add_calendar;
       case 'na_not_available':
         return na_not_available;
       case 'na_notify_me':
@@ -4568,18 +4371,12 @@ class StorageStrings_ar extends StorageStrings {
       "أي شيء يغادر هذا الهاتف يُشفَر هنا أولًا، وأنت من يختار مكانه.";
   String get store_whole_journal =>
       "عند توفر النسخ الاحتياطي السحابي، سيُنسخ كل شيء معًا أو لا يُنسخ شيء، وليس جزءًا جزءًا.";
-  String get store_not_synced => "لم تتم المزامنة بعد";
   String get store_local => "على هذا الجهاز";
   String get store_icloud => "آي كلاود";
   String get store_gdrive => "جوجل درايف";
   String get store_balsm_cloud => "سحابة بلسم";
   String get store_local_only => "محلي فقط";
   String get store_backed => "محفوظ احتياطيًا";
-  String get store_step_prepare => "جارٍ التحضير…";
-  String get store_step_checkins => "نقل المتابعات…";
-  String get store_step_records => "نقل السجلات…";
-  String get store_step_rx => "نقل الوصفات…";
-  String get store_step_verify => "التحقق والإنهاء…";
   String get store_choose_help =>
       "يتوفر التخزين على الجهاز فقط حاليًا. آي كلاود وجوجل درايف وسحابة بلسم قادمة لاحقًا.";
   String get store_coming_soon => "قريبًا";
@@ -4590,25 +4387,8 @@ class StorageStrings_ar extends StorageStrings {
       "غير مفعّلة — فريق رعايتك يبقى على هذا الجهاز";
   String get store_care_cloud_note =>
       "يُزامَن فريق رعايتك مع سحابة بلسم حتى لا تفقده إن ضاع هاتفك. عند إيقافها تبقى التغييرات الجديدة على هذا الجهاز، وما سبق حفظه في سحابة بلسم يبقى كما هو.";
-  String get store_always_on => "دائمًا";
-  String get store_no_backup => "لا نسخة احتياطية";
-  String store_connecting(String target) => "جارٍ الربط بـ $target…";
-  String get store_auto_start => "سيبدأ النسخ الاحتياطي تلقائيًا.";
-  String get store_migrating => "جارٍ النقل";
-  String get store_removed_done => "تم إيقاف النسخ الاحتياطي";
   String get store_synced_done => "تمت مزامنة كل شيء";
-  String get store_device_only => "محفوظ على هذا الجهاز فقط";
-  String store_synced_with(String target) => "مزامن مع $target";
-  String get store_done => "تم";
-  String get store_remove_q => "إيقاف النسخ الاحتياطي؟";
-  String store_remove_help(String target) =>
-      "ستُحذف بياناتك من $target وتبقى على جهازك فقط.";
-  String get store_remove_cta => "إيقاف النسخ الاحتياطي";
-  String store_synced(String when) => "محفوظ · تمت المزامنة $when";
   String get store_sync_now => "الآن";
-  String store_sync_m(String n) => "قبل $n د";
-  String store_sync_h(String n) => "قبل $n س";
-  String store_sync_d(String n) => "قبل $n ي";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4684,8 +4464,6 @@ class StorageStrings_ar extends StorageStrings {
         return store_encrypted_note;
       case 'store_whole_journal':
         return store_whole_journal;
-      case 'store_not_synced':
-        return store_not_synced;
       case 'store_local':
         return store_local;
       case 'store_icloud':
@@ -4698,16 +4476,6 @@ class StorageStrings_ar extends StorageStrings {
         return store_local_only;
       case 'store_backed':
         return store_backed;
-      case 'store_step_prepare':
-        return store_step_prepare;
-      case 'store_step_checkins':
-        return store_step_checkins;
-      case 'store_step_records':
-        return store_step_records;
-      case 'store_step_rx':
-        return store_step_rx;
-      case 'store_step_verify':
-        return store_step_verify;
       case 'store_choose_help':
         return store_choose_help;
       case 'store_coming_soon':
@@ -4720,42 +4488,10 @@ class StorageStrings_ar extends StorageStrings {
         return store_care_cloud_off;
       case 'store_care_cloud_note':
         return store_care_cloud_note;
-      case 'store_always_on':
-        return store_always_on;
-      case 'store_no_backup':
-        return store_no_backup;
-      case 'store_connecting':
-        return store_connecting;
-      case 'store_auto_start':
-        return store_auto_start;
-      case 'store_migrating':
-        return store_migrating;
-      case 'store_removed_done':
-        return store_removed_done;
       case 'store_synced_done':
         return store_synced_done;
-      case 'store_device_only':
-        return store_device_only;
-      case 'store_synced_with':
-        return store_synced_with;
-      case 'store_done':
-        return store_done;
-      case 'store_remove_q':
-        return store_remove_q;
-      case 'store_remove_help':
-        return store_remove_help;
-      case 'store_remove_cta':
-        return store_remove_cta;
-      case 'store_synced':
-        return store_synced;
       case 'store_sync_now':
         return store_sync_now;
-      case 'store_sync_m':
-        return store_sync_m;
-      case 'store_sync_h':
-        return store_sync_h;
-      case 'store_sync_d':
-        return store_sync_d;
       default:
         return super[key];
     }
@@ -4766,8 +4502,6 @@ class MapPacksStrings_ar extends MapPacksStrings {
   final Strings_ar _parent;
   const MapPacksStrings_ar(this._parent) : super(_parent);
   String get title => "الخرائط دون اتصال";
-  String get subtitle =>
-      "نزّل محافظة لاستخدام الخريطة والأماكن القريبة بدون اتصال بالإنترنت.";
   String get not_downloaded => "غير مُنزّلة";
   String get downloaded => "تم التنزيل";
   String get update_available => "يتوفر تحديث";
@@ -4791,8 +4525,6 @@ class MapPacksStrings_ar extends MapPacksStrings {
     switch (key) {
       case 'title':
         return title;
-      case 'subtitle':
-        return subtitle;
       case 'not_downloaded':
         return not_downloaded;
       case 'downloaded':
