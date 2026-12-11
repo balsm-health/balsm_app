@@ -13,6 +13,7 @@ import '../auth/account_link_controller.dart';
 import '../kit.dart';
 import '../responsive.dart';
 import '../widgets/auth_fields.dart';
+import '../widgets/balsm_mark.dart';
 
 /// Opens "existing account found" over the sign-in screen and returns how it
 /// ended (null when the route was removed some other way).
@@ -44,9 +45,6 @@ String _ltr(String text) => '\u2066$text\u2069';
 /// `mm:ss`.
 String _clock(int secs) => '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
 
-/// The provider's name: a brand, never translated.
-String _providerName(LinkProvider p) => switch (p) { LinkProvider.google => 'Google', LinkProvider.apple => 'Apple' };
-
 /// "Existing account found" (linking.jsx `LnFlow`): one route whose steps swap
 /// in place. The flow's state lives in [accountLinkProvider]; this widget
 /// watches it (keeping it alive for the route) and pops with the [LinkExit].
@@ -72,7 +70,7 @@ class AccountLinkFlow extends ConsumerWidget {
             ScreenReader.announce(context, s.strings.link.a11y_check_email);
           case LinkStep.linked:
             unawaited(HapticFeedback.lightImpact());
-            ScreenReader.announce(context, s.strings.link.linked_title(_providerName(offer.provider)));
+            ScreenReader.announce(context, s.strings.link.linked_title(offer.provider.displayName));
           case LinkStep.found || LinkStep.appleAsk || LinkStep.appleEmail || LinkStep.separate || LinkStep.problem:
             break;
         }
@@ -279,7 +277,6 @@ class _Pair extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = AppScope.of(context).accent;
     return ExcludeSemantics(
       child: Padding(
         padding: const EdgeInsetsDirectional.only(top: 4, bottom: 18),
@@ -289,7 +286,7 @@ class _Pair extends StatelessWidget {
             const SizedBox(width: 10),
             const Icon(LucideIcons.link2, size: 20, color: AppColors.textTertiary),
             const SizedBox(width: 10),
-            IconSquare(LucideIcons.flower2, bg: a.bg, fg: a.d, size: 44, iconSize: 24, radius: AppRadii.control),
+            const BalsmMarkTile(size: 44, markSize: 30),
           ],
         ),
       ),
@@ -562,7 +559,7 @@ class _FoundStep extends ConsumerWidget {
     final provider = accountLinkProvider(offer);
     final (choice, busy) = ref.watch(provider.select((st) => (st.choice, st.busy)));
     final ctrl = ref.read(provider.notifier);
-    final p = _providerName(offer.provider);
+    final p = offer.provider.displayName;
     final link = choice == LinkChoice.link;
     final reason = LinkReason.of(offer);
     final replace = reason == LinkReason.other;
@@ -780,7 +777,7 @@ class _VerifyStepState extends ConsumerState<_VerifyStep> {
     final s = AppScope.of(context);
     final t = s.strings.link;
     final st = ref.watch(accountLinkProvider(widget.offer));
-    final p = _providerName(widget.offer.provider);
+    final p = widget.offer.provider.displayName;
     final email = _ltr(st.codeEmail ?? '');
     final error = switch (st) {
       AccountLinkState(inlineError: LinkInlineError.network) => t.network_inline,
@@ -926,7 +923,7 @@ class _LinkedStep extends ConsumerWidget {
     final s = AppScope.of(context);
     final t = s.strings.link;
     final codeEmail = ref.watch(accountLinkProvider(offer).select((st) => st.codeEmail));
-    final p = _providerName(offer.provider);
+    final p = offer.provider.displayName;
     final providerWire = offer.provider.name;
     final existing = offer.signInMethods.where((m) => m != providerWire).map(
           (m) => _MethodRow(
@@ -1075,7 +1072,7 @@ class _SeparateStep extends ConsumerWidget {
     final provider = accountLinkProvider(offer);
     final (ack, busy, inline) = ref.watch(provider.select((st) => (st.ack, st.busy, st.inlineError)));
     final ctrl = ref.read(provider.notifier);
-    final p = _providerName(offer.provider);
+    final p = offer.provider.displayName;
     final error = switch (inline) {
       LinkInlineError.unavailable => s.strings.auth.social_unavailable,
       LinkInlineError.network || LinkInlineError.invalidEmail => t.network_inline,
@@ -1157,7 +1154,7 @@ class _ProblemStep extends ConsumerWidget {
     final provider = accountLinkProvider(offer);
     final (busy, lockSecs) = ref.watch(provider.select((st) => (st.busy, st.lockSecs)));
     final ctrl = ref.read(provider.notifier);
-    final p = _providerName(offer.provider);
+    final p = offer.provider.displayName;
     void exit(LinkExit e) => Navigator.of(context).pop(e);
     final cancel = _Secondary(label: s.strings.common.cancel, onTap: () => exit(LinkExit.cancel));
     final (icon, bg, fg, title, body, actions) = switch (problem) {

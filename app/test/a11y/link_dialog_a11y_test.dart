@@ -1,6 +1,7 @@
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/widgets/link_dialog.dart';
+import 'package:auth/auth.dart' show LinkProvider;
 import 'package:core/core.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChannels;
@@ -8,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Gmail / Workspace shortcut's alert dialog (linking.jsx `LnLinkDialog`,
+/// The verified-address shortcut's alert dialog (Google or Apple) (linking.jsx `LnLinkDialog`,
 /// board S.1): modal over the app, named by its title, focus on Continue, the
 /// screen behind inert, closed only by Continue / Escape / Back, the marks
 /// animating unless motion is reduced, in English and Arabic, at large text.
@@ -94,8 +95,13 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> show(WidgetTester tester, ProviderContainer c) async {
-    c.read(linkNoticeProvider.notifier).show(email);
+  Future<void> show(
+    WidgetTester tester,
+    ProviderContainer c, {
+    LinkProvider provider = LinkProvider.google,
+    String address = email,
+  }) async {
+    c.read(linkNoticeProvider.notifier).show(provider, address);
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -125,7 +131,11 @@ void main() {
       isSemantics(isHeader: true),
     );
     expect(find.text('Google is now linked.'), findsOneWidget);
-    expect(find.textContaining('We sent a heads-up to \u2066$email\u2069.'), findsOneWidget);
+    expect(
+      find.text('You can sign in with Google or with your email. We sent a heads-up to \u2066$email\u2069.'),
+      findsOneWidget,
+      reason: 'the account may have no password, so it never promises one',
+    );
     final continueNode = tester.getSemantics(find.bySemanticsLabel('Continue'));
     expect(continueNode, isSemantics(isButton: true, hasTapAction: true));
     expect(focused.last, continueNode.id, reason: 'focus lands on Continue, after the heading move');
@@ -228,10 +238,86 @@ void main() {
     handle.dispose();
   });
 
-  for (final ar in [false, true]) {
-    testWidgets('${ar ? 'ar' : 'en'} · text 2.0 on 320 × 568: scrolls, no overflow, nothing cut off', (tester) async {
+  testWidgets('Apple: named as Apple, same dialog semantics and focus', (tester) async {
+    final handle = tester.ensureSemantics();
+    final focused = captureFocus(tester);
+    final (c, _) = await pump(tester);
+    await show(tester, c, provider: LinkProvider.apple);
+    await settle(tester);
+
+    expect(
+      tester.getSemantics(find.byType(LinkDialog)),
+      isSemantics(scopesRoute: true, namesRoute: true, label: title),
+    );
+    expect(
+      tester.getSemantics(find.descendant(of: find.byType(LinkDialog), matching: find.text(title))),
+      isSemantics(isHeader: true),
+    );
+    expect(find.text('Apple is now linked.'), findsOneWidget);
+    expect(
+      find.text('You can sign in with Apple or with your email. We sent a heads-up to \u2066$email\u2069.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Google'), findsNothing);
+    final continueNode = tester.getSemantics(find.bySemanticsLabel('Continue'));
+    expect(continueNode, isSemantics(isButton: true, hasTapAction: true));
+    expect(focused.last, continueNode.id);
+    expect(find.semantics.byLabel('Next screen'), findsNothing);
+    await expectAccessible(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await closed(tester);
+    expect(find.byType(LinkDialog), findsNothing);
+    expect(c.read(linkNoticeProvider), isNull);
+    handle.dispose();
+  });
+
+  testWidgets('Apple without a shared address: says the heads-up went to the account email', (tester) async {
+    final handle = tester.ensureSemantics();
+    final (c, _) = await pump(tester);
+    await show(tester, c, provider: LinkProvider.apple, address: '');
+    await settle(tester);
+    expect(
+      find.text('You can sign in with Apple or with your email. We sent a heads-up to your account\u2019s email.'),
+      findsOneWidget,
+    );
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  testWidgets('Arabic · Apple: mirrored, named as Apple', (tester) async {
+    final handle = tester.ensureSemantics();
+    final (c, _) = await pump(tester, ar: true);
+    await show(tester, c, provider: LinkProvider.apple);
+    await settle(tester);
+
+    expect(
+      tester.getSemantics(find.byType(LinkDialog)),
+      isSemantics(scopesRoute: true, namesRoute: true, label: 'سجّلت الدخول إلى حسابك الحالي في بلسم'),
+    );
+    expect(find.text('تم ربط Apple.'), findsOneWidget);
+    expect(find.text('يمكنك الدخول بـ Apple أو ببريدك. أرسلنا رسالة تنبيه إلى \u2066$email\u2069.'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('تم ربط Apple.'))), TextDirection.rtl);
+    expect(find.bySemanticsLabel('متابعة'), findsOneWidget);
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  testWidgets('Arabic · Apple without a shared address', (tester) async {
+    final handle = tester.ensureSemantics();
+    final (c, _) = await pump(tester, ar: true);
+    await show(tester, c, provider: LinkProvider.apple, address: '');
+    await settle(tester);
+    expect(find.text('يمكنك الدخول بـ Apple أو ببريدك. أرسلنا رسالة تنبيه إلى بريد حسابك.'), findsOneWidget);
+    await expectAccessible(tester);
+    handle.dispose();
+  });
+
+  for (final (ar, provider) in [false, true].expand((ar) => LinkProvider.values.map((p) => (ar, p)))) {
+    testWidgets('${ar ? 'ar' : 'en'} · ${provider.name} · text 2.0 on 320 × 568: scrolls, no overflow, nothing cut off',
+        (tester) async {
       final (c, _) = await pump(tester, ar: ar, size: const Size(320, 568), textScale: 2);
-      await show(tester, c);
+      await show(tester, c, provider: provider);
       await settle(tester);
       expect(tester.takeException(), isNull);
       final cut = tester.renderObjectList<RenderParagraph>(find.byType(RichText)).where((p) => p.didExceedMaxLines);
