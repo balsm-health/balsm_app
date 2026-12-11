@@ -107,7 +107,7 @@ void main() {
 
     test('relationship label per locale + code round-trip', () {
       expect(Relationship.spouse.label(catalog), 'Spouse');
-      expect(Relationship.spouse.label(catalog, locale: 'ar'), 'الزوج/الزوجة');
+      expect(Relationship.spouse.label(catalog, locale: 'ar'), 'زوج/زوجة');
       expect(Relationship.caregiver.label(catalog), 'Caregiver');
       expect(Relationship.spouse.wire, 'spouse');
       expect(Relationship.tryFromCode('Caregiver'), Relationship.caregiver); // case-insensitive

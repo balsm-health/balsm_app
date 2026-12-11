@@ -35,9 +35,9 @@ void main() {
     expect(ribbon(tester).color, AppColors.warning, reason: 'amber whatever the accent');
   });
 
-  testWidgets('reads «إطلاق تجريبي» in Arabic and lays out right to left', (tester) async {
+  testWidgets('reads «نسخة تجريبية» in Arabic and lays out right to left', (tester) async {
     await pump(tester, PatientAppState()..setLang(LanguageCode.ar));
-    expect(ribbon(tester).message, 'إطلاق تجريبي');
+    expect(ribbon(tester).message, 'نسخة تجريبية');
     expect(ribbon(tester).textDirection, TextDirection.rtl);
     expect(ribbon(tester).layoutDirection, TextDirection.rtl);
     expect(tester.takeException(), isNull);

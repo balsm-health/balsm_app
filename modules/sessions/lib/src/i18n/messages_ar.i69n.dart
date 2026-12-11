@@ -16,19 +16,18 @@ class Messages_ar extends Messages {
   String get current => "الجلسة الحالية";
   String get revoke => "تسجيل الخروج";
   String get offline => "يحتاج نشاط تسجيل الدخول إلى اتصال بالإنترنت.";
-  String get loadError => "تعذّر تحميل الجلسات.";
+  String get loadError => "تعذّر تحميل أجهزتك. حاول مجددًا.";
   String get signOutAll => "تسجيل الخروج من كل الأجهزة";
   String get signOutAllTitle => "تسجيل الخروج من كل الأجهزة؟";
-  String get signOutAllBody =>
-      "سيُنهي هذا كل الجلسات على جميع الأجهزة، بما فيها هذا الجهاز. ستحتاج إلى تسجيل الدخول مجددًا.";
+  String get signOutAllBody => "سيسجّل هذا خروجك من جميع أجهزتك، بما فيها هذا الجهاز. ستحتاج إلى تسجيل الدخول مجددًا.";
   String signedOutCount(int n) =>
       "تم تسجيل الخروج من ${_plural(n, one: 'جلسة واحدة', two: 'جلستين', few: '$n جلسات', many: '$n جلسة', other: '$n جلسة')}.";
   String get empty => "لا توجد جلسات نشطة.";
   String get thisDevice => "هذا الجهاز";
-  String get revokeTitle => "إنهاء الجلسة؟";
+  String get revokeTitle => "تسجيل الخروج من هذا الجهاز؟";
   String revokeBody(String device) => "تسجيل الخروج من \"$device\"؟ سيحتاج ذلك الجهاز إلى تسجيل الدخول مجددًا.";
-  String get revokeAction => "إنهاء";
-  String get revoked => "تم إنهاء الجلسة.";
+  String get revokeAction => "تسجيل الخروج";
+  String get revoked => "تم تسجيل الخروج.";
   String firstSeen(String date) => "أول ظهور $date";
   String lastActive(String time) => "آخر نشاط $time";
   String get deviceGeneric => "جهاز";

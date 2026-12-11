@@ -58,7 +58,7 @@ void main() {
         5e-324,
         1e308,
         0.4999,
-        500.0001
+        500.0001,
       ]) {
         expect(() => VitalLimits.weightKgOk(w), returnsNormally);
         expect(VitalLimits.weightKgOk(w), isFalse, reason: '$w');

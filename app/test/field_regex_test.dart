@@ -22,15 +22,35 @@ void main() {
     });
   });
 
+  group('person name (nameIssue)', () {
+    test('accepts real names from many languages', () {
+      for (final n in ['Sara', 'Mary-Ann', "O'Neil", 'O’Neil', 'Jean Luc', 'Ana María', 'عبد الله', 'مَريم', 'Müller', 'D. Smith', '']) {
+        expect(nameIssue(n), isNull, reason: n);
+      }
+    });
+
+    test('rejects digits, symbols, emoji and a leading mark', () {
+      for (final n in ['12345', 'A@#', 'Sara2', '-Sara', "'Sara", '.Sara', 'Sara 😀', 'a/b', '<b>x</b>']) {
+        expect(nameIssue(n), NameIssue.badCharacters, reason: n);
+      }
+    });
+
+    test('ignores surrounding spaces and caps the length at 50', () {
+      expect(nameIssue('  Sara  '), isNull);
+      expect(nameIssue('a' * kMaxPersonNameLength), isNull);
+      expect(nameIssue('a' * (kMaxPersonNameLength + 1)), NameIssue.tooLong);
+    });
+  });
+
   group('handle (kHandleFormat)', () {
-    test('accepts 3-30 of a-z 0-9 _ .', () {
-      for (final h in ['abc', 'a_b.c', 'user.name_01', 'a' * 30]) {
+    test('accepts 3-30 of a-z 0-9 _', () {
+      for (final h in ['abc', 'a_b_c', 'user_name_01', 'a' * 30]) {
         expect(kHandleFormat.hasMatch(h), isTrue, reason: h);
       }
     });
 
     test('rejects short, long, uppercase, spaced or symbol handles', () {
-      for (final h in ['ab', 'a' * 31, 'Abc', 'a b', 'a-b', 'a@b', 'عمر', '']) {
+      for (final h in ['ab', 'a' * 31, 'Abc', 'a b', 'a-b', 'a.b', '.abc', 'a@b', 'عمر', '']) {
         expect(kHandleFormat.hasMatch(h), isFalse, reason: h);
       }
     });

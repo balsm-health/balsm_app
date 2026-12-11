@@ -67,6 +67,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                 label: m.rx_med_name_ph,
                 hint: m.rx_med_name_ph,
                 onChanged: (v) => onChanged(d.copyWith(name: v)),
+                maxLength: 100,
               ),
               const SizedBox(height: 12),
               _Input(
@@ -74,6 +75,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                 label: m.rx_med_dose_ph,
                 hint: m.rx_med_dose_ph,
                 onChanged: (v) => onChanged(d.copyWith(dose: v)),
+                maxLength: 50,
               ),
               const SizedBox(height: 12),
               _Input(
@@ -82,6 +84,7 @@ class _MedPlanCardState extends State<MedPlanCard> {
                 hint: m.rx_med_desc_ph,
                 onChanged: (v) => onChanged(d.copyWith(notes: v)),
                 lines: 2,
+                maxLength: 500,
               ),
               const SizedBox(height: 12),
               // The select below reads its name with its value.
@@ -391,6 +394,7 @@ class _Input extends StatelessWidget {
     this.hint,
     this.lines = 1,
     this.number = false,
+    this.maxLength,
   });
   final TextEditingController controller;
 
@@ -402,12 +406,16 @@ class _Input extends StatelessWidget {
   final int lines;
   final bool number;
 
+  /// A hard cap, so a pasted essay cannot become a medicine name.
+  final int? maxLength;
+
   @override
   Widget build(BuildContext context) {
     final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final decoration = InputDecoration(
       hintText: label == hint ? null : hint,
+      counterText: '',
       hintStyle: Typo.body(ar: s.rtl).copyWith(color: palette.textHint, fontSize: FontSizes.subhead),
       filled: true,
       fillColor: AppColors.white,
@@ -422,6 +430,7 @@ class _Input extends StatelessWidget {
         controller: controller,
         minLines: lines,
         maxLines: lines,
+        maxLength: maxLength,
         keyboardType: number ? TextInputType.number : TextInputType.text,
         textAlign: number ? TextAlign.center : TextAlign.start,
         onChanged: onChanged,

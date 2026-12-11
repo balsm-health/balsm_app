@@ -121,6 +121,8 @@ void main() {
     final path = entity.path;
     if (!path.endsWith('.i69n.jsonc') || path.endsWith('_ar.i69n.jsonc')) continue;
     if (path.contains('/build/') || path.contains('/.dart_tool/') || path.contains('/node_modules/')) continue;
+    // Copies of the repo kept by agent worktrees are not project sources.
+    if (path.contains('/.claude/')) continue;
     final ar = File(path.replaceAll('.i69n.jsonc', '_ar.i69n.jsonc'));
     if (!ar.existsSync()) continue;
     pairs.add((label: path.substring(root.path.length + 1), en: entity, ar: ar));
@@ -151,6 +153,30 @@ void main() {
         // key plus one orphan rather than silently compiling to a different
         // method.
         expect(ar.difference(en), isEmpty, reason: 'Arabic keys not present in English');
+      });
+
+      test('no corrupted text (UTF-8 saved as Latin-1 shows as control characters)', () {
+        // Seen once in the wild: an Arabic note shipped as unreadable `Ù\u008aØ…` because
+        // its bytes were decoded with the wrong encoding. Real text never holds a C1
+        // control character or the U+FFFD replacement character.
+        final corrupt = RegExp('[\u0080-\u009F\uFFFD]');
+        for (final bundle in [pair.en, pair.ar]) {
+          final bad = leafValues(parseBundle(bundle)).entries.where((e) => corrupt.hasMatch(e.value)).map((e) => e.key);
+          expect(bad, isEmpty, reason: 'Corrupted characters in ${bundle.path}');
+        }
+      });
+
+      test('every Arabic count gives the forms Arabic needs (few, many, other)', () {
+        // Arabic uses a different noun form for 3-10 and for 11-99, so a count with
+        // only `one` and `other` reads wrong for most numbers.
+        final plural = RegExp(r"_plural\(\s*\w+\s*,((?:[^()']|'[^']*')*)\)");
+        final incomplete = leafValues(parseBundle(pair.ar)).entries.where((e) {
+          return plural.allMatches(e.value).any((m) {
+            final forms = m.group(1)!;
+            return !forms.contains('few:') || !forms.contains('many:') || !forms.contains('other:');
+          });
+        }).map((e) => e.key);
+        expect(incomplete, isEmpty, reason: 'Arabic plural missing few/many/other in ${pair.ar.path}');
       });
 
       test('no empty translation values', () {

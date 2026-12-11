@@ -124,14 +124,14 @@ class _Suggestions extends ConsumerWidget {
   /// keeping each suggestion within the 3-30 char handle format. Never suggests
   /// the attempted handle verbatim (it is unavailable).
   static List<String> _conflictSuggestions(String handle) {
-    final base = handle.toLowerCase().replaceAll(RegExp('[^a-z0-9_.]+'), '').replaceAll(RegExp(r'^[._]+|[._]+$'), '');
+    final base = handle.toLowerCase().replaceAll(RegExp('[^a-z0-9_]+'), '').replaceAll(RegExp(r'^_+|_+$'), '');
     if (base.isEmpty) return const [];
     // Leave room for a short suffix within the 30-char cap.
     final trimmed = base.length > 28 ? base.substring(0, 28) : base;
     return <String>[
       '${trimmed}1',
       '${trimmed}_',
-      '$trimmed.1',
+      '${trimmed}2',
     ].where(kHandleFormat.hasMatch).take(3).toList();
   }
 
@@ -256,11 +256,11 @@ class _HandleField extends ConsumerWidget {
                     autocorrect: false,
                     enableSuggestions: false,
                     style: const TextStyle(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
-                    decoration: const InputDecoration(
-                      hintText: 'yourhandle',
+                    decoration: InputDecoration(
+                      hintText: m.handle.placeholder,
                       border: InputBorder.none,
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 4),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                     ),
                     onChanged: onChanged,
                     onSubmitted: onSubmitted,

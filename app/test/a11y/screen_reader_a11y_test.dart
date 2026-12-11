@@ -276,18 +276,18 @@ void main() {
       await pump(
         tester,
         const LiveMessage(
-          message: 'Invalid email or password.',
+          message: "Email or password isn't right. Check them and try again.",
           assertive: true,
-          child: Text('Invalid email or password.'),
+          child: Text("Email or password isn't right. Check them and try again."),
         ),
       );
-      expect(spoken(sent), ['Invalid email or password.']);
+      expect(spoken(sent), ["Email or password isn't right. Check them and try again."]);
       expect(
         sent.firstWhere((m) => m['type'] == 'announce')['data'],
         containsPair('assertiveness', Assertiveness.assertive.index),
       );
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Invalid email or password.')),
+        tester.getSemantics(find.bySemanticsLabel("Email or password isn't right. Check them and try again.")),
         isSemantics(isLiveRegion: false),
       );
       handle.dispose();

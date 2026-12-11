@@ -332,7 +332,7 @@ void main() {
           await tapAndSettle(tester, googleButton());
 
           expect(tester.takeException(), isNull);
-          expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+          expect(find.text("Couldn't sign in. Please try again."), findsOneWidget);
         });
       });
     }
@@ -467,7 +467,7 @@ void main() {
         await pump(tester, apple: _StubCredentials(_appleTokens));
         await tapAndSettle(tester, appleButton());
 
-        expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+        expect(find.text("Couldn't sign in. Please try again."), findsOneWidget);
       });
     });
 
@@ -478,7 +478,7 @@ void main() {
         await pump(tester, apple: port);
         await tapAndSettle(tester, appleButton());
 
-        expect(find.text('Sign-in failed. Please try again.'), findsNothing);
+        expect(find.text("Couldn't sign in. Please try again."), findsNothing);
         expect(find.text('Sign-in is unavailable right now. Use your email instead.'), findsNothing);
       });
 
@@ -515,7 +515,7 @@ void main() {
         await tester.tap(appleButton());
         await tester.pumpAndSettle();
 
-        expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+        expect(find.text("Couldn't sign in. Please try again."), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'the spinner must not stick');
       });
     });
@@ -670,7 +670,7 @@ void main() {
         await pump(tester, google: _StubCredentials(const SocialCredentialsFailure()));
         await tapAndSettle(tester, googleButton());
 
-        expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+        expect(find.text("Couldn't sign in. Please try again."), findsOneWidget);
       });
     });
 
@@ -684,7 +684,7 @@ void main() {
         const NotFoundFailure('x'),
         'Sign-in is unavailable right now. Use your email instead.'
       ),
-      ('google_exchange401_showsFailed', const UnauthorizedFailure('x'), 'Sign-in failed. Please try again.'),
+      ('google_exchange401_showsFailed', const UnauthorizedFailure('x'), "Couldn't sign in. Please try again."),
       (
         'google_exchange403CountryDenied_showsUnavailable',
         const GeofenceFailure('x'),

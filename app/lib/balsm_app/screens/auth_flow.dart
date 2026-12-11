@@ -637,6 +637,8 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
     final cred = ref.watch(credentialsControllerProvider);
     final busy = cred.submitting;
     final error = _errorText(s, cred.error);
+    // Once something is typed, say in words what the disabled button waits for.
+    final waitingFor = error != null || busy || (ctrl.text.isEmpty && pwCtrl.text.isEmpty) ? null : _blockedReason(s);
     final (title, help, cta) = switch (s.authIntent) {
       AuthIntent.signUp => (a.signup_title, a.signup_help, a.signup_send),
       AuthIntent.signIn => (a.signin_title, a.signin_help, busy ? a.pw_signing_in : a.pw_signin),
@@ -660,6 +662,15 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                   textAlign: TextAlign.center,
                   style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
                 ),
+              ),
+            ),
+          if (waitingFor != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                waitingFor,
+                textAlign: TextAlign.center,
+                style: Typo.meta(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
             ),
           Opacity(
@@ -1975,16 +1986,24 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     unawaited(enterAfterSignIn(context, ref, s));
   }
 
+  /// What is wrong with the first or last name, in words; null when they are fine.
+  String? _nameProblem(PatientAppState s) => switch (nameIssue(first.text) ?? nameIssue(last.text)) {
+        null => null,
+        NameIssue.badCharacters => s.strings.onboarding.pf_name_bad(s.gender),
+        NameIssue.tooLong => s.strings.onboarding.pf_name_long(s.gender),
+      };
+
   /// Why Create is disabled, first missing field first; null when nothing is.
   String? _blockedReason(PatientAppState s, Object? dob) {
     final f = s.strings.family;
     final handle = ref.watch(handleCheckProvider(_handleKey).select((h) => h.status));
     if ('${first.text} ${last.text}'.trim().length <= 1) return f.f_a11y_need_name;
+    if (_nameProblem(s) case final problem?) return problem;
     if (dob == null) return f.f_a11y_need_dob;
     return switch (handle) {
-      UsernameStatus.taken => s.strings.auth.un_taken,
-      UsernameStatus.invalid => s.strings.auth.un_invalid,
-      UsernameStatus.required => s.strings.auth.un_required,
+      UsernameStatus.taken => s.strings.auth.un_taken(s.gender),
+      UsernameStatus.invalid => s.strings.auth.un_invalid(s.gender),
+      UsernameStatus.required => s.strings.auth.un_required(s.gender),
       UsernameStatus.checking => s.strings.auth.un_checking,
       _ => null,
     };
@@ -1995,7 +2014,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     final s = AppScope.of(context);
     final draft = ref.watch(profileSetupDraftProvider(_form));
     final handleOk = ref.watch(handleCheckProvider(_handleKey).select((h) => h.acceptable));
-    final ok = '${first.text} ${last.text}'.trim().length > 1 && draft.dob != null && handleOk;
+    final ok = '${first.text} ${last.text}'.trim().length > 1 && _nameProblem(s) == null && draft.dob != null && handleOk;
     return ColoredBox(
       color: AppColors.cream50,
       child: SafeArea(
@@ -2047,6 +2066,17 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                           ),
                         ],
                       ),
+                      if (_nameProblem(s) case final problem?)
+                        LiveMessage(
+                          message: problem,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              problem,
+                              style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 16),
                       _UsernameField(controller: handle, checkKey: _handleKey, s: s),
                       const SizedBox(height: 16),
@@ -2059,7 +2089,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                             child: AuthInput(
                               controller: dob,
                               semanticsLabel: s.strings.onboarding.pf_dob,
-                              hint: 'DD / MM / YYYY',
+                              hint: s.strings.onboarding.pf_dob_ph,
                               mono: true,
                               forceLtr: true,
                               accent: s.accent,
@@ -2152,8 +2182,8 @@ class _UsernameField extends ConsumerWidget {
           s.strings.auth.un_checking
         ),
       UsernameStatus.available => (LucideIcons.checkCircle2, AppColors.hueMint600, s.strings.auth.un_avail),
-      UsernameStatus.taken => (LucideIcons.xCircle, AppColors.danger, s.strings.auth.un_taken),
-      UsernameStatus.invalid => (LucideIcons.alertCircle, AppColors.sun500, s.strings.auth.un_invalid),
+      UsernameStatus.taken => (LucideIcons.xCircle, AppColors.danger, s.strings.auth.un_taken(s.gender)),
+      UsernameStatus.invalid => (LucideIcons.alertCircle, AppColors.sun500, s.strings.auth.un_invalid(s.gender)),
       _ => (null, ContrastPalette.of(context).textHint, ''),
     };
     return _Field(

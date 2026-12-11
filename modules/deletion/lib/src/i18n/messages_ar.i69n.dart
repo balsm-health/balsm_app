@@ -7,15 +7,8 @@ import 'messages.i69n.dart';
 String get _languageCode => 'ar';
 String get _localeName => 'ar';
 
-String _plural(int count,
-        {String? zero,
-        String? one,
-        String? two,
-        String? few,
-        String? many,
-        String? other}) =>
-    i69n.plural(count, _languageCode,
-        zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
+    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages_ar extends Messages {
   const Messages_ar();
@@ -24,17 +17,15 @@ class Messages_ar extends Messages {
   String get cancelled => "تم إلغاء الحذف";
   String get publicTitle => "حذف حسابك";
   String get verifyHeading => "تأكيد هويتك";
-  String get verifyBody =>
-      "نرسل رمزًا لمرة واحدة حتى لا يتمكن غيرك من حذف حسابك.";
+  String get verifyBody => "نرسل رمزًا لمرة واحدة حتى لا يتمكن غيرك من حذف حسابك.";
   String get verifyContinue => "متابعة";
   String get sendCode => "أرسل لي رمزًا";
   String get sendCodeAgain => "أرسل رمزًا جديدًا";
-  String get otpLabel => "الرمز لمرة واحدة";
+  String get otpLabel => "رمز لمرة واحدة";
   String get publicCancelTitle => "إلغاء حذف الحساب";
   String get publicCancelAction => "إلغاء الحذف";
   String get dataHeading => "ما الذي يحدث لبياناتك";
-  String get dataIntro =>
-      "حذف حسابك نهائي. إليك بالضبط ما يُحتفظ به وما يُحذف وما يُمسح.";
+  String get dataIntro => "حذف حسابك نهائي. إليك بالضبط ما يُحتفظ به وما يُحذف وما يُمسح.";
   String get columnRetained => "يُحتفظ به";
   String get columnDeleted => "يُحذف";
   String get columnWiped => "يُمسح";
@@ -53,12 +44,11 @@ class Messages_ar extends Messages {
   String get scheduledTitle => "تمت جدولة الحذف";
   String get areYouSure => "هل أنت متأكد؟";
   String get scheduledBody => "لا يزال بإمكانك الإلغاء حتى تنتهي فترة السماح.";
-  String get confirmBody =>
-      "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء في أي وقت قبل انتهاء فترة السماح.";
+  String get confirmBody => "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء في أي وقت قبل انتهاء فترة السماح.";
   String get confirmAction => "نعم، احذف حسابي";
   String get checkEmailTitle => "تحقق من بريدك الإلكتروني لتأكيد حذف حسابك";
   String get checkEmailBody =>
-      "أرسلنا رابطًا إلى بريدك الإلكتروني. لا تتم جدولة حذف حسابك إلا بعد فتحه والتأكيد. يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال ٢٤ ساعة.";
+      "أرسلنا رابطًا إلى بريدك الإلكتروني. لا تتم جدولة حذف حسابك إلا بعد فتحه والتأكيد. يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال 24 ساعة.";
   String get deleteNowAction => "احذف الآن (تطوير)";
   String get deleteNowTitle => "حذف هذا الحساب الآن؟";
   String get deleteNowBody =>
@@ -69,14 +59,12 @@ class Messages_ar extends Messages {
   String get graceEnded => "انتهت فترة السماح";
   String remainingDays(int days, int hours) =>
       "متبقٍ ${_plural(days, one: 'يوم واحد', two: 'يومان', few: '$days أيام', many: '$days يومًا', other: '$days يوم')} و${_plural(hours, zero: '0 ساعة', one: 'ساعة واحدة', two: 'ساعتان', few: '$hours ساعات', many: '$hours ساعة', other: '$hours ساعة')}";
-  String remainingTime(int hours, int minutes, int seconds) =>
-      "متبقٍ $hours س $minutes د $seconds ث";
+  String remainingTime(int hours, int minutes, int seconds) => "متبقٍ $hours س $minutes د $seconds ث";
   String get welcomeBack => "مرحبًا بعودتك";
   String scheduledOn(String date) => "حسابك مجدول للحذف في $date.";
   String get changedMind => "غيّرت رأيك؟ يمكنك إلغاء الحذف والاحتفاظ بحسابك.";
   String get soon => "قريبًا";
-  String get publicConfirmBody =>
-      "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء خلال فترة السماح.";
+  String get publicConfirmBody => "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء خلال فترة السماح.";
   String deletedOn(String date) => "سيُحذف حسابك نهائيًا في $date.";
   String get reauthTitle => "تأكيد هويتك";
   String get reauthBody => "لحمايتك، سجّل الدخول مرة أخرى قبل حذف حسابك.";
@@ -88,13 +76,11 @@ class Messages_ar extends Messages {
   String get reauthApple => "المتابعة باستخدام Apple";
   String get reauthGoogle => "المتابعة باستخدام Google";
   String get reauthSocialFailed => "تعذّر تأكيد تسجيل الدخول. حاول مرة أخرى.";
-  String get reauthFailed =>
-      "لم يتطابق ذلك مع حسابك. تحقّق من كلمة المرور، أو تابع بالحساب الذي سجّلت به.";
+  String get reauthFailed => "لم يتطابق ذلك مع حسابك. تحقّق من كلمة المرور، أو تابع بالحساب الذي سجّلت به.";
   String get reauthRequired => "سجّل الدخول مرة أخرى لتأكيد هويتك.";
-  String get tooManyAttempts =>
-      "محاولات كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى.";
+  String get tooManyAttempts => "محاولات كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى.";
   String checkEmailSentTo(String email) =>
-      "أرسلنا رابطًا إلى $email. لن يُجدوَل حذف حسابك إلا بعد فتحه وتأكيده. يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال 24 ساعة.";
+      "أرسلنا رابطًا إلى $email. لا تتم جدولة حذف حسابك إلا بعد فتح الرابط وتأكيده. يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال 24 ساعة.";
   String get resendEmail => "إعادة إرسال الرسالة";
   String resendIn(String time) => "إعادة الإرسال بعد $time";
   String get resendSent => "أرسلنا رابطًا جديدًا. الرابط السابق لم يعد يعمل.";
@@ -102,11 +88,9 @@ class Messages_ar extends Messages {
   String get cancelRequest => "إلغاء الطلب";
   String get viewRequest => "عرض طلب الحذف";
   String get linkConfirmTitle => "تأكيد حذف الحساب";
-  String get linkConfirmBody =>
-      "يبدأ التأكيد فترة السماح. يُحذف حسابك عند انتهائها ما لم تُلغِ الطلب قبل ذلك.";
+  String get linkConfirmBody => "يبدأ التأكيد فترة السماح. يُحذف حسابك عند انتهائها ما لم تُلغِ الطلب قبل ذلك.";
   String get linkConfirmedTitle => "تم تأكيد الحذف";
-  String get linkExpired =>
-      "انتهت صلاحية هذا الرابط أو سبق استخدامه. اطلب الحذف مرة أخرى من التطبيق.";
+  String get linkExpired => "انتهت صلاحية هذا الرابط أو سبق استخدامه. اطلب الحذف مرة أخرى من التطبيق.";
   String get linkFailed => "تعذّر التأكيد هنا. يمكنك الإكمال في المتصفح.";
   String get openInBrowser => "الفتح في المتصفح";
   String get genericError => "حدث خطأ ما. حاول مرة أخرى.";
@@ -116,23 +100,18 @@ class Messages_ar extends Messages {
       "يؤدي هذا إلى إلغاء طلب الحذف، ولن يُحذف أي شيء. إذا لم تطلب حذف حسابك، فغيّر كلمة المرور.";
   String get keepAccount => "الاحتفاظ بحسابي";
   String get reauthEmailCode => "أرسل لي رمزًا بالبريد الإلكتروني";
-  String reauthCodeSentTo(String email) =>
-      "أرسلنا رمزًا من 6 أرقام إلى $email. يعمل الرمز لمدة 10 دقائق.";
-  String get reauthCodeSent =>
-      "أرسلنا رمزًا من 6 أرقام إلى بريدك الإلكتروني. يعمل الرمز لمدة 10 دقائق.";
+  String reauthCodeSentTo(String email) => "أرسلنا رمزًا من 6 أرقام إلى $email. يعمل الرمز لمدة 10 دقائق.";
+  String get reauthCodeSent => "أرسلنا رمزًا من 6 أرقام إلى بريدك الإلكتروني. يعمل الرمز لمدة 10 دقائق.";
   String get reauthCodeLabel => "الرمز المكوّن من 6 أرقام";
   String get reauthResendCode => "إعادة إرسال الرمز";
   String reauthResendCodeIn(String time) => "إعادة إرسال الرمز بعد $time";
-  String get reauthNoEmail =>
-      "لا يوجد بريد إلكتروني في هذا الحساب لإرسال رمز إليه.";
-  String get reauthUnavailable =>
-      "لا يمكن تأكيد تسجيل دخولك على هذا الجهاز. جرّب على الجهاز الذي تسجّل الدخول منه.";
+  String get reauthNoEmail => "لا يوجد بريد إلكتروني في هذا الحساب لإرسال رمز إليه.";
+  String get reauthUnavailable => "لا يمكن تأكيد تسجيل دخولك على هذا الجهاز. جرّب على الجهاز الذي تسجّل الدخول منه.";
   String get scheduledDateUnknown => "سيُحذف حسابك عند انتهاء فترة السماح.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':

@@ -227,6 +227,10 @@ mixin _MetricLogState<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// puts its "I didn't measure this today" row here (report.jsx).
   Widget? get belowField => null;
 
+  /// The reason, in plain words, the number typed cannot be saved yet; null
+  /// when nothing is wrong. Shown under the field and said to a screen reader.
+  String? get problem => null;
+
   /// One token per open form, so two forms never share a draft.
   final Object _form = Object();
 
@@ -279,6 +283,7 @@ mixin _MetricLogState<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         field,
+        if (problem case final p?) _ProblemNote(s: s, message: p),
         if (belowField case final belowField?) belowField,
         DateTimeWhen(
           when: ref.watch(entryExtrasProvider(_extrasKey)).when,
@@ -295,7 +300,7 @@ mixin _MetricLogState<T extends ConsumerStatefulWidget> on ConsumerState<T> {
               ref.read(entryExtrasProvider(_extrasKey).notifier).setPhoto(p);
             },
           ),
-          _FlowSubmit(s: s, valid: valid, onSave: () => onSave?.call(capture), onCancel: onCancel),
+          _FlowSubmit(s: s, valid: valid, problem: problem, onSave: () => onSave?.call(capture), onCancel: onCancel),
         ],
       ],
     );
@@ -367,10 +372,40 @@ class _NoteField extends StatelessWidget {
 
 /// quicklog.jsx `FlowSubmit` — Save, a hint while it is disabled, then
 /// Cancel. The sheet header repeats Save as a ✓.
+/// A number that cannot be saved, said in words under the field: an alert icon
+/// beside the text (never colour alone), and spoken when it appears.
+class _ProblemNote extends StatelessWidget {
+  const _ProblemNote({required this.s, required this.message});
+  final PatientAppState s;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => LiveMessage(
+        message: message,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(top: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const ExcludeSemantics(child: Icon(LucideIcons.alertCircle, size: 18, color: AppColors.danger)),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  message,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 class _FlowSubmit extends StatelessWidget {
-  const _FlowSubmit({required this.s, required this.valid, required this.onSave, required this.onCancel});
+  const _FlowSubmit({required this.s, required this.valid, required this.onSave, required this.onCancel, this.problem});
   final PatientAppState s;
   final bool valid;
+  final String? problem;
   final VoidCallback onSave;
   final VoidCallback? onCancel;
   @override
@@ -391,7 +426,7 @@ class _FlowSubmit extends StatelessWidget {
               ar: ar,
               onTap: valid ? onSave : null,
               // The hint below, said with the button to a screen reader.
-              blockedReason: valid ? null : s.strings.checkin.ql_save_hint(s.gender),
+              blockedReason: valid ? null : (problem ?? s.strings.checkin.ql_save_hint(s.gender)),
             ),
           ),
           if (!valid)
@@ -690,6 +725,17 @@ class _BpLogState extends ConsumerState<_BpLog> with _MetricLogState {
   bool get valid => _bp.valid;
 
   @override
+  String? get problem {
+    final c = s.strings.checkin;
+    return switch (_bp.issue) {
+      (_, VitalIssue.systolicNotAboveDiastolic) => c.err_bp_order,
+      (BpField.systolic, _) => c.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender),
+      (BpField.diastolic, _) => c.err_dia(VitalLimits.diastolicMin, VitalLimits.diastolicMax, s.gender),
+      _ => null,
+    };
+  }
+
+  @override
   MetricLogCapture get capture => MetricLogCapture(
         summary: valid
             ? s.strings.checkin.reading_unit(s.strings.checkin.bp_pair(_bp.sys, _bp.dia), s.strings.checkin.unit_bp)
@@ -855,6 +901,11 @@ class _GlucoseLogState extends ConsumerState<_GlucoseLog> with _MetricLogState {
   bool get valid => _glu.valid;
 
   @override
+  String? get problem => _glu.issue == null
+      ? null
+      : s.strings.checkin.err_glucose(VitalLimits.glucoseMin, VitalLimits.glucoseMax, s.gender);
+
+  @override
   MetricLogCapture get capture => MetricLogCapture(
         summary: valid
             ? s.strings.checkin.reading_unit_ctx(_glu.digits, s.strings.checkin.unit_glu, _ctxLabel(_glu.context))
@@ -973,6 +1024,11 @@ class _WeightLogState extends ConsumerState<_WeightLog> with _MetricLogState {
   bool get valid => _w.valid;
 
   @override
+  String? get problem => _w.issue == null
+      ? null
+      : s.strings.checkin.err_weight('${VitalLimits.weightKgMin}', '${VitalLimits.weightKgMax.toInt()}', s.gender);
+
+  @override
   MetricLogCapture get capture => MetricLogCapture(
         summary: valid ? s.strings.checkin.reading_unit(_w.display, s.strings.profile.pd_kg) : '',
         note: _trimmedNote(noteCtrl),
@@ -1070,6 +1126,10 @@ class _O2LogState extends ConsumerState<_O2Log> with _MetricLogState {
 
   @override
   bool get valid => _o2.valid;
+
+  @override
+  String? get problem =>
+      _o2.issue == null ? null : s.strings.checkin.err_spo2(VitalLimits.spo2Min, VitalLimits.spo2Max, s.gender);
 
   @override
   MetricLogCapture get capture => MetricLogCapture(
@@ -1176,6 +1236,10 @@ class _PulseLogState extends ConsumerState<_PulseLog> with _MetricLogState {
   /// A rate outside [VitalLimits]'s range is a mistyped digit.
   @override
   bool get valid => _p.valid;
+
+  @override
+  String? get problem =>
+      _p.issue == null ? null : s.strings.checkin.err_pulse(VitalLimits.heartRateMin, VitalLimits.heartRateMax, s.gender);
 
   @override
   MetricLogCapture get capture => MetricLogCapture(

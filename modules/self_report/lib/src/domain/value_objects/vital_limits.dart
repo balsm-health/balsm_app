@@ -2,6 +2,13 @@
 /// different healthy ranges, so a value is never judged without its context.
 enum GlucoseContext { fasting, postMeal, random }
 
+/// Why a typed vital cannot be saved. [VitalLimits.rangeIssue] and
+/// [VitalLimits.bloodPressureIssue] return null when it can.
+enum VitalIssue { tooLow, tooHigh, systolicNotAboveDiastolic }
+
+/// The two blood pressure numbers, so an error can point at the one to fix.
+enum BpField { systolic, diastolic }
+
 /// Plausibility bounds and "elevated" cut-offs for self-reported vitals.
 ///
 /// **Plausibility bounds** reject a mistyped digit, not a diagnosis: they sit
@@ -47,6 +54,40 @@ abstract final class VitalLimits {
   static bool glucoseOk(int? mgDl) => mgDl != null && mgDl >= glucoseMin && mgDl <= glucoseMax;
 
   static bool weightKgOk(double? kg) => kg != null && kg >= weightKgMin && kg <= weightKgMax;
+
+  /// What is wrong with [value] against `[min, max]`; null when it is in range or
+  /// nothing is typed yet. The screens turn this into a sentence that names the
+  /// range, so a user never has to guess why Continue stays disabled.
+  static VitalIssue? rangeIssue(num? value, num min, num max) => switch (value) {
+        null => null,
+        _ when value < min => VitalIssue.tooLow,
+        _ when value > max => VitalIssue.tooHigh,
+        _ => null,
+      };
+
+  /// The first problem with a blood pressure pair, systolic first; null when the
+  /// pair is fine or a number is still missing (an empty box is not an error).
+  static (BpField, VitalIssue)? bloodPressureIssue(int? systolic, int? diastolic) {
+    final sys = rangeIssue(systolic, systolicMin, systolicMax);
+    if (sys != null) return (BpField.systolic, sys);
+    final dia = rangeIssue(diastolic, diastolicMin, diastolicMax);
+    if (dia != null) return (BpField.diastolic, dia);
+    if (systolic != null && diastolic != null && systolic <= diastolic) {
+      return (BpField.systolic, VitalIssue.systolicNotAboveDiastolic);
+    }
+    return null;
+  }
+
+  /// Whether [typed] (the digits entered so far) can still grow into a value in
+  /// `[min, max]` by typing more digits. A "too low" message is wrong while this
+  /// is true: "6" is below the systolic minimum of 60, but it is on its way to
+  /// "60"; "5" is not, because 50–59 and 500+ are all out of range.
+  static bool canStillBecomeValid(String typed, int min, int max) {
+    for (var v = min; v <= max; v++) {
+      if ('$v'.startsWith(typed)) return true;
+    }
+    return false;
+  }
 
   /// High-normal or above: 130 or more systolic, or 85 or more diastolic.
   static bool bloodPressureElevated(int systolic, int diastolic) => systolic >= 130 || diastolic >= 85;

@@ -15,18 +15,18 @@ class Messages implements i69n.I69nMessageBundle {
   String get current => "Current session";
   String get revoke => "Sign out";
   String get offline => "Sign-in activity needs a connection.";
-  String get loadError => "Could not load sessions.";
+  String get loadError => "Couldn't load your devices. Try again.";
   String get signOutAll => "Sign out everywhere";
   String get signOutAllTitle => "Sign out everywhere?";
   String get signOutAllBody =>
-      "This revokes every session on all devices, including this one. You will need to sign in again.";
+      "This signs you out on all your devices, including this one. You will need to sign in again.";
   String signedOutCount(int n) => "Signed out of ${_plural(n, one: '1 session', other: '$n sessions')}.";
   String get empty => "No active sessions.";
   String get thisDevice => "This device";
-  String get revokeTitle => "Revoke session?";
+  String get revokeTitle => "Sign out this device?";
   String revokeBody(String device) => "Sign out \"$device\"? That device will need to sign in again.";
-  String get revokeAction => "Revoke";
-  String get revoked => "Session revoked.";
+  String get revokeAction => "Sign out";
+  String get revoked => "Signed out.";
   String firstSeen(String date) => "First seen $date";
   String lastActive(String time) => "Active $time";
   String get deviceGeneric => "Device";

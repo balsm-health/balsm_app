@@ -159,7 +159,7 @@ void main() {
       await tester.tap(find.widgetWithText(PButton, 'Sign in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Invalid email or password.'), findsOneWidget);
+      expect(find.text("Email or password isn't right. Check them and try again."), findsOneWidget);
       verifyNever(() => signUp.requestEmailOtp(any(), any()));
     });
 
@@ -193,7 +193,7 @@ void main() {
       await tester.pumpAndSettle();
 
       verifyNever(() => signUp.requestEmailOtp(any(), any()));
-      expect(find.textContaining('Invalid email or password'), findsNothing);
+      expect(find.textContaining("Email or password isn't right"), findsNothing);
     });
 
     testWidgets('a refusal is felt, not only shown', (tester) async {

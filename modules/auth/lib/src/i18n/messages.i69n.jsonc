@@ -11,52 +11,43 @@
   },
   "otp": {
     "title": "Enter verification code",
-    "subtitle": "We sent a code to your email",
     "error": {
-      "invalid": "Invalid code. Please try again."
+      "invalid": "That code isn't right. Check it and try again."
     }
   },
   "social": {
-    "title": "Continue with",
-    "subtitle": "Use your Google or Apple account to sign in securely.",
     "google": "Continue with Google",
     "apple": "Continue with Apple",
     "error": {
-      "google": "Google sign-in failed. Please try again.",
-      "googleToken": "Could not get a Google sign-in token. Please try again.",
-      "apple": "Apple sign-in failed. Please try again.",
-      "appleToken": "Could not get an Apple sign-in token. Please try again."
+      "google": "Couldn't sign in with Google. Please try again.",
+      "apple": "Couldn't sign in with Apple. Please try again."
     }
   },
   "identity": {
-    "inUse": "This account is already used by another Balsm account. Sign in with it there, or use a different one.",
-    "alreadyLinked": "A different account from this provider is already connected. Disconnect it first.",
+    "inUse": "This account is already used with another Balsm account. Sign in there, or use a different account.",
+    "alreadyLinked": "Another account from the same sign-in service is already connected. Disconnect it first.",
     "lastMethod": "You can't disconnect your only way to sign in. Connect another method first.",
     "unavailable": "This sign-in method isn't available right now.",
-    "emailInUse": "This email already signs in to another Balsm account. Use a different email.",
-    "invalidCode": "That code is wrong or has expired. Check it, or send a new one.",
+    "emailInUse": "This email is already used with another Balsm account. Use a different email.",
+    "invalidCode": "That code isn't right or has expired. Check it, or ask for a new one.",
     "weakPassword": "Use at least 8 characters for your password.",
     "invalidEmail": "Enter a valid email address."
   },
   "lockout": {
     "title": "Too many attempts",
-    "body": "Your account is temporarily locked. Please try again later.",
-    "retry": "Try again",
-    "needHelp": "Need help?",
-    "contactSupport(String email)": "Email $email",
-    "serviceStatus": "Check service status"
+    "body": "Too many tries. Your account is paused for a little while. Please try again later."
   },
-  "errorLockedFor(int seconds)": "Account temporarily locked. Try again in $seconds seconds.",
-  "errorInvalidRequest": "The request was invalid. Please check your input.",
-  "errorUnauthorized": "Authentication required. Please sign in again.",
-  "errorForbidden": "Access denied.",
-  "errorNotFound": "The requested resource was not found.",
-  "errorConflict": "A conflict occurred. This account may already exist.",
-  "errorValidation": "Validation failed. Please check your input.",
-  "errorLocked": "Account temporarily locked. Please try again later.",
-  "errorRateLimited": "Too many requests. Please wait before trying again.",
-  "errorServer": "A server error occurred. Please try again later.",
-  "errorOtpExpired": "The verification code has expired. Please request a new one.",
-  "errorOtpInvalid": "Incorrect verification code.",
-  "errorUnexpected": "An unexpected error occurred. Please try again."
+  "errorLockedFor(int seconds)": "Too many tries. Try again in ${_plural(seconds, one:'1 second', other:'$seconds seconds')}.",
+  "errorInvalidRequest": "Something you entered isn't right. Check it and try again.",
+  "errorUnauthorized": "Please sign in again.",
+  "errorForbidden": "You don't have access to this.",
+  "errorNotFound": "We couldn't find that.",
+  "errorConflict": "This already exists. Try signing in instead.",
+  "errorValidation": "Some details aren't right. Check them and try again.",
+  "errorLocked": "Too many tries. Please wait a little and try again.",
+  "errorRateLimited": "Too many tries. Please wait a moment and try again.",
+  "errorServer": "Something went wrong on our side. Please try again in a few minutes.",
+  "errorOtpExpired": "That code has expired. Ask for a new one.",
+  "errorOtpInvalid": "That code isn't right. Check it and try again.",
+  "errorUnexpected": "Something went wrong. Please try again."
 }

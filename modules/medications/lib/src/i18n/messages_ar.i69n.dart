@@ -20,7 +20,7 @@ class Messages_ar extends Messages {
   String get fieldName => "الاسم";
   String get fieldNameHint => "مثال: أموكسيسيلين";
   String get fieldDose => "الجرعة";
-  String get fieldDoseHint => "مثال: 500 ملغ";
+  String get fieldDoseHint => "مثال: 500 مجم";
   String get schedule => "الجدول";
   String get scheduleDaily => "يوميًا";
   String get scheduleWeekly => "أسبوعيًا";
@@ -32,21 +32,21 @@ class Messages_ar extends Messages {
   String get endDateOptional => "تاريخ الانتهاء (اختياري)";
   String get controlledSubstance => "مادة خاضعة للرقابة";
   String get saveMedication => "حفظ الدواء";
-  String get nameRequired => "الاسم مطلوب";
+  String get nameRequired => "أدخل اسم الدواء.";
   String get selectDay => "اختر يومًا واحدًا على الأقل";
-  String get saveError => "تعذّر حفظ الدواء";
+  String get saveError => "تعذّر حفظ هذا الدواء. حاول مجددًا.";
   String get removeTime => "إزالة الوقت";
   String get dateNotSet => "تحديد";
   String get dayInitials => "ن|ث|ر|خ|ج|س|ح";
-  String get weekdaysShort => "الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد";
+  String get weekdaysShort => "الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد";
   String get historyTitle => "سجل الجرعات";
-  String get historyLoadError => "تعذّر تحميل سجل الجرعات.";
+  String get historyLoadError => "تعذّر تحميل سجل جرعاتك. حاول مجددًا.";
   String get historyEmpty => "لا يوجد سجل جرعات بعد.";
   String snoozedUntil(String time) => "مؤجلة حتى $time";
   String get correction => "تصحيح";
   String get listTitle => "الأدوية";
   String get addShort => "إضافة";
-  String get listLoadError => "تعذّر تحميل الأدوية.";
+  String get listLoadError => "تعذّر تحميل أدويتك. حاول مجددًا.";
   String get controlled => "خاضع للرقابة";
   String get inactive => "غير نشط";
   String get active => "نشط";
@@ -57,13 +57,13 @@ class Messages_ar extends Messages {
       "كل ${_plural(n, one: 'ساعة', two: 'ساعتين', few: '$n ساعات', many: '$n ساعة', other: '$n ساعة')} بدءًا من $times";
   String scheduleEveryDays(int n, String times) =>
       "كل ${_plural(n, one: 'يوم', two: 'يومين', few: '$n أيام', many: '$n يومًا', other: '$n يوم')} · $times";
-  String get todayLoadError => "تعذّر تحميل جرعات اليوم.";
+  String get todayLoadError => "تعذّر تحميل جرعات اليوم. حاول مجددًا.";
   String get todayEmpty => "لا توجد جرعات مجدولة اليوم.";
-  String get recordError => "تعذّر تسجيل الجرعة";
+  String get recordError => "تعذّر تسجيل هذه الجرعة. حاول مجددًا.";
   String get snooze => "تأجيل";
-  String get skip => "تخطٍّ";
-  String get due => "مستحق";
-  String get take => "أخذ";
+  String get skip => "تخطّي";
+  String get due => "حان الوقت";
+  String get take => "تناول";
   String get missedBanner => "فاتتك جرعات اليوم. راجعها وحدّثها أدناه.";
   String get dedupBody => "ظهرت بعض الجرعات مرتين ودُمجت. راجع قائمة اليوم.";
   Object operator [](String key) {

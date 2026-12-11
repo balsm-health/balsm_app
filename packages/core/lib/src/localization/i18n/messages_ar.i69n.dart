@@ -26,18 +26,15 @@ class Messages_ar extends Messages {
   String get trust_offline => "يعمل دون اتصال";
   String get backup_save_title => "احفظ رمز الاسترداد";
   String get backup_save_body =>
-      "هذا هو المفتاح الوحيد الذي يستعيد بياناتك الصحية على جهاز جديد. اكتبه واحتفظ به في مكان آمن، فلا يمكننا استعادته أبدًا.";
+      "هذا هو الرمز الوحيد الذي يستعيد بياناتك الصحية على جهاز جديد. اكتبه واحتفظ به في مكان آمن، فلا يمكننا استعادته أبدًا.";
   String get backup_saved => "حفظته";
   String get restore_title => "استعادة بياناتك؟";
-  String get restore_body =>
-      "وجدنا نسخة احتياطية في حسابك السحابي. أدخل رمز الاسترداد لاستعادة ملفك وأدويتك وسجلك.";
+  String get restore_body => "وجدنا نسخة احتياطية في حسابك السحابي. أدخل رمز الاسترداد لاستعادة ملفك وأدويتك وسجلك.";
   String get restore_code_label => "رمز الاسترداد";
-  String get restore_error =>
-      "الرمز غير صحيح أو لا توجد نسخة احتياطية. حاول مجددًا.";
+  String get restore_error => "الرمز غير صحيح أو لا توجد نسخة احتياطية. حاول مجددًا.";
   String get restore_action => "استعادة";
-  String get calendar_months =>
-      "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر";
-  String get calendar_weekdays => "أحد|إثن|ثلا|أرب|خمي|جمع|سبت";
+  String get calendar_months => "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر";
+  String get calendar_weekdays => "أحد|اثن|ثلا|أرب|خمي|جمع|سبت";
   String get calendar_weekdays_full => "الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت";
   String get calendar_prev_month => "الشهر السابق";
   String get calendar_next_month => "الشهر التالي";
@@ -47,8 +44,7 @@ class Messages_ar extends Messages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'status':
@@ -124,21 +120,19 @@ class StatusMessages_ar extends StatusMessages {
   const StatusMessages_ar(this._parent) : super(_parent);
   String get title => "حالة الخدمة";
   String get operational => "جميع الأنظمة تعمل";
-  String get degraded => "أداء متراجع";
+  String get degraded => "الخدمة بطيئة";
   String get down => "انقطاع في الخدمة";
   String get unknown => "الحالة غير معروفة";
   String get incidents => "الأعطال";
   String get no_incidents => "لا توجد أعطال";
   String get incident => "عطل";
   String get unavailable => "الحالة غير متاحة";
-  String get unavailable_body =>
-      "تعذّر الوصول إلى خدمة الحالة. إن احتجت مساعدة، تواصل مع الدعم أدناه.";
+  String get unavailable_body => "تعذّر الوصول إلى خدمة الحالة. إن احتجت مساعدة، تواصل مع الدعم أدناه.";
   String get need_help => "تحتاج مساعدة؟";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -183,15 +177,14 @@ class CommonMessages_ar extends CommonMessages {
   String get delete => "حذف";
   String get close => "إغلاق";
   String get copy => "نسخ";
-  String get skip => "تخطٍّ";
+  String get skip => "تخطّي";
   String get clear => "مسح";
   String get dismiss => "تجاهل";
   String get loading => "جارٍ التحميل";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'continue_':
@@ -237,8 +230,7 @@ class ErrorMessages_ar extends ErrorMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'unknown':
@@ -258,8 +250,7 @@ class NotfoundMessages_ar extends NotfoundMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -292,8 +283,7 @@ class CountryMessages_ar extends CountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'eg':
@@ -334,8 +324,7 @@ class EgCountryMessages_ar extends EgCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -356,8 +345,7 @@ class SaCountryMessages_ar extends SaCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -378,8 +366,7 @@ class AeCountryMessages_ar extends AeCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -400,8 +387,7 @@ class QaCountryMessages_ar extends QaCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -422,8 +408,7 @@ class KwCountryMessages_ar extends KwCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -444,8 +429,7 @@ class BhCountryMessages_ar extends BhCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -466,8 +450,7 @@ class OmCountryMessages_ar extends OmCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -488,8 +471,7 @@ class JoCountryMessages_ar extends JoCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -510,8 +492,7 @@ class LbCountryMessages_ar extends LbCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -532,8 +513,7 @@ class MaCountryMessages_ar extends MaCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -554,8 +534,7 @@ class UsCountryMessages_ar extends UsCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -576,8 +555,7 @@ class GbCountryMessages_ar extends GbCountryMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -602,8 +580,7 @@ class LanguageMessages_ar extends LanguageMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'ar':
@@ -631,8 +608,7 @@ class ArLanguageMessages_ar extends ArLanguageMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -650,8 +626,7 @@ class EnLanguageMessages_ar extends EnLanguageMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -669,8 +644,7 @@ class FrLanguageMessages_ar extends FrLanguageMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -688,8 +662,7 @@ class UrLanguageMessages_ar extends UrLanguageMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -707,8 +680,7 @@ class FaLanguageMessages_ar extends FaLanguageMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -726,8 +698,7 @@ class TrLanguageMessages_ar extends TrLanguageMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'name':
@@ -741,12 +712,12 @@ class TrLanguageMessages_ar extends TrLanguageMessages {
 class RelationMessages_ar extends RelationMessages {
   final Messages_ar _parent;
   const RelationMessages_ar(this._parent) : super(_parent);
-  String get spouse => "الزوج/الزوجة";
-  String get partner => "الشريك";
+  String get spouse => "زوج/زوجة";
+  String get partner => "شريك";
   String get parent => "أحد الوالدين";
   String get child => "ابن/ابنة";
   String get sibling => "شقيق/شقيقة";
-  String get grandparent => "الجد/الجدة";
+  String get grandparent => "جد/جدة";
   String get relative => "قريب";
   String get friend => "صديق";
   String get guardian => "ولي الأمر";
@@ -756,8 +727,7 @@ class RelationMessages_ar extends RelationMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'spouse':

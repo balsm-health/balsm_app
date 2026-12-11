@@ -119,6 +119,9 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
   // (design layout) and joins/splits on save/load.
   final _firstCtrl = TextEditingController();
   final _lastCtrl = TextEditingController();
+
+  /// Rebuilds only the name message and Save when either name changes.
+  late final Listenable _names = Listenable.merge([_firstCtrl, _lastCtrl]);
   final _phoneCtrl = TextEditingController();
   final _nidCtrl = TextEditingController(); // national ID (PHI/PII)
 
@@ -181,7 +184,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
   /// it is confirmed first (`hc_*` sheet) rather than swapped silently.
   Future<void> _requestSave() async {
     final draft = ref.read(profileEditDraftProvider(_form));
-    if (_saving || !draft.loaded) return;
+    if (_saving || !draft.loaded || _nameProblem(s) != null) return;
     final next = handle.text.trim();
     if (next.isEmpty) {
       _handleCheck.markRequired();
@@ -356,12 +359,19 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
     });
   }
 
+  /// What is wrong with the first or last name, in words; null when they are fine.
+  String? _nameProblem(PatientAppState s) => switch (nameIssue(_firstCtrl.text) ?? nameIssue(_lastCtrl.text)) {
+        null => null,
+        NameIssue.badCharacters => s.strings.onboarding.pf_name_bad(s.gender),
+        NameIssue.tooLong => s.strings.onboarding.pf_name_long(s.gender),
+      };
+
   /// The handle's status line while it holds Save back; null when it does not.
   String? _handleBlock(PatientAppState s) =>
       switch (ref.watch(handleCheckProvider(_handleKey).select((h) => h.status))) {
-        UsernameStatus.taken => s.strings.auth.un_taken,
-        UsernameStatus.invalid => s.strings.auth.un_invalid,
-        UsernameStatus.required => s.strings.auth.un_required,
+        UsernameStatus.taken => s.strings.auth.un_taken(s.gender),
+        UsernameStatus.invalid => s.strings.auth.un_invalid(s.gender),
+        UsernameStatus.required => s.strings.auth.un_required(s.gender),
         UsernameStatus.checking => s.strings.auth.un_checking,
         _ => null,
       };
@@ -445,6 +455,23 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                         ),
                       ],
                     ),
+                    ListenableBuilder(
+                      listenable: _names,
+                      builder: (_, __) => switch (_nameProblem(s)) {
+                        final problem? => LiveMessage(
+                            message: problem,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                problem,
+                                style:
+                                    Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        null => const SizedBox.shrink(),
+                      },
+                    ),
                     const SizedBox(height: 14),
                     _Labeled(
                       label: s.strings.onboarding.pf_dob,
@@ -521,19 +548,25 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
                   const SizedBox(height: 24),
                   // Saves the profile (and claims a changed+available handle).
                   // Disabled until loaded and while a handle is mid-check / bad.
-                  Opacity(
-                    opacity: canSave ? 1 : 0.4,
-                    child: PButton(
-                      saved ? s.strings.profile.pd_saved : s.strings.profile.pd_save,
-                      icon: saved ? LucideIcons.check : LucideIcons.save,
-                      large: true,
-                      block: true,
-                      accent: s.accent,
-                      ar: s.rtl,
-                      onTap: canSave ? _requestSave : null,
-                      // While the handle holds Save back, a screen reader hears why.
-                      blockedReason: loaded && !_saving ? _handleBlock(s) : null,
-                    ),
+                  ListenableBuilder(
+                    listenable: _names,
+                    builder: (_, __) {
+                      final ready = canSave && _nameProblem(s) == null;
+                      return Opacity(
+                        opacity: ready ? 1 : 0.4,
+                        child: PButton(
+                          saved ? s.strings.profile.pd_saved : s.strings.profile.pd_save,
+                          icon: saved ? LucideIcons.check : LucideIcons.save,
+                          large: true,
+                          block: true,
+                          accent: s.accent,
+                          ar: s.rtl,
+                          onTap: ready ? _requestSave : null,
+                          // While a name or the handle holds Save back, a screen reader hears why.
+                          blockedReason: loaded && !_saving ? (_nameProblem(s) ?? _handleBlock(s)) : null,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -638,9 +671,9 @@ class _HandleField extends ConsumerWidget {
     final message = switch (status) {
       UsernameStatus.checking => s.strings.auth.un_checking,
       UsernameStatus.available => s.strings.auth.un_avail,
-      UsernameStatus.taken => s.strings.auth.un_taken,
-      UsernameStatus.invalid => s.strings.auth.un_invalid,
-      UsernameStatus.required => s.strings.auth.un_required,
+      UsernameStatus.taken => s.strings.auth.un_taken(s.gender),
+      UsernameStatus.invalid => s.strings.auth.un_invalid(s.gender),
+      UsernameStatus.required => s.strings.auth.un_required(s.gender),
       _ => null,
     };
     final icon = switch (status) {
@@ -665,6 +698,8 @@ class _HandleField extends ConsumerWidget {
               style: Typo.num(size: FontSizes.subhead),
               decoration: InputDecoration(
                 isDense: true,
+                hintText: s.strings.auth.un_ph,
+                hintStyle: Typo.num(size: FontSizes.subhead, color: ContrastPalette.of(context).textTertiary),
                 // `UsernameField` paints the "@" as an always-on glyph inside
                 // the input. `prefixText` only appears once the field is focused
                 // or non-empty, so an empty handle lost the affordance entirely;

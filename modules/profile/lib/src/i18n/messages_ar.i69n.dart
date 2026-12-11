@@ -15,12 +15,12 @@ class Messages_ar extends Messages {
   SeverityMessages_ar get severity => SeverityMessages_ar(this);
   String get conditions => "الحالات الصحية";
   String get contacts => "جهات اتصال الطوارئ";
-  String get loadError => "تعذّر تحميل الملف الصحي";
+  String get loadError => "تعذّر تحميل ملفك الصحي. حاول مجددًا.";
   String get noAllergies => "لم تُضف أي حساسية";
   String get controlled => "خاضع للرقابة";
   String get remove => "إزالة";
   String removeNamed(String name) => "إزالة $name";
-  String get chronicConditions => "الأمراض المزمنة";
+  String get chronicConditions => "الحالات الصحية المزمنة";
   String get noConditions => "لم تُضف أي حالات";
   String get noContacts => "لم تُضف جهات اتصال للطوارئ";
   String get primary => "أساسي";
