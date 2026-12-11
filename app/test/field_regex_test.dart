@@ -43,14 +43,14 @@ void main() {
   });
 
   group('handle (kHandleFormat)', () {
-    test('accepts 3-30 of a-z 0-9 _ .', () {
-      for (final h in ['abc', 'a_b.c', 'user.name_01', 'a' * 30]) {
+    test('accepts 3-30 of a-z 0-9 _', () {
+      for (final h in ['abc', 'a_b_c', 'user_name_01', 'a' * 30]) {
         expect(kHandleFormat.hasMatch(h), isTrue, reason: h);
       }
     });
 
     test('rejects short, long, uppercase, spaced or symbol handles', () {
-      for (final h in ['ab', 'a' * 31, 'Abc', 'a b', 'a-b', 'a@b', 'عمر', '']) {
+      for (final h in ['ab', 'a' * 31, 'Abc', 'a b', 'a-b', 'a.b', '.abc', 'a@b', 'عمر', '']) {
         expect(kHandleFormat.hasMatch(h), isFalse, reason: h);
       }
     });

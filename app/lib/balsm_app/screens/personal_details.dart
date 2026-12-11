@@ -698,6 +698,8 @@ class _HandleField extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(AppRadii.md),
                   borderSide: BorderSide(
                     color: status == UsernameStatus.idle ? ContrastPalette.of(context).border : statusColor,
+                hintText: s.strings.auth.un_ph,
+                hintStyle: Typo.num(size: FontSizes.subhead, color: ContrastPalette.of(context).textTertiary),
                     width: ContrastPalette.of(context).outline(1.5),
                   ),
                 ),
