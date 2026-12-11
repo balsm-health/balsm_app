@@ -38,7 +38,7 @@ class Messages_ar extends Messages {
   String get countryWarning => "يتطلب تغيير البلد تأكيد الهوية.";
   String get languageIntro => "اختر لغتك المفضلة.";
   String get handleFormatHint =>
-      "استخدم من 3 إلى 30 حرفاً إنجليزياً أو رقماً أو _ فقط.";
+      "استخدم من 3 إلى 30 حرفًا إنجليزيًا أو رقمًا أو _ فقط.";
   String get handleCheckFailed => "تعذّر التحقق من هذا المعرّف. حاول مجددًا.";
   String get claimTitle => "احجز اسم المستخدم";
   String get claimIntro =>
@@ -181,7 +181,7 @@ class HandleMessages_ar extends HandleMessages {
   String get available => "متاح";
   String get taken => "غير متاح. جرّب غيره.";
   String get placeholder => "مثال: my_name_24";
-  String get invalid => "استخدم من 3 إلى 30 حرفاً إنجليزياً أو رقماً أو _ فقط.";
+  String get invalid => "استخدم من 3 إلى 30 حرفًا إنجليزيًا أو رقمًا أو _ فقط.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {

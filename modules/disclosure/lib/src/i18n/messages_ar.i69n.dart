@@ -11,7 +11,7 @@ class Messages_ar extends Messages {
   const Messages_ar();
   String get title => "إشعار هام";
   String get subtitle => "كيف يتعامل بلسم مع بياناتك الصحية";
-  String get scroll => "مرّر للاطلاع على الإشعار كاملاً";
+  String get scroll => "مرّر للاطلاع على الإشعار كاملًا";
   String get scrollToContinue => "مرّر إلى النهاية للمتابعة";
   String get accept => "قرأتُ وأوافق";
   SectionMessages_ar get section => SectionMessages_ar(this);
@@ -77,7 +77,7 @@ class DataCollectedSectionMessages_ar extends DataCollectedSectionMessages {
   const DataCollectedSectionMessages_ar(this._parent) : super(_parent);
   String get title => "ما الذي نجمعه";
   String get body =>
-      "يبقى ملفك الصحي وأدويتك وسجل الجرعات على هذا الجهاز. لا تخزّن سحابة بلسم سوى هوية حسابك — وليس بياناتك الطبية أبداً.";
+      "يبقى ملفك الصحي وأدويتك وسجل الجرعات على هذا الجهاز. لا تخزّن سحابة بلسم سوى هوية حسابك — وليس بياناتك الطبية أبدًا.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -119,7 +119,7 @@ class YourRightsSectionMessages_ar extends YourRightsSectionMessages {
   final SectionMessages_ar _parent;
   const YourRightsSectionMessages_ar(this._parent) : super(_parent);
   String get title => "حقوقك";
-  String get body => "يمكنك تصدير بياناتك أو نسخها احتياطياً أو حذفها نهائياً في أي وقت من الإعدادات.";
+  String get body => "يمكنك تصدير بياناتك أو نسخها احتياطيًا أو حذفها نهائيًا في أي وقت من الإعدادات.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {

@@ -417,7 +417,7 @@ void main() {
       expect(find.text('تحقق من بريدك'), findsOneWidget);
       await expectAccessible(tester);
       await goTo(tester, o, LinkStep.problem, problem: LinkProblem.locked);
-      expect(find.text('أوقفنا الربط مؤقتاً'), findsOneWidget);
+      expect(find.text('أوقفنا الربط مؤقتًا'), findsOneWidget);
       await expectAccessible(tester);
     });
   });
