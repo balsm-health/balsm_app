@@ -4,8 +4,9 @@
 //   en-light, en-dark, ar-rtl-light, ar-rtl-dark
 // driven via multiScreenGolden device list + per-theme/direction wrapping.
 //
-// Per-screen goldens are stubbed below as TODOs — they require their screen
-// widgets + router/provider fixtures which are added in their own tasks.
+// Per-screen goldens still to add are listed below as TODOs; they need their
+// provider fixtures. The other screens first listed here were rewritten under
+// other names.
 import 'package:core/core.dart';
 import 'package:golden_toolkit/golden_toolkit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,17 +77,7 @@ void main() {
     await multiScreenGolden(tester, 'balsm_card_variants');
   });
 
-  // TODO(T177): golden — CountrySelectScreen (en-light/en-dark/ar-rtl-light/ar-rtl-dark)
-  // TODO(T177): golden — EmailEntryScreen
-  // TODO(T177): golden — OtpScreen
-  // TODO(T177): golden — DisclosureScreen
   // TODO(T177): golden — HomeScreen (greeting + nudges)
-  // TODO(T177): golden — HealthProfileScreen
-  // TODO(T177): golden — HandleScreen
-  // TODO(T177): golden — EmergencyCardScreen
-  // TODO(T177): golden — MedicationsListScreen (empty + populated)
-  // TODO(T177): golden — DeletionScreen
   // TODO(T177): golden — SessionsScreen
-  // TODO(T177): golden — AccountSettingsScreen
   // TODO(T177): golden — NotFoundScreen
 }
