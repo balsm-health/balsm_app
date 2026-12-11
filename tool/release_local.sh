@@ -4,12 +4,16 @@
 # pipeline cannot. Nothing is submitted for review; each upload is finished in
 # its console as usual (docs/releasing.md → Store uploads).
 #
-#   tool/release_local.sh <alpha|beta|production> --build-number=N [options]
+#   tool/release_local.sh <alpha|beta|production> [options]
 #
 #   --stores=ios,play,huawei   which stores (default: all three; production
 #                              also deploys `web`, app.balsm.health)
-#   --build-number=N           required: above every build already uploaded
-#                              (the script checks Play's highest versionCode)
+#   --build-number=N           override the build number, 1..2100000000 (default:
+#                              the UTC time as YYDDDHHMM, e.g. 263371530, the
+#                              scheme CI uses too); it must be above every build
+#                              already uploaded (checked against Play's highest
+#                              versionCode). With --skip-build: the number the
+#                              last build used (dist/local/build-number)
 #   --skip-build               upload what dist/local/ already holds
 #   --allow-dirty              build with uncommitted changes (not for production)
 #   --dry-run                  check the config and print the plan; build and
@@ -56,7 +60,7 @@ for arg in "$@"; do
     --skip-build) SKIP_BUILD=true ;;
     --allow-dirty) ALLOW_DIRTY=true ;;
     --dry-run) DRY_RUN=true ;;
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
     *) die "unknown argument: $arg (see --help)" ;;
   esac
 done
@@ -64,7 +68,22 @@ done
 if [ -z "$STORES" ]; then
   if [ "$CHANNEL" = production ]; then STORES="ios,play,huawei,web"; else STORES="ios,play,huawei"; fi
 fi
-[[ "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || die "--build-number=N is required (a positive integer above every uploaded build)"
+# Build numbers: the UTC time as YYDDDHHMM, as CI (release.yml → setup) and
+# tool/firebase_local.sh, so local and CI builds share one rising sequence.
+MAX_BUILD_NUMBER=2100000000   # Play's versionCode ceiling
+DIST="$ROOT/dist/local"
+if [ -z "$BUILD_NUMBER" ]; then
+  if $SKIP_BUILD; then
+    # The number the last build here used (written when it built).
+    BUILD_NUMBER="$(cat "$DIST/build-number" 2>/dev/null || true)"
+    [ -n "$BUILD_NUMBER" ] || die "--skip-build: no dist/local/build-number from an earlier build; pass --build-number=N"
+  else
+    # 10# drops the leading zero of years 2000-2009.
+    BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
+  fi
+fi
+[[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]] && [ "$BUILD_NUMBER" -le "$MAX_BUILD_NUMBER" ] \
+  || die "--build-number must be a whole number above 0 and at most $MAX_BUILD_NUMBER, not '$BUILD_NUMBER'"
 has() { case ",$STORES," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 for s in ${STORES//,/ }; do case "$s" in ios|play|huawei|web) ;; *) die "unknown store: $s" ;; esac; done
 if has web && [ "$CHANNEL" != production ]; then die "web deploys production only (app.balsm.health serves the prod build)"; fi
@@ -77,7 +96,6 @@ esac
 BUILD_NAME="$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)"
 [ -n "$BUILD_NAME" ] || die "no version in app/pubspec.yaml"
 LABEL="v$BUILD_NAME-$CHANNEL (build $BUILD_NUMBER, local)"
-DIST="$ROOT/dist/local"
 
 # ── Config ────────────────────────────────────────────────────────────────
 # .env.release in this checkout (git-ignored), or the file $BALSM_RELEASE_ENV names.
@@ -141,8 +159,8 @@ if has play || has huawei; then
   note "Android: keystore $(basename "$KEYSTORE"), alias $ANDROID_KEY_ALIAS"
 fi
 if has play; then
-  PLAY_JSON="$(need_file PLAY_SERVICE_ACCOUNT_JSON_FILE)"
-  note "Play: $(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["client_email"])' "$PLAY_JSON")"
+  PLAY_SA="$(need PLAY_SERVICE_ACCOUNT)"
+  note "Play: $PLAY_SA (keyless, gcloud impersonation)"
 fi
 if has huawei; then
   HUAWEI_CLIENT_ID="$(need HUAWEI_CLIENT_ID)"
@@ -205,19 +223,24 @@ trap cleanup EXIT
 # Play refuses a versionCode it already has; find out before a long build.
 if has play; then
   step "Checking Play's highest versionCode"
-  HIGHEST="$(PLAY_SERVICE_ACCOUNT_JSON_FILE="$PLAY_JSON" python3 -I - <<'PY'
-import base64, json, os, subprocess, tempfile, time, urllib.parse, urllib.request
-sa = json.load(open(os.environ["PLAY_SERVICE_ACCOUNT_JSON_FILE"]))
-b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=")
-now = int(time.time())
-msg = b(b'{"alg":"RS256","typ":"JWT"}') + b"." + b(json.dumps({"iss": sa["client_email"],
-      "scope": "https://www.googleapis.com/auth/androidpublisher", "aud": sa["token_uri"],
-      "iat": now, "exp": now + 600}).encode())
-with tempfile.NamedTemporaryFile("w") as k:  # created 0600
-    k.write(sa["private_key"]); k.flush()
-    sig = subprocess.run(["openssl", "dgst", "-sha256", "-sign", k.name], input=msg, capture_output=True, check=True).stdout
-tok = json.load(urllib.request.urlopen(sa["token_uri"], urllib.parse.urlencode({
-    "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": (msg + b"." + b(sig)).decode()}).encode()))["access_token"]
+  PLAY_ERR="$(mktemp)"
+  if ! PLAY_TOKEN="$(gcloud auth print-access-token --impersonate-service-account="$PLAY_SA" \
+      --scopes=https://www.googleapis.com/auth/androidpublisher 2>"$PLAY_ERR")"; then
+    if grep -qiE 'PERMISSION_DENIED|getAccessToken|403' "$PLAY_ERR"; then
+      rm -f "$PLAY_ERR"
+      die "your gcloud account may not act as $PLAY_SA.
+    Ask a Workspace admin to add you to store-uploaders@balsm.health (Admin
+    console → Directory → Groups), wait a few minutes, and run again.
+    Make sure gcloud is signed in as your balsm.health account: gcloud auth login"
+    fi
+    sed 's/^/    gcloud: /' "$PLAY_ERR" >&2
+    rm -f "$PLAY_ERR"
+    die "gcloud could not impersonate $PLAY_SA (gcloud auth login with your balsm.health account)"
+  fi
+  rm -f "$PLAY_ERR"
+  HIGHEST="$(PLAY_TOKEN="$PLAY_TOKEN" python3 -I - <<'PY'
+import json, os, urllib.request
+tok = os.environ["PLAY_TOKEN"]
 base = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/app.balsm.health/edits"
 req = lambda url, method="GET": urllib.request.urlopen(urllib.request.Request(url, method=method, data=b"{}" if method == "POST" else None,
       headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"}))
@@ -230,12 +253,13 @@ finally:
 PY
 )" || die "could not read Play's bundles (is the service account invited in Play Console?)"
   note "highest uploaded: $HIGHEST"
-  [ "$BUILD_NUMBER" -gt "$HIGHEST" ] || die "--build-number=$BUILD_NUMBER is not above Play's $HIGHEST"
+  [ "$BUILD_NUMBER" -gt "$HIGHEST" ] || die "build $BUILD_NUMBER is not above Play's highest versionCode $HIGHEST (a build in this same UTC minute?): wait a minute, or pass a higher --build-number"
 fi
 
 # ── Build ───────────────────────────────────────────────────────────────────
 mkdir -p "$DIST"
 if ! $SKIP_BUILD; then
+  echo "$BUILD_NUMBER" > "$DIST/build-number"
   if [ ! -f app/env/shared.json ]; then
     [ -n "$SHARED_ENV" ] || die "app/env/shared.json is missing; set SHARED_ENV_JSON_FILE in $CONFIG"
     cp "$SHARED_ENV" app/env/shared.json; SHARED_WRITTEN=true
@@ -334,7 +358,7 @@ fi
 if has play; then
   step "Google Play"
   AAB="$DIST/balsm-$CHANNEL.aab"; [ -f "$AAB" ] || die "no $AAB (build it first)"
-  PLAY_SERVICE_ACCOUNT_JSON_FILE="$PLAY_JSON" tool/play_upload.sh --file "$AAB" \
+  PLAY_SERVICE_ACCOUNT="$PLAY_SA" tool/play_upload.sh --file "$AAB" \
     --track "$PLAY_TRACK" --status "$PLAY_STATUS" --name "$LABEL"
 fi
 if has huawei; then
@@ -352,7 +376,8 @@ if has web; then
   sleep 10
   for u in https://app.balsm.health/ https://app.balsm.health/version/balsm.json \
            https://app.balsm.health/.well-known/apple-app-site-association https://app.balsm.health/.well-known/assetlinks.json; do
-    curl -fsS -o /dev/null --retry 5 --retry-delay 5 "$u" && note "ok   $u" || die "$u does not answer after the deploy"
+    curl -fsS -o /dev/null --retry 5 --retry-delay 5 "$u" || die "$u does not answer after the deploy"
+    note "ok   $u"
   done
 fi
 
@@ -361,4 +386,4 @@ has ios && note "TestFlight: the build appears after processing; nothing submitt
 has play && note "Play: track $PLAY_TRACK ($PLAY_STATUS)"
 has huawei && note "AppGallery: package on the version being edited; submit it in AppGallery Connect"
 has web && note "Web: app.balsm.health is live"
-note "Next CI release must use a higher build number than $BUILD_NUMBER, or Play refuses it."
+note "Build $BUILD_NUMBER. CI numbers its builds by the same UTC clock, so its next release is already higher."

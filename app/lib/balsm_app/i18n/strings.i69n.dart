@@ -20,6 +20,7 @@ String _plural(int count,
 class Strings implements i69n.I69nMessageBundle {
   const Strings();
   AuthStrings get auth => AuthStrings(this);
+  LinkStrings get link => LinkStrings(this);
   BootStrings get boot => BootStrings(this);
   CareStrings get care => CareStrings(this);
   CheckinStrings get checkin => CheckinStrings(this);
@@ -56,6 +57,8 @@ class Strings implements i69n.I69nMessageBundle {
     switch (key) {
       case 'auth':
         return auth;
+      case 'link':
+        return link;
       case 'boot':
         return boot;
       case 'care':
@@ -149,6 +152,9 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get otp_verifying => "Verifying…";
   String get pw_invalid_creds => "Invalid email or password.";
   String get pw_min_hint => "At least 8 characters";
+  String get a11y_need_email => "Enter a valid email address to continue.";
+  String a11y_need_password(String n) =>
+      "The password needs at least $n characters.";
   String get mode_online => "Online";
   String get mode_device => "Device only";
   String get device_title => "Account on this device";
@@ -271,6 +277,10 @@ class AuthStrings implements i69n.I69nMessageBundle {
         return pw_invalid_creds;
       case 'pw_min_hint':
         return pw_min_hint;
+      case 'a11y_need_email':
+        return a11y_need_email;
+      case 'a11y_need_password':
+        return a11y_need_password;
       case 'mode_online':
         return mode_online;
       case 'mode_device':
@@ -367,6 +377,349 @@ class AuthStrings implements i69n.I69nMessageBundle {
   }
 }
 
+class LinkStrings implements i69n.I69nMessageBundle {
+  final Strings _parent;
+  const LinkStrings(this._parent);
+  String get found_title => "You already have a Balsm account";
+  String found_body(String p) =>
+      "This email is already used by a Balsm account. Link $p to it to reach your journal, or create a separate account.";
+  String since(String monthYear) => "Balsm account since $monthYear";
+  String signs_in_with(String methods) => "Signs in today with: $methods";
+  String get m_email_password => "email and password";
+  String get m_email => "email";
+  String get m_sep => ", ";
+  String a11y_account(String email) => "Account $email";
+  String get choice_group => "What would you like to do?";
+  String get choice_link_title => "Link to this account";
+  String choice_link_desc(String p) =>
+      "Sign in with $p from now on. Your journal stays just as it is.";
+  String get recommended => "Recommended";
+  String get choice_sep_title => "Create a separate account";
+  String choice_sep_desc(String p) =>
+      "A new, empty account that signs in with $p only. Your current account isn't changed.";
+  String get note_sep => "Nothing changes until you confirm on the next step.";
+  String get sending => "Sending the code…";
+  String get use_other_google => "Use another Google account";
+  String get verify_title => "Check your email";
+  String verify_body(String email) =>
+      "Enter the 6-digit code we sent to $email. It expires in 10 minutes.";
+  String verify_body_hidden(String email) =>
+      "If $email has a Balsm account, we sent it a 6-digit code. It expires in 10 minutes.";
+  String get a11y_check_email => "Check your email for the 6-digit code.";
+  String verify_btn(String p) => "Verify and link $p";
+  String get checking => "Checking…";
+  String get a11y_need_code => "Enter all 6 digits of the code.";
+  String wrong_code(int n) =>
+      "That code isn't right. ${_plural(n, one: '1 try left.', other: '$n tries left.')}";
+  String get wrong_code_last =>
+      "That code isn't right. 1 try left before linking pauses for a while.";
+  String get wrong_code_plain =>
+      "That code isn't right. Check it and try again.";
+  String resend_in(String time) => "Didn't get it? Check spam. Resend in $time";
+  String get resend => "Resend code";
+  String get resent => "We sent a new code.";
+  String get network_inline =>
+      "Couldn't connect. Check your internet connection, then try again.";
+  String linked_title(String p) => "$p is linked";
+  String linked_body(String p) =>
+      "You can now sign in to Balsm with $p too. Your journal is just as you left it.";
+  String get a11y_done => "Done";
+  String get row_email_password => "Email and password";
+  String get row_email => "Email";
+  String found_body_other(String email) =>
+      "This email is already used by a Balsm account that signs in with a different Google account ($email). Use this one instead, or create a separate account.";
+  String get found_body_other_plain =>
+      "This email is already used by a Balsm account that signs in with a different Google account. Use this one instead, or create a separate account.";
+  String m_google_as(String email) => "Google: $email";
+  String get choice_replace_title => "Use this Google account instead";
+  String choice_replace_desc(String email) =>
+      "It replaces $email for signing in. Your journal stays just as it is.";
+  String get choice_replace_desc_plain =>
+      "It replaces the other Google account for signing in. Your journal stays just as it is.";
+  String get why_unverified =>
+      "This isn't a Gmail or Google Workspace address, so Google can't vouch for who owns it. We send it a code before linking. Nothing changes until you confirm.";
+  String get why_apple =>
+      "To protect your health records, we send a code to this email before adding a new way to sign in. Nothing changes until you confirm.";
+  String get why_other =>
+      "Because this changes how you sign in, we send a code to your Balsm email first. Nothing changes until you confirm.";
+  String get replaced_title => "Your Google sign-in changed";
+  String get row_old_google => "Google · no longer signs you in";
+  String get removed_badge => "Removed";
+  String a11y_method_removed(String method) => "$method, removed";
+  String get resent_maybe => "If the email has an account, we sent a new code.";
+  String get use_other_email => "Use a different email";
+  String get new_create => "I'm new: create an account";
+  String get dialog_title => "Signed in to your existing Balsm account";
+  String dialog_linked(String p) => "$p is now linked.";
+  String dialog_body(String p, String email) =>
+      "You can sign in with $p or with your email. We sent a heads-up to $email.";
+  String dialog_body_plain(String p) =>
+      "You can sign in with $p or with your email. We sent a heads-up to your account’s email.";
+  String get ways_heading => "Ways to sign in";
+  String get new_badge => "New";
+  String a11y_method_new(String method) => "$method, new";
+  String get linked_note =>
+      "We emailed you to say this happened. If it wasn't you, unlink it from Profile › Account details › Connected accounts.";
+  String get continue_to => "Continue to Balsm";
+  String get sep_title => "Create a separate account?";
+  String get sep_intro => "Before we start, here's what that means:";
+  String get sep_empty =>
+      "It starts empty: no profiles, records, medicines or files.";
+  String sep_signin(String p) =>
+      "It signs in with $p only. Your current account keeps signing in as it does now, unchanged.";
+  String get sep_apart => "The two stay apart. Nothing moves between them.";
+  String sep_mail(String email) => "Emails for both accounts go to $email.";
+  String get sep_ack => "I understand the new account starts empty";
+  String get sep_blocked =>
+      "First confirm that you understand the new account starts empty.";
+  String get sep_create => "Create empty account";
+  String get creating => "Creating the account…";
+  String get sep_link_instead => "Link to my current account instead";
+  String p_inuse_title(String p) => "That $p account is in use";
+  String get p_inuse_body =>
+      "It already signs in to another Balsm account, so it can't be linked here too.";
+  String get p_locked_title => "Linking is paused for now";
+  String get p_locked_body =>
+      "A wrong code was entered too many times, so we paused linking for 15 minutes to keep your account safe. You can still sign in with email and password meanwhile.";
+  String p_locked_timer(String time) => "Try linking again in $time";
+  String get signin_email_pw => "Sign in with email and password";
+  String get p_expired_title => "This took too long";
+  String p_expired_body(String p) =>
+      "For your safety, linking stops after 10 minutes. Sign in with $p again to start over.";
+  String p_expired_a(String p) => "Sign in with $p again";
+  String get p_network_title => "Couldn't connect";
+  String get p_network_body =>
+      "Check your internet connection, then try again. No code was sent yet.";
+  String get try_again => "Try again";
+  String get nothing_changed =>
+      "Nothing was linked and nothing in your account changed.";
+  String get ask_title => "Have you used Balsm before?";
+  String get ask_body =>
+      "You chose Hide My Email, so Apple gave us a private address. That means we can't tell if you already have a Balsm account.";
+  String get ask_group => "Do you have an account?";
+  String get ask_new_title => "I'm new to Balsm";
+  String get ask_new_desc =>
+      "We create a new account that signs in with Apple.";
+  String get ask_have_title => "I already have a Balsm account";
+  String get ask_have_desc =>
+      "Link Apple to it to reach your journal. Your email stays hidden.";
+  String get ask_blocked => "Choose an answer to continue.";
+  String get email_title => "Which email does your Balsm account use?";
+  String get email_body =>
+      "If it has a Balsm account, we send it a code to check it's you. Your private Apple address stays hidden from everyone else.";
+  String get email_label => "Email address";
+  String get email_invalid =>
+      "That doesn't look like an email address. Check it and try again.";
+  String get send_code => "Send code";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'found_title':
+        return found_title;
+      case 'found_body':
+        return found_body;
+      case 'since':
+        return since;
+      case 'signs_in_with':
+        return signs_in_with;
+      case 'm_email_password':
+        return m_email_password;
+      case 'm_email':
+        return m_email;
+      case 'm_sep':
+        return m_sep;
+      case 'a11y_account':
+        return a11y_account;
+      case 'choice_group':
+        return choice_group;
+      case 'choice_link_title':
+        return choice_link_title;
+      case 'choice_link_desc':
+        return choice_link_desc;
+      case 'recommended':
+        return recommended;
+      case 'choice_sep_title':
+        return choice_sep_title;
+      case 'choice_sep_desc':
+        return choice_sep_desc;
+      case 'note_sep':
+        return note_sep;
+      case 'sending':
+        return sending;
+      case 'use_other_google':
+        return use_other_google;
+      case 'verify_title':
+        return verify_title;
+      case 'verify_body':
+        return verify_body;
+      case 'verify_body_hidden':
+        return verify_body_hidden;
+      case 'a11y_check_email':
+        return a11y_check_email;
+      case 'verify_btn':
+        return verify_btn;
+      case 'checking':
+        return checking;
+      case 'a11y_need_code':
+        return a11y_need_code;
+      case 'wrong_code':
+        return wrong_code;
+      case 'wrong_code_last':
+        return wrong_code_last;
+      case 'wrong_code_plain':
+        return wrong_code_plain;
+      case 'resend_in':
+        return resend_in;
+      case 'resend':
+        return resend;
+      case 'resent':
+        return resent;
+      case 'network_inline':
+        return network_inline;
+      case 'linked_title':
+        return linked_title;
+      case 'linked_body':
+        return linked_body;
+      case 'a11y_done':
+        return a11y_done;
+      case 'row_email_password':
+        return row_email_password;
+      case 'row_email':
+        return row_email;
+      case 'found_body_other':
+        return found_body_other;
+      case 'found_body_other_plain':
+        return found_body_other_plain;
+      case 'm_google_as':
+        return m_google_as;
+      case 'choice_replace_title':
+        return choice_replace_title;
+      case 'choice_replace_desc':
+        return choice_replace_desc;
+      case 'choice_replace_desc_plain':
+        return choice_replace_desc_plain;
+      case 'why_unverified':
+        return why_unverified;
+      case 'why_apple':
+        return why_apple;
+      case 'why_other':
+        return why_other;
+      case 'replaced_title':
+        return replaced_title;
+      case 'row_old_google':
+        return row_old_google;
+      case 'removed_badge':
+        return removed_badge;
+      case 'a11y_method_removed':
+        return a11y_method_removed;
+      case 'resent_maybe':
+        return resent_maybe;
+      case 'use_other_email':
+        return use_other_email;
+      case 'new_create':
+        return new_create;
+      case 'dialog_title':
+        return dialog_title;
+      case 'dialog_linked':
+        return dialog_linked;
+      case 'dialog_body':
+        return dialog_body;
+      case 'dialog_body_plain':
+        return dialog_body_plain;
+      case 'ways_heading':
+        return ways_heading;
+      case 'new_badge':
+        return new_badge;
+      case 'a11y_method_new':
+        return a11y_method_new;
+      case 'linked_note':
+        return linked_note;
+      case 'continue_to':
+        return continue_to;
+      case 'sep_title':
+        return sep_title;
+      case 'sep_intro':
+        return sep_intro;
+      case 'sep_empty':
+        return sep_empty;
+      case 'sep_signin':
+        return sep_signin;
+      case 'sep_apart':
+        return sep_apart;
+      case 'sep_mail':
+        return sep_mail;
+      case 'sep_ack':
+        return sep_ack;
+      case 'sep_blocked':
+        return sep_blocked;
+      case 'sep_create':
+        return sep_create;
+      case 'creating':
+        return creating;
+      case 'sep_link_instead':
+        return sep_link_instead;
+      case 'p_inuse_title':
+        return p_inuse_title;
+      case 'p_inuse_body':
+        return p_inuse_body;
+      case 'p_locked_title':
+        return p_locked_title;
+      case 'p_locked_body':
+        return p_locked_body;
+      case 'p_locked_timer':
+        return p_locked_timer;
+      case 'signin_email_pw':
+        return signin_email_pw;
+      case 'p_expired_title':
+        return p_expired_title;
+      case 'p_expired_body':
+        return p_expired_body;
+      case 'p_expired_a':
+        return p_expired_a;
+      case 'p_network_title':
+        return p_network_title;
+      case 'p_network_body':
+        return p_network_body;
+      case 'try_again':
+        return try_again;
+      case 'nothing_changed':
+        return nothing_changed;
+      case 'ask_title':
+        return ask_title;
+      case 'ask_body':
+        return ask_body;
+      case 'ask_group':
+        return ask_group;
+      case 'ask_new_title':
+        return ask_new_title;
+      case 'ask_new_desc':
+        return ask_new_desc;
+      case 'ask_have_title':
+        return ask_have_title;
+      case 'ask_have_desc':
+        return ask_have_desc;
+      case 'ask_blocked':
+        return ask_blocked;
+      case 'email_title':
+        return email_title;
+      case 'email_body':
+        return email_body;
+      case 'email_label':
+        return email_label;
+      case 'email_invalid':
+        return email_invalid;
+      case 'send_code':
+        return send_code;
+      default:
+        throw Exception('Message $key doesn\'t exist in $this');
+    }
+  }
+}
+
 class BootStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const BootStrings(this._parent);
@@ -432,7 +785,13 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get map_nearby => "Nearby care";
   String get map_search_ph => "Search clinics, pharmacies…";
   String get map_all => "All";
+  String get map_type_a11y => "Place type";
+  String get map_download_a11y => "Download offline map";
+  String get map_credits_a11y => "Map credits";
   String get map_distance => "away";
+  String map_a11y_place(String name, String type) => "$name, $type";
+  String map_a11y_place_far(String name, String type, String distance) =>
+      "$name, $type, $distance away";
   String get map_call => "Call";
   String get map_directions => "Directions";
   String get map_list => "List";
@@ -554,6 +913,13 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get type_lab => "Labs";
   String get type_scan => "Scan centers";
   String get type_store => "Med. stores";
+  String get type_store_a11y => "Medical supply stores";
+  String map_a11y_cluster(int n) =>
+      "${_plural(n, one: '1 place here', other: '$n places here')}";
+  String get map_a11y_zoom => "zoom in";
+  String map_a11y_pin(String type) => "Map pin: $type";
+  String get map_a11y_canvas =>
+      "Map of nearby care. The list shows the same places by name.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -587,8 +953,18 @@ class CareStrings implements i69n.I69nMessageBundle {
         return map_search_ph;
       case 'map_all':
         return map_all;
+      case 'map_type_a11y':
+        return map_type_a11y;
+      case 'map_download_a11y':
+        return map_download_a11y;
+      case 'map_credits_a11y':
+        return map_credits_a11y;
       case 'map_distance':
         return map_distance;
+      case 'map_a11y_place':
+        return map_a11y_place;
+      case 'map_a11y_place_far':
+        return map_a11y_place_far;
       case 'map_call':
         return map_call;
       case 'map_directions':
@@ -807,6 +1183,16 @@ class CareStrings implements i69n.I69nMessageBundle {
         return type_scan;
       case 'type_store':
         return type_store;
+      case 'type_store_a11y':
+        return type_store_a11y;
+      case 'map_a11y_cluster':
+        return map_a11y_cluster;
+      case 'map_a11y_zoom':
+        return map_a11y_zoom;
+      case 'map_a11y_pin':
+        return map_a11y_pin;
+      case 'map_a11y_canvas':
+        return map_a11y_canvas;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -871,6 +1257,7 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String ql_add_document(Gender gender) => "Add a document";
   String get full_checkin => "Full check-in";
   String get ql_full_sub => "Mood · BP · glucose · meds";
+  String get a11y_ql_full_sub => "Mood, blood pressure, glucose and medicines";
   String quick_log_or(Gender gender) => "or log just one";
   String get ql_save => "Save";
   String get ql_saved => "Saved";
@@ -890,6 +1277,8 @@ class CheckinStrings implements i69n.I69nMessageBundle {
       "Clear selection to change body type";
   String body_remove(String label) => "Remove $label";
   String get body_clear_all => "Clear all";
+  String get body_map_a11y =>
+      "Body diagram. Choose areas from the list below it.";
   String get body_marked => "Marked areas";
   String get rec_delete => "Delete record";
   String rec_del_body_one(String day, String time) =>
@@ -973,6 +1362,23 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get st_pain => "Pain";
   String get st_symptoms => "Symptoms";
   String get st_meds => "Meds";
+  String a11y_step(String n, String total, String name) =>
+      "Step $n of $total: $name";
+  String get a11y_empty_field => "Empty";
+  String get a11y_no_reading => "No reading yet";
+  String get a11y_pain_level => "Pain level";
+  String a11y_pain_value(String n, String band) => "$n out of 10, $band";
+  String a11y_bp_value(String sys, String dia) => "$sys over $dia";
+  String get a11y_range_w => "last 7 days";
+  String get a11y_range_m => "last 30 days";
+  String get a11y_range_3m => "last 3 months";
+  String a11y_trend(String metric, String range, String from, String to) =>
+      "$metric, $range: from $from to $to";
+  String a11y_trend_one(String metric, String range, String value) =>
+      "$metric, $range: one reading, $value";
+  String a11y_metrics_shown(String which) => "Metrics shown: $which";
+  String get a11y_qty_less => "Decrease quantity";
+  String get a11y_qty_more => "Increase quantity";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1088,6 +1494,8 @@ class CheckinStrings implements i69n.I69nMessageBundle {
         return full_checkin;
       case 'ql_full_sub':
         return ql_full_sub;
+      case 'a11y_ql_full_sub':
+        return a11y_ql_full_sub;
       case 'quick_log_or':
         return quick_log_or;
       case 'ql_save':
@@ -1124,6 +1532,8 @@ class CheckinStrings implements i69n.I69nMessageBundle {
         return body_remove;
       case 'body_clear_all':
         return body_clear_all;
+      case 'body_map_a11y':
+        return body_map_a11y;
       case 'body_marked':
         return body_marked;
       case 'rec_delete':
@@ -1270,6 +1680,34 @@ class CheckinStrings implements i69n.I69nMessageBundle {
         return st_symptoms;
       case 'st_meds':
         return st_meds;
+      case 'a11y_step':
+        return a11y_step;
+      case 'a11y_empty_field':
+        return a11y_empty_field;
+      case 'a11y_no_reading':
+        return a11y_no_reading;
+      case 'a11y_pain_level':
+        return a11y_pain_level;
+      case 'a11y_pain_value':
+        return a11y_pain_value;
+      case 'a11y_bp_value':
+        return a11y_bp_value;
+      case 'a11y_range_w':
+        return a11y_range_w;
+      case 'a11y_range_m':
+        return a11y_range_m;
+      case 'a11y_range_3m':
+        return a11y_range_3m;
+      case 'a11y_trend':
+        return a11y_trend;
+      case 'a11y_trend_one':
+        return a11y_trend_one;
+      case 'a11y_metrics_shown':
+        return a11y_metrics_shown;
+      case 'a11y_qty_less':
+        return a11y_qty_less;
+      case 'a11y_qty_more':
+        return a11y_qty_more;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -1321,11 +1759,15 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String del_title(String what) => "Delete $what?";
   String del_done(String what) => "$what deleted";
   String get a11y_add => "Add";
+  String a11y_named(String name, String value) => "$name, $value";
+  String get a11y_not_set => "Not set";
   String get a11y_locate => "Find my location";
   String get a11y_download => "Download";
   String get a11y_qr => "QR code";
   String get a11y_edit => "Edit";
   String get a11y_notifications => "Notifications";
+  String get a11y_decimal => "Decimal point";
+  String get a11y_delete_digit => "Delete digit";
   String get cancel => "Cancel";
   String get acc_active => "Active account";
   String get acc_not_signed_in => "Not signed in";
@@ -1365,6 +1807,10 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get fam_self_add_manual =>
       "That's your own name — family members are other people";
   String get fam_scan_invalid => "That isn't a Balsm profile code";
+  String fam_scan_a11y_start(Gender gender) =>
+      "Point the camera at the QR code. The phone vibrates when the code is read.";
+  String fam_scan_a11y_hint(Gender gender) =>
+      "No code read yet. Move the phone slowly away from the code and hold it steady.";
   String fam_scan_failed(Gender gender) =>
       "Couldn't read this code — try again";
   String get perm_camera_denied =>
@@ -1392,6 +1838,7 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get offline_write => "You're offline. This needs a connection.";
   String get undo => "Undo";
   String get offline_badge => "Offline";
+  String a11y_remove(String what) => "Remove $what";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1483,6 +1930,10 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return del_done;
       case 'a11y_add':
         return a11y_add;
+      case 'a11y_named':
+        return a11y_named;
+      case 'a11y_not_set':
+        return a11y_not_set;
       case 'a11y_locate':
         return a11y_locate;
       case 'a11y_download':
@@ -1493,6 +1944,10 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return a11y_edit;
       case 'a11y_notifications':
         return a11y_notifications;
+      case 'a11y_decimal':
+        return a11y_decimal;
+      case 'a11y_delete_digit':
+        return a11y_delete_digit;
       case 'cancel':
         return cancel;
       case 'acc_active':
@@ -1565,6 +2020,10 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return fam_self_add_manual;
       case 'fam_scan_invalid':
         return fam_scan_invalid;
+      case 'fam_scan_a11y_start':
+        return fam_scan_a11y_start;
+      case 'fam_scan_a11y_hint':
+        return fam_scan_a11y_hint;
       case 'fam_scan_failed':
         return fam_scan_failed;
       case 'perm_camera_denied':
@@ -1613,6 +2072,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return undo;
       case 'offline_badge':
         return offline_badge;
+      case 'a11y_remove':
+        return a11y_remove;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -1700,6 +2161,28 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
   String get eqr_valid_for => "Valid for";
   String get eqr_signin_required => "Sign in required";
   String get eqr_no_data => "No health data yet";
+  String get a11y_qr => "Emergency QR code.";
+  String a11y_qr_expires(String t) => "Emergency QR code. Token expires in $t.";
+  String get a11y_qr_expired => "Emergency QR code. Token expired.";
+  String get a11y_qr_hint => "Double tap to read details aloud.";
+  String a11y_days(int n) => "${_plural(n, one: '1 day', other: '$n days')}";
+  String a11y_hours(int n) => "${_plural(n, one: '1 hour', other: '$n hours')}";
+  String a11y_minutes(int n) =>
+      "${_plural(n, one: '1 minute', other: '$n minutes')}";
+  String a11y_seconds(int n) =>
+      "${_plural(n, one: '1 second', other: '$n seconds')}";
+  String a11y_blood(String type) => "Blood type $type.";
+  String get a11y_blood_unknown => "Blood type not recorded.";
+  String a11y_blood_pos(String group) => "$group positive";
+  String a11y_blood_neg(String group) => "$group negative";
+  String a11y_allergies(String list) => "Allergies: $list.";
+  String get a11y_no_allergies => "No known allergies.";
+  String a11y_conditions(String list) => "Chronic conditions: $list.";
+  String get a11y_no_conditions => "No chronic conditions.";
+  String a11y_contact(String name, String phone) =>
+      "Emergency contact: $name, $phone.";
+  String get a11y_no_contact => "No emergency contact.";
+  String a11y_number(String service, String number) => "$service, $number";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1835,6 +2318,44 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
         return eqr_signin_required;
       case 'eqr_no_data':
         return eqr_no_data;
+      case 'a11y_qr':
+        return a11y_qr;
+      case 'a11y_qr_expires':
+        return a11y_qr_expires;
+      case 'a11y_qr_expired':
+        return a11y_qr_expired;
+      case 'a11y_qr_hint':
+        return a11y_qr_hint;
+      case 'a11y_days':
+        return a11y_days;
+      case 'a11y_hours':
+        return a11y_hours;
+      case 'a11y_minutes':
+        return a11y_minutes;
+      case 'a11y_seconds':
+        return a11y_seconds;
+      case 'a11y_blood':
+        return a11y_blood;
+      case 'a11y_blood_unknown':
+        return a11y_blood_unknown;
+      case 'a11y_blood_pos':
+        return a11y_blood_pos;
+      case 'a11y_blood_neg':
+        return a11y_blood_neg;
+      case 'a11y_allergies':
+        return a11y_allergies;
+      case 'a11y_no_allergies':
+        return a11y_no_allergies;
+      case 'a11y_conditions':
+        return a11y_conditions;
+      case 'a11y_no_conditions':
+        return a11y_no_conditions;
+      case 'a11y_contact':
+        return a11y_contact;
+      case 'a11y_no_contact':
+        return a11y_no_contact;
+      case 'a11y_number':
+        return a11y_number;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -1868,6 +2389,12 @@ class HomeStrings implements i69n.I69nMessageBundle {
   String get sc_providers => "providers";
   String get sc_places => "places nearby";
   String get sc_records => "Records";
+  String sc_providers_n(int n) =>
+      "${_plural(n, one: 'provider', other: 'providers')}";
+  String sc_places_n(int n) =>
+      "${_plural(n, one: 'place nearby', other: 'places nearby')}";
+  String sc_documents_n(int n) =>
+      "${_plural(n, one: 'document', other: 'documents')}";
   String viewing_member(String name) => "$name is selected";
   String member_ci_q(String name) => "How is $name today?";
   String member_ci_note(Gender gender, String name) =>
@@ -1943,6 +2470,12 @@ class HomeStrings implements i69n.I69nMessageBundle {
         return sc_places;
       case 'sc_records':
         return sc_records;
+      case 'sc_providers_n':
+        return sc_providers_n;
+      case 'sc_places_n':
+        return sc_places_n;
+      case 'sc_documents_n':
+        return sc_documents_n;
       case 'viewing_member':
         return viewing_member;
       case 'member_ci_q':
@@ -2031,6 +2564,8 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get rx_manual => "Type it in";
   String rx_or_paste_url(Gender gender) => "or paste a link";
   String get rx_url_ph => "https://…";
+  String get rx_a11y_need_content =>
+      "Add a photo, a link or a medication name to save.";
   String get rx_med_name_ph => "Medication name";
   String get rx_med_dose_ph => "Dose (e.g. 500 mg)";
   String get rx_med_desc_ph => "Notes (optional)";
@@ -2090,6 +2625,7 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get med_ph_dose => "e.g. 500 mg";
   String get med_reminder_time => "Daily reminder time";
   String get med_add_btn => "Add medication";
+  String get med_a11y_need_name => "Enter the medication name to save.";
   String get med_time_morning => "Morning";
   String get med_time_midday => "Midday";
   String get med_time_evening => "Evening";
@@ -2114,6 +2650,11 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get med_save_changes => "Save changes";
   String get med_changes_saved => "Changes saved";
   String med_edit_hint(Gender gender) => "Tap a medicine to edit it.";
+  String get controlled => "Controlled";
+  String dose_count(int n) => "${_plural(n, one: '1 dose', other: '$n doses')}";
+  String adherence_a11y(int taken, String doses) =>
+      "Taken $taken of $doses in the last 7 days";
+  String get adherence_none => "No doses were scheduled in the last 7 days";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2197,6 +2738,8 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return rx_or_paste_url;
       case 'rx_url_ph':
         return rx_url_ph;
+      case 'rx_a11y_need_content':
+        return rx_a11y_need_content;
       case 'rx_med_name_ph':
         return rx_med_name_ph;
       case 'rx_med_dose_ph':
@@ -2303,6 +2846,8 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return med_reminder_time;
       case 'med_add_btn':
         return med_add_btn;
+      case 'med_a11y_need_name':
+        return med_a11y_need_name;
       case 'med_time_morning':
         return med_time_morning;
       case 'med_time_midday':
@@ -2345,6 +2890,14 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return med_changes_saved;
       case 'med_edit_hint':
         return med_edit_hint;
+      case 'controlled':
+        return controlled;
+      case 'dose_count':
+        return dose_count;
+      case 'adherence_a11y':
+        return adherence_a11y;
+      case 'adherence_none':
+        return adherence_none;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -2431,7 +2984,7 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
   String get w_create => "Create an account";
   String get w_device => "Use on this device only";
   String get w_signin => "Sign in";
-  String get w_or => "or";
+  String get w_or_email => "or with email";
   String get w_apple => "Continue with Apple";
   String get w_google => "Continue with Google";
   String get lang_to_en => "Switch to English";
@@ -2474,8 +3027,8 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
         return w_device;
       case 'w_signin':
         return w_signin;
-      case 'w_or':
-        return w_or;
+      case 'w_or_email':
+        return w_or_email;
       case 'w_apple':
         return w_apple;
       case 'w_google':
@@ -2559,6 +3112,7 @@ class WalkthroughStrings implements i69n.I69nMessageBundle {
   String get wt_demo_pin3 => "City Lab";
   String get wt_analytics_note =>
       "We also collect anonymous usage data to improve Balsm — never your health records. You can turn it off any time in Profile → Privacy & data.";
+  String a11y_step(int n, int total) => "Step $n of $total";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2620,6 +3174,8 @@ class WalkthroughStrings implements i69n.I69nMessageBundle {
         return wt_demo_pin3;
       case 'wt_analytics_note':
         return wt_analytics_note;
+      case 'a11y_step':
+        return a11y_step;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -2636,12 +3192,64 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String get pv_analytics_h => "Help us improve the app";
   String get pv_replay => "Share screen recordings";
   String get pv_replay_h =>
-      "Masked recordings of sign-in screens only — never your health screens";
+      "Only when Balsm support asks you to. Records the app with all text and images hidden, and turns itself off after 7 days.";
+  String get pv_replay_on_h =>
+      "Recording now, with all text and images hidden. Turns itself off after 7 days.";
+  String pv_replay_restart_h(Gender gender) =>
+      "Restart Balsm to start recording. Turns itself off after 7 days.";
+  String get pv_replay_code => "Support code";
+  String pv_replay_code_h(Gender gender) =>
+      "Send this code to Balsm support so they can find your recording.";
+  String get pv_replay_code_copy => "Copy support code";
+  String get pv_replay_code_copied => "Support code copied";
   String get pv_research => "Research contributions";
   String get pv_research_h => "De-identified data for medical studies";
+  String pv_signin_disconnect_title(String provider) => "Disconnect $provider?";
+  String pv_signin_disconnect_body(String provider) =>
+      "You won't be able to sign in with $provider anymore. You can connect it again later.";
+  String pv_signin_connect_a11y(String provider) => "Connect $provider";
+  String pv_signin_disconnect_a11y(String provider) => "Disconnect $provider";
+  String pv_signin_busy(String provider) => "Updating $provider…";
+  String get pv_signin_last =>
+      "Your only way to sign in. Connect another method before disconnecting it.";
+  String get pv_signin_load_failed =>
+      "Couldn't load your sign-in methods. Tap to try again.";
+  String get pv_signin_email_password => "Email & password";
+  String get pv_signin_add => "Add";
+  String get pv_signin_add_a11y => "Add email and password";
+  String get pv_email_add_title => "Add email & password";
+  String get pv_email_add_help =>
+      "Sign in with an email and password too. We'll send a code to confirm the email is yours.";
+  String get pv_email_add_send => "Send code";
+  String get pv_email_add_code_help => "Enter the 6-digit code we sent to";
+  String get pv_email_add_code_label => "Verification code";
+  String get pv_email_add_next => "Continue";
+  String get pv_email_add_resend => "Send a new code";
+  String get pv_email_add_change => "Change email";
+  String get pv_email_add_pw_help => "Choose a password to sign in with";
+  String get pv_email_add_pw_label => "Password";
+  String get pv_email_add_save => "Add email & password";
+  String get pv_email_add_failed =>
+      "Couldn't add your email. Please try again.";
+  String get pv_signin_set_pw => "Set password";
+  String get pv_signin_set_pw_a11y => "Set a password for email sign-in";
+  String get pv_set_pw_title => "Set a password";
+  String get pv_set_pw_help =>
+      "Your account already uses this email. Choose a password to sign in with it too.";
+  String get pv_set_pw_confirm_label => "Confirm password";
+  String get pv_set_pw_mismatch => "The passwords don't match";
+  String get pv_set_pw_save => "Set password";
+  String get pv_set_pw_done =>
+      "Password set. You can now sign in with your email.";
+  String get pv_set_pw_failed =>
+      "Couldn't set your password. Please try again.";
+  String get pv_set_pw_no_email =>
+      "This account has no email sign-in yet. Close this and refresh Connected accounts.";
+  String get pv_set_pw_signed_out =>
+      "Your session has ended. Sign in again, then set your password.";
   String get pv_security => "Security";
   String get pv_bio => "Biometric app lock";
-  String pv_bio_h(Gender gender) => "Unlock with Face ID / fingerprint";
+  String pv_bio_h(Gender gender) => "Unlock with your face or fingerprint";
   String get pv_pin => "Require PIN on open";
   String get pv_pin_h => "An extra layer of protection";
   String get pv_yourdata => "Your data";
@@ -2700,10 +3308,88 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_replay;
       case 'pv_replay_h':
         return pv_replay_h;
+      case 'pv_replay_on_h':
+        return pv_replay_on_h;
+      case 'pv_replay_restart_h':
+        return pv_replay_restart_h;
+      case 'pv_replay_code':
+        return pv_replay_code;
+      case 'pv_replay_code_h':
+        return pv_replay_code_h;
+      case 'pv_replay_code_copy':
+        return pv_replay_code_copy;
+      case 'pv_replay_code_copied':
+        return pv_replay_code_copied;
       case 'pv_research':
         return pv_research;
       case 'pv_research_h':
         return pv_research_h;
+      case 'pv_signin_disconnect_title':
+        return pv_signin_disconnect_title;
+      case 'pv_signin_disconnect_body':
+        return pv_signin_disconnect_body;
+      case 'pv_signin_connect_a11y':
+        return pv_signin_connect_a11y;
+      case 'pv_signin_disconnect_a11y':
+        return pv_signin_disconnect_a11y;
+      case 'pv_signin_busy':
+        return pv_signin_busy;
+      case 'pv_signin_last':
+        return pv_signin_last;
+      case 'pv_signin_load_failed':
+        return pv_signin_load_failed;
+      case 'pv_signin_email_password':
+        return pv_signin_email_password;
+      case 'pv_signin_add':
+        return pv_signin_add;
+      case 'pv_signin_add_a11y':
+        return pv_signin_add_a11y;
+      case 'pv_email_add_title':
+        return pv_email_add_title;
+      case 'pv_email_add_help':
+        return pv_email_add_help;
+      case 'pv_email_add_send':
+        return pv_email_add_send;
+      case 'pv_email_add_code_help':
+        return pv_email_add_code_help;
+      case 'pv_email_add_code_label':
+        return pv_email_add_code_label;
+      case 'pv_email_add_next':
+        return pv_email_add_next;
+      case 'pv_email_add_resend':
+        return pv_email_add_resend;
+      case 'pv_email_add_change':
+        return pv_email_add_change;
+      case 'pv_email_add_pw_help':
+        return pv_email_add_pw_help;
+      case 'pv_email_add_pw_label':
+        return pv_email_add_pw_label;
+      case 'pv_email_add_save':
+        return pv_email_add_save;
+      case 'pv_email_add_failed':
+        return pv_email_add_failed;
+      case 'pv_signin_set_pw':
+        return pv_signin_set_pw;
+      case 'pv_signin_set_pw_a11y':
+        return pv_signin_set_pw_a11y;
+      case 'pv_set_pw_title':
+        return pv_set_pw_title;
+      case 'pv_set_pw_help':
+        return pv_set_pw_help;
+      case 'pv_set_pw_confirm_label':
+        return pv_set_pw_confirm_label;
+      case 'pv_set_pw_mismatch':
+        return pv_set_pw_mismatch;
+      case 'pv_set_pw_save':
+        return pv_set_pw_save;
+      case 'pv_set_pw_done':
+        return pv_set_pw_done;
+      case 'pv_set_pw_failed':
+        return pv_set_pw_failed;
+      case 'pv_set_pw_no_email':
+        return pv_set_pw_no_email;
+      case 'pv_set_pw_signed_out':
+        return pv_set_pw_signed_out;
       case 'pv_security':
         return pv_security;
       case 'pv_bio':
@@ -2822,6 +3508,8 @@ class ProfileStrings implements i69n.I69nMessageBundle {
   String get conn_accounts => "Connected accounts";
   String get conn_apple => "Apple ID";
   String get conn_google => "Google account";
+  String get conn_primary => "Connected";
+  String get conn_remove => "Remove";
   String get conn_connect => "Connect";
   String get p_cond => "Medical profile";
   String get p_care => "Care team";
@@ -2941,6 +3629,10 @@ class ProfileStrings implements i69n.I69nMessageBundle {
         return conn_apple;
       case 'conn_google':
         return conn_google;
+      case 'conn_primary':
+        return conn_primary;
+      case 'conn_remove':
+        return conn_remove;
       case 'conn_connect':
         return conn_connect;
       case 'p_cond':
@@ -3259,6 +3951,15 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String get att_paste_empty => "Nothing to paste.";
   String get att_one_file => "1 file";
   String att_n_files(String n) => "$n files";
+  String get att_a11y_photo => "Photo attachment";
+  String get att_a11y_pdf => "PDF attachment";
+  String att_a11y_of(String n, String total) => "$n of $total";
+  String get att_a11y_remove => "Remove attachment";
+  String get att_a11y_prev => "Previous file";
+  String get att_a11y_next => "Next file";
+  String att_a11y_from(String title) => "from $title";
+  String att_a11y_from_on(String title, String date) => "from $title, $date";
+  String att_a11y_on(String date) => "dated $date";
   String rec_n_selected(String n) => "$n selected";
   String rec_delete_n_title(String n) => "Delete $n records?";
   String get rec_delete_n_body =>
@@ -3406,6 +4107,24 @@ class RecordsStrings implements i69n.I69nMessageBundle {
         return att_one_file;
       case 'att_n_files':
         return att_n_files;
+      case 'att_a11y_photo':
+        return att_a11y_photo;
+      case 'att_a11y_pdf':
+        return att_a11y_pdf;
+      case 'att_a11y_of':
+        return att_a11y_of;
+      case 'att_a11y_remove':
+        return att_a11y_remove;
+      case 'att_a11y_prev':
+        return att_a11y_prev;
+      case 'att_a11y_next':
+        return att_a11y_next;
+      case 'att_a11y_from':
+        return att_a11y_from;
+      case 'att_a11y_from_on':
+        return att_a11y_from_on;
+      case 'att_a11y_on':
+        return att_a11y_on;
       case 'rec_n_selected':
         return rec_n_selected;
       case 'rec_delete_n_title':
@@ -4616,6 +5335,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String picker_sub(Gender gender) =>
       "Choose whose health information the app shows.";
   String picker_you(Gender gender) => "You · account holder";
+  String picker_you_a11y(Gender gender) => "You, the account holder";
   String get manage_family => "Manage family";
   String picker_note(Gender gender) =>
       "These are your family's profiles on this phone. To switch Balsm accounts, tap your photo at the top of Home.";
@@ -4729,6 +5449,12 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String get f_relation => "Relation";
   String get f_name => "Name";
   String f_name_ph(Gender gender) => "Name as you want it shown";
+  String get f_a11y_need_name => "Enter a name.";
+  String get f_a11y_name_long => "The name is too long.";
+  String get f_a11y_need_relation => "Choose how you are related.";
+  String get f_a11y_need_dob => "Enter the date of birth.";
+  String get f_a11y_dob_future => "The date of birth can't be in the future.";
+  String get f_a11y_need_sex => "Choose the sex.";
   String get f_group => "Group";
   String get f_dob => "Date of birth";
   String get f_dob_ph => "DD / MM / YYYY";
@@ -4841,6 +5567,8 @@ class FamilyStrings implements i69n.I69nMessageBundle {
         return picker_sub;
       case 'picker_you':
         return picker_you;
+      case 'picker_you_a11y':
+        return picker_you_a11y;
       case 'manage_family':
         return manage_family;
       case 'picker_note':
@@ -5035,6 +5763,18 @@ class FamilyStrings implements i69n.I69nMessageBundle {
         return f_name;
       case 'f_name_ph':
         return f_name_ph;
+      case 'f_a11y_need_name':
+        return f_a11y_need_name;
+      case 'f_a11y_name_long':
+        return f_a11y_name_long;
+      case 'f_a11y_need_relation':
+        return f_a11y_need_relation;
+      case 'f_a11y_need_dob':
+        return f_a11y_need_dob;
+      case 'f_a11y_dob_future':
+        return f_a11y_dob_future;
+      case 'f_a11y_need_sex':
+        return f_a11y_need_sex;
       case 'f_group':
         return f_group;
       case 'f_dob':

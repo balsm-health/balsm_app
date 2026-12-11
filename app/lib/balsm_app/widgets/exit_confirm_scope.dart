@@ -31,7 +31,7 @@ class ExitConfirmScope extends StatelessWidget {
   Widget build(BuildContext context) => PopScope(
         canPop: !_guarding,
         onPopInvokedWithResult: (didPop, _) {
-          if (didPop || (stepBack?.call() ?? false)) return;
+          if (didPop || OpenMenus.closeLast() || (stepBack?.call() ?? false)) return;
           unawaited(_confirmExit(context));
         },
         child: child,
@@ -39,7 +39,34 @@ class ExitConfirmScope extends StatelessWidget {
 
   Future<void> _confirmExit(BuildContext context) async {
     final c = AppScope.of(context).strings.common;
-    final leave = await showFamilyConfirmSheet(context, title: c.exit_t, body: c.exit_b, confirmLabel: c.exit_cta);
+    final leave = await showFamilyConfirmSheet(
+      context,
+      name: 'exit_confirm',
+      title: c.exit_t,
+      body: c.exit_b,
+      confirmLabel: c.exit_cta,
+    );
     if (leave) await SystemNavigator.pop();
+  }
+}
+
+/// Drop-down menus open on the root screen ([MenuAnchor]s). A menu is an
+/// overlay, not a route, so Back did not close it: it reached
+/// [ExitConfirmScope] and asked "Exit Balsm?" with the menu still open. A menu
+/// [track]ed when it opens is closed by Back first, as a sheet would be.
+abstract final class OpenMenus {
+  static final _open = <MenuController>[];
+
+  /// Call when [menu] opens.
+  static void track(MenuController menu) => _open
+    ..remove(menu)
+    ..add(menu);
+
+  /// Closes the menu opened last that is still open; whether there was one.
+  static bool closeLast() {
+    _open.removeWhere((m) => !m.isOpen);
+    if (_open.isEmpty) return false;
+    _open.removeLast().close();
+    return true;
   }
 }

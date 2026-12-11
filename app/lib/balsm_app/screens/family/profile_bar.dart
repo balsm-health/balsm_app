@@ -42,8 +42,29 @@ class ProfileBar extends ConsumerWidget {
     final ring = m == null ? AppColors.ink50 : s.accent.bg;
     // A link request waiting for this account's answer (pulled — no push).
     final waiting = familyLinkOn(s.flags) && (ref.watch(familyLinksProvider).value?.awaitingMe.isNotEmpty ?? false);
-    final avatar = m == null ? const SelfAvatar() : MemberAvatar(m);
+    // The avatar's own "Your account" image and the trailing "Family" /
+    // "Change" word are drawn only: the button's label already says both.
+    final avatar = ExcludeSemantics(child: m == null ? const SelfAvatar() : MemberAvatar(m));
+    // Large text: the "Change" action goes under the label and the decorative
+    // avatar stack is left out, so who is on screen reads in whole words.
+    final large = BalsmWindow.isLargeText(context);
+    final change = ExcludeSemantics(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              family ? f.bar_family : f.bar_change,
+              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: tone?.ink ?? s.accent.d),
+            ),
+          ),
+          const SizedBox(width: 2),
+          Icon(LucideIcons.chevronDown, size: 16, color: tone?.ink ?? s.accent.d),
+        ],
+      ),
+    );
     return Semantics(
+      container: true,
       button: true,
       label: waiting ? '${f.bar_a11y}. ${f.link_dot_a11y}' : f.bar_a11y,
       child: Padding(
@@ -56,7 +77,10 @@ class ProfileBar extends ConsumerWidget {
             decoration: BoxDecoration(
               color: tone?.bg ?? AppColors.ink50,
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: m == null ? AppColors.border : Colors.transparent),
+              border: Border.all(
+                color: m == null ? ContrastPalette.of(context).border : Colors.transparent,
+                width: ContrastPalette.of(context).borderWidth,
+              ),
             ),
             child: Row(
               children: [
@@ -85,24 +109,32 @@ class ProfileBar extends ConsumerWidget {
                   ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: '${f.bar_viewing(s.gender)} '),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
                         TextSpan(
-                          text: m == null
-                              ? f.bar_your_profile
-                              : '${m.shortName} · ${relationLabel(s, m.relationship, m.sex)}',
-                          style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                          children: [
+                            TextSpan(text: '${f.bar_viewing(s.gender)} '),
+                            TextSpan(
+                              text: m == null
+                                  ? f.bar_your_profile
+                                  : '${m.shortName} · ${relationLabel(s, m.relationship, m.sex)}',
+                              // "·" is read aloud as "dot".
+                              semanticsLabel:
+                                  m == null ? null : '${m.shortName} ${relationLabel(s, m.relationship, m.sex)}',
+                              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+                        // Whose record is on screen is never cut short; it wraps.
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+                      ),
+                      if (large) ...[const SizedBox(height: 2), change],
+                    ],
                   ),
                 ),
-                if (others.isNotEmpty) ...[
+                if (others.isNotEmpty && !large) ...[
                   const SizedBox(width: 10),
                   ExcludeSemantics(
                     child: SizedBox(
@@ -111,8 +143,9 @@ class ProfileBar extends ConsumerWidget {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          for (final (i, x) in others.indexed)
-                            PositionedDirectional(
+                          ...others.indexed.map((e) {
+                            final (i, x) = e;
+                            return PositionedDirectional(
                               start: _stackStep * i,
                               top: 0,
                               child: DecoratedBox(
@@ -122,19 +155,14 @@ class ProfileBar extends ConsumerWidget {
                                 ),
                                 child: MemberAvatar(x, size: _stackSize),
                               ),
-                            ),
+                            );
+                          }),
                         ],
                       ),
                     ),
                   ),
                 ],
-                const SizedBox(width: 10),
-                Text(
-                  family ? f.bar_family : f.bar_change,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: tone?.ink ?? s.accent.d),
-                ),
-                const SizedBox(width: 2),
-                Icon(LucideIcons.chevronDown, size: 16, color: tone?.ink ?? s.accent.d),
+                if (!large) ...[const SizedBox(width: 10), change],
               ],
             ),
           ),
@@ -148,7 +176,12 @@ class ProfileBar extends ConsumerWidget {
 /// one re-points the active profile, so every profile-scoped screen follows.
 Future<void> showProfilePicker(BuildContext context) {
   final s = AppScope.of(context);
-  return showAppSheet<void>(context, textDirection: s.dir, builder: (_) => const _PickerSheet());
+  return showAppSheet<void>(
+    context,
+    name: 'family/profile_picker',
+    textDirection: s.dir,
+    builder: (_) => const _PickerSheet(),
+  );
 }
 
 class _PickerSheet extends ConsumerWidget {
@@ -181,23 +214,29 @@ class _PickerSheet extends ConsumerWidget {
             avatar: const SelfAvatar(size: 40),
             name: name,
             sub: f.picker_you(s.gender),
+            subLabel: f.picker_you_a11y(s.gender),
             on: active == null,
             onTap: () => _pick(context, ref, null),
           ),
         ]),
-        for (final section in sections) ...[
-          GroupHead(label: groupLabel(s, section.group), count: section.members.length),
-          _Card([
-            for (final m in section.members)
-              _PickRow(
-                avatar: MemberAvatar(m, size: 40),
-                name: m.displayName,
-                sub: memberSubtitle(s, m, now),
-                on: active?.id == m.id,
-                onTap: () => _pick(context, ref, m.id),
-              ),
-          ]),
-        ],
+        ...sections.expand(
+          (section) => [
+            GroupHead(label: groupLabel(s, section.group), count: section.members.length),
+            _Card(
+              section.members
+                  .map<Widget>(
+                    (m) => _PickRow(
+                      avatar: MemberAvatar(m, size: 40),
+                      name: m.displayName,
+                      sub: memberSubtitle(s, m, now),
+                      on: active?.id == m.id,
+                      onTap: () => _pick(context, ref, m.id),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+        ),
         const SizedBox(height: 14),
         PButton(
           f.manage_family,
@@ -215,12 +254,14 @@ class _PickerSheet extends ConsumerWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Icon(LucideIcons.repeat, size: 15, color: AppColors.textTertiary),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(LucideIcons.repeat, size: 15, color: ContrastPalette.of(context).textTertiary),
             ),
             const SizedBox(width: 9),
-            Expanded(child: Text(f.picker_note(s.gender), style: Typo.meta(ar: s.rtl).copyWith(height: 1.5))),
+            Expanded(
+              child: Text(f.picker_note(s.gender), style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
+            ),
           ],
         ),
       ],
@@ -229,16 +270,27 @@ class _PickerSheet extends ConsumerWidget {
 }
 
 class _PickRow extends StatelessWidget {
-  const _PickRow({required this.avatar, required this.name, required this.sub, required this.on, required this.onTap});
+  const _PickRow({
+    required this.avatar,
+    required this.name,
+    required this.sub,
+    required this.on,
+    required this.onTap,
+    this.subLabel,
+  });
   final Widget avatar;
   final String name;
   final String sub;
+
+  /// [sub] as spoken, where it differs (no "·" read as "dot").
+  final String? subLabel;
   final bool on;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Semantics(
+      container: true,
       selected: on,
       button: true,
       child: PressHighlight(
@@ -248,7 +300,9 @@ class _PickRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              avatar,
+              // The name says who; the avatar's own "image" role took over the
+              // row.
+              ExcludeSemantics(child: avatar),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -259,11 +313,12 @@ class _PickRow extends StatelessWidget {
                         name,
                         style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                       ),
-                    Text(sub, style: Typo.meta(ar: s.rtl)),
+                    Text(sub, semanticsLabel: subLabel, style: Typo.metaOf(context, ar: s.rtl)),
                   ],
                 ),
               ),
-              if (on) Icon(LucideIcons.checkCircle2, size: 22, color: s.accent.main),
+              if (on)
+                Icon(LucideIcons.checkCircle2, size: 22, color: ContrastPalette.of(context).accent(s.accent).main),
             ],
           ),
         ),

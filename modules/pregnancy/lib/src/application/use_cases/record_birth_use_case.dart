@@ -38,10 +38,8 @@ class RecordBirthUseCase {
     final born = await _babies.recordBirth(details, now: now);
     if (born.isFailure) return AppResult.failure(born.error);
     final items = await _pregnancies.findItems(id, scope: motherId);
-    final left = [
-      for (final i in items)
-        if (i.isAbout(details.babyId) && !details.keepItemIds.contains(i.id)) i.id,
-    ];
+    final left =
+        items.where((i) => i.isAbout(details.babyId) && !details.keepItemIds.contains(i.id)).map((i) => i.id).toList();
     await _pregnancies.detachItems(details.babyId, left, scope: motherId);
     return AppResult.success(await settlePregnancy(p.value, pregnancies: _pregnancies, babies: _babies, now: now));
   }

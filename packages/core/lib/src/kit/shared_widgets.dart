@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/western_digits.dart';
 import '../localization/core_messages.dart';
+import 'a11y/screen_reader.dart';
 import 'tokens.dart';
+import 'widgets/balsm_field.dart';
 
 class BalsmButton extends StatelessWidget {
   const BalsmButton({
@@ -26,16 +28,20 @@ class BalsmButton extends StatelessWidget {
     final isPrimary = variant == BalsmButtonVariant.primary;
     final isDanger = variant == BalsmButtonVariant.danger;
 
+    // hueBlue600, not hueBlue: neither white (3.7:1) nor ink900 (4.497:1)
+    // clears 4.5:1 on hueBlue; white on hueBlue600 is 5.3:1.
     final bg = isPrimary
-        ? AppColors.hueBlue
+        ? AppColors.hueBlue600
         : isDanger
             ? AppColors.danger
             : Colors.transparent;
-    final fg = (isPrimary || isDanger) ? AppColors.white : AppColors.hueBlue;
+    // Measured against the fill, as PButton does, rather than assumed.
+    final fg = (isPrimary || isDanger) ? ColorContrast.onFill(bg) : AppColors.hueBlue600;
 
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
+    // 56 is a floor, not a fixed height: with large system text a long label
+    // wraps onto a second line instead of overflowing (CODING_STANDARDS §15).
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 56),
       child: ElevatedButton(
         onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
@@ -55,7 +61,13 @@ class BalsmButton extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
-                  Text(label, style: const TextStyle(fontSize: FontSizes.body, fontWeight: FontWeight.w600)),
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: FontSizes.body, fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 ],
               ),
       ),
@@ -92,20 +104,26 @@ class BalsmTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: FontSizes.bodySm, fontWeight: FontWeight.w600, color: AppColors.ink700),
+        // Spoken as the text field's own name (below), not as a second node.
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: FontSizes.bodySm, fontWeight: FontWeight.w600, color: AppColors.ink700),
+          ),
         ),
         const SizedBox(height: 6),
-        TextFormField(
-          controller: controller,
-          keyboardType: keyboardType,
-          onChanged: switch (onChanged) { final onChanged? => (v) => onChanged(toWesternDigits(v)), _ => null },
-          obscureText: obscureText,
-          inputFormatters: inputFormatters,
-          decoration: InputDecoration(
-            hintText: hint,
-            errorText: errorText,
+        Semantics(
+          label: label,
+          child: TextFormField(
+            controller: controller,
+            keyboardType: keyboardType,
+            onChanged: switch (onChanged) { final onChanged? => (v) => onChanged(toWesternDigits(v)), _ => null },
+            obscureText: obscureText,
+            inputFormatters: inputFormatters,
+            decoration: InputDecoration(
+              hintText: hint,
+              errorText: errorText,
+            ),
           ),
         ),
       ],
@@ -129,33 +147,39 @@ class BalsmCountryPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final selectedCountry = selected != null
         ? countries.firstWhere((c) => c.code == selected, orElse: () => (code: '', name: 'Select country'))
         : null;
 
-    return InkWell(
-      onTap: () => _showPicker(context),
-      borderRadius: BorderRadius.circular(AppRadii.control),
-      child: Container(
-        height: 56,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          border: Border.all(color: AppColors.ink200),
-          borderRadius: BorderRadius.circular(AppRadii.control),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                selectedCountry?.name ?? 'Select country',
-                style: TextStyle(
-                  color: selected == null ? AppColors.ink400 : AppColors.ink900,
-                  fontSize: FontSizes.bodyLg,
+    // One button that speaks the chosen country (or the prompt).
+    return Semantics(
+      button: true,
+      container: true,
+      child: InkWell(
+        onTap: () => _showPicker(context),
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            border: palette.boxBorder,
+            borderRadius: BorderRadius.circular(AppRadii.control),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  selectedCountry?.name ?? 'Select country',
+                  style: TextStyle(
+                    color: selected == null ? palette.textHint : AppColors.ink900,
+                    fontSize: FontSizes.bodyLg,
+                  ),
                 ),
               ),
-            ),
-            const Icon(Icons.keyboard_arrow_down, color: AppColors.ink600),
-          ],
+              Icon(Icons.keyboard_arrow_down, color: palette.textTertiary),
+            ],
+          ),
         ),
       ),
     );
@@ -163,6 +187,7 @@ class BalsmCountryPicker extends StatelessWidget {
 
   void _showPicker(BuildContext context) {
     showModalBottomSheet<void>(
+      routeSettings: const RouteSettings(name: 'country_picker'),
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -211,11 +236,13 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
         children: [
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 8),
-            child: TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: widget.searchHint,
-                prefixIcon: const Icon(Icons.search, size: 20),
+            child: Semantics(
+              label: widget.searchHint,
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search, size: 20),
+                ).withUnspokenHint(widget.searchHint),
               ),
             ),
           ),
@@ -244,9 +271,11 @@ class BalsmLoadingIndicator extends StatelessWidget {
         child: SizedBox(
           width: size,
           height: size,
-          child: const CircularProgressIndicator(
+          // A spinner is silent to a screen reader without a label.
+          child: CircularProgressIndicator(
             strokeWidth: 2,
             color: AppColors.hueBlue,
+            semanticsLabel: coreMessagesOf(context).common.loading,
           ),
         ),
       );
@@ -258,26 +287,32 @@ class BalsmErrorBanner extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.danger.withAlpha(20),
-          borderRadius: BorderRadius.circular(AppRadii.control),
-          border: Border.all(color: AppColors.danger.withAlpha(60)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.error_outline, color: AppColors.danger, size: 20),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(message, style: const TextStyle(color: AppColors.danger, fontSize: FontSizes.description)),
-            ),
-            if (onRetry != null)
-              TextButton(
-                onPressed: onRetry,
-                child: Text(coreMessagesOf(context).common.retry, style: const TextStyle(color: AppColors.danger)),
+  // Announced as it appears (a live region on Android, an announcement on
+  // iOS), read as one node; the red and the icon are not the only signal —
+  // the message is the content.
+  Widget build(BuildContext context) => LiveMessage(
+        message: message,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.danger.withAlpha(20),
+            borderRadius: BorderRadius.circular(AppRadii.control),
+            border: Border.all(color: AppColors.danger.withAlpha(60)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.error_outline, color: AppColors.danger, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(message, style: const TextStyle(color: AppColors.danger, fontSize: FontSizes.description)),
               ),
-          ],
+              if (onRetry != null)
+                TextButton(
+                  onPressed: onRetry,
+                  child: Text(coreMessagesOf(context).common.retry, style: const TextStyle(color: AppColors.danger)),
+                ),
+            ],
+          ),
         ),
       );
 }

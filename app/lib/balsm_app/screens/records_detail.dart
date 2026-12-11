@@ -16,6 +16,7 @@ import '../widgets/date_time_row.dart';
 import '../widgets/entry_attribution.dart';
 import '../widgets/photo_attach.dart';
 import '../widgets/vault_file_viewer.dart';
+import 'record_draft.dart';
 import 'records_screen.dart';
 
 /// One record, live from the active profile's vault — so an edit saved from
@@ -72,7 +73,7 @@ class RecordDetailScreen extends ConsumerWidget {
                   decoration: BoxDecoration(color: style.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
                   child: Text(
                     recordTypeLabelOne(s, record.type),
-                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: style.fg),
+                    style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: style.ink),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -93,18 +94,18 @@ class RecordDetailScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(record.title, style: Typo.heading(ar: s.rtl)),
+                        Semantics(header: true, child: Text(record.title, style: Typo.heading(ar: s.rtl))),
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            const Icon(LucideIcons.calendar, size: 13, color: AppColors.textTertiary),
+                            Icon(LucideIcons.calendar, size: 13, color: ContrastPalette.of(context).textTertiary),
                             const SizedBox(width: 7),
                             Expanded(
                               child: Text(
                                 meta.join('  ·  '),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Typo.meta(ar: s.rtl),
+                                style: Typo.metaOf(context, ar: s.rtl),
                               ),
                             ),
                           ],
@@ -119,11 +120,32 @@ class RecordDetailScreen extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 0),
-                    child: GestureDetector(
+                    // The preview is a picture of the document; to a screen reader it
+                    // is the "View document" action when there is one to open.
+                    child: Semantics(
+                      button: _canViewRecord(record),
+                      image: !_canViewRecord(record),
+                      label: _canViewRecord(record) ? r.rec_view : r.rec_preview,
+                      excludeSemantics: true,
                       onTap: _canViewRecord(record)
-                          ? () => VaultFileViewer.open(context, path: record.filePath!, title: record.title)
+                          ? () => VaultFileViewer.open(
+                                context,
+                                path: record.filePath!,
+                                title: record.title,
+                                date: record.takenAt,
+                              )
                           : null,
-                      child: _DocPreview(type: record.type, filePath: record.filePath, isPdf: _isPdfRecord(record)),
+                      child: GestureDetector(
+                        onTap: _canViewRecord(record)
+                            ? () => VaultFileViewer.open(
+                                  context,
+                                  path: record.filePath!,
+                                  title: record.title,
+                                  date: record.takenAt,
+                                )
+                            : null,
+                        child: _DocPreview(type: record.type, filePath: record.filePath, isPdf: _isPdfRecord(record)),
+                      ),
                     ),
                   ),
                   if (record.resultNote case final resultNote? when record.resultNote!.isNotEmpty)
@@ -137,14 +159,14 @@ class RecordDetailScreen extends ConsumerWidget {
                       child: Wrap(
                         spacing: 6,
                         runSpacing: 6,
-                        children: [for (final tag in record.tags) _TagChip(tag)],
+                        children: record.tags.map<Widget>(_TagChip.new).toList(),
                       ),
                     ),
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 0),
                     child: _StorageRow(s: s, record: record),
                   ),
-                  RowHead(r.rec_source, ar: s.rtl),
+                  Semantics(header: true, child: RowHead(r.rec_source, ar: s.rtl)),
                   PCard(
                     margin: const EdgeInsets.symmetric(horizontal: 20),
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -155,7 +177,7 @@ class RecordDetailScreen extends ConsumerWidget {
                           height: 42,
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                          child: const Icon(LucideIcons.user, size: 20, color: AppColors.textSecondary),
+                          child: Icon(LucideIcons.user, size: 20, color: ContrastPalette.of(context).textSecondary),
                         ),
                         const SizedBox(width: 13),
                         Expanded(
@@ -181,7 +203,12 @@ class RecordDetailScreen extends ConsumerWidget {
                           accent: s.accent,
                           ar: s.rtl,
                           onTap: _canViewRecord(record)
-                              ? () => VaultFileViewer.open(context, path: record.filePath!, title: record.title)
+                              ? () => VaultFileViewer.open(
+                                    context,
+                                    path: record.filePath!,
+                                    title: record.title,
+                                    date: record.takenAt,
+                                  )
                               : null,
                         ),
                         const SizedBox(height: 10),
@@ -258,7 +285,7 @@ class _DocPreview extends StatelessWidget {
             child: Icon(style.icon, size: 28, color: style.fg),
           ),
           const SizedBox(height: 10),
-          Text(s.strings.records.rec_preview, style: Typo.meta(ar: s.rtl)),
+          Text(s.strings.records.rec_preview, style: Typo.metaOf(context, ar: s.rtl)),
         ],
       ),
     );
@@ -279,7 +306,7 @@ class _ResultCallout extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
         boxShadow: AppShadows.sm,
       ),
       child: Row(
@@ -312,60 +339,64 @@ class _StorageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = s.storageProvider;
     final c = storageCfg(target);
-    return Pressable(
-      // records.jsx opens the per-record manage sheet here, not the global
-      // Storage & sync sheet — this row is about *this* record's copy.
-      onTap: () => showManageRecordStorage(context, record: record),
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: c.bg,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: c.border, width: 1.5),
-        ),
-        child: Row(
-          children: [
-            Icon(c.icon, size: 18, color: c.color),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(
-                    TextSpan(
+    return Semantics(
+      button: true,
+      child: Pressable(
+        // records.jsx opens the per-record manage sheet here, not the global
+        // Storage & sync sheet — this row is about *this* record's copy.
+        onTap: () => showManageRecordStorage(context, record: record),
+        scale: 0.99,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: c.bg,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: c.border, width: 1.5),
+          ),
+          child: Row(
+            children: [
+              Icon(c.icon, size: 18, color: c.color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: target.isLocal ? s.strings.storage.store_local_only : s.strings.storage.store_backed,
+                            style: Typo.bodySm(ar: s.rtl)
+                                .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                          ),
+                          TextSpan(
+                            text: '  · ${target.label(s.strings.storage)}',
+                            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                          ),
+                        ],
+                      ),
+                      // Where the record is kept is read in full; it wraps.
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
                       children: [
-                        TextSpan(
-                          text: target.isLocal ? s.strings.storage.store_local_only : s.strings.storage.store_backed,
-                          style: Typo.bodySm(ar: s.rtl)
-                              .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                        ),
-                        TextSpan(
-                          text: '  · ${target.label(s.strings.storage)}',
-                          style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                        Icon(LucideIcons.settings2, size: 11, color: ContrastPalette.of(context).textTertiary),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            s.strings.storage.store_manage,
+                            style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.meta),
+                          ),
                         ),
                       ],
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      const Icon(LucideIcons.settings2, size: 11, color: AppColors.textTertiary),
-                      const SizedBox(width: 5),
-                      Text(
-                        s.strings.storage.store_manage,
-                        style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            StorageBadge(storage: target),
-          ],
+              const SizedBox(width: 8),
+              StorageBadge(storage: target),
+            ],
+          ),
         ),
       ),
     );
@@ -380,16 +411,19 @@ class _TagChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Container(
-      height: 28,
+      // 28 tall as designed; taller when large system text needs it.
+      constraints: const BoxConstraints(minHeight: 28),
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(LucideIcons.tag, size: 12, color: s.accent.d),
           const SizedBox(width: 5),
-          Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
+          Flexible(
+            child: Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
+          ),
         ],
       ),
     );
@@ -409,6 +443,7 @@ Future<void> showManageRecordStorage(
 }) =>
     showAppSheet<void>(
       context,
+      name: 'records/manage_storage',
       builder: (_) => _ManageStorageSheet(record: record),
     );
 
@@ -533,7 +568,7 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
                       ),
                       TextSpan(
                         text: '  · ${target.label(st)}',
-                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                       ),
                     ],
                   ),
@@ -554,9 +589,9 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
           decoration: BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.lg)),
           child: Row(
             children: [
-              const Icon(LucideIcons.info, size: 16, color: AppColors.textTertiary),
+              Icon(LucideIcons.info, size: 16, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 10),
-              Expanded(child: Text(st.store_choose_help, style: Typo.meta(ar: s.rtl).copyWith(height: 1.4))),
+              Expanded(child: Text(st.store_choose_help, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.4))),
             ],
           ),
         ),
@@ -578,7 +613,7 @@ class _ManageStorageSheetState extends ConsumerState<_ManageStorageSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(st.store_delete_rec_h, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+        Text(st.store_delete_rec_h, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
         const SizedBox(height: 16),
         PButton(
           st.store_delete_rec,
@@ -611,6 +646,7 @@ Future<void> showAddRecord(BuildContext context, {RecordType? initialType, Recor
         ? null
         : showAppSheet<void>(
             context,
+            name: 'records/add',
             size: SheetSize.lg,
             builder: (_) => _AddRecordSheet(initialType: initialType, initial: initial),
           );
@@ -627,27 +663,23 @@ class _AddRecordSheet extends ConsumerStatefulWidget {
 }
 
 class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
-  RecordType? _type;
   final _title = TextEditingController();
   final _tagDraft = TextEditingController();
-  final _tags = <String>[];
-  late DateTime _date;
-  PickedAttach? _attach;
   bool _saving = false;
   bool _done = false;
+
+  /// This sheet's [recordDraftProvider] key: type, date, tags and file live there.
+  late final RecordDraftKey _key = (form: Object(), initial: widget.initial, initialType: widget.initialType);
+
+  RecordDraft get _draft => ref.read(recordDraftProvider(_key));
+  RecordDraftNotifier get _drafts => ref.read(recordDraftProvider(_key).notifier);
 
   bool get _editing => widget.initial != null;
 
   @override
   void initState() {
     super.initState();
-    final initial = widget.initial;
-    _type = initial?.type ?? widget.initialType;
-    _date = initial?.takenAt ?? DateTime.now();
-    if (initial != null) {
-      _title.text = initial.title;
-      _tags.addAll(initial.tags);
-    }
+    if (widget.initial case final initial?) _title.text = initial.title;
   }
 
   @override
@@ -660,7 +692,8 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
   /// Stores the edit through the records module; the attachment stays. A
   /// blank name falls back to the type, as a new record does.
   Future<void> _saveEdit(RecordDocument record) async {
-    final typeValue = _type;
+    final draft = _draft;
+    final typeValue = draft.type;
     if (typeValue == null || _saving) return;
     setState(() => _saving = true);
     final s = AppScope.of(context);
@@ -669,8 +702,8 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
       record.id,
       title: title.isEmpty ? recordTypeLabelOne(s, typeValue) : title,
       type: typeValue,
-      takenAt: _date,
-      tags: _tags,
+      takenAt: draft.takenAt,
+      tags: draft.tags,
     );
     if (!mounted) return;
     if (result.isFailure) {
@@ -689,31 +722,36 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
   Future<void> _save() async {
     if (widget.initial case final record?) return _saveEdit(record);
     final userId = ref.read(currentUserIdProvider);
-    final typeValue = _type;
+    final draft = _draft;
+    final typeValue = draft.type;
     if (userId == null || typeValue == null || _saving) return;
+    // Read before the first await: the store is written even if the sheet
+    // closes while the file is being saved.
+    final records = ref.read(recordsDataSourceProvider);
     setState(() => _saving = true);
     final s = AppScope.of(context);
     final now = DateTime.now();
     final id = RecordDocumentId.value('rec-${now.microsecondsSinceEpoch}');
+    final title = _title.text.trim();
     String? filePath;
     String? fileType;
-    if (_attach?.bytes != null) {
-      final ext = _attach!.kind == 'pdf' ? 'pdf' : 'jpg';
-      filePath = await saveVaultBytes(ref, fileName: '${id.value}.$ext', bytes: _attach!.bytes!);
-      fileType = _attach!.kind == 'pdf' ? 'PDF' : 'Image';
+    if (draft.attach case PickedAttach(:final kind, :final bytes?)) {
+      final ext = kind == 'pdf' ? 'pdf' : 'jpg';
+      filePath = await saveVaultBytes(ref, fileName: '${id.value}.$ext', bytes: bytes);
+      fileType = kind == 'pdf' ? 'PDF' : 'Image';
     }
     final doc = RecordDocument(
       id: id,
       userId: userId,
       type: typeValue,
-      title: _title.text.trim().isEmpty ? recordTypeLabelOne(s, typeValue) : _title.text.trim(),
-      tags: List.unmodifiable(_tags),
+      title: title.isEmpty ? recordTypeLabelOne(s, typeValue) : title,
+      tags: draft.tags,
       fileType: fileType,
       filePath: filePath,
-      takenAt: _date,
+      takenAt: draft.takenAt,
       createdAt: now,
     );
-    await ref.read(recordsDataSourceProvider).put(id, doc);
+    await records.put(id, doc);
     if (!mounted) return;
     setState(() {
       _saving = false;
@@ -727,6 +765,7 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final r = s.strings.records;
+    final type = ref.watch(recordDraftProvider(_key).select((d) => d.type));
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
       decoration: const BoxDecoration(
@@ -740,24 +779,26 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
             padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 10),
             child: Row(
               children: [
-                if (_type != null && widget.initialType == null)
+                if (type != null && widget.initialType == null)
                   RoundBtn(
                     icon: backArrow(context),
                     semanticLabel: s.strings.common.a11y_back,
                     ghost: true,
                     iconSize: 18,
-                    onTap: () => setState(() => _type = null),
+                    onTap: () => _drafts.setType(null),
                   ),
                 Expanded(
-                  child: Text(
-                    _done
-                        ? ''
-                        : _type == null
-                            ? r.rec_pick_type
-                            : _editing
-                                ? r.rec_edit_title(recordTypeLabelOne(s, _type!))
-                                : recordTypeLabelOne(s, _type!),
-                    style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      switch (type) {
+                        _ when _done => '',
+                        null => r.rec_pick_type,
+                        final t when _editing => r.rec_edit_title(recordTypeLabelOne(s, t)),
+                        final t => recordTypeLabelOne(s, t),
+                      },
+                      style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
                 RoundBtn(
@@ -774,167 +815,264 @@ class _AddRecordSheetState extends ConsumerState<_AddRecordSheet> {
           Flexible(
             child: SingleChildScrollView(
               padding: EdgeInsetsDirectional.fromSTEB(20, 16, 20, sheetBottomInset(context, base: 36)),
-              child: _done
-                  ? _RecordAdded(s: s, edited: _editing)
-                  : _type == null
-                      ? _typePicker(s)
-                      : _form(s),
+              child: switch (type) {
+                _ when _done => _RecordAdded(s: s, edited: _editing),
+                null => _TypePicker(onPick: _drafts.setType),
+                final t => _RecordForm(
+                    s: s,
+                    draftKey: _key,
+                    type: t,
+                    title: _title,
+                    tagDraft: _tagDraft,
+                    initial: widget.initial,
+                    onSave: _saving ? null : _save,
+                  ),
+              },
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _typePicker(PatientAppState s) => Column(
+/// The add-record sheet's first step: one row per record type.
+class _TypePicker extends StatelessWidget {
+  const _TypePicker({required this.onPick});
+  final ValueChanged<RecordType> onPick;
+
+  @override
+  Widget build(BuildContext context) => Column(
         children: [
-          for (final type in RecordType.values) ...[
-            _TypeRow(type: type, onTap: () => setState(() => _type = type)),
-            const SizedBox(height: 12),
-          ],
+          ...RecordType.values.expand(
+            (type) => [
+              _TypeRow(type: type, onTap: () => onPick(type)),
+              const SizedBox(height: 12),
+            ],
+          ),
         ],
       );
+}
 
-  Widget _form(PatientAppState s) {
+/// The add-record sheet's form, once a type is picked. The date, tags and
+/// file come from the sheet's [recordDraftProvider]; the title and the tag
+/// being typed from their text fields.
+class _RecordForm extends ConsumerWidget {
+  const _RecordForm({
+    required this.s,
+    required this.draftKey,
+    required this.type,
+    required this.title,
+    required this.tagDraft,
+    required this.initial,
+    required this.onSave,
+  });
+  final PatientAppState s;
+  final RecordDraftKey draftKey;
+  final RecordType type;
+  final TextEditingController title;
+  final TextEditingController tagDraft;
+
+  /// The record being edited; null when adding one.
+  final RecordDocument? initial;
+
+  /// Null while a save is in flight.
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = s.strings.records;
+    final draft = ref.watch(recordDraftProvider(draftKey));
+    final drafts = ref.read(recordDraftProvider(draftKey).notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Field(label: r.rec_title, child: _RecordInput(controller: _title, hint: r.rec_title_ph)),
+        _Field(
+          label: r.rec_title,
+          labelsChild: true,
+          child: _RecordInput(controller: title, label: r.rec_title, hint: r.rec_title_ph),
+        ),
         const SizedBox(height: 18),
-        DateTimeWhen(when: _date, onChanged: (v) => setState(() => _date = v)),
+        DateTimeWhen(when: draft.takenAt, onChanged: drafts.setDate),
         const SizedBox(height: 18),
         _Field(
           label: r.rec_tags,
+          labelsChild: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_tags.isNotEmpty) ...[
+              if (draft.tags.isNotEmpty) ...[
                 Wrap(
                   spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final tag in _tags)
-                      _RemovableTag(label: tag, onRemove: () => setState(() => _tags.remove(tag))),
-                  ],
+                  children: draft.tags
+                      .map((tag) => _RemovableTag(label: tag, onRemove: () => drafts.removeTag(tag)))
+                      .toList(),
                 ),
                 const SizedBox(height: 8),
               ],
               _RecordInput(
-                controller: _tagDraft,
+                controller: tagDraft,
+                label: r.rec_tags,
                 hint: r.rec_tags_ph(s.gender),
                 onSubmitted: (v) {
                   final t = v.trim();
-                  if (t.isEmpty || _tags.contains(t)) return;
-                  setState(() {
-                    _tags.add(t);
-                    _tagDraft.clear();
-                  });
+                  if (t.isEmpty || draft.tags.contains(t)) return;
+                  drafts.addTag(t);
+                  tagDraft.clear();
                 },
               ),
               const SizedBox(height: 8),
+              // Each 30 tag sits in a 48 target (see _SuggestedTag).
               Wrap(
                 spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final tag in _suggestedTags(s, _type!))
-                    if (!_tags.contains(tag))
-                      GestureDetector(
-                        onTap: () => setState(() => _tags.add(tag)),
-                        // Suggestion chips are **dashed** in the design — the
-                        // dashed outline is what distinguishes "tap to add" from
-                        // the solid, already-applied tags.
-                        child: DashedBorder(
-                          color: AppColors.borderStrong,
-                          strokeWidth: 1.5,
-                          radius: AppRadii.pill,
-                          child: Container(
-                            height: 30,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: AppColors.white,
-                              borderRadius: BorderRadius.circular(AppRadii.pill),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(LucideIcons.plus, size: 13, color: AppColors.textTertiary),
-                                const SizedBox(width: 5),
-                                Text(
-                                  tag,
-                                  style: Typo.bodySm(ar: s.rtl)
-                                      .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                ],
+                children: _suggestedTags(s, type)
+                    .where((tag) => !draft.tags.contains(tag))
+                    .map((tag) => _SuggestedTag(s: s, label: tag, onTap: () => drafts.addTag(tag)))
+                    .toList(),
               ),
             ],
           ),
         ),
         const SizedBox(height: 18),
-        ..._attachment(s),
+        _RecordAttachment(
+          s: s,
+          initial: initial,
+          attach: draft.attach,
+          onAttach: (a) {
+            // The picker answers after an await, by which time the sheet may be gone.
+            if (context.mounted) ref.read(recordDraftProvider(draftKey).notifier).attach(a);
+          },
+        ),
         const SizedBox(height: 24),
         PButton(
-          _editing ? r.rec_save_changes : s.strings.settings.add_record,
+          initial != null ? r.rec_save_changes : s.strings.settings.add_record,
           large: true,
           block: true,
           accent: s.accent,
           ar: s.rtl,
-          onTap: _type == null || _saving ? null : _save,
+          onTap: onSave,
         ),
       ],
     );
   }
+}
 
-  /// A new record picks its file here; an edited one keeps the file it has,
-  /// shown as it is.
-  List<Widget> _attachment(PatientAppState s) {
+/// A tag the type suggests. Dashed in the design — the dashed outline is what
+/// distinguishes "tap to add" from the solid, already-applied tags.
+class _SuggestedTag extends StatelessWidget {
+  const _SuggestedTag({required this.s, required this.label, required this.onTap});
+  final PatientAppState s;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+            child: Align(
+              widthFactor: 1,
+              child: DashedBorder(
+                color: ContrastPalette.of(context).borderStrong,
+                strokeWidth: 1.5,
+                radius: AppRadii.pill,
+                child: Container(
+                  height: 30,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.plus, size: 13, color: ContrastPalette.of(context).textTertiary),
+                      const SizedBox(width: 5),
+                      Text(
+                        label,
+                        style: Typo.bodySm(ar: s.rtl)
+                            .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// A new record picks its file here; an edited one keeps the file it has,
+/// shown as it is.
+class _RecordAttachment extends StatelessWidget {
+  const _RecordAttachment({required this.s, required this.initial, required this.attach, required this.onAttach});
+  final PatientAppState s;
+  final RecordDocument? initial;
+  final PickedAttach? attach;
+  final ValueChanged<PickedAttach?> onAttach;
+
+  @override
+  Widget build(BuildContext context) {
     final r = s.strings.records;
     final label = Text(
       r.rec_attach,
-      style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+      style: Typo.bodySm(ar: s.rtl)
+          .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
     );
-    if (widget.initial case final record?) {
+    if (initial case final record?) {
       final path = record.filePath;
-      if (path == null || path.isEmpty) return const [];
-      return [label, const SizedBox(height: 8), VaultAttachmentThumb(path: path, title: record.title, height: 120)];
+      if (path == null || path.isEmpty) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          label,
+          const SizedBox(height: 8),
+          VaultAttachmentThumb(path: path, title: record.title, date: record.takenAt, height: 120),
+        ],
+      );
     }
-    return [
-      label,
-      const SizedBox(height: 8),
-      UploadDropzone(
-        attach: _attach,
-        url: '',
-        // The picker answers after an await, by which time the sheet may be gone.
-        onAttach: (a) {
-          if (mounted) setState(() => _attach = a);
-        },
-        onUrl: (_) {},
-        takePhotoLabel: r.rec_take_photo,
-        fromFilesLabel: r.rec_from_files,
-        help: r.rec_attach_h,
-      ),
-    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        label,
+        const SizedBox(height: 8),
+        UploadDropzone(
+          attach: attach,
+          url: '',
+          onAttach: onAttach,
+          onUrl: (_) {},
+          takePhotoLabel: r.rec_take_photo,
+          fromFilesLabel: r.rec_from_files,
+          help: r.rec_attach_h,
+        ),
+      ],
+    );
   }
+}
 
-  List<String> _suggestedTags(PatientAppState s, RecordType type) {
-    final r = s.strings.records;
-    return switch (type) {
-      RecordType.lab => [r.tag_diabetes, r.tag_cholesterol, r.tag_kidney, r.tag_thyroid],
-      RecordType.scan => [r.tag_chest, r.tag_abdomen, r.tag_bone, r.tag_follow_up],
-      RecordType.report => [r.tag_cardiology, r.tag_surgery, r.tag_follow_up, r.tag_referral],
-    };
-  }
+List<String> _suggestedTags(PatientAppState s, RecordType type) {
+  final r = s.strings.records;
+  return switch (type) {
+    RecordType.lab => [r.tag_diabetes, r.tag_cholesterol, r.tag_kidney, r.tag_thyroid],
+    RecordType.scan => [r.tag_chest, r.tag_abdomen, r.tag_bone, r.tag_follow_up],
+    RecordType.report => [r.tag_cardiology, r.tag_surgery, r.tag_follow_up, r.tag_referral],
+  };
 }
 
 /// `.b-input` as the record sheets draw it — add record and edit record.
 class _RecordInput extends StatelessWidget {
-  const _RecordInput({required this.controller, this.hint, this.onSubmitted});
+  const _RecordInput({required this.controller, required this.label, this.hint, this.onSubmitted});
   final TextEditingController controller;
+
+  /// The visible label above, spoken as this field's own name.
+  final String label;
   final String? hint;
   final ValueChanged<String>? onSubmitted;
 
@@ -945,20 +1083,24 @@ class _RecordInput extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadii.md),
           borderSide: BorderSide(color: c, width: 1.5),
         );
-    return TextField(
-      controller: controller,
-      onSubmitted: onSubmitted,
-      textInputAction: onSubmitted == null ? TextInputAction.next : TextInputAction.done,
-      style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
-        filled: true,
-        fillColor: AppColors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        border: b(AppColors.border),
-        enabledBorder: b(AppColors.border),
-        focusedBorder: b(s.accent.main),
+    return Semantics(
+      label: label,
+      child: TextField(
+        controller: controller,
+        onSubmitted: onSubmitted,
+        textInputAction: onSubmitted == null ? TextInputAction.next : TextInputAction.done,
+        style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle:
+              Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.subhead),
+          filled: true,
+          fillColor: AppColors.white,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          border: b(ContrastPalette.of(context).border),
+          enabledBorder: b(ContrastPalette.of(context).border),
+          focusedBorder: b(s.accent.main),
+        ),
       ),
     );
   }
@@ -973,33 +1115,37 @@ class _TypeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final style = recordTypeStyle(type);
-    return Pressable(
-      onTap: onTap,
-      scale: 0.99,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border, width: 1.5),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: style.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Icon(style.icon, size: 23, color: style.fg),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                recordTypeLabelOne(s, type),
-                style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+    return Semantics(
+      button: true,
+      child: Pressable(
+        onTap: onTap,
+        scale: 0.99,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border:
+                Border.all(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: style.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
+                child: Icon(style.icon, size: 23, color: style.fg),
               ),
-            ),
-            Chevron(rtl: s.rtl),
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  recordTypeLabelOne(s, type),
+                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                ),
+              ),
+              Chevron(rtl: s.rtl),
+            ],
+          ),
         ),
       ),
     );
@@ -1028,13 +1174,18 @@ class _RecordAdded extends StatelessWidget {
             child: const Icon(LucideIcons.check, size: 36, color: AppColors.hueMint600),
           ),
           const SizedBox(height: 14),
-          Text(
-            edited ? r.rec_changes_saved : r.rec_added,
-            style: Typo.heading(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+          // The sheet swaps to this in place: say it.
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(
+              edited ? r.rec_changes_saved : r.rec_added,
+              style: Typo.heading(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           if (!edited) ...[
             const SizedBox(height: 8),
-            Text(r.rec_added_h, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+            Text(r.rec_added_h, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: s.rtl)),
           ],
         ],
       ),
@@ -1043,9 +1194,13 @@ class _RecordAdded extends StatelessWidget {
 }
 
 class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.child});
+  const _Field({required this.label, required this.child, this.labelsChild = false});
   final String label;
   final Widget child;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
 
   @override
   Widget build(BuildContext context) {
@@ -1053,9 +1208,16 @@ class _Field extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+        ExcludeSemantics(
+          excluding: labelsChild,
+          child: Semantics(
+            header: true,
+            child: Text(
+              label,
+              style: Typo.bodySm(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+            ),
+          ),
         ),
         const SizedBox(height: 8),
         child,
@@ -1072,20 +1234,35 @@ class _RemovableTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Container(
-      height: 30,
-      padding: const EdgeInsetsDirectional.only(start: 12, end: 6),
-      decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
-          const SizedBox(width: 6),
-          GestureDetector(
-            onTap: onRemove,
-            child: Icon(LucideIcons.x, size: 13, color: s.accent.d),
+    // The 13pt × was the only way to remove a tag, too small to hit and
+    // unnamed. The whole tag is now a 48-high "Remove <tag>" button.
+    return Semantics(
+      button: true,
+      label: s.strings.checkin.body_remove(label),
+      excludeSemantics: true,
+      onTap: onRemove,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onRemove,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+          child: Align(
+            widthFactor: 1,
+            child: Container(
+              height: 30,
+              padding: const EdgeInsetsDirectional.only(start: 12, end: 6),
+              decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d)),
+                  const SizedBox(width: 6),
+                  Icon(LucideIcons.x, size: 13, color: s.accent.d),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -60,6 +60,7 @@ class WalkthroughScreen extends StatefulWidget {
 class _Slide {
   const _Slide({
     required this.accent,
+    required this.ink,
     required this.eyebrow,
     required this.title,
     required this.body,
@@ -67,6 +68,10 @@ class _Slide {
     this.note,
   });
   final Accent accent;
+
+  /// The accent's ink, for the eyebrow: the bright hue and its darker shade
+  /// are both under 4.5:1 on the cream ground.
+  final Color ink;
   final String eyebrow;
   final String title;
   final String body;
@@ -87,10 +92,24 @@ class _WalkthroughScreenState extends State<WalkthroughScreen> {
   List<_Slide> _slides(PatientAppState s) {
     final wt = s.strings.walkthrough;
     return [
-      _Slide(accent: Accent.emerald, eyebrow: wt.wt_eyebrow_1, title: wt.wt_title_1, body: wt.wt_body_1),
-      _Slide(accent: Accent.blue, eyebrow: wt.wt_eyebrow_2, title: wt.wt_title_2, body: wt.wt_body_2, demo: true),
+      _Slide(
+        accent: Accent.emerald,
+        ink: AppColors.hueEmeraldInk,
+        eyebrow: wt.wt_eyebrow_1,
+        title: wt.wt_title_1,
+        body: wt.wt_body_1,
+      ),
+      _Slide(
+        accent: Accent.blue,
+        ink: AppColors.hueBlueInk,
+        eyebrow: wt.wt_eyebrow_2,
+        title: wt.wt_title_2,
+        body: wt.wt_body_2,
+        demo: true,
+      ),
       _Slide(
         accent: Accent.aqua,
+        ink: AppColors.hueAquaInk,
         eyebrow: wt.wt_eyebrow_3,
         title: wt.wt_title_3,
         body: wt.wt_body_3,
@@ -220,7 +239,13 @@ class _WalkthroughScreenState extends State<WalkthroughScreen> {
                   padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 30),
                   child: Column(
                     children: [
-                      _Dots(total: total, index: _index, accent: slide.accent, onGo: _goTo),
+                      _Dots(
+                        total: total,
+                        index: _index,
+                        accent: slide.accent,
+                        onGo: _goTo,
+                        label: wt.a11y_step(_index + 1, total),
+                      ),
                       const SizedBox(height: 18),
                       _WtActions(
                         showBack: _index > 0,
@@ -250,39 +275,57 @@ class _MarkSlide extends StatelessWidget {
   final WalkthroughStrings strings;
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        if (slide.demo) _WtDayDemo(accent: slide.accent, ar: ar, strings: strings) else _MarkStage(slide: slide),
-        const SizedBox(height: 34),
-        // `.wt-mark-copy { max-width: 332px }` constrains the whole copy
-        // block, not just the body line — eyebrow and title share the cap too.
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 332),
+    // Centred in the space the slide has, and scrolling when large system
+    // text makes the copy taller than that space.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // `.eyebrow-l { text-transform: uppercase }` — a no-op on Arabic.
-              Text(
-                slide.eyebrow.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: Typo.eyebrow(slide.accent.main, ar: ar),
+              // The mark and its aura are illustration; the copy below says it all.
+              if (slide.demo)
+                _WtDayDemo(accent: slide.accent, ar: ar, strings: strings)
+              else
+                ExcludeSemantics(child: _MarkStage(slide: slide)),
+              const SizedBox(height: 34),
+              // `.wt-mark-copy { max-width: 332px }` constrains the whole copy
+              // block, not just the body line — eyebrow and title share the cap too.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 332),
+                child: Column(
+                  children: [
+                    // `.eyebrow-l { text-transform: uppercase }` — a no-op on Arabic.
+                    Text(
+                      slide.eyebrow.toUpperCase(),
+                      textAlign: TextAlign.center,
+                      style: Typo.eyebrow(slide.ink, ar: ar),
+                    ),
+                    const SizedBox(height: 13),
+                    Semantics(
+                      container: true,
+                      header: true,
+                      child: Text(
+                        slide.title,
+                        textAlign: TextAlign.center,
+                        style: Typo.display(ar: ar)
+                            .copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: -0.52),
+                      ),
+                    ),
+                    const SizedBox(height: 13),
+                    Text(slide.body, textAlign: TextAlign.center, style: Typo.bodyOf(context, ar: ar)),
+                    if (slide.note case final note?) ...[
+                      const SizedBox(height: 12),
+                      Text(note, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: ar)),
+                    ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 13),
-              Text(
-                slide.title,
-                textAlign: TextAlign.center,
-                style: Typo.display(ar: ar).copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: -0.52),
-              ),
-              const SizedBox(height: 13),
-              Text(slide.body, textAlign: TextAlign.center, style: Typo.body(ar: ar)),
-              if (slide.note case final note?) ...[
-                const SizedBox(height: 12),
-                Text(note, textAlign: TextAlign.center, style: Typo.meta(ar: ar)),
-              ],
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -310,20 +353,20 @@ class _MarkStage extends StatelessWidget {
               height: 132,
               alignment: Alignment.center,
               decoration: const BoxDecoration(color: AppColors.white, shape: BoxShape.circle, boxShadow: _tileShadow),
-              child: _slideGlyph(slide),
+              child: _slideGlyph(context, slide),
             ),
           ],
         ),
       );
 }
 
-Widget _slideGlyph(_Slide slide) {
+Widget _slideGlyph(BuildContext context, _Slide slide) {
   // Vision slide (emerald) shows the ring brand mark at markSize=104;
   // the data-ownership slide (aqua) shows a single accent icon at size=50 —
   // both per `<WtGlyph slide={slide} size={50} markSize={104} .../>` in
   // wt-treatments.jsx's Petal skin.
   if (slide.accent == Accent.emerald) return const BalsmFlower(size: 104);
-  return Icon(LucideIcons.shieldCheck, size: 50, color: slide.accent.main);
+  return Icon(LucideIcons.shieldCheck, size: 50, color: ContrastPalette.of(context).accent(slide.accent).main);
 }
 
 /// `.wt-aura` — four offset, blurred radial-gradient blobs arranged in a
@@ -367,8 +410,8 @@ class _MarkAuraState extends State<_MarkAura> with SingleTickerProviderStateMixi
         height: 240,
         child: Stack(
           children: [
-            for (final b in _blobs)
-              PositionedDirectional(
+            ..._blobs.map(
+              (b) => PositionedDirectional(
                 start: 240 * b.dx - 240 * b.size / 2,
                 top: 240 * b.dy - 240 * b.size / 2,
                 width: 240 * b.size,
@@ -383,6 +426,7 @@ class _MarkAuraState extends State<_MarkAura> with SingleTickerProviderStateMixi
                   ),
                 ),
               ),
+            ),
           ],
         ),
       ),
@@ -463,8 +507,9 @@ class _WtDayDemoState extends State<_WtDayDemo> {
                 child: Row(
                   spacing: 4,
                   children: [
-                    for (final (i, tab) in tabs.indexed)
-                      Expanded(
+                    ...tabs.indexed.map((e) {
+                      final (i, tab) = e;
+                      return Expanded(
                         child: _DemoTab(
                           icon: tab.$1,
                           label: tab.$2,
@@ -473,7 +518,8 @@ class _WtDayDemoState extends State<_WtDayDemo> {
                           ar: widget.ar,
                           onTap: () => _pick(i),
                         ),
-                      ),
+                      );
+                    }),
                   ],
                 ),
               ),
@@ -552,14 +598,18 @@ class _DemoTab extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 14, color: on ? accent.main : AppColors.textTertiary),
+              Icon(
+                icon,
+                size: 14,
+                color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textTertiary,
+              ),
               const SizedBox(width: 5),
               Text(
                 label,
                 style: Typo.body(ar: ar).copyWith(
                   fontSize: _tabLabelFontSize,
                   fontWeight: FontWeight.w600,
-                  color: on ? accent.main : AppColors.textTertiary,
+                  color: on ? accent.main : ContrastPalette.of(context).textTertiary,
                 ),
               ),
             ],
@@ -583,8 +633,9 @@ class _DemoRecords extends StatelessWidget {
     ];
     return Column(
       children: [
-        for (final (i, r) in rows.indexed)
-          Padding(
+        ...rows.indexed.map((e) {
+          final (i, r) = e;
+          return Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -596,7 +647,7 @@ class _DemoRecords extends StatelessWidget {
                     height: 28,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: accent.bg, borderRadius: BorderRadius.circular(_iconTileRadius)),
-                    child: Icon(r.$1, size: 15, color: accent.main),
+                    child: Icon(r.$1, size: 15, color: ContrastPalette.of(context).accent(accent).main),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -615,8 +666,11 @@ class _DemoRecords extends StatelessWidget {
                         const SizedBox(height: 1),
                         Text(
                           r.$3,
-                          style: Typo.body(ar: ar)
-                              .copyWith(fontSize: FontSizes.eyebrow, color: AppColors.textHint, height: 1.2),
+                          style: Typo.body(ar: ar).copyWith(
+                            fontSize: FontSizes.eyebrow,
+                            color: ContrastPalette.of(context).textHint,
+                            height: 1.2,
+                          ),
                         ),
                       ],
                     ),
@@ -624,7 +678,8 @@ class _DemoRecords extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+          );
+        }),
       ],
     );
   }
@@ -661,8 +716,10 @@ class _DemoCheckin extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 8,
             children: [
-              for (final (i, m) in moods.indexed)
-                _MoodButton(icon: m.$1, label: m.$2, on: i == mood, accent: accent, onTap: () => onMood(i)),
+              ...moods.indexed.map((e) {
+                final (i, m) = e;
+                return _MoodButton(icon: m.$1, label: m.$2, on: i == mood, accent: accent, onTap: () => onMood(i));
+              }),
             ],
           ),
         ],
@@ -703,9 +760,17 @@ class _MoodButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: on ? accent.bg : AppColors.white,
-              border: Border.all(color: on ? accent.main : AppColors.ink100, width: 1.5),
+              border: Border.all(
+                color: on ? ContrastPalette.of(context).accent(accent).main : AppColors.ink100,
+                width: 1.5,
+              ),
             ),
-            child: Icon(icon, size: 18, color: on ? accent.main : AppColors.textHint, semanticLabel: label),
+            child: Icon(
+              icon,
+              size: 18,
+              color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textHint,
+              semanticLabel: label,
+            ),
           ),
         ),
       );
@@ -728,10 +793,7 @@ class _SparklinePainter extends CustomPainter {
     ];
     final sx = size.width / 200;
     final sy = size.height / 60;
-    final path = Path()..moveTo(pts.first.dx * sx, pts.first.dy * sy);
-    for (final p in pts.skip(1)) {
-      path.lineTo(p.dx * sx, p.dy * sy);
-    }
+    final path = Path()..addPolygon(pts.map((p) => Offset(p.dx * sx, p.dy * sy)).toList(), false);
     canvas.drawPath(
       path,
       Paint()
@@ -782,8 +844,9 @@ class _DemoMap extends StatelessWidget {
             builder: (context, c) {
               return Stack(
                 children: [
-                  for (var i = 0; i < pins.length; i++)
-                    PositionedDirectional(
+                  ...List.generate(
+                    pins.length,
+                    (i) => PositionedDirectional(
                       start: pins[i].$1 * c.maxWidth - 10,
                       top: pins[i].$2 * c.maxHeight - 20,
                       child: Pressable(
@@ -792,10 +855,13 @@ class _DemoMap extends StatelessWidget {
                         child: Icon(
                           LucideIcons.mapPin,
                           size: i == pin ? 20 : 16,
-                          color: i == pin ? accent.main : AppColors.textHint,
+                          color: i == pin
+                              ? ContrastPalette.of(context).accent(accent).main
+                              : ContrastPalette.of(context).textHint,
                         ),
                       ),
                     ),
+                  ),
                   PositionedDirectional(
                     bottom: 8,
                     start: 8,
@@ -812,7 +878,7 @@ class _DemoMap extends StatelessWidget {
                         style: Typo.body(ar: ar).copyWith(
                           fontSize: FontSizes.eyebrow,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
+                          color: ContrastPalette.of(context).textSecondary,
                         ),
                       ),
                     ),
@@ -833,50 +899,77 @@ class _SkipButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Pressable(
-        onTap: onTap,
-        // `.wt-skip { padding: 8px 8px; min-height: 40px; border-radius: pill }`
-        // — the 40pt floor is what makes it a comfortable target.
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(8),
-          child: Text(label, style: Typo.bodySm().copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary)),
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        child: Pressable(
+          onTap: onTap,
+          // `.wt-skip { padding: 8px 8px; min-height: 40px; border-radius: pill }`,
+          // raised to the 48dp touch-target floor.
+          child: Container(
+            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget, minWidth: BalsmWindow.touchTarget),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(8),
+            child: Text(
+              label,
+              style:
+                  Typo.bodySm().copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
+            ),
+          ),
         ),
       );
 }
 
 class _Dots extends StatelessWidget {
-  const _Dots({required this.total, required this.index, required this.accent, required this.onGo});
+  const _Dots({
+    required this.total,
+    required this.index,
+    required this.accent,
+    required this.onGo,
+    required this.label,
+  });
   final int total;
   final int index;
   final Accent accent;
   final ValueChanged<int> onGo;
+
+  /// "Step 2 of 3". The dots are a picture of the position; a screen reader
+  /// hears it in words, and again whenever the slide changes (live region).
+  /// Next and Back move between slides, so the 7px dots are not offered as
+  /// separate targets.
+  final String label;
   @override
-  Widget build(BuildContext context) => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (var i = 0; i < total; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: GestureDetector(
-                onTap: () => onGo(i),
-                behavior: HitTestBehavior.opaque,
-                child: AnimatedContainer(
-                  // `.wt-dot { transition: width 0.3s var(--ease-out), ... }`
-                  // — an explicit 300ms, not the --dur-base (200ms) token.
-                  duration: Motion.transition,
-                  curve: Motion.easeOut,
-                  width: i == index ? 22 : 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: i == index ? accent.main : AppColors.ink200,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
+  Widget build(BuildContext context) => Semantics(
+        label: label,
+        liveRegion: true,
+        excludeSemantics: true,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ...List.generate(
+              total,
+              (i) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: GestureDetector(
+                  onTap: () => onGo(i),
+                  behavior: HitTestBehavior.opaque,
+                  child: AnimatedContainer(
+                    // `.wt-dot { transition: width 0.3s var(--ease-out), ... }`
+                    // — an explicit 300ms, not the --dur-base (200ms) token.
+                    duration: Motion.transition,
+                    curve: Motion.easeOut,
+                    width: i == index ? 22 : 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: i == index ? accent.main : AppColors.ink200,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
                   ),
                 ),
               ),
             ),
-        ],
+          ],
+        ),
       );
 }
 

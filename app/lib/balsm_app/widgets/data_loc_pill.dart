@@ -20,6 +20,7 @@ class DataLocPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final st = s.strings.storage;
     final targets = syncTargetsFor(category, s);
@@ -29,23 +30,36 @@ class DataLocPill extends StatelessWidget {
       _ => st.store_places('${targets.length + 1}'),
     };
 
+    // `container:` keeps it a node of its own, the pill's size: without it the
+    // button merged into the header row and covered the title and Back,
+    // read before both.
     return Semantics(
+      container: true,
       button: true,
       label: '${st.store_loc_label}: ${locSummary(st, targets)}',
+      // The excluded Pressable's tap goes with it; the node carries its own.
+      onTap: () => showAppSheet<void>(
+        context,
+        name: 'data_location',
+        textDirection: s.dir,
+        builder: (_) => _WhereSheet(s: s, category: category),
+      ),
       excludeSemantics: true,
       child: MinTapTarget(
         child: Pressable(
           onTap: () => showAppSheet<void>(
             context,
+            name: 'data_location',
             textDirection: s.dir,
             builder: (_) => _WhereSheet(s: s, category: category),
           ),
           child: Container(
-            height: 34,
-            padding: const EdgeInsetsDirectional.only(start: 5, end: 10),
+            // 34 tall as designed; taller when large system text needs it.
+            constraints: const BoxConstraints(minHeight: 34),
+            padding: const EdgeInsetsDirectional.fromSTEB(5, 3, 10, 3),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: AppColors.border),
+              border: ContrastPalette.of(context).boxBorder,
               color: AppColors.white,
             ),
             child: Row(
@@ -55,7 +69,7 @@ class DataLocPill extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   label,
-                  style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: palette.textSecondary),
                 ),
               ],
             ),
@@ -90,7 +104,7 @@ class _WhereSheet extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 16, 12),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.hardDrive, size: 19, color: AppColors.textTertiary),
+                    Icon(LucideIcons.hardDrive, size: 19, color: ContrastPalette.of(context).textTertiary),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(

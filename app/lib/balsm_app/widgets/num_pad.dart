@@ -1,9 +1,14 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app_state.dart';
 import '../tokens.dart';
 
 /// Tap keypad (.keypad) used by the vitals quick-log flows.
+///
+/// Every key is a labelled button ("3", "Delete digit", "Decimal point"). The value
+/// being typed lives in the screen's own display, which should announce it
+/// (`Semantics(liveRegion: true, label: …, value: …)`).
 class NumPad extends StatelessWidget {
   const NumPad({required this.onKey, required this.onBack, super.key, this.decimal = false, this.onDot});
   final ValueChanged<String> onKey;
@@ -13,6 +18,7 @@ class NumPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppScope.of(context).strings.common;
     // `.numpad { direction: ltr }` — 1-2-3 never mirrors, even in Arabic.
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -30,10 +36,13 @@ class NumPad extends StatelessWidget {
         // the ratio from the measured column width instead of guessing one.
         childAspectRatio: _keyRatio(context),
         children: [
-          for (var d = 1; d <= 9; d++) _Key(label: '$d', onTap: () => onKey('$d')),
-          if (decimal) _Key(label: '.', onTap: onDot ?? () {}) else const SizedBox.shrink(),
+          ...Iterable.generate(9, (i) => i + 1).map((d) => _Key(label: '$d', onTap: () => onKey('$d'))),
+          if (decimal)
+            _Key(label: '.', semanticLabel: c.a11y_decimal, onTap: onDot ?? () {})
+          else
+            const SizedBox.shrink(),
           _Key(label: '0', onTap: () => onKey('0')),
-          _Key(icon: LucideIcons.delete, del: true, onTap: onBack),
+          _Key(icon: LucideIcons.delete, semanticLabel: c.a11y_delete_digit, del: true, onTap: onBack),
         ],
       ),
     );
@@ -52,9 +61,13 @@ class NumPad extends StatelessWidget {
 /// `.numpad-key` — borderless `ink50` tile that darkens to `ink100` and
 /// scales to 0.97 while held, over `--dur-fast` ease-out. Honors reduced motion.
 class _Key extends StatefulWidget {
-  const _Key({required this.onTap, this.label, this.icon, this.del = false});
+  const _Key({required this.onTap, this.label, this.icon, this.semanticLabel, this.del = false});
   final String? label;
   final IconData? icon;
+
+  /// Spoken in place of [label] / [icon]: "." and the delete glyph read as
+  /// nothing useful on their own.
+  final String? semanticLabel;
   final VoidCallback onTap;
 
   /// `.numpad-key.is-del` — the delete key sits back at `fg3`.
@@ -71,35 +84,42 @@ class _KeyState extends State<_Key> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final pressed = _down && !reduce;
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: widget.semanticLabel ?? widget.label,
       onTap: widget.onTap,
-      onTapDown: (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
-      child: AnimatedScale(
-        scale: pressed ? 0.97 : 1.0,
-        duration: Motion.fast,
-        curve: Motion.easeOut,
-        child: AnimatedContainer(
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onTapDown: (_) => _set(true),
+        onTapUp: (_) => _set(false),
+        onTapCancel: () => _set(false),
+        child: AnimatedScale(
+          scale: pressed ? 0.97 : 1.0,
           duration: Motion.fast,
           curve: Motion.easeOut,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: _down ? AppColors.ink100 : AppColors.ink50,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-          ),
-          child: widget.icon != null
-              ? Icon(widget.icon, size: 22, color: widget.del ? AppColors.textTertiary : AppColors.textPrimary)
-              : Text(
-                  widget.label!,
-                  style: Typo.num(
-                    size: 22,
-                    weight: FontWeight.w500,
-                    color: widget.del ? AppColors.textTertiary : AppColors.textPrimary,
+          child: AnimatedContainer(
+            duration: Motion.fast,
+            curve: Motion.easeOut,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _down ? AppColors.ink100 : AppColors.ink50,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+            ),
+            child: widget.icon != null
+                ? Icon(widget.icon, size: 22, color: widget.del ? palette.textTertiary : AppColors.textPrimary)
+                : Text(
+                    widget.label!,
+                    style: Typo.num(
+                      size: 22,
+                      weight: FontWeight.w500,
+                      color: widget.del ? palette.textTertiary : AppColors.textPrimary,
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );

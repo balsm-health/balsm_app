@@ -11,7 +11,8 @@ import 'pregnancy/pregnancy_card_screen.dart';
 import 'profile_subscreens.dart';
 
 /// Opens the account holder's own emergency card, read from the phone.
-Future<void> openOwnCard(BuildContext context) => pushFamilyScreen<void>(context, (_) => const OwnCardScreen());
+Future<void> openOwnCard(BuildContext context) =>
+    pushFamilyScreen<void>(context, name: 'profile/own_card', (_) => const OwnCardScreen());
 
 /// The account holder's own emergency card (mother-child.jsx `MCCardScreen`
 /// for `self`), drawn from the encrypted on-device profile so it works with
@@ -53,7 +54,7 @@ class OwnCardScreen extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 4, 14),
-          child: Text(s.strings.family.own_card_note, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+          child: Text(s.strings.family.own_card_note, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
         ),
       ],
     );

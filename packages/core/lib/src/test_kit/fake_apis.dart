@@ -64,13 +64,100 @@ class FakeAuthApi implements AuthApi {
   @override
   Future<AuthTokensResponse> verifyLink(VerifyLinkRequest request, {CancelToken? cancelToken}) async => _session();
 
-  @override
-  Future<AuthTokensResponse> signInWithGoogle(GoogleSignInRequest request, {CancelToken? cancelToken}) async =>
-      _session();
+  /// The next Apple/Google sign-in answers 409 `AccountLinkRequired` with this
+  /// `link` body (snake_case, as the server sends it), then clears itself.
+  Map<String, dynamic>? nextLinkRequired;
+
+  /// The social link calls made, by endpoint (`code`, `verify`, `separate`).
+  final List<String> socialLinkCalls = [];
+
+  /// Every Apple/Google and link request sent, in order, as the DTOs the app
+  /// built — so a test can check what went on the wire (e.g. `time_zone`).
+  final List<Object> socialRequests = [];
+
+  /// The next Apple/Google sign-in answers 200 with `linked_existing: true`
+  /// (the Gmail / Workspace shortcut), then clears itself.
+  bool nextLinkedExisting = false;
+
+  /// Refusals for the next link-code / verify / separate calls, consumed in
+  /// order; an empty list answers with success. Build them as the transport
+  /// does, e.g. `ApiException(code: 'InvalidCode', statusCode: 401,
+  /// details: {'code': 'InvalidCode', 'attempts_left': 2})`.
+  final List<ApiException> linkCodeFailures = [];
+  final List<ApiException> linkVerifyFailures = [];
+  final List<ApiException> linkSeparateFailures = [];
+
+  AuthTokensResponse _socialSession() {
+    if (nextLinkRequired case final link?) {
+      nextLinkRequired = null;
+      throw ApiException(
+        code: 'AccountLinkRequired',
+        statusCode: 409,
+        details: {'code': 'AccountLinkRequired', 'link': link},
+      );
+    }
+    final session = _session();
+    if (!nextLinkedExisting) return session;
+    nextLinkedExisting = false;
+    return AuthTokensResponse(
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      userId: session.userId,
+      linkedExisting: true,
+    );
+  }
+
+  static void _failNext(List<ApiException> failures) {
+    if (failures.isNotEmpty) throw failures.removeAt(0);
+  }
 
   @override
-  Future<AuthTokensResponse> signInWithApple(AppleSignInRequest request, {CancelToken? cancelToken}) async =>
-      _session();
+  Future<AuthTokensResponse> signInWithGoogle(GoogleSignInRequest request, {CancelToken? cancelToken}) async {
+    socialRequests.add(request);
+    return _socialSession();
+  }
+
+  @override
+  Future<AuthTokensResponse> signInWithApple(AppleSignInRequest request, {CancelToken? cancelToken}) async {
+    socialRequests.add(request);
+    return _socialSession();
+  }
+
+  @override
+  Future<SocialLinkCodeResponse> sendSocialLinkCode(
+    SocialLinkCodeRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    socialLinkCalls.add('code');
+    socialRequests.add(request);
+    _failNext(linkCodeFailures);
+    return const SocialLinkCodeResponse(expiresInSeconds: 600);
+  }
+
+  @override
+  Future<AuthTokensResponse> verifySocialLink(SocialLinkVerifyRequest request, {CancelToken? cancelToken}) async {
+    socialLinkCalls.add('verify');
+    socialRequests.add(request);
+    _failNext(linkVerifyFailures);
+    return _session();
+  }
+
+  @override
+  Future<AuthTokensResponse> createSeparateSocialAccount(
+    SocialLinkSeparateRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    socialLinkCalls.add('separate');
+    socialRequests.add(request);
+    _failNext(linkSeparateFailures);
+    final session = _session();
+    return AuthTokensResponse(
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      userId: session.userId,
+      isNewUser: true,
+    );
+  }
 
   @override
   Future<void> signOut({CancelToken? cancelToken}) async {}
@@ -92,6 +179,67 @@ class FakeAuthApi implements AuthApi {
 
   @override
   Future<void> resetPassword(ResetPasswordRequest request, {CancelToken? cancelToken}) async {}
+
+  /// What GET /auth/providers answers. Both off by default, as on a server
+  /// with `SocialSignIn:Enabled` unset; null answers 404, as a server older
+  /// than the route does.
+  AuthProvidersResponse? providers = const AuthProvidersResponse(apple: false, google: false);
+
+  @override
+  Future<AuthProvidersResponse> getProviders({CancelToken? cancelToken}) async =>
+      providers ?? (throw const ApiException(code: 'not_found', statusCode: 404));
+
+  /// The account's sign-in methods; starts with the email identity only.
+  final List<AccountIdentity> identities = [
+    const AccountIdentity(provider: 'email', email: 'test@example.com', canDisconnect: false),
+  ];
+
+  AccountIdentitiesResponse _identities() => AccountIdentitiesResponse(identities: List.of(identities));
+
+  void _link(String provider) {
+    identities
+      ..removeWhere((i) => i.provider == provider)
+      ..add(AccountIdentity(provider: provider, canDisconnect: true));
+  }
+
+  @override
+  Future<AccountIdentitiesResponse> getIdentities({CancelToken? cancelToken}) async => _identities();
+
+  @override
+  Future<AccountIdentitiesResponse> linkGoogle(LinkGoogleIdentityRequest request, {CancelToken? cancelToken}) async {
+    _link('google');
+    return _identities();
+  }
+
+  @override
+  Future<AccountIdentitiesResponse> linkApple(LinkAppleIdentityRequest request, {CancelToken? cancelToken}) async {
+    _link('apple');
+    return _identities();
+  }
+
+  @override
+  Future<AccountIdentitiesResponse> unlinkIdentity(String provider, {CancelToken? cancelToken}) async {
+    identities.removeWhere((i) => i.provider == provider);
+    return _identities();
+  }
+
+  @override
+  Future<EmailIdentityStartResponse> startEmailIdentity(
+    StartEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      const EmailIdentityStartResponse(expiresInSeconds: 600);
+
+  @override
+  Future<AccountIdentitiesResponse> completeEmailIdentity(
+    CompleteEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    identities
+      ..removeWhere((i) => i.provider == 'email')
+      ..insert(0, AccountIdentity(provider: 'email', email: request.email, canDisconnect: true));
+    return _identities();
+  }
 }
 
 /// In-memory [AccountApi] over a single mutable fixture account. Writes are
@@ -231,13 +379,37 @@ class FakeEmergencyQrApi implements EmergencyQrApi {
 
 /// Account deletion is outside these flows — see [FakeEmergencyQrApi].
 class FakeDeletionApi implements DeletionApi {
-  @override
-  Future<DeletionIntakeResponse> requestIntake({CancelToken? cancelToken}) async =>
-      throw const ApiException(code: 'not_implemented', statusCode: 501);
+  static Never _unimplemented() => throw const ApiException(code: 'not_implemented', statusCode: 501);
 
   @override
-  Future<DeletionCancelResponse> cancel({CancelToken? cancelToken}) async =>
-      throw const ApiException(code: 'not_implemented', statusCode: 501);
+  Future<DeletionIntakeResponse> requestIntake({DeletionReauth? reauth, CancelToken? cancelToken}) async =>
+      _unimplemented();
+
+  @override
+  Future<DeletionCancelResponse> cancel({CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
+  Future<void> deleteImmediately({DeletionReauth? reauth, CancelToken? cancelToken}) async => _unimplemented();
+
+  /// Nothing pending: the deletion screens open on their first step.
+  @override
+  Future<DeletionStatusResponse> status({CancelToken? cancelToken}) async =>
+      const DeletionStatusResponse(state: 'none');
+
+  @override
+  Future<DeletionStatusResponse> resendConfirmation({CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
+  Future<DeletionStatusResponse> cancelPending({CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
+  Future<DeletionReauthCodeResponse> sendReauthCode({CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
+  Future<DeletionLinkConfirmResponse> confirmByLink(String token, {CancelToken? cancelToken}) async => _unimplemented();
+
+  @override
+  Future<DeletionStatusResponse> cancelByLink(String token, {CancelToken? cancelToken}) async => _unimplemented();
 }
 
 class FakeDisclosureApi implements DisclosureApi {
@@ -368,10 +540,7 @@ class FakeCareDirectoryApi implements CareDirectoryApi {
 
   @override
   Future<CareEntityResponse?> byId(String id, {double? lat, double? lng, CancelToken? cancelToken}) async {
-    for (final p in places) {
-      if (p.id == id) return p;
-    }
-    return null;
+    return places.where((p) => p.id == id).firstOrNull;
   }
 
   @override
@@ -447,19 +616,16 @@ class FakeFamilyLinksApi implements FamilyLinksApi {
   @override
   Future<List<FamilyLinkResponse>> incoming({String? status, CancelToken? cancelToken}) async {
     _guard('incoming');
-    return [
-      for (final l in links.values)
-        if (l.direction == 'incoming' && (status == null || l.status == status)) _with(l),
-    ];
+    return links.values
+        .where((l) => l.direction == 'incoming' && (status == null || l.status == status))
+        .map(_with)
+        .toList();
   }
 
   @override
   Future<List<FamilyLinkResponse>> outgoing({CancelToken? cancelToken}) async {
     _guard('outgoing');
-    return [
-      for (final l in links.values)
-        if (l.direction == 'outgoing') _with(l),
-    ];
+    return links.values.where((l) => l.direction == 'outgoing').map(_with).toList();
   }
 
   @override

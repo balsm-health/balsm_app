@@ -12,6 +12,7 @@ class Messages implements i69n.I69nMessageBundle {
   EmailMessages get email => EmailMessages(this);
   OtpMessages get otp => OtpMessages(this);
   SocialMessages get social => SocialMessages(this);
+  IdentityMessages get identity => IdentityMessages(this);
   LockoutMessages get lockout => LockoutMessages(this);
   String errorLockedFor(int seconds) => "Account temporarily locked. Try again in $seconds seconds.";
   String get errorInvalidRequest => "The request was invalid. Please check your input.";
@@ -40,6 +41,8 @@ class Messages implements i69n.I69nMessageBundle {
         return otp;
       case 'social':
         return social;
+      case 'identity':
+        return identity;
       case 'lockout':
         return lockout;
       case 'errorLockedFor':
@@ -209,6 +212,46 @@ class ErrorSocialMessages implements i69n.I69nMessageBundle {
         return apple;
       case 'appleToken':
         return appleToken;
+      default:
+        throw Exception('Message $key doesn\'t exist in $this');
+    }
+  }
+}
+
+class IdentityMessages implements i69n.I69nMessageBundle {
+  final Messages _parent;
+  const IdentityMessages(this._parent);
+  String get inUse =>
+      "This account is already used by another Balsm account. Sign in with it there, or use a different one.";
+  String get alreadyLinked => "A different account from this provider is already connected. Disconnect it first.";
+  String get lastMethod => "You can't disconnect your only way to sign in. Connect another method first.";
+  String get unavailable => "This sign-in method isn't available right now.";
+  String get emailInUse => "This email already signs in to another Balsm account. Use a different email.";
+  String get invalidCode => "That code is wrong or has expired. Check it, or send a new one.";
+  String get weakPassword => "Use at least 8 characters for your password.";
+  String get invalidEmail => "Enter a valid email address.";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'inUse':
+        return inUse;
+      case 'alreadyLinked':
+        return alreadyLinked;
+      case 'lastMethod':
+        return lastMethod;
+      case 'unavailable':
+        return unavailable;
+      case 'emailInUse':
+        return emailInUse;
+      case 'invalidCode':
+        return invalidCode;
+      case 'weakPassword':
+        return weakPassword;
+      case 'invalidEmail':
+        return invalidEmail;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

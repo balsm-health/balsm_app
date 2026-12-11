@@ -50,6 +50,30 @@ class DioAuthApi implements AuthApi {
       AuthTokensResponse.fromJson(await _post(ApiRoutes.auth_apple, request.toJson(), cancelToken: cancelToken));
 
   @override
+  Future<SocialLinkCodeResponse> sendSocialLinkCode(
+    SocialLinkCodeRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      SocialLinkCodeResponse.fromJson(
+        await _post(ApiRoutes.auth_social_link_code, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
+  Future<AuthTokensResponse> verifySocialLink(SocialLinkVerifyRequest request, {CancelToken? cancelToken}) async =>
+      AuthTokensResponse.fromJson(
+        await _post(ApiRoutes.auth_social_link_verify, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
+  Future<AuthTokensResponse> createSeparateSocialAccount(
+    SocialLinkSeparateRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      AuthTokensResponse.fromJson(
+        await _post(ApiRoutes.auth_social_link_separate, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
   Future<void> signOut({CancelToken? cancelToken}) => _post(ApiRoutes.auth_sign_out, {}, cancelToken: cancelToken);
 
   @override
@@ -75,4 +99,51 @@ class DioAuthApi implements AuthApi {
   @override
   Future<void> resetPassword(ResetPasswordRequest request, {CancelToken? cancelToken}) =>
       _post(ApiRoutes.auth_password_reset, request.toJson(), cancelToken: cancelToken);
+
+  @override
+  Future<AuthProvidersResponse> getProviders({CancelToken? cancelToken}) async => AuthProvidersResponse.fromJson(
+        unwrapEnvelope(await _net.get(ApiRoutes.auth_providers, cancelToken: cancelToken)),
+      );
+
+  @override
+  Future<AccountIdentitiesResponse> getIdentities({CancelToken? cancelToken}) async =>
+      AccountIdentitiesResponse.fromJson(
+        unwrapEnvelope(await _net.get(ApiRoutes.account_identities, cancelToken: cancelToken)),
+      );
+
+  @override
+  Future<AccountIdentitiesResponse> linkGoogle(LinkGoogleIdentityRequest request, {CancelToken? cancelToken}) async =>
+      AccountIdentitiesResponse.fromJson(
+        await _post(ApiRoutes.account_identities_google, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
+  Future<AccountIdentitiesResponse> linkApple(LinkAppleIdentityRequest request, {CancelToken? cancelToken}) async =>
+      AccountIdentitiesResponse.fromJson(
+        await _post(ApiRoutes.account_identities_apple, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
+  Future<AccountIdentitiesResponse> unlinkIdentity(String provider, {CancelToken? cancelToken}) async =>
+      AccountIdentitiesResponse.fromJson(
+        unwrapEnvelope(await _net.delete(ApiRoutes.accountIdentity(provider), cancelToken: cancelToken)),
+      );
+
+  @override
+  Future<EmailIdentityStartResponse> startEmailIdentity(
+    StartEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      EmailIdentityStartResponse.fromJson(
+        await _post(ApiRoutes.account_identities_email_start, request.toJson(), cancelToken: cancelToken),
+      );
+
+  @override
+  Future<AccountIdentitiesResponse> completeEmailIdentity(
+    CompleteEmailIdentityRequest request, {
+    CancelToken? cancelToken,
+  }) async =>
+      AccountIdentitiesResponse.fromJson(
+        await _post(ApiRoutes.account_identities_email_complete, request.toJson(), cancelToken: cancelToken),
+      );
 }

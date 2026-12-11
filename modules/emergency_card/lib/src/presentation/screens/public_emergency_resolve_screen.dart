@@ -70,9 +70,8 @@ class PublicEmergencyResolveScreen extends ConsumerWidget {
     // Web: parse `k=` out of the URL fragment.
     if (kIsWeb) {
       final fragment = Uri.base.fragment; // e.g. "k=ABC123"
-      for (final part in fragment.split('&')) {
-        if (part.startsWith('k=')) return part.substring(2);
-      }
+      final part = fragment.split('&').where((p) => p.startsWith('k=')).firstOrNull;
+      if (part != null) return part.substring(2);
     }
     return '';
   }
@@ -137,7 +136,7 @@ class _UnavailableView extends ConsumerWidget {
             Text(
               m.qrUnavailable,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: ContrastPalette.of(context).textSecondary),
             ),
           ],
         ),
@@ -216,7 +215,7 @@ class _LegacyView extends ConsumerWidget {
             Text(
               m.needsRefreshBody,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: ContrastPalette.of(context).textSecondary),
             ),
           ],
         ),
@@ -232,10 +231,10 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: FontSizes.bodySm,
           fontWeight: FontWeight.w700,
-          color: AppColors.textTertiary,
+          color: ContrastPalette.of(context).textTertiary,
           letterSpacing: 0.4,
         ),
       );

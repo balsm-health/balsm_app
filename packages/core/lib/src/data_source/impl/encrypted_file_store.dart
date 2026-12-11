@@ -258,10 +258,8 @@ class EncryptedFileStore implements UserFileStore {
   }
 
   static void _checkIds(List<String> ids) {
-    for (final id in ids) {
-      if (id.isEmpty || id == '.' || id == '..' || id.contains('/') || id.contains(r'\')) {
-        throw ArgumentError.value('<redacted>', 'id', 'must be a single path segment');
-      }
+    if (ids.any((id) => id.isEmpty || id == '.' || id == '..' || id.contains('/') || id.contains(r'\'))) {
+      throw ArgumentError.value('<redacted>', 'id', 'must be a single path segment');
     }
   }
 }

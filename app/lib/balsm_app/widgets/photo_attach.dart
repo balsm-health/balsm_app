@@ -161,6 +161,7 @@ Future<PickedAttach?> pasteAttachment() async {
 Future<PickedAttach?> pickAttachment(BuildContext context) async {
   final source = await showAppSheet<AttachSource>(
     context,
+    name: 'attach/source',
     textDirection: AppScope.of(context).dir,
     builder: (_) => const AttachSourceSheet(),
   );
@@ -182,6 +183,7 @@ Future<PickedAttach?> askForLink(BuildContext context) async {
   final s = AppScope.of(context);
   final url = await showAppSheet<String>(
     context,
+    name: 'attach/link',
     textDirection: s.dir,
     builder: (_) => const _LinkPromptSheet(),
   );
@@ -214,6 +216,7 @@ class _LinkPromptSheetState extends State<_LinkPromptSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final r = s.strings.records;
     final typed = _url.text.trim();
@@ -236,7 +239,13 @@ class _LinkPromptSheetState extends State<_LinkPromptSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(r.att_url_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        r.att_url_title,
+                        style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
                   RoundBtn(
                     icon: LucideIcons.x,
@@ -254,45 +263,54 @@ class _LinkPromptSheetState extends State<_LinkPromptSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
-                    controller: _url,
-                    autofocus: true,
-                    keyboardType: TextInputType.url,
-                    textDirection: TextDirection.ltr,
-                    onChanged: (_) => setState(() => _touched = true),
-                    style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: r.att_url_hint,
-                      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
-                      isDense: true,
-                      filled: true,
-                      fillColor: AppColors.white,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 15),
-                      prefixIcon: const Icon(LucideIcons.link, size: 16, color: AppColors.textTertiary),
-                      prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: BalsmWindow.touchTarget),
-                      suffixIcon: IntrinsicWidth(
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 6),
-                          child: PButton(
-                            s.strings.care.care_paste,
-                            icon: LucideIcons.clipboardPaste,
-                            variant: BtnVariant.ghost,
-                            size: BtnSize.sm,
-                            accent: s.accent,
-                            ar: s.rtl,
-                            onTap: _paste,
+                  Semantics(
+                    label: r.att_src_url,
+                    child: TextField(
+                      controller: _url,
+                      autofocus: true,
+                      keyboardType: TextInputType.url,
+                      textDirection: TextDirection.ltr,
+                      onChanged: (_) => setState(() => _touched = true),
+                      style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: r.att_url_hint,
+                        hintStyle: Typo.body(ar: s.rtl).copyWith(color: palette.textHint, fontSize: FontSizes.bodySm),
+                        isDense: true,
+                        filled: true,
+                        fillColor: AppColors.white,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 15),
+                        prefixIcon: Icon(LucideIcons.link, size: 16, color: palette.textTertiary),
+                        prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: BalsmWindow.touchTarget),
+                        suffixIcon: IntrinsicWidth(
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 6),
+                            child: PButton(
+                              s.strings.care.care_paste,
+                              icon: LucideIcons.clipboardPaste,
+                              variant: BtnVariant.ghost,
+                              size: BtnSize.sm,
+                              accent: s.accent,
+                              ar: s.rtl,
+                              onTap: _paste,
+                            ),
                           ),
                         ),
-                      ),
-                      suffixIconConstraints:
-                          const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide(color: bad ? AppColors.danger : AppColors.border, width: 1.5),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide(color: bad ? AppColors.danger : s.accent.main, width: 1.5),
+                        suffixIconConstraints:
+                            const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: BorderSide(
+                            color: bad ? AppColors.danger : palette.border,
+                            width: palette.outline(1.5, focused: bad),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: BorderSide(
+                            color: bad ? AppColors.danger : palette.ink(s.accent.main),
+                            width: palette.outline(1.5, focused: true),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -302,7 +320,7 @@ class _LinkPromptSheetState extends State<_LinkPromptSheet> {
                     child: Text(
                       bad ? r.att_url_bad : r.att_url_note,
                       style: Typo.meta(ar: s.rtl)
-                          .copyWith(height: 1.5, color: bad ? AppColors.danger : AppColors.textTertiary),
+                          .copyWith(height: 1.5, color: bad ? AppColors.danger : palette.textTertiary),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -346,7 +364,13 @@ class AttachSourceSheet extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(r.att_source_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      r.att_source_title,
+                      style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
                 RoundBtn(
                   icon: LucideIcons.x,
@@ -423,6 +447,7 @@ class _SourceRow extends StatelessWidget {
         button: true,
         label: '$label. $sub',
         excludeSemantics: true,
+        onTap: onTap,
         child: GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
@@ -437,7 +462,7 @@ class _SourceRow extends StatelessWidget {
                     height: 40,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: s.accent.bg, borderRadius: BorderRadius.circular(AppRadii.md)),
-                    child: Icon(icon, size: 19, color: s.accent.main),
+                    child: Icon(icon, size: 19, color: ContrastPalette.of(context).ink(s.accent.main)),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -451,7 +476,7 @@ class _SourceRow extends StatelessWidget {
                         ),
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Text(sub, style: Typo.meta(ar: s.rtl)),
+                          child: Text(sub, style: Typo.metaOf(context, ar: s.rtl)),
                         ),
                       ],
                     ),
@@ -475,6 +500,7 @@ class NotePhotoAttach extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     if (photo?.isImage == true) {
       return Padding(
@@ -485,13 +511,14 @@ class NotePhotoAttach extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: PressHighlight(
+        button: true,
         onTap: () async {
           final picked = await pickImageAttach(context, camera: false);
           if (picked != null) onChanged(picked);
         },
         // `.photo-add` — 1.5px **dashed** --balsm-border-strong, radius-md.
         child: DashedBorder(
-          color: AppColors.borderStrong,
+          color: palette.borderStrong,
           strokeWidth: 1.5,
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -501,11 +528,11 @@ class NotePhotoAttach extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(LucideIcons.camera, size: 20, color: AppColors.textTertiary),
+                Icon(LucideIcons.camera, size: 20, color: palette.textTertiary),
                 const SizedBox(width: 12),
                 Text(
                   s.strings.settings.add_photo,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: palette.textTertiary),
                 ),
               ],
             ),
@@ -543,6 +570,7 @@ class UploadDropzone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     if (attach?.isImage == true) {
       return _ImagePreview(bytes: attach!.bytes!, height: 180, onClear: () => onAttach(null));
@@ -552,7 +580,7 @@ class UploadDropzone extends StatelessWidget {
     }
     // Design dropzone — 1.5px **dashed** --balsm-border-strong, radius-md.
     return DashedBorder(
-      color: AppColors.borderStrong,
+      color: palette.borderStrong,
       strokeWidth: 1.5,
       child: Container(
         padding: const EdgeInsetsDirectional.fromSTEB(16, 26, 16, 16),
@@ -562,10 +590,10 @@ class UploadDropzone extends StatelessWidget {
         ),
         child: Column(
           children: [
-            const Icon(LucideIcons.uploadCloud, size: 28, color: AppColors.textTertiary),
+            Icon(LucideIcons.uploadCloud, size: 28, color: palette.textTertiary),
             if (help case final help?) ...[
               const SizedBox(height: 12),
-              Text(help, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+              Text(help, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: s.rtl)),
             ],
             const SizedBox(height: 12),
             // Wrap, not Row: three labels at the largest text scale — and in
@@ -621,36 +649,43 @@ class UploadDropzone extends StatelessWidget {
                   const Expanded(child: Divider(color: AppColors.ink100)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      orPasteLabel,
-                      style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textHint),
+                    // Spoken as the link field's own name (below), not twice.
+                    child: ExcludeSemantics(
+                      child: Text(
+                        orPasteLabel,
+                        style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: palette.textHint),
+                      ),
                     ),
                   ),
                   const Expanded(child: Divider(color: AppColors.ink100)),
                 ],
               ),
               const SizedBox(height: 8),
-              TextField(
-                textDirection: TextDirection.ltr,
-                onChanged: onUrl,
-                style: Typo.body().copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
-                decoration: InputDecoration(
-                  hintText: urlHint,
-                  hintStyle: Typo.body().copyWith(color: AppColors.textHint, fontSize: FontSizes.subhead),
-                  filled: true,
-                  fillColor: AppColors.white,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: BorderSide(color: s.accent.main, width: 1.5),
+              Semantics(
+                label: orPasteLabel,
+                child: TextField(
+                  textDirection: TextDirection.ltr,
+                  onChanged: onUrl,
+                  style: Typo.body().copyWith(color: AppColors.textPrimary, fontSize: FontSizes.subhead),
+                  decoration: InputDecoration(
+                    hintText: urlHint,
+                    hintStyle: Typo.body().copyWith(color: palette.textHint, fontSize: FontSizes.subhead),
+                    filled: true,
+                    fillColor: AppColors.white,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide: BorderSide(color: palette.border, width: palette.outline(1.5)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide: BorderSide(color: palette.border, width: palette.outline(1.5)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide:
+                          BorderSide(color: palette.ink(s.accent.main), width: palette.outline(1.5, focused: true)),
+                    ),
                   ),
                 ),
               ),
@@ -670,12 +705,14 @@ class _ImagePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final r = AppScope.of(context).strings.records;
     return Stack(
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadii.md),
           child: Image.memory(
             bytes,
+            semanticLabel: r.att_a11y_photo,
             width: double.infinity,
             height: height,
             fit: BoxFit.cover,
@@ -685,19 +722,31 @@ class _ImagePreview extends StatelessWidget {
             cacheHeight: (height * MediaQuery.devicePixelRatioOf(context)).round(),
           ),
         ),
+        // The 30 disc is drawn 8 in from the corner; the 48 square around
+        // it is the target (CODING_STANDARDS §15).
         PositionedDirectional(
-          top: 8,
-          end: 8,
-          child: Material(
-            color: AppColors.scrimHeavy,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
+          top: 0,
+          end: 0,
+          child: Semantics(
+            button: true,
+            label: r.att_a11y_remove,
+            onTap: onClear,
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: onClear,
-              child: const SizedBox(
-                width: 30,
-                height: 30,
-                child: Icon(LucideIcons.x, size: 15, color: AppColors.white),
+              child: SizedBox.square(
+                dimension: BalsmWindow.touchTarget,
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    margin: const EdgeInsetsDirectional.only(top: 8, end: 8),
+                    decoration: const BoxDecoration(color: AppColors.scrimHeavy, shape: BoxShape.circle),
+                    child: const Icon(LucideIcons.x, size: 15, color: AppColors.white),
+                  ),
+                ),
               ),
             ),
           ),
@@ -714,13 +763,14 @@ class _FileChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 8, 14),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
       ),
       child: Row(
         children: [
@@ -737,10 +787,14 @@ class _FileChip extends StatelessWidget {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+              style: Typo.bodySmOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
             ),
           ),
-          IconButton(onPressed: onClear, icon: const Icon(LucideIcons.x, size: 16, color: AppColors.textHint)),
+          IconButton(
+            onPressed: onClear,
+            tooltip: s.strings.records.att_a11y_remove,
+            icon: Icon(LucideIcons.x, size: 16, color: palette.textHint),
+          ),
         ],
       ),
     );

@@ -18,9 +18,6 @@ enum Sex {
 
   /// Parses a stored code; null for null/unknown.
   static Sex? tryFromWire(String? code) {
-    for (final s in values) {
-      if (s.name == code) return s;
-    }
-    return null;
+    return values.where((s) => s.name == code).firstOrNull;
   }
 }

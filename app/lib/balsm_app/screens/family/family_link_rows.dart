@@ -29,11 +29,11 @@ class FamilyLinkSections extends ConsumerWidget {
       children: [
         if (requests.isNotEmpty) ...[
           GroupHead(label: f.link_requests, count: requests.length),
-          _Card([for (final (i, l) in requests.indexed) _RequestRow(link: l, divider: i > 0)]),
+          _Card(requests.indexed.map<Widget>((e) => _RequestRow(link: e.$2, divider: e.$1 > 0)).toList()),
         ],
         if (people.isNotEmpty) ...[
           GroupHead(label: f.link_section, count: people.length),
-          _Card([for (final (i, l) in people.indexed) _LinkRow(link: l, divider: i > 0)]),
+          _Card(people.indexed.map<Widget>((e) => _LinkRow(link: e.$2, divider: e.$1 > 0)).toList()),
         ],
       ],
     );
@@ -106,7 +106,7 @@ class _RequestRowState extends ConsumerState<_RequestRow> {
                       ),
                     Text(
                       f.link_asks(linkRelationPick(s, l.relation)),
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                     ),
                   ],
                 ),
@@ -172,7 +172,8 @@ class _LinkRow extends ConsumerWidget {
                     linkName(s, l),
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                   ),
-                  if (sub.isNotEmpty) Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                  if (sub.isNotEmpty)
+                    Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
                   const SizedBox(height: 4),
                   Pill(
                     l.isPending ? f.link_waiting : f.link_read_only,

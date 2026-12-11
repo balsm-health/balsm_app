@@ -1,7 +1,7 @@
 import 'package:app/balsm_app/app_state.dart';
-import 'package:app/balsm_app/kit.dart';
 import 'package:app/balsm_app/widgets/account_switcher.dart';
 import 'package:core/core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,30 +33,34 @@ void main() {
     if (ar) state.lang = LanguageCode.ar;
 
     await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-          child: child!,
-        ),
-        home: AppScope(
-          state: state,
-          child: Directionality(
-            textDirection: state.dir,
-            child: Scaffold(
-              body: Builder(
-                builder: (context) => Center(
-                  child: TextButton(
-                    onPressed: () => showAppSheet<void>(
-                      context,
-                      textDirection: state.dir,
-                      builder: (_) => AddFamilyMemberSheet(
-                        s: state,
-                        selfName: '',
-                        onClose: () {},
-                        onAdd: (_, __, ___, {linkJti}) {},
+      // The sheet keeps its draft in a provider.
+      ProviderScope(
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: AppScope(
+            state: state,
+            child: Directionality(
+              textDirection: state.dir,
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => Center(
+                    child: TextButton(
+                      onPressed: () => showAppSheet<void>(
+                        context,
+                        name: 'test/sheet',
+                        textDirection: state.dir,
+                        builder: (_) => AddFamilyMemberSheet(
+                          s: state,
+                          selfName: '',
+                          onClose: () {},
+                          onAdd: (_, __, ___, {linkJti}) {},
+                        ),
                       ),
+                      child: const Text('open'),
                     ),
-                    child: const Text('open'),
                   ),
                 ),
               ),

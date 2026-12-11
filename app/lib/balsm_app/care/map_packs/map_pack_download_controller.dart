@@ -75,12 +75,12 @@ class MapPackDownloadController extends StateNotifier<MapPackDownloadState> {
       for (final pack in catalogue) {
         await _store.upsertName(pack.id, lang, pack.name);
       }
-      _catalogueById = {for (final p in catalogue) p.id: p};
+      _catalogueById = Map.fromEntries(catalogue.map((p) => MapEntry(p.id, p)));
       _lastDownloaded = await _store.all();
       state = MapPackDownloadState(
         items: buildMapPackList(
           catalogue: catalogue,
-          names: {for (final p in catalogue) p.id: p.name},
+          names: Map.fromEntries(catalogue.map((p) => MapEntry(p.id, p.name))),
           downloaded: _lastDownloaded,
           downloading: Map.of(_downloading),
           failed: Set.of(_failed),
@@ -222,7 +222,7 @@ class MapPackDownloadController extends StateNotifier<MapPackDownloadState> {
     state = MapPackDownloadState(
       items: buildMapPackList(
         catalogue: _catalogueById.values.toList(growable: false),
-        names: {for (final p in _catalogueById.values) p.id: p.name},
+        names: Map.fromEntries(_catalogueById.values.map((p) => MapEntry(p.id, p.name))),
         downloaded: _lastDownloaded,
         downloading: Map.of(_downloading),
         failed: Set.of(_failed),

@@ -33,7 +33,8 @@ class SyncStatusBadge extends ConsumerWidget {
         SyncState.synced => (Icons.cloud_done, AppColors.hueMintInk, 'Synced${_ago(s.lastSyncedAt)}'),
         SyncState.offline => (Icons.cloud_off, AppColors.sun600, 'Offline — will sync'),
         SyncState.error => (Icons.error_outline, AppColors.danger, 'Sync error'),
-        SyncState.idle => (Icons.smartphone, AppColors.ink500, 'Local only'),
+        // ink600, not ink500: 11px ink500 measured 3.9:1, under the 4.5:1 text needs.
+        SyncState.idle => (Icons.smartphone, AppColors.ink600, 'Local only'),
       };
 
   String _ago(DateTime? t) {

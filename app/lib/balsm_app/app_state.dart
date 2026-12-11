@@ -82,6 +82,11 @@ class PatientAppState extends ChangeNotifier {
   /// Active tab/sub-screen: home | map | meds | profile | trends | records | appts
   AppTab tab = AppTab.home;
 
+  /// The shell screen on show, as product analytics names it: the top-level
+  /// route (`welcome`, `phone`, `unlock`…), or `app/<tab>` inside the
+  /// signed-in shell. A fixed name, never data.
+  String get screenName => route == AppRoutes.app ? '${AppRoutes.app}/${tab.name}' : route;
+
   AuthMethod authMethod = AuthMethod.phone;
   String authEmail = '';
 
@@ -246,6 +251,17 @@ class PatientAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Fills the account email from a social provider after a successful sign-in
+  /// (Google's verified address; Apple's real or private-relay address, sent
+  /// on the first authorization only). Never replaces an email already set,
+  /// and ignores a blank one. Display only — never log it.
+  void adoptProviderEmail(String email) {
+    final address = email.trim();
+    if (authEmail.isNotEmpty || address.isEmpty) return;
+    authEmail = address;
+    notifyListeners();
+  }
+
   /// Set the auth intent (called from the welcome screen before go('phone')).
   void setAuthIntent(AuthIntent intent) {
     authIntent = intent;
@@ -374,10 +390,7 @@ class PatientAppState extends ChangeNotifier {
   FamilyMemberPreview? get activeFamilyMember {
     final id = activeFamilyId;
     if (id == null) return null;
-    for (final m in extraFamily) {
-      if (m.id == id) return m;
-    }
-    return null;
+    return extraFamily.where((m) => m.id == id).firstOrNull;
   }
 }
 

@@ -53,5 +53,19 @@ Read and follow the agent instructions in the Roadmap repo: [AGENTS.md](../Balsm
   possible.
 - **Follow `CODING_STANDARDS.md` §10–§16** (lints, widgets, RTL, colors/assets, type safety, accessibility,
   persistence/testing) for every new or touched line.
+- **Accessibility ships with every UI change, unasked** (`CODING_STANDARDS.md` §15). Any change that adds or edits a
+  screen, sheet, dialog or widget, in `app/`, `packages/core` or a module, includes in the same PR:
+  - a screen-reader role, label and state for every control (button, selected, checked, toggled, expanded, slider
+    value), label + value rows read as one node, titles as headings, decorative visuals excluded;
+  - state in words, never colour alone; touch targets ≥ 48×48 dp; text contrast ≥ 4.5:1;
+  - a spoken path for anything visual-only (chart summary, list alternative) and an announcement for silent changes
+    (saved, deleted, step changed);
+  - new spoken text localized in English and Arabic (i69n bundles, generated files regenerated);
+  - a test under `app/test/a11y/` (or the module's `test/`) running the four guidelines (`textContrastGuideline`,
+    `androidTapTargetGuideline`, `iOSTapTargetGuideline`, `labeledTapTargetGuideline`) with data and empty, plus
+    checks for the roles and labels the screen promises.
+
+  Never skip or narrow a guideline to make a test pass: fix the widget, or if a shared widget you don't own blocks
+  it, fix the shared widget in the same PR. Brief every subagent with this rule.
 - **Never without explicit confirmation**: `git push --force` to `main`/release branches, publishing or promoting
   a release, editing signing keys, keystores, certificates or production credentials, destructive `rm -rf`.

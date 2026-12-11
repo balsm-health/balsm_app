@@ -250,27 +250,31 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
         final score => Mood(score),
       },
       painLevel: PainLevel(row['pain_level'] as int),
-      painSites: {
-        for (final r in regionRows)
+      painSites: regionRows
           // Legacy rows predate tissue_id and default to muscle. A pair that no
           // longer resolves (retired location, or one dropped from that layer)
           // is skipped rather than coerced onto a layer it is not on.
-          if (BodyRegion.fromId(
-            r.read<String>('region_id'),
-            BodyTissue.fromId(r.read<String>('tissue_id')) ?? BodyTissue.muscle,
+          .map(
+            (r) => BodyRegion.fromId(
+              r.read<String>('region_id'),
+              BodyTissue.fromId(r.read<String>('tissue_id')) ?? BodyTissue.muscle,
+            ),
           )
-              case final reg?)
-            PainSite(reg),
-      },
-      symptoms: {
-        for (final s in symptomRows)
-          if (SymptomId.fromId(s.read<String>('symptom_id')) case final sym?) sym,
-      },
-      symptomDetails: {
-        for (final s in symptomRows)
-          if (SymptomId.fromId(s.read<String>('symptom_id')) case final sym?)
-            if (_detailOf(s) case final d? when !d.isEmpty) sym: d,
-      },
+          .nonNulls
+          .map(PainSite.new)
+          .toSet(),
+      symptoms: symptomRows.map((s) => SymptomId.fromId(s.read<String>('symptom_id'))).nonNulls.toSet(),
+      symptomDetails: Map.fromEntries(
+        symptomRows.expand(
+          (s) => switch (SymptomId.fromId(s.read<String>('symptom_id'))) {
+            final sym? => switch (_detailOf(s)) {
+                final d? when !d.isEmpty => [MapEntry(sym, d)],
+                _ => const <MapEntry<SymptomId, SymptomDetail>>[],
+              },
+            null => const <MapEntry<SymptomId, SymptomDetail>>[],
+          },
+        ),
+      ),
       vitals: Vitals.fromRow(row),
       note: row['note'] as String?,
       photoRecordId: row['photo_record_id'] as String?,

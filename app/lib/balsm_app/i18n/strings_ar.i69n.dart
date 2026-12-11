@@ -23,6 +23,7 @@ String _select(Object? value, Map<String, String> cases) =>
 class Strings_ar extends Strings {
   const Strings_ar();
   AuthStrings_ar get auth => AuthStrings_ar(this);
+  LinkStrings_ar get link => LinkStrings_ar(this);
   BootStrings_ar get boot => BootStrings_ar(this);
   CareStrings_ar get care => CareStrings_ar(this);
   CheckinStrings_ar get checkin => CheckinStrings_ar(this);
@@ -59,6 +60,8 @@ class Strings_ar extends Strings {
     switch (key) {
       case 'auth':
         return auth;
+      case 'link':
+        return link;
       case 'boot':
         return boot;
       case 'care':
@@ -152,6 +155,9 @@ class AuthStrings_ar extends AuthStrings {
   String get otp_verifying => "جارٍ التحقق…";
   String get pw_invalid_creds => "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
   String get pw_min_hint => "8 أحرف على الأقل";
+  String get a11y_need_email => "يلزم عنوان بريد إلكتروني صحيح للمتابعة.";
+  String a11y_need_password(String n) =>
+      "تحتاج كلمة المرور إلى $n أحرف على الأقل.";
   String get mode_online => "متصل";
   String get mode_device => "على الجهاز فقط";
   String get device_title => "حساب على هذا الجهاز";
@@ -275,6 +281,10 @@ class AuthStrings_ar extends AuthStrings {
         return pw_invalid_creds;
       case 'pw_min_hint':
         return pw_min_hint;
+      case 'a11y_need_email':
+        return a11y_need_email;
+      case 'a11y_need_password':
+        return a11y_need_password;
       case 'mode_online':
         return mode_online;
       case 'mode_device':
@@ -371,6 +381,347 @@ class AuthStrings_ar extends AuthStrings {
   }
 }
 
+class LinkStrings_ar extends LinkStrings {
+  final Strings_ar _parent;
+  const LinkStrings_ar(this._parent) : super(_parent);
+  String get found_title => "لديك حساب في بلسم بالفعل";
+  String found_body(String p) =>
+      "هذا البريد مستخدم في حساب بلسم. اربط $p به لتصل إلى يومياتك، أو أنشئ حساباً منفصلاً.";
+  String since(String monthYear) => "حساب في بلسم منذ $monthYear";
+  String signs_in_with(String methods) => "طريقة الدخول الحالية: $methods";
+  String get m_email_password => "البريد وكلمة المرور";
+  String get m_email => "البريد";
+  String get m_sep => "، ";
+  String a11y_account(String email) => "الحساب $email";
+  String get choice_group => "ماذا تريد أن تفعل؟";
+  String get choice_link_title => "ربط هذا الحساب";
+  String choice_link_desc(String p) =>
+      "سجّل الدخول بـ $p من الآن. تبقى يومياتك كما هي.";
+  String get recommended => "مُوصى به";
+  String get choice_sep_title => "إنشاء حساب منفصل";
+  String choice_sep_desc(String p) =>
+      "حساب جديد فارغ يسجّل الدخول بـ $p فقط. لا يتغير حسابك الحالي.";
+  String get note_sep => "لا يتغير شيء قبل أن تؤكد في الخطوة التالية.";
+  String get sending => "جارٍ إرسال الرمز…";
+  String get use_other_google => "استخدام حساب Google آخر";
+  String get verify_title => "تحقق من بريدك";
+  String verify_body(String email) =>
+      "أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى $email. ينتهي خلال 10 دقائق.";
+  String verify_body_hidden(String email) =>
+      "إذا كان لـ $email حساب في بلسم، فقد أرسلنا إليه رمزاً من 6 أرقام. ينتهي خلال 10 دقائق.";
+  String get a11y_check_email =>
+      "تحقق من بريدك للحصول على الرمز المكوّن من 6 أرقام.";
+  String verify_btn(String p) => "تأكيد وربط $p";
+  String get checking => "جارٍ التحقق…";
+  String get a11y_need_code => "أدخل الأرقام الستة للرمز.";
+  String wrong_code(int n) =>
+      "هذا الرمز غير صحيح. ${_plural(n, one: 'بقيت محاولة واحدة.', two: 'بقيت محاولتان.', few: 'بقيت $n محاولات.', many: 'بقيت $n محاولة.', other: 'بقيت $n محاولة.')}";
+  String get wrong_code_last =>
+      "هذا الرمز غير صحيح. بقيت محاولة واحدة قبل إيقاف الربط مؤقتاً.";
+  String get wrong_code_plain => "هذا الرمز غير صحيح. تحقق منه وحاول مجدداً.";
+  String resend_in(String time) =>
+      "لم يصلك؟ تحقق من البريد غير المرغوب. إعادة الإرسال بعد $time";
+  String get resend => "إعادة إرسال الرمز";
+  String get resent => "أرسلنا رمزاً جديداً.";
+  String get network_inline =>
+      "تعذّر الاتصال. تحقق من الإنترنت ثم حاول مجدداً.";
+  String linked_title(String p) => "تم ربط $p";
+  String linked_body(String p) =>
+      "يمكنك الآن الدخول إلى بلسم بـ $p أيضاً. يومياتك كما تركتها.";
+  String get a11y_done => "تم";
+  String get row_email_password => "البريد وكلمة المرور";
+  String get row_email => "البريد";
+  String found_body_other(String email) =>
+      "هذا البريد مستخدم في حساب بلسم يسجّل الدخول بحساب Google آخر ($email). استخدم هذا الحساب بدلاً منه، أو أنشئ حساباً منفصلاً.";
+  String get found_body_other_plain =>
+      "هذا البريد مستخدم في حساب بلسم يسجّل الدخول بحساب Google آخر. استخدم هذا الحساب بدلاً منه، أو أنشئ حساباً منفصلاً.";
+  String m_google_as(String email) => "Google: $email";
+  String get choice_replace_title => "استخدام حساب Google هذا بدلاً منه";
+  String choice_replace_desc(String email) =>
+      "يحل محل $email في تسجيل الدخول. تبقى يومياتك كما هي.";
+  String get choice_replace_desc_plain =>
+      "يحل محل حساب Google الآخر في تسجيل الدخول. تبقى يومياتك كما هي.";
+  String get why_unverified =>
+      "لا تستطيع Google تأكيد مالك هذا العنوان لأنه ليس Gmail ولا من Google Workspace، لذا نرسل إليه رمزاً قبل الربط. لا يتغير شيء قبل التأكيد.";
+  String get why_apple =>
+      "لحماية سجلاتك الصحية، نرسل رمزاً إلى هذا البريد قبل إضافة طريقة دخول جديدة. لا يتغير شيء قبل التأكيد.";
+  String get why_other =>
+      "لأن هذا يغيّر طريقة دخولك، نرسل رمزاً إلى بريد حسابك في بلسم أولاً. لا يتغير شيء قبل التأكيد.";
+  String get replaced_title => "تم تغيير حساب Google";
+  String get row_old_google => "Google · لم يعد يُستخدم";
+  String get removed_badge => "أُزيل";
+  String a11y_method_removed(String method) => "$method، أُزيل";
+  String get resent_maybe => "إن كان للبريد حساب، أرسلنا رمزاً جديداً.";
+  String get use_other_email => "استخدام بريد آخر";
+  String get new_create => "أنا جديد: إنشاء حساب";
+  String get dialog_title => "سجّلت الدخول إلى حسابك الحالي في بلسم";
+  String dialog_linked(String p) => "تم ربط $p.";
+  String dialog_body(String p, String email) =>
+      "يمكنك الدخول بـ $p أو ببريدك. أرسلنا رسالة تنبيه إلى $email.";
+  String dialog_body_plain(String p) =>
+      "يمكنك الدخول بـ $p أو ببريدك. أرسلنا رسالة تنبيه إلى بريد حسابك.";
+  String get ways_heading => "طرق الدخول";
+  String get new_badge => "جديد";
+  String a11y_method_new(String method) => "$method، جديد";
+  String get linked_note =>
+      "أرسلنا رسالة إلى بريدك لإعلامك بالربط. إن لم تكن أنت، ألغِ الربط من الملف الشخصي › بيانات الحساب › الحسابات المرتبطة.";
+  String get continue_to => "متابعة إلى بلسم";
+  String get sep_title => "إنشاء حساب منفصل؟";
+  String get sep_intro => "قبل أن نبدأ، هذا ما يعنيه:";
+  String get sep_empty =>
+      "يبدأ فارغاً: لا ملفات ولا سجلات ولا أدوية ولا مرفقات.";
+  String sep_signin(String p) =>
+      "يسجّل الدخول بـ $p فقط. حسابك الحالي يبقى كما هو، دون تغيير.";
+  String get sep_apart => "يبقى الحسابان منفصلين. لا يُنقل شيء بينهما.";
+  String sep_mail(String email) => "رسائل الحسابين تصل إلى $email.";
+  String get sep_ack => "أفهم أن الحساب الجديد يبدأ فارغاً";
+  String get sep_blocked => "أكّد أولاً أنك تفهم أن الحساب الجديد يبدأ فارغاً.";
+  String get sep_create => "إنشاء حساب فارغ";
+  String get creating => "جارٍ إنشاء الحساب…";
+  String get sep_link_instead => "الربط بحسابي الحالي بدلاً من ذلك";
+  String p_inuse_title(String p) => "حساب $p هذا مستخدم";
+  String get p_inuse_body =>
+      "هذا الحساب يسجّل الدخول إلى حساب آخر في بلسم، فلا يمكن ربطه هنا.";
+  String get p_locked_title => "أوقفنا الربط مؤقتاً";
+  String get p_locked_body =>
+      "أُدخل رمز خاطئ عدة مرات، فأوقفنا الربط 15 دقيقة لحماية حسابك. يمكنك الدخول بالبريد وكلمة المرور في هذه الأثناء.";
+  String p_locked_timer(String time) => "يمكنك المحاولة بعد $time";
+  String get signin_email_pw => "الدخول بالبريد وكلمة المرور";
+  String get p_expired_title => "انتهت المهلة";
+  String p_expired_body(String p) =>
+      "لحمايتك، يتوقف الربط بعد 10 دقائق. سجّل الدخول بـ $p مجدداً لتبدأ من جديد.";
+  String p_expired_a(String p) => "تسجيل الدخول بـ $p مجدداً";
+  String get p_network_title => "تعذّر الاتصال";
+  String get p_network_body =>
+      "تحقق من الإنترنت ثم حاول مجدداً. لم نرسل رمزاً بعد.";
+  String get try_again => "المحاولة مجدداً";
+  String get nothing_changed => "لم يُربط شيء ولم يتغير شيء في حسابك.";
+  String get ask_title => "هل استخدمت بلسم من قبل؟";
+  String get ask_body =>
+      "اخترت إخفاء بريدك، فأعطتنا Apple عنواناً خاصاً. لذلك لا نعرف إن كان لديك حساب في بلسم.";
+  String get ask_group => "هل لديك حساب؟";
+  String get ask_new_title => "أنا جديد في بلسم";
+  String get ask_new_desc => "ننشئ حساباً جديداً يسجّل الدخول بـ Apple.";
+  String get ask_have_title => "لدي حساب في بلسم";
+  String get ask_have_desc =>
+      "اربط Apple به لتصل إلى يومياتك. يبقى بريدك مخفياً.";
+  String get ask_blocked => "اختر إجابة للمتابعة.";
+  String get email_title => "ما البريد الذي يستخدمه حسابك في بلسم؟";
+  String get email_body =>
+      "إن كان له حساب في بلسم، نرسل إليه رمزاً لنتأكد أنه أنت. يبقى عنوان Apple الخاص مخفياً عن الجميع.";
+  String get email_label => "البريد الإلكتروني";
+  String get email_invalid =>
+      "لا يبدو هذا بريداً إلكترونياً. تحقق منه وحاول مجدداً.";
+  String get send_code => "إرسال الرمز";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'found_title':
+        return found_title;
+      case 'found_body':
+        return found_body;
+      case 'since':
+        return since;
+      case 'signs_in_with':
+        return signs_in_with;
+      case 'm_email_password':
+        return m_email_password;
+      case 'm_email':
+        return m_email;
+      case 'm_sep':
+        return m_sep;
+      case 'a11y_account':
+        return a11y_account;
+      case 'choice_group':
+        return choice_group;
+      case 'choice_link_title':
+        return choice_link_title;
+      case 'choice_link_desc':
+        return choice_link_desc;
+      case 'recommended':
+        return recommended;
+      case 'choice_sep_title':
+        return choice_sep_title;
+      case 'choice_sep_desc':
+        return choice_sep_desc;
+      case 'note_sep':
+        return note_sep;
+      case 'sending':
+        return sending;
+      case 'use_other_google':
+        return use_other_google;
+      case 'verify_title':
+        return verify_title;
+      case 'verify_body':
+        return verify_body;
+      case 'verify_body_hidden':
+        return verify_body_hidden;
+      case 'a11y_check_email':
+        return a11y_check_email;
+      case 'verify_btn':
+        return verify_btn;
+      case 'checking':
+        return checking;
+      case 'a11y_need_code':
+        return a11y_need_code;
+      case 'wrong_code':
+        return wrong_code;
+      case 'wrong_code_last':
+        return wrong_code_last;
+      case 'wrong_code_plain':
+        return wrong_code_plain;
+      case 'resend_in':
+        return resend_in;
+      case 'resend':
+        return resend;
+      case 'resent':
+        return resent;
+      case 'network_inline':
+        return network_inline;
+      case 'linked_title':
+        return linked_title;
+      case 'linked_body':
+        return linked_body;
+      case 'a11y_done':
+        return a11y_done;
+      case 'row_email_password':
+        return row_email_password;
+      case 'row_email':
+        return row_email;
+      case 'found_body_other':
+        return found_body_other;
+      case 'found_body_other_plain':
+        return found_body_other_plain;
+      case 'm_google_as':
+        return m_google_as;
+      case 'choice_replace_title':
+        return choice_replace_title;
+      case 'choice_replace_desc':
+        return choice_replace_desc;
+      case 'choice_replace_desc_plain':
+        return choice_replace_desc_plain;
+      case 'why_unverified':
+        return why_unverified;
+      case 'why_apple':
+        return why_apple;
+      case 'why_other':
+        return why_other;
+      case 'replaced_title':
+        return replaced_title;
+      case 'row_old_google':
+        return row_old_google;
+      case 'removed_badge':
+        return removed_badge;
+      case 'a11y_method_removed':
+        return a11y_method_removed;
+      case 'resent_maybe':
+        return resent_maybe;
+      case 'use_other_email':
+        return use_other_email;
+      case 'new_create':
+        return new_create;
+      case 'dialog_title':
+        return dialog_title;
+      case 'dialog_linked':
+        return dialog_linked;
+      case 'dialog_body':
+        return dialog_body;
+      case 'dialog_body_plain':
+        return dialog_body_plain;
+      case 'ways_heading':
+        return ways_heading;
+      case 'new_badge':
+        return new_badge;
+      case 'a11y_method_new':
+        return a11y_method_new;
+      case 'linked_note':
+        return linked_note;
+      case 'continue_to':
+        return continue_to;
+      case 'sep_title':
+        return sep_title;
+      case 'sep_intro':
+        return sep_intro;
+      case 'sep_empty':
+        return sep_empty;
+      case 'sep_signin':
+        return sep_signin;
+      case 'sep_apart':
+        return sep_apart;
+      case 'sep_mail':
+        return sep_mail;
+      case 'sep_ack':
+        return sep_ack;
+      case 'sep_blocked':
+        return sep_blocked;
+      case 'sep_create':
+        return sep_create;
+      case 'creating':
+        return creating;
+      case 'sep_link_instead':
+        return sep_link_instead;
+      case 'p_inuse_title':
+        return p_inuse_title;
+      case 'p_inuse_body':
+        return p_inuse_body;
+      case 'p_locked_title':
+        return p_locked_title;
+      case 'p_locked_body':
+        return p_locked_body;
+      case 'p_locked_timer':
+        return p_locked_timer;
+      case 'signin_email_pw':
+        return signin_email_pw;
+      case 'p_expired_title':
+        return p_expired_title;
+      case 'p_expired_body':
+        return p_expired_body;
+      case 'p_expired_a':
+        return p_expired_a;
+      case 'p_network_title':
+        return p_network_title;
+      case 'p_network_body':
+        return p_network_body;
+      case 'try_again':
+        return try_again;
+      case 'nothing_changed':
+        return nothing_changed;
+      case 'ask_title':
+        return ask_title;
+      case 'ask_body':
+        return ask_body;
+      case 'ask_group':
+        return ask_group;
+      case 'ask_new_title':
+        return ask_new_title;
+      case 'ask_new_desc':
+        return ask_new_desc;
+      case 'ask_have_title':
+        return ask_have_title;
+      case 'ask_have_desc':
+        return ask_have_desc;
+      case 'ask_blocked':
+        return ask_blocked;
+      case 'email_title':
+        return email_title;
+      case 'email_body':
+        return email_body;
+      case 'email_label':
+        return email_label;
+      case 'email_invalid':
+        return email_invalid;
+      case 'send_code':
+        return send_code;
+      default:
+        return super[key];
+    }
+  }
+}
+
 class BootStrings_ar extends BootStrings {
   final Strings_ar _parent;
   const BootStrings_ar(this._parent) : super(_parent);
@@ -438,7 +789,13 @@ class CareStrings_ar extends CareStrings {
   String get map_nearby => "رعاية قريبة";
   String get map_search_ph => "ابحث عن عيادة أو صيدلية…";
   String get map_all => "الكل";
+  String get map_type_a11y => "نوع المكان";
+  String get map_download_a11y => "تنزيل الخريطة للاستخدام دون اتصال";
+  String get map_credits_a11y => "مصادر الخريطة";
   String get map_distance => "بُعد";
+  String map_a11y_place(String name, String type) => "$name، $type";
+  String map_a11y_place_far(String name, String type, String distance) =>
+      "$name، $type، على بُعد $distance";
   String get map_call => "اتصال";
   String get map_directions => "اتجاهات";
   String get map_list => "قائمة";
@@ -594,6 +951,13 @@ class CareStrings_ar extends CareStrings {
   String get type_lab => "مختبرات";
   String get type_scan => "مراكز أشعة";
   String get type_store => "أدوات طبية";
+  String get type_store_a11y => "متاجر الأدوات الطبية";
+  String map_a11y_cluster(int n) =>
+      "${_plural(n, one: 'مكان واحد هنا', two: 'مكانان هنا', few: '$n أماكن هنا', many: '$n مكانًا هنا', other: '$n مكان هنا')}";
+  String get map_a11y_zoom => "التكبير";
+  String map_a11y_pin(String type) => "علامة على الخريطة: $type";
+  String get map_a11y_canvas =>
+      "خريطة الرعاية القريبة. تعرض القائمة الأماكن نفسها بأسمائها.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -627,8 +991,18 @@ class CareStrings_ar extends CareStrings {
         return map_search_ph;
       case 'map_all':
         return map_all;
+      case 'map_type_a11y':
+        return map_type_a11y;
+      case 'map_download_a11y':
+        return map_download_a11y;
+      case 'map_credits_a11y':
+        return map_credits_a11y;
       case 'map_distance':
         return map_distance;
+      case 'map_a11y_place':
+        return map_a11y_place;
+      case 'map_a11y_place_far':
+        return map_a11y_place_far;
       case 'map_call':
         return map_call;
       case 'map_directions':
@@ -847,6 +1221,16 @@ class CareStrings_ar extends CareStrings {
         return type_scan;
       case 'type_store':
         return type_store;
+      case 'type_store_a11y':
+        return type_store_a11y;
+      case 'map_a11y_cluster':
+        return map_a11y_cluster;
+      case 'map_a11y_zoom':
+        return map_a11y_zoom;
+      case 'map_a11y_pin':
+        return map_a11y_pin;
+      case 'map_a11y_canvas':
+        return map_a11y_canvas;
       default:
         return super[key];
     }
@@ -943,6 +1327,7 @@ class CheckinStrings_ar extends CheckinStrings {
       "${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} مستندًا";
   String get full_checkin => "المتابعة الكاملة";
   String get ql_full_sub => "المزاج · ضغط الدم · السكر · الأدوية";
+  String get a11y_ql_full_sub => "المزاج وضغط الدم والسكر والأدوية";
   String quick_log_or(Gender gender) =>
       "أو سجّل${_select(gender, {'female': 'ي', 'other': ''})} قراءة واحدة";
   String get ql_save => "حفظ";
@@ -972,6 +1357,8 @@ class CheckinStrings_ar extends CheckinStrings {
           })} التحديد لتغيير نوع الجسم";
   String body_remove(String label) => "إزالة $label";
   String get body_clear_all => "مسح الكل";
+  String get body_map_a11y =>
+      "رسم توضيحي للجسم. اختر المناطق من القائمة أسفله.";
   String get body_marked => "المناطق المحددة";
   String get rec_delete => "حذف السجل";
   String rec_del_body_one(String day, String time) =>
@@ -1084,6 +1471,23 @@ class CheckinStrings_ar extends CheckinStrings {
   String get st_pain => "الألم";
   String get st_symptoms => "الأعراض";
   String get st_meds => "الأدوية";
+  String a11y_step(String n, String total, String name) =>
+      "الخطوة $n من $total: $name";
+  String get a11y_empty_field => "فارغ";
+  String get a11y_no_reading => "لا توجد قراءة بعد";
+  String get a11y_pain_level => "مستوى الألم";
+  String a11y_pain_value(String n, String band) => "$n من 10، $band";
+  String a11y_bp_value(String sys, String dia) => "$sys على $dia";
+  String get a11y_range_w => "آخر 7 أيام";
+  String get a11y_range_m => "آخر 30 يومًا";
+  String get a11y_range_3m => "آخر 3 أشهر";
+  String a11y_trend(String metric, String range, String from, String to) =>
+      "$metric، $range: من $from إلى $to";
+  String a11y_trend_one(String metric, String range, String value) =>
+      "$metric، $range: قراءة واحدة، $value";
+  String a11y_metrics_shown(String which) => "المقاييس المعروضة: $which";
+  String get a11y_qty_less => "تقليل الكمية";
+  String get a11y_qty_more => "زيادة الكمية";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1199,6 +1603,8 @@ class CheckinStrings_ar extends CheckinStrings {
         return full_checkin;
       case 'ql_full_sub':
         return ql_full_sub;
+      case 'a11y_ql_full_sub':
+        return a11y_ql_full_sub;
       case 'quick_log_or':
         return quick_log_or;
       case 'ql_save':
@@ -1235,6 +1641,8 @@ class CheckinStrings_ar extends CheckinStrings {
         return body_remove;
       case 'body_clear_all':
         return body_clear_all;
+      case 'body_map_a11y':
+        return body_map_a11y;
       case 'body_marked':
         return body_marked;
       case 'rec_delete':
@@ -1381,6 +1789,34 @@ class CheckinStrings_ar extends CheckinStrings {
         return st_symptoms;
       case 'st_meds':
         return st_meds;
+      case 'a11y_step':
+        return a11y_step;
+      case 'a11y_empty_field':
+        return a11y_empty_field;
+      case 'a11y_no_reading':
+        return a11y_no_reading;
+      case 'a11y_pain_level':
+        return a11y_pain_level;
+      case 'a11y_pain_value':
+        return a11y_pain_value;
+      case 'a11y_bp_value':
+        return a11y_bp_value;
+      case 'a11y_range_w':
+        return a11y_range_w;
+      case 'a11y_range_m':
+        return a11y_range_m;
+      case 'a11y_range_3m':
+        return a11y_range_3m;
+      case 'a11y_trend':
+        return a11y_trend;
+      case 'a11y_trend_one':
+        return a11y_trend_one;
+      case 'a11y_metrics_shown':
+        return a11y_metrics_shown;
+      case 'a11y_qty_less':
+        return a11y_qty_less;
+      case 'a11y_qty_more':
+        return a11y_qty_more;
       default:
         return super[key];
     }
@@ -1433,11 +1869,15 @@ class CommonStrings_ar extends CommonStrings {
   String del_title(String what) => "حذف $what؟";
   String del_done(String what) => "تم حذف $what";
   String get a11y_add => "إضافة";
+  String a11y_named(String name, String value) => "$name، $value";
+  String get a11y_not_set => "غير محدد";
   String get a11y_locate => "تحديد موقعي";
   String get a11y_download => "تنزيل";
   String get a11y_qr => "رمز QR";
   String get a11y_edit => "تعديل";
   String get a11y_notifications => "الإشعارات";
+  String get a11y_decimal => "فاصلة عشرية";
+  String get a11y_delete_digit => "حذف رقم";
   String get cancel => "إلغاء";
   String get acc_active => "الحساب النشط";
   String get acc_not_signed_in => "لم يتم تسجيل الدخول";
@@ -1478,6 +1918,18 @@ class CommonStrings_ar extends CommonStrings {
   String get fam_self_add => "لا يمكنك إضافة نفسك — هذا رمزك أنت";
   String get fam_self_add_manual => "هذا اسمك أنت — أفراد الأسرة أشخاص آخرون";
   String get fam_scan_invalid => "هذا ليس رمز ملف بلسم";
+  String fam_scan_a11y_start(Gender gender) => "وجّه${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} الكاميرا نحو رمز QR. يهتز الهاتف عند قراءة الرمز.";
+  String fam_scan_a11y_hint(Gender gender) =>
+      "لم تتم قراءة أي رمز بعد. أبعد${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} الهاتف عن الرمز ببطء و${_select(gender, {
+            'female': 'أبقيه',
+            'other': 'أبقِه'
+          })} ثابتًا.";
   String fam_scan_failed(Gender gender) =>
       "تعذّرت قراءة الرمز — حاول${_select(gender, {
             'female': 'ي',
@@ -1506,6 +1958,7 @@ class CommonStrings_ar extends CommonStrings {
   String get offline_write => "لا يوجد اتصال. هذا يحتاج إلى إنترنت.";
   String get undo => "تراجع";
   String get offline_badge => "دون اتصال";
+  String a11y_remove(String what) => "إزالة $what";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1597,6 +2050,10 @@ class CommonStrings_ar extends CommonStrings {
         return del_done;
       case 'a11y_add':
         return a11y_add;
+      case 'a11y_named':
+        return a11y_named;
+      case 'a11y_not_set':
+        return a11y_not_set;
       case 'a11y_locate':
         return a11y_locate;
       case 'a11y_download':
@@ -1607,6 +2064,10 @@ class CommonStrings_ar extends CommonStrings {
         return a11y_edit;
       case 'a11y_notifications':
         return a11y_notifications;
+      case 'a11y_decimal':
+        return a11y_decimal;
+      case 'a11y_delete_digit':
+        return a11y_delete_digit;
       case 'cancel':
         return cancel;
       case 'acc_active':
@@ -1679,6 +2140,10 @@ class CommonStrings_ar extends CommonStrings {
         return fam_self_add_manual;
       case 'fam_scan_invalid':
         return fam_scan_invalid;
+      case 'fam_scan_a11y_start':
+        return fam_scan_a11y_start;
+      case 'fam_scan_a11y_hint':
+        return fam_scan_a11y_hint;
       case 'fam_scan_failed':
         return fam_scan_failed;
       case 'perm_camera_denied':
@@ -1727,6 +2192,8 @@ class CommonStrings_ar extends CommonStrings {
         return undo;
       case 'offline_badge':
         return offline_badge;
+      case 'a11y_remove':
+        return a11y_remove;
       default:
         return super[key];
     }
@@ -1836,6 +2303,31 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String get eqr_valid_for => "مدة الصلاحية";
   String get eqr_signin_required => "يلزم تسجيل الدخول";
   String get eqr_no_data => "لا توجد بيانات صحية بعد";
+  String get a11y_qr => "رمز QR للطوارئ.";
+  String a11y_qr_expires(String t) =>
+      "رمز QR للطوارئ. تنتهي صلاحية الرمز بعد $t.";
+  String get a11y_qr_expired => "رمز QR للطوارئ. انتهت صلاحية الرمز.";
+  String get a11y_qr_hint => "انقر نقرًا مزدوجًا لقراءة التفاصيل بصوت عالٍ.";
+  String a11y_days(int n) =>
+      "${_plural(n, one: 'يوم واحد', two: 'يومين', few: '$n أيام', many: '$n يومًا', other: '$n يوم')}";
+  String a11y_hours(int n) =>
+      "${_plural(n, one: 'ساعة واحدة', two: 'ساعتين', few: '$n ساعات', many: '$n ساعة', other: '$n ساعة')}";
+  String a11y_minutes(int n) =>
+      "${_plural(n, one: 'دقيقة واحدة', two: 'دقيقتين', few: '$n دقائق', many: '$n دقيقة', other: '$n دقيقة')}";
+  String a11y_seconds(int n) =>
+      "${_plural(n, one: 'ثانية واحدة', two: 'ثانيتين', few: '$n ثوانٍ', many: '$n ثانية', other: '$n ثانية')}";
+  String a11y_blood(String type) => "فصيلة الدم $type.";
+  String get a11y_blood_unknown => "فصيلة الدم غير مسجّلة.";
+  String a11y_blood_pos(String group) => "$group موجب";
+  String a11y_blood_neg(String group) => "$group سالب";
+  String a11y_allergies(String list) => "الحساسية: $list.";
+  String get a11y_no_allergies => "لا توجد حساسية معروفة.";
+  String a11y_conditions(String list) => "الأمراض المزمنة: $list.";
+  String get a11y_no_conditions => "لا توجد أمراض مزمنة.";
+  String a11y_contact(String name, String phone) =>
+      "جهة اتصال الطوارئ: $name، $phone.";
+  String get a11y_no_contact => "لا توجد جهة اتصال للطوارئ.";
+  String a11y_number(String service, String number) => "$service، $number";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -1971,6 +2463,44 @@ class EmergencyStrings_ar extends EmergencyStrings {
         return eqr_signin_required;
       case 'eqr_no_data':
         return eqr_no_data;
+      case 'a11y_qr':
+        return a11y_qr;
+      case 'a11y_qr_expires':
+        return a11y_qr_expires;
+      case 'a11y_qr_expired':
+        return a11y_qr_expired;
+      case 'a11y_qr_hint':
+        return a11y_qr_hint;
+      case 'a11y_days':
+        return a11y_days;
+      case 'a11y_hours':
+        return a11y_hours;
+      case 'a11y_minutes':
+        return a11y_minutes;
+      case 'a11y_seconds':
+        return a11y_seconds;
+      case 'a11y_blood':
+        return a11y_blood;
+      case 'a11y_blood_unknown':
+        return a11y_blood_unknown;
+      case 'a11y_blood_pos':
+        return a11y_blood_pos;
+      case 'a11y_blood_neg':
+        return a11y_blood_neg;
+      case 'a11y_allergies':
+        return a11y_allergies;
+      case 'a11y_no_allergies':
+        return a11y_no_allergies;
+      case 'a11y_conditions':
+        return a11y_conditions;
+      case 'a11y_no_conditions':
+        return a11y_no_conditions;
+      case 'a11y_contact':
+        return a11y_contact;
+      case 'a11y_no_contact':
+        return a11y_no_contact;
+      case 'a11y_number':
+        return a11y_number;
       default:
         return super[key];
     }
@@ -2020,6 +2550,12 @@ class HomeStrings_ar extends HomeStrings {
   String get sc_providers => "مقدّمو رعاية";
   String get sc_places => "مكان قريب";
   String get sc_records => "السجلات";
+  String sc_providers_n(int n) =>
+      "${_plural(n, zero: 'مقدّمي رعاية', one: 'مقدّم رعاية', two: 'مقدّما رعاية', few: 'مقدّمي رعاية', many: 'مقدّم رعاية', other: 'مقدّم رعاية')}";
+  String sc_places_n(int n) =>
+      "${_plural(n, zero: 'أماكن قريبة', one: 'مكان قريب', two: 'مكانان قريبان', few: 'أماكن قريبة', many: 'مكانًا قريبًا', other: 'مكان قريب')}";
+  String sc_documents_n(int n) =>
+      "${_plural(n, zero: 'مستندات', one: 'مستند', two: 'مستندان', few: 'مستندات', many: 'مستندًا', other: 'مستند')}";
   String viewing_member(String name) => "$name محدد";
   String member_ci_q(String name) => "كيف حال $name اليوم؟";
   String member_ci_note(Gender gender, String name) => "سجّل${_select(gender, {
@@ -2102,6 +2638,12 @@ class HomeStrings_ar extends HomeStrings {
         return sc_places;
       case 'sc_records':
         return sc_records;
+      case 'sc_providers_n':
+        return sc_providers_n;
+      case 'sc_places_n':
+        return sc_places_n;
+      case 'sc_documents_n':
+        return sc_documents_n;
       case 'viewing_member':
         return viewing_member;
       case 'member_ci_q':
@@ -2193,6 +2735,8 @@ class MedsStrings_ar extends MedsStrings {
   String rx_or_paste_url(Gender gender) =>
       "أو ${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} رابطاً";
   String get rx_url_ph => "https://…";
+  String get rx_a11y_need_content =>
+      "يلزم إرفاق صورة أو رابط أو إدخال اسم دواء للحفظ.";
   String get rx_med_name_ph => "اسم الدواء";
   String get rx_med_dose_ph => "الجرعة (مثال: 500 ملجم)";
   String get rx_med_desc_ph => "ملاحظات (اختياري)";
@@ -2252,6 +2796,7 @@ class MedsStrings_ar extends MedsStrings {
   String get med_ph_dose => "مثال: 500 ملجم";
   String get med_reminder_time => "وقت التذكير اليومي";
   String get med_add_btn => "إضافة الدواء";
+  String get med_a11y_need_name => "يلزم إدخال اسم الدواء للحفظ.";
   String get med_time_morning => "صباحاً";
   String get med_time_midday => "ظهراً";
   String get med_time_evening => "مساءً";
@@ -2282,6 +2827,12 @@ class MedsStrings_ar extends MedsStrings {
   String get med_changes_saved => "تم حفظ التعديلات";
   String med_edit_hint(Gender gender) =>
       "اضغط${_select(gender, {'female': 'ي', 'other': ''})} على دواء لتعديله.";
+  String get controlled => "خاضع للرقابة";
+  String dose_count(int n) =>
+      "${_plural(n, one: 'جرعة واحدة', two: 'جرعتين', few: '$n جرعات', many: '$n جرعة', other: '$n جرعة')}";
+  String adherence_a11y(int taken, String doses) =>
+      "أُخذت $taken من $doses خلال آخر 7 أيام";
+  String get adherence_none => "لم تكن هناك جرعات مجدولة خلال آخر 7 أيام";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2365,6 +2916,8 @@ class MedsStrings_ar extends MedsStrings {
         return rx_or_paste_url;
       case 'rx_url_ph':
         return rx_url_ph;
+      case 'rx_a11y_need_content':
+        return rx_a11y_need_content;
       case 'rx_med_name_ph':
         return rx_med_name_ph;
       case 'rx_med_dose_ph':
@@ -2471,6 +3024,8 @@ class MedsStrings_ar extends MedsStrings {
         return med_reminder_time;
       case 'med_add_btn':
         return med_add_btn;
+      case 'med_a11y_need_name':
+        return med_a11y_need_name;
       case 'med_time_morning':
         return med_time_morning;
       case 'med_time_midday':
@@ -2513,6 +3068,14 @@ class MedsStrings_ar extends MedsStrings {
         return med_changes_saved;
       case 'med_edit_hint':
         return med_edit_hint;
+      case 'controlled':
+        return controlled;
+      case 'dose_count':
+        return dose_count;
+      case 'adherence_a11y':
+        return adherence_a11y;
+      case 'adherence_none':
+        return adherence_none;
       default:
         return super[key];
     }
@@ -2599,9 +3162,9 @@ class OnboardingStrings_ar extends OnboardingStrings {
   String get w_create => "إنشاء حساب";
   String get w_device => "استخدمه على هذا الجهاز فقط";
   String get w_signin => "تسجيل الدخول";
-  String get w_or => "أو";
-  String get w_apple => "المتابعة مع Apple";
-  String get w_google => "المتابعة مع Google";
+  String get w_or_email => "أو بالبريد الإلكتروني";
+  String get w_apple => "المتابعة باستخدام Apple";
+  String get w_google => "المتابعة باستخدام Google";
   String get lang_to_en => "التبديل إلى الإنجليزية";
   String get lang_to_ar => "التبديل إلى العربية";
   String get pf_title => "عرّفنا بنفسك";
@@ -2645,8 +3208,8 @@ class OnboardingStrings_ar extends OnboardingStrings {
         return w_device;
       case 'w_signin':
         return w_signin;
-      case 'w_or':
-        return w_or;
+      case 'w_or_email':
+        return w_or_email;
       case 'w_apple':
         return w_apple;
       case 'w_google':
@@ -2729,6 +3292,7 @@ class WalkthroughStrings_ar extends WalkthroughStrings {
   String get wt_demo_pin3 => "معمل المدينة";
   String get wt_analytics_note =>
       "نجمع أيضًا بيانات استخدام مجهولة لتحسين بلسم — لا تشمل سجلاتك الصحية أبدًا. يمكنك إيقافها في أي وقت من الملف الشخصي ← الخصوصية والبيانات.";
+  String a11y_step(int n, int total) => "الخطوة $n من $total";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2790,6 +3354,8 @@ class WalkthroughStrings_ar extends WalkthroughStrings {
         return wt_demo_pin3;
       case 'wt_analytics_note':
         return wt_analytics_note;
+      case 'a11y_step':
+        return a11y_step;
       default:
         return super[key];
     }
@@ -2806,9 +3372,66 @@ class PrivacyStrings_ar extends PrivacyStrings {
   String get pv_analytics_h => "ساعدنا على تحسين التطبيق";
   String get pv_replay => "مشاركة تسجيلات الشاشة";
   String get pv_replay_h =>
-      "تسجيلات مُخفاة لشاشات تسجيل الدخول فقط — وليس شاشاتك الصحية أبدًا";
+      "فقط عندما يطلب منك دعم بلسم ذلك. يُسجِّل التطبيق مع إخفاء كل النصوص والصور، ويتوقف تلقائيًا بعد 7 أيام.";
+  String get pv_replay_on_h =>
+      "التسجيل يعمل الآن مع إخفاء كل النصوص والصور. يتوقف تلقائيًا بعد 7 أيام.";
+  String pv_replay_restart_h(Gender gender) => "أعِد${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} تشغيل بلسم لبدء التسجيل. يتوقف تلقائيًا بعد 7 أيام.";
+  String get pv_replay_code => "رمز الدعم";
+  String pv_replay_code_h(Gender gender) => "أرسل${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} هذا الرمز إلى دعم بلسم ليجدوا تسجيلك.";
+  String get pv_replay_code_copy => "نسخ رمز الدعم";
+  String get pv_replay_code_copied => "تم نسخ رمز الدعم";
   String get pv_research => "المساهمة في الأبحاث";
   String get pv_research_h => "بيانات مجهولة للأبحاث الطبية";
+  String pv_signin_disconnect_title(String provider) => "فصل $provider؟";
+  String pv_signin_disconnect_body(String provider) =>
+      "لن تتمكن من تسجيل الدخول باستخدام $provider بعد الآن. يمكنك ربطه مرة أخرى لاحقًا.";
+  String pv_signin_connect_a11y(String provider) => "ربط $provider";
+  String pv_signin_disconnect_a11y(String provider) => "فصل $provider";
+  String pv_signin_busy(String provider) => "جارٍ تحديث $provider…";
+  String get pv_signin_last =>
+      "هذه طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى قبل فصلها.";
+  String get pv_signin_load_failed =>
+      "تعذّر تحميل طرق تسجيل الدخول. انقر للمحاولة مرة أخرى.";
+  String get pv_signin_email_password => "البريد الإلكتروني وكلمة المرور";
+  String get pv_signin_add => "إضافة";
+  String get pv_signin_add_a11y => "إضافة بريد إلكتروني وكلمة مرور";
+  String get pv_email_add_title => "إضافة بريد إلكتروني وكلمة مرور";
+  String get pv_email_add_help =>
+      "سجّل الدخول ببريد إلكتروني وكلمة مرور أيضًا. سنرسل رمزًا لتأكيد أن البريد لك.";
+  String get pv_email_add_send => "إرسال الرمز";
+  String get pv_email_add_code_help =>
+      "أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى";
+  String get pv_email_add_code_label => "رمز التحقق";
+  String get pv_email_add_next => "متابعة";
+  String get pv_email_add_resend => "إرسال رمز جديد";
+  String get pv_email_add_change => "تغيير البريد الإلكتروني";
+  String get pv_email_add_pw_help => "اختر كلمة مرور لتسجيل الدخول بها";
+  String get pv_email_add_pw_label => "كلمة المرور";
+  String get pv_email_add_save => "إضافة البريد الإلكتروني وكلمة المرور";
+  String get pv_email_add_failed =>
+      "تعذّرت إضافة بريدك الإلكتروني. حاول مرة أخرى.";
+  String get pv_signin_set_pw => "تعيين كلمة مرور";
+  String get pv_signin_set_pw_a11y =>
+      "تعيين كلمة مرور لتسجيل الدخول بالبريد الإلكتروني";
+  String get pv_set_pw_title => "تعيين كلمة مرور";
+  String get pv_set_pw_help =>
+      "حسابك يستخدم هذا البريد الإلكتروني بالفعل. اختر كلمة مرور لتسجيل الدخول به أيضًا.";
+  String get pv_set_pw_confirm_label => "تأكيد كلمة المرور";
+  String get pv_set_pw_mismatch => "كلمتا المرور غير متطابقتين";
+  String get pv_set_pw_save => "تعيين كلمة المرور";
+  String get pv_set_pw_done =>
+      "تم تعيين كلمة المرور. يمكنك الآن تسجيل الدخول ببريدك الإلكتروني.";
+  String get pv_set_pw_failed => "تعذّر تعيين كلمة المرور. حاول مرة أخرى.";
+  String get pv_set_pw_no_email =>
+      "لا يوجد تسجيل دخول بالبريد الإلكتروني لهذا الحساب بعد. أغلق هذه النافذة وحدّث الحسابات المرتبطة.";
+  String get pv_set_pw_signed_out =>
+      "انتهت جلستك. سجّل الدخول مرة أخرى، ثم عيّن كلمة المرور.";
   String get pv_security => "الأمان";
   String get pv_bio => "قفل بالبصمة / الوجه";
   String pv_bio_h(Gender gender) =>
@@ -2871,10 +3494,88 @@ class PrivacyStrings_ar extends PrivacyStrings {
         return pv_replay;
       case 'pv_replay_h':
         return pv_replay_h;
+      case 'pv_replay_on_h':
+        return pv_replay_on_h;
+      case 'pv_replay_restart_h':
+        return pv_replay_restart_h;
+      case 'pv_replay_code':
+        return pv_replay_code;
+      case 'pv_replay_code_h':
+        return pv_replay_code_h;
+      case 'pv_replay_code_copy':
+        return pv_replay_code_copy;
+      case 'pv_replay_code_copied':
+        return pv_replay_code_copied;
       case 'pv_research':
         return pv_research;
       case 'pv_research_h':
         return pv_research_h;
+      case 'pv_signin_disconnect_title':
+        return pv_signin_disconnect_title;
+      case 'pv_signin_disconnect_body':
+        return pv_signin_disconnect_body;
+      case 'pv_signin_connect_a11y':
+        return pv_signin_connect_a11y;
+      case 'pv_signin_disconnect_a11y':
+        return pv_signin_disconnect_a11y;
+      case 'pv_signin_busy':
+        return pv_signin_busy;
+      case 'pv_signin_last':
+        return pv_signin_last;
+      case 'pv_signin_load_failed':
+        return pv_signin_load_failed;
+      case 'pv_signin_email_password':
+        return pv_signin_email_password;
+      case 'pv_signin_add':
+        return pv_signin_add;
+      case 'pv_signin_add_a11y':
+        return pv_signin_add_a11y;
+      case 'pv_email_add_title':
+        return pv_email_add_title;
+      case 'pv_email_add_help':
+        return pv_email_add_help;
+      case 'pv_email_add_send':
+        return pv_email_add_send;
+      case 'pv_email_add_code_help':
+        return pv_email_add_code_help;
+      case 'pv_email_add_code_label':
+        return pv_email_add_code_label;
+      case 'pv_email_add_next':
+        return pv_email_add_next;
+      case 'pv_email_add_resend':
+        return pv_email_add_resend;
+      case 'pv_email_add_change':
+        return pv_email_add_change;
+      case 'pv_email_add_pw_help':
+        return pv_email_add_pw_help;
+      case 'pv_email_add_pw_label':
+        return pv_email_add_pw_label;
+      case 'pv_email_add_save':
+        return pv_email_add_save;
+      case 'pv_email_add_failed':
+        return pv_email_add_failed;
+      case 'pv_signin_set_pw':
+        return pv_signin_set_pw;
+      case 'pv_signin_set_pw_a11y':
+        return pv_signin_set_pw_a11y;
+      case 'pv_set_pw_title':
+        return pv_set_pw_title;
+      case 'pv_set_pw_help':
+        return pv_set_pw_help;
+      case 'pv_set_pw_confirm_label':
+        return pv_set_pw_confirm_label;
+      case 'pv_set_pw_mismatch':
+        return pv_set_pw_mismatch;
+      case 'pv_set_pw_save':
+        return pv_set_pw_save;
+      case 'pv_set_pw_done':
+        return pv_set_pw_done;
+      case 'pv_set_pw_failed':
+        return pv_set_pw_failed;
+      case 'pv_set_pw_no_email':
+        return pv_set_pw_no_email;
+      case 'pv_set_pw_signed_out':
+        return pv_set_pw_signed_out;
       case 'pv_security':
         return pv_security;
       case 'pv_bio':
@@ -2998,6 +3699,8 @@ class ProfileStrings_ar extends ProfileStrings {
   String get conn_accounts => "الحسابات المرتبطة";
   String get conn_apple => "Apple ID";
   String get conn_google => "حساب Google";
+  String get conn_primary => "متصل";
+  String get conn_remove => "إزالة";
   String get conn_connect => "ربط";
   String get p_cond => "الملف الطبي";
   String get p_care => "فريق الرعاية";
@@ -3119,6 +3822,10 @@ class ProfileStrings_ar extends ProfileStrings {
         return conn_apple;
       case 'conn_google':
         return conn_google;
+      case 'conn_primary':
+        return conn_primary;
+      case 'conn_remove':
+        return conn_remove;
       case 'conn_connect':
         return conn_connect;
       case 'p_cond':
@@ -3463,6 +4170,15 @@ class RecordsStrings_ar extends RecordsStrings {
   String get att_paste_empty => "لا يوجد ما يُلصق.";
   String get att_one_file => "ملف واحد";
   String att_n_files(String n) => "$n ملفات";
+  String get att_a11y_photo => "مرفق صورة";
+  String get att_a11y_pdf => "مرفق PDF";
+  String att_a11y_of(String n, String total) => "$n من $total";
+  String get att_a11y_remove => "إزالة المرفق";
+  String get att_a11y_prev => "الملف السابق";
+  String get att_a11y_next => "الملف التالي";
+  String att_a11y_from(String title) => "من $title";
+  String att_a11y_from_on(String title, String date) => "من $title، $date";
+  String att_a11y_on(String date) => "بتاريخ $date";
   String rec_n_selected(String n) => "$n محدد";
   String rec_delete_n_title(String n) => "حذف $n من السجلات؟";
   String get rec_delete_n_body =>
@@ -3613,6 +4329,24 @@ class RecordsStrings_ar extends RecordsStrings {
         return att_one_file;
       case 'att_n_files':
         return att_n_files;
+      case 'att_a11y_photo':
+        return att_a11y_photo;
+      case 'att_a11y_pdf':
+        return att_a11y_pdf;
+      case 'att_a11y_of':
+        return att_a11y_of;
+      case 'att_a11y_remove':
+        return att_a11y_remove;
+      case 'att_a11y_prev':
+        return att_a11y_prev;
+      case 'att_a11y_next':
+        return att_a11y_next;
+      case 'att_a11y_from':
+        return att_a11y_from;
+      case 'att_a11y_from_on':
+        return att_a11y_from_on;
+      case 'att_a11y_on':
+        return att_a11y_on;
       case 'rec_n_selected':
         return rec_n_selected;
       case 'rec_delete_n_title':
@@ -4864,6 +5598,13 @@ class FamilyStrings_ar extends FamilyStrings {
             'female': 'صاحبة الحساب',
             'other': 'صاحب الحساب'
           })}";
+  String picker_you_a11y(Gender gender) => "${_select(gender, {
+            'female': 'أنتِ',
+            'other': 'أنت'
+          })}، ${_select(gender, {
+            'female': 'صاحبة الحساب',
+            'other': 'صاحب الحساب'
+          })}";
   String get manage_family => "إدارة العائلة";
   String picker_note(Gender gender) =>
       "هذه ملفات عائلتك على هذا الجهاز. لتبديل حساب بلسم نفسه، اضغط${_select(gender, {
@@ -5010,6 +5751,12 @@ class FamilyStrings_ar extends FamilyStrings {
             'female': 'تريدين',
             'other': 'تريد'
           })} أن يظهر";
+  String get f_a11y_need_name => "يلزم إدخال الاسم.";
+  String get f_a11y_name_long => "الاسم طويل جدًا.";
+  String get f_a11y_need_relation => "يلزم اختيار صلة القرابة.";
+  String get f_a11y_need_dob => "يلزم إدخال تاريخ الميلاد.";
+  String get f_a11y_dob_future => "لا يمكن أن يكون تاريخ الميلاد في المستقبل.";
+  String get f_a11y_need_sex => "يلزم اختيار الجنس.";
   String get f_group => "المجموعة";
   String get f_dob => "تاريخ الميلاد";
   String get f_dob_ph => "يوم / شهر / سنة";
@@ -5181,6 +5928,8 @@ class FamilyStrings_ar extends FamilyStrings {
         return picker_sub;
       case 'picker_you':
         return picker_you;
+      case 'picker_you_a11y':
+        return picker_you_a11y;
       case 'manage_family':
         return manage_family;
       case 'picker_note':
@@ -5375,6 +6124,18 @@ class FamilyStrings_ar extends FamilyStrings {
         return f_name;
       case 'f_name_ph':
         return f_name_ph;
+      case 'f_a11y_need_name':
+        return f_a11y_need_name;
+      case 'f_a11y_name_long':
+        return f_a11y_name_long;
+      case 'f_a11y_need_relation':
+        return f_a11y_need_relation;
+      case 'f_a11y_need_dob':
+        return f_a11y_need_dob;
+      case 'f_a11y_dob_future':
+        return f_a11y_dob_future;
+      case 'f_a11y_need_sex':
+        return f_a11y_need_sex;
       case 'f_group':
         return f_group;
       case 'f_dob':

@@ -13,6 +13,34 @@ Format — one entry per lesson, newest first:
 
 ---
 
+### No logical conditions in tests (2026-12-11)
+- **Mistake:** to split text contrast out of the real-font sweeps, `ScreenHarness.verify` grew a
+  `{bool textContrast = true}` flag checked with `if`, next to an existing `if (textScale >= largeTextScale)`, and the
+  new sweep built its names with `highContrast ? … : …` / `ar ? 'ar' : 'en'`. A test that branches can silently skip
+  the assertion it is meant to make.
+- **Rule:** no `if`, ternary or other branching in tests or in the assertions of test helpers. Give each check its own
+  method and have each test call exactly the checks it needs (`verifyLayout()`, `verifyNotCutShort()`,
+  `verifyTapTargets()`, `verifyTextContrast()`); build parameterised test names from records
+  (`for (final (language, ar) in [('en', false), ('ar', true)])`), and filter with `.where` rather than `if` in a loop.
+
+### An `autoDispose` draft needs a holder that lives as long as the form (2026-11-27)
+- **Mistake:** the add-member sheet kept its draft in an `autoDispose` family, but only the child bodies for the manual
+  and found modes watched it. Switching to the scan mode left no listener, so the draft was disposed and the typed name
+  was lost on the way back. The notifier tests passed because the test container held a listener for the whole run.
+- **Rule:** the widget that owns a form (its `State`) holds its draft with `ref.listenManual(provider, (_, __) {})` or a
+  `select` that never changes, not only the leaf widgets that read fields. A notifier test that listens for the whole run
+  cannot see this; test a form that changes mode or step through the widget, or check it on a device. Related: a
+  per-account provider that outlives the route (`mapViewProvider`, `careSearchProvider`) must `ref.watch(currentUserIdProvider)`
+  so it resets on sign-out like the other per-account state; the same goes for any new session-long provider.
+
+### An agreed plan is a go, not a stopping point (2026-11-27)
+- **Mistake:** asked to replace data-bearing `setState` with Riverpod 3, I read the rules, classified all 486 calls,
+  agreed the scope and PR shape with the user, then stopped and handed back a TODO and three questions. When asked
+  "did we finish?", no call had been migrated.
+- **Rule:** once the user has agreed scope and shape, execute it to the end in the same session. Open questions that
+  have a safe default (keep existing behaviour, do not delete, do not add persistence) are decided by that default and
+  listed in the PR body, not blocking. Report "done" only with the counts before and after and the analyze/test output.
+
 ### A signing-team change moves the iOS keychain (2026-11-27)
 - **Mistake:** for the App Store transfer I replaced the Apple Team ID everywhere (#171) and checked signing, entitlements
   and deep links, but not data. Keychain items are stored in an access group that starts with the Team ID, so builds of
@@ -64,3 +92,11 @@ Format — one entry per lesson, newest first:
   add new `setState` for data; migrate a screen's state when touching it. Propose enforcement (a lint with a baseline)
   instead of relying on the sentence in the standards.
 
+- **Rule (2026-12-06, replaces the 2026-12-04 no-`for` rule):** converting every loop (#198) made side-effect code harder to read: futures folded together, `Future.forEach` closures with `continue` turned into `return`, local functions declared only to satisfy the `forEach` lint. Use collection methods for transforms that build a new value; use `for-in` for side effects (sequential awaits, writes, disposals, test registration, early exits); collection-`for`/`if` in literals is fine. `.forEach` only with an existing tear-off. See `CODING_STANDARDS.md` §2. Brief every subagent with this rule.
+
+- **Rule (2026-12-06):** the user asked for accessibility in every change after #200 found whole features (meds,
+  logging, profile, settings, the body map) that TalkBack / VoiceOver could not use, plus ~15 contrast failures and
+  many sub-48dp targets that no test had looked at. Treat accessibility as part of "done" for any UI change, not a
+  later pass: add roles, labels, state and a guideline test in the same PR (see `CLAUDE.md`, Working Rules, and
+  `CODING_STANDARDS.md` §15). Nested `Semantics` that set the same flag don't merge — use the shared widgets'
+  `button:` / `semanticLabel:` parameters or wrap the call site, not both.

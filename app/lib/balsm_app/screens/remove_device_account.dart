@@ -18,6 +18,7 @@ Future<bool> confirmRemoveDeviceAccount(BuildContext context, PatientAppState s,
   if (forgotPassword) {
     final first = await showAppSheet<bool>(
       context,
+      name: 'auth/remove_device_forgot',
       builder: (_) => _ConfirmSheet(
         s: s,
         title: a.unlock_forgot,
@@ -29,6 +30,7 @@ Future<bool> confirmRemoveDeviceAccount(BuildContext context, PatientAppState s,
   }
   final ok = await showAppSheet<bool>(
     context,
+    name: 'auth/remove_device_confirm',
     builder: (_) => _ConfirmSheet(
       s: s,
       title: a.remove_device_confirm_title,
@@ -98,7 +100,10 @@ class _ConfirmSheet extends StatelessWidget {
                   child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
                 ),
                 const SizedBox(height: 8),
-                Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5)),
+                Text(
+                  body,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
+                ),
                 const SizedBox(height: 20),
                 PButton(
                   confirm,

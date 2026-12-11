@@ -101,7 +101,7 @@ class HomeScreen extends ConsumerWidget {
                         color: avatarColor,
                         onTap: () => family ? showFamilyAccountSheet(context) : showAccountSwitcher(context),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(child: HomeGreeting(firstName: firstName)),
                     ],
                   ),
@@ -276,32 +276,42 @@ class _AvatarButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Semantics(
+      // Its own node: otherwise the greeting beside it merges into this button.
+      container: true,
       button: true,
       label: s.strings.home.a11y_accounts,
       excludeSemantics: true,
+      onTap: onTap,
       child: Pressable(
         onTap: onTap,
         scale: 0.95,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Avatar(initials: initials, color: color, fontSize: FontSizes.body, ar: s.rtl),
-            // The canvas's status dot: 12px in the accent, ringed in the
-            // screen colour so it reads as cut out of the circle.
-            PositionedDirectional(
-              bottom: 0,
-              end: 0,
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: s.accent.main,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+        // The 44px avatar sits in a 48×48 tap target: as its own node the
+        // button must meet the minimum size by itself.
+        child: SizedBox.square(
+          dimension: 48,
+          child: Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Avatar(initials: initials, color: color, fontSize: FontSizes.body, ar: s.rtl),
+                // The canvas's status dot: 12px in the accent, ringed in the
+                // screen colour so it reads as cut out of the circle.
+                PositionedDirectional(
+                  bottom: 0,
+                  end: 0,
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: s.accent.main,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -326,29 +336,37 @@ class _Shortcut extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return PCard(
-      margin: const EdgeInsetsDirectional.only(top: 14),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      onTap: onTap,
-      child: Row(
-        children: [
-          IconSquare(icon, bg: iconBg, fg: iconFg),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                ),
-                const SizedBox(height: 1),
-                Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-              ],
+    // One button of its own: the card alone read as plain text with a tap.
+    return Semantics(
+      container: true,
+      button: true,
+      child: PCard(
+        margin: const EdgeInsetsDirectional.only(top: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        onTap: onTap,
+        child: Row(
+          children: [
+            IconSquare(icon, bg: iconBg, fg: iconFg),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle,
+                    style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Chevron(rtl: s.rtl),
-        ],
+            Chevron(rtl: s.rtl),
+          ],
+        ),
       ),
     );
   }
@@ -394,7 +412,7 @@ class _Shortcuts extends ConsumerWidget {
         iconFg: AppColors.hueMint600,
         label: s.strings.profile.p_care,
         count: team,
-        unit: s.strings.home.sc_providers,
+        unit: s.strings.home.sc_providers_n(team),
         onTap: () => openCareTeam(context),
         row: row,
       ),
@@ -404,7 +422,7 @@ class _Shortcuts extends ConsumerWidget {
         iconFg: AppColors.hueBlue,
         label: s.strings.care.map_nearby,
         count: nearby,
-        unit: s.strings.home.sc_places,
+        unit: s.strings.home.sc_places_n(nearby),
         onTap: () => s.setTab(AppTab.map),
         row: row,
       ),
@@ -414,15 +432,18 @@ class _Shortcuts extends ConsumerWidget {
         iconFg: AppColors.hueViolet,
         label: s.strings.home.sc_records,
         count: records,
-        unit: s.strings.records.rec_documents,
+        unit: s.strings.home.sc_documents_n(records),
         onTap: () => s.setTab(AppTab.records),
         row: row,
       ),
     ];
-    if (row) {
+    // Large text: three tiles across leave each label a few characters, so
+    // they stack full width instead.
+    if (row || BalsmWindow.isLargeText(context)) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, t) in tiles.indexed) ...[if (i > 0) const SizedBox(height: 8), t],
+          ...tiles.indexed.expand((e) => [if (e.$1 > 0) const SizedBox(height: 8), e.$2]),
         ],
       );
     }
@@ -430,7 +451,7 @@ class _Shortcuts extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, t) in tiles.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: t)],
+          ...tiles.indexed.expand((e) => [if (e.$1 > 0) const SizedBox(width: 8), Expanded(child: e.$2)]),
         ],
       ),
     );
@@ -550,7 +571,10 @@ class _ViewingBanner extends StatelessWidget {
                   style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 2),
-                Text(s.strings.home.viewing_own_data(s.gender), style: Typo.meta(ar: s.rtl).copyWith(height: 1.4)),
+                Text(
+                  s.strings.home.viewing_own_data(s.gender),
+                  style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.4),
+                ),
               ],
             ),
           ),
@@ -583,7 +607,7 @@ class HomeGreeting extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(s.strings.home.greet, style: Typo.meta(ar: s.rtl)),
+        Text(s.strings.home.greet, style: Typo.metaOf(context, ar: s.rtl)),
         if (name.isNotEmpty)
           Text(
             name,

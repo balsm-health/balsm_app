@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../localization/core_messages.dart';
 import '../tokens.dart';
 import 'balsm_round_button.dart';
+import 'min_tap_target.dart';
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -31,9 +32,12 @@ Future<DateTime?> showBalsmDatePicker(
   final isRtl = rtl ?? (Directionality.maybeOf(context) == TextDirection.rtl);
   final core = coreMessagesOf(context);
   return showModalBottomSheet<DateTime>(
+    routeSettings: const RouteSettings(name: 'date_picker'),
     context: context,
     backgroundColor: Colors.transparent,
     barrierColor: AppColors.scrim,
+    // Flutter's default reads the untranslated word "Scrim".
+    barrierLabel: core.sheet_scrim,
     isScrollControlled: true,
     builder: (_) => _BalsmDatePickerSheet(
       firstDate: _dateOnly(firstDate),
@@ -44,6 +48,7 @@ Future<DateTime?> showBalsmDatePicker(
       accent: accent,
       months: months ?? core.calendar_months.split('|'),
       weekdays: weekdays ?? core.calendar_weekdays.split('|'),
+      spokenWeekdays: core.calendar_weekdays_full.split('|'),
       rtl: isRtl,
     ),
   );
@@ -59,6 +64,7 @@ class _BalsmDatePickerSheet extends StatefulWidget {
     required this.accent,
     required this.months,
     required this.weekdays,
+    required this.spokenWeekdays,
     required this.rtl,
   });
 
@@ -70,6 +76,10 @@ class _BalsmDatePickerSheet extends StatefulWidget {
   final Color accent;
   final List<String> months;
   final List<String> weekdays;
+
+  /// [weekdays] in full, as a screen reader says them ("Su" was read as a
+  /// syllable).
+  final List<String> spokenWeekdays;
   final bool rtl;
 
   @override
@@ -103,6 +113,8 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
         }
       });
 
+  void _toggleYearMode() => setState(() => _yearMode = !_yearMode);
+
   void _next() => setState(() {
         if (_m == 11) {
           _m = 0;
@@ -114,10 +126,13 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
+    final core = coreMessagesOf(context);
     final rtl = widget.rtl;
     final firstWeekday = DateTime(_y, _m + 1).weekday % 7; // Sun = 0
     final daysIn = DateTime(_y, _m + 2, 0).day;
-    final years = [for (var y = widget.lastDate.year; y >= widget.firstDate.year; y--) y];
+    final yearCount = widget.lastDate.year - widget.firstDate.year + 1;
+    final years = List.generate(yearCount < 0 ? 0 : yearCount, (i) => widget.lastDate.year - i);
 
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -142,20 +157,23 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.title,
-                      style: const TextStyle(
-                        fontSize: FontSizes.subheadSm,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        widget.title,
+                        style: const TextStyle(
+                          fontSize: FontSizes.subheadSm,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
                   ),
                   BalsmRoundButton(
-                    icon: const Icon(Icons.close, size: 18, color: AppColors.textSecondary),
+                    icon: Icon(Icons.close, size: 18, color: palette.textSecondary),
                     size: 36,
                     onTap: () => Navigator.pop(context),
-                    semanticLabel: coreMessagesOf(context).common.close,
+                    semanticLabel: core.common.close,
                   ),
                 ],
               ),
@@ -170,64 +188,91 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         BalsmRoundButton.ghost(
-                          icon: const Icon(Icons.chevron_left, size: 22, color: AppColors.textSecondary),
+                          icon: Icon(Icons.chevron_left, size: 22, color: palette.textSecondary),
                           size: 36,
-                          onTap: _canPrev ? _prev : () {},
+                          onTap: _prev,
+                          enabled: _canPrev,
+                          semanticLabel: core.calendar_prev_month,
                         ),
-                        GestureDetector(
-                          onTap: () => setState(() => _yearMode = !_yearMode),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${widget.months[_m]} $_y',
-                                style: const TextStyle(
-                                  fontSize: FontSizes.subheadSm,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
+                        Semantics(
+                          button: true,
+                          label: '${widget.months[_m]} $_y',
+                          hint: core.calendar_choose_year,
+                          onTap: _toggleYearMode,
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _toggleYearMode,
+                            child: MinTapTarget(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${widget.months[_m]} $_y',
+                                    style: const TextStyle(
+                                      fontSize: FontSizes.subheadSm,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(Icons.keyboard_arrow_down, size: 18, color: palette.textTertiary),
+                                ],
                               ),
-                              const SizedBox(width: 4),
-                              const Icon(Icons.keyboard_arrow_down, size: 18, color: AppColors.textTertiary),
-                            ],
+                            ),
                           ),
                         ),
                         BalsmRoundButton.ghost(
-                          icon: const Icon(Icons.chevron_right, size: 22, color: AppColors.textSecondary),
+                          icon: Icon(Icons.chevron_right, size: 22, color: palette.textSecondary),
                           size: 36,
-                          onTap: _canNext ? _next : () {},
+                          onTap: _next,
+                          enabled: _canNext,
+                          semanticLabel: core.calendar_next_month,
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
                     if (_yearMode)
-                      GridView.count(
+                      GridView(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: 4,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        childAspectRatio: 1.9,
+                        // A fixed 48 row, not an aspect ratio: on a narrow phone
+                        // 1.9:1 made the year cells too short to hit.
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 4,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          mainAxisExtent: BalsmWindow.touchTarget,
+                        ),
                         children: years
                             .map(
-                              (y) => GestureDetector(
-                                onTap: () => setState(() {
-                                  _y = y;
-                                  _yearMode = false;
-                                }),
-                                child: Container(
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(AppRadii.control),
-                                    border: Border.all(color: y == _y ? widget.accent : AppColors.border, width: 1.5),
-                                    color: y == _y ? widget.accent : AppColors.surface,
-                                  ),
-                                  child: Text(
-                                    '$y',
-                                    style: TextStyle(
-                                      fontSize: FontSizes.bodySm,
-                                      fontWeight: FontWeight.w600,
-                                      color: y == _y ? AppColors.white : AppColors.textPrimary,
+                              (y) => Semantics(
+                                button: true,
+                                selected: y == _y,
+                                inMutuallyExclusiveGroup: true,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => setState(() {
+                                    _y = y;
+                                    _yearMode = false;
+                                  }),
+                                  child: Container(
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(AppRadii.control),
+                                      border: Border.all(
+                                        color: y == _y ? widget.accent : palette.border,
+                                        width: palette.outline(1.5, focused: y == _y),
+                                      ),
+                                      color: y == _y ? widget.accent : AppColors.surface,
+                                    ),
+                                    child: Text(
+                                      '$y',
+                                      style: TextStyle(
+                                        fontSize: FontSizes.bodySm,
+                                        fontWeight: FontWeight.w600,
+                                        color: y == _y ? AppColors.white : AppColors.textPrimary,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -237,16 +282,17 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                       )
                     else ...[
                       Row(
-                        children: widget.weekdays
+                        children: widget.weekdays.indexed
                             .map(
-                              (w) => Expanded(
+                              (e) => Expanded(
                                 child: Center(
                                   child: Text(
-                                    w,
-                                    style: const TextStyle(
+                                    e.$2,
+                                    semanticsLabel: widget.spokenWeekdays.elementAtOrNull(e.$1),
+                                    style: TextStyle(
                                       fontSize: FontSizes.meta,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.textTertiary,
+                                      color: palette.textTertiary,
                                     ),
                                   ),
                                 ),
@@ -262,38 +308,51 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                         mainAxisSpacing: 2,
                         crossAxisSpacing: 2,
                         children: [
-                          for (var i = 0; i < firstWeekday; i++) const SizedBox(),
-                          for (var d = 1; d <= daysIn; d++)
-                            Builder(
+                          ...List.generate(firstWeekday, (_) => const SizedBox()),
+                          ...List.generate(daysIn, (i) => i + 1).map(
+                            (d) => Builder(
                               builder: (_) {
                                 final date = DateTime(_y, _m + 1, d);
                                 final disabled = date.isBefore(widget.firstDate) || date.isAfter(widget.lastDate);
                                 final active =
                                     _sel != null && _sel!.year == _y && _sel!.month == _m + 1 && _sel!.day == d;
-                                return GestureDetector(
-                                  onTap: disabled ? null : () => setState(() => _sel = date),
-                                  child: Container(
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: active ? widget.accent : Colors.transparent,
-                                    ),
-                                    child: Text(
-                                      '$d',
-                                      style: TextStyle(
-                                        fontSize: FontSizes.bodySm,
-                                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                                        color: disabled
-                                            ? AppColors.ink200
-                                            : active
-                                                ? AppColors.white
-                                                : AppColors.textPrimary,
+                                final pick = disabled ? null : () => setState(() => _sel = date);
+                                // A bare "20" means little out of the grid: the
+                                // node speaks the whole date, its selection and
+                                // whether it is in range.
+                                return Semantics(
+                                  button: true,
+                                  enabled: !disabled,
+                                  selected: active,
+                                  label: '$d ${widget.months[_m]} $_y',
+                                  onTap: pick,
+                                  excludeSemantics: true,
+                                  child: GestureDetector(
+                                    onTap: pick,
+                                    child: Container(
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: active ? widget.accent : Colors.transparent,
+                                      ),
+                                      child: Text(
+                                        '$d',
+                                        style: TextStyle(
+                                          fontSize: FontSizes.bodySm,
+                                          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                                          color: disabled
+                                              ? AppColors.ink200
+                                              : active
+                                                  ? AppColors.white
+                                                  : AppColors.textPrimary,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 );
                               },
                             ),
+                          ),
                         ],
                       ),
                     ],
@@ -304,23 +363,27 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
             ),
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(20, 8, 20, MediaQuery.paddingOf(context).bottom + 20),
-              child: Opacity(
-                opacity: _sel != null ? 1 : 0.4,
-                child: GestureDetector(
-                  onTap: _sel != null ? () => Navigator.pop(context, _sel) : null,
-                  child: Container(
-                    height: 52,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: widget.accent,
-                      borderRadius: BorderRadius.circular(AppRadii.lg),
-                    ),
-                    child: Text(
-                      widget.confirmLabel,
-                      style: const TextStyle(
-                        fontSize: FontSizes.body,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.white,
+              child: Semantics(
+                button: true,
+                enabled: _sel != null,
+                child: Opacity(
+                  opacity: _sel != null ? 1 : 0.4,
+                  child: GestureDetector(
+                    onTap: _sel != null ? () => Navigator.pop(context, _sel) : null,
+                    child: Container(
+                      height: 52,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: widget.accent,
+                        borderRadius: BorderRadius.circular(AppRadii.lg),
+                      ),
+                      child: Text(
+                        widget.confirmLabel,
+                        style: const TextStyle(
+                          fontSize: FontSizes.body,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.white,
+                        ),
                       ),
                     ),
                   ),

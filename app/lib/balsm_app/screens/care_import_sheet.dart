@@ -9,6 +9,7 @@ import 'package:profile/profile.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import 'care_import_draft.dart';
 import 'care_team_screen.dart';
 
 /// Review sheet for contacts picked from the phone's address book
@@ -41,12 +42,11 @@ class CareImportSheet extends ConsumerStatefulWidget {
 }
 
 class _CareImportSheetState extends ConsumerState<CareImportSheet> {
-  /// Drafts the patient has picked so far, newest last.
-  final List<ImportedContact> _picked = [];
+  /// This sheet's [careImportProvider] key: the picked contacts and the ticks
+  /// live there.
+  final Object _form = Object();
 
-  /// Ids currently ticked. Everything picked starts ticked — the patient chose
-  /// it in the OS picker a moment ago.
-  final Set<String> _selected = {};
+  CareImportNotifier get _draft => ref.read(careImportProvider(_form).notifier);
 
   /// Which row has its type chips open.
   String? _typeOpen;
@@ -63,7 +63,7 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_openedOnce) {
+      if (!_openedOnce && mounted) {
         _openedOnce = true;
         unawaited(_pick());
       }
@@ -76,31 +76,13 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
     super.dispose();
   }
 
-  Future<void> _pick() async {
-    final picker = ref.read(contactPickerProvider);
-    final picked = await picker.pick();
-    if (picked == null || picked.isEmpty || !mounted) return;
-
-    setState(() {
-      for (final c in picked) {
-        // The OS lets the same contact be chosen twice; the sheet should not
-        // show it twice.
-        final key = contactPhoneKey(c.phones.isEmpty ? null : c.phones.first);
-        final already = _picked.any(
-          (p) => p.id == c.id || (key.isNotEmpty && contactPhoneKey(p.phones.isEmpty ? null : p.phones.first) == key),
-        );
-        if (already) continue;
-        _picked.add(c);
-        _selected.add(c.id);
-      }
-    });
-  }
+  Future<void> _pick() => _draft.pick();
 
   Future<void> _import(List<CareProvider> team) async {
     final userId = ref.read(currentUserIdProvider);
     if (userId == null || _busy) return;
 
-    final chosen = _picked.where((c) => _selected.contains(c.id) && !c.isAlreadyOnTeam(team)).toList();
+    final chosen = ref.read(careImportProvider(_form)).chosen(team);
     if (chosen.isEmpty) return;
 
     setState(() => _busy = true);
@@ -115,29 +97,20 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
   }
 
   void _setType(ImportedContact c, CareProviderType type) {
-    setState(() {
-      final i = _picked.indexWhere((p) => p.id == c.id);
-      if (i != -1) _picked[i] = c.withType(type);
-      _typeOpen = null;
-    });
+    _draft.setType(c.id, type);
+    setState(() => _typeOpen = null);
   }
 
   /// Rows matching the search box, by name or number.
-  List<ImportedContact> _shown() {
+  List<ImportedContact> _shown(List<ImportedContact> picked) {
     final q = _search.text.trim().toLowerCase();
-    if (q.isEmpty) return _picked;
-    return _picked.where((c) => '${c.name} ${c.phones.join(' ')}'.toLowerCase().contains(q)).toList();
+    if (q.isEmpty) return picked;
+    return picked.where((c) => '${c.name} ${c.phones.join(' ')}'.toLowerCase().contains(q)).toList();
   }
 
   /// Ticks or clears every row the patient is still allowed to tick.
   void _toggleAll(List<ImportedContact> selectable, {required bool allOn}) {
-    setState(() {
-      if (allOn) {
-        _selected.removeAll(selectable.map((c) => c.id));
-      } else {
-        _selected.addAll(selectable.map((c) => c.id));
-      }
-    });
+    _draft.toggleAll(selectable.map((c) => c.id), allOn: allOn);
     unawaited(HapticFeedback.selectionClick());
   }
 
@@ -147,13 +120,16 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
     final c = s.strings.care;
     final team = ref.watch(careTeamProvider).value ?? const <CareProvider>[];
     final picker = ref.read(contactPickerProvider);
+    final draft = ref.watch(careImportProvider(_form));
+    final picked = draft.picked;
+    final selected = draft.selected;
 
-    final shown = _shown();
+    final shown = _shown(picked);
     // Rows the patient can still act on: anyone already on the team is shown as
     // such rather than offered again, so they are not part of "select all".
     final selectable = shown.where((p) => !p.isAlreadyOnTeam(team)).toList();
-    final allOn = selectable.isNotEmpty && selectable.every((p) => _selected.contains(p.id));
-    final count = _picked.where((p) => !p.isAlreadyOnTeam(team) && _selected.contains(p.id)).length;
+    final allOn = selectable.isNotEmpty && selectable.every((p) => selected.contains(p.id));
+    final count = draft.chosen(team).length;
 
     // A real material surface, not a decorated box: the search field is a
     // `TextField`, which asserts on a missing [Material] ancestor, and
@@ -198,13 +174,13 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                   children: [
                     Text(
                       picker.isAvailable ? c.care_import_note(s.gender) : c.care_import_unavailable,
-                      style: Typo.meta(ar: s.rtl).copyWith(height: 1.5),
+                      style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5),
                     ),
                     const SizedBox(height: 14),
                     // The design puts "choose more contacts" above the list, not under
                     // it: reaching the picker again should not mean scrolling past
                     // everything already picked.
-                    if (picker.isAvailable && _picked.isNotEmpty) ...[
+                    if (picker.isAvailable && picked.isNotEmpty) ...[
                       PButton(
                         c.care_import_more,
                         icon: LucideIcons.contactRound,
@@ -216,13 +192,13 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                       ),
                       const SizedBox(height: 14),
                     ],
-                    if (_picked.isEmpty)
+                    if (picked.isEmpty)
                       _EmptyPick(s: s, onPick: picker.isAvailable && !_busy ? _pick : null)
                     else ...[
                       // The prototype searches a full address book. Here it filters
                       // what the picker returned, which earns a box once the patient
                       // has picked a screenful.
-                      if (_picked.length >= 8) ...[
+                      if (picked.length >= 8) ...[
                         _SearchField(controller: _search, onChanged: () => setState(() {})),
                         const SizedBox(height: 12),
                       ],
@@ -237,7 +213,7 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                                   fontSize: FontSizes.meta,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: s.rtl ? 0 : 1.4,
-                                  color: AppColors.textTertiary,
+                                  color: ContrastPalette.of(context).textTertiary,
                                 ),
                               ),
                             ),
@@ -253,26 +229,29 @@ class _CareImportSheetState extends ConsumerState<CareImportSheet> {
                           ],
                         ),
                       ),
-                      for (final contact in shown)
-                        _ContactRow(
+                      ...shown.map(
+                        (contact) => _ContactRow(
                           s: s,
                           contact: contact,
                           onTeam: contact.isAlreadyOnTeam(team),
-                          selected: _selected.contains(contact.id),
+                          selected: selected.contains(contact.id),
                           typeOpen: _typeOpen == contact.id,
                           onToggle: () {
-                            setState(() {
-                              _selected.contains(contact.id) ? _selected.remove(contact.id) : _selected.add(contact.id);
-                            });
+                            _draft.toggle(contact.id);
                             unawaited(HapticFeedback.selectionClick());
                           },
                           onTypeTap: () => setState(() => _typeOpen = _typeOpen == contact.id ? null : contact.id),
                           onType: (t) => _setType(contact, t),
                         ),
+                      ),
                       if (shown.isEmpty)
                         Padding(
                           padding: const EdgeInsetsDirectional.fromSTEB(0, 24, 0, 8),
-                          child: Text(c.care_import_no_match, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+                          child: Text(
+                            c.care_import_no_match,
+                            textAlign: TextAlign.center,
+                            style: Typo.metaOf(context, ar: s.rtl),
+                          ),
                         ),
                     ],
                   ],
@@ -325,22 +304,24 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return TextField(
-      controller: controller,
-      onChanged: (_) => onChanged(),
-      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-      decoration: InputDecoration(
-        hintText: s.strings.care.care_import_search,
-        hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textHint),
-        filled: true,
-        fillColor: AppColors.white,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 13),
-        prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textTertiary),
-        prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
-        border: _border(AppColors.border),
-        enabledBorder: _border(AppColors.border),
-        focusedBorder: _border(s.accent.main),
+    return Semantics(
+      label: s.strings.care.care_import_search,
+      child: TextField(
+        controller: controller,
+        onChanged: (_) => onChanged(),
+        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+        decoration: InputDecoration(
+          hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
+          filled: true,
+          fillColor: AppColors.white,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 13),
+          prefixIcon: Icon(LucideIcons.search, size: 17, color: ContrastPalette.of(context).textTertiary),
+          prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
+          border: _border(ContrastPalette.of(context).border),
+          enabledBorder: _border(ContrastPalette.of(context).border),
+          focusedBorder: _border(s.accent.main),
+        ).withUnspokenHint(s.strings.care.care_import_search),
       ),
     );
   }
@@ -375,19 +356,20 @@ class _EmptyPick extends StatelessWidget {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: s.accent.bg, shape: BoxShape.circle),
-            child: Icon(LucideIcons.contactRound, size: 24, color: s.accent.main),
+            child: Icon(LucideIcons.contactRound, size: 24, color: ContrastPalette.of(context).accent(s.accent).main),
           ),
           const SizedBox(height: 12),
           Text(
             c.care_import_empty,
             textAlign: TextAlign.center,
-            style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+            style: Typo.body(ar: s.rtl)
+                .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 4),
           Text(
             c.care_import_empty_h(s.gender),
             textAlign: TextAlign.center,
-            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5),
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
           ),
           if (onPick != null) ...[
             const SizedBox(height: 16),
@@ -487,8 +469,10 @@ class _ContactRow extends StatelessWidget {
                                 ar: s.rtl,
                                 child: Text(
                                   initials,
-                                  style: Typo.bodySm(ar: s.rtl)
-                                      .copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                                  style: Typo.bodySm(ar: s.rtl).copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: ContrastPalette.of(context).textSecondary,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -514,7 +498,8 @@ class _ContactRow extends StatelessWidget {
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                                            style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                                            style: Typo.meta(ar: s.rtl)
+                                                .copyWith(color: ContrastPalette.of(context).textTertiary),
                                           ),
                                         ),
                                       ),
@@ -552,14 +537,15 @@ class _ContactRow extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    for (final t in CareProviderType.values)
-                      BChip(
+                    ...CareProviderType.values.map(
+                      (t) => BChip(
                         careTypeLabel(c, t),
                         active: t == contact.type,
                         accent: s.accent.main,
                         ar: s.rtl,
                         onTap: () => onType(t),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -583,7 +569,8 @@ class _OnTeamBadge extends StatelessWidget {
           s.strings.care.care_import_on_team,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textTertiary),
+          style: Typo.meta(ar: s.rtl)
+              .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textTertiary),
         ),
       );
 }
@@ -604,7 +591,10 @@ class _Tick extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadii.sm),
-          border: Border.all(color: on ? accent : AppColors.borderStrong, width: 1.5),
+          border: Border.all(
+            color: on ? accent : ContrastPalette.of(context).borderStrong,
+            width: ContrastPalette.of(context).outline(1.5),
+          ),
           color: on ? accent : AppColors.white,
         ),
         child: on ? const Icon(LucideIcons.check, size: 14, color: AppColors.white) : null,
@@ -627,6 +617,7 @@ class _TypeChip extends StatelessWidget {
       expanded: open,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: MinTapTarget(
         child: Pressable(
           onTap: onTap,
@@ -635,7 +626,7 @@ class _TypeChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: s.accent.main),
+              border: Border.all(color: ContrastPalette.of(context).accent(s.accent).main),
               color: s.accent.bg,
             ),
             child: Row(

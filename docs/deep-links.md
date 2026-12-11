@@ -23,6 +23,8 @@ Every route works in both forms:
 | `/delete-account` | Account deletion | — | public |
 | `/delete-account-cancel` | Cancel pending deletion | — | public |
 | `/auth/link?t={token}` | Magic sign-in | `t` = single-use token | public |
+| `/deletion/confirm?token={token}` | Confirm account deletion (emailed link) | `token` (older `t`) = single-use, 24 h | public — `balsm://` only today, see below |
+| `/deletion/cancel?token={token}` | Cancel the deletion request (emailed link) | same | public — `balsm://` only today, see below |
 | `/map?type={types}` | Care map, pre-filtered | `type` = one or more of `hospital` `clinic` `dentist` `pharmacy` `lab` `scan` `store` — comma list or repeated; unknown values ignored; none = All | signed in |
 | `/home` `/meds` `/profile` `/rx` `/records` `/trends` | That tab | — | signed in |
 | `/profile/medical` | Medical profile | — | signed in |
@@ -91,3 +93,43 @@ They're deployed with the web app, as a Worker on `app.balsm.health`:
 
 Free personal-team iOS signing (`Runner-Personal.entitlements`) has no associated
 domains, so Universal Links can't work in those builds. Use `balsm://` there.
+
+### Emailed deletion links (API host) — TODO
+
+The deletion confirmation email links to the **API host**
+(`https://api.balsm.health/deletion/confirm?token=…`, `api-stg` on staging), not
+to `app.balsm.health`. The app routes those paths (`DeletionEmailLinkTarget` →
+`DeletionLinkScreen`, which calls the JSON `POST /deletion/confirm` or
+`POST /deletion/cancel` with the token in the body), and `balsm://deletion/…`
+opens it today. The https link does **not** open the app yet: the API host
+serves no association file, so the web page the server renders stays the working
+path. Until then nothing below is configured, on purpose — an associated domain
+or an `autoVerify` intent filter for a host without the files only fails
+verification (and on Android 11 and older a failed host makes every host in the
+app fail).
+
+To turn it on:
+
+1. API: serve `/.well-known/apple-app-site-association` (team `56V9N23Y78` and
+   `8F78S7D344`, bundle `app.balsm.health`, components `/deletion/confirm` and
+   `/deletion/cancel`) and `/.well-known/assetlinks.json` (same two
+   certificates as above) on `api.balsm.health` and `api-stg.balsm.health`,
+   as `application/json`, no redirect.
+2. iOS: add `applinks:api.balsm.health` (and `applinks:api-stg.balsm.health`) to
+   `ios/Runner/Runner.entitlements` only — never `Runner-Personal.entitlements`.
+   The App ID already has Associated Domains, so no profile change is needed
+   for a new domain.
+3. Android: add an `autoVerify` intent filter for those hosts with
+   `pathPrefix` `/deletion/confirm` and `/deletion/cancel`.
+4. Extend `app/test/deep_link_config_test.dart` to check the three agree.
+
+If the app cannot finish a link (offline, an older server), "Open in browser"
+shows the server's page in an in-app browser view, which never hands the link
+back to the app. It always opens `/deletion/{confirm|cancel}?token=…` on the
+API host the app talks to: a link on any other host (`balsm://`, the web app's
+own domain) is rebuilt there, so on web it cannot route back into the app.
+
+The in-app `POST /deletion/confirm` and `/deletion/cancel` calls are public:
+they are marked `kPublicRequest`, so they carry no bearer token, go out in
+device-only mode, and a `401` on them never refreshes or signs out.
+

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction, SemanticsService;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -60,6 +62,7 @@ mixin DeleteKit<W extends StatefulWidget, K> on State<W> {
     required FutureOr<void> Function() onConfirmed,
   }) async {
     final ok = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'delete_confirm'),
       context: context,
       barrierColor: AppColors.scrim,
       builder: (_) => ConfirmDeleteDialog(title: title, body: body),
@@ -389,26 +392,32 @@ class _SwipeRowState extends State<SwipeRow> {
         );
         final row = widget.selecting
             ? Semantics(
+                container: true,
                 checked: widget.selected,
                 label: widget.label,
                 child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onToggle, child: content),
               )
-            : GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.open ? widget.onClose : null,
-                onLongPress: widget.onLongPress,
-                onHorizontalDragStart: (_) {
-                  _base = rest;
-                  _dx = 0;
-                  setState(() => _drag = rest);
-                },
-                onHorizontalDragUpdate: (e) {
-                  _dx += e.delta.dx;
-                  setState(() => _drag = ((_base + _dx) * dir).clamp(0.0, w) * dir);
-                },
-                onHorizontalDragEnd: (_) => _settle(w),
-                onHorizontalDragCancel: () => _settle(w),
-                child: content,
+            // A swipe is out of reach of a screen reader, so Delete is also a
+            // custom action on the row (TalkBack / VoiceOver actions menu).
+            : Semantics(
+                customSemanticsActions: {CustomSemanticsAction(label: widget.deleteLabel): widget.onDelete},
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.open ? widget.onClose : null,
+                  onLongPress: widget.onLongPress,
+                  onHorizontalDragStart: (_) {
+                    _base = rest;
+                    _dx = 0;
+                    setState(() => _drag = rest);
+                  },
+                  onHorizontalDragUpdate: (e) {
+                    _dx += e.delta.dx;
+                    setState(() => _drag = ((_base + _dx) * dir).clamp(0.0, w) * dir);
+                  },
+                  onHorizontalDragEnd: (_) => _settle(w),
+                  onHorizontalDragCancel: () => _settle(w),
+                  child: content,
+                ),
               );
         return ClipRRect(borderRadius: BorderRadius.circular(widget.radius), child: row);
       },
@@ -445,7 +454,7 @@ class SelectCheck extends StatelessWidget {
         decoration: BoxDecoration(
           color: on ? AccentScope.of(context).main : AppColors.white,
           borderRadius: BorderRadius.circular(_checkRadius),
-          border: on ? null : Border.all(color: AppColors.ink300, width: 2),
+          border: on ? null : Border.all(color: ContrastPalette.of(context).borderStrong, width: 2),
         ),
         child: on ? const Icon(LucideIcons.check, size: 16, color: AppColors.white) : null,
       );
@@ -464,7 +473,7 @@ class RowMoreButton extends StatelessWidget {
         semanticLabel: AppScope.of(context).strings.common.del_options(label),
         ghost: true,
         iconSize: 18,
-        fg: AppColors.textTertiary,
+        fg: ContrastPalette.of(context).textTertiary,
         onTap: () => onTap(context),
       );
 }
@@ -478,6 +487,7 @@ class ConfirmDeleteDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     return Dialog(
       backgroundColor: AppColors.white,
@@ -509,7 +519,7 @@ class ConfirmDeleteDialog extends StatelessWidget {
                     .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.35),
               ),
               const SizedBox(height: 6),
-              Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5)),
+              Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: palette.textSecondary, height: 1.5)),
               const SizedBox(height: 20),
               PButton(
                 s.strings.common.del,
@@ -566,12 +576,43 @@ class SelectionBar extends StatelessWidget {
 }
 
 /// Design's dark "deleted" notice, announced to screen readers as it appears.
-class DoneToast extends StatelessWidget {
+///
+/// A live region is enough for TalkBack, but VoiceOver does not read a live
+/// region that appears; on iOS the text is also sent as an announcement, when
+/// the toast appears and whenever its text changes.
+class DoneToast extends StatefulWidget {
   const DoneToast({required this.text, super.key});
   final String text;
 
   @override
+  State<DoneToast> createState() => _DoneToastState();
+}
+
+class _DoneToastState extends State<DoneToast> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _announce();
+  }
+
+  @override
+  void didUpdateWidget(DoneToast oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) _announce(force: true);
+  }
+
+  bool _announced = false;
+
+  void _announce({bool force = false}) {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    if (_announced && !force) return;
+    _announced = true;
+    unawaited(SemanticsService.sendAnnouncement(View.of(context), widget.text, Directionality.of(context)));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final text = widget.text;
     final s = AppScope.of(context);
     return Semantics(
       liveRegion: true,

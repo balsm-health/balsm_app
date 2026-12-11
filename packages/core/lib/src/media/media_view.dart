@@ -57,7 +57,7 @@ class _MediaViewState extends ConsumerState<MediaView> {
   @override
   void initState() {
     super.initState();
-    final ids = [for (final a in widget.media.userAxes) a.id];
+    final ids = widget.media.userAxes.map((a) => a.id).toList();
     if (ids.isNotEmpty) unawaited(ref.read(mediaChoicesProvider.notifier).load(ids));
   }
 
@@ -88,11 +88,12 @@ class _MediaViewState extends ConsumerState<MediaView> {
                   child: Image(image: image, fit: BoxFit.contain, excludeFromSemantics: true),
                 ),
               ),
-              for (final axis in media.userAxes)
-                Padding(
+              ...media.userAxes.map(
+                (axis) => Padding(
                   padding: const EdgeInsetsDirectional.only(top: 8),
                   child: _AxisSwitch(axis: axis, selected: values[axis.id]),
                 ),
+              ),
               if (widget.footer case final footer?) footer,
             ],
           ),
@@ -190,15 +191,18 @@ Future<void> precacheMedia(
 }) {
   final app = mediaAppAxes(context);
   final minWidth = (slotWidth ?? MediaQuery.sizeOf(context).width) * MediaQuery.devicePixelRatioOf(context);
-  final urls = <String>{
-    for (final m in media)
-      for (final values in MediaSelector.everyUserContext(m, app: app))
-        if (MediaSelector.rendition(m, values, minWidth: minWidth) case final r?) ...[
-          r.file.uri.toString(),
-          if (r.thumbnail case final t?) t.uri.toString(),
-        ],
-  };
-  return Future.wait([
-    for (final url in urls) precacheImage(imageFor(url), context, onError: (_, __) {}),
-  ]);
+  final urls = media
+      .expand(
+        (m) => MediaSelector.everyUserContext(m, app: app)
+            .map((values) => MediaSelector.rendition(m, values, minWidth: minWidth))
+            .nonNulls
+            .expand(
+              (r) => [
+                r.file.uri.toString(),
+                if (r.thumbnail case final t?) t.uri.toString(),
+              ],
+            ),
+      )
+      .toSet();
+  return Future.wait(urls.map((url) => precacheImage(imageFor(url), context, onError: (_, __) {})));
 }

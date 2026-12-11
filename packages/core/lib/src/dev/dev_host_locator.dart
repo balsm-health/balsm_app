@@ -177,16 +177,19 @@ class DevHostLocator {
       _log('cannot list network interfaces: ${e.message}');
       return const [];
     }
-    for (final iface in interfaces) {
+    bool isLan(NetworkInterface iface) {
       final name = iface.name.toLowerCase();
-      if (name.startsWith('pdp_ip') || name.startsWith('utun') || name.startsWith('ipsec')) continue;
-      for (final addr in iface.addresses) {
-        final ip = addr.address;
-        if (ip.startsWith('169.254.')) continue;
-        final dot = ip.lastIndexOf('.');
-        if (dot > 0) prefixes.add(ip.substring(0, dot));
-      }
+      return !(name.startsWith('pdp_ip') || name.startsWith('utun') || name.startsWith('ipsec'));
     }
+
+    prefixes.addAll(
+      interfaces
+          .where(isLan)
+          .expand((iface) => iface.addresses)
+          .map((addr) => addr.address)
+          .where((ip) => !ip.startsWith('169.254.') && ip.lastIndexOf('.') > 0)
+          .map((ip) => ip.substring(0, ip.lastIndexOf('.'))),
+    );
     return prefixes.toList();
   }
 }

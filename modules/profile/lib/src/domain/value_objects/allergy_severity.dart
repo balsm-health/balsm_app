@@ -27,16 +27,11 @@ enum AllergySeverity {
   ///
   /// Null rather than a throw: a row written by a future version must not make
   /// the profile unreadable, and the caller can fall back to the raw text.
-  static AllergySeverity? fromWire(String value) {
-    for (final level in values) {
-      if (level.wire == value) return level;
-    }
-    return null;
-  }
+  static AllergySeverity? fromWire(String value) => values.where((level) => level.wire == value).firstOrNull;
 
   /// Every level in escalating order — the source of truth for validation and
   /// for any picker that offers a choice.
-  static List<String> get wireValues => [for (final l in values) l.wire];
+  static List<String> get wireValues => values.map((l) => l.wire).toList();
 
   /// Localized label in [messages]' locale (module i69n `severity.*`).
   String label(Messages messages) => messages.severity[wire] as String;

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/auth/device_account_remover.dart';
 import 'package:app/balsm_app/dev/shake_to_dev_config.dart';
-import 'package:app/balsm_app/kit.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
 import 'package:app/balsm_app/widgets/auth_fields.dart' show OtpBox;

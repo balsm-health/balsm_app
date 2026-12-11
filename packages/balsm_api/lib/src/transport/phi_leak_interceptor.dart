@@ -40,10 +40,13 @@ class PhiLeakInterceptor extends Interceptor {
   /// `'[redacted]'`, and any URL-valued key reduced to a route template with no
   /// query and no fragment ([redactUrl]). Use this for log/telemetry output only.
   static Map<String, dynamic> scrubForTelemetry(Map<dynamic, dynamic> data) {
-    return {
-      for (final e in data.entries)
-        e.key.toString():
-            allowedFields.contains(e.key.toString()) ? redactIfUrlValued(e.key.toString(), e.value) : kRedacted,
-    };
+    return Map.fromEntries(
+      data.entries.map(
+        (e) => MapEntry(
+          e.key.toString(),
+          allowedFields.contains(e.key.toString()) ? redactIfUrlValued(e.key.toString(), e.value) : kRedacted,
+        ),
+      ),
+    );
   }
 }

@@ -12,7 +12,7 @@ import 'pregnancy_kit.dart';
 
 /// Opens baby [id]'s screen; with [rename] its name sheet opens at once.
 Future<void> openBaby(BuildContext context, HealthProfileId id, {bool rename = false, HealthProfileId? mother}) =>
-    pushFamilyScreen<void>(context, (_) => BabyScreen(id: id, rename: rename, mother: mother));
+    pushFamilyScreen<void>(context, name: 'pregnancy/baby', (_) => BabyScreen(id: id, rename: rename, mother: mother));
 
 /// One baby of the pregnancy (mother-child.jsx `MCBabyScreen`): its scans,
 /// measurements and documents, an optional name, and "Add a record".
@@ -44,7 +44,12 @@ class _BabyScreenState extends ConsumerState<BabyScreen> {
     final b = _baby(ref.read(activePregnancyOfProvider(widget.mother)));
     if (b == null || !mounted) return;
     final s = AppScope.of(context);
-    await showAppSheet<void>(context, textDirection: s.dir, builder: (_) => _RenameSheet(baby: b));
+    await showAppSheet<void>(
+      context,
+      name: 'pregnancy/baby_rename',
+      textDirection: s.dir,
+      builder: (_) => _RenameSheet(baby: b),
+    );
   }
 
   @override
@@ -80,23 +85,27 @@ class _BabyScreenState extends ConsumerState<BabyScreen> {
         if (b.givenName == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(p.name_hint, style: Typo.bodySm(ar: s.rtl)),
+            child: Text(p.name_hint, style: Typo.bodySmOf(context, ar: s.rtl)),
           ),
-        for (final (kind, title) in sections) ...[
-          FamilySecHead(title),
-          if (items.where((i) => i.kind == kind).isEmpty)
-            Text(p.nothing_yet, style: Typo.meta(ar: s.rtl))
-          else
-            RowsCard(
-              children: [
-                for (final it in items.where((i) => i.kind == kind))
-                  PregnancyItemRow(item: it, pregnancy: preg, babies: babies),
-              ],
-            ),
-        ],
+        ...sections.expand((e) {
+          final (kind, title) = e;
+          return [
+            FamilySecHead(title),
+            if (items.where((i) => i.kind == kind).isEmpty)
+              Text(p.nothing_yet, style: Typo.metaOf(context, ar: s.rtl))
+            else
+              RowsCard(
+                children: [
+                  ...items.where((i) => i.kind == kind).map(
+                        (it) => PregnancyItemRow(item: it, pregnancy: preg, babies: babies),
+                      ),
+                ],
+              ),
+          ];
+        }),
         Padding(
           padding: const EdgeInsets.only(top: 16),
-          child: Text(p.as_entered, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+          child: Text(p.as_entered, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
         ),
       ],
     );
@@ -142,11 +151,14 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
       title: s.strings.family.f_name,
       sub: p.name_sub,
       children: [
-        TextField(
-          controller: _name,
-          autofocus: true,
-          maxLength: BirthDetails.maxNameLength,
-          decoration: fieldDecoration(s, p.name_ph).copyWith(counterText: ''),
+        Semantics(
+          label: s.strings.family.f_name,
+          child: TextField(
+            controller: _name,
+            autofocus: true,
+            maxLength: BirthDetails.maxNameLength,
+            decoration: fieldDecoration(context, s, p.name_ph).copyWith(counterText: ''),
+          ),
         ),
         const SizedBox(height: 14),
         PButton(

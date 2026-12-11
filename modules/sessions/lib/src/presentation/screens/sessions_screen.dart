@@ -93,6 +93,7 @@ class SessionsScreen extends ConsumerWidget {
     final m = ref.read(sessionsStringsProvider);
     final common = coreMessagesOf(context).common;
     final confirmed = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'sessions/sign_out_everywhere'),
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(m.signOutAllTitle),
@@ -142,7 +143,7 @@ class _SessionsList extends ConsumerWidget {
       return Center(
         child: Text(
           m.empty,
-          style: const TextStyle(color: AppColors.textTertiary),
+          style: TextStyle(color: ContrastPalette.of(context).textTertiary),
         ),
       );
     }
@@ -163,10 +164,10 @@ class _SessionsList extends ConsumerWidget {
                         label: m.thisDevice,
                         variant: BalsmPillVariant.success,
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.logout,
                         size: 18,
-                        color: AppColors.textHint,
+                        color: ContrastPalette.of(context).textHint,
                       ),
               ),
             ),
@@ -184,6 +185,7 @@ class _SessionsList extends ConsumerWidget {
     final m = ref.read(sessionsStringsProvider);
     final common = coreMessagesOf(context).common;
     final confirmed = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'sessions/revoke'),
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(m.revokeTitle),

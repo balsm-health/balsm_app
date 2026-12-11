@@ -66,7 +66,7 @@ class DriftMemberGroupsDataSource extends MemberGroupsDataSource {
 
   @override
   Future<List<MemberGroup>> findMany(Iterable<MemberGroupId> keys, {UserId? scope}) async {
-    final wanted = {for (final k in keys) k};
+    final wanted = keys.toSet();
     return (await findAll(scope: scope)).where((g) => wanted.contains(g.id)).toList();
   }
 

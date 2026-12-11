@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'package:account/account.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +27,11 @@ final FutureProvider<Gender?> currentProfileGenderProvider = FutureProvider.auto
   if (ref.watch(currentUserIdProvider) == null) return null;
   return (await ref.watch(accountProfileUseCaseProvider).load())?.gender;
 });
+
+/// Artwork tap targets for one body asset, parsed once per asset and kept for
+/// the session (static artwork, no PHI).
+final FutureProviderFamily<BodyHitMap, String> bodyHitMapProvider =
+    FutureProvider.family<BodyHitMap, String>((ref, asset) => BodyHitMap.forAsset(asset));
 
 /// Recolors every path tagged `region-{BodyRegion.id}` / `region-{id}-{n}`.
 class _BodyRegionColorMapper extends ColorMapper {
@@ -65,7 +70,7 @@ class _BodyRegionColorMapper extends ColorMapper {
 
 /// Tappable anatomical body figure. Front/back + tissue chips; tap toggles a
 /// [PainSite] on the current tissue layer.
-class BodyMap extends StatefulWidget {
+class BodyMap extends ConsumerStatefulWidget {
   const BodyMap({
     required this.selected,
     required this.onToggle,
@@ -78,10 +83,10 @@ class BodyMap extends StatefulWidget {
   /// Skin layer uses the gendered silhouette; other layers are unisex.
   final Gender gender;
   @override
-  State<BodyMap> createState() => _BodyMapState();
+  ConsumerState<BodyMap> createState() => _BodyMapState();
 }
 
-class _BodyMapState extends State<BodyMap> {
+class _BodyMapState extends ConsumerState<BodyMap> {
   BodyView view = BodyView.front;
 
   /// Free choice while nothing is selected. Once the selection locks the
@@ -90,25 +95,9 @@ class _BodyMapState extends State<BodyMap> {
   /// instead of resetting to skin.
   BodyTissue _tissue = BodyTissue.skin;
 
-  /// Artwork tap targets for the asset on screen. Empty until it parses, and
-  /// for any shape we could not map — [_catalogHit] covers both cases.
-  BodyHitMap _hits = BodyHitMap.empty;
-  String? _hitsAsset;
-
-  /// Parses [asset] on first use and caches it. No-op once loaded.
-  void _ensureHits(String asset) {
-    if (_hitsAsset == asset) return;
-    _hitsAsset = asset;
-    _hits = BodyHitMap.empty;
-    unawaited(
-      BodyHitMap.forAsset(asset).then((map) {
-        if (mounted && _hitsAsset == asset) setState(() => _hits = map);
-      }),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final messages = selfReportMessagesOf(s.lang.value);
     // One tissue per record: once ≥1 region is marked, the layer the
@@ -120,9 +109,33 @@ class _BodyMapState extends State<BodyMap> {
     final locked = lockedTissue != null;
     final regions = tissue.regions(view);
     final asset = _asset(tissue, view, widget.gender);
-    _ensureHits(asset);
+    // Artwork tap targets: empty until the asset parses, and for any shape we
+    // could not map — [_catalogHit] covers both cases.
+    final hits = ref.watch(bodyHitMapProvider(asset)).value ?? BodyHitMap.empty;
     final c = s.strings.checkin;
     final selectedOnTissue = widget.selected.where((site) => site.tissue == tissue).map((site) => site.region).toSet();
+    // A screen reader cannot aim at a drawing: with TalkBack / VoiceOver on,
+    // the same regions are listed as selectable buttons under the plate.
+    final screenReader = MediaQuery.accessibleNavigationOf(context);
+    void toggle(BodyRegion region) {
+      final site = PainSite(region);
+      // One tissue per record: a tap that would add a different tissue than
+      // the locked selection is dropped silently — removing an already-marked
+      // site is always allowed.
+      if (canToggleSite(widget.selected, site)) widget.onToggle(site);
+    }
+
+    final large = BalsmWindow.isLargeText(context);
+    final layers = BodyTissue.values.length > 1
+        ? SelectField<BodyTissue>(
+            dense: true,
+            value: tissue,
+            enabled: !locked,
+            semanticsLabel: c.body_layer,
+            items: BodyTissue.values.map((t) => (t, t.label(messages))).toList(),
+            onChanged: (t) => setState(() => _tissue = t),
+          )
+        : null;
     return Column(
       children: [
         // `display:flex; gap:5; align-items:center` — chips keep their natural
@@ -135,26 +148,19 @@ class _BodyMapState extends State<BodyMap> {
           children: [
             _Chip(s, c.body_view_front, view == BodyView.front, () => setState(() => view = BodyView.front)),
             _Chip(s, c.body_view_back, view == BodyView.back, () => setState(() => view = BodyView.back)),
-            if (BodyTissue.values.length > 1)
-              Expanded(
-                child: SelectField<BodyTissue>(
-                  dense: true,
-                  value: tissue,
-                  enabled: !locked,
-                  semanticsLabel: c.body_layer,
-                  items: [for (final t in BodyTissue.values) (t, t.label(messages))],
-                  onChanged: (t) => setState(() => _tissue = t),
-                ),
-              ),
+            if (layers != null && !large) Expanded(child: layers),
           ],
         ),
+        // Large text: the layer select gets its own full-width line, so the
+        // layer name is read whole rather than squeezed beside the chips.
+        if (layers != null && large) ...[const SizedBox(height: 8), layers],
         if (locked) ...[
           const SizedBox(height: 4),
           Text(
             c.body_layer_locked(s.gender),
             textAlign: TextAlign.center,
             style: Typo.meta(ar: s.rtl)
-                .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: AppColors.textHint),
+                .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: palette.textHint),
           ),
         ],
         const SizedBox(height: 8),
@@ -169,7 +175,7 @@ class _BodyMapState extends State<BodyMap> {
                     fontWeight: FontWeight.w700,
                     height: 1.4,
                     letterSpacing: s.rtl ? 0 : FontSizes.meta * 0.08,
-                    color: AppColors.textHint,
+                    color: palette.textHint,
                   ),
                 )
               : Center(
@@ -178,12 +184,13 @@ class _BodyMapState extends State<BodyMap> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final site in widget.selected)
-                        _SelectedChip(
+                      ...widget.selected.map(
+                        (site) => _SelectedChip(
                           label: site.label(messages, mid: c.list_mid),
                           onRemove: () => widget.onToggle(site),
                           removeLabel: c.body_remove(site.label(messages, mid: c.list_mid)),
                         ),
+                      ),
                       if (widget.selected.length > 1)
                         _ClearAllButton(
                           label: c.body_clear_all,
@@ -207,22 +214,25 @@ class _BodyMapState extends State<BodyMap> {
               aspectRatio: 200 / 384,
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (details) {
-                      final region = _hitRegion(details.localPosition, constraints.biggest, regions, tissue);
-                      if (region == null) return;
-                      final site = PainSite(region);
-                      // One tissue per record: a tap that would add a different
-                      // tissue than the locked selection is dropped silently —
-                      // removing an already-marked site is always allowed.
-                      if (canToggleSite(widget.selected, site)) widget.onToggle(site);
-                    },
-                    child: SvgPicture.asset(
-                      asset,
-                      colorMapper: _BodyRegionColorMapper(
-                        selectedOnTissue,
-                        s.accent.main.withValues(alpha: _selectionAlpha(tissue)),
+                  return Semantics(
+                    image: true,
+                    label: c.body_map_a11y,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      // Screen readers choose from the region list below.
+                      excludeFromSemantics: true,
+                      onTapDown: (details) {
+                        final region = _hitRegion(hits, details.localPosition, constraints.biggest, regions, tissue);
+                        if (region != null) toggle(region);
+                      },
+                      child: ExcludeSemantics(
+                        child: SvgPicture.asset(
+                          asset,
+                          colorMapper: _BodyRegionColorMapper(
+                            selectedOnTissue,
+                            ContrastPalette.of(context).ink(s.accent.main).withValues(alpha: _selectionAlpha(tissue)),
+                          ),
+                        ),
                       ),
                     ),
                   );
@@ -231,6 +241,19 @@ class _BodyMapState extends State<BodyMap> {
             ),
           ),
         ),
+        if (screenReader) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ...regions.map(
+                (region) => _Chip(s, regionLabel(s, region), selectedOnTissue.contains(region), () => toggle(region)),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -240,22 +263,17 @@ class _BodyMapState extends State<BodyMap> {
   /// Tries the artwork the user actually tapped, then forgives a near miss by
   /// reaching for the closest artwork, then — only while the asset is still
   /// parsing — falls back to catalog positions.
-  BodyRegion? _hitRegion(Offset local, Size size, List<BodyRegion> regions, BodyTissue tissue) {
+  BodyRegion? _hitRegion(BodyHitMap hits, Offset local, Size size, List<BodyRegion> regions, BodyTissue tissue) {
     if (size.width <= 0 || size.height <= 0) return null;
     final point = Offset(local.dx / size.width * 200, local.dy / size.height * 384);
 
     // Assets draw more than a layer exposes — the organ plate paints the whole
     // silhouette, the skeleton plate keeps eyes and abdomen. A shape with no
     // region on this tissue is scenery; keep looking underneath it.
-    for (final id in _hits.regionsAt(point)) {
-      final region = BodyRegion.fromId(id, tissue);
-      if (region != null) return region;
-    }
-    for (final id in _hits.regionsNear(point)) {
-      final region = BodyRegion.fromId(id, tissue);
-      if (region != null) return region;
-    }
-    return _hits.isEmpty ? _catalogHit(point, regions) : null;
+    final hit = hits.regionsAt(point).map((id) => BodyRegion.fromId(id, tissue)).nonNulls.firstOrNull ??
+        hits.regionsNear(point).map((id) => BodyRegion.fromId(id, tissue)).nonNulls.firstOrNull;
+    if (hit != null) return hit;
+    return hits.isEmpty ? _catalogHit(point, regions) : null;
   }
 
   /// Coarse stand-in for the frames before [BodyHitMap] finishes parsing:
@@ -263,14 +281,10 @@ class _BodyMapState extends State<BodyMap> {
   /// artwork is the source of truth once it is available.
   BodyRegion? _catalogHit(Offset point, List<BodyRegion> regions) {
     const reach = 16.0;
-    BodyRegion? best;
-    var bestDistance = double.infinity;
-    for (final region in regions) {
+    final (best, _) = regions.fold<(BodyRegion?, double)>((null, double.infinity), (acc, region) {
       final distance = (Offset(region.cx, region.cy) - point).distance;
-      if (distance > reach || distance >= bestDistance) continue;
-      bestDistance = distance;
-      best = region;
-    }
+      return distance > reach || distance >= acc.$2 ? acc : (region, distance);
+    });
     return best;
   }
 }
@@ -292,7 +306,10 @@ class _SelectedChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: s.accent.bg,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: Border.all(color: s.accent.main, width: 1.5),
+        border: Border.all(
+          color: ContrastPalette.of(context).ink(s.accent.main),
+          width: ContrastPalette.of(context).outline(1.5, focused: true),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -300,8 +317,11 @@ class _SelectedChip extends StatelessWidget {
           Text(
             label,
             softWrap: false,
-            style:
-                Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: s.accent.d),
+            style: Typo.meta(ar: s.rtl).copyWith(
+              fontSize: FontSizes.meta,
+              fontWeight: FontWeight.w600,
+              color: ContrastPalette.of(context).accent(s.accent).d,
+            ),
           ),
           const SizedBox(width: 2),
           Material(
@@ -314,8 +334,9 @@ class _SelectedChip extends StatelessWidget {
                 width: 24,
                 height: 24,
                 child: Semantics(
+                  button: true,
                   label: removeLabel,
-                  child: Icon(LucideIcons.x, size: 14, color: s.accent.d),
+                  child: Icon(LucideIcons.x, size: 14, color: ContrastPalette.of(context).accent(s.accent).d),
                 ),
               ),
             ),
@@ -334,20 +355,25 @@ class _ClearAllButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: Typo.meta(ar: s.rtl).copyWith(
-            fontSize: FontSizes.meta,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textTertiary,
-            decoration: TextDecoration.underline,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: Typo.meta(ar: s.rtl).copyWith(
+              fontSize: FontSizes.meta,
+              fontWeight: FontWeight.w600,
+              color: palette.textTertiary,
+              decoration: TextDecoration.underline,
+            ),
           ),
         ),
       ),
@@ -371,11 +397,13 @@ class BodyMapPreview extends ConsumerWidget {
     final c = s.strings.checkin;
     // One tissue per record is enforced on input, but older records may mix
     // layers — each tissue/view pair that holds a site gets its own plate.
-    final plates = <(BodyTissue, BodyView)>[
-      for (final tissue in BodyTissue.values)
-        for (final view in BodyView.values)
-          if (sites.any((site) => site.tissue == tissue && site.region.view == view)) (tissue, view),
-    ];
+    final plates = BodyTissue.values
+        .expand(
+          (tissue) => BodyView.values
+              .where((view) => sites.any((site) => site.tissue == tissue && site.region.view == view))
+              .map<(BodyTissue, BodyView)>((view) => (tissue, view)),
+        )
+        .toList();
     final multiTissue = plates.map((p) => p.$1).toSet().length > 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -385,8 +413,9 @@ class BodyMapPreview extends ConsumerWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            for (final (tissue, view) in plates)
-              SizedBox(
+            ...plates.map((e) {
+              final (tissue, view) = e;
+              return SizedBox(
                 width: 120,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -397,11 +426,8 @@ class BodyMapPreview extends ConsumerWidget {
                         _asset(tissue, view, gender),
                         excludeFromSemantics: true,
                         colorMapper: _BodyRegionColorMapper(
-                          {
-                            for (final site in sites)
-                              if (site.tissue == tissue) site.region,
-                          },
-                          s.accent.main.withValues(alpha: _selectionAlpha(tissue)),
+                          sites.where((site) => site.tissue == tissue).map((site) => site.region).toSet(),
+                          ContrastPalette.of(context).ink(s.accent.main).withValues(alpha: _selectionAlpha(tissue)),
                         ),
                       ),
                     ),
@@ -415,12 +441,13 @@ class BodyMapPreview extends ConsumerWidget {
                       style: Typo.meta(ar: s.rtl).copyWith(
                         fontSize: FontSizes.meta,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textTertiary,
+                        color: ContrastPalette.of(context).textTertiary,
                       ),
                     ),
                   ],
                 ),
-              ),
+              );
+            }),
           ],
         ),
         const SizedBox(height: 12),
@@ -429,20 +456,27 @@ class BodyMapPreview extends ConsumerWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final site in sites)
-              Container(
+            ...sites.map(
+              (site) => Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: s.accent.bg,
                   borderRadius: BorderRadius.circular(AppRadii.pill),
-                  border: Border.all(color: s.accent.main, width: 1.5),
+                  border: Border.all(
+                    color: ContrastPalette.of(context).ink(s.accent.main),
+                    width: ContrastPalette.of(context).outline(1.5, focused: true),
+                  ),
                 ),
                 child: Text(
                   site.label(messages, mid: c.list_mid),
-                  style: Typo.meta(ar: s.rtl)
-                      .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: s.accent.d),
+                  style: Typo.meta(ar: s.rtl).copyWith(
+                    fontSize: FontSizes.meta,
+                    fontWeight: FontWeight.w600,
+                    color: ContrastPalette.of(context).accent(s.accent).d,
+                  ),
                 ),
               ),
+            ),
           ],
         ),
       ],
@@ -482,23 +516,37 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final on = active;
-    final fg = on ? s.accent.d : AppColors.textSecondary;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 13),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? s.accent.bg : AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(color: on ? s.accent.main : AppColors.border, width: 1.5),
-        ),
-        child: Text(
-          label,
-          softWrap: false,
-          style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
+    final fg = on ? palette.accent(s.accent).d : palette.textSecondary;
+    // Selected is spoken: the accent fill alone is colour.
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        // The 34 pill keeps its look inside a 48 target (CODING_STANDARDS §15).
+        child: MinTapTarget(
+          child: Container(
+            // 34 tall as designed; taller when large system text needs it.
+            constraints: const BoxConstraints(minHeight: 34),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? s.accent.bg : AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(
+                color: on ? ContrastPalette.of(context).ink(s.accent.main) : ContrastPalette.of(context).border,
+                width: ContrastPalette.of(context).outline(1.5, focused: on),
+              ),
+            ),
+            child: Text(
+              label,
+              softWrap: false,
+              style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ),
         ),
       ),
     );

@@ -11,12 +11,7 @@ enum PregnancyStatus {
 
   /// Parses a stored code; unknown or null reads as [ended] — a row the app
   /// cannot read is never taken for a pregnancy still in progress.
-  static PregnancyStatus fromWire(String? code) {
-    for (final s in values) {
-      if (s.name == code) return s;
-    }
-    return ended;
-  }
+  static PregnancyStatus fromWire(String? code) => values.where((s) => s.name == code).firstOrNull ?? ended;
 }
 
 /// Whom a pregnancy item is about, persisted as [wire] in
@@ -46,12 +41,7 @@ enum ItemKind {
 
   String get wire => name;
 
-  static ItemKind fromWire(String? code) {
-    for (final k in values) {
-      if (k.name == code) return k;
-    }
-    return doc;
-  }
+  static ItemKind fromWire(String? code) => values.where((k) => k.name == code).firstOrNull ?? doc;
 }
 
 /// Where a baby of a pregnancy stands, read from its profile: still

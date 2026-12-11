@@ -30,6 +30,7 @@ Future<void> showLegalSheet(BuildContext context, LegalKind kind) async {
   if (!context.mounted) return;
   await showAppSheet<void>(
     context,
+    name: 'legal',
     textDirection: s.dir,
     builder: (_) => _LegalSheet(s: s, kind: kind),
   );
@@ -95,8 +96,9 @@ class _LegalSheet extends ConsumerWidget {
             child: ListView(
               padding: EdgeInsetsDirectional.fromSTEB(20, 14, 20, sheetBottomInset(context, base: 34)),
               children: [
-                for (final (i, sec) in sections.indexed)
-                  Padding(
+                ...sections.indexed.map((e) {
+                  final (i, sec) = e;
+                  return Padding(
                     padding: EdgeInsets.only(bottom: i < sections.length - 1 ? 22 : 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,10 +108,11 @@ class _LegalSheet extends ConsumerWidget {
                           style: Typo.body(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                         ),
                         const SizedBox(height: 6),
-                        Text(sec.$2, style: Typo.bodySm(ar: ar).copyWith(height: 1.65)),
+                        Text(sec.$2, style: Typo.bodySmOf(context, ar: ar).copyWith(height: 1.65)),
                       ],
                     ),
-                  ),
+                  );
+                }),
                 const Padding(padding: EdgeInsets.only(top: 10), child: Divider(height: 1, color: AppColors.ink100)),
                 Padding(
                   padding: const EdgeInsets.only(top: 14),
@@ -119,11 +122,11 @@ class _LegalSheet extends ConsumerWidget {
                         TextSpan(text: '${s.strings.auth.legal_updated} '),
                         TextSpan(
                           text: kLegalNoticeVersion,
-                          style: Typo.num(size: FontSizes.eyebrow, color: AppColors.textTertiary),
+                          style: Typo.num(size: FontSizes.eyebrow, color: ContrastPalette.of(context).textTertiary),
                         ),
                       ],
                     ),
-                    style: Typo.meta(ar: ar).copyWith(fontSize: FontSizes.eyebrow),
+                    style: Typo.metaOf(context, ar: ar).copyWith(fontSize: FontSizes.eyebrow),
                   ),
                 ),
               ],
@@ -160,21 +163,27 @@ class _TermsLineState extends State<TermsLine> {
   Widget build(BuildContext context) {
     final s = widget.s;
     final a = s.strings.auth;
-    final base = Typo.meta(ar: s.rtl).copyWith(height: 1.5);
+    final base = Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5);
     final link = base.copyWith(
-      color: s.accent.d,
+      color: ContrastPalette.of(context).accent(s.accent).d,
       fontWeight: FontWeight.w600,
       decoration: TextDecoration.underline,
-      decorationColor: s.accent.d,
+      decorationColor: ContrastPalette.of(context).accent(s.accent).d,
     );
+    // A screen reader gets the whole sentence first, then the two links, each
+    // activatable. The "and" between them and the closing "." would be read
+    // as fragments of their own; their empty labels leave nothing to focus.
     return Text.rich(
       TextSpan(
         children: [
-          TextSpan(text: '${a.ph_terms_pre} '),
+          TextSpan(
+            text: '${a.ph_terms_pre} ',
+            semanticsLabel: '${a.ph_terms_pre} ${a.ph_terms_link} ${a.ph_terms_and} ${a.ph_priv_link}.',
+          ),
           TextSpan(text: a.ph_terms_link, style: link, recognizer: _terms),
-          TextSpan(text: ' ${a.ph_terms_and} '),
+          TextSpan(text: ' ${a.ph_terms_and} ', semanticsLabel: ''),
           TextSpan(text: a.ph_priv_link, style: link, recognizer: _privacy),
-          const TextSpan(text: '.'),
+          const TextSpan(text: '.', semanticsLabel: ''),
         ],
       ),
       textAlign: TextAlign.center,

@@ -186,8 +186,9 @@ void main() {
       // An ordinary password sign-in on the same phone.
       final adapter = _MockAdapter();
       final at = _jwt();
-      when(() => adapter.passwordSignIn(any(), any(), any(), any()))
-          .thenAnswer((_) async => (accessToken: at, refreshToken: 'rt', userId: 'srv-2', isNewUser: false));
+      when(() => adapter.passwordSignIn(any(), any(), any(), any())).thenAnswer(
+        (_) async => (accessToken: at, refreshToken: 'rt', userId: 'srv-2', isNewUser: false, linkedExisting: false),
+      );
       final signIn = SignInUseCase(adapter: adapter, storage: storage, eventBus: EventBus());
       final r = await signIn.passwordSignIn(email: 'c@d.co', password: 'pw-online-1');
       expect(r.isSuccess, isTrue);
@@ -213,8 +214,10 @@ void main() {
       keychain.remove('balsm.user_id');
 
       final adapter = _MockAdapter();
-      when(() => adapter.passwordSignIn(any(), any(), any(), any()))
-          .thenAnswer((_) async => (accessToken: _jwt(), refreshToken: 'rt', userId: 'srv-2', isNewUser: false));
+      when(() => adapter.passwordSignIn(any(), any(), any(), any())).thenAnswer(
+        (_) async =>
+            (accessToken: _jwt(), refreshToken: 'rt', userId: 'srv-2', isNewUser: false, linkedExisting: false),
+      );
       await SignInUseCase(adapter: adapter, storage: storage, eventBus: EventBus())
           .passwordSignIn(email: 'c@d.co', password: 'pw-online-1');
       await prefs.setSignedIn(true);

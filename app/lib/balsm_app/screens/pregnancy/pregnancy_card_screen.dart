@@ -16,7 +16,7 @@ import 'pregnancy_kit.dart';
 /// Opens the emergency card in pregnancy mode — the account holder's, or
 /// family member [mother]'s.
 Future<void> openPregnancyCard(BuildContext context, {HealthProfileId? mother}) =>
-    pushFamilyScreen<void>(context, (_) => PregnancyCardScreen(mother: mother));
+    pushFamilyScreen<void>(context, name: 'pregnancy/card', (_) => PregnancyCardScreen(mother: mother));
 
 /// The account holder's own emergency card in pregnancy mode (design
 /// `MCCardScreen` for self): the shared [MemberEmergencyCard] with the
@@ -57,7 +57,7 @@ class PregnancyCardScreen extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 4, 14),
-          child: Text(p.card_note, style: Typo.meta(ar: s.rtl).copyWith(height: 1.5)),
+          child: Text(p.card_note, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
         ),
       ],
     );
@@ -87,11 +87,11 @@ class PregnancyCardBanner extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(status, style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-          Text(p.card_due(formatDay(pregnancy.dueDate)), style: Typo.bodySm(ar: s.rtl)),
+          Text(p.card_due(formatDay(pregnancy.dueDate)), style: Typo.bodySmOf(context, ar: s.rtl)),
           if (blood != null && blood != BloodType.bombay)
             Text(
               blood.code.contains('-') ? p.rh_neg : p.rh_pos,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
+              style: Typo.bodySmOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
             ),
         ],
       ),
@@ -114,7 +114,7 @@ class PregnancyObRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(s.strings.pregnancy.ob, style: Typo.meta(ar: s.rtl)),
+          Text(s.strings.pregnancy.ob, style: Typo.metaOf(context, ar: s.rtl)),
           const SizedBox(height: 6),
           Row(
             children: [
@@ -131,7 +131,7 @@ class PregnancyObRow extends StatelessWidget {
                         tel,
                         textDirection: TextDirection.ltr,
                         style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500)
-                            .copyWith(color: AppColors.textSecondary),
+                            .copyWith(color: ContrastPalette.of(context).textSecondary),
                       ),
                   ],
                 ),

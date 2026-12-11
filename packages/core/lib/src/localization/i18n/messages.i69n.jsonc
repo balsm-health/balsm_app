@@ -28,7 +28,8 @@
     "copy": "Copy",
     "skip": "Skip",
     "clear": "Clear",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "loading": "Loading"
   },
   "error": {
     "unknown": "Something went wrong. Please try again."
@@ -139,5 +140,15 @@
   "restore_error": "Wrong code or no backup found. Try again.",
   "restore_action": "Restore",
   "calendar_months": "January|February|March|April|May|June|July|August|September|October|November|December",
-  "calendar_weekdays": "Sun|Mon|Tue|Wed|Thu|Fri|Sat"
+  "calendar_weekdays": "Sun|Mon|Tue|Wed|Thu|Fri|Sat",
+  // calendar_weekdays in full, as a screen reader says them.
+  "calendar_weekdays_full": "Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday",
+  // Screen-reader labels for the date picker's icon-only controls.
+  "calendar_prev_month": "Previous month",
+  "calendar_next_month": "Next month",
+  "calendar_choose_year": "Choose year",
+  // Screen reader: the dimmed area around a sheet, which closes it (Flutter
+  // reads "Scrim" otherwise).
+  "sheet_scrim": "Close sheet",
+  "step_of(int current, int total)": "Step $current of $total"
 }

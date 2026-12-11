@@ -24,7 +24,7 @@ import '../family/family_kit.dart';
 
 /// Opens "Week by week".
 Future<void> openPregnancyWeeks(BuildContext context, {HealthProfileId? mother}) =>
-    pushFamilyScreen<void>(context, (_) => PregnancyWeeksScreen(mother: mother));
+    pushFamilyScreen<void>(context, name: 'pregnancy/weeks', (_) => PregnancyWeeksScreen(mother: mother));
 
 /// "General information, not medical advice. Based on …." — the line under
 /// the guidance.
@@ -76,7 +76,7 @@ class PregnancyGuidanceCard extends ConsumerWidget {
               style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
             ),
             const SizedBox(height: 8),
-            Text(entry.summary, style: Typo.bodySm(ar: s.rtl)),
+            Text(entry.summary, style: Typo.bodySmOf(context, ar: s.rtl)),
             const SizedBox(height: 8),
             PregnancyWeekGuide(
               entry: entry,
@@ -104,13 +104,16 @@ class _LinkButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final style = (size == null ? Typo.meta(ar: s.rtl) : Typo.bodySm(ar: s.rtl))
+    final style = (size == null ? Typo.metaOf(context, ar: s.rtl) : Typo.bodySmOf(context, ar: s.rtl))
         .copyWith(fontWeight: FontWeight.w600, color: s.accent.d);
     return Semantics(
       button: true,
       child: Pressable(
         onTap: onTap,
-        child: Padding(
+        // At least 48 tall to hit; the row keeps the design's spacing.
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: AlignmentDirectional.centerStart,
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -141,12 +144,12 @@ class _Footer extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
-            child: Icon(LucideIcons.info, size: 14, color: AppColors.textTertiary),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(LucideIcons.info, size: 14, color: ContrastPalette.of(context).textTertiary),
           ),
           const SizedBox(width: 6),
-          Expanded(child: Text(text, style: Typo.meta(ar: s.rtl))),
+          Expanded(child: Text(text, style: Typo.metaOf(context, ar: s.rtl))),
         ],
       ),
     );
@@ -190,10 +193,10 @@ class _PregnancyWeekGuideState extends ConsumerState<PregnancyWeekGuide> {
     // switch it to, not just this one: a lone request for week-12.jpg would
     // tell it how far along the patient is.
     unawaited(
-      precacheMedia(context, [
-        for (final w in widget.guidance.weeks)
-          if (w.illustration case final art?) art.media,
-      ]),
+      precacheMedia(
+        context,
+        widget.guidance.weeks.expand((w) => [if (w.illustration case final art?) art.media]).toList(),
+      ),
     );
   }
 
@@ -202,18 +205,10 @@ class _PregnancyWeekGuideState extends ConsumerState<PregnancyWeekGuide> {
     final entry = widget.entry;
     final g = widget.guidance;
     String? label(String key, [Map<String, Object> args = const {}]) => g.label(key, args);
-    final tests = [
-      for (final id in entry.testsDue)
-        if (g.testLabels[id] case final label?) label,
-    ];
-    final dangers = [
-      for (final id in entry.dangerSigns)
-        if (g.dangerSignLabels[id] case final label?) label,
-    ];
-    final topics = [
-      for (final id in entry.topics)
-        if (g.topicLabels[id] case final name?) (_topicIcon(id), name),
-    ];
+    final tests = entry.testsDue.map((id) => g.testLabels[id]).nonNulls.toList();
+    final dangers = entry.dangerSigns.map((id) => g.dangerSignLabels[id]).nonNulls.toList();
+    final topics =
+        entry.topics.expand((id) => [if (g.topicLabels[id] case final name?) (_topicIcon(id), name)]).toList();
     final sources = g.sourcesOf(entry);
     final gap = <Widget>[];
     void add(Widget w) => gap
@@ -235,12 +230,12 @@ class _PregnancyWeekGuideState extends ConsumerState<PregnancyWeekGuide> {
         ),
       );
     }
-    if (entry.babyFact.isNotEmpty) add(Text(entry.babyFact, style: Typo.bodySm(ar: AppScope.of(context).rtl)));
+    if (entry.babyFact.isNotEmpty) {
+      add(Text(entry.babyFact, style: Typo.bodySmOf(context, ar: AppScope.of(context).rtl)));
+    }
     if (!entry.fetalSize.isEmpty) add(_SizeRow(size: entry.fetalSize, guidance: g));
-    final symptoms = [
-      for (final id in entry.symptoms)
-        if (g.symptomGuide[id] case final symptom?) (id, symptom),
-    ];
+    final symptoms =
+        entry.symptoms.expand((id) => [if (g.symptomGuide[id] case final symptom?) (id, symptom)]).toList();
     if (symptoms.isNotEmpty) {
       add(
         widget.compact
@@ -248,11 +243,15 @@ class _PregnancyWeekGuideState extends ConsumerState<PregnancyWeekGuide> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (label('symptoms_common') case final head?)
-                    _SectionHead(icon: LucideIcons.thermometer, color: AppColors.textSecondary, text: head),
+                    _SectionHead(
+                      icon: LucideIcons.thermometer,
+                      color: ContrastPalette.of(context).textSecondary,
+                      text: head,
+                    ),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: [for (final (_, x) in symptoms) _TopicChip(label: x.label)],
+                    children: symptoms.map<Widget>((e) => _TopicChip(label: e.$2.label)).toList(),
                   ),
                 ],
               )
@@ -279,7 +278,7 @@ class _PregnancyWeekGuideState extends ConsumerState<PregnancyWeekGuide> {
           children: [
             if (label('tests_due') case final head?)
               _SectionHead(icon: LucideIcons.clipboardCheck, color: AppColors.hueBlue600, text: head),
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tests) _TestChip(t)]),
+            Wrap(spacing: 6, runSpacing: 6, children: tests.map<Widget>(_TestChip.new).toList()),
           ],
         ),
       );
@@ -290,7 +289,7 @@ class _PregnancyWeekGuideState extends ConsumerState<PregnancyWeekGuide> {
       add(
         _DangersToKnow(
           title: label('dangers_all')!,
-          labels: [for (final label in g.dangerSignLabels.values) label],
+          labels: g.dangerSignLabels.values.toList(),
           open: _allDangers,
           onToggle: () => setState(() => _allDangers = !_allDangers),
         ),
@@ -302,8 +301,16 @@ class _PregnancyWeekGuideState extends ConsumerState<PregnancyWeekGuide> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!widget.compact && label('topics_title') != null)
-              _SectionHead(icon: LucideIcons.tags, color: AppColors.textSecondary, text: label('topics_title')!),
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final t in topics) _TopicChip(icon: t.$1, label: t.$2)]),
+              _SectionHead(
+                icon: LucideIcons.tags,
+                color: ContrastPalette.of(context).textSecondary,
+                text: label('topics_title')!,
+              ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: topics.map<Widget>((t) => _TopicChip(icon: t.$1, label: t.$2)).toList(),
+            ),
           ],
         ),
       );
@@ -397,7 +404,7 @@ class _WeekArtwork extends StatelessWidget {
               link: true,
               child: GestureDetector(
                 onTap: () => _SourceList._open(art.sourceUrl),
-                child: Text(credit, style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.micro)),
+                child: Text(credit, style: Typo.metaOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.micro)),
               ),
             ),
           ),
@@ -455,7 +462,7 @@ class _SizeRow extends StatelessWidget {
                     heading,
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                   ),
-                if (figures.isNotEmpty) Text(figures.join(' · '), style: Typo.meta(ar: s.rtl)),
+                if (figures.isNotEmpty) Text(figures.join(' · '), style: Typo.metaOf(context, ar: s.rtl)),
               ],
             ),
           ),
@@ -474,16 +481,20 @@ class _SectionHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(text, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: color)),
-          ),
-        ],
+    return Semantics(
+      header: true,
+      container: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(text, style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: color)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -585,7 +596,7 @@ class _DangerCard extends StatelessWidget {
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: [for (final l in labels) _DangerChip(l, background: AppColors.white)],
+            children: labels.map<Widget>((l) => _DangerChip(l, background: AppColors.white)).toList(),
           ),
         ],
       ),
@@ -618,7 +629,10 @@ class _DangersToKnow extends StatelessWidget {
             expanded: open,
             child: InkWell(
               onTap: onToggle,
-              child: Padding(
+              // At least 48 tall to hit; the row keeps the design's spacing.
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: AlignmentDirectional.centerStart,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 child: Row(
                   children: [
@@ -628,13 +642,13 @@ class _DangersToKnow extends StatelessWidget {
                       child: Text(
                         title,
                         style: Typo.bodySm(ar: s.rtl)
-                            .copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                            .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
                       ),
                     ),
                     Icon(
                       open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                       size: 16,
-                      color: AppColors.textSecondary,
+                      color: ContrastPalette.of(context).textSecondary,
                     ),
                   ],
                 ),
@@ -647,7 +661,7 @@ class _DangersToKnow extends StatelessWidget {
               child: Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: [for (final l in labels) _DangerChip(l, background: AppColors.dangerBackground)],
+                children: labels.map<Widget>((l) => _DangerChip(l, background: AppColors.dangerBackground)).toList(),
               ),
             ),
         ],
@@ -671,13 +685,14 @@ class _TopicChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: AppColors.textSecondary),
+            Icon(icon, size: 12, color: ContrastPalette.of(context).textSecondary),
             const SizedBox(width: 5),
           ],
           Flexible(
             child: Text(
               label,
-              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+              style: Typo.meta(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
             ),
           ),
         ],
@@ -714,7 +729,7 @@ class _SymptomList extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Icon(icon, size: 15, color: AppColors.textTertiary),
+                child: Icon(icon, size: 15, color: ContrastPalette.of(context).textTertiary),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -725,7 +740,7 @@ class _SymptomList extends StatelessWidget {
                       TextSpan(text: text),
                     ],
                   ),
-                  style: Typo.bodySm(ar: s.rtl),
+                  style: Typo.bodySmOf(context, ar: s.rtl),
                 ),
               ),
             ],
@@ -735,7 +750,7 @@ class _SymptomList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (title case final title?)
-          _SectionHead(icon: LucideIcons.thermometer, color: AppColors.textSecondary, text: title),
+          _SectionHead(icon: LucideIcons.thermometer, color: ContrastPalette.of(context).textSecondary, text: title),
         Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -745,50 +760,56 @@ class _SymptomList extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (i, (id, x)) in symptoms.indexed) ...[
-                if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.ink100),
-                Semantics(
-                  button: true,
-                  expanded: open == id,
-                  child: InkWell(
-                    onTap: () => onToggle(id),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              x.label,
-                              style: Typo.bodySm(ar: s.rtl)
-                                  .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              ...symptoms.indexed.expand((e) {
+                final (i, (id, x)) = e;
+                return [
+                  if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.ink100),
+                  Semantics(
+                    button: true,
+                    expanded: open == id,
+                    child: InkWell(
+                      onTap: () => onToggle(id),
+                      // At least 48 tall to hit; the row keeps the design's spacing.
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        alignment: AlignmentDirectional.centerStart,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                x.label,
+                                style: Typo.bodySm(ar: s.rtl)
+                                    .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                              ),
                             ),
-                          ),
-                          if (x.callDoctorIf != null) ...[
-                            const Icon(LucideIcons.stethoscope, size: 14, color: AppColors.danger),
-                            const SizedBox(width: 8),
+                            if (x.callDoctorIf != null) ...[
+                              const Icon(LucideIcons.stethoscope, size: 14, color: AppColors.danger),
+                              const SizedBox(width: 8),
+                            ],
+                            Icon(
+                              open == id ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                              size: 16,
+                              color: ContrastPalette.of(context).textTertiary,
+                            ),
                           ],
-                          Icon(
-                            open == id ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                            size: 16,
-                            color: AppColors.textTertiary,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (open == id)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        line(LucideIcons.handHeart, helps, x.selfCare),
-                        if (x.callDoctorIf case final call?) line(LucideIcons.phone, callIf, call),
-                      ],
+                  if (open == id)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          line(LucideIcons.handHeart, helps, x.selfCare),
+                          if (x.callDoctorIf case final call?) line(LucideIcons.phone, callIf, call),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ];
+              }),
             ],
           ),
         ),
@@ -829,7 +850,7 @@ class _Feelings extends StatelessWidget {
                   TextSpan(text: text),
                 ],
               ),
-              style: Typo.bodySm(ar: s.rtl),
+              style: Typo.bodySmOf(context, ar: s.rtl),
             ),
           ),
         ],
@@ -851,21 +872,27 @@ class _Tips extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (title case final title?) _SectionHead(icon: LucideIcons.listChecks, color: s.accent.d, text: title),
-        for (final (i, tip) in tips.indexed)
-          Padding(
+        ...tips.indexed.map((e) {
+          final (i, tip) = e;
+          return Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Icon(LucideIcons.checkCircle2, size: 16, color: s.accent.main),
+                  child: Icon(
+                    LucideIcons.checkCircle2,
+                    size: 16,
+                    color: ContrastPalette.of(context).accent(s.accent).main,
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(tip, style: Typo.bodySm(ar: s.rtl))),
+                Expanded(child: Text(tip, style: Typo.bodySmOf(context, ar: s.rtl))),
               ],
             ),
-          ),
+          );
+        }),
       ],
     );
   }
@@ -892,7 +919,7 @@ class _SourceList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final style = Typo.meta().copyWith(height: 1.45, color: AppColors.textSecondary);
+    final style = Typo.meta().copyWith(height: 1.45, color: ContrastPalette.of(context).textSecondary);
     return Container(
       padding: const EdgeInsets.only(top: 10),
       decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink100))),
@@ -904,23 +931,26 @@ class _SourceList extends StatelessWidget {
             expanded: open,
             child: InkWell(
               onTap: onToggle,
-              child: Padding(
+              // At least 48 tall to hit; the row keeps the design's spacing.
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: AlignmentDirectional.centerStart,
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.bookMarked, size: 14, color: AppColors.textTertiary),
+                    Icon(LucideIcons.bookMarked, size: 14, color: ContrastPalette.of(context).textTertiary),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         '${title ?? ''} (${sources.length})'.trimLeft(),
-                        style:
-                            Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textTertiary),
+                        style: Typo.meta(ar: s.rtl)
+                            .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textTertiary),
                       ),
                     ),
                     Icon(
                       open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                       size: 16,
-                      color: AppColors.textTertiary,
+                      color: ContrastPalette.of(context).textTertiary,
                     ),
                   ],
                 ),
@@ -934,8 +964,9 @@ class _SourceList extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final (i, src) in sources.indexed)
-                    Padding(
+                  ...sources.indexed.map((e) {
+                    final (i, src) = e;
+                    return Padding(
                       padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -955,7 +986,7 @@ class _SourceList extends StatelessWidget {
                                       ),
                                       TextSpan(
                                         text: ' — ${src.publisher}',
-                                        style: style.copyWith(color: AppColors.textTertiary),
+                                        style: style.copyWith(color: ContrastPalette.of(context).textTertiary),
                                       ),
                                     ],
                                   ),
@@ -965,7 +996,8 @@ class _SourceList extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ),
+                    );
+                  }),
                 ],
               ),
             ),
@@ -989,12 +1021,12 @@ class _MultiplesNote extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
-            child: Icon(LucideIcons.info, size: 15, color: AppColors.textTertiary),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(LucideIcons.info, size: 15, color: ContrastPalette.of(context).textTertiary),
           ),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: Typo.bodySm(ar: s.rtl))),
+          Expanded(child: Text(text, style: Typo.bodySmOf(context, ar: s.rtl))),
         ],
       ),
     );
@@ -1053,18 +1085,20 @@ class _PregnancyWeeksScreenState extends ConsumerState<PregnancyWeeksScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(padding: const EdgeInsets.only(bottom: 6), child: _Footer(_footer(guidance))),
-            for (final w in guidance.weeks) ...[
-              const SizedBox(height: 8),
-              _WeekTile(
-                key: w.week == current ? _current : ValueKey(w.week),
-                entry: w,
-                guidance: guidance,
-                current: w.week == current,
-                open: w.week == _open,
-                multiples: multiples,
-                onToggle: () => setState(() => _open = _open == w.week ? null : w.week),
-              ),
-            ],
+            ...guidance.weeks.expand(
+              (w) => [
+                const SizedBox(height: 8),
+                _WeekTile(
+                  key: w.week == current ? _current : ValueKey(w.week),
+                  entry: w,
+                  guidance: guidance,
+                  current: w.week == current,
+                  open: w.week == _open,
+                  multiples: multiples,
+                  onToggle: () => setState(() => _open = _open == w.week ? null : w.week),
+                ),
+              ],
+            ),
           ],
         ),
       ],
@@ -1099,7 +1133,10 @@ class _WeekTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: current ? AppColors.hueAqua : AppColors.border),
+        border: Border.all(
+          color: current ? AppColors.hueAqua : ContrastPalette.of(context).border,
+          width: ContrastPalette.of(context).borderWidth,
+        ),
         boxShadow: open ? AppShadows.sm : null,
       ),
       child: Column(
@@ -1127,7 +1164,7 @@ class _WeekTile extends StatelessWidget {
                         '${entry.week}',
                         style: Typo.num(
                           weight: FontWeight.w700,
-                          color: current ? AppColors.hueAquaInk : AppColors.textSecondary,
+                          color: current ? AppColors.hueAquaInk : ContrastPalette.of(context).textSecondary,
                         ),
                       ),
                     ),
@@ -1145,7 +1182,7 @@ class _WeekTile extends StatelessWidget {
                             current ? '${p.this_week} · $title' : title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Typo.meta(ar: s.rtl),
+                            style: Typo.metaOf(context, ar: s.rtl),
                           ),
                         ],
                       ),
@@ -1153,7 +1190,7 @@ class _WeekTile extends StatelessWidget {
                     Icon(
                       open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                       size: 18,
-                      color: AppColors.textTertiary,
+                      color: ContrastPalette.of(context).textTertiary,
                     ),
                   ],
                 ),
@@ -1171,7 +1208,7 @@ class _WeekTile extends StatelessWidget {
                     style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 10),
-                  Text(entry.summary, style: Typo.bodySm(ar: s.rtl)),
+                  Text(entry.summary, style: Typo.bodySmOf(context, ar: s.rtl)),
                   const SizedBox(height: 10),
                   PregnancyWeekGuide(entry: entry, guidance: guidance, multiples: multiples),
                 ],

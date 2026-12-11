@@ -52,7 +52,7 @@ class DateTimeWhen extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: bare ? BorderRadius.zero : BorderRadius.circular(AppRadii.lg),
-        border: bare ? null : Border.all(color: AppColors.border),
+        border: bare ? null : ContrastPalette.of(context).boxBorder,
       ),
       child: Column(
         children: [
@@ -64,6 +64,7 @@ class DateTimeWhen extends StatelessWidget {
             value: dateText,
             onTap: () async {
               final picked = await showDatePicker(
+                routeSettings: const RouteSettings(name: 'date_picker'),
                 context: context,
                 initialDate: when,
                 firstDate: DateTime(1900),
@@ -73,7 +74,11 @@ class DateTimeWhen extends StatelessWidget {
               onChanged(DateTime(picked.year, picked.month, picked.day, when.hour, when.minute));
             },
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(
+            height: ContrastPalette.of(context).borderWidth,
+            thickness: ContrastPalette.of(context).borderWidth,
+            color: ContrastPalette.of(context).border,
+          ),
           _DateTimeRow(
             icon: LucideIcons.clock,
             chipBg: AppColors.hueBlue50,
@@ -82,6 +87,7 @@ class DateTimeWhen extends StatelessWidget {
             value: timeText,
             onTap: () async {
               final picked = await showTimePicker(
+                routeSettings: const RouteSettings(name: 'time_picker'),
                 context: context,
                 initialTime: TimeOfDay.fromDateTime(when),
               );
@@ -90,7 +96,11 @@ class DateTimeWhen extends StatelessWidget {
             },
           ),
           if (onExpiryChanged case final onExpiryChanged?) ...[
-            const Divider(height: 1, color: AppColors.border),
+            Divider(
+              height: ContrastPalette.of(context).borderWidth,
+              thickness: ContrastPalette.of(context).borderWidth,
+              color: ContrastPalette.of(context).border,
+            ),
             _DateTimeRow(
               icon: LucideIcons.calendar,
               chipBg: AppColors.hueViolet50,
@@ -100,6 +110,7 @@ class DateTimeWhen extends StatelessWidget {
               muted: expiry == null,
               onTap: () async {
                 final picked = await showDatePicker(
+                  routeSettings: const RouteSettings(name: 'date_picker'),
                   context: context,
                   initialDate: expiry ?? when,
                   firstDate: DateTime(when.year, when.month, when.day),
@@ -137,9 +148,19 @@ class _DateTimeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
+    final large = BalsmWindow.isLargeText(context);
+    final labelText = Text(label, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary));
+    final valueText = Text(
+      value,
+      style: Typo.body(ar: s.rtl)
+          .copyWith(fontWeight: FontWeight.w500, color: muted ? palette.textTertiary : AppColors.hueBlue),
+    );
+    // One button: "Date, 12 Mar" read together.
     return PressHighlight(
       onTap: onTap,
+      button: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         child: Row(
@@ -152,12 +173,19 @@ class _DateTimeRow extends StatelessWidget {
               child: Icon(icon, size: 17, color: chipFg),
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text(label, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary))),
-            Text(
-              value,
-              style: Typo.body(ar: s.rtl)
-                  .copyWith(fontWeight: FontWeight.w500, color: muted ? AppColors.textTertiary : AppColors.hueBlue),
-            ),
+            // Large text: the value goes under the label, so a long value
+            // ("11:25 PM") never squeezes the label into a mid-word break.
+            if (large)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [labelText, valueText],
+                ),
+              )
+            else ...[
+              Expanded(child: labelText),
+              valueText,
+            ],
           ],
         ),
       ),

@@ -8,12 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_state.dart';
 import '../../kit.dart';
 import 'family_kit.dart';
+import 'growth_draft.dart';
 import 'health_log_form.dart';
 import 'profile_bar.dart';
 
 /// Opens person [id]'s growth log (mother-child.jsx `MCGrowthScreen`).
 Future<void> openGrowth(BuildContext context, HealthProfileId id) =>
-    pushFamilyScreen<void>(context, (_) => GrowthScreen(id: id));
+    pushFamilyScreen<void>(context, name: 'family/growth', (_) => GrowthScreen(id: id));
 
 /// A person's growth log — a manual list, no charts: the add form (weight
 /// and/or height, and the day measured) above every entry, newest first.
@@ -29,11 +30,8 @@ class GrowthScreen extends ConsumerStatefulWidget {
 class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   final _weight = TextEditingController();
   final _height = TextEditingController();
-  DateTime _day = DateTime.now();
+  final Object _form = Object();
   bool _saving = false;
-
-  /// The entry loaded into the form, or null when the form adds a new one.
-  GrowthEntry? _editing;
 
   PatientAppState get s => AppScope.of(context);
 
@@ -59,10 +57,10 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       return;
     }
     setState(() => _saving = true);
-    final editing = _editing;
+    final GrowthDraft(:day, :editing) = ref.read(growthDraftProvider(_form));
     final result = editing == null
         ? await ref.read(recordGrowthEntryUseCaseProvider)(
-            measuredOn: _day,
+            measuredOn: day,
             weightKg: w,
             heightCm: h,
             now: DateTime.now(),
@@ -70,7 +68,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
           )
         : await ref.read(updateGrowthEntryUseCaseProvider)(
             id: editing.id,
-            measuredOn: _day,
+            measuredOn: day,
             weightKg: w,
             heightCm: h,
             now: DateTime.now(),
@@ -91,24 +89,22 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   }
 
   /// Back to adding a new entry, with an empty form dated today.
-  void _reset() => setState(() {
-        _weight.clear();
-        _height.clear();
-        _day = DateTime.now();
-        _editing = null;
-      });
+  void _reset() {
+    _weight.clear();
+    _height.clear();
+    ref.read(growthDraftProvider(_form).notifier).reset();
+  }
 
-  void _startEdit(GrowthEntry e) => setState(() {
-        _editing = e;
-        _weight.text = switch (e.weightKg) { final weightKg? => formatMeasure(weightKg), _ => '' };
-        _height.text = switch (e.heightCm) { final heightCm? => formatMeasure(heightCm), _ => '' };
-        _day = e.measuredOn;
-      });
+  void _startEdit(GrowthEntry e) {
+    _weight.text = switch (e.weightKg) { final weightKg? => formatMeasure(weightKg), _ => '' };
+    _height.text = switch (e.heightCm) { final heightCm? => formatMeasure(heightCm), _ => '' };
+    ref.read(growthDraftProvider(_form).notifier).startEdit(e);
+  }
 
   Future<void> _delete(GrowthEntry e) async {
     final g = s.strings.growth;
     final messenger = ScaffoldMessenger.of(context);
-    final yes = await showFamilyConfirmSheet(context, title: g.delete_t, body: g.delete_b);
+    final yes = await showFamilyConfirmSheet(context, name: 'growth/delete', title: g.delete_t, body: g.delete_b);
     if (!yes || !mounted) return;
     final result = await ref.read(deleteGrowthEntryUseCaseProvider)(e.id, profileId: widget.id);
     if (!mounted) return;
@@ -116,15 +112,14 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       messenger.showSnackBar(SnackBar(content: Text(s.strings.family.save_failed(s.gender))));
       return;
     }
-    if (_editing?.id == e.id) _reset();
+    if (ref.read(growthDraftProvider(_form)).editing?.id == e.id) _reset();
   }
 
   @override
   Widget build(BuildContext context) {
     final g = s.strings.growth;
     final entries = ref.watch(growthEntriesProvider(widget.id)).value;
-    final now = DateTime.now();
-    final editing = _editing;
+    final editing = ref.watch(growthDraftProvider(_form).select((d) => d.editing));
     return FamilyScaffold(
       title: g.title,
       bar: const ProfileBar(),
@@ -146,28 +141,40 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: LogField(label: g.weight, child: _number(_weight))),
+                  Expanded(
+                    child: LogField(
+                      label: g.weight,
+                      labelsChild: true,
+                      child: _MeasureField(controller: _weight, label: g.weight),
+                    ),
+                  ),
                   const SizedBox(width: 10),
-                  Expanded(child: LogField(label: g.height, child: _number(_height))),
+                  Expanded(
+                    child: LogField(
+                      label: g.height,
+                      labelsChild: true,
+                      child: _MeasureField(controller: _height, label: g.height),
+                    ),
+                  ),
                 ],
               ),
               LogField(
                 label: g.date,
-                child: LogDateField(
-                  value: _day,
-                  title: g.date,
-                  first: DateTime(now.year - 120),
-                  last: now,
-                  onPicked: (d) => setState(() => _day = d),
-                ),
+                child: _GrowthDayField(form: _form),
               ),
-              PButton(
-                editing == null ? g.add : g.save_changes,
-                large: true,
-                block: true,
-                accent: s.accent,
-                ar: s.rtl,
-                onTap: _typed && !_saving ? _add : null,
+              // Follows the fields themselves, so it is right however they
+              // change: typed, filled from an entry (even the one already
+              // loaded, which leaves the draft unchanged) or cleared.
+              ListenableBuilder(
+                listenable: Listenable.merge([_weight, _height]),
+                builder: (context, _) => PButton(
+                  editing == null ? g.add : g.save_changes,
+                  large: true,
+                  block: true,
+                  accent: s.accent,
+                  ar: s.rtl,
+                  onTap: _typed && !_saving ? _add : null,
+                ),
               ),
               if (editing != null) ...[
                 const SizedBox(height: 8),
@@ -176,11 +183,11 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             ],
           ),
         ),
-        FamilySecHead(g.entries),
+        Semantics(header: true, container: true, child: FamilySecHead(g.entries)),
         if (entries == null)
           const SizedBox.shrink()
         else if (entries.isEmpty)
-          Text(g.empty, style: Typo.bodySm(ar: s.rtl))
+          Text(g.empty, style: Typo.bodySmOf(context, ar: s.rtl))
         else
           PCard(
             padding: EdgeInsets.zero,
@@ -204,24 +211,56 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         if (entries != null && entries.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 10),
-            child: Text(g.tap_hint(s.gender), style: Typo.meta(ar: s.rtl)),
+            child: Text(g.tap_hint(s.gender), style: Typo.metaOf(context, ar: s.rtl)),
           ),
       ],
     );
   }
+}
 
-  Widget _number(TextEditingController c) => TextField(
-        controller: c,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹.,٫]')),
-          LengthLimitingTextInputFormatter(6),
-        ],
-        textDirection: TextDirection.ltr,
-        onChanged: (_) => setState(() {}),
-        style: Typo.num(weight: FontWeight.w500),
-        decoration: logInputDecoration(s, null),
+/// A weight or height: digits (Western or Arabic-Indic) and one separator.
+class _MeasureField extends StatelessWidget {
+  const _MeasureField({required this.controller, required this.label});
+  final TextEditingController controller;
+
+  /// The visible label above, spoken as this field's own name.
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: label,
+        child: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹.,٫]')),
+            LengthLimitingTextInputFormatter(6),
+          ],
+          textDirection: TextDirection.ltr,
+          style: Typo.num(weight: FontWeight.w500),
+          decoration: logInputDecoration(context, AppScope.of(context), null),
+        ),
       );
+}
+
+/// The day measured: not after today.
+class _GrowthDayField extends ConsumerWidget {
+  const _GrowthDayField({required this.form});
+  final Object form;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final g = AppScope.of(context).strings.growth;
+    final day = ref.watch(growthDraftProvider(form).select((d) => d.day));
+    final now = DateTime.now();
+    return LogDateField(
+      value: day,
+      title: g.date,
+      first: DateTime(now.year - 120),
+      last: now,
+      onPicked: (d) => ref.read(growthDraftProvider(form).notifier).setDay(d),
+    );
+  }
 }
 
 /// One measurement: tap to edit it in the form above, or the bin to delete.
@@ -245,9 +284,36 @@ class _EntryRow extends StatelessWidget {
     final s = AppScope.of(context);
     final g = s.strings.growth;
     final value = Typo.num();
+    final large = BalsmWindow.isLargeText(context);
+    final day = ExcludeSemantics(
+      child: Text(
+        formatDay(entry.measuredOn),
+        textDirection: TextDirection.ltr,
+        textAlign: s.rtl ? TextAlign.right : TextAlign.left,
+        style:
+            Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: ContrastPalette.of(context).textTertiary),
+      ),
+    );
+    final weight = ExcludeSemantics(
+      child: Text(switch (entry.weightKg) { final weightKg? => g.kg(formatMeasure(weightKg)), _ => '—' }, style: value),
+    );
+    final height = ExcludeSemantics(
+      child: Text(
+        switch (entry.heightCm) { final heightCm? => g.cm(formatMeasure(heightCm)), _ => '—' },
+        textAlign: TextAlign.end,
+        style: value,
+      ),
+    );
+    // "12 Nov 2026, 12 kg, 88 cm" — the dash of a missing number is not read.
+    final spoken = [
+      formatDay(entry.measuredOn),
+      if (entry.weightKg case final weightKg?) g.kg(formatMeasure(weightKg)),
+      if (entry.heightCm case final heightCm?) g.cm(formatMeasure(heightCm)),
+    ].join(', ');
     return Semantics(
       button: true,
       selected: selected,
+      label: spoken,
       child: Pressable(
         onTap: onTap,
         child: Container(
@@ -258,33 +324,30 @@ class _EntryRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Expanded(
-                child: Text(
-                  formatDay(entry.measuredOn),
-                  textDirection: TextDirection.ltr,
-                  textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                  style: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w500, color: AppColors.textTertiary),
-                ),
-              ),
-              Text(
-                switch (entry.weightKg) { final weightKg? => g.kg(formatMeasure(weightKg)), _ => '—' },
-                style: value,
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 86),
-                child: Text(
-                  switch (entry.heightCm) { final heightCm? => g.cm(formatMeasure(heightCm)), _ => '—' },
-                  textAlign: TextAlign.end,
-                  style: value,
-                ),
-              ),
+              // Large text: the day on its own line and the two numbers under
+              // it, instead of three columns squeezed beside the delete button.
+              if (large)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      day,
+                      Wrap(spacing: 16, children: [weight, height]),
+                    ],
+                  ),
+                )
+              else ...[
+                Expanded(child: day),
+                weight,
+                ConstrainedBox(constraints: const BoxConstraints(minWidth: 86), child: height),
+              ],
               const SizedBox(width: 4),
               RoundBtn(
                 icon: LucideIcons.trash2,
                 semanticLabel: g.a11y_delete,
                 ghost: true,
                 iconSize: 16,
-                fg: AppColors.textTertiary,
+                fg: ContrastPalette.of(context).textTertiary,
                 onTap: onDelete,
               ),
             ],

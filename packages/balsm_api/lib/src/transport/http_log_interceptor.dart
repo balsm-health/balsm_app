@@ -31,13 +31,15 @@ class HttpLogInterceptor extends Interceptor {
 
   /// Body keys whose value is always a credential. Matched case-insensitively
   /// and by containment, so `new_password`, `refreshToken` and `id_token` are
-  /// covered without listing every spelling the API uses.
+  /// covered without listing every spelling the API uses. `nonce` is the raw
+  /// Apple sign-in nonce that binds an ID token to one request.
   static const _secretKeyParts = [
     'password',
     'token',
     'secret',
     'authorization',
     'cookie',
+    'nonce',
   ];
 
   /// `code` is not one of them. It is the one-time code on the way out and the
@@ -65,26 +67,31 @@ class HttpLogInterceptor extends Interceptor {
   /// log useless for the case you most need it.
   static Object? redactBody(Object? data) {
     if (data is Map) {
-      return {
-        for (final entry in data.entries)
-          entry.key: _isSecret(entry.key, entry.value) ? redacted : redactBody(entry.value),
-      };
+      return Map.fromEntries(
+        data.entries.map(
+          (entry) => MapEntry(entry.key, _isSecret(entry.key, entry.value) ? redacted : redactBody(entry.value)),
+        ),
+      );
     }
-    if (data is List) return [for (final item in data) redactBody(item)];
+    if (data is List) return data.map(redactBody).toList();
     return data;
   }
 
   /// [headers] with credential values replaced, keeping the auth scheme —
   /// knowing a request went out as `Bearer` with no token attached is often
   /// the whole answer.
-  static Map<String, dynamic> redactHeaders(Map<String, dynamic> headers) => {
-        for (final entry in headers.entries)
-          entry.key: !_isSecretKey(entry.key)
-              ? entry.value
-              : entry.key.toLowerCase().contains('authorization')
-                  ? _schemeOnly(entry.value)
-                  : redacted,
-      };
+  static Map<String, dynamic> redactHeaders(Map<String, dynamic> headers) => Map.fromEntries(
+        headers.entries.map(
+          (entry) => MapEntry(
+            entry.key,
+            !_isSecretKey(entry.key)
+                ? entry.value
+                : entry.key.toLowerCase().contains('authorization')
+                    ? _schemeOnly(entry.value)
+                    : redacted,
+          ),
+        ),
+      );
 
   /// `Bearer <token>` → `Bearer •••`. Only for Authorization, where the scheme
   /// is the useful half; a cookie has no such split and is replaced whole.

@@ -2,7 +2,6 @@ import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../kit.dart';
 import 'balsm_mark.dart';
 
 /// Web only: shown in place of the app when another tab already owns the
@@ -46,7 +45,11 @@ class OtherTabScreen extends StatelessWidget {
                     Text(
                       strings.other_tab_b,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: FontSizes.bodyLg, height: 1.5, color: AppColors.ink600),
+                      style: TextStyle(
+                        fontSize: FontSizes.bodyLg,
+                        height: 1.5,
+                        color: ContrastPalette.of(context).textTertiary,
+                      ),
                     ),
                     const SizedBox(height: 28),
                     PButton(strings.other_tab_retry, block: true, large: true, ar: state.rtl, onTap: reloadPage),

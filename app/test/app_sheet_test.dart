@@ -22,6 +22,7 @@ void main() {
           builder: (context) => TextButton(
             onPressed: () => showAppSheet<void>(
               context,
+              name: 'test/sheet',
               size: size,
               builder: (_) => Container(
                 key: const Key('body'),
@@ -79,6 +80,7 @@ void main() {
             builder: (context) => TextButton(
               onPressed: () => showAppSheet<void>(
                 context,
+                name: 'test/sheet',
                 builder: (ctx) => TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('close')),
               ),
               child: const Text('open'),

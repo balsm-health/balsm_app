@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,6 +9,7 @@ import 'package:profile/profile.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../auth/account_email.dart';
 import '../kit.dart';
 import '../responsive.dart';
 import '../shell.dart';
@@ -21,19 +23,23 @@ import 'family/family_kit.dart' show BloodTypeGrid;
 
 /// Pushes a profile sub-screen as a full-screen route, inside the app's
 /// directionality and the tablet/desktop [AdaptiveFrame].
-void pushSubScreen(BuildContext context, Widget Function(PatientAppState s) build) {
+/// [name] is the screen name product analytics logs, e.g. `profile/medical`.
+void pushSubScreen(BuildContext context, Widget Function(PatientAppState s) build, {required String name}) {
   final s = AppScope.of(context);
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
+      settings: RouteSettings(name: name),
       builder: (_) => Directionality(textDirection: s.dir, child: AdaptiveFrame(child: build(s))),
     ),
   );
 }
 
-void openMedicalProfile(BuildContext context) => pushSubScreen(context, (s) => MedicalProfileScreen(s: s));
+void openMedicalProfile(BuildContext context) =>
+    pushSubScreen(context, name: 'profile/medical', (s) => MedicalProfileScreen(s: s));
 void openPrivacyData(BuildContext context, {VoidCallback? onDeleteAccount}) =>
-    pushSubScreen(context, (s) => PrivacyDataScreen(s: s, onDeleteAccount: onDeleteAccount));
-void openEmergency(BuildContext context) => pushSubScreen(context, (s) => EmergencyScreen(s: s));
+    pushSubScreen(context, name: 'profile/privacy', (s) => PrivacyDataScreen(s: s, onDeleteAccount: onDeleteAccount));
+void openEmergency(BuildContext context) =>
+    pushSubScreen(context, name: 'profile/emergency', (s) => EmergencyScreen(s: s));
 
 /// Shared scaffold: status-bar spacer + back app bar + width-capped scroll
 /// body. Public so `care_team_screen.dart` can wear the same chrome.
@@ -64,52 +70,66 @@ class SubScreen extends StatelessWidget {
   final Future<void> Function()? onRefresh;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.white,
-        body: Stack(
-          children: [
-            Column(
-              children: [
-                const PadTop(),
-                AppBarRow(
-                  leading: RoundBtn(
-                    icon: backArrow(context),
-                    semanticLabel: s.strings.common.a11y_back,
-                    onTap: () => Navigator.pop(context),
-                  ),
-                  children: [
-                    Expanded(child: Text(title, style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading))),
-                    if (trailing case final trailing?) trailing,
-                  ],
+  Widget build(BuildContext context) {
+    final large = BalsmWindow.isLargeText(context);
+    return Scaffold(
+      backgroundColor: AppColors.white,
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              const PadTop(),
+              AppBarRow(
+                leading: RoundBtn(
+                  icon: backArrow(context),
+                  semanticLabel: s.strings.common.a11y_back,
+                  onTap: () => Navigator.pop(context),
                 ),
-                Expanded(
-                  child: ContentColumn(
-                    maxWidth: maxWidth,
-                    child: _MaybeRefreshable(
-                      onRefresh: onRefresh,
-                      ListView(
-                        // A refreshable list must always be draggable, even when it
-                        // is short enough not to scroll, or the gesture never starts.
-                        physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 28),
-                        children: children,
-                      ),
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RouteTitle(
+                          child: Text(title, style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading)),
+                        ),
+                        // Large text: the trailing control goes under the
+                        // title, which keeps the row's width.
+                        if (trailing case final trailing? when large) ...[const SizedBox(height: 6), trailing],
+                      ],
+                    ),
+                  ),
+                  if (trailing case final trailing? when !large) trailing,
+                ],
+              ),
+              Expanded(
+                child: ContentColumn(
+                  maxWidth: maxWidth,
+                  child: _MaybeRefreshable(
+                    onRefresh: onRefresh,
+                    ListView(
+                      // A refreshable list must always be draggable, even when it
+                      // is short enough not to scroll, or the gesture never starts.
+                      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 28),
+                      children: children,
                     ),
                   ),
                 ),
-              ],
-            ),
-            if (floating case final floating?)
-              PositionedDirectional(
-                end: 20,
-                bottom:
-                    (windowClassOf(context) == BalsmWindowClass.compact ? MediaQuery.paddingOf(context).bottom : 0) +
-                        24,
-                child: floating,
               ),
-          ],
-        ),
-      );
+            ],
+          ),
+          if (floating case final floating?)
+            PositionedDirectional(
+              end: 20,
+              bottom:
+                  (windowClassOf(context) == BalsmWindowClass.compact ? MediaQuery.paddingOf(context).bottom : 0) + 24,
+              child: floating,
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SectionHead extends StatelessWidget {
@@ -118,17 +138,22 @@ class _SectionHead extends StatelessWidget {
   final String title;
   final PatientAppState s;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
-        child: Row(
-          children: [
-            Icon(icon, size: 16, color: s.accent.main),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
-            ),
-          ],
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        header: true,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: ContrastPalette.of(context).accent(s.accent).main),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: Typo.bodySm(ar: s.rtl)
+                    .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
+              ),
+            ],
+          ),
         ),
       );
 }
@@ -158,6 +183,24 @@ final FutureProviderFamily<HealthProfile?, HealthProfileId> memberHealthProfileP
   if (userId == null) return null;
   return ref.watch(profileDataSourceProvider).resolveProfile(userId, profileId: profileId);
 });
+
+/// Whether the patient answered "Not sure" for blood type on one open
+/// medical-profile screen (the key is a token its State creates once). The
+/// stored profile only knows the type is unset; this keeps the answer showing
+/// while the screen is open. Auto-disposed with the screen.
+class BloodUnsureNotifier extends Notifier<bool> {
+  BloodUnsureNotifier(this.form);
+  final Object form;
+
+  @override
+  bool build() => false;
+
+  /// A type clears "Not sure"; null is "Not sure" (the type is cleared).
+  void picked(BloodType? type) => state = type == null;
+}
+
+final NotifierProviderFamily<BloodUnsureNotifier, bool, Object> bloodUnsureProvider =
+    NotifierProvider.autoDispose.family<BloodUnsureNotifier, bool, Object>(BloodUnsureNotifier.new);
 
 class MedicalProfileScreen extends ConsumerStatefulWidget {
   const MedicalProfileScreen({required this.s, super.key, this.profileId, this.title});
@@ -190,8 +233,16 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
   bool saved = false;
   bool _measurementsSeeded = false;
 
-  /// The patient chose "Not sure" (the blood type is cleared): the choice shows, as an unset type would not.
-  bool _bloodUnsure = false;
+  /// Keys this screen's "Not sure" answer ([bloodUnsureProvider]).
+  final Object _form = Object();
+
+  @override
+  void initState() {
+    super.initState();
+    // Only the blood-type card watches the answer, and the list builds lazily:
+    // held here, it survives that card scrolling out of view.
+    ref.listenManual(bloodUnsureProvider(_form), (_, __) {});
+  }
 
   @override
   void dispose() {
@@ -217,7 +268,7 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
     if (userId == null) return;
     final current = ref.read(_source).value?.bloodType;
     final toClear = bt == null || current == bt;
-    setState(() => _bloodUnsure = bt == null);
+    ref.read(bloodUnsureProvider(_form).notifier).picked(bt);
     final result = await ref.read(updateHealthProfileUseCaseProvider).execute(
           userId: userId,
           profileId: widget.profileId,
@@ -414,10 +465,7 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
           onRemoveAt: (i) => _removeAllergy(allergyList[i].id),
         ),
         _SectionHead(LucideIcons.droplet, s.strings.profile.pd_blood, s: s),
-        PCard(
-          padding: const EdgeInsets.all(12),
-          child: BloodTypeGrid(value: selectedBlood, unsure: _bloodUnsure, onChanged: _setBloodType),
-        ),
+        _BloodTypeCard(form: _form, value: selectedBlood, onChanged: _setBloodType),
         _SectionHead(LucideIcons.ruler, s.strings.profile.pd_measurements, s: s),
         PCard(
           padding: const EdgeInsets.all(16),
@@ -425,9 +473,23 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
             children: [
               Row(
                 children: [
-                  Expanded(child: _numField('${s.strings.profile.pd_weight} (${s.strings.profile.pd_kg})', weight)),
+                  Expanded(
+                    child: _NumField(
+                      label: '${s.strings.profile.pd_weight} (${s.strings.profile.pd_kg})',
+                      controller: weight,
+                      onChanged: _measurementsChanged,
+                      s: s,
+                    ),
+                  ),
                   const SizedBox(width: 12),
-                  Expanded(child: _numField('${s.strings.profile.pd_height} (${s.strings.profile.pd_cm})', height)),
+                  Expanded(
+                    child: _NumField(
+                      label: '${s.strings.profile.pd_height} (${s.strings.profile.pd_cm})',
+                      controller: height,
+                      onChanged: _measurementsChanged,
+                      s: s,
+                    ),
+                  ),
                 ],
               ),
               if (bmi != null) ...[
@@ -446,7 +508,7 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
                             fontSize: FontSizes.eyebrow,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
-                            color: AppColors.textTertiary,
+                            color: ContrastPalette.of(context).textTertiary,
                           ),
                         ),
                         Text(bmi.value, style: Typo.display().copyWith(fontSize: FontSizes.title)),
@@ -526,41 +588,82 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
     );
   }
 
-  Widget _numField(String label, TextEditingController c) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: Typo.meta(ar: s.rtl).copyWith(
-              fontSize: FontSizes.eyebrow,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-              color: AppColors.textTertiary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: c,
-            textDirection: TextDirection.ltr,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => setState(() {}),
-            style: Typo.num(size: FontSizes.subhead),
-            decoration: InputDecoration(
-              isDense: true,
-              filled: true,
-              fillColor: AppColors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+  /// Re-reads the typed measurements for the live BMI (text-field view state).
+  void _measurementsChanged() => setState(() {});
+}
+
+/// Blood type grid with the "Not sure" answer, which [bloodUnsureProvider]
+/// holds: a cleared type alone cannot tell "not sure" from "never answered".
+class _BloodTypeCard extends ConsumerWidget {
+  const _BloodTypeCard({required this.form, required this.value, required this.onChanged});
+  final Object form;
+  final BloodType? value;
+  final ValueChanged<BloodType?> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PCard(
+        padding: const EdgeInsets.all(12),
+        child: BloodTypeGrid(value: value, unsure: ref.watch(bloodUnsureProvider(form)), onChanged: onChanged),
+      );
+}
+
+/// A labelled number field (weight, height).
+class _NumField extends StatelessWidget {
+  const _NumField({required this.label, required this.controller, required this.onChanged, required this.s});
+  final String label;
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+  final PatientAppState s;
+
+  // The label is read with the field it names, in its own case (not spelled
+  // out as capitals).
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Spoken as the field's own name (below), not as a second node.
+            ExcludeSemantics(
+              child: Text(
+                label.toUpperCase(),
+                style: Typo.meta(ar: s.rtl).copyWith(
+                  fontSize: FontSizes.eyebrow,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: ContrastPalette.of(context).textTertiary,
+                ),
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                borderSide: BorderSide(color: s.accent.main, width: 1.5),
+            ),
+            const SizedBox(height: 8),
+            Semantics(
+              label: label,
+              child: TextField(
+                controller: controller,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => onChanged(),
+                style: Typo.num(size: FontSizes.subhead),
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide: BorderSide(
+                      color: ContrastPalette.of(context).border,
+                      width: ContrastPalette.of(context).outline(1.5),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+                  ),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
 }
 
@@ -604,32 +707,34 @@ class _ChipEditor extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Wrap(
                   spacing: 8,
-                  runSpacing: 8,
+                  runSpacing: onRemoveAt == null ? 8 : 0,
                   children: labels.indexed
                       .map(
-                        (e) => Container(
-                          padding: onRemoveAt == null
-                              ? const EdgeInsetsDirectional.only(start: 11, end: 11, top: 6, bottom: 6)
-                              : const EdgeInsetsDirectional.only(start: 11, end: 6, top: 4, bottom: 4),
-                          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
+                        (e) => switch (onRemoveAt) {
+                          final onRemoveAt? => _RemovableChip(
+                              s: s,
+                              bg: bg,
+                              fg: fg,
+                              removeLabel: s.strings.common.a11y_remove(e.$2),
+                              onRemove: () => onRemoveAt(e.$1),
+                              children: [
+                                Text(
+                                  e.$2,
+                                  style: Typo.body(ar: s.rtl)
+                                      .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
+                                ),
+                              ],
+                            ),
+                          _ => Container(
+                              padding: const EdgeInsetsDirectional.only(start: 11, end: 11, top: 6, bottom: 6),
+                              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
+                              child: Text(
                                 e.$2,
                                 style: Typo.body(ar: s.rtl)
                                     .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
                               ),
-                              if (onRemoveAt case final onRemoveAt?) ...[
-                                const SizedBox(width: 4),
-                                GestureDetector(
-                                  onTap: () => onRemoveAt(e.$1),
-                                  child: Icon(LucideIcons.x, size: 13, color: fg),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
+                            ),
+                        },
                       )
                       .toList(),
                 ),
@@ -637,45 +742,36 @@ class _ChipEditor extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: ctrl,
-                    textDirection: s.dir,
-                    onSubmitted: (_) => _add(),
-                    style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: hint,
-                      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
-                      isDense: true,
-                      filled: true,
-                      fillColor: AppColors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: BorderSide(color: s.accent.main, width: 1.5),
-                      ),
+                  child: Semantics(
+                    label: hint,
+                    child: TextField(
+                      controller: ctrl,
+                      textDirection: s.dir,
+                      onSubmitted: (_) => _add(),
+                      style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+                      decoration: InputDecoration(
+                        hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
+                        isDense: true,
+                        filled: true,
+                        fillColor: AppColors.white,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: BorderSide(
+                            color: ContrastPalette.of(context).border,
+                            width: ContrastPalette.of(context).outline(1.5),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+                        ),
+                      ).withUnspokenHint(hint),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                Pressable(
-                  onTap: _add,
-                  scale: 0.94,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      border: Border.all(color: AppColors.borderStrong),
-                    ),
-                    child: const Icon(LucideIcons.plus, size: 18, color: AppColors.textPrimary),
-                  ),
-                ),
+                _AddButton(s: s, onTap: _add),
               ],
             ),
           ],
@@ -740,37 +836,40 @@ class _ConditionEditorState extends State<_ConditionEditor> {
             if (widget.conditions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Wrap(spacing: 8, runSpacing: 8, children: widget.conditions.map(_chip).toList()),
+                child: Wrap(spacing: 8, children: widget.conditions.map(_chip).toList()),
               ),
             _field(_name, s.strings.profile.pd_add_cond(s.gender), s.dir),
             const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _field(_icd10, s.strings.checkin.cond_icd10_hint, TextDirection.ltr)),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 92,
-                  child: _field(_year, s.strings.checkin.cond_onset_hint, TextDirection.ltr, number: true),
-                ),
-                const SizedBox(width: 8),
-                Pressable(
-                  onTap: _add,
-                  scale: 0.94,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                      border: Border.all(color: AppColors.borderStrong),
-                    ),
-                    child: const Icon(LucideIcons.plus, size: 18, color: AppColors.textPrimary),
+            // Each hint is its field's only name: at large text the ICD-10
+            // field takes its own line and the year field the rest of the
+            // next, so neither placeholder is split mid-word.
+            if (BalsmWindow.isLargeText(context)) ...[
+              _field(_icd10, s.strings.checkin.cond_icd10_hint, TextDirection.ltr),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _field(_year, s.strings.checkin.cond_onset_hint, TextDirection.ltr, number: true),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                  _AddButton(s: s, onTap: _add),
+                ],
+              ),
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _field(_icd10, s.strings.checkin.cond_icd10_hint, TextDirection.ltr)),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 92,
+                    child: _field(_year, s.strings.checkin.cond_onset_hint, TextDirection.ltr, number: true),
+                  ),
+                  const SizedBox(width: 8),
+                  _AddButton(s: s, onTap: _add),
+                ],
+              ),
           ],
         ),
       );
@@ -780,55 +879,142 @@ class _ConditionEditorState extends State<_ConditionEditor> {
       if (c.icd10Code case final icd10Code? when c.icd10Code!.isNotEmpty) icd10Code,
       if (c.onsetYear case final onsetYear?) onsetYear.toString(),
     ].join(' · ');
-    return Container(
-      padding: const EdgeInsetsDirectional.only(start: 11, end: 6, top: 4, bottom: 4),
-      decoration: BoxDecoration(color: widget.bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    return _RemovableChip(
+      s: s,
+      bg: widget.bg,
+      fg: widget.fg,
+      removeLabel: s.strings.common.a11y_remove(c.name),
+      onRemove: () => widget.onRemove(c.id),
+      children: [
+        Text(
+          c.name,
+          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: widget.fg),
+        ),
+        if (meta.isNotEmpty) ...[
+          const SizedBox(width: 6),
           Text(
-            c.name,
-            style:
-                Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: widget.fg),
-          ),
-          if (meta.isNotEmpty) ...[
-            const SizedBox(width: 6),
-            Text(
-              meta,
-              textDirection: TextDirection.ltr,
-              style: Typo.num(size: FontSizes.eyebrow, weight: FontWeight.w700, color: widget.fg),
-            ),
-          ],
-          const SizedBox(width: 4),
-          GestureDetector(
-            onTap: () => widget.onRemove(c.id),
-            child: Icon(LucideIcons.x, size: 13, color: widget.fg),
+            meta,
+            textDirection: TextDirection.ltr,
+            style: Typo.num(size: FontSizes.eyebrow, weight: FontWeight.w700, color: widget.fg),
           ),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _field(TextEditingController c, String hint, TextDirection dir, {bool number = false}) => TextField(
-        controller: c,
-        textDirection: dir,
-        onSubmitted: (_) => _add(),
-        keyboardType: number ? TextInputType.number : TextInputType.text,
-        style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint, fontSize: FontSizes.bodySm),
-          isDense: true,
-          filled: true,
-          fillColor: AppColors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            borderSide: BorderSide(color: s.accent.main, width: 1.5),
+  Widget _field(TextEditingController c, String hint, TextDirection dir, {bool number = false}) => Semantics(
+        label: hint,
+        child: TextField(
+          controller: c,
+          textDirection: dir,
+          onSubmitted: (_) => _add(),
+          keyboardType: number ? TextInputType.number : TextInputType.text,
+          style: Typo.body(ar: s.rtl).copyWith(fontSize: FontSizes.body, color: AppColors.textPrimary),
+          decoration: InputDecoration(
+            hintStyle:
+                Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint, fontSize: FontSizes.bodySm),
+            isDense: true,
+            filled: true,
+            fillColor: AppColors.white,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(
+                color: ContrastPalette.of(context).border,
+                width: ContrastPalette.of(context).outline(1.5),
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
+            ),
+          ).withUnspokenHint(hint),
+        ),
+      );
+}
+
+/// A pill with a remove ×, drawn at the design's size inside a 48-tall row so
+/// the × has a full-size target: the last 48dp of the pill, the × at its end.
+/// The pill's text reads on its own; the target reads "Remove" and the item.
+class _RemovableChip extends StatelessWidget {
+  const _RemovableChip({
+    required this.s,
+    required this.bg,
+    required this.fg,
+    required this.removeLabel,
+    required this.onRemove,
+    required this.children,
+  });
+  final PatientAppState s;
+  final Color bg;
+  final Color fg;
+  final String removeLabel;
+  final VoidCallback onRemove;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: BalsmWindow.touchTarget,
+        child: Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            Container(
+              constraints: const BoxConstraints(minWidth: BalsmWindow.touchTarget),
+              padding: const EdgeInsetsDirectional.only(start: 11, end: 6, top: 4, bottom: 4),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ...children,
+                  const SizedBox(width: 4),
+                  Icon(LucideIcons.x, size: 13, color: fg),
+                ],
+              ),
+            ),
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              bottom: 0,
+              width: BalsmWindow.touchTarget,
+              child: Semantics(
+                container: true,
+                button: true,
+                label: removeLabel,
+                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onRemove),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// The square "+" beside an add field, at the 48dp floor.
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.s, required this.onTap});
+  final PatientAppState s;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        label: s.strings.common.a11y_add,
+        child: Pressable(
+          onTap: onTap,
+          scale: 0.94,
+          child: Container(
+            width: BalsmWindow.touchTarget,
+            height: BalsmWindow.touchTarget,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              border: Border.all(
+                color: ContrastPalette.of(context).borderStrong,
+                width: ContrastPalette.of(context).borderWidth,
+              ),
+            ),
+            child: const Icon(LucideIcons.plus, size: 18, color: AppColors.textPrimary),
           ),
         ),
       );
@@ -863,19 +1049,31 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
     ref.read(analyticsLoggerProvider).logEvent('analytics_consent_changed', props: {'enabled': enabled});
   }
 
-  /// Screen-recording consent: opt-in, and only meaningful with analytics on
-  /// — off analytics, the switch shows off and does nothing.
+  /// Support-recording consent ("Share screen recordings"): off by default,
+  /// for when Balsm support asks, and only meaningful with analytics on — off
+  /// analytics, the switch shows off and does nothing. On takes effect on the
+  /// next app start (the SDK reads it at setup); off stops a running
+  /// recording at once.
   void _setReplay(bool enabled) {
     if (!ref.read(analyticsConsentProvider).enabled) return;
     unawaited(ref.read(replayConsentProvider).set(enabled));
     ref.read(analyticsLoggerProvider).logEvent('replay_consent_changed', props: {'enabled': enabled});
   }
 
+  /// The account's email: the server's sign-in identities first (an address
+  /// the user set wins over a provider's), else this session's address.
+  String get _email => ref.watch(accountEmailProvider).value ?? s.authEmail;
+
   @override
   Widget build(BuildContext context) {
     final analytics = ref.watch(analyticsConsentProvider).enabled;
-    final replayConsent = ref.watch(replayConsentProvider).enabled;
-    final replay = analytics && replayConsent;
+    final replayConsent = ref.watch(replayConsentProvider);
+    final replay = analytics && replayConsent.enabled;
+    final replayDesc = !replay
+        ? s.strings.privacy.pv_replay_h
+        : replayConsent.recording
+            ? s.strings.privacy.pv_replay_on_h
+            : s.strings.privacy.pv_replay_restart_h(s.gender);
     return SubScreen(
       s: s,
       title: s.strings.profile.p_privacy,
@@ -889,7 +1087,8 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
             (v) => setState(() => shareTeam = v),
           ),
           _toggle(s.strings.privacy.pv_analytics, s.strings.privacy.pv_analytics_h, analytics, _setAnalytics),
-          _toggle(s.strings.privacy.pv_replay, s.strings.privacy.pv_replay_h, replay, _setReplay),
+          _toggle(s.strings.privacy.pv_replay, replayDesc, replay, _setReplay),
+          if (replay && replayConsent.supportCode != null) _supportCode(replayConsent.supportCode!),
           _toggle(
             s.strings.privacy.pv_research,
             s.strings.privacy.pv_research_h,
@@ -903,7 +1102,9 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
           _action(
             LucideIcons.mail,
             s.strings.emergency.em_label,
-            s.authEmail.isEmpty ? '—' : s.authEmail,
+            _email.isEmpty ? '—' : _email,
+            // "—" was read as "em dash".
+            descLabel: _email.isEmpty ? s.strings.common.a11y_not_set : null,
             ltrDesc: true,
           ),
           _toggle(
@@ -922,9 +1123,21 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
         ]),
         _SectionHead(LucideIcons.database, s.strings.privacy.pv_yourdata, s: s),
         _ListCard([
-          _action(LucideIcons.download, s.strings.privacy.pv_export, s.strings.privacy.pv_export_h),
-          _action(LucideIcons.folderHeart, s.strings.privacy.pv_download, s.strings.privacy.pv_download_h),
-          _action(LucideIcons.appWindow, s.strings.privacy.pv_connected, s.strings.privacy.pv_connected_h, last: true),
+          // Not built yet: rows that look tappable say so in words.
+          _action(LucideIcons.download, s.strings.privacy.pv_export, s.strings.privacy.pv_export_h, soon: true),
+          _action(
+            LucideIcons.folderHeart,
+            s.strings.privacy.pv_download,
+            s.strings.privacy.pv_download_h,
+            soon: true,
+          ),
+          _action(
+            LucideIcons.appWindow,
+            s.strings.privacy.pv_connected,
+            s.strings.privacy.pv_connected_h,
+            soon: true,
+            last: true,
+          ),
         ]),
         _SectionHead(LucideIcons.alertTriangle, s.strings.privacy.pv_danger, s: s),
         _ListCard([
@@ -942,9 +1155,9 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(LucideIcons.shieldCheck, size: 14, color: AppColors.textTertiary),
+              Icon(LucideIcons.shieldCheck, size: 14, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 6),
-              Text(s.strings.privacy.pv_encrypted, style: Typo.meta(ar: s.rtl)),
+              Flexible(child: Text(s.strings.privacy.pv_encrypted, style: Typo.metaOf(context, ar: s.rtl))),
             ],
           ),
         ),
@@ -952,25 +1165,87 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
     );
   }
 
-  Widget _toggle(String title, String desc, bool on, ValueChanged<bool> set, {bool last = false}) => _Row(
+  /// The support code, shown while support recording is on, with a copy
+  /// button so the patient can paste it into a message to support.
+  Widget _supportCode(String code) => _Row(
         [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  s.strings.privacy.pv_replay_code,
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 2),
-                Text(desc, style: Typo.meta(ar: s.rtl)),
+                Text(s.strings.privacy.pv_replay_code_h(s.gender), style: Typo.metaOf(context, ar: s.rtl)),
+                const SizedBox(height: 6),
+                // A code, not prose: always left-to-right, even in Arabic.
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: SelectableText(
+                    code,
+                    key: const ValueKey('support-code'),
+                    style: Typo.body().copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
           const SizedBox(width: 12),
-          PSwitch(on: on, accent: s.accent.main, onTap: () => set(!on)),
+          IconButton(
+            key: const ValueKey('support-code-copy'),
+            tooltip: s.strings.privacy.pv_replay_code_copy,
+            icon: Icon(LucideIcons.copy, size: 20, color: ContrastPalette.of(context).textSecondary),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              if (!mounted) return;
+              ScaffoldMessenger.maybeOf(context)
+                  ?.showSnackBar(SnackBar(content: Text(s.strings.privacy.pv_replay_code_copied)));
+            },
+          ),
         ],
-        last,
+        false,
+      );
+
+  /// One switch row, read as one node: its title, what it does, and whether
+  /// it is on.
+  Widget _toggle(String title, String desc, bool on, ValueChanged<bool> set, {bool last = false}) => MergeSemantics(
+        child: Semantics(
+          toggled: on,
+          child: _Row(
+            [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(desc, style: Typo.metaOf(context, ar: s.rtl)),
+                    // Large text: the switch under the words, which keep the
+                    // row's width.
+                    if (BalsmWindow.isLargeText(context)) ...[
+                      const SizedBox(height: 6),
+                      PSwitch(on: on, accent: s.accent.main, onTap: () => set(!on)),
+                    ],
+                  ],
+                ),
+              ),
+              if (!BalsmWindow.isLargeText(context)) ...[
+                const SizedBox(width: 12),
+                PSwitch(on: on, accent: s.accent.main, onTap: () => set(!on)),
+              ],
+            ],
+            last,
+          ),
+        ),
       );
 
   Widget _action(
@@ -980,6 +1255,8 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
     bool danger = false,
     bool last = false,
     bool ltrDesc = false,
+    String? descLabel,
+    bool soon = false,
     VoidCallback? onTap,
   }) {
     final row = _Row(
@@ -992,7 +1269,7 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
             color: danger ? AppColors.dangerBackground : AppColors.ink50,
             borderRadius: BorderRadius.circular(AppRadii.md),
           ),
-          child: Icon(icon, size: 18, color: danger ? AppColors.danger : AppColors.textSecondary),
+          child: Icon(icon, size: 18, color: danger ? AppColors.danger : ContrastPalette.of(context).textSecondary),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -1005,7 +1282,12 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
                     .copyWith(fontWeight: FontWeight.w600, color: danger ? AppColors.danger : AppColors.textPrimary),
               ),
               const SizedBox(height: 2),
-              Text(desc, textDirection: ltrDesc ? TextDirection.ltr : null, style: Typo.meta(ar: s.rtl)),
+              Text(
+                desc,
+                semanticsLabel: descLabel,
+                textDirection: ltrDesc ? TextDirection.ltr : null,
+                style: Typo.metaOf(context, ar: s.rtl),
+              ),
             ],
           ),
         ),
@@ -1013,8 +1295,17 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
       ],
       last,
     );
-    if (onTap == null) return row;
-    return Pressable(onTap: onTap, scale: 0.99, child: row);
+    if (onTap == null) {
+      // [soon]: a feature still to come reads as unavailable, in words.
+      return MergeSemantics(
+        child: Semantics(
+          enabled: soon ? false : null,
+          value: soon ? s.strings.storage.store_coming_soon : null,
+          child: row,
+        ),
+      );
+    }
+    return MergeSemantics(child: Semantics(button: true, child: Pressable(onTap: onTap, scale: 0.99, child: row)));
   }
 }
 
@@ -1055,20 +1346,28 @@ class EmergencyScreen extends StatelessWidget {
     return SubScreen(
       s: s,
       title: s.strings.profile.p_emergency,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(LucideIcons.mapPin, size: 12, color: AppColors.textTertiary),
-          const SizedBox(width: 4),
-          Text(country, style: Typo.meta(ar: s.rtl)),
-        ],
+      // "Country, Egypt": the name alone, beside the title, said nothing of
+      // what it was.
+      trailing: Semantics(
+        container: true,
+        // Name first, in one label: Android reads a `value:` before the label.
+        label: s.strings.common.a11y_named(s.strings.profile.p_country, country),
+        excludeSemantics: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.mapPin, size: 12, color: ContrastPalette.of(context).textTertiary),
+            const SizedBox(width: 4),
+            Text(country, style: Typo.metaOf(context, ar: s.rtl)),
+          ],
+        ),
       ),
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 0, 16),
           child: Text(
             lines.isEmpty ? e.em_none(country, s.gender) : e.em_intro(country, s.gender),
-            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
           ),
         ),
         if (lines.isNotEmpty) ...[
@@ -1078,12 +1377,15 @@ class EmergencyScreen extends StatelessWidget {
           LayoutBuilder(
             builder: (context, c) {
               const gap = 12.0;
-              final columns = windowClassOf(context) == BalsmWindowClass.compact ? 2 : 4;
+              // Large text on a phone: one tile per row, so a number is never
+              // squeezed beside its phone glyph.
+              final compact = windowClassOf(context) == BalsmWindowClass.compact;
+              final columns = compact ? (BalsmWindow.isLargeText(context) ? 1 : 2) : 4;
               final tileW = (c.maxWidth - gap * (columns - 1)) / columns;
               return Wrap(
                 spacing: gap,
                 runSpacing: gap,
-                children: lines.map((ct) => SizedBox(width: tileW, child: _tile(ct))).toList(),
+                children: lines.map((ct) => SizedBox(width: tileW, child: _tile(context, ct))).toList(),
               );
             },
           ),
@@ -1092,9 +1394,9 @@ class EmergencyScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(LucideIcons.phoneCall, size: 15, color: AppColors.textTertiary),
+                Icon(LucideIcons.phoneCall, size: 15, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 6),
-                Text(e.em_tap_call(s.gender), style: Typo.meta(ar: s.rtl)),
+                Flexible(child: Text(e.em_tap_call(s.gender), style: Typo.metaOf(context, ar: s.rtl))),
               ],
             ),
           ),
@@ -1104,41 +1406,49 @@ class EmergencyScreen extends StatelessWidget {
   }
 
   // `.emergency-tile:active { transform: scale(0.98) }` — tap-to-call tile.
-  Widget _tile(_EmergencyLine ct) => Pressable(
+  // Read as "Ambulance, 123": the service and the number it calls.
+  Widget _tile(BuildContext context, _EmergencyLine ct) => Semantics(
+        container: true,
+        button: true,
+        label: s.strings.emergency.a11y_number(ct.$1, ct.$3),
         onTap: () => launchUrl(Uri(scheme: 'tel', path: ct.$3)),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
-            boxShadow: AppShadows.sm,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: ct.$5, borderRadius: BorderRadius.circular(AppRadii.md)),
-                child: Icon(ct.$2, size: 23, color: ct.$4),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                ct.$1,
-                style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-              ),
-              const SizedBox(height: 2),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(ct.$3, style: Typo.num(size: FontSizes.title)),
-                  Icon(LucideIcons.phone, size: 13, color: ct.$4),
-                ],
-              ),
-            ],
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: () => launchUrl(Uri(scheme: 'tel', path: ct.$3)),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: ContrastPalette.of(context).boxBorder,
+              boxShadow: AppShadows.sm,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: ct.$5, borderRadius: BorderRadius.circular(AppRadii.md)),
+                  child: Icon(ct.$2, size: 23, color: ct.$4),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  ct.$1,
+                  style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(ct.$3, style: Typo.num(size: FontSizes.title)),
+                    Icon(LucideIcons.phone, size: 13, color: ct.$4),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       );

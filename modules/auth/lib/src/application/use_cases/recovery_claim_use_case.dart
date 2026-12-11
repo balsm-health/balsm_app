@@ -112,17 +112,13 @@ class RecoveryClaimUseCase {
       final payload = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
       final claims = json.decode(payload);
       if (claims is! Map) return null;
-      for (final key in const [
+      return const [
         'sub',
         'user_id',
         'uid',
         'nameid',
         'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier',
-      ]) {
-        final v = claims[key];
-        if (v is String && v.isNotEmpty) return v;
-      }
-      return null;
+      ].map((key) => claims[key]).whereType<String>().where((v) => v.isNotEmpty).firstOrNull;
     } on Object catch (_) {
       return null;
     }

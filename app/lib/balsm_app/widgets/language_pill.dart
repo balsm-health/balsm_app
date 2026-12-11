@@ -3,7 +3,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../kit.dart';
 
 /// The English / Arabic switch (auth.jsx WelcomeScreen): a light pill that
 /// reads as the language it switches to, in that language's own face, so each
@@ -20,6 +19,7 @@ class LanguagePill extends StatelessWidget {
       button: true,
       label: toEn ? s.strings.onboarding.lang_to_en : s.strings.onboarding.lang_to_ar,
       excludeSemantics: true,
+      onTap: () => s.setLang(toEn ? LanguageCode.en : LanguageCode.ar),
       child: MinTapTarget(
         child: Pressable(
           onTap: () => s.setLang(toEn ? LanguageCode.en : LanguageCode.ar),
@@ -29,7 +29,7 @@ class LanguagePill extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.white85,
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              border: Border.all(color: AppColors.ink200),
+              border: ContrastPalette.of(context).boxBorder,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

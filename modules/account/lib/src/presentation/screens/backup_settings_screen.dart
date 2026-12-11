@@ -60,7 +60,11 @@ class BackupSettingsScreen extends ConsumerWidget {
                     padding: const EdgeInsetsDirectional.fromSTEB(4, 16, 4, 0),
                     child: Text(
                       m.backupExplainer,
-                      style: const TextStyle(fontSize: FontSizes.meta, height: 1.5, color: AppColors.textTertiary),
+                      style: TextStyle(
+                        fontSize: FontSizes.meta,
+                        height: 1.5,
+                        color: ContrastPalette.of(context).textTertiary,
+                      ),
                     ),
                   ),
                 ],
@@ -100,6 +104,7 @@ class BackupSettingsScreen extends ConsumerWidget {
   Future<void> _rotate(BuildContext context, BackupService backup, Messages m) async {
     final common = coreMessagesOf(context).common;
     final confirm = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'backup/rotate'),
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(m.rotateTitle),

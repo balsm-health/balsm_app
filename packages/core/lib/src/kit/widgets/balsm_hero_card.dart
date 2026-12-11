@@ -34,6 +34,7 @@ class BalsmHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final isDone = variant == BalsmHeroCardVariant.done;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
@@ -49,7 +50,7 @@ class BalsmHeroCard extends StatelessWidget {
                 colors: [AppColors.hueBlue, AppColors.hueBlue600],
               ),
         borderRadius: BorderRadius.circular(AppRadii.xl),
-        border: isDone ? Border.all(color: AppColors.border) : null,
+        border: isDone ? ContrastPalette.of(context).boxBorder : null,
         boxShadow: isDone ? AppShadows.sm : AppShadows.brand,
       ),
       child: ClipRRect(
@@ -109,14 +110,14 @@ class BalsmHeroCard extends StatelessWidget {
                         const SizedBox(width: 6),
                         Text(
                           ctaLabel ?? '',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: FontSizes.description,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textTertiary,
+                            color: palette.textTertiary,
                           ),
                         ),
                         const Spacer(),
-                        const Icon(Icons.chevron_right, size: 18, color: AppColors.textHint),
+                        Icon(Icons.chevron_right, size: 18, color: palette.textHint),
                       ],
                     ),
                   if (clockMeta case final clockMeta?) ...[
@@ -125,7 +126,7 @@ class BalsmHeroCard extends StatelessWidget {
                       clockMeta,
                       style: TextStyle(
                         fontSize: FontSizes.meta,
-                        color: isDone ? AppColors.textTertiary : AppColors.white.withValues(alpha: 0.7),
+                        color: isDone ? palette.textTertiary : AppColors.white.withValues(alpha: 0.7),
                       ),
                     ),
                   ],
@@ -146,29 +147,41 @@ class _CtaButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: FontSizes.body,
-                color: AppColors.hueBlue600,
+    // The label is the button's name; the arrow beside it is decoration.
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Flexible: a long label (Arabic runs longer) ellipsizes instead
+              // of overflowing the card.
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: FontSizes.body,
+                    color: AppColors.hueBlue600,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            const Icon(Icons.arrow_forward, size: 18, color: AppColors.hueBlue600),
-          ],
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward, size: 18, color: AppColors.hueBlue600),
+            ],
+          ),
         ),
       ),
     );

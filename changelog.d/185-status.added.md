@@ -1,0 +1,1 @@
+The account deletion screen shows where your request stands, refreshed when you come back to the app: the masked address the confirmation link went to, Resend (with a cooldown) and Cancel request. The emailed confirm and cancel links can also be finished in the app, with the browser as fallback. ([#185](https://github.com/balsm-health/balsm_app/pull/185))

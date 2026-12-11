@@ -5,8 +5,11 @@ import '../../../auth.dart' show SignUpUseCase, UserSignedUp;
 import '../../domain/aggregates/auth_session.dart';
 import '../../domain/events/lockout_triggered.dart';
 import '../../domain/events/user_signed_in.dart';
+import '../../domain/value_objects/account_link_offer.dart';
 import '../../infrastructure/api/auth_exception.dart';
 import '../../infrastructure/api/balsm_auth_adapter.dart';
+import 'account_link_outcome.dart';
+import 'auth_failure.dart';
 
 const _kAccessToken = 'balsm.access_token';
 const _kRefreshToken = 'balsm.refresh_token';
@@ -19,12 +22,26 @@ sealed class SignInResult {
 }
 
 class SignInSuccess extends SignInResult {
-  const SignInSuccess({this.isNewUser = false});
+  const SignInSuccess({this.isNewUser = false, this.linkedExisting = false});
 
   /// True when this sign-in created the account (first OTP verify / social
   /// sign-up). The UI routes new users to profile setup (where the age gate
   /// runs); returning users skip it.
   final bool isNewUser;
+
+  /// A first Apple/Google sign-in the server linked on its own to the existing
+  /// account its verified address (Gmail, iCloud, Outlook…) already signs in
+  /// to. The UI says so once.
+  final bool linkedExisting;
+}
+
+/// A first Apple/Google sign-in found an existing account (409
+/// `AccountLinkRequired`). Nothing was created or stored; the person chooses
+/// to link ([SignInUseCase.sendLinkCode] → [SignInUseCase.verifyLinkCode]) or
+/// to start a separate account ([SignInUseCase.createSeparateAccount]).
+class SignInLinkRequired extends SignInResult {
+  const SignInLinkRequired(this.offer);
+  final AccountLinkOffer offer;
 }
 
 class SignInLockout extends SignInResult {
@@ -295,7 +312,7 @@ class SignInUseCase {
   /// attached by the auth interceptor).
   Future<AppResult<void>> setPassword({required String password}) async {
     try {
-      await _adapter.setPassword(password);
+      await _adapter.setPassword(password, deviceId: await _ensureDeviceId());
       return AppResult.success(null);
     } on AuthException catch (e) {
       return AppResult.failure(NetworkFailure(e.message));
@@ -328,13 +345,15 @@ class SignInUseCase {
           userId: UserId.value(tokens.userId),
           email: email,
           provider: 'google',
+          linkOutcome: tokens.linkedExisting ? SignInLinkOutcome.autoLinked : null,
         ),
       );
 
-      return AppResult.success(SignInSuccess(isNewUser: tokens.isNewUser));
+      return AppResult.success(SignInSuccess(isNewUser: tokens.isNewUser, linkedExisting: tokens.linkedExisting));
     } on AuthException catch (e) {
+      if (e.linkOffer case final offer?) return AppResult.success(SignInLinkRequired(offer));
       if (e.code == 'account_locked') return _handleLockout(e, email);
-      return AppResult.failure(NetworkFailure(e.message));
+      return AppResult.failure(_socialFailure(e));
     } on Object catch (_) {
       return AppResult.failure(const NetworkFailure());
     }
@@ -345,14 +364,28 @@ class SignInUseCase {
   Future<AppResult<SignInResult>> signInWithApple({
     required String idToken,
     required String authCode,
+    required String nonce,
     required String email,
     required String countryCode,
+    String? givenName,
+    String? familyName,
   }) async {
     try {
       final deviceId = await _ensureDeviceId();
       final deviceLabel = _deviceLabel();
 
-      final tokens = await _adapter.signInWithApple(idToken, authCode, deviceId, deviceLabel, countryCode);
+      // Apple hands the name over on the first authorization only; the server
+      // keeps it when this sign-in creates the account.
+      final tokens = await _adapter.signInWithApple(
+        idToken,
+        authCode,
+        nonce,
+        deviceId,
+        deviceLabel,
+        countryCode,
+        givenName: givenName,
+        familyName: familyName,
+      );
 
       await _persistTokens(
         accessToken: tokens.accessToken,
@@ -365,19 +398,103 @@ class SignInUseCase {
           userId: UserId.value(tokens.userId),
           email: email,
           provider: 'apple',
+          linkOutcome: tokens.linkedExisting ? SignInLinkOutcome.autoLinked : null,
         ),
       );
 
-      return AppResult.success(SignInSuccess(isNewUser: tokens.isNewUser));
+      return AppResult.success(SignInSuccess(isNewUser: tokens.isNewUser, linkedExisting: tokens.linkedExisting));
     } on AuthException catch (e) {
+      if (e.linkOffer case final offer?) return AppResult.success(SignInLinkRequired(offer));
       if (e.code == 'account_locked') return _handleLockout(e, email);
-      return AppResult.failure(NetworkFailure(e.message));
+      return AppResult.failure(_socialFailure(e));
     } on Object catch (_) {
       return AppResult.failure(const NetworkFailure());
     }
   }
 
+  // ── Existing account found: link or separate ──────────────────────────────
+
+  /// Emails the code that proves the person owns the account [offer] found.
+  /// [email] is the address they typed for a Hide My Email offer; the answer
+  /// is [LinkCodeSent] whether or not an account uses it.
+  Future<AccountLinkOutcome> sendLinkCode(AccountLinkOffer offer, {String? email}) async {
+    try {
+      return LinkCodeSent(await _adapter.sendSocialLinkCode(offer.ticket, email: offer.hiddenEmail ? email : null));
+    } on AuthException catch (e) {
+      return _linkOutcome(e);
+    } on Object catch (_) {
+      return const LinkNetworkError();
+    }
+  }
+
+  /// Redeems the emailed [code]: links the provider and signs in to the
+  /// existing account, stored like any sign-in. [email] is the account's
+  /// address, for the sign-in event only.
+  Future<AccountLinkOutcome> verifyLinkCode(AccountLinkOffer offer, {required String code, String? email}) =>
+      _linkSession(
+        offer,
+        // A correct code replaces the account's other account of this provider.
+        outcome: offer.providerAlreadyLinked ? SignInLinkOutcome.replaced : SignInLinkOutcome.linkedByCode,
+        email: email,
+        call: (deviceId) => _adapter.verifySocialLink(offer.ticket, code, deviceId, _deviceLabel()),
+      );
+
+  /// Creates a new, empty account that signs in with the provider only; the
+  /// existing account is not touched.
+  Future<AccountLinkOutcome> createSeparateAccount(AccountLinkOffer offer) => _linkSession(
+        offer,
+        outcome: SignInLinkOutcome.separate,
+        call: (deviceId) => _adapter.createSeparateSocialAccount(offer.ticket, deviceId, _deviceLabel()),
+      );
+
+  Future<AccountLinkOutcome> _linkSession(
+    AccountLinkOffer offer, {
+    required Future<AuthTokens> Function(String deviceId) call,
+    required SignInLinkOutcome outcome,
+    String? email,
+  }) async {
+    try {
+      final tokens = await call(await _ensureDeviceId());
+      await _persistTokens(accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, userId: tokens.userId);
+      _bus.publish(
+        UserSignedIn(
+          userId: UserId.value(tokens.userId),
+          email: email ?? '',
+          provider: offer.provider.name,
+          linkOutcome: outcome,
+        ),
+      );
+      return LinkSignedIn(isNewUser: tokens.isNewUser);
+    } on AuthException catch (e) {
+      return _linkOutcome(e);
+    } on Object catch (_) {
+      return const LinkNetworkError();
+    }
+  }
+
+  /// A link call's refusal, by kind. The adapter already folded every 423 into
+  /// `account_locked` with its Retry-After.
+  static AccountLinkOutcome _linkOutcome(AuthException e) => switch (e.code) {
+        'account_locked' || 'AccountLocked' => LinkLocked(Duration(seconds: e.retryAfterSeconds ?? 15 * 60)),
+        'RateLimitExceeded' || 'rate_limited' => LinkRateLimited(Duration(seconds: e.retryAfterSeconds ?? 30)),
+        'InvalidCode' => LinkWrongCode(e.attemptsLeft),
+        'LinkExpired' || 'gone' => const LinkExpired(),
+        'ProviderAlreadyLinked' => const LinkConflict(identityInUse: false),
+        'IdentityInUse' => const LinkConflict(identityInUse: true),
+        'InvalidEmail' => const LinkInvalidEmail(),
+        _ when e.statusCode == 401 => LinkWrongCode(e.attemptsLeft),
+        _ when e.statusCode == 404 => const LinkUnavailable(),
+        _ when e.statusCode == 410 => const LinkExpired(),
+        _ => const LinkNetworkError(),
+      };
+
   // ── Helpers ───────────────────────────────────────────────────────────────
+
+  /// The Apple/Google exchange's refusals, by kind, so the screen can say
+  /// "unavailable" (any 404: not offered, e.g. switched off for new accounts;
+  /// 403 CountryDenied) or "failed" (the token or nonce did not check out).
+  /// Same mapping as the account's sign-in methods ([authFailureOf]).
+  AppFailure _socialFailure(AuthException e) => authFailureOf(e);
 
   AppResult<SignInResult> _handleLockout(AuthException e, String email) {
     // Parse seconds from message: "...in X seconds."
@@ -394,6 +511,10 @@ class SignInUseCase {
       SignInLockout(session: LockedOut(until: until, identifier: opaqueId)),
     );
   }
+
+  /// The id this device signs in and out with (created on first use). Sent
+  /// with POST /auth/password so the server keeps this device signed in.
+  Future<String> deviceId() => _ensureDeviceId();
 
   Future<String> _ensureDeviceId() async {
     final existing = await _storage.readToken(_kDeviceId);

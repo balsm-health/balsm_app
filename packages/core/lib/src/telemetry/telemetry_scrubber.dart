@@ -18,10 +18,14 @@ const String kTelemetryRedacted = kRedacted;
 /// those two parts. See [redactUrl].
 Map<String, dynamic> scrubTelemetry(Map<dynamic, dynamic>? data) {
   if (data == null || data.isEmpty) return const {};
-  return {
-    for (final e in data.entries)
-      e.key.toString(): kTelemetryAllowlist.contains(e.key.toString())
-          ? redactIfUrlValued(e.key.toString(), e.value)
-          : kTelemetryRedacted,
-  };
+  return Map.fromEntries(
+    data.entries.map(
+      (e) => MapEntry(
+        e.key.toString(),
+        kTelemetryAllowlist.contains(e.key.toString())
+            ? redactIfUrlValued(e.key.toString(), e.value)
+            : kTelemetryRedacted,
+      ),
+    ),
+  );
 }

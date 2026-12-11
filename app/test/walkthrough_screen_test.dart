@@ -1,5 +1,4 @@
 import 'package:app/balsm_app/app_state.dart';
-import 'package:app/balsm_app/kit.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/walkthrough_screen.dart';
 import 'package:app/balsm_app/widgets/language_pill.dart';
@@ -26,7 +25,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     allowDemoOverflow(tester);
   }
-
 
   /// The width of the animated slot Back lives in (the button inside is laid out full width and clipped).
   double slot(WidgetTester tester, Finder back) =>

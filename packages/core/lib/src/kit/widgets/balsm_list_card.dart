@@ -39,7 +39,7 @@ class BalsmListCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
+        border: ContrastPalette.of(context).boxBorder,
         boxShadow: AppShadows.sm,
       ),
       clipBehavior: Clip.antiAlias,

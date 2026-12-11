@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:core/core.dart';
 import 'package:family/family.dart';
+import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../../app_state.dart';
 import '../../kit.dart';
 import '../../responsive.dart';
 import '../../shell.dart';
+import '../emergency_card_speech.dart';
 
 /// Shared pieces of the Mother & Child family screens (mother-child.jsx
 /// `MC_TONES`, `MCAvatar`, `MCGroupHead`, `MCSheet`, `MCScreen`, `MCSec`,
@@ -36,18 +38,27 @@ String memberInitial(FamilyMember m) {
 }
 
 /// `MCAvatar` for a member.
+///
+/// Decorative unless [semanticLabel] is given: beside the member's name the
+/// initial says nothing new. Where it stands alone, label it with who the
+/// member is to the account holder ([memberRoleLabel]), never their name.
 class MemberAvatar extends StatelessWidget {
-  const MemberAvatar(this.member, {super.key, this.size = 30});
+  const MemberAvatar(this.member, {super.key, this.size = 30, this.semanticLabel});
   final FamilyMember member;
   final double size;
+  final String? semanticLabel;
   @override
-  Widget build(BuildContext context) => Avatar(
-        initials: memberInitial(member),
-        color: toneColors(member.tone).c,
-        size: size,
-        fontSize: (size * 0.4).roundToDouble(),
-        ar: AppScope.of(context).rtl,
-      );
+  Widget build(BuildContext context) {
+    final avatar = Avatar(
+      initials: memberInitial(member),
+      color: toneColors(member.tone).c,
+      size: size,
+      fontSize: (size * 0.4).roundToDouble(),
+      ar: AppScope.of(context).rtl,
+      semanticLabel: semanticLabel,
+    );
+    return semanticLabel == null ? ExcludeSemantics(child: avatar) : avatar;
+  }
 }
 
 /// `MCAvatar self` — the signed-in account holder.
@@ -104,6 +115,13 @@ String ageLabel(PatientAppState s, MemberAge age) {
   return f.age_years(age.years);
 }
 
+/// "Daughter, 4 years" — who the member is, for a screen reader: their
+/// relation and age, comma-separated where the screen shows a dot.
+String memberRoleLabel(PatientAppState s, FamilyMember m, DateTime now) {
+  final age = m.ageOn(now);
+  return [relationLabel(s, m.relationship, m.sex), if (age != null) ageLabel(s, age)].join(s.lang.listSeparator);
+}
+
 /// "{relation} · {age}" — the member's subtitle in lists.
 String memberSubtitle(PatientAppState s, FamilyMember m, DateTime now) {
   final age = m.ageOn(now);
@@ -130,20 +148,27 @@ class GroupHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(4, 16, 4, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
-            ),
+    return MergeSemantics(
+      child: Semantics(
+        container: true,
+        header: true,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 16, 4, 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: Typo.bodySm(ar: s.rtl)
+                      .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textSecondary),
+                ),
+              ),
+              Text('$count', style: Typo.metaOf(context, ar: s.rtl)),
+            ],
           ),
-          Text('$count', style: Typo.meta(ar: s.rtl)),
-        ],
+        ),
       ),
     );
   }
@@ -181,15 +206,36 @@ class FamilySheet extends StatelessWidget {
               crossAxisAlignment: sub == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
-                      if (sub case final sub?) ...[
-                        const SizedBox(height: 4),
-                        Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                  // Title and subtitle in one group, in an explicit order: left
+                  // to geometry, a short Arabic subtitle sorted before the title
+                  // and the exit sheet read its body first.
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          container: true,
+                          header: true,
+                          sortKey: const OrdinalSortKey(0),
+                          child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                        ),
+                        if (sub case final sub?) ...[
+                          const SizedBox(height: 4),
+                          // Its own node, read after the title: on its own it
+                          // merged into the sheet and was read before it.
+                          Semantics(
+                            container: true,
+                            sortKey: const OrdinalSortKey(1),
+                            child: Text(
+                              sub,
+                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -217,8 +263,10 @@ class FamilySheet extends StatelessWidget {
 
 /// Asks [title] / [body] in a [FamilyConfirmSheet] before a delete; true
 /// when the patient confirmed. [confirmLabel] defaults to "Delete".
+/// [name] is the screen name product analytics logs, e.g. `growth/delete`.
 Future<bool> showFamilyConfirmSheet(
   BuildContext context, {
+  required String name,
   required String title,
   required String body,
   String? confirmLabel,
@@ -226,6 +274,7 @@ Future<bool> showFamilyConfirmSheet(
   final s = AppScope.of(context);
   final yes = await showAppSheet<bool>(
     context,
+    name: name,
     textDirection: s.dir,
     builder: (_) => FamilyConfirmSheet(title: title, body: body, confirmLabel: confirmLabel),
   );
@@ -241,6 +290,7 @@ Future<bool> confirmCloseMember(BuildContext context, WidgetRef ref, FamilyMembe
   final f = s.strings.family;
   final yes = await showFamilyConfirmSheet(
     context,
+    name: 'family/close_member',
     title: f.close_confirm_t(m.shortName),
     body: f.close_confirm_b,
     confirmLabel: f.close_profile,
@@ -332,11 +382,12 @@ class FamilyScaffold extends StatelessWidget {
             ),
             children: [
               Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                // A title wraps rather than being cut at large text.
+                child: RouteTitle(
+                  child: Text(
+                    title,
+                    style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.heading),
+                  ),
                 ),
               ),
               if (trailing case final trailing?) trailing,
@@ -382,7 +433,12 @@ class FamilySecHead extends StatelessWidget {
     final s = AppScope.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 22, bottom: 10),
-      child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+      // Not its own container: a caller that already wraps it in a header
+      // merges with this one instead of nesting a second, empty heading.
+      child: Semantics(
+        header: true,
+        child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+      ),
     );
   }
 }
@@ -407,6 +463,7 @@ class FamilyTile extends StatelessWidget {
     final s = AppScope.of(context);
     final t = toneColors(tone);
     return Semantics(
+      container: true,
       button: true,
       child: PCard(
         onTap: onTap,
@@ -426,7 +483,7 @@ class FamilyTile extends StatelessWidget {
                     .copyWith(fontSize: FontSizes.bodyLg, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
               ),
               const SizedBox(height: 2),
-              Text(sub, style: Typo.meta(ar: s.rtl)),
+              Text(sub, style: Typo.metaOf(context, ar: s.rtl)),
             ],
           ),
         ),
@@ -447,9 +504,9 @@ class StaysLocalNote extends StatelessWidget {
       child: Row(
         mainAxisAlignment: center ? MainAxisAlignment.center : MainAxisAlignment.start,
         children: [
-          const Icon(LucideIcons.lock, size: 13, color: AppColors.textTertiary),
+          Icon(LucideIcons.lock, size: 13, color: ContrastPalette.of(context).textTertiary),
           const SizedBox(width: 6),
-          Flexible(child: Text(s.strings.family.stays_local, style: Typo.meta(ar: s.rtl))),
+          Flexible(child: Text(s.strings.family.stays_local, style: Typo.metaOf(context, ar: s.rtl))),
         ],
       ),
     );
@@ -458,10 +515,16 @@ class StaysLocalNote extends StatelessWidget {
 
 /// Pushes a family screen as a full-screen route inside the app's
 /// directionality and the tablet/desktop frame, like the profile sub-screens.
-Future<R?> pushFamilyScreen<R>(BuildContext context, Widget Function(PatientAppState s) build) {
+/// [name] is the screen name product analytics logs, e.g. `family/growth`.
+Future<R?> pushFamilyScreen<R>(
+  BuildContext context,
+  Widget Function(PatientAppState s) build, {
+  required String name,
+}) {
   final s = AppScope.of(context);
   return Navigator.of(context, rootNavigator: true).push<R>(
     MaterialPageRoute(
+      settings: RouteSettings(name: name),
       builder: (_) => Directionality(textDirection: s.dir, child: AdaptiveFrame(child: build(s))),
     ),
   );
@@ -491,7 +554,9 @@ class BloodTypeGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         const gap = 8.0;
-        final w = (c.maxWidth - gap * 3) / 4;
+        // Two per row at large text: four across leaves "AB+" no room.
+        final columns = BalsmWindow.isLargeText(context) ? 2 : 4;
+        final w = (c.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
           runSpacing: gap,
@@ -501,6 +566,7 @@ class BloodTypeGrid extends StatelessWidget {
                 width: w,
                 child: _GridChip(
                   label: b.code.replaceAll('-', '−'),
+                  spoken: spokenBloodType(s.strings.emergency, b.code),
                   ltr: true,
                   active: !unsure && value == b,
                   onTap: enabled ? () => onChanged(b) : null,
@@ -524,8 +590,11 @@ class BloodTypeGrid extends StatelessWidget {
 
 /// A square-ish selectable chip for the blood-type grid.
 class _GridChip extends StatelessWidget {
-  const _GridChip({required this.label, required this.active, required this.onTap, this.ltr = false});
+  const _GridChip({required this.label, required this.active, required this.onTap, this.ltr = false, this.spoken});
   final String label;
+
+  /// Read instead of [label] where the glyphs speak badly ("O+" → "O positive").
+  final String? spoken;
   final bool active;
   final VoidCallback? onTap;
   final bool ltr;
@@ -533,26 +602,33 @@ class _GridChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Semantics(
+      container: true,
       button: true,
       selected: active,
       enabled: onTap != null,
+      inMutuallyExclusiveGroup: true,
       child: Pressable(
         onTap: onTap,
         child: AnimatedContainer(
           duration: Motion.fast,
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
           padding: const EdgeInsets.symmetric(vertical: 11),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: active ? s.accent.main : AppColors.white,
             borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(color: active ? s.accent.main : AppColors.border, width: 1.5),
+            border: Border.all(
+              color: active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+              width: ContrastPalette.of(context).outline(1.5),
+            ),
           ),
           child: Text(
             label,
+            semanticsLabel: spoken,
             textDirection: ltr ? TextDirection.ltr : null,
-            style: (ltr ? Typo.num(weight: FontWeight.w700) : Typo.bodySm(ar: s.rtl)).copyWith(
+            style: (ltr ? Typo.num(weight: FontWeight.w700) : Typo.bodySmOf(context, ar: s.rtl)).copyWith(
               fontWeight: FontWeight.w600,
-              color: active ? ColorContrast.onFill(s.accent.main) : AppColors.textSecondary,
+              color: active ? ColorContrast.onFill(s.accent.main) : ContrastPalette.of(context).textSecondary,
             ),
           ),
         ),

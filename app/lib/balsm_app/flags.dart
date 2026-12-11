@@ -56,6 +56,15 @@ abstract final class AppFlags {
         'Family profiles, the people picker, per-member emergency cards, child vaccinations and growth, and pregnancy tracking.',
   );
 
+  /// Dev builds only: "Delete now (dev)" on the deletion confirm screen erases
+  /// the account at once (the server must also allow it). Never shown in
+  /// staging or prod builds, whatever this flag says.
+  static const accountDeleteNow = FeatureFlag(
+    'account_delete_now',
+    fallback: false,
+    label: 'Delete account now (dev)',
+  );
+
   /// Family links (P003b, Identity & Access): add someone with their own
   /// Balsm account by scanning their profile QR, approve or decline incoming
   /// requests, and share a sealed emergency card per link. Off by default — it
@@ -80,7 +89,40 @@ abstract final class AppFlags {
     description: 'Honour the server maintenance flag: read-only strip, paused actions, full-screen block.',
   );
 
-  static final all = <FeatureFlag>[sync, ..._syncTypes.values, betaBanner, motherChild, familyLink, maintenance];
+  /// Rollout brake for Sign in with Apple (iOS only) on Welcome, the email
+  /// screen and Account details. The server's switch (`GET /auth/providers`)
+  /// decides whether it shows; this flag explicitly off hides it on the next
+  /// flag refresh, with no release. Unreadable (analytics opted out, flags not
+  /// loaded) does not hide it. Against a server older than that route the flag
+  /// alone decides and must be on. See `offeredSocialProviders`.
+  static const signInApple = FeatureFlag(
+    'sign_in_apple',
+    fallback: false,
+    label: 'Sign in with Apple',
+    description: 'Off hides Sign in with Apple (iOS) even when the server offers it.',
+  );
+
+  /// Rollout brake for Sign in with Google (Android, macOS, iOS), as
+  /// [signInApple]. Also needs the Google client ids in the build's env, and on
+  /// iOS shows only alongside Apple (App Review 4.8).
+  static const signInGoogle = FeatureFlag(
+    'sign_in_google',
+    fallback: false,
+    label: 'Sign in with Google',
+    description: 'Off hides Sign in with Google even when the server offers it. Needs the Google client ids.',
+  );
+
+  static final all = <FeatureFlag>[
+    sync,
+    ..._syncTypes.values,
+    betaBanner,
+    motherChild,
+    familyLink,
+    accountDeleteNow,
+    maintenance,
+    signInApple,
+    signInGoogle,
+  ];
 }
 
 extension DataCategorySync on DataCategory {

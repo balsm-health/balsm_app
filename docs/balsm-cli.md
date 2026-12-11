@@ -62,18 +62,50 @@ Anything after `--` passes through to `flutter` untouched.
 - **`gen`** — `build_runner` in every package that depends on it, skipping the
   rest (i69n bundles, drift, json). Same thing `melos run gen` calls.
 - **`<artifact>` / `build`** — builds, then **collects** the artifact to
-  `output/<brand>/<platform>/<brand>-<version>-<env>.<ext>` so the thing you
-  just built is findable without digging through `build/`.
+  `output/<brand>/<version>/<brand>-v<version>-<flavor>.<ext>` so the thing you
+  just built is findable without digging through `build/`. See
+  [Where builds land](#where-builds-land).
 - **`install`** — pushes a previously collected artifact to a device:
-  `balsm install balsm dev --artifact=ipa` (installable: `apk`, `ipa`).
+  `balsm install balsm dev --artifact=ipa` (installable: `apk`, `ipa`). It picks
+  the newest collected copy for that brand/flavor/artifact across version
+  folders; pin one with `--build-name=` / `--build-number=` (same fallback to
+  the pubspec as a build).
+
+## Where builds land
+
+Everything is grouped by version, so one release's files sit together:
+
+```
+output/<brand>/<version>/<brand>-v<version>-<flavor>[-<suffix>].<ext>
+output/<brand>/<version>/symbols/<brand>-v<version>-<flavor>-<platform>/
+```
+
+`<flavor>` is the environment (`dev`, `staging`, `prod`). `<version>` is the
+version actually built, `<build-name>+<build-number>`: the `--build-name` /
+`--build-number` passed to the build, each falling back to its half of the
+`version:` line in `app/pubspec.yaml`. So
+`balsm apk balsm staging --build-number=263371530` lands in
+`output/balsm/0.8.0+263371530/balsm-v0.8.0+263371530-staging.apk`, and two
+builds never overwrite each other. Names that would
+otherwise collide:
+
+| Artifact | Collected as |
+| --- | --- |
+| `apk`, `aab` | `balsm-v0.1.0+1-prod.apk` / `.aab` (same folder, differ by extension) |
+| `ipa` (ad-hoc, default) | `balsm-v0.1.0+1-dev.ipa` |
+| `ipa-appstore` / `ipa-archive` | `balsm-v0.1.0+1-prod-appstore.ipa` / `-archive.ipa` |
+| `macos` | `balsm-v0.1.0+1-dev.app` |
+| `web`, `windows`, `linux` (directories) | `balsm-v0.1.0+1-prod-web/` (platform appended) |
+
+The rules live in `tool/output_layout.dart`.
 
 ## A production bundle comes with an APK
 
 `balsm aab balsm prod` produces two files:
 
 ```
-output/<brand>/android/<brand>-<version>-prod.aab   upload to Play
-output/<brand>/android/<brand>-<version>-prod.apk   install on a phone
+output/<brand>/<version>/<brand>-v<version>-prod.aab   upload to Play
+output/<brand>/<version>/<brand>-v<version>-prod.apk   install on a phone
 ```
 
 An app bundle cannot be installed; it is what Play takes. The APK is the same
@@ -101,7 +133,7 @@ anything stored in it: no secret belongs in a build, obfuscated or not.
 An obfuscated build also writes the files that undo it:
 
 ```
-output/<brand>/symbols/<brand>-<version>-<env>-<platform>/
+output/<brand>/<version>/symbols/<brand>-v<version>-<flavor>-<platform>/
   dart/                  split debug info, one file per CPU architecture
   android-mapping.txt    R8's map (Android only)
 ```
@@ -134,7 +166,7 @@ it ignored.
 | `--obfuscate=off` on a phone or desktop build | stops |
 | A flag passed through to flutter that undoes the protection: `--no-obfuscate`, `--source-maps`, `--no-shrink`, `--no-minify`, `--dump-info`, `--debug`, `--profile`, or a web optimisation level below the release default | stops |
 | No server named `Production` in `ENVS`, or it is not `https://` | stops |
-| A define still set to a `REPLACE_ME` placeholder (sign-in ids only count when `SOCIAL_SIGN_IN_ENABLED` is true) | stops |
+| A define still set to a `REPLACE_ME` placeholder | stops |
 | `app/ios/Runner/Info.plist` ships a `REPLACE_ME` value | stops |
 | The server-list file is not valid JSON | stops |
 | `apk` with no `key.properties` | warning |
@@ -191,8 +223,8 @@ each workflow (see `docs/ci-secrets.md` for the release-build variant).
 
 ```sh
 balsm run balsm dev                       # run on default device, dev servers
-balsm apk balsm prod                      # release APK → output/balsm/android/
-balsm ipa balsm dev                       # ad-hoc IPA → output/balsm/ios/
+balsm apk balsm prod                      # release APK → output/balsm/<version>/
+balsm ipa balsm dev                       # ad-hoc IPA → output/balsm/<version>/
 balsm ipa balsm dev --servers=shared.tunnel   # against a machine on the desk
 balsm build balsm dev --artifact=macos
 balsm install balsm dev --artifact=ipa    # push the collected IPA to a device

@@ -38,11 +38,8 @@ final List<CountryCode> _byDialLength = () {
   final v = (value ?? '').trim();
   final home = fallback ?? kHomeCountry;
   if (!v.startsWith('+')) return (country: home, national: v);
-  for (final c in _byDialLength) {
-    if (v.startsWith(c.dialCode)) {
-      return (country: c, national: v.substring(c.dialCode.length).trim());
-    }
-  }
+  final c = _byDialLength.where((c) => v.startsWith(c.dialCode)).firstOrNull;
+  if (c != null) return (country: c, national: v.substring(c.dialCode.length).trim());
   return (country: home, national: v);
 }
 
@@ -67,8 +64,14 @@ class PhoneField extends StatefulWidget {
     super.key,
     this.hint = kPhoneHintExample,
     this.onChanged,
+    this.semanticsLabel,
     this.autofocus = false,
   });
+
+  /// The visible label above the field ("Phone"), given to the number field's
+  /// own semantics node so a screen reader names it before and after typing.
+  /// The caller excludes its drawn label from semantics so it is read once.
+  final String? semanticsLabel;
 
   /// The full value, dial code included.
   final TextEditingController controller;
@@ -126,6 +129,7 @@ class _PhoneFieldState extends State<PhoneField> {
     final s = AppScope.of(context);
     final picked = await showAppSheet<CountryCode>(
       context,
+      name: 'dial_code',
       textDirection: s.dir,
       builder: (_) => _DialCodeSheet(s: s, current: _country),
     );
@@ -136,6 +140,7 @@ class _PhoneFieldState extends State<PhoneField> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     // `.phone-field { align-items: stretch }`. Stretch needs a bounded height,
     // which a form column does not give it, so the row takes its height from
@@ -150,6 +155,7 @@ class _PhoneFieldState extends State<PhoneField> {
             button: true,
             label: s.strings.common.ph_country_of(_country.dialCode),
             excludeSemantics: true,
+            onTap: _pickCountry,
             child: Pressable(
               onTap: _pickCountry,
               child: Container(
@@ -160,7 +166,10 @@ class _PhoneFieldState extends State<PhoneField> {
                 decoration: BoxDecoration(
                   color: AppColors.white,
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  border: Border.all(
+                    color: ContrastPalette.of(context).border,
+                    width: ContrastPalette.of(context).outline(1.5),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -174,7 +183,7 @@ class _PhoneFieldState extends State<PhoneField> {
                       style: Typo.num(size: FontSizes.subhead),
                     ),
                     const SizedBox(width: 1),
-                    const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+                    Icon(LucideIcons.chevronDown, size: 15, color: palette.textTertiary),
                   ],
                 ),
               ),
@@ -183,38 +192,43 @@ class _PhoneFieldState extends State<PhoneField> {
           // `.phone-field { gap: 10px }`.
           const SizedBox(width: 10),
           Expanded(
-            child: TextField(
-              controller: _national,
-              autofocus: widget.autofocus,
-              textDirection: TextDirection.ltr,
-              keyboardType: TextInputType.phone,
-              // FR-213: Arabic-Indic digits fold on the way in, everywhere a number
-              // is captured.
-              onChanged: (v) {
-                final folded = toWesternDigits(v);
-                if (folded != v) {
-                  _national.value = TextEditingValue(
-                    text: folded,
-                    selection: TextSelection.collapsed(offset: folded.length),
-                  );
-                }
-                _push();
-              },
-              style: Typo.num(size: FontSizes.subhead),
-              decoration: InputDecoration(
-                hintText: widget.hint,
-                hintStyle: Typo.num(size: FontSizes.subhead, color: AppColors.textHint),
-                isDense: true,
-                filled: true,
-                fillColor: AppColors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  borderSide: BorderSide(color: s.accent.main, width: 1.5),
+            // Merges into the text field's own node.
+            child: Semantics(
+              label: widget.semanticsLabel,
+              child: TextField(
+                controller: _national,
+                autofocus: widget.autofocus,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.phone,
+                // FR-213: Arabic-Indic digits fold on the way in, everywhere a number
+                // is captured.
+                onChanged: (v) {
+                  final folded = toWesternDigits(v);
+                  if (folded != v) {
+                    _national.value = TextEditingValue(
+                      text: folded,
+                      selection: TextSelection.collapsed(offset: folded.length),
+                    );
+                  }
+                  _push();
+                },
+                style: Typo.num(size: FontSizes.subhead),
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: Typo.num(size: FontSizes.subhead, color: palette.textHint),
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.white,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide: BorderSide(color: palette.border, width: palette.outline(1.5)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    borderSide:
+                        BorderSide(color: palette.ink(s.accent.main), width: palette.outline(1.5, focused: true)),
+                  ),
                 ),
               ),
             ),
@@ -261,6 +275,7 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final locale = s.lang.value;
     final c = s.strings.common;
     final q = _fold(_search.text.trim());
@@ -292,9 +307,12 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      c.ph_country(s.gender),
-                      style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        c.ph_country(s.gender),
+                        style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                   RoundBtn(
@@ -309,28 +327,31 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
             ),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 10),
-              child: TextField(
-                controller: _search,
-                onChanged: (_) => setState(() {}),
-                textDirection: s.dir,
-                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
-                decoration: InputDecoration(
-                  hintText: c.ph_country_search,
-                  hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textHint),
-                  isDense: true,
-                  filled: true,
-                  fillColor: AppColors.white,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 13),
-                  prefixIcon: const Icon(LucideIcons.search, size: 17, color: AppColors.textTertiary),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    borderSide: BorderSide(color: s.accent.main, width: 1.5),
-                  ),
+              child: Semantics(
+                label: c.ph_country_search,
+                child: TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  textDirection: s.dir,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary),
+                  decoration: InputDecoration(
+                    hintStyle: Typo.bodySm(ar: s.rtl).copyWith(color: palette.textHint),
+                    isDense: true,
+                    filled: true,
+                    fillColor: AppColors.white,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                    prefixIcon: Icon(LucideIcons.search, size: 17, color: palette.textTertiary),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: BalsmWindow.touchTarget),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide: BorderSide(color: palette.border, width: palette.outline(1.5)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      borderSide:
+                          BorderSide(color: palette.ink(s.accent.main), width: palette.outline(1.5, focused: true)),
+                    ),
+                  ).withUnspokenHint(c.ph_country_search),
                 ),
               ),
             ),
@@ -338,7 +359,7 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
               child: items.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.symmetric(vertical: 40),
-                      child: Text(c.ph_no_match, textAlign: TextAlign.center, style: Typo.meta(ar: s.rtl)),
+                      child: Text(c.ph_no_match, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: s.rtl)),
                     )
                   : ListView.separated(
                       padding: EdgeInsetsDirectional.fromSTEB(20, 0, 20, sheetBottomInset(context, base: 34)),
@@ -352,6 +373,7 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
                           selected: active,
                           label: '${country.name(kCatalog, locale: locale)} ${country.dialCode}',
                           excludeSemantics: true,
+                          onTap: () => Navigator.pop(context, country),
                           child: GestureDetector(
                             onTap: () => Navigator.pop(context, country),
                             behavior: HitTestBehavior.opaque,
@@ -381,12 +403,18 @@ class _DialCodeSheetState extends State<_DialCodeSheet> {
                                       textDirection: TextDirection.ltr,
                                       style: Typo.num(
                                         size: FontSizes.bodySm,
-                                        color: active ? s.accent.main : AppColors.textTertiary,
+                                        color: active
+                                            ? ContrastPalette.of(context).ink(s.accent.main)
+                                            : palette.textTertiary,
                                       ),
                                     ),
                                     if (active) ...[
                                       const SizedBox(width: 8),
-                                      Icon(LucideIcons.check, size: 18, color: s.accent.main),
+                                      Icon(
+                                        LucideIcons.check,
+                                        size: 18,
+                                        color: ContrastPalette.of(context).ink(s.accent.main),
+                                      ),
                                     ],
                                   ],
                                 ),

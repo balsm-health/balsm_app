@@ -14,6 +14,9 @@ class EnsureDefaultGroupsUseCase {
   Future<void> call(UserId userId, {required DateTime now}) async {
     final existing = await _groups.findAll(scope: userId);
     if (existing.any((g) => g.isDefault)) return;
-    await _groups.putBulk({for (final g in MemberGroup.defaults(userId, now)) g.id: g}, scope: userId);
+    await _groups.putBulk(
+      Map.fromEntries(MemberGroup.defaults(userId, now).map((g) => MapEntry(g.id, g))),
+      scope: userId,
+    );
   }
 }

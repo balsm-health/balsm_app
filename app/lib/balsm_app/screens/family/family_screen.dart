@@ -21,7 +21,8 @@ import 'member_screen.dart';
 import 'profile_bar.dart';
 
 /// Opens the Family screen (mother-child.jsx `MCFamilyScreen`).
-Future<void> openFamily(BuildContext context) => pushFamilyScreen<void>(context, (_) => const FamilyScreen());
+Future<void> openFamily(BuildContext context) =>
+    pushFamilyScreen<void>(context, name: 'family/home', (_) => const FamilyScreen());
 
 /// Family — the member profiles this phone manages, grouped, with each
 /// one's emergency card a tap away. Opening a member makes them the active
@@ -80,7 +81,10 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: Text(f.intro(s.gender), style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+          child: Text(
+            f.intro(s.gender),
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
+          ),
         ),
         if (links) const FamilyLinkSections(),
         if (sections == null)
@@ -88,27 +92,31 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
         else if (sections.isEmpty)
           const _Empty()
         else
-          for (final section in sections) ...[
-            GroupHead(label: groupLabel(s, section.group), count: section.members.length),
-            PCard(
-              padding: EdgeInsets.zero,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadii.lg),
-                child: Column(
-                  children: [
-                    for (final (i, m) in section.members.indexed)
-                      _MemberRow(
-                        member: m,
-                        sub: memberSubtitle(s, m, now),
-                        divider: i > 0,
-                        onTap: () => _open(context, ref, m),
-                        onCard: () => _open(context, ref, m, card: true),
-                      ),
-                  ],
+          ...sections.expand(
+            (section) => [
+              GroupHead(label: groupLabel(s, section.group), count: section.members.length),
+              PCard(
+                padding: EdgeInsets.zero,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.lg),
+                  child: Column(
+                    children: [
+                      ...section.members.indexed.map((e) {
+                        final (i, m) = e;
+                        return _MemberRow(
+                          member: m,
+                          sub: memberSubtitle(s, m, now),
+                          divider: i > 0,
+                          onTap: () => _open(context, ref, m),
+                          onCard: () => _open(context, ref, m, card: true),
+                        );
+                      }),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         const StaysLocalNote(),
       ],
     );
@@ -125,7 +133,10 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       child: Column(
         children: [
-          Opacity(opacity: 0.9, child: SvgPicture.asset(Assets.brand_icon, width: 44, height: 44)),
+          // Decorative: its "image" role took over the empty state's text.
+          ExcludeSemantics(
+            child: Opacity(opacity: 0.9, child: SvgPicture.asset(Assets.brand_icon, width: 44, height: 44)),
+          ),
           const SizedBox(height: 10),
           Text(
             f.empty_t,
@@ -138,7 +149,7 @@ class _Empty extends StatelessWidget {
             child: Text(
               f.empty_b(s.gender),
               textAlign: TextAlign.center,
-              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
             ),
           ),
         ],
@@ -163,31 +174,37 @@ class _MemberRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return PressHighlight(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 10, 12),
-        decoration: divider ? const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink100))) : null,
-        child: Row(
-          children: [
-            MemberAvatar(member, size: 46),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    member.displayName,
-                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                  ),
-                  Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                ],
+    // A button reading the member's name and "Daughter · 4 years"; the card
+    // button inside stays its own target.
+    return Semantics(
+      container: true,
+      button: true,
+      child: PressHighlight(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 10, 12),
+          decoration: divider ? const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink100))) : null,
+          child: Row(
+            children: [
+              MemberAvatar(member, size: 46),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.displayName,
+                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
+                  ],
+                ),
               ),
-            ),
-            RoundBtn(icon: LucideIcons.idCard, semanticLabel: s.strings.family.tile_card, onTap: onCard),
-            const SizedBox(width: 4),
-            Chevron(rtl: s.rtl),
-          ],
+              RoundBtn(icon: LucideIcons.idCard, semanticLabel: s.strings.family.tile_card, onTap: onCard),
+              const SizedBox(width: 4),
+              Chevron(rtl: s.rtl),
+            ],
+          ),
         ),
       ),
     );
@@ -201,6 +218,7 @@ Future<void> showAddMemberSheet(BuildContext context) {
   final s = AppScope.of(context);
   return showAppSheet<void>(
     context,
+    name: 'family/add_member_options',
     textDirection: s.dir,
     builder: (ctx) {
       final f = s.strings.family;
@@ -247,39 +265,48 @@ class _AddRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return PressHighlight(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            IconSquare(
-              icon,
-              bg: accent ? s.accent.bg : AppColors.ink50,
-              fg: accent ? s.accent.main : AppColors.textSecondary,
-              size: 44,
-              iconSize: 22,
+    return MergeSemantics(
+      child: Semantics(
+        container: true,
+        button: true,
+        child: PressHighlight(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: ContrastPalette.of(context).boxBorder,
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+            child: Row(
+              children: [
+                IconSquare(
+                  icon,
+                  bg: accent ? s.accent.bg : AppColors.ink50,
+                  fg: accent ? s.accent.main : ContrastPalette.of(context).textSecondary,
+                  size: 44,
+                  iconSize: 22,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        sub,
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(sub, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                ],
-              ),
+                ),
+                Chevron(rtl: s.rtl),
+              ],
             ),
-            Chevron(rtl: s.rtl),
-          ],
+          ),
         ),
       ),
     );

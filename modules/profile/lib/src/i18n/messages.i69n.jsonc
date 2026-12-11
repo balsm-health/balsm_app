@@ -18,6 +18,7 @@
   "noAllergies": "No allergies added",
   "controlled": "Controlled",
   "remove": "Remove",
+  "removeNamed(String name)": "Remove $name",
   "chronicConditions": "Chronic Conditions",
   "noConditions": "No conditions added",
   "noContacts": "No emergency contacts added",

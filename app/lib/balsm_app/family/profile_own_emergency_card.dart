@@ -43,9 +43,9 @@ class ProfileOwnEmergencyCard implements OwnEmergencyCardReader {
       name: details?.displayName ?? (joined.isEmpty ? null : joined),
       dateOfBirth: details?.dateOfBirth,
       bloodType: profile?.bloodType?.code,
-      allergies: [for (final a in profile?.allergies ?? const <Allergy>[]) a.name],
-      conditions: [for (final c in profile?.conditions ?? const <ChronicCondition>[]) c.name],
-      contacts: [for (final c in contacts) CardContact(name: c.name, phone: c.phone, relation: c.relation)],
+      allergies: (profile?.allergies ?? const <Allergy>[]).map((a) => a.name).toList(),
+      conditions: (profile?.conditions ?? const <ChronicCondition>[]).map((c) => c.name).toList(),
+      contacts: contacts.map((c) => CardContact(name: c.name, phone: c.phone, relation: c.relation)).toList(),
     );
   }
 }

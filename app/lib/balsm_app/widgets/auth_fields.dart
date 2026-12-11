@@ -4,91 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 
+// AuthInput lives in core so feature modules share the sign-in field.
+export 'package:core/core.dart' show AuthInput;
+
 // Shared auth-form fields, extracted from `screens/auth_flow.dart` so the
 // go-online sheet reuses the sign-in look instead of copying it.
-
-/// A text field in the sign-in style (white fill, 1.5 px border, accent focus).
-class AuthInput extends StatelessWidget {
-  const AuthInput({
-    required this.controller,
-    required this.hint,
-    required this.accent,
-    super.key,
-    this.id,
-    this.keyboard,
-    this.mono = false,
-    this.forceLtr = false,
-    this.obscure = false,
-    this.prefix,
-    this.prefixIcon,
-    this.suffixIcon,
-    this.onChanged,
-    this.autofillHints,
-  });
-  final TextEditingController controller;
-  final String hint;
-
-  /// Stable test selector. Set it and the field becomes addressable by both
-  /// drivers: Patrol matches the Flutter [Key], Maestro matches the platform
-  /// accessibility identifier the semantics node exposes. Label text is not a
-  /// usable selector — it is translated, so an Arabic run would miss it.
-  final String? id;
-  final TextInputType? keyboard;
-  final bool mono;
-  final bool forceLtr;
-  final bool obscure;
-  final String? prefix;
-  final Widget? prefixIcon;
-  final Widget? suffixIcon;
-  final Accent accent;
-  final ValueChanged<String>? onChanged;
-
-  /// Tells the OS what this field holds, so the platform password manager can
-  /// fill it and offer to save it. Null for fields that are not credentials —
-  /// an OTP code or a display name must never be offered to a keychain.
-  final List<String>? autofillHints;
-  @override
-  Widget build(BuildContext context) {
-    final style = mono
-        ? Typo.num(size: FontSizes.subhead)
-        : Typo.body().copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary);
-    final field = TextField(
-      key: switch (id) { final id? => Key(id), _ => null },
-      controller: controller,
-      keyboardType: keyboard,
-      onChanged: onChanged,
-      obscureText: obscure,
-      autofillHints: autofillHints,
-      textDirection: forceLtr ? TextDirection.ltr : null,
-      style: style,
-      decoration: InputDecoration(
-        isDense: true,
-        prefixText: prefix,
-        prefixIcon: prefixIcon,
-        suffixIcon: suffixIcon,
-        prefixStyle: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w700, color: AppColors.textTertiary),
-        hintText: hint,
-        hintStyle: (mono
-            ? Typo.num(size: FontSizes.subhead, color: AppColors.textHint)
-            : Typo.body().copyWith(fontSize: FontSizes.subhead, color: AppColors.textHint)),
-        filled: true,
-        fillColor: AppColors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: BorderSide(color: accent.main, width: 1.5),
-        ),
-      ),
-    );
-    // Maestro selects on the platform accessibility identifier, which only
-    // exists if a semantics node carries one; Patrol selects on the Key above.
-    return id == null ? field : Semantics(identifier: id, child: field);
-  }
-}
 
 /// Opens the keyboard for a code field's hidden input. After a trip to
 /// another app the field still has focus but its input connection is gone, so
@@ -121,8 +41,8 @@ String? codeFromText(String? text) {
   return digits.isEmpty || digits.length > 6 ? null : digits;
 }
 
-/// The code field's only formatter. A keystroke must be a digit and the code
-/// stops at six; anything inserted at once, a paste or the keyboard's
+/// The code field's only formatter. A keystroke keeps only digits (a space or
+/// dash is dropped) and the code stops at six; anything inserted at once, a paste or the keyboard's
 /// one-time-code suggestion, replaces the field with the code found in it.
 class CodeInputFormatter extends TextInputFormatter {
   const CodeInputFormatter();
@@ -130,9 +50,12 @@ class CodeInputFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
     if (newValue.text.length - oldValue.text.length <= 1) {
-      final western = toWesternDigits(newValue.text);
-      final ok = RegExp(r'^\d{0,6}$').hasMatch(western);
-      return ok ? newValue.copyWith(text: western) : oldValue;
+      // A typed space or dash (the email shows the code as `123 456`) is
+      // dropped rather than refused; the server tolerates it too.
+      final digits = toWesternDigits(newValue.text).replaceAll(RegExp(r'\D'), '');
+      if (digits.length > 6) return oldValue;
+      if (digits == newValue.text) return newValue;
+      return TextEditingValue(text: digits, selection: TextSelection.collapsed(offset: digits.length));
     }
     final start = oldValue.selection.start;
     final end = newValue.selection.end;
@@ -218,7 +141,11 @@ class OtpBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: active || filled ? accent.main : AppColors.border, width: 1.5),
+        border: Border.all(
+          color:
+              active || filled ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).border,
+          width: ContrastPalette.of(context).outline(1.5, focused: active),
+        ),
         boxShadow: active ? [BoxShadow(color: accent.bg, spreadRadius: 4)] : null,
       ),
       child: Text(char, style: Typo.num(size: FontSizes.title)),

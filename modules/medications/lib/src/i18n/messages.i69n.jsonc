@@ -61,6 +61,7 @@
   "recordError": "Could not record dose",
   "snooze": "Snooze",
   "skip": "Skip",
+  "due": "Due",
   "take": "Take",
   "missedBanner": "You have missed doses today. Review and update them below.",
   "dedupBody": "Some dose entries appeared twice and were merged. Review your today list."

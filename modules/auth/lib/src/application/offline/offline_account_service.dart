@@ -104,9 +104,7 @@ class OfflineAccountService {
         await _s.readToken(kPlain) != null ||
         await _s.readToken(kLockout) != null;
     if (!orphaned) return;
-    for (final k in [kEmail, kHash, kPlain, kLockout, kPendingMerge]) {
-      await _s.deleteToken(k);
-    }
+    await Future.forEach([kEmail, kHash, kPlain, kLockout, kPendingMerge], _s.deleteToken);
     if (await _s.readToken(kRefreshToken) == null) {
       await _s.deleteToken(kUserId);
     }
@@ -143,6 +141,13 @@ class OfflineAccountService {
     return (email: await _s.readToken(kEmail) ?? '', password: pw);
   }
 
+  /// The device-only account's email (lower-cased as entered), or null when
+  /// there is none — an online or signed-out install. PHI: never log it.
+  Future<String?> localEmail() async {
+    final email = (await _s.readToken(kEmail))?.trim();
+    return email == null || email.isEmpty ? null : email;
+  }
+
   Future<void> clearPlainPassword() => _s.deleteToken(kPlain);
 
   Future<void> markOnline() async {
@@ -160,9 +165,7 @@ class OfflineAccountService {
   /// Deletes every offline-account key, the account mode and `balsm.user_id`.
   /// Rows and vault files are the caller's to delete first (they need the id).
   Future<void> wipe() async {
-    for (final k in [kEmail, kHash, kPlain, kLockout, kPendingMerge, kAccountModeKey, kUserId]) {
-      await _s.deleteToken(k);
-    }
+    await Future.forEach([kEmail, kHash, kPlain, kLockout, kPendingMerge, kAccountModeKey, kUserId], _s.deleteToken);
   }
 
   Future<({int failures, DateTime? until})> _readLockout() async {

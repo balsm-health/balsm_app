@@ -86,17 +86,22 @@ String urineColorLabel(PatientAppState s, UrineColor colour) {
 }
 
 /// Copy + colour for a pain score. The banding itself is [PainLevel.band] —
-/// this only picks how each band reads and looks.
-({String lbl, Color color}) painInfo(PatientAppState s, int n) {
+/// this only picks how each band reads and looks. `ink` is the band's colour
+/// dark enough for text on white (the bright `color` measured 1.75:1 as the
+/// big number); `color` stays for the slider knob.
+({String lbl, Color color, Color ink}) painInfo(PatientAppState s, int n) {
   final c = s.strings.checkin;
   return switch (PainLevel(n).band) {
-    PainBand.none => (lbl: c.pain_0, color: AppColors.hueMint),
-    PainBand.mild => (lbl: c.pain_mild, color: AppColors.hueMint600),
-    PainBand.moderate => (lbl: c.pain_mod, color: AppColors.sun600),
-    PainBand.severe => (lbl: c.pain_sev, color: AppColors.expiring),
-    PainBand.worst => (lbl: c.pain_worst, color: AppColors.danger),
+    PainBand.none => (lbl: c.pain_0, color: AppColors.hueMint, ink: AppColors.hueMintInk),
+    PainBand.mild => (lbl: c.pain_mild, color: AppColors.hueMint600, ink: AppColors.hueMintInk),
+    PainBand.moderate => (lbl: c.pain_mod, color: AppColors.sun600, ink: AppColors.warningInk),
+    PainBand.severe => (lbl: c.pain_sev, color: AppColors.expiring, ink: AppColors.warningInk),
+    PainBand.worst => (lbl: c.pain_worst, color: AppColors.danger, ink: AppColors.danger),
   };
 }
+
+/// A pain score as a screen reader says it: "3 out of 10, Mild".
+String painSpoken(PatientAppState s, int n) => s.strings.checkin.a11y_pain_value('$n', painInfo(s, n).lbl);
 
 /// One of the five mood faces (`.mood` cell) — shared by the full check-in
 /// and the one-metric log templates.
@@ -116,41 +121,58 @@ class MoodCell extends StatelessWidget {
   final bool selected;
   final PatientAppState s;
   final VoidCallback onTap;
+  // One radio-like node per face: its word, and whether it is the one picked.
+  // The face itself is drawing, not content.
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        inMutuallyExclusiveGroup: true,
+        selected: selected,
+        label: moodLabel(s, lv, subject: subject),
+        excludeSemantics: true,
         onTap: onTap,
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: AnimatedContainer(
-            duration: Motion.base,
-            curve: Motion.easeOut,
-            transform: Matrix4.translationValues(0, selected ? -2 : 0, 0),
-            transformAlignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? s.accent.bg : AppColors.white,
-              borderRadius: BorderRadius.circular(AppRadii.lg),
-              border: Border.all(color: selected ? s.accent.main : AppColors.border, width: 1.5),
-            ),
-            // A 360dp phone leaves each square ~51dp — less than the face and
-            // label need — so the content scales down rather than overflow.
-            padding: const EdgeInsets.all(4),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  MoodFace(level: lv, color: selected ? moodColors[lv - 1] : AppColors.ink400),
-                  const SizedBox(height: 8),
-                  Text(
-                    moodLabel(s, lv, subject: subject),
-                    maxLines: 1,
-                    style: Typo.meta(ar: s.rtl).copyWith(
-                      fontSize: FontSizes.eyebrow,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? s.accent.d : AppColors.textTertiary,
+        child: GestureDetector(
+          onTap: onTap,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: AnimatedContainer(
+              duration: Motion.base,
+              curve: Motion.easeOut,
+              transform: Matrix4.translationValues(0, selected ? -2 : 0, 0),
+              transformAlignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? s.accent.bg : AppColors.white,
+                borderRadius: BorderRadius.circular(AppRadii.lg),
+                border: Border.all(
+                  color:
+                      selected ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+                  width: ContrastPalette.of(context).outline(1.5),
+                ),
+              ),
+              // A 360dp phone leaves each square ~51dp — less than the face and
+              // label need — so the content scales down rather than overflow.
+              // 4 inside the 1.5 outline; under Increase Contrast the outline is
+              // 2 and the padding gives the half point back, so the face and
+              // label keep their size instead of shrinking with the cell.
+              padding: EdgeInsets.all(5.5 - ContrastPalette.of(context).outline(1.5)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MoodFace(level: lv, color: selected ? moodColors[lv - 1] : AppColors.ink400),
+                    const SizedBox(height: 8),
+                    Text(
+                      moodLabel(s, lv, subject: subject),
+                      maxLines: 1,
+                      style: Typo.meta(ar: s.rtl).copyWith(
+                        fontSize: FontSizes.eyebrow,
+                        fontWeight: FontWeight.w600,
+                        color: selected ? s.accent.d : ContrastPalette.of(context).textTertiary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -175,18 +197,16 @@ PillKind painBadgeKind(int pain) {
 /// newest first, each day's check-ins oldest first (the order the day screen
 /// lists them).
 List<List<CheckIn>> groupCheckInsByDay(Iterable<CheckIn> history) {
-  final days = <List<CheckIn>>[];
-  DateTime? current;
-  for (final c in history) {
+  DateTime dayOf(CheckIn c) {
     final d = c.recordedAt.toLocal();
-    final day = DateTime(d.year, d.month, d.day);
-    if (day != current) {
-      days.add([]);
-      current = day;
-    }
-    days.last.insert(0, c);
+    return DateTime(d.year, d.month, d.day);
   }
-  return days;
+
+  return history.fold(<List<CheckIn>>[], (days, c) {
+    if (days.isEmpty || dayOf(days.last.first) != dayOf(c)) days.add([]);
+    days.last.insert(0, c);
+    return days;
+  });
 }
 
 /// `.history-row` for one day — day chip, then the day's newest blood
@@ -204,13 +224,7 @@ class CheckInDayRow extends StatelessWidget {
     final s = AppScope.of(context);
     final d = day.first.recordedAt.toLocal();
     final newestFirst = day.reversed;
-    R? newest<R>(R? Function(CheckIn c) pick) {
-      for (final c in newestFirst) {
-        final x = pick(c);
-        if (x != null) return x;
-      }
-      return null;
-    }
+    R? newest<R>(R? Function(CheckIn c) pick) => newestFirst.map(pick).firstWhere((x) => x != null, orElse: () => null);
 
     final bp = newest((c) => c.vitals.systolic != null && c.vitals.diastolic != null ? c.vitals : null);
     final glucose = newest((c) => c.vitals.glucoseFasting ?? c.vitals.glucosePostMeal ?? c.vitals.glucoseRandom);
@@ -232,7 +246,8 @@ class CheckInDayRow extends StatelessWidget {
                 ),
                 Text(
                   checkInMonthShort(s, d),
-                  style: Typo.meta(ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow, letterSpacing: s.rtl ? 0 : 1.1),
+                  style: Typo.metaOf(context, ar: s.rtl)
+                      .copyWith(fontSize: FontSizes.eyebrow, letterSpacing: s.rtl ? 0 : 1.1),
                 ),
               ],
             ),
@@ -267,8 +282,24 @@ class CheckInDayRow extends StatelessWidget {
         ],
       ),
     );
-    if (onTap == null) return row;
-    return Pressable(onTap: onTap, scale: 0.99, child: row);
+    // The row is drawn as glyphs and colour (a face, a pain pill); a screen
+    // reader gets the same readings as one sentence instead.
+    final c = s.strings.checkin;
+    final p = s.strings.profile;
+    final spoken = [
+      '${d.day} ${s.strings.settings.cal_months.split('|')[d.month - 1]}',
+      if (bp != null) '${p.m_bp} ${c.a11y_bp_value('${bp.systolic}', '${bp.diastolic}')} ${c.unit_bp}',
+      if (glucose != null) '${p.m_glucose} $glucose ${c.unit_glu}',
+      if (mood != null) '${p.m_mood} ${moodLabel(s, mood.score)}',
+      if (pain != null) '${p.m_pain} ${painSpoken(s, pain)}',
+    ].join(c.list_sep);
+    return Semantics(
+      button: onTap != null,
+      label: spoken,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: onTap == null ? row : Pressable(onTap: onTap, scale: 0.99, child: row),
+    );
   }
 }
 
@@ -311,68 +342,100 @@ class CheckInSteps extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = s.accent.main;
-    final showCaptions = steps.length <= _captionsUpTo;
-    return Row(
+    // Large text leaves each caption a few letters: the discs stay, and the
+    // step is named once, in full, under them.
+    final large = BalsmWindow.isLargeText(context);
+    final showCaptions = steps.length <= _captionsUpTo && !large;
+    // Discs, ticks and rules are one fact for a screen reader: where you are.
+    final spoken = steps.isEmpty
+        ? ''
+        : s.strings.checkin.a11y_step('${current + 1}', '${steps.length}', checkInStepLabel(s, steps[current]));
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (i, id) in steps.indexed) ...[
-          if (i > 0)
+        ...steps.indexed.expand((e) {
+          final (i, id) = e;
+          return [
+            if (i > 0)
+              Expanded(
+                child: Padding(
+                  // Sits against the discs, not the captions under them.
+                  padding: EdgeInsets.only(top: 12, bottom: showCaptions ? 20 : 0),
+                  child: Container(height: 2, color: i <= current ? accent : AppColors.ink100),
+                ),
+              ),
+            // Both the step and the rule are `flex: 1` in the design, so discs
+            // land at even intervals whatever their captions measure.
             Expanded(
-              child: Padding(
-                // Sits against the discs, not the captions under them.
-                padding: EdgeInsets.only(top: 12, bottom: showCaptions ? 20 : 0),
-                child: Container(height: 2, color: i <= current ? accent : AppColors.ink100),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i <= current ? accent : AppColors.ink100,
+                      shape: BoxShape.circle,
+                    ),
+                    child: i < current
+                        ? const Icon(LucideIcons.check, size: 14, color: AppColors.white)
+                        : Text(
+                            '${i + 1}',
+                            // A step number inside a fixed 26px disc; the
+                            // step is named in scaled text under the row.
+                            textScaler: TextScaler.noScaling,
+                            textDirection: TextDirection.ltr,
+                            style: Typo.num(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              // textHint on ink100 measured 4.16:1, under the 4.5 floor.
+                              color: i <= current ? AppColors.white : ContrastPalette.of(context).textTertiary,
+                            ),
+                          ),
+                  ),
+                  if (showCaptions) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      checkInStepLabel(s, id),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Typo.bodySm(ar: s.rtl).copyWith(
+                        fontSize: FontSizes.micro,
+                        fontWeight: i == current ? FontWeight.w700 : FontWeight.w600,
+                        color: i == current
+                            ? AppColors.textPrimary
+                            : i < current
+                                ? ContrastPalette.of(context).textTertiary
+                                : ContrastPalette.of(context).textHint,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-          // Both the step and the rule are `flex: 1` in the design, so discs
-          // land at even intervals whatever their captions measure.
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: i <= current ? accent : AppColors.ink100,
-                    shape: BoxShape.circle,
-                  ),
-                  child: i < current
-                      ? const Icon(LucideIcons.check, size: 14, color: AppColors.white)
-                      : Text(
-                          '${i + 1}',
-                          textDirection: TextDirection.ltr,
-                          style: Typo.num(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: i <= current ? AppColors.white : AppColors.textHint,
-                          ),
-                        ),
-                ),
-                if (showCaptions) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    checkInStepLabel(s, id),
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(
-                      fontSize: FontSizes.micro,
-                      fontWeight: i == current ? FontWeight.w700 : FontWeight.w600,
-                      color: i == current
-                          ? AppColors.textPrimary
-                          : i < current
-                              ? AppColors.textTertiary
-                              : AppColors.textHint,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+          ];
+        }),
       ],
+    );
+    return Semantics(
+      label: spoken,
+      excludeSemantics: true,
+      child: large && spoken.isNotEmpty
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                const SizedBox(height: 6),
+                Text(
+                  spoken,
+                  textAlign: TextAlign.center,
+                  style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                ),
+              ],
+            )
+          : row,
     );
   }
 }

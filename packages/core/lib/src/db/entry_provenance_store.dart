@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../data_source/storage_exceptions.dart';
@@ -42,11 +43,9 @@ class EntryProvenanceStore {
       'SELECT * FROM $_table WHERE entry_kind = ? AND health_profile_id = ? ORDER BY rowid',
       variables: [Variable<String>(entryKind), Variable<String>(profile.value)],
     ).get();
-    final byEntry = <String, List<ProvenanceEvent>>{};
-    for (final r in rows) {
-      (byEntry[r.data['entry_id'] as String] ??= []).add(_fromRow(r.data));
-    }
-    return byEntry.map((id, events) => MapEntry(id, EntryHistory(List.unmodifiable(events))));
+    return rows.groupListsBy((r) => r.data['entry_id'] as String).map(
+          (id, entryRows) => MapEntry(id, EntryHistory(List.unmodifiable(entryRows.map((r) => _fromRow(r.data))))),
+        );
   }
 
   /// Stores the events of [history] not stored yet, in order. Events already

@@ -18,7 +18,12 @@ import 'family_screen.dart';
 /// signed in on a device in this release.
 Future<void> showFamilyAccountSheet(BuildContext context) {
   final s = AppScope.of(context);
-  return showAppSheet<void>(context, textDirection: s.dir, builder: (_) => const _AccountSheet());
+  return showAppSheet<void>(
+    context,
+    name: 'family/account',
+    textDirection: s.dir,
+    builder: (_) => const _AccountSheet(),
+  );
 }
 
 class _AccountSheet extends ConsumerWidget {
@@ -39,36 +44,47 @@ class _AccountSheet extends ConsumerWidget {
           child: summary == null
               ? Row(
                   children: [
-                    const Icon(LucideIcons.userCircle2, size: 22, color: AppColors.textTertiary),
+                    Icon(LucideIcons.userCircle2, size: 22, color: ContrastPalette.of(context).textTertiary),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         s.strings.common.acc_not_signed_in,
-                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                       ),
                     ),
                   ],
                 )
-              : Row(
-                  children: [
-                    const SelfAvatar(size: 40),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (name.isNotEmpty)
-                            Text(
-                              name,
-                              style: Typo.body(ar: s.rtl)
-                                  .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                            ),
-                          Text(f.acc_signed_in, style: Typo.meta(ar: s.rtl)),
-                        ],
-                      ),
+              // One node that says it is the current account; the avatar
+              // ("Your account", an image) and the check mark said it apart.
+              : MergeSemantics(
+                  child: Semantics(
+                    selected: true,
+                    child: Row(
+                      children: [
+                        const ExcludeSemantics(child: SelfAvatar(size: 40)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (name.isNotEmpty)
+                                Text(
+                                  name,
+                                  style: Typo.body(ar: s.rtl)
+                                      .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                                ),
+                              Text(f.acc_signed_in, style: Typo.metaOf(context, ar: s.rtl)),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          LucideIcons.checkCircle2,
+                          size: 22,
+                          color: ContrastPalette.of(context).accent(s.accent).main,
+                        ),
+                      ],
                     ),
-                    Icon(LucideIcons.checkCircle2, size: 22, color: s.accent.main),
-                  ],
+                  ),
                 ),
         ),
         const SizedBox(height: 14),
@@ -85,7 +101,7 @@ class _AccountSheet extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppColors.ink50,
                 borderRadius: BorderRadius.circular(AppRadii.lg),
-                border: Border.all(color: AppColors.border),
+                border: ContrastPalette.of(context).boxBorder,
               ),
               child: Row(
                 children: [
@@ -100,7 +116,7 @@ class _AccountSheet extends ConsumerWidget {
                           style: Typo.bodySm(ar: s.rtl)
                               .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                         ),
-                        Text(f.acc_family_b(s.gender), style: Typo.meta(ar: s.rtl)),
+                        Text(f.acc_family_b(s.gender), style: Typo.metaOf(context, ar: s.rtl)),
                       ],
                     ),
                   ),

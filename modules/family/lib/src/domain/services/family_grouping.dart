@@ -35,15 +35,15 @@ List<FamilySection> groupFamily(List<MemberGroup> groups, List<FamilyMember> mem
     kept.add(g);
   }
   final fallback = byKey[DefaultGroup.family]?.id ?? (kept.isEmpty ? null : kept.first.id);
-  final known = {for (final g in kept) g.id};
+  final known = kept.map((g) => g.id).toSet();
 
   MemberGroupId? home(FamilyMember m) {
     final id = switch (m.groupId) { final groupId? => (alias[groupId] ?? groupId), _ => null };
     return id != null && known.contains(id) ? id : fallback;
   }
 
-  return [
-    for (final g in kept)
-      if (members.where((m) => home(m) == g.id).toList() case final list when list.isNotEmpty) FamilySection(g, list),
-  ];
+  return kept
+      .map((g) => FamilySection(g, members.where((m) => home(m) == g.id).toList()))
+      .where((s) => s.members.isNotEmpty)
+      .toList();
 }

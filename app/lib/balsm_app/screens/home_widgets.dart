@@ -7,17 +7,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:self_report/self_report.dart';
 
 import '../app_state.dart';
+import '../i18n/strings.i69n.dart' show CheckinStrings;
 import '../kit.dart';
 import '../routes.dart';
 
 /// Today's check-in, if one has been recorded. Drives the hero's two states.
 CheckIn? todayCheckIn(List<CheckIn> history) {
   final now = DateTime.now();
-  for (final c in history) {
+  return history.firstWhereOrNull((c) {
     final d = c.recordedAt.toLocal();
-    if (d.year == now.year && d.month == now.month && d.day == now.day) return c;
-  }
-  return null;
+    return d.year == now.year && d.month == now.month && d.day == now.day;
+  });
 }
 
 /// One flag per day for the last [n] calendar days, oldest first and today
@@ -96,112 +96,152 @@ class HomeCheckInCard extends StatelessWidget {
     final s = AppScope.of(context);
     final ar = s.rtl;
     final eyebrow = done ? s.strings.common.done_lbl : s.strings.common.today_lbl;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.hero),
-        border: Border.all(color: AppColors.hairlineSoft),
-        boxShadow: AppShadows.card,
-      ),
-      child: Stack(
-        children: [
-          // `.h2-checkin::before` — the accent wash in the top end corner.
-          PositionedDirectional(
-            top: -60,
-            end: -60,
-            child: IgnorePointer(
-              child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: [s.accent.bg, s.accent.bg.withValues(alpha: 0)]),
+    final large = BalsmWindow.isLargeText(context);
+    // A node of its own, with its parts as children: without it the card took
+    // the bounds of the whole list and a screen reader's focus box covered the
+    // screen.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.hero),
+          border: Border.all(color: AppColors.hairlineSoft),
+          boxShadow: AppShadows.card,
+        ),
+        child: Stack(
+          children: [
+            // `.h2-checkin::before` — the accent wash in the top end corner.
+            PositionedDirectional(
+              top: -60,
+              end: -60,
+              child: IgnorePointer(
+                child: Container(
+                  width: 200,
+                  height: 200,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: [s.accent.bg, s.accent.bg.withValues(alpha: 0)]),
+                  ),
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsetsDirectional.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        ar ? eyebrow : eyebrow.toUpperCase(),
-                        style: Typo.eyebrow(done ? AppColors.hueMint600 : s.accent.d, ar: ar)
-                            .copyWith(fontSize: ar ? FontSizes.meta : FontSizes.eyebrow),
-                      ),
-                    ),
-                    // A streak of zero is not an achievement worth a pill.
-                    if (streak > 0) _StreakPill(days: streak),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (done)
-                  Pressable(
-                    onTap: onReview,
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: AppColors.hueMint50, shape: BoxShape.circle),
-                          child: const Icon(LucideIcons.check, size: 22, color: AppColors.hueMint600),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(doneLabel ?? s.strings.common.done_q, style: _cardTitle(ar))),
-                        Chevron(rtl: ar, color: AppColors.textHint),
-                      ],
-                    ),
-                  )
-                else ...[
-                  Text(question ?? s.strings.home.hero_q(s.gender), style: _cardTitle(ar)),
-                  const SizedBox(height: 6),
-                  Text(note ?? s.strings.home.hero_disclaimer, style: Typo.meta(ar: ar).copyWith(height: 1.45)),
-                  const SizedBox(height: 12),
-                  // `.h2-ci-actions` — the button at the start, the time beside it,
-                  // wrapping under it when the row runs out (long Arabic copy, large
-                  // text). IntrinsicWidth keeps the button's tap-target wrapper from
-                  // taking the whole line.
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+            Padding(
+              padding: const EdgeInsetsDirectional.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // The streak pill sits at the end of the eyebrow's line, and
+                  // under it at large text.
+                  Flex(
+                    direction: large ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                    spacing: large ? 6 : 0,
                     children: [
-                      IntrinsicWidth(
-                        child: PButton(
-                          cta ?? s.strings.home.hero_cta(s.gender),
-                          icon: LucideIcons.plus,
-                          accent: s.accent,
-                          ar: ar,
-                          onTap: onStart,
+                      Flexible(
+                        flex: large ? 0 : 1,
+                        fit: FlexFit.tight,
+                        // Read in sentence case: capitals can be spelt out letter by letter.
+                        child: Semantics(
+                          label: eyebrow,
+                          excludeSemantics: true,
+                          child: Text(
+                            ar ? eyebrow : eyebrow.toUpperCase(),
+                            // hueMint600 read 2.3:1 on the card; the ink shade of the same hue.
+                            style: Typo.eyebrow(done ? AppColors.hueMintInk : s.accent.d, ar: ar)
+                                .copyWith(fontSize: ar ? FontSizes.meta : FontSizes.eyebrow),
+                          ),
                         ),
                       ),
-                      if (showTime)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(LucideIcons.clock, size: 14, color: AppColors.textTertiary),
-                            const SizedBox(width: 6),
-                            Text(
-                              s.strings.home.hero_time,
-                              style: Typo.meta(ar: ar).copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
+                      // A streak of zero is not an achievement worth a pill.
+                      if (streak > 0) _StreakPill(days: streak),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  if (done)
+                    Semantics(
+                      container: true,
+                      button: true,
+                      child: Pressable(
+                        onTap: onReview,
+                        child: ConstrainedBox(
+                          // A 48 target even with the tick hidden at large text.
+                          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                          child: Row(
+                            children: [
+                              // The tick repeats the words beside it; at large text
+                              // the words get its room.
+                              if (!large) ...[
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(color: AppColors.hueMint50, shape: BoxShape.circle),
+                                  child: const Icon(LucideIcons.check, size: 22, color: AppColors.hueMint600),
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(child: Text(doneLabel ?? s.strings.common.done_q, style: _cardTitle(ar))),
+                              Chevron(rtl: ar, color: ContrastPalette.of(context).textHint),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    Semantics(
+                      container: true,
+                      header: true,
+                      child: Text(question ?? s.strings.home.hero_q(s.gender), style: _cardTitle(ar)),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      note ?? s.strings.home.hero_disclaimer,
+                      style: Typo.metaOf(context, ar: ar).copyWith(height: 1.45),
+                    ),
+                    const SizedBox(height: 12),
+                    // `.h2-ci-actions` — the button at the start, the time beside it,
+                    // wrapping under it when the row runs out (long Arabic copy, large
+                    // text). IntrinsicWidth keeps the button's tap-target wrapper from
+                    // taking the whole line.
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        IntrinsicWidth(
+                          child: PButton(
+                            cta ?? s.strings.home.hero_cta(s.gender),
+                            icon: LucideIcons.plus,
+                            accent: s.accent,
+                            ar: ar,
+                            onTap: onStart,
+                          ),
+                        ),
+                        if (showTime)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(LucideIcons.clock, size: 14, color: ContrastPalette.of(context).textTertiary),
+                              const SizedBox(width: 6),
+                              Text(
+                                s.strings.home.hero_time,
+                                style: Typo.metaOf(context, ar: ar).copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  _WeekStrip(week: week),
                 ],
-                const SizedBox(height: 14),
-                _WeekStrip(week: week),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -219,24 +259,28 @@ class _StreakPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Container(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: AppColors.warningBackground, borderRadius: BorderRadius.circular(AppRadii.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(LucideIcons.flame, size: 14, color: AppColors.onWarningBackground),
-          const SizedBox(width: 5),
-          Text(
-            '$days',
-            style: Typo.num(size: FontSizes.meta, weight: FontWeight.w700, color: AppColors.onWarningBackground),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            s.strings.home.streak,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.onWarningBackground),
-          ),
-        ],
+    // "3 day streak" in one breath.
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 4),
+        decoration:
+            BoxDecoration(color: AppColors.warningBackground, borderRadius: BorderRadius.circular(AppRadii.pill)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(LucideIcons.flame, size: 14, color: AppColors.onWarningBackground),
+            const SizedBox(width: 5),
+            Text(
+              '$days',
+              style: Typo.num(size: FontSizes.meta, weight: FontWeight.w700, color: AppColors.onWarningBackground),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              s.strings.home.streak,
+              style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.onWarningBackground),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -278,7 +322,7 @@ class _WeekStrip extends StatelessWidget {
                       style: Typo.meta(ar: s.rtl).copyWith(
                         fontSize: FontSizes.eyebrow,
                         fontWeight: FontWeight.w600,
-                        color: today ? AppColors.textPrimary : AppColors.textHint,
+                        color: today ? AppColors.textPrimary : ContrastPalette.of(context).textHint,
                       ),
                     ),
                   ],
@@ -416,6 +460,7 @@ class HomeVitalsCard extends StatelessWidget {
     final p = s.strings.profile;
     const hairline = BorderSide(color: AppColors.hairlineSoft);
     final big = isChild ? weight : bp;
+    final large = BalsmWindow.isLargeText(context);
     final cells = isChild
         ? [
             _VitalCell(
@@ -468,6 +513,13 @@ class HomeVitalsCard extends StatelessWidget {
             ],
           ),
         );
+    // The big reading as one line: "Blood pressure: 150 over 85 mmHg, A little
+    // high" — the state in words, never only the pill's colour.
+    final bigSpoken = switch (big) {
+      null => c.a11y_no_reading,
+      final v when isChild => '$v ${c.unit_kg}${weighedOn == null ? '' : '${c.list_sep}$weighedOn'}',
+      final v => '${_spokenPair(c, v)} ${c.unit_bp}${c.list_sep}${bpHigh ? c.bp_high : c.bp_normal}',
+    };
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -478,67 +530,96 @@ class HomeVitalsCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 12),
-            decoration: const BoxDecoration(border: Border(bottom: hairline)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (isChild)
-                  _VitalLabel(icon: LucideIcons.scale, color: AppColors.hueBlue, label: p.m_weight, size: 15)
-                else
-                  _VitalLabel(icon: LucideIcons.activity, color: AppColors.hueViolet, label: p.m_bp, size: 15),
-                const SizedBox(height: 4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: big ?? '—',
-                              style: Typo.num(size: FontSizes.hero).copyWith(height: 1, letterSpacing: -1.2),
-                            ),
-                            if (big != null) TextSpan(text: ' ${isChild ? c.unit_kg : c.unit_bp}', style: _unit(ar)),
-                          ],
-                        ),
-                        textDirection: TextDirection.ltr,
-                        textAlign: ar ? TextAlign.right : TextAlign.left,
-                      ),
-                    ),
-                    if (isChild && big != null && weighedOn != null) ...[
-                      const SizedBox(width: 12),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(bottom: 4),
-                        child: Text(weighedOn!, textDirection: TextDirection.ltr, style: Typo.meta(ar: ar)),
-                      ),
-                    ],
-                    if (!isChild && bp != null) ...[
-                      const SizedBox(width: 12),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(bottom: 4),
-                        child: Pill(
-                          bpHigh ? c.bp_high : c.bp_normal,
-                          kind: bpHigh ? PillKind.warn : PillKind.success,
-                          ar: ar,
+          Semantics(
+            container: true,
+            label: '${isChild ? p.m_weight : p.m_bp}: $bigSpoken',
+            excludeSemantics: true,
+            child: Container(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 12),
+              decoration: const BoxDecoration(border: Border(bottom: hairline)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isChild)
+                    _VitalLabel(icon: LucideIcons.scale, color: AppColors.hueBlue, label: p.m_weight, size: 15)
+                  else
+                    _VitalLabel(icon: LucideIcons.activity, color: AppColors.hueViolet, label: p.m_bp, size: 15),
+                  const SizedBox(height: 4),
+                  // The reading, with its state beside it — or under it at
+                  // large text, where the big digits need the whole width.
+                  Flex(
+                    direction: large ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                    children: [
+                      Flexible(
+                        flex: large ? 0 : 1,
+                        fit: FlexFit.tight,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: big ?? '—',
+                                style: Typo.num(size: FontSizes.hero).copyWith(height: 1, letterSpacing: -1.2),
+                              ),
+                              if (big != null)
+                                TextSpan(text: ' ${isChild ? c.unit_kg : c.unit_bp}', style: _unit(context, ar)),
+                            ],
+                          ),
+                          textDirection: TextDirection.ltr,
+                          textAlign: ar ? TextAlign.right : TextAlign.left,
                         ),
                       ),
+                      if (isChild && big != null && weighedOn != null) ...[
+                        const SizedBox(width: 12),
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(bottom: 4),
+                          child:
+                              Text(weighedOn!, textDirection: TextDirection.ltr, style: Typo.metaOf(context, ar: ar)),
+                        ),
+                      ],
+                      if (!isChild && bp != null) ...[
+                        const SizedBox(width: 12),
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(bottom: 4),
+                          child: Pill(
+                            bpHigh ? c.bp_high : c.bp_normal,
+                            kind: bpHigh ? PillKind.warn : PillKind.success,
+                            ar: ar,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
-          pair(0, top: true),
-          pair(2, top: false),
+          // Large text: one reading per line; two across left a word like
+          // "Rough" no room.
+          if (large)
+            ...cells.indexed.map(
+              (e) => DecoratedBox(
+                decoration: BoxDecoration(border: Border(top: e.$1 == 0 ? BorderSide.none : hairline)),
+                child: e.$2,
+              ),
+            )
+          else ...[
+            pair(0, top: true),
+            pair(2, top: false),
+          ],
         ],
       ),
     );
   }
 
-  static TextStyle _unit(bool ar) =>
-      Typo.meta(ar: ar).copyWith(fontWeight: FontWeight.w600, letterSpacing: 0, height: 1);
+  static TextStyle _unit(BuildContext context, bool ar) =>
+      Typo.metaOf(context, ar: ar).copyWith(fontWeight: FontWeight.w600, letterSpacing: 0, height: 1);
+
+  /// "150/85" as "150 over 85": the slash reads as a date or "slash".
+  static String _spokenPair(CheckinStrings c, String pair) => switch (pair.split('/')) {
+        [final a, final b] => c.a11y_bp_value(a, b),
+        _ => pair,
+      };
 }
 
 /// `.h2-vlab` — small coloured icon and label.
@@ -557,12 +638,7 @@ class _VitalLabel extends StatelessWidget {
         Icon(icon, size: size, color: color),
         const SizedBox(width: 7),
         Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
-          ),
+          child: Text(label, style: Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600)),
         ),
       ],
     );
@@ -598,45 +674,55 @@ class _VitalCell extends StatelessWidget {
     final style = numeric && v != null
         ? Typo.num(size: FontSizes.heading)
         : Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700);
-    return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _VitalLabel(icon: icon, color: color, label: label),
-          const SizedBox(height: 4),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: v ?? '—', style: style),
-                if (v != null && unit != null) TextSpan(text: ' $unit', style: HomeVitalsCard._unit(ar)),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textDirection: numeric ? TextDirection.ltr : null,
-            textAlign: ar ? TextAlign.right : TextAlign.left,
-          ),
-          if (foot case final foot?) ...[
+    final c = s.strings.checkin;
+    // "Glucose: 98 mg/dL, A little high" — or "No reading yet", not "dash".
+    final spoken = [
+      if (v == null) c.a11y_no_reading else if (unit case final u?) '$v $u' else v,
+      if (foot case final f?) f,
+    ].join(c.list_sep);
+    return Semantics(
+      container: true,
+      label: '$label: $spoken',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 11),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _VitalLabel(icon: icon, color: color, label: label),
             const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(LucideIcons.arrowUpRight, size: 13, color: AppColors.warningInk),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    foot,
-                    style: Typo.meta(ar: ar).copyWith(
-                      fontSize: FontSizes.eyebrow,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.warningInk,
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: v ?? '—', style: style),
+                  if (v != null && unit != null) TextSpan(text: ' $unit', style: HomeVitalsCard._unit(context, ar)),
+                ],
+              ),
+              // A reading is never cut short; at large text it wraps.
+              textDirection: numeric ? TextDirection.ltr : null,
+              textAlign: ar ? TextAlign.right : TextAlign.left,
+            ),
+            if (foot case final foot?) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Icon(LucideIcons.arrowUpRight, size: 13, color: AppColors.warningInk),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      foot,
+                      style: Typo.meta(ar: ar).copyWith(
+                        fontSize: FontSizes.eyebrow,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.warningInk,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -664,8 +750,9 @@ class HomeSectionHead extends StatelessWidget {
               child: Text(
                 ar ? title : title.toUpperCase(),
                 style: ar
-                    ? Typo.bodySm(ar: true).copyWith(fontWeight: FontWeight.w700, color: AppColors.textTertiary)
-                    : Typo.eyebrow(AppColors.textTertiary),
+                    ? Typo.bodySm(ar: true)
+                        .copyWith(fontWeight: FontWeight.w700, color: ContrastPalette.of(context).textTertiary)
+                    : Typo.eyebrow(ContrastPalette.of(context).textTertiary),
               ),
             ),
           ),
@@ -729,10 +816,10 @@ class MetricGrid extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: gap,
                     children: [
-                      for (final tile in row) Expanded(child: tile),
+                      ...row.map((tile) => Expanded(child: tile)),
                       // A short final row keeps its columns rather than stretching
                       // the tiles it does have across the full width.
-                      for (var i = row.length; i < columns; i++) const Expanded(child: SizedBox.shrink()),
+                      ...List.generate(columns - row.length, (_) => const Expanded(child: SizedBox.shrink())),
                     ],
                   ),
                 ),
@@ -770,89 +857,93 @@ class MetricTile extends StatelessWidget {
     final footColor = switch (footTone) {
       true => AppColors.danger,
       false => AppColors.hueMintInk,
-      null => AppColors.textTertiary,
+      null => ContrastPalette.of(context).textTertiary,
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.xs,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 15, color: AppColors.textTertiary),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                // The reading is the hero of the tile — it must never be cut. A
-                // wide unit (Arabic "ملم زئبق" is ~3x "mmHg") plus a 3-digit
-                // systolic overflows the 143pt content box, and CSS would reflow
-                // where a fixed-height tile can only ellipsize. Scale the value
-                // down instead so the full number stays legible.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    // Numbers stay LTR even in Arabic so "120/80" doesn't flip.
-                    textDirection: numeric ? TextDirection.ltr : null,
-                    style: Typo.title(ar: s.rtl).copyWith(fontWeight: FontWeight.w800, height: 1.1),
-                  ),
-                ),
-              ),
-              if (unit.isNotEmpty) ...[
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    unit,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textTertiary),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          if (foot case final footValue? when foot!.isNotEmpty) ...[
-            const SizedBox(height: 8),
+    // Label, value, unit and footnote read as one tile.
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          border: ContrastPalette.of(context).boxBorder,
+          boxShadow: AppShadows.xs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(
               children: [
-                if (footTone case final footTone?) ...[
-                  Icon(footTone ? LucideIcons.arrowUpRight : LucideIcons.arrowDownRight, size: 14, color: footColor),
-                  const SizedBox(width: 6),
-                ],
+                Icon(icon, size: 15, color: ContrastPalette.of(context).textTertiary),
+                const SizedBox(width: 7),
                 Flexible(
                   child: Text(
-                    footValue,
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Typo.meta(ar: s.rtl).copyWith(color: footColor),
+                    style: Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Flexible(
+                  // The reading is the hero of the tile — it must never be cut. A
+                  // wide unit (Arabic "ملم زئبق" is ~3x "mmHg") plus a 3-digit
+                  // systolic overflows the 143pt content box, and CSS would reflow
+                  // where a fixed-height tile can only ellipsize. Scale the value
+                  // down instead so the full number stays legible.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      // Numbers stay LTR even in Arabic so "120/80" doesn't flip.
+                      textDirection: numeric ? TextDirection.ltr : null,
+                      style: Typo.title(ar: s.rtl).copyWith(fontWeight: FontWeight.w800, height: 1.1),
+                    ),
+                  ),
+                ),
+                if (unit.isNotEmpty) ...[
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      unit,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Typo.bodySm(ar: s.rtl)
+                          .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textTertiary),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (foot case final footValue? when foot!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (footTone case final footTone?) ...[
+                    Icon(footTone ? LucideIcons.arrowUpRight : LucideIcons.arrowDownRight, size: 14, color: footColor),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      footValue,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Typo.meta(ar: s.rtl).copyWith(color: footColor),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -898,10 +989,13 @@ class HomeShortcutTile extends StatelessWidget {
       decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(AppRadii.iconSquare)),
       child: Icon(icon, size: 20, color: iconFg),
     );
+    // One line in the designed tile; at large text the tiles stack full width
+    // (see the home's shortcuts) and the words wrap rather than being cut.
+    final large = BalsmWindow.isLargeText(context);
     final title = Text(
       label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      maxLines: large ? null : 1,
+      overflow: large ? null : TextOverflow.ellipsis,
       style: Typo.bodySm(ar: ar).copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.25),
     );
     final sub = Text.rich(
@@ -910,14 +1004,18 @@ class HomeShortcutTile extends StatelessWidget {
           if (value != '')
             TextSpan(
               text: value ?? '$count',
-              style: Typo.num(size: FontSizes.eyebrow, weight: FontWeight.w700, color: AppColors.textSecondary),
+              style: Typo.num(
+                size: FontSizes.eyebrow,
+                weight: FontWeight.w700,
+                color: ContrastPalette.of(context).textSecondary,
+              ),
             ),
           TextSpan(text: value == '' ? unit : ' $unit'),
         ],
       ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: Typo.meta(ar: ar).copyWith(fontSize: FontSizes.eyebrow),
+      maxLines: large ? null : 1,
+      overflow: large ? null : TextOverflow.ellipsis,
+      style: Typo.metaOf(context, ar: ar).copyWith(fontSize: FontSizes.eyebrow),
     );
     return Semantics(
       button: true,

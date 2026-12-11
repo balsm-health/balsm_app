@@ -120,24 +120,23 @@ class ServiceHealth {
 
   static List<StatusIncident> _incidentsFrom(Object? raw) {
     if (raw is! List) return const [];
-    final out = <StatusIncident>[];
-    for (final item in raw) {
+    StatusIncident? incidentOf(Object? item) {
       if (item is String) {
-        if (item.trim().isNotEmpty) out.add(StatusIncident(title: item.trim()));
+        if (item.trim().isNotEmpty) return StatusIncident(title: item.trim());
       } else if (item is Map) {
         final title = (item['title'] ?? item['name'] ?? item['summary'] ?? item['message'] ?? 'Incident').toString();
         final detailRaw = item['description'] ?? item['detail'] ?? item['body'];
         final sevRaw = item['severity'] ?? item['status'] ?? item['impact'];
-        out.add(
-          StatusIncident(
-            title: title,
-            detail: detailRaw?.toString(),
-            severity: sevRaw?.toString(),
-          ),
+        return StatusIncident(
+          title: title,
+          detail: detailRaw?.toString(),
+          severity: sevRaw?.toString(),
         );
       }
+      return null;
     }
-    return out;
+
+    return raw.map(incidentOf).nonNulls.toList();
   }
 }
 
@@ -232,55 +231,65 @@ class _HealthView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final p = _palette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Overall status card.
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: p.bg,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-          ),
-          child: Row(
-            children: [
-              Icon(p.icon, color: p.fg, size: 28),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  _levelLabel(coreMessagesOf(context), health.level),
-                  style: TextStyle(
-                    fontSize: FontSizes.subhead,
-                    fontWeight: FontWeight.w700,
-                    color: p.fg,
+        // Overall status card: one node, re-announced when the level changes.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: p.bg,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+            ),
+            child: Row(
+              children: [
+                Icon(p.icon, color: p.fg, size: 28),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    _levelLabel(coreMessagesOf(context), health.level),
+                    style: TextStyle(
+                      fontSize: FontSizes.subhead,
+                      fontWeight: FontWeight.w700,
+                      color: p.fg,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 28),
-        Text(
-          coreMessagesOf(context).status.incidents,
-          style: const TextStyle(
-            fontSize: FontSizes.bodySm,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textTertiary,
-            letterSpacing: 0.4,
+        Semantics(
+          header: true,
+          child: Text(
+            coreMessagesOf(context).status.incidents,
+            style: TextStyle(
+              fontSize: FontSizes.bodySm,
+              fontWeight: FontWeight.w700,
+              color: palette.textTertiary,
+              letterSpacing: 0.4,
+            ),
           ),
         ),
         const SizedBox(height: 12),
         if (health.incidents.isEmpty)
           Text(
             coreMessagesOf(context).status.no_incidents,
-            style: const TextStyle(fontSize: FontSizes.bodyLg, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: FontSizes.bodyLg, color: palette.textSecondary),
           )
         else
-          for (final incident in health.incidents) ...[
-            _IncidentTile(incident: incident),
-            const SizedBox(height: 10),
-          ],
+          ...health.incidents.expand(
+            (incident) => [
+              _IncidentTile(incident: incident),
+              const SizedBox(height: 10),
+            ],
+          ),
       ],
     );
   }
@@ -292,13 +301,14 @@ class _IncidentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.borderStrong),
+        border: Border.all(color: palette.borderStrong),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,7 +336,7 @@ class _IncidentTile extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               detail,
-              style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: FontSizes.description, color: palette.textSecondary),
             ),
           ],
         ],
@@ -342,6 +352,7 @@ class _UnavailableView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -354,7 +365,7 @@ class _UnavailableView extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.cloud_off_outlined, color: AppColors.ink500, size: 26),
+              Icon(Icons.cloud_off_outlined, color: ContrastPalette.of(context).ink(AppColors.ink500), size: 26),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -371,7 +382,7 @@ class _UnavailableView extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             coreMessagesOf(context).status.unavailable_body,
-            style: const TextStyle(fontSize: FontSizes.description, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: FontSizes.description, color: palette.textSecondary),
           ),
         ],
       ),
@@ -399,40 +410,50 @@ class _SupportFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          coreMessagesOf(context).status.need_help,
-          style: const TextStyle(
-            fontSize: FontSizes.bodySm,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textTertiary,
-            letterSpacing: 0.4,
+        Semantics(
+          header: true,
+          child: Text(
+            coreMessagesOf(context).status.need_help,
+            style: TextStyle(
+              fontSize: FontSizes.bodySm,
+              fontWeight: FontWeight.w700,
+              color: palette.textTertiary,
+              letterSpacing: 0.4,
+            ),
           ),
         ),
         const SizedBox(height: 4),
-        InkWell(
-          onTap: _emailSupport,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                Icon(Icons.mail_outline, size: 20, color: AppColors.hueBlue),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    StatusScreen.supportEmail,
-                    style: TextStyle(
-                      color: AppColors.hueBlue,
-                      fontSize: FontSizes.bodyLg,
-                      fontWeight: FontWeight.w500,
+        // Opens the mail app: a link, read with its address.
+        Semantics(
+          link: true,
+          container: true,
+          child: InkWell(
+            onTap: _emailSupport,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            child: Padding(
+              // 12 + 24 + 12: a 48 target (CODING_STANDARDS §15).
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Icon(Icons.mail_outline, size: 20, color: ContrastPalette.of(context).ink(AppColors.hueBlue)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      StatusScreen.supportEmail,
+                      style: TextStyle(
+                        color: ContrastPalette.of(context).ink(AppColors.hueBlue),
+                        fontSize: FontSizes.bodyLg,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-                Icon(Icons.chevron_right, size: 20, color: AppColors.ink300),
-              ],
+                  Icon(Icons.chevron_right, size: 20, color: ContrastPalette.of(context).ink(AppColors.ink300)),
+                ],
+              ),
             ),
           ),
         ),

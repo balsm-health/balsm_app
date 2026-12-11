@@ -14,6 +14,8 @@ class ApiException implements Exception, OfflineAware {
     this.retryAfterSeconds,
     this.fromEnvelope = false,
     this.isOffline = false,
+    this.methods,
+    this.details,
   });
 
   factory ApiException.fromDioException(DioException e) {
@@ -26,13 +28,18 @@ class ApiException implements Exception, OfflineAware {
     final data = e.response?.data;
     String? code;
     String? message;
+    List<String>? methods;
+    Map<String, dynamic>? details;
     if (data is Map<String, dynamic>) {
       code = data['code'] as String?;
       message = data['message'] as String?;
+      methods = _methods(data['methods']);
       final error = data['error'];
       if (error is Map<String, dynamic>) {
         code ??= error['code'] as String?;
         message ??= error['message'] as String?;
+        methods ??= _methods(error['methods']);
+        details = error;
       }
     }
     final retryAfterRaw = e.response?.headers.value('Retry-After');
@@ -42,6 +49,8 @@ class ApiException implements Exception, OfflineAware {
       serverMessage: message,
       retryAfterSeconds: retryAfterRaw == null ? null : int.tryParse(retryAfterRaw),
       isOffline: isOfflineError(e),
+      methods: methods,
+      details: details,
     );
   }
 
@@ -52,6 +61,7 @@ class ApiException implements Exception, OfflineAware {
         statusCode: statusCode,
         serverMessage: error['message'] as String?,
         fromEnvelope: true,
+        details: error,
       );
     }
     return ApiException(
@@ -60,6 +70,9 @@ class ApiException implements Exception, OfflineAware {
       fromEnvelope: true,
     );
   }
+
+  /// The string entries of a `methods` list; anything else reads as absent.
+  static List<String>? _methods(Object? raw) => raw is List ? List<String>.unmodifiable(raw.whereType<String>()) : null;
 
   /// Machine-readable code: server-provided `code` when present, else
   /// derived from the HTTP status via [codeForStatus].
@@ -89,6 +102,21 @@ class ApiException implements Exception, OfflineAware {
   /// server bug.
   @override
   final bool isOffline;
+
+  /// The ways this account can prove a recent sign-in, from a 403
+  /// `ReauthRequired` body (`password`, `apple`, `google`, `email_code`). Null
+  /// when the server sent no list (older servers, and every other error).
+  final List<String>? methods;
+
+  /// The whole `error` object of a `{"error": {...}}` body, for refusals that
+  /// carry more than a code: `attempts_left` on a wrong link code, the `link`
+  /// challenge on 409 `AccountLinkRequired`. Null when the body had none.
+  ///
+  /// PHI: may hold an email; read typed fields from it, never log it.
+  final Map<String, dynamic>? details;
+
+  /// `attempts_left` from a 401 `InvalidCode` body, when the server sent it.
+  int? get attemptsLeft => switch (details?['attempts_left']) { final num n => n.toInt(), _ => null };
 
   bool get isUnauthorized => statusCode == 401 || statusCode == 403;
 

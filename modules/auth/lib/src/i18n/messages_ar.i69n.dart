@@ -13,6 +13,7 @@ class Messages_ar extends Messages {
   EmailMessages_ar get email => EmailMessages_ar(this);
   OtpMessages_ar get otp => OtpMessages_ar(this);
   SocialMessages_ar get social => SocialMessages_ar(this);
+  IdentityMessages_ar get identity => IdentityMessages_ar(this);
   LockoutMessages_ar get lockout => LockoutMessages_ar(this);
   String errorLockedFor(int seconds) => "الحساب مقفل مؤقتًا. حاول مجددًا بعد $seconds ثانية.";
   String get errorInvalidRequest => "الطلب غير صالح. يرجى التحقق من البيانات المدخلة.";
@@ -41,6 +42,8 @@ class Messages_ar extends Messages {
         return otp;
       case 'social':
         return social;
+      case 'identity':
+        return identity;
       case 'lockout':
         return lockout;
       case 'errorLockedFor':
@@ -210,6 +213,45 @@ class ErrorSocialMessages_ar extends ErrorSocialMessages {
         return apple;
       case 'appleToken':
         return appleToken;
+      default:
+        return super[key];
+    }
+  }
+}
+
+class IdentityMessages_ar extends IdentityMessages {
+  final Messages_ar _parent;
+  const IdentityMessages_ar(this._parent) : super(_parent);
+  String get inUse => "هذا الحساب مستخدم بالفعل مع حساب آخر في بلسم. سجّل الدخول به هناك، أو استخدم حسابًا مختلفًا.";
+  String get alreadyLinked => "حساب آخر من هذا المزوّد متصل بالفعل. افصله أولًا.";
+  String get lastMethod => "لا يمكنك فصل طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى أولًا.";
+  String get unavailable => "طريقة تسجيل الدخول هذه غير متاحة حاليًا.";
+  String get emailInUse => "هذا البريد الإلكتروني مستخدم لتسجيل الدخول إلى حساب آخر في بلسم. استخدم بريدًا مختلفًا.";
+  String get invalidCode => "الرمز غير صحيح أو انتهت صلاحيته. تحقّق منه، أو اطلب رمزًا جديدًا.";
+  String get weakPassword => "استخدم 8 أحرف على الأقل لكلمة المرور.";
+  String get invalidEmail => "أدخل عنوان بريد إلكتروني صحيحًا.";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'inUse':
+        return inUse;
+      case 'alreadyLinked':
+        return alreadyLinked;
+      case 'lastMethod':
+        return lastMethod;
+      case 'unavailable':
+        return unavailable;
+      case 'emailInUse':
+        return emailInUse;
+      case 'invalidCode':
+        return invalidCode;
+      case 'weakPassword':
+        return weakPassword;
+      case 'invalidEmail':
+        return invalidEmail;
       default:
         return super[key];
     }

@@ -43,6 +43,7 @@ void showStorageSync(BuildContext context) {
   unawaited(
     showAppSheet<void>(
       context,
+      name: 'profile/storage',
       textDirection: s.dir,
       builder: (_) => _StorageSyncSheet(s: s),
     ),
@@ -109,7 +110,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink100))),
                     child: Row(
                       children: [
-                        const Icon(LucideIcons.hardDrive, size: 20, color: AppColors.textTertiary),
+                        Icon(LucideIcons.hardDrive, size: 20, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(st.storage, style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700)),
@@ -156,13 +157,13 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 0, 14),
-          child: Text(st.store_intro, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+          child: Text(st.store_intro, style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5)),
         ),
         _Eyebrow(st.store_accounts, ar: ar),
         const SizedBox(height: 10),
         _Grouped(
           children: [
-            for (final t in StorageTarget.picker.where((t) => !t.isLocal)) _CloudAccountRow(s: s, target: t),
+            ...StorageTarget.picker.where((t) => !t.isLocal).map((t) => _CloudAccountRow(s: s, target: t)),
           ],
         ),
         const SizedBox(height: 18),
@@ -185,12 +186,13 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         const SizedBox(height: 10),
         _Grouped(
           children: [
-            for (final cat in DataCategory.values)
-              _CategoryRow(s: s, category: cat, onTap: () => setState(() => _view = cat)),
+            ...DataCategory.values.map(
+              (cat) => _CategoryRow(s: s, category: cat, onTap: () => setState(() => _view = cat)),
+            ),
           ],
         ),
         const SizedBox(height: 14),
-        Text(st.store_whole_journal, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+        Text(st.store_whole_journal, style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5)),
       ],
     );
   }
@@ -262,7 +264,11 @@ class CategorySyncBody extends ConsumerWidget {
               height: 42,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: AppColors.ink50, borderRadius: BorderRadius.circular(AppRadii.md)),
-              child: Icon(all ? LucideIcons.layers : categoryIcon(category!), size: 20, color: AppColors.textSecondary),
+              child: Icon(
+                all ? LucideIcons.layers : categoryIcon(category!),
+                size: 20,
+                color: ContrastPalette.of(context).textSecondary,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -275,7 +281,8 @@ class CategorySyncBody extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(all ? st.store_all_applies : locSummary(st, targets), style: Typo.meta(ar: ar)),
+                    child:
+                        Text(all ? st.store_all_applies : locSummary(st, targets), style: Typo.metaOf(context, ar: ar)),
                   ),
                 ],
               ),
@@ -288,27 +295,34 @@ class CategorySyncBody extends ConsumerWidget {
         _Grouped(
           children: [
             _StoredInRow(s: s, target: StorageTarget.local, on: true),
-            for (final t in StorageTarget.picker.where((t) => !t.isLocal))
-              if (careSwitch && t == StorageTarget.balsmCloud)
-                _StoredInRow(
-                  s: s,
-                  target: t,
-                  on: s.careCloudSync,
-                  onChanged: (on) => _setCareCloudSync(ref, on),
-                )
-              else
-                _StoredInRow(s: s, target: t, on: targets.contains(t)),
+            ...StorageTarget.picker.where((t) => !t.isLocal).expand(
+                  (t) => [
+                    if (careSwitch && t == StorageTarget.balsmCloud)
+                      _StoredInRow(
+                        s: s,
+                        target: t,
+                        on: s.careCloudSync,
+                        onChanged: (on) => _setCareCloudSync(ref, on),
+                      )
+                    else
+                      _StoredInRow(s: s, target: t, on: targets.contains(t)),
+                  ],
+                ),
           ],
         ),
         const SizedBox(height: 14),
         if (careSwitch)
           // Not the blob-backup notes below: the care team syncs as rows, on
           // its own switch, and is not encrypted on the phone first.
-          Text(st.store_care_cloud_note, style: Typo.meta(ar: ar).copyWith(height: 1.5))
+          Text(st.store_care_cloud_note, style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5))
         else ...[
-          Text(st.store_whole_journal, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+          Text(st.store_whole_journal, style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5)),
           const SizedBox(height: 10),
-          Text(st.store_encrypted_note, textAlign: TextAlign.center, style: Typo.meta(ar: ar).copyWith(height: 1.5)),
+          Text(
+            st.store_encrypted_note,
+            textAlign: TextAlign.center,
+            style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
+          ),
         ],
       ],
     );
@@ -341,7 +355,7 @@ class _Eyebrow extends StatelessWidget {
           fontSize: FontSizes.meta,
           fontWeight: FontWeight.w700,
           letterSpacing: ar ? 0 : 1.4,
-          color: AppColors.textTertiary,
+          color: ContrastPalette.of(context).textTertiary,
         ),
       );
 }
@@ -356,16 +370,18 @@ class _Grouped extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
+          border: ContrastPalette.of(context).boxBorder,
           color: AppColors.white,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const Divider(height: 1, color: AppColors.ink100),
-              children[i],
-            ],
+            ...Iterable<int>.generate(children.length).expand(
+              (i) => [
+                if (i > 0) const Divider(height: 1, color: AppColors.ink100),
+                children[i],
+              ],
+            ),
           ],
         ),
       );
@@ -389,15 +405,17 @@ class _CloudAccountRow extends StatelessWidget {
     final st = s.strings.storage;
     final available = target.isAvailable;
     final goOnline = target == StorageTarget.balsmCloud && s.accountMode == AccountMode.deviceOnly;
-    final row = Opacity(
-      opacity: available || goOnline ? 1 : 0.65,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              Container(
+    // Only the mark is dimmed for a cloud that cannot connect yet: faded text
+    // ("Available soon") fell to 2.9:1 against the sheet, below the 4.5:1 floor.
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Opacity(
+              opacity: available || goOnline ? 1 : 0.65,
+              child: Container(
                 width: 36,
                 height: 36,
                 alignment: Alignment.center,
@@ -405,43 +423,43 @@ class _CloudAccountRow extends StatelessWidget {
                 // Not connected, so the mark is muted — `muted={!on}` in the design.
                 child: StorageIcon(target, size: 20, muted: true),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      target.label(st),
-                      style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    target.label(st),
+                    style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Text(
+                      goOnline
+                          ? s.strings.offline.go_row_sub
+                          : available
+                              ? st.store_not_connected
+                              : st.store_available_soon,
+                      style: Typo.metaOf(context, ar: s.rtl),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Text(
-                        goOnline
-                            ? s.strings.offline.go_row_sub
-                            : available
-                                ? st.store_not_connected
-                                : st.store_available_soon,
-                        style: Typo.meta(ar: s.rtl),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              // The design's Connect button. Present but inert: an enabled
-              // control here would start a flow that cannot finish.
-              Pill(
-                goOnline
-                    ? s.strings.offline.go_cloud_pill(s.gender)
-                    : available
-                        ? st.store_connect
-                        : st.store_coming_soon,
-                kind: goOnline ? PillKind.brand : PillKind.neutral,
-                ar: s.rtl,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            // The design's Connect button. Present but inert: an enabled
+            // control here would start a flow that cannot finish.
+            Pill(
+              goOnline
+                  ? s.strings.offline.go_cloud_pill(s.gender)
+                  : available
+                      ? st.store_connect
+                      : st.store_coming_soon,
+              kind: goOnline ? PillKind.brand : PillKind.neutral,
+              ar: s.rtl,
+            ),
+          ],
         ),
       ),
     );
@@ -465,15 +483,16 @@ class _CategoryRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: s, builder: (context, _) => _row());
+  Widget build(BuildContext context) => ListenableBuilder(listenable: s, builder: (context, _) => _row(context));
 
-  Widget _row() {
+  Widget _row(BuildContext context) {
     final st = s.strings.storage;
     final targets = syncTargetsFor(category, s);
     return Semantics(
       button: true,
       label: '${category.label(st)}, ${locSummary(st, targets)}',
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
@@ -483,7 +502,7 @@ class _CategoryRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             child: Row(
               children: [
-                Icon(categoryIcon(category), size: 18, color: AppColors.textTertiary),
+                Icon(categoryIcon(category), size: 18, color: ContrastPalette.of(context).textTertiary),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -496,7 +515,7 @@ class _CategoryRow extends StatelessWidget {
                       ),
                       Padding(
                         padding: const EdgeInsets.only(top: 1),
-                        child: Text(locSummary(st, targets), style: Typo.meta(ar: s.rtl)),
+                        child: Text(locSummary(st, targets), style: Typo.metaOf(context, ar: s.rtl)),
                       ),
                     ],
                   ),
@@ -532,17 +551,18 @@ class _StoredInRow extends StatelessWidget {
     final switchable = onChanged != null;
     final brand = StorageIcon.isBrand(target);
     final available = target.isAvailable || switchable;
-    final row = Opacity(
-      opacity: available ? 1 : 0.65,
-      child: ColoredBox(
-        color: on && !target.isLocal ? cfg.bg : AppColors.white,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                Container(
+    // As on the cloud rows, only the mark dims; the text keeps its contrast.
+    final row = ColoredBox(
+      color: on && !target.isLocal ? cfg.bg : AppColors.white,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Opacity(
+                opacity: available ? 1 : 0.65,
+                child: Container(
                   width: 36,
                   height: 36,
                   alignment: Alignment.center,
@@ -560,45 +580,48 @@ class _StoredInRow extends StatelessWidget {
                   child: StorageIcon(
                     target,
                     size: brand ? 20 : 18,
-                    color: on ? AppColors.white : AppColors.textTertiary,
+                    color: on ? AppColors.white : ContrastPalette.of(context).textTertiary,
                     muted: !on,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        target.label(st),
-                        style:
-                            Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      target.label(st),
+                      style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Text(
+                        target.isLocal
+                            ? st.store_local_always
+                            : switchable
+                                ? (on ? st.store_care_cloud_on : st.store_care_cloud_off)
+                                : available
+                                    ? st.store_not_connected
+                                    : st.store_available_soon,
+                        style: Typo.metaOf(context, ar: s.rtl),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: Text(
-                          target.isLocal
-                              ? st.store_local_always
-                              : switchable
-                                  ? (on ? st.store_care_cloud_on : st.store_care_cloud_off)
-                                  : available
-                                      ? st.store_not_connected
-                                      : st.store_available_soon,
-                          style: Typo.meta(ar: s.rtl),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                if (switchable)
-                  PSwitch(on: on, accent: s.accent.main, onTap: () => onChanged!(!on))
-                else
-                  // The device row is locked in the design too — it is the one
-                  // copy that always exists.
-                  Icon(target.isLocal ? LucideIcons.lock : LucideIcons.minus, size: 16, color: AppColors.textTertiary),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              if (switchable)
+                PSwitch(on: on, accent: s.accent.main, onTap: () => onChanged!(!on))
+              else
+                // The device row is locked in the design too — it is the one
+                // copy that always exists.
+                Icon(
+                  target.isLocal ? LucideIcons.lock : LucideIcons.minus,
+                  size: 16,
+                  color: ContrastPalette.of(context).textTertiary,
+                ),
+            ],
           ),
         ),
       ),
@@ -628,8 +651,9 @@ class LocIcons extends StatelessWidget {
       height: size,
       child: Stack(
         children: [
-          for (var i = 0; i < all.length; i++)
-            PositionedDirectional(
+          ...List.generate(
+            all.length,
+            (i) => PositionedDirectional(
               // Stacked start-to-end, so the order survives in Arabic.
               start: i * (size - 6),
               child: Container(
@@ -644,6 +668,7 @@ class LocIcons extends StatelessWidget {
                 child: StorageIcon(all[i], size: size * 0.55, color: storageCfg(all[i]).color),
               ),
             ),
+          ),
         ],
       ),
     );

@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:core/core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../balsm_app/kit.dart';
 import '../balsm_app/maintenance/maintenance_tokens.dart';
+import 'update_gate_state.dart';
 
 /// The words on the update sheet. A plain value so the sheet belongs to no
 /// brand's string bundle: each app shell fills it from its own, with its own
@@ -77,7 +79,7 @@ class UpdateLook {
 ///
 /// Mount it in `MaterialApp.builder`, above the navigator, so no route or
 /// sheet can cover a required update.
-class UpdateGate extends StatefulWidget {
+class UpdateGate extends ConsumerStatefulWidget {
   const UpdateGate({
     required this.child,
     required this.brand,
@@ -106,18 +108,12 @@ class UpdateGate extends StatefulWidget {
   final Future<AppUpdateInfo> Function(String lang)? check;
 
   @override
-  State<UpdateGate> createState() => _UpdateGateState();
+  ConsumerState<UpdateGate> createState() => _UpdateGateState();
 }
 
-class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
-  AppUpdateInfo _info = AppUpdateInfo.none;
-
-  /// The version the user chose to skip (persisted).
-  String? _skipped;
-
+class _UpdateGateState extends ConsumerState<UpdateGate> with WidgetsBindingObserver {
   /// The version closed with X for this run only.
   String? _closed;
-  AppUpdateChecker? _checker;
 
   @override
   void initState() {
@@ -144,40 +140,29 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) unawaited(_run());
   }
 
-  Future<void> _run({bool first = false}) async {
-    final prefs = widget.prefs;
-    final lang = widget.lang;
-    if (widget.check == null && prefs == null) return;
-    if (prefs != null) {
-      _checker ??= AppUpdateChecker(prefs: prefs, brand: widget.brand);
-      _skipped = await prefs.skipped();
-    }
-    // The cached answer first, so a forced update blocks at once even with no
-    // connection; then the live one.
-    if (first) _apply(await (widget.cached?.call(lang) ?? _checker!.cached(lang: lang)));
-    _apply(await (widget.check?.call(lang) ?? _checker!.check(lang: lang)));
-  }
+  /// Runs the check in [updateGateProvider], which keeps the answer; the
+  /// widget only shows it. Every change to it follows an await, so none lands
+  /// while the tree is building.
+  Future<void> _run({bool first = false}) => ref.read(updateGateProvider.notifier).refresh(
+        (brand: widget.brand, prefs: widget.prefs, cached: widget.cached, check: widget.check),
+        lang: widget.lang,
+        first: first,
+      );
 
-  void _apply(AppUpdateInfo info) {
-    if (!mounted) return;
-    setState(() => _info = info);
-  }
+  void _close() => setState(() => _closed = ref.read(updateGateProvider).info.latest);
 
-  void _close() => setState(() => _closed = _info.latest);
+  Future<void> _skip() => ref.read(updateGateProvider.notifier).skip(widget.prefs);
 
-  Future<void> _skip() async {
-    final latest = _info.latest;
-    setState(() => _skipped = latest);
-    await widget.prefs?.setSkipped(latest);
-  }
-
-  Future<void> _update() => launchUrl(Uri.parse(_info.url), mode: LaunchMode.externalApplication);
+  Future<void> _update() =>
+      launchUrl(Uri.parse(ref.read(updateGateProvider).info.url), mode: LaunchMode.externalApplication);
 
   @override
   Widget build(BuildContext context) {
-    final required = _info.status == UpdateStatus.required;
+    final gate = ref.watch(updateGateProvider);
+    final info = gate.info;
+    final required = info.status == UpdateStatus.required;
     final show =
-        required || (_info.status == UpdateStatus.available && _skipped != _info.latest && _closed != _info.latest);
+        required || (info.status == UpdateStatus.available && gate.skipped != info.latest && _closed != info.latest);
     if (!show) return widget.child;
     return Stack(
       children: [
@@ -192,7 +177,7 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
                 type: MaterialType.transparency,
                 child: UpdateSheet(
                   look: widget.look,
-                  info: _info,
+                  info: info,
                   onUpdate: _update,
                   onClose: required ? null : _close,
                   onSkip: required ? null : _skip,
@@ -332,8 +317,8 @@ class _UpdateSheetState extends State<UpdateSheet> with SingleTickerProviderStat
                                         child: Text(
                                           required ? u.requiredBody : u.availableBody,
                                           textAlign: TextAlign.center,
-                                          style:
-                                              Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.5),
+                                          style: Typo.bodySm(ar: ar)
+                                              .copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.5),
                                         ),
                                       ),
                                     ],
@@ -363,7 +348,11 @@ class _UpdateSheetState extends State<UpdateSheet> with SingleTickerProviderStat
                               child: Row(
                                 children: [
                                   Expanded(child: _version(u.current, info.installed, on: false)),
-                                  Icon(forwardArrow(context), size: 18, color: AppColors.textTertiary),
+                                  Icon(
+                                    forwardArrow(context),
+                                    size: 18,
+                                    color: ContrastPalette.of(context).textTertiary,
+                                  ),
                                   Expanded(child: _version(u.newVersion, info.latest, on: true)),
                                 ],
                               ),
@@ -422,7 +411,7 @@ class _UpdateSheetState extends State<UpdateSheet> with SingleTickerProviderStat
                                 variant: BtnVariant.ghost,
                                 block: true,
                                 ar: ar,
-                                color: AppColors.textSecondary,
+                                color: ContrastPalette.of(context).textSecondary,
                                 onTap: widget.onSkip,
                               ),
                             ],
@@ -443,13 +432,17 @@ class _UpdateSheetState extends State<UpdateSheet> with SingleTickerProviderStat
   Widget _version(String label, String v, {required bool on}) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: Typo.meta(ar: widget.look.rtl).copyWith(fontWeight: FontWeight.w600)),
+          Text(label, style: Typo.metaOf(context, ar: widget.look.rtl).copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           // Version numbers read left to right in Arabic too.
           Text(
             v.isEmpty ? '—' : 'v$v',
             textDirection: TextDirection.ltr,
-            style: Typo.num(color: on ? widget.look.accent.main : AppColors.textSecondary),
+            style: Typo.num(
+              color: on
+                  ? ContrastPalette.of(context).accent(widget.look.accent).main
+                  : ContrastPalette.of(context).textSecondary,
+            ),
           ),
         ],
       );
@@ -469,37 +462,47 @@ class _Notes extends StatelessWidget {
       fontSize: FontSizes.meta,
       fontWeight: FontWeight.w700,
       letterSpacing: ar ? 0 : 1.9,
-      color: AppColors.textTertiary,
+      color: ContrastPalette.of(context).textTertiary,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var n = 0; n < notes.length; n++) ...[
-          if (n > 0) const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: n == 0
-                      ? Text(look.copy.whatsNew.toUpperCase(), style: eyebrow)
-                      : Text(
-                          'v${notes[n].version}',
-                          textDirection: TextDirection.ltr,
-                          textAlign: ar ? TextAlign.right : TextAlign.left,
-                          style: Typo.num(size: FontSizes.meta, weight: FontWeight.w700, color: AppColors.textTertiary),
-                        ),
-                ),
-                if (notes[n].date != null)
-                  Text(formatReleaseDate(notes[n]), textDirection: TextDirection.ltr, style: Typo.meta(ar: ar)),
-              ],
+        ...Iterable<int>.generate(notes.length).expand(
+          (n) => [
+            if (n > 0) const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: n == 0
+                        ? Text(look.copy.whatsNew.toUpperCase(), style: eyebrow)
+                        : Text(
+                            'v${notes[n].version}',
+                            textDirection: TextDirection.ltr,
+                            textAlign: ar ? TextAlign.right : TextAlign.left,
+                            style: Typo.num(
+                              size: FontSizes.meta,
+                              weight: FontWeight.w700,
+                              color: ContrastPalette.of(context).textTertiary,
+                            ),
+                          ),
+                  ),
+                  if (notes[n].date != null)
+                    Text(
+                      formatReleaseDate(notes[n]),
+                      textDirection: TextDirection.ltr,
+                      style: Typo.metaOf(context, ar: ar),
+                    ),
+                ],
+              ),
             ),
-          ),
-          for (var i = 0; i < notes[n].items.length; i++) _Item(notes[n].items[i], first: i == 0, ar: ar),
-        ],
+            ...notes[n].items.indexed.map((e) => _Item(e.$2, first: e.$1 == 0, ar: ar)),
+          ],
+        ),
         const SizedBox(height: 12),
       ],
     );
@@ -532,8 +535,11 @@ class _Item extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   it.body,
-                  style: Typo.bodySm(ar: ar)
-                      .copyWith(fontSize: FontSizes.meta, color: AppColors.textSecondary, height: 1.5),
+                  style: Typo.bodySm(ar: ar).copyWith(
+                    fontSize: FontSizes.meta,
+                    color: ContrastPalette.of(context).textSecondary,
+                    height: 1.5,
+                  ),
                 ),
               ),
           ],

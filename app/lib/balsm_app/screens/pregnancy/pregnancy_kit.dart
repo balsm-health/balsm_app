@@ -117,21 +117,21 @@ class DayField extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: InputDecorator(
-          decoration: fieldDecoration(s, null),
+          decoration: fieldDecoration(context, s, null),
           child: Row(
             children: [
-              const Icon(LucideIcons.calendar, size: 17, color: AppColors.textTertiary),
+              Icon(LucideIcons.calendar, size: 17, color: ContrastPalette.of(context).textTertiary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   v == null ? placeholder : formatDay(v),
                   textDirection: TextDirection.ltr,
                   textAlign: s.rtl ? TextAlign.right : TextAlign.left,
-                  style:
-                      Typo.body(ar: s.rtl).copyWith(color: v == null ? AppColors.textTertiary : AppColors.textPrimary),
+                  style: Typo.body(ar: s.rtl)
+                      .copyWith(color: v == null ? ContrastPalette.of(context).textTertiary : AppColors.textPrimary),
                 ),
               ),
-              const Icon(LucideIcons.chevronDown, size: 15, color: AppColors.textTertiary),
+              Icon(LucideIcons.chevronDown, size: 15, color: ContrastPalette.of(context).textTertiary),
             ],
           ),
         ),
@@ -141,32 +141,39 @@ class DayField extends StatelessWidget {
 }
 
 /// The outlined input look of the family forms.
-InputDecoration fieldDecoration(PatientAppState s, String? hint) => InputDecoration(
+InputDecoration fieldDecoration(BuildContext context, PatientAppState s, String? hint) => InputDecoration(
       hintText: hint,
-      hintStyle: Typo.body(ar: s.rtl).copyWith(color: AppColors.textHint),
+      hintStyle: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textHint),
       filled: true,
       fillColor: AppColors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+        borderSide:
+            BorderSide(color: ContrastPalette.of(context).border, width: ContrastPalette.of(context).outline(1.5)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: BorderSide(color: s.accent.main, width: 1.5),
+        borderSide: BorderSide(color: ContrastPalette.of(context).accent(s.accent).main, width: 1.5),
       ),
     );
 
 /// A labelled form field.
 class LabelledField extends StatelessWidget {
-  const LabelledField({required this.label, required this.child, super.key, this.help});
+  const LabelledField({required this.label, required this.child, super.key, this.help, this.labelsChild = false});
   final String label;
   final Widget child;
   final String? help;
+
+  /// Whether [child] is a field that already carries [label] as its own
+  /// semantics label; then the drawn label is not read a second time.
+  final bool labelsChild;
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -175,15 +182,19 @@ class LabelledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+          ExcludeSemantics(
+            excluding: labelsChild,
+            child: Text(
+              label,
+              style: Typo.meta(ar: s.rtl)
+                  .copyWith(fontWeight: FontWeight.w600, color: ContrastPalette.of(context).textSecondary),
+            ),
           ),
           const SizedBox(height: 8),
           child,
           if (help case final help?) ...[
             const SizedBox(height: 6),
-            Text(help, style: Typo.meta(ar: s.rtl)),
+            Text(help, style: Typo.metaOf(context, ar: s.rtl)),
           ],
         ],
       ),
@@ -257,7 +268,7 @@ class PregnancyItemRow extends StatelessWidget {
                   it.title ?? itemKindLabel(s, it.kind),
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
-                Text('${formatDay(it.recordedOn)} · ${p.week_lower(week)}', style: Typo.meta(ar: s.rtl)),
+                Text('${formatDay(it.recordedOn)} · ${p.week_lower(week)}', style: Typo.metaOf(context, ar: s.rtl)),
                 if (values.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -265,7 +276,7 @@ class PregnancyItemRow extends StatelessWidget {
                       spacing: 10,
                       runSpacing: 2,
                       children: [
-                        for (final v in values) Text.rich(v, style: Typo.bodySm(ar: s.rtl)),
+                        ...values.map((v) => Text.rich(v, style: Typo.bodySmOf(context, ar: s.rtl))),
                       ],
                     ),
                   ),
@@ -282,7 +293,12 @@ class PregnancyItemRow extends StatelessWidget {
                             icon: LucideIcons.paperclip,
                             label: p.file_attached,
                             outlined: true,
-                            onTap: () => VaultFileViewer.open(context, path: ref, title: it.title),
+                            onTap: () => VaultFileViewer.open(
+                              context,
+                              path: ref,
+                              title: it.title ?? itemKindLabel(s, it.kind),
+                              date: it.recordedOn,
+                            ),
                           ),
                       ],
                     ),
@@ -298,10 +314,11 @@ class PregnancyItemRow extends StatelessWidget {
   String _sharedLabel(PatientAppState s, PregnancyItem it) {
     final p = s.strings.pregnancy;
     if (it.babyIds.length == babies.length) return p.shared_all;
-    return [
-      for (final id in it.babyIds)
-        if (babies.where((b) => b.id == id).firstOrNull case final b?) babyLabel(s, b, babies),
-    ].join(p.list_sep);
+    return it.babyIds
+        .map((id) => babies.where((b) => b.id == id).firstOrNull)
+        .nonNulls
+        .map((b) => babyLabel(s, b, babies))
+        .join(p.list_sep);
   }
 }
 
@@ -319,17 +336,18 @@ class _Badge extends StatelessWidget {
       decoration: BoxDecoration(
         color: outlined ? AppColors.white : AppColors.neutralBackground,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: outlined ? Border.all(color: AppColors.border) : null,
+        border: outlined ? ContrastPalette.of(context).boxBorder : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: AppColors.textSecondary),
+          Icon(icon, size: 12, color: ContrastPalette.of(context).textSecondary),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
               label,
-              style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+              style: Typo.meta(ar: s.rtl)
+                  .copyWith(color: ContrastPalette.of(context).textSecondary, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -350,10 +368,13 @@ class RowsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, c) in children.indexed) ...[
-              if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.ink100),
-              c,
-            ],
+            ...children.indexed.expand((e) {
+              final (i, c) = e;
+              return [
+                if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.ink100),
+                c,
+              ];
+            }),
           ],
         ),
       );
@@ -378,7 +399,13 @@ class ChevronRow extends StatelessWidget {
           child: Row(
             children: [
               if (icon case final icon?) ...[
-                IconSquare(icon, bg: AppColors.ink50, fg: AppColors.textSecondary, size: 34, iconSize: 18),
+                IconSquare(
+                  icon,
+                  bg: AppColors.ink50,
+                  fg: ContrastPalette.of(context).textSecondary,
+                  size: 34,
+                  iconSize: 18,
+                ),
                 const SizedBox(width: 12),
               ],
               Expanded(
@@ -388,7 +415,7 @@ class ChevronRow extends StatelessWidget {
                       .copyWith(color: danger ? AppColors.danger : AppColors.textPrimary, fontWeight: FontWeight.w500),
                 ),
               ),
-              Icon(forwardChevron(context), size: 18, color: AppColors.textHint),
+              Icon(forwardChevron(context), size: 18, color: ContrastPalette.of(context).textHint),
             ],
           ),
         ),

@@ -13,7 +13,7 @@ import 'member_card_screen.dart';
 
 /// Opens the account linked over [linkId].
 Future<void> openLinkedMember(BuildContext context, String linkId) =>
-    pushFamilyScreen<void>(context, (_) => LinkedMemberScreen(linkId: linkId));
+    pushFamilyScreen<void>(context, name: 'family/linked_member', (_) => LinkedMemberScreen(linkId: linkId));
 
 /// Someone with their own Balsm account, linked to this one (design
 /// `m.readOnly`): their name and relation, the emergency card they chose to
@@ -66,7 +66,7 @@ class LinkedMemberScreen extends ConsumerWidget {
                 Text(
                   sub,
                   textAlign: TextAlign.center,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                  style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                 ),
               ],
               const SizedBox(height: 10),
@@ -86,6 +86,7 @@ class LinkedMemberScreen extends ConsumerWidget {
     final s = AppScope.of(context);
     final f = s.strings.family;
     final yes = await showDialog<bool>(
+      routeSettings: const RouteSettings(name: 'family/unlink'),
       context: context,
       builder: (ctx) => Directionality(
         textDirection: s.dir,
@@ -150,11 +151,12 @@ class _SharedCard extends ConsumerWidget {
           bloodType: card.bloodType,
           allergies: card.allergies,
           conditions: card.conditions,
-          contacts: [for (final c in card.contacts) (name: c.name, phone: c.phone, relation: c.relation)],
+          contacts: card.contacts.map((c) => (name: c.name, phone: c.phone, relation: c.relation)).toList(),
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 0),
-          child: Text(f.link_card_updated(formatDay(shared.updatedAt.toLocal())), style: Typo.meta(ar: s.rtl)),
+          child:
+              Text(f.link_card_updated(formatDay(shared.updatedAt.toLocal())), style: Typo.metaOf(context, ar: s.rtl)),
         ),
       ],
     );
@@ -212,12 +214,14 @@ class _ShareSwitchState extends ConsumerState<_ShareSwitch> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Icon(LucideIcons.lock, size: 14, color: AppColors.textTertiary),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(LucideIcons.lock, size: 14, color: ContrastPalette.of(context).textTertiary),
               ),
               const SizedBox(width: 8),
-              Expanded(child: Text(f.link_share_b(s.gender), style: Typo.meta(ar: s.rtl).copyWith(height: 1.5))),
+              Expanded(
+                child: Text(f.link_share_b(s.gender), style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
+              ),
             ],
           ),
         ],
@@ -239,7 +243,7 @@ class _Note extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IconSquare(icon, bg: AppColors.ink50, fg: AppColors.textTertiary, iconSize: 18),
+          IconSquare(icon, bg: AppColors.ink50, fg: ContrastPalette.of(context).textTertiary, iconSize: 18),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -250,7 +254,7 @@ class _Note extends StatelessWidget {
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
                 if (body case final body?)
-                  Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+                  Text(body, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
               ],
             ),
           ),

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:family/family.dart';
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,7 @@ import '../maintenance/maintenance_guard.dart';
 import '../responsive.dart';
 import '../routes.dart';
 import '../vault/vault_blob.dart';
+import 'check_in_draft.dart';
 import 'checkin_shared.dart';
 import 'metric_log.dart';
 import 'quick_log.dart' show MemberLogBanner;
@@ -40,6 +42,7 @@ void openCheckin(BuildContext context) {
   if (MediaQuery.sizeOf(context).width < BalsmWindow.mediumMin) {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'checkin'),
         fullscreenDialog: true,
         builder: (_) => Directionality(textDirection: s.dir, child: ReportFlow(s: s)),
       ),
@@ -47,6 +50,7 @@ void openCheckin(BuildContext context) {
     return;
   }
   showDialog<void>(
+    routeSettings: const RouteSettings(name: 'checkin'),
     context: context,
     barrierColor: AppColors.scrim, // rgba(20,32,43,0.38)
     builder: (ctx) {
@@ -91,20 +95,19 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
   late bool submitted = widget.debugShowSummary;
   bool saving = false;
 
-  /// Medication adherence marks captured in the meds step, keyed by med id:
-  /// '' | 'taken' | 'skipped'.
-  final Map<String, String> medMarks = {};
+  /// This check-in's [checkInDraftProvider] key: every step's capture, the
+  /// skipped steps and the medication marks live there.
+  final Object _form = Object();
 
-  final Map<String, MetricLogCapture> _captures = {};
-  final Map<String, bool> _valid = {};
-
-  /// Steps the patient marked "I didn't measure this today" (`SkipRow`). A
-  /// skipped step contributes nothing to the check-in and never blocks Next.
-  final Set<String> _skipped = {};
+  CheckInDraft get _draft => ref.read(checkInDraftProvider(_form));
+  CheckInDraftNotifier get _drafts => ref.read(checkInDraftProvider(_form).notifier);
 
   // Refreshed each build from the reactive providers.
   List<Medication> _meds = const [];
   List<String> _steps = const [];
+
+  /// Steps marked "I didn't measure this today", from the draft.
+  Set<String> _skipped = const {};
 
   PatientAppState get s => widget.s;
 
@@ -138,12 +141,6 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
 
   String get cur => (step >= 0 && step < _steps.length) ? _steps[step] : '';
 
-  bool get canNext {
-    if (cur == kMedsCheckInStepId) return true;
-    if (_skipped.contains(cur)) return true;
-    return _valid[cur] == true;
-  }
-
   /// Measurements the patient may simply not have taken today. The design
   /// offers `SkipRow` under blood pressure and glucose; weight is the same
   /// class of reading.
@@ -154,19 +151,14 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     CheckInMetric.spo2,
   };
 
-  void _toggleSkip(String id) => setState(() {
-        if (_skipped.remove(id)) return;
-        _skipped.add(id);
-        // Anything already typed is discarded — a skipped reading must not
-        // reach the check-in or the summary.
-        _captures.remove(id);
-        _valid.remove(id);
-      });
+  /// Anything already typed is discarded ([CheckInDraft.toggleSkip]).
+  void _toggleSkip(String id) => _drafts.toggleSkip(id);
 
   void next() {
     if (step < _steps.length - 1) {
       setState(() => step++);
       _trackStep();
+      _announceStep();
     } else {
       unawaited(_finish());
     }
@@ -176,15 +168,13 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     if (step > 0) {
       setState(() => step--);
       _trackStep();
-    } else if (_hasInput) {
+      _announceStep();
+    } else if (_draft.hasInput) {
       unawaited(_confirmLeave());
     } else {
       Navigator.pop(context);
     }
   }
-
-  /// Anything entered so far that leaving would throw away.
-  bool get _hasInput => _captures.isNotEmpty || medMarks.values.any((v) => v.isNotEmpty);
 
   /// Leaving with entries asks first, as quick log does: Back used to drop a
   /// half-done check-in without a word.
@@ -192,6 +182,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     final c = s.strings.checkin;
     final leave = await showAppSheet<bool>(
       context,
+      name: 'checkin/leave',
       textDirection: s.dir,
       builder: (ctx) => Container(
         decoration: const BoxDecoration(
@@ -207,7 +198,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
             const SizedBox(height: 6),
             Text(
               c.ql_discard_body,
-              style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
+              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary, height: 1.5),
             ),
             const SizedBox(height: 18),
             PButton(
@@ -234,33 +225,28 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     if (leave == true && mounted) Navigator.pop(context);
   }
 
-  void _onCapture(String id, MetricLogCapture capture, {required bool valid}) {
-    if (_skipped.contains(id)) return;
-    setState(() {
-      _captures[id] = capture;
-      _valid[id] = valid;
-    });
+  /// The page swaps in place, so a screen reader hears nothing move: say where
+  /// the patient now is and what the step asks.
+  void _announceStep() {
+    final id = cur;
+    final metric = CheckInMetric.fromId(id);
+    final question = id == kMedsCheckInStepId
+        ? switch (_member) {
+            final m? => s.strings.checkin.m_q_med_t(m.shortName),
+            null => s.strings.checkin.q_med_t(s.gender),
+          }
+        : metric == null
+            ? ''
+            : _question(metric).$1;
+    final where = s.strings.checkin.a11y_step('${step + 1}', '${_steps.length}', checkInStepLabel(s, id));
+    _announce('$where. $question');
   }
 
-  Vitals _mergedVitals() {
-    var out = Vitals.empty;
-    for (final id in _steps) {
-      final v = _captures[id]?.vitals;
-      if (v == null || v.isEmpty) continue;
-      out = Vitals(
-        systolic: v.systolic ?? out.systolic,
-        diastolic: v.diastolic ?? out.diastolic,
-        heartRate: v.heartRate ?? out.heartRate,
-        temperature: v.temperature ?? out.temperature,
-        weightKg: v.weightKg ?? out.weightKg,
-        spo2: v.spo2 ?? out.spo2,
-        glucoseFasting: v.glucoseFasting ?? out.glucoseFasting,
-        glucosePostMeal: v.glucosePostMeal ?? out.glucosePostMeal,
-        glucoseRandom: v.glucoseRandom ?? out.glucoseRandom,
-      );
-    }
-    return out;
-  }
+  void _announce(String message) =>
+      unawaited(SemanticsService.sendAnnouncement(View.of(context), message, Directionality.of(context)));
+
+  void _onCapture(String id, MetricLogCapture capture, {required bool valid}) =>
+      _drafts.capture(id, capture, valid: valid);
 
   /// Persists the check-in on-device and records med marks as real dose events.
   /// Never logs the captured PHI.
@@ -268,6 +254,13 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     if (saving) return;
     final userId = ref.read(currentUserIdProvider);
     if (userId == null) return;
+    // Read up front: once the profile resolves, the check-in is stored even if
+    // the flow closes on the way, and a closed flow cannot reach for ref.
+    final draft = _draft;
+    final steps = _steps;
+    final save = ref.read(saveCheckInUseCaseProvider);
+    final recordDose = ref.read(recordDoseOutcomeUseCaseProvider);
+    final meds = ref.read(medicationListProvider).value ?? const <Medication>[];
     setState(() => saving = true);
     // `canFinish` already gates this button on the reactive
     // currentProfileIdProvider, but that read is a snapshot of whatever
@@ -275,35 +268,14 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     // rather than re-reading the snapshot, so a signed-in tap never drops
     // the check-in if the ensure-profile future is still in flight.
     final profileId = await ref.read(activeProfileProvider.future);
-    if (profileId == null) {
-      if (mounted) setState(() => saving = false);
-      return;
-    }
     if (!mounted) return;
-
-    Mood? mood;
-    var painLevel = PainLevel.none;
-    final painSites = <PainSite>{};
-    final symptoms = <SymptomId>{};
-    final symptomDetails = <SymptomId, SymptomDetail>{};
-    final notes = <String>[];
-
-    for (final id in _steps) {
-      if (id == kMedsCheckInStepId) continue;
-      final c = _captures[id];
-      if (c == null) continue;
-      mood ??= c.mood;
-      if (c.painLevel.value > painLevel.value) painLevel = c.painLevel;
-      painSites.addAll(c.painSites);
-      symptoms.addAll(c.symptoms);
-      symptomDetails.addAll(c.symptomDetails);
-      final n = c.note?.trim();
-      if (n != null && n.isNotEmpty) notes.add(n);
+    if (profileId == null) {
+      setState(() => saving = false);
+      return;
     }
 
     String? photoRecordId;
-    final photo = _captures.values.map((c) => c.photoBytes).whereType<List<int>>().firstOrNull;
-    if (photo != null) {
+    if (draft.photo case final photo?) {
       photoRecordId = await persistPhotoRecord(
         ref,
         bytes: Uint8List.fromList(photo),
@@ -311,30 +283,13 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
       );
     }
 
-    final checkIn = CheckIn(
-      id: CheckInId.uuid(),
-      healthProfileId: profileId,
-      recordedAt: _captures.values.map((c) => c.when).whereType<DateTime>().firstOrNull ?? DateTime.now(),
-      mood: mood,
-      painLevel: painLevel,
-      painSites: painSites,
-      symptoms: symptoms,
-      symptomDetails: symptomDetails,
-      vitals: _mergedVitals(),
-      note: notes.isEmpty ? null : notes.join('\n'),
-      photoRecordId: photoRecordId,
-    );
-    await ref.read(saveCheckInUseCaseProvider).call(checkIn);
-
-    final meds = ref.read(medicationListProvider).value ?? const <Medication>[];
-    final recordDose = ref.read(recordDoseOutcomeUseCaseProvider);
     final now = DateTime.now();
+    await save.call(
+      draft.toCheckIn(id: CheckInId.uuid(), profile: profileId, steps: steps, now: now, photoRecordId: photoRecordId),
+    );
+
     for (final med in meds) {
-      final outcome = switch (medMarks[med.id.value]) {
-        'taken' => DoseOutcome.taken,
-        'skipped' => DoseOutcome.skipped,
-        _ => null,
-      };
+      final outcome = draft.medMarks[med.id.value];
       if (outcome == null) continue;
       await recordDose.call(
         medicationId: med.id,
@@ -349,6 +304,12 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
       saving = false;
       submitted = true;
     });
+    _announce(
+      switch (_member) {
+        final m? => s.strings.checkin.m_saved_t(m.shortName),
+        null => s.strings.common.saved_t,
+      },
+    );
     _analytics.logEvent(
       ProductEvent.checkInCompleted,
       props: {
@@ -384,17 +345,25 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
       _trackStep();
     }
 
-    if (submitted) return _Summary(state: this);
+    if (submitted) return _Summary(state: this, draft: ref.watch(checkInDraftProvider(_form)));
 
+    // Only what this frame shows, so a keypress in a step does not rebuild the
+    // wizard; the watch also keeps the draft alive while the check-in is open.
+    final current = cur;
+    final view = ref.watch(
+      checkInDraftProvider(_form)
+          .select((d) => (canNext: d.canAdvance(current), hasInput: d.hasInput, skipped: d.skipped)),
+    );
+    _skipped = view.skipped;
     final isLast = step == _steps.length - 1;
     final profileId = ref.watch(currentProfileIdProvider);
     final canFinish = profileId != null && !saving;
-    final enabled = isLast ? (canFinish && canNext) : canNext;
+    final enabled = isLast ? (canFinish && view.canNext) : view.canNext;
 
     // Android Back behaves like the header button: a step back, and at the
     // first step a prompt when something was entered.
     return PopScope(
-      canPop: step == 0 && !_hasInput,
+      canPop: step == 0 && !view.hasInput,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) back();
       },
@@ -417,24 +386,29 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        s.strings.checkin.full_checkin,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.subhead),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          s.strings.checkin.full_checkin,
+                          style: Typo.heading(ar: s.rtl).copyWith(fontSize: FontSizes.subhead),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     // `.meta.num { min-width: 38px }` — a floor, not a cap. A fixed
-                    // width wrapped "1 of 3" onto two lines.
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 38),
-                      child: Text(
-                        '${step + 1} ${s.strings.common.step_of} ${_steps.length}',
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: Typo.num(size: FontSizes.meta, color: AppColors.textTertiary),
+                    // width wrapped "1 of 3" onto two lines. The steps row under it
+                    // reads the same position, with the step's name, when it shows.
+                    ExcludeSemantics(
+                      excluding: _steps.length > 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 38),
+                        child: Text(
+                          '${step + 1} ${s.strings.common.step_of} ${_steps.length}',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: Typo.num(size: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
+                        ),
                       ),
                     ),
                   ],
@@ -456,12 +430,13 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
                 child: IndexedStack(
                   index: _steps.isEmpty ? 0 : step,
                   children: [
-                    for (final id in _steps)
-                      SingleChildScrollView(
+                    ..._steps.map(
+                      (id) => SingleChildScrollView(
                         key: ValueKey(id),
                         padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 16),
                         child: _stepBody(id),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -523,9 +498,9 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
   Widget _title(String t, String h) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t, style: Typo.title(ar: s.rtl).copyWith(fontSize: FontSizes.title)),
+          Semantics(header: true, child: Text(t, style: Typo.title(ar: s.rtl).copyWith(fontSize: FontSizes.title))),
           const SizedBox(height: 6),
-          Text(h, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
+          Text(h, style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
           const SizedBox(height: 24),
         ],
       );
@@ -539,7 +514,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
             _title(s.strings.checkin.m_q_med_t(m.shortName), s.strings.checkin.m_q_med_h(s.gender, m.shortName))
           else
             _title(s.strings.checkin.q_med_t(s.gender), s.strings.checkin.q_med_h(s.gender)),
-          ..._meds.map(_medCheck),
+          ..._meds.map((m) => _MedCheck(s: s, form: _form, medication: m)),
         ],
       );
     }
@@ -567,84 +542,146 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
   }
 
   /// `SkipRow` — "I didn't measure this today" under a vital's field card.
+  /// A checkbox to a screen reader: the circle icon alone does not say it is on.
   Widget _skipRow(String id, {required bool skipped}) => Padding(
         padding: const EdgeInsets.only(top: 14),
         child: Center(
-          child: PButton(
-            s.strings.meds.skip_q,
-            icon: skipped ? LucideIcons.checkCircle2 : LucideIcons.circle,
-            variant: BtnVariant.ghost,
-            accent: s.accent,
-            ar: s.rtl,
-            onTap: () => _toggleSkip(id),
+          child: Semantics(
+            checked: skipped,
+            child: PButton(
+              s.strings.meds.skip_q,
+              icon: skipped ? LucideIcons.checkCircle2 : LucideIcons.circle,
+              variant: BtnVariant.ghost,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: () => _toggleSkip(id),
+            ),
           ),
         ),
       );
+}
 
-  Widget _medCheck(Medication m) {
-    final st = medMarks[m.id.value] ?? '';
-    final taken = st == 'taken';
-    final skipped = st == 'skipped';
+/// One medication on the meds step: tap to mark it taken (again to clear),
+/// or "Skip" to mark it skipped. The mark lives in the check-in's draft.
+class _MedCheck extends ConsumerWidget {
+  const _MedCheck({required this.s, required this.form, required this.medication});
+  final PatientAppState s;
+
+  /// The check-in's [checkInDraftProvider] key.
+  final Object form;
+  final Medication medication;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final m = medication;
+    final mark = ref.watch(checkInDraftProvider(form).select((d) => d.medMarks[m.id.value]));
+    final taken = mark == DoseOutcome.taken;
+    final skipped = mark == DoseOutcome.skipped;
     final subtitle = m.doseAmount;
-    return GestureDetector(
-      onTap: () => setState(() => medMarks[m.id.value] = taken ? '' : 'taken'),
-      child: AnimatedOpacity(
-        duration: Motion.base,
-        curve: Motion.easeOut,
-        opacity: skipped ? 0.6 : 1,
-        child: AnimatedContainer(
-          duration: Motion.base,
-          curve: Motion.easeOut,
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            color: taken ? AppColors.hueMint50 : AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: taken ? AppColors.hueMint : AppColors.border, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              AnimatedContainer(
-                duration: Motion.base,
-                curve: Motion.easeOut,
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: taken ? AppColors.hueMint : Colors.transparent,
-                  borderRadius: BorderRadius.circular(_doseCheckRadius),
-                  border: Border.all(color: taken ? AppColors.hueMint : AppColors.borderStrong, width: 2),
-                ),
-                child: taken ? const Icon(LucideIcons.check, size: 18, color: AppColors.white) : null,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      m.name,
-                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                    ),
-                    if (subtitle != null && subtitle.isNotEmpty)
-                      Text(subtitle, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                  ],
-                ),
-              ),
-              if (skipped)
-                Pill(s.strings.meds.skipped, ar: s.rtl)
-              else
-                GestureDetector(
-                  onTap: () => setState(() => medMarks[m.id.value] = 'skipped'),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      s.strings.meds.mark_skip,
-                      style: Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
-                    ),
+    final drafts = ref.read(checkInDraftProvider(form).notifier);
+    // One checkbox per medication — its name, dose and whether it was skipped
+    // in words — with "Skip" as its own button beside it.
+    final spoken = [
+      m.name,
+      if (subtitle != null && subtitle.isNotEmpty) subtitle,
+      if (skipped) s.strings.meds.skipped,
+    ].join(s.strings.checkin.list_sep);
+    // Large text: the skip control goes under the name, which keeps the
+    // card's width — a medicine's name is never squeezed to a few letters.
+    final large = BalsmWindow.isLargeText(context);
+    final Widget skip = skipped
+        ? ExcludeSemantics(child: Pill(s.strings.meds.skipped, ar: s.rtl))
+        : Semantics(
+            button: true,
+            label: s.strings.meds.mark_skip,
+            excludeSemantics: true,
+            onTap: () => drafts.markSkipped(m.id.value),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => drafts.markSkipped(m.id.value),
+              child: MinTapTarget(
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    s.strings.meds.mark_skip,
+                    style: Typo.metaOf(context, ar: s.rtl).copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-            ],
+              ),
+            ),
+          );
+    return Semantics(
+      container: true,
+      checked: taken,
+      label: spoken,
+      child: GestureDetector(
+        onTap: () => drafts.toggleTaken(m.id.value),
+        child: AnimatedOpacity(
+          duration: Motion.base,
+          curve: Motion.easeOut,
+          opacity: skipped ? 0.6 : 1,
+          child: AnimatedContainer(
+            duration: Motion.base,
+            curve: Motion.easeOut,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: BoxDecoration(
+              color: taken ? AppColors.hueMint50 : AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: Border.all(
+                color: taken ? AppColors.hueMint : ContrastPalette.of(context).border,
+                width: ContrastPalette.of(context).outline(1.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: AnimatedContainer(
+                    duration: Motion.base,
+                    curve: Motion.easeOut,
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: taken ? AppColors.hueMint : Colors.transparent,
+                      borderRadius: BorderRadius.circular(_doseCheckRadius),
+                      border: Border.all(
+                        color: taken ? AppColors.hueMint : ContrastPalette.of(context).borderStrong,
+                        width: ContrastPalette.of(context).outline(2),
+                      ),
+                    ),
+                    child: taken ? const Icon(LucideIcons.check, size: 18, color: AppColors.white) : null,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              m.name,
+                              style: Typo.body(ar: s.rtl)
+                                  .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                            ),
+                            if (subtitle != null && subtitle.isNotEmpty)
+                              Text(
+                                subtitle,
+                                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (large) skip,
+                    ],
+                  ),
+                ),
+                if (!large) skip,
+              ],
+            ),
           ),
         ),
       ),
@@ -654,28 +691,34 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
 
 // ── Summary ──────────────────────────────────────────────────
 class _Summary extends StatelessWidget {
-  const _Summary({required this.state});
+  const _Summary({required this.state, required this.draft});
   final _ReportFlowState state;
+
+  /// What the check-in held when it was stored.
+  final CheckInDraft draft;
   @override
   Widget build(BuildContext context) {
     final s = state.s;
-    final taken = state._meds.where((m) => state.medMarks[m.id.value] == 'taken').length;
+    final taken = state._meds.where((m) => draft.medMarks[m.id.value] == DoseOutcome.taken).length;
     final items = <(IconData, PillKind, String, String)>[
-      for (final id in state._steps)
-        if (id == kMedsCheckInStepId)
-          (
-            LucideIcons.pill,
-            PillKind.info,
-            s.strings.meds.meds_today,
-            '$taken/${state._meds.length} ${s.strings.meds.meds_taken}'
-          )
-        else if (state._captures[id] case final c? when c.summary.isNotEmpty)
-          (
-            _summaryIcon(id).$1,
-            _summaryIcon(id).$2,
-            _summaryLabel(s, id),
-            c.summary,
-          ),
+      ...state._steps.expand(
+        (id) => [
+          if (id == kMedsCheckInStepId)
+            (
+              LucideIcons.pill,
+              PillKind.info,
+              s.strings.meds.meds_today,
+              '$taken/${state._meds.length} ${s.strings.meds.meds_taken}'
+            )
+          else if (draft.captures[id] case final c? when c.summary.isNotEmpty)
+            (
+              _summaryIcon(id).$1,
+              _summaryIcon(id).$2,
+              _summaryLabel(s, id),
+              c.summary,
+            ),
+        ],
+      ),
     ];
     return Scaffold(
       backgroundColor: AppColors.white,
@@ -701,13 +744,16 @@ class _Summary extends StatelessWidget {
                               child: const Icon(LucideIcons.check, size: 44, color: AppColors.hueMint600),
                             ),
                             const SizedBox(height: 18),
-                            Text(
-                              switch (state._member) {
-                                final m? => s.strings.checkin.m_saved_t(m.shortName),
-                                null => s.strings.common.saved_t,
-                              },
-                              textAlign: TextAlign.center,
-                              style: Typo.title(ar: s.rtl),
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                switch (state._member) {
+                                  final m? => s.strings.checkin.m_saved_t(m.shortName),
+                                  null => s.strings.common.saved_t,
+                                },
+                                textAlign: TextAlign.center,
+                                style: Typo.title(ar: s.rtl),
+                              ),
                             ),
                             const SizedBox(height: 14),
                             SavedLocallyNote(s: s),
@@ -729,28 +775,26 @@ class _Summary extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(24, 14, 24, 38),
-              child: Row(
+              // Side by side; stacked at large text.
+              child: AdaptiveRow(
+                breakpoint: 0,
+                gap: 12,
                 children: [
-                  Expanded(
-                    child: PButton(
-                      s.strings.checkin.view_trends,
-                      variant: BtnVariant.secondary,
-                      large: true,
-                      block: true,
-                      ar: s.rtl,
-                      onTap: () => state._close(AppTab.trends),
-                    ),
+                  PButton(
+                    s.strings.checkin.view_trends,
+                    variant: BtnVariant.secondary,
+                    large: true,
+                    block: true,
+                    ar: s.rtl,
+                    onTap: () => state._close(AppTab.trends),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: PButton(
-                      s.strings.care.to_home,
-                      large: true,
-                      block: true,
-                      accent: s.accent,
-                      ar: s.rtl,
-                      onTap: () => state._close(AppTab.home),
-                    ),
+                  PButton(
+                    s.strings.care.to_home,
+                    large: true,
+                    block: true,
+                    accent: s.accent,
+                    ar: s.rtl,
+                    onTap: () => state._close(AppTab.home),
                   ),
                 ],
               ),
@@ -786,12 +830,12 @@ class SavedLocallyNote extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(LucideIcons.cloudOff, size: 15, color: AppColors.textTertiary),
+            Icon(LucideIcons.cloudOff, size: 15, color: ContrastPalette.of(context).textTertiary),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 s.strings.common.saved_local,
-                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary),
+                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
             ),
           ],
@@ -840,23 +884,26 @@ class _SummaryItem extends StatelessWidget {
       PillKind.warn => (bg: AppColors.warningBackground, fg: AppColors.sun600),
       _ => (bg: AppColors.ink100, fg: AppColors.ink600),
     };
-    return Container(
-      decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100))),
-      padding: const EdgeInsets.symmetric(vertical: 15),
-      child: Row(
-        children: [
-          IconSquare(it.$1, bg: c.bg, fg: c.fg, size: 40, iconSize: 20),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(it.$3, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary)),
-                Text(it.$4, style: Typo.subhead(ar: s.rtl).copyWith(fontSize: FontSizes.body)),
-              ],
+    // "Blood pressure, 118/76 mmHg" as one line, not two stray fragments.
+    return MergeSemantics(
+      child: Container(
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.ink100))),
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        child: Row(
+          children: [
+            IconSquare(it.$1, bg: c.bg, fg: c.fg, size: 40, iconSize: 20),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(it.$3, style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary)),
+                  Text(it.$4, style: Typo.subhead(ar: s.rtl).copyWith(fontSize: FontSizes.body)),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

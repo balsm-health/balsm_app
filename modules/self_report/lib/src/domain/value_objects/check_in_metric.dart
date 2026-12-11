@@ -106,9 +106,7 @@ class CheckInMetric {
     catalog.where((m) => m.inDefaultFullCheckup),
   );
 
-  static final Map<String, CheckInMetric> _byId = {
-    for (final m in catalog) m.id: m,
-  };
+  static final Map<String, CheckInMetric> _byId = Map.fromEntries(catalog.map((m) => MapEntry(m.id, m)));
 
   /// Resolve a stored id, or null if unknown / retired.
   static CheckInMetric? fromId(String id) => _byId[id];

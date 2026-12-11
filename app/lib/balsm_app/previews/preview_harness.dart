@@ -44,7 +44,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../kit.dart';
 import '../theme.dart';
 
 /// Default preview context: English, LTR, the app's violet accent.
@@ -90,6 +89,7 @@ class _Harness extends StatelessWidget {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: const [Locale('en'), Locale('ar', 'EG')],
           theme: balsmTheme(),
+          highContrastTheme: balsmTheme(highContrast: true),
           home: Directionality(
             textDirection: state.dir,
             // Publishes `--app-accent` to the kit, the same as the real shell —

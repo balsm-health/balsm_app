@@ -9,6 +9,7 @@ import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
 import 'package:drift/native.dart';
 import 'package:family/family.dart';
+import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -498,6 +499,52 @@ void main() {
       expect(find.text('Test call now'), findsOne);
       expect(find.text('Test bleeding'), findsOne);
       expect(find.text('Test fever'), findsNothing, reason: 'only the signs week 25 names');
+    });
+
+    group('screen reader', () {
+      Future<void> expectAccessible(WidgetTester tester) async {
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      }
+
+      testWidgets('the tracker with its guidance card meets the guidelines', (tester) async {
+        final s = state();
+        await start(await pump(tester, const SizedBox(), s));
+        await pump(tester, const PregnancyScreen(), s);
+        await expectAccessible(tester);
+      });
+
+      testWidgets('Week by week meets the guidelines; a week says whether it is open', (tester) async {
+        final s = state();
+        final p = s.strings.pregnancy;
+        await start(await pump(tester, const SizedBox(), s));
+        await pump(tester, const PregnancyWeeksScreen(), s);
+        await expectAccessible(tester);
+
+        SemanticsNode week(int n) => tester.getSemantics(
+              find.ancestor(of: find.text(p.week_n(n)), matching: find.byType(Semantics)).first,
+            );
+        expect(week(24), isSemantics(hasExpandedState: true, isExpanded: true));
+        expect(week(25), isSemantics(hasExpandedState: true, isExpanded: false));
+        await tester.tap(find.text(p.week_n(25)));
+        await tester.pumpAndSettle();
+        expect(week(25), isSemantics(hasExpandedState: true, isExpanded: true));
+      });
+
+      testWidgets('the folds of a week say whether they are open', (tester) async {
+        final s = state();
+        await start(await pump(tester, const SizedBox(), s));
+        await pump(tester, const PregnancyWeeksScreen(), s);
+
+        SemanticsNode fold(String text) =>
+            tester.getSemantics(find.ancestor(of: find.text(text), matching: find.byType(Semantics)).first);
+        expect(fold('Test signs to know'), isSemantics(hasExpandedState: true, isExpanded: false));
+        await tester.tap(find.text('Test signs to know'));
+        await tester.pumpAndSettle();
+        expect(fold('Test signs to know'), isSemantics(hasExpandedState: true, isExpanded: true));
+      });
     });
   });
 }

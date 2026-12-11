@@ -10,7 +10,7 @@ Future<List<String>> tablesWithColumn(GeneratedDatabase db, String column) async
     'AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) c WHERE c.name = ?)',
     variables: [Variable.withString(column)],
   ).get();
-  return [for (final r in rows) r.read<String>('t')];
+  return rows.map((r) => r.read<String>('t')).toList();
 }
 
 /// Every table whose rows are owned by an account (has a `user_id` column).
@@ -117,7 +117,7 @@ const _profileHeadFields = ['blood_type', 'weight_kg', 'height_cm'];
 Future<Set<String>> _columnsOf(GeneratedDatabase db, String table) async {
   final rows =
       await db.customSelect('SELECT name FROM pragma_table_info(?)', variables: [Variable.withString(table)]).get();
-  return {for (final r in rows) r.read<String>('name')};
+  return rows.map((r) => r.read<String>('name')).toSet();
 }
 
 /// Deletes everything account [owner] has on this device: every `user_id`

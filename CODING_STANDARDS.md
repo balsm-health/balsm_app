@@ -30,7 +30,12 @@
 
 ## 2. Dart Style
 
-- **list building: `.map()` over collection-`for`** — transforms into list elements use `.map(...)` (spread `...xs.map(...)`, or `.map(...).toList()`), `.where(...).map(...)` for filtered transforms, `.indexed.map((e) => ...)` when the index is needed (`e.$1` index, `e.$2` item). Collection-`for` stays ONLY where `.map` cannot express the loop without changing semantics or readability: sequential `await` bodies, `sync*`/`async*` generators, numeric ranges with no backing list, early `break`/`continue`/`return`, multi-collection accumulation, buffer mutation, map/set literals (`{for (...) k: v}`), and record-pattern destructuring that named bindings make clearer. (2026-07-24 directive; repo-wide sweep applied.)
+- **collections: declarative for transforms, loops for effects** (2026-12-06, revising the 2026-12-04 no-`for` rule after the cleanup in #198 showed where it hurt; consistent with Effective Dart):
+  - **Transforms** — building a new value from a collection (filter, map, find, count, group, total, a list/map from another) — use collection methods, not a mutable accumulator filled by a loop: `.map`, `.where`, `.whereType<T>()`, `.expand`, `.fold` / `.reduce`, `.any` / `.every`, `.firstWhere` / `.firstOrNull`, `.indexed`, `List.generate` / `Iterable.generate`, `Map.fromEntries(...)`, `.join`. Parallel async work whose order doesn't matter: `await Future.wait(xs.map(f))`.
+  - **Literals** — collection-`for` / collection-`if` inside list, set and map literals (widget `children`, keyed maps) are idiomatic Dart; use them or `...xs.map(...)`, whichever reads better.
+  - **Side effects** — sequential `await` steps, writes and deletes, disposals, registering tests, driving a `WidgetTester`, and anything that needs `break` / `continue` / an early `return` — use a plain `for-in` loop. Don't contort them into a `fold` over futures, `Future.forEach` with a multi-line closure, `takeWhile(...).forEach(...)`, a flag that imitates an early return, or a local function declared only to be passed to `.forEach`.
+  - **`.forEach`** only with an existing tear-off that reads naturally (`xs.forEach(sink.add)`, `await Future.forEach(ids, repo.delete)`); never with a function literal — Effective Dart, enforced by `avoid_function_literals_in_foreach_calls`.
+  - **Index loops** (`for (var i = 0; …)`) only for index arithmetic, character/byte scans or hot paint paths.
 - **domain state holds value objects, not raw strings** — state fields use the typed value object (`LanguageCode lang`, `CountryCode country`), derive booleans from it (`lang.isRtl`, `country == kHomeCountry`), and parse untrusted/stored input at the boundary via named factories: `fromCode` (throws on malformed) / `tryFromCode` or `tryParseUi` (null → caller falls back to a domain constant). Unnamed value-object factories are not used.
 - never `async void`; event handlers are the only exception
 - immutable DTOs/aggregates — `freezed` or hand-written `const` classes with `props`
@@ -366,6 +371,7 @@ Arabic is a first-class language: layouts are written direction-neutral, never m
   | Duration and curve | `Motion` | `motion.dart` |
   | Accent hue | `Accent` | `accent.dart` |
   | Contrast helper | `ColorContrast` | `color_contrast.dart` |
+  | Inks and stroke widths for the contrast setting | `ContrastPalette` | `contrast_palette.dart` |
   | Window classes, layout measures, touch target | `BalsmWindow`, `BalsmWindowClass`, `BalsmDensity` | `balsm_window.dart` |
 
   Never declare a second class for a type that has a home, and never write the value at the call site.
@@ -402,7 +408,29 @@ Arabic is a first-class language: layouts are written direction-neutral, never m
 - Custom interactive widgets are wrapped in `Semantics` with a label (and hint/role where useful); decorative
   illustrations, background shapes and icons next to a text label are wrapped in `ExcludeSemantics`.
 - **Never color alone** for selected / error / success / severity: pair it with an icon, text or border change.
+- **One node per control.** Two nested `Semantics` that set the same flag (button, selected, header) do not merge —
+  the label lands on one node and the tap on the other. Shared tappables (`Pressable`, `PressHighlight`, `PCard`,
+  `PSwitch`) add semantics only when asked (`button:` / `semanticLabel:`); either use those parameters or wrap the
+  call site, never both. Label + value rows read as one node, with state in words.
+- **Visual-only input needs a non-visual path.** Charts get a spoken summary (the chart itself excluded); drawings you
+  tap (the body map) list their choices as selectable buttons when `MediaQuery.accessibleNavigationOf(context)` is
+  on; silent state changes (saved, deleted, step changed) are announced.
+- **Focus and speech go through the shared pieces** (`core` `kit/a11y/screen_reader.dart`): a screen's title is a
+  `RouteTitle` (heading that names the route; `RouteHeadingFocus` on the app's navigator moves focus to the first
+  heading of every pushed screen, sheet and dialog); a form error is a `LiveMessage` (polite inline, `assertive:` for a
+  failed action); a Save disabled by validation passes `PButton(blockedReason:)` with the first missing field; one-off
+  messages use `ScreenReader.announce`. Layers stacked out of visual order get `OrdinalSortKey`s.
+- **Every screen has a guideline test** under `app/test/a11y/` (or the module's `test/`): the four Flutter
+  guidelines (`textContrastGuideline`, `androidTapTargetGuideline`, `iOSTapTargetGuideline`,
+  `labeledTapTargetGuideline`) with data and empty, plus checks for the roles and labels the screen promises.
 - Support system text scaling without truncation or `RenderFlex` overflow; test large text on changed screens.
+- **Bold Text and Increase Contrast** (`MediaQuery.boldText` / `.highContrast`). Flutter's `Text` already lifts
+  every weight to w700 under Bold Text; pass heading styles through `Typo.adapt(context, style)` so they go heavier
+  still (w800–w900) instead of flattening to the body. For text inks, outlines and focus rings in shared widgets read
+  `ContrastPalette.of(context)` (`textTertiary`, `border`, `boxBorder`, `outline(1.5, focused: …)`, `ink(color)`,
+  `accent(accent)`) rather than the raw `AppColors` role, so Increase Contrast darkens them (≥ 7:1) and draws 2px
+  outlines. Screens do the same: `Typo.metaOf(context, ar:)` / `bodyOf` / `bodySmOf` where the style keeps its default colour, `ContrastPalette.of(context)` for any grey ink or outline, and `ContrastPalette.of(context).accent(s.accent).main` for accent text and thin lines (fills stay `s.accent`). `AccentScope.of` already returns the high-contrast accent. `app/test/a11y/low_vision_settings_test.dart`
+  pins both.
 - Tablets and wide windows: forms, readers and dialogs are constrained to a readable max width (~600–720 dp) and
   centered, not stretched edge to edge; grids add columns as width grows.
 

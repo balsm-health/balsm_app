@@ -52,7 +52,6 @@ class FlavorConfig {
     this.sentryDsn,
     this.posthogApiKey,
     this.posthogHost = kDefaultPosthogHost,
-    this.socialSignInEnabled = false,
     this.googleServerClientId = '',
     this.googleIosClientId = '',
   });
@@ -75,9 +74,8 @@ class FlavorConfig {
       Flavor.staging => 'staging',
       Flavor.dev => 'local',
     };
-    for (final s in servers) {
-      if (s.label.toLowerCase() == want) return s;
-    }
+    final wanted = servers.where((s) => s.label.toLowerCase() == want).firstOrNull;
+    if (wanted != null) return wanted;
     if (flavor != Flavor.dev) {
       return ServerPreset(
         label: flavor == Flavor.prod ? 'Production' : 'Staging',
@@ -107,17 +105,6 @@ class FlavorConfig {
   /// The screen itself is reachable in every flavor (shake gesture) — in prod it
   /// renders read-only diagnostics with switching disabled.
   final bool serverSwitchingEnabled;
-
-  /// Whether Apple/Google sign-in is offered at all.
-  ///
-  /// Off by default. The full flow is implemented on both client and API, but
-  /// an Apple account's identifier is scoped to the developer team that owns
-  /// the app — transferring the app to another team changes it, and every user
-  /// signed in that way needs a migration through Apple to keep their account.
-  /// Until app ownership is settled, not accruing those users is cheaper than
-  /// migrating them. Flip `SOCIAL_SIGN_IN_ENABLED` to re-enable; see
-  /// `docs/social-sign-in-setup.md`.
-  final bool socialSignInEnabled;
 
   /// Google OAuth **web** client id, passed to `GoogleSignIn` as its
   /// `serverClientId`. Two reasons it must be set: Android returns a null
@@ -163,18 +150,19 @@ class FlavorConfig {
   /// urls, which use `://` / `:port` without spaces). Falls back to a single
   /// `Local` preset when the define is empty or unparseable.
   static List<ServerPreset> _parseServers(String raw) {
-    final servers = <ServerPreset>[];
-    for (final obj in RegExp(r'\{([^}]*)\}').allMatches(raw)) {
-      final fields = <String, String>{};
-      for (final pair in obj.group(1)!.split(', ')) {
+    ServerPreset? presetOf(RegExpMatch obj) {
+      MapEntry<String, String> fieldOf(String pair) {
         final sep = pair.indexOf(': ');
-        if (sep < 0) continue;
-        fields[pair.substring(0, sep).trim()] = pair.substring(sep + 2).trim();
+        return MapEntry(pair.substring(0, sep).trim(), pair.substring(sep + 2).trim());
       }
+
+      final fields = Map.fromEntries(obj.group(1)!.split(', ').where((pair) => pair.contains(': ')).map(fieldOf));
       final url = fields['url'];
-      if (url == null || url.isEmpty) continue;
-      servers.add(ServerPreset(label: fields['name'] ?? url, apiBaseUrl: url));
+      if (url == null || url.isEmpty) return null;
+      return ServerPreset(label: fields['name'] ?? url, apiBaseUrl: url);
     }
+
+    final servers = RegExp(r'\{([^}]*)\}').allMatches(raw).map(presetOf).nonNulls.toList();
     if (servers.isEmpty) {
       servers.add(const ServerPreset(label: 'Local', apiBaseUrl: 'http://localhost:5000'));
     }
@@ -198,15 +186,14 @@ class FlavorConfig {
     required AppBrand brand,
     required Flavor flavor,
     List<ServerPreset>? servers,
-    bool? socialSignInEnabled,
     String? googleServerClientId,
     String? googleIosClientId,
+    String? posthogApiKey,
   }) {
     const serversRaw = String.fromEnvironment('ENVS');
     const sentryDsn = String.fromEnvironment('SENTRY_DSN');
-    const posthogApiKey = String.fromEnvironment('POSTHOG_API_KEY');
+    const envPosthogApiKey = String.fromEnvironment('POSTHOG_API_KEY');
     const posthogHost = String.fromEnvironment('POSTHOG_HOST', defaultValue: kDefaultPosthogHost);
-    const envSocialSignInEnabled = bool.fromEnvironment('SOCIAL_SIGN_IN_ENABLED');
     const envGoogleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
     const envGoogleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
     final resolved = (servers != null && servers.isNotEmpty) ? servers : _parseServers(serversRaw);
@@ -217,12 +204,11 @@ class FlavorConfig {
       flavor: flavor,
       servers: resolved,
       sentryDsn: sentryDsn.isEmpty ? null : sentryDsn,
-      posthogApiKey: posthogApiKey.isEmpty ? null : posthogApiKey,
+      posthogApiKey: posthogApiKey ?? (envPosthogApiKey.isEmpty ? null : envPosthogApiKey),
       posthogHost: posthogHost.isEmpty ? kDefaultPosthogHost : posthogHost,
       appName: '$base$envSuffix',
       appNameSuffix: envSuffix,
       serverSwitchingEnabled: flavor == Flavor.dev || flavor == Flavor.staging,
-      socialSignInEnabled: socialSignInEnabled ?? envSocialSignInEnabled,
       googleServerClientId: googleServerClientId ?? envGoogleServerClientId,
       googleIosClientId: googleIosClientId ?? envGoogleIosClientId,
     );

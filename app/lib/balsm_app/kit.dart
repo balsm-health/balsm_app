@@ -4,9 +4,24 @@ import 'package:core/core.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'tokens.dart';
-
-export 'package:core/core.dart' show Typo;
+// Moved to core (packages/core/lib/src/kit/widgets/) so feature modules can
+// build with the same primitives; re-exported so app imports keep working.
+export 'package:core/core.dart'
+    show
+        AccentScope,
+        BtnSize,
+        BtnVariant,
+        LiveMessage,
+        MinTapTarget,
+        PButton,
+        Pressable,
+        RouteTitle,
+        ScreenReader,
+        SheetGrab,
+        SheetPresentation,
+        SheetSize,
+        Typo,
+        showAppSheet;
 
 // The PSwitch thumb travel.
 const _switchAnimation = Duration(milliseconds: 160);
@@ -18,29 +33,6 @@ const _topBarSweep = Duration(milliseconds: 1150);
 const _checkFill = Duration(milliseconds: 130);
 // The BCheck tick fading in, just ahead of the fill.
 const _checkMarkFade = Duration(milliseconds: 110);
-
-/// Ambient accent — the Flutter analogue of the CSS custom property
-/// `--app-accent`.
-///
-/// The kit is deliberately decoupled from `PatientAppState` (it takes `ar`
-/// explicitly rather than reading a scope), but accent behaves like an
-/// inherited cascade value in the design: `.row-head a`, spinners, progress
-/// fills and the default button tint all resolve `var(--app-accent)` rather
-/// than naming a hue. An [InheritedWidget] is the direct equivalent, so those
-/// widgets follow the app accent without every call site threading it through.
-///
-/// Falls back to [Accent.blue] when no scope is present (bare kit usage/tests).
-class AccentScope extends InheritedWidget {
-  const AccentScope({required this.accent, required super.child, super.key});
-
-  final Accent accent;
-
-  static Accent of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AccentScope>()?.accent ?? Accent.blue;
-
-  @override
-  bool updateShouldNotify(AccentScope oldWidget) => oldWidget.accent != accent;
-}
 
 /// A dashed rounded outline (`border: 1px dashed`). Flutter has no dashed
 /// border, so the stroke is walked along the rounded rect by hand.
@@ -64,7 +56,13 @@ class DashedBorder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        painter: _DashedBorderPainter(color: color, radius: radius, strokeWidth: strokeWidth, dash: dash, gap: gap),
+        painter: _DashedBorderPainter(
+          color: ContrastPalette.of(context).ink(color),
+          radius: radius,
+          strokeWidth: strokeWidth,
+          dash: dash,
+          gap: gap,
+        ),
         child: child,
       );
 }
@@ -123,7 +121,8 @@ class LIcon extends StatelessWidget {
   final Color? color;
   final double stroke; // visual hint only
   @override
-  Widget build(BuildContext context) => Icon(icon, size: size, color: color ?? AppColors.textSecondary);
+  Widget build(BuildContext context) =>
+      Icon(icon, size: size, color: color ?? ContrastPalette.of(context).textSecondary);
 }
 
 // ── Window class (app.css `@container app (…)`) ──────────────
@@ -163,9 +162,18 @@ class PadTop extends StatelessWidget {
 }
 
 // ── App bar row (.appbar) ────────────────────────────────────
+///
+/// Pass the screen's title as [title] — it fills the free width (as an
+/// `Expanded` child would) and is a [RouteTitle]: a heading that names the
+/// route, where screen-reader focus lands when the screen opens. Callers that
+/// still put the title in [children] wrap it in [RouteTitle] themselves.
 class AppBarRow extends StatelessWidget {
-  const AppBarRow({required this.children, super.key, this.leading});
+  const AppBarRow({this.children = const [], super.key, this.leading, this.title});
   final Widget? leading;
+
+  /// The screen title (a `Text`, or a title-over-subtitle `Column`), placed
+  /// after [leading] and before [children].
+  final Widget? title;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => Padding(
@@ -174,6 +182,7 @@ class AppBarRow extends StatelessWidget {
         child: Row(
           children: [
             if (leading case final leading?) ...[leading, const SizedBox(width: 12)],
+            if (title case final title?) Expanded(child: RouteTitle(child: title)),
             ...children,
           ],
         ),
@@ -223,6 +232,9 @@ class _RoundBtnState extends State<RoundBtn> {
   Widget build(BuildContext context) {
     final rest = widget.ghost ? Colors.transparent : (widget.bg ?? AppColors.ink50);
     return Semantics(
+      // A node of its own: without it the label and role merge into whatever
+      // row holds the button, and the title next to it is read as part of it.
+      container: true,
       button: true,
       enabled: widget.onTap != null,
       label: widget.semanticLabel,
@@ -243,28 +255,18 @@ class _RoundBtnState extends State<RoundBtn> {
             decoration: BoxDecoration(
               color: _down ? AppColors.ink100 : rest,
               shape: BoxShape.circle,
-              border: widget.ghost || !widget.outlined ? null : Border.all(color: AppColors.border),
+              border: widget.ghost || !widget.outlined ? null : ContrastPalette.of(context).boxBorder,
             ),
-            child: Icon(widget.icon, size: widget.iconSize, color: widget.fg ?? AppColors.ink700),
+            child: Icon(
+              widget.icon,
+              size: widget.iconSize,
+              color: ContrastPalette.of(context).ink(widget.fg ?? AppColors.ink700),
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-/// Grows [child]'s touch target to [BalsmWindow.touchTarget] without resizing [child].
-class MinTapTarget extends StatelessWidget {
-  const MinTapTarget({required this.child, super.key});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
-        // No size factors: those make Center shrink-wrap the child, which
-        // hands back the very size the minimum was meant to raise.
-        child: Center(child: child),
-      );
 }
 
 /// Back-navigation arrow that points the correct way for the ambient text
@@ -322,6 +324,10 @@ class Avatar extends StatelessWidget {
             ? Icon(LucideIcons.userRound, size: size * 0.45, color: AppColors.white)
             : Text(
                 initials,
+                // Decorative initials inside a fixed circle: scaled with the
+                // system text they would spill out of the shape. The name is
+                // the readable text beside it, and that scales.
+                textScaler: TextScaler.noScaling,
                 style: Typo.displayFace(ar)
                     .copyWith(fontWeight: FontWeight.w700, fontSize: fontSize ?? size * 0.36, color: AppColors.white),
               ));
@@ -349,6 +355,8 @@ class PCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.border,
+    this.semanticLabel,
+    this.selected,
   });
   final Widget child;
   final EdgeInsetsGeometry? margin;
@@ -361,22 +369,42 @@ class PCard extends StatelessWidget {
 
   /// Overrides the hairline, e.g. a selected row ringed in the accent.
   final Color? border;
+
+  /// Set either and a tappable card reads as one button: [semanticLabel] in
+  /// place of its text's own, [selected] for a card in a selectable list (the
+  /// accent ring alone is colour). Leave both unset when the caller already
+  /// wraps the card in its own `Semantics(button: true)`.
+  final String? semanticLabel;
+  final bool? selected;
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
     final card = Container(
       margin: margin,
       padding: padding,
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: border ?? AppColors.border, width: border == null ? 1 : 1.5),
+        border: switch (border) {
+          // A caller's ring marks selection: the focus width under Increase Contrast.
+          final ring? => Border.all(color: palette.ink(ring), width: palette.outline(1.5, focused: true)),
+          null => palette.boxBorder,
+        },
         boxShadow: flat ? null : AppShadows.sm,
       ),
       child: child,
     );
     if (onTap == null && onLongPress == null) return card;
     // Gentle press feedback on tappable cards.
-    return Pressable(onTap: onTap, onLongPress: onLongPress, scale: 0.99, child: card);
+    return Pressable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      scale: 0.99,
+      button: semanticLabel != null || selected != null,
+      semanticLabel: semanticLabel,
+      selected: selected,
+      child: card,
+    );
   }
 }
 
@@ -468,6 +496,8 @@ class Pill extends StatelessWidget {
     // The DS defines no dot for `--brand`; it reads as a solid tag, not a
     // state. An icon replaces the dot rather than joining it.
     final showDot = dot && icon == null && kind != PillKind.brand;
+    final palette = ContrastPalette.of(context);
+    final fg = palette.ink(c.fg);
     return Container(
       padding: padding ??
           (small
@@ -476,7 +506,10 @@ class Pill extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.bg,
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        border: switch (c.border) { final border? => Border.all(color: border), _ => null },
+        border: switch (c.border) {
+          final border? => Border.all(color: palette.ink(border), width: palette.borderWidth),
+          _ => null,
+        },
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -486,7 +519,7 @@ class Pill extends StatelessWidget {
             SizedBox(width: small ? 4 : 6),
           ],
           if (icon != null) ...[
-            Icon(icon, size: small ? 11 : 12, color: c.fg),
+            Icon(icon, size: small ? 11 : 12, color: fg),
             SizedBox(width: small ? 4 : 5),
           ],
           // See PButton: a status label that cannot shrink overflows its parent
@@ -494,11 +527,12 @@ class Pill extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              overflow: TextOverflow.ellipsis,
+              // At large text a status wraps rather than being cut to "On th…".
+              overflow: BalsmWindow.isLargeText(context) ? null : TextOverflow.ellipsis,
               style: Typo.bodyFace(ar).copyWith(
                 fontSize: small ? FontSizes.eyebrow : FontSizes.meta,
                 fontWeight: FontWeight.w600,
-                color: c.fg,
+                color: fg,
               ),
             ),
           ),
@@ -528,16 +562,23 @@ class BChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
+    // Selected is spoken, not only filled in (the tick is drawn, not read).
     return Pressable(
       onTap: onTap,
+      button: true,
+      selected: active,
       child: AnimatedContainer(
         duration: Motion.fast,
         curve: Motion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? accent : AppColors.white,
+          color: active ? palette.ink(accent) : AppColors.white,
           borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(color: active ? accent : AppColors.border, width: 1.5),
+          border: Border.all(
+            color: active ? palette.ink(accent) : palette.border,
+            width: palette.outline(1.5, focused: active),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -550,201 +591,17 @@ class BChip extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                overflow: TextOverflow.ellipsis,
+                // At large text a choice wraps rather than being cut short.
+                overflow: BalsmWindow.isLargeText(context) ? null : TextOverflow.ellipsis,
                 style: Typo.bodyFace(ar).copyWith(
                   fontSize: FontSizes.bodySm,
                   fontWeight: FontWeight.w600,
-                  color: active ? AppColors.white : AppColors.textSecondary,
+                  color: active ? AppColors.white : palette.textSecondary,
                 ),
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-enum BtnVariant { primary, secondary, ghost, soft, danger, link }
-
-/// Touch-density sizes — app.css retunes the DS `--btn-h-*` for a thumb-first
-/// surface (DS is 30/38/46; the app is 40/52/56).
-enum BtnSize { sm, md, lg }
-
-/// Button (.b-btn) with variants + sizes.
-class PButton extends StatelessWidget {
-  const PButton(
-    this.label, {
-    super.key,
-    this.icon,
-    this.trailingIcon,
-    this.onTap,
-    this.variant = BtnVariant.primary,
-    this.large = false,
-    this.size,
-    this.block = false,
-    this.accent,
-    this.ar = false,
-    this.color,
-    this.gradient = false,
-    this.animateLabel = false,
-  });
-  final String label;
-  final IconData? icon;
-
-  /// Cross-fade the label when it changes (Next → Get started) instead of
-  /// snapping, while the button itself stays put. Off by default: most labels
-  /// never change, and a change should be seen as the new state, not a fade.
-  final bool animateLabel;
-
-  /// An icon after the label (a "Next" arrow); use [forwardArrow] so it follows reading order.
-  final IconData? trailingIcon;
-  final VoidCallback? onTap;
-  final BtnVariant variant;
-
-  /// Shorthand for `size: BtnSize.lg`, kept for existing call sites.
-  final bool large;
-
-  /// Explicit size; wins over [large].
-  final BtnSize? size;
-  final bool block;
-  final Accent? accent;
-  final bool ar;
-  final Color? color; // text-color override
-  /// Horizontal accent wash on primary (welcome CTA in the live Claude Design).
-  final bool gradient;
-
-  BtnSize get _size => size ?? (large ? BtnSize.lg : BtnSize.md);
-
-  double get _height => switch (_size) { BtnSize.sm => 40, BtnSize.md => 52, BtnSize.lg => 56 };
-  double get _padX => switch (_size) { BtnSize.sm => 14, BtnSize.md => 20, BtnSize.lg => 24 };
-  double get _fontSize =>
-      switch (_size) { BtnSize.sm => FontSizes.bodySm, BtnSize.md => FontSizes.body, BtnSize.lg => FontSizes.subhead };
-  double get _radius =>
-      switch (_size) { BtnSize.sm => AppRadii.sm, BtnSize.md => AppRadii.md, BtnSize.lg => AppRadii.lg };
-  double get _gap => switch (_size) { BtnSize.sm => 6, BtnSize.md => 9, BtnSize.lg => 10 };
-
-  Widget labelText(Color fg) => Text(
-        label,
-        key: ValueKey(label),
-        textAlign: TextAlign.center,
-        overflow: TextOverflow.ellipsis,
-        style: Typo.bodyFace(ar).copyWith(fontSize: _fontSize, fontWeight: FontWeight.w600, color: fg),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final a = accent ?? AccentScope.of(context);
-    // `.b-btn:disabled { opacity: .4; pointer-events: none }`
-    final enabled = onTap != null;
-    Color bg;
-    Color fg;
-    Border? border;
-    List<BoxShadow>? shadow;
-    switch (variant) {
-      case BtnVariant.primary:
-        bg = a.main;
-        // Measured against the fill rather than assumed: white on the mint and
-        // sun accents is 2.28:1 and 1.93:1, which is not readable.
-        fg = ColorContrast.onFill(a.main);
-        shadow = a.boxShadow;
-      case BtnVariant.secondary:
-        bg = AppColors.white;
-        fg = color ?? AppColors.textPrimary;
-        border = Border.all(color: AppColors.border);
-      case BtnVariant.ghost:
-        bg = Colors.transparent;
-        fg = color ?? a.main;
-      case BtnVariant.soft:
-        bg = a.bg;
-        fg = a.d;
-      case BtnVariant.danger:
-        bg = AppColors.danger;
-        fg = ColorContrast.onFill(AppColors.danger);
-      case BtnVariant.link:
-        bg = Colors.transparent;
-        fg = color ?? a.main;
-    }
-
-    // `.b-btn-link` is text, not a slab: auto height, underlined, 2px inset.
-    if (variant == BtnVariant.link) {
-      return Opacity(
-        opacity: enabled ? 1 : 0.4,
-        child: Pressable(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Text(
-              label,
-              style: Typo.bodyFace(ar).copyWith(
-                fontSize: _fontSize,
-                fontWeight: FontWeight.w600,
-                color: fg,
-                decoration: TextDecoration.underline,
-                decorationColor: fg,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    final useGrad = gradient && variant == BtnVariant.primary;
-    final child = Container(
-      height: _height,
-      width: block ? double.infinity : null,
-      padding: EdgeInsets.symmetric(horizontal: _padX),
-      decoration: BoxDecoration(
-        color: useGrad ? null : bg,
-        gradient: useGrad
-            ? LinearGradient(
-                begin: AlignmentDirectional.centerStart,
-                end: AlignmentDirectional.centerEnd,
-                // Live Claude Design: lighter wash on the left, accent on the right.
-                colors: [Color.lerp(a.main, AppColors.white, 0.28)!, a.main],
-              )
-            : null,
-        borderRadius: BorderRadius.circular(_radius),
-        border: border,
-        // A shadow under a faded button reads as an enabled control.
-        boxShadow: enabled ? shadow : null,
-      ),
-      child: Row(
-        mainAxisSize: block ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (icon != null) ...[Icon(icon, size: 20, color: fg), SizedBox(width: _gap)],
-          // Flexible, not a bare Text: inside an Expanded, a `block` button or
-          // a narrow screen the row is width-constrained, and an unyielding
-          // label overflows sideways instead of ellipsizing. Arabic runs longer
-          // than English for the same string, so it hits this first.
-          Flexible(
-            child: animateLabel
-                ? AnimatedSwitcher(
-                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.base,
-                    switchInCurve: Motion.easeOut,
-                    switchOutCurve: Motion.easeOut,
-                    child: labelText(fg),
-                  )
-                : labelText(fg),
-          ),
-          if (trailingIcon != null) ...[SizedBox(width: _gap), Icon(trailingIcon, size: 20, color: fg)],
-        ],
-      ),
-    );
-    // .b-btn:active { transform: scale(0.98) } — press feedback.
-    //
-    // Semantics wrap every button in the app, since Pressable underneath is a
-    // bare GestureDetector and announces nothing on its own. The label is
-    // already on screen, so the children are excluded to stop a screen reader
-    // reading it twice.
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      excludeSemantics: true,
-      child: MinTapTarget(
-        child: Opacity(opacity: enabled ? 1 : 0.4, child: Pressable(onTap: onTap, child: child)),
       ),
     );
   }
@@ -769,41 +626,60 @@ class RowHead extends StatelessWidget {
   final IconData? leadingIcon;
   final double fontSize;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: margin ?? const EdgeInsetsDirectional.fromSTEB(20, 24, 20, 12),
-        child: Row(
-          // `.row-head { align-items: baseline }` — the 13px action sits on the
-          // same baseline as the 18px title. The icon variant has no text to
-          // align against, so it centers instead.
-          crossAxisAlignment: leadingIcon == null ? CrossAxisAlignment.baseline : CrossAxisAlignment.center,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            if (leadingIcon != null) ...[
-              Icon(leadingIcon, size: 18, color: AppColors.textTertiary),
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: Text(
-                title,
-                style: Typo.displayFace(ar)
-                    .copyWith(fontWeight: FontWeight.w700, fontSize: fontSize, color: AppColors.textPrimary),
-              ),
-            ),
-            if (action case final action?)
-              GestureDetector(
+  Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
+    // The title is a heading — unless the caller already wrapped the whole
+    // row in `Semantics(header: true)`: two header flags do not merge, and the
+    // pair read as an empty heading plus the real one.
+    final wrapped = context.findAncestorWidgetOfExactType<Semantics>()?.properties.header ?? false;
+    final titleText = Text(
+      title,
+      style: Typo.adapt(
+        context,
+        Typo.displayFace(ar).copyWith(fontWeight: FontWeight.w700, fontSize: fontSize, color: AppColors.textPrimary),
+      ),
+    );
+    return Padding(
+      padding: margin ?? const EdgeInsetsDirectional.fromSTEB(20, 24, 20, 12),
+      child: Row(
+        // `.row-head { align-items: baseline }` — the 13px action sits on the
+        // same baseline as the 18px title. The icon variant has no text to
+        // align against, so it centers instead.
+        crossAxisAlignment: leadingIcon == null ? CrossAxisAlignment.baseline : CrossAxisAlignment.center,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          if (leadingIcon != null) ...[
+            Icon(leadingIcon, size: 18, color: palette.textTertiary),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            // A section title: a heading a screen reader can jump between.
+            child: wrapped ? titleText : Semantics(header: true, child: titleText),
+          ),
+          if (action case final action?)
+            // Its own node, so it is not folded into the heading.
+            Semantics(
+              container: true,
+              button: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: onAction,
                 child: Text(
                   action,
                   style: Typo.bodyFace(ar).copyWith(
                     fontSize: FontSizes.bodySm,
                     fontWeight: FontWeight.w600,
-                    color: AccentScope.of(context).main,
+                    // The darker shade: 13px text in the bright accent is
+                    // 3.7:1 on white, under 4.5:1.
+                    color: AccentScope.of(context).d,
                   ),
                 ),
               ),
-          ],
-        ),
-      );
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Circular progress ring (streak / adherence).
@@ -843,9 +719,12 @@ class RingProgress extends StatelessWidget {
             // `.b-progress-ring__center` is mono; the app's streak ring is not.)
             Text(
               label,
-              style: labelStyle ??
-                  Typo.displayFace(false)
-                      .copyWith(fontWeight: FontWeight.w800, fontSize: FontSizes.body, color: AppColors.textPrimary),
+              style: Typo.adapt(
+                context,
+                labelStyle ??
+                    Typo.displayFace(false)
+                        .copyWith(fontWeight: FontWeight.w800, fontSize: FontSizes.body, color: AppColors.textPrimary),
+              ),
             ),
         ],
       ),
@@ -908,26 +787,42 @@ class IconSquare extends StatelessWidget {
 }
 
 /// Pill toggle switch.
+///
+/// With [semanticLabel] (the setting's name) it announces itself as a switch
+/// with its on/off state. Without one it adds nothing, for callers that wrap
+/// it in their own `Semantics(toggled: …)` — two `toggled` nodes would split.
+/// The 28-tall pill sits in a 48 target.
 class PSwitch extends StatelessWidget {
-  const PSwitch({required this.on, required this.accent, required this.onTap, super.key});
+  const PSwitch({required this.on, required this.accent, required this.onTap, super.key, this.semanticLabel});
   final bool on;
   final Color accent;
   final VoidCallback onTap;
+  final String? semanticLabel;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: _switchAnimation,
-          width: 46,
-          height: 28,
-          padding: const EdgeInsets.all(3),
-          decoration:
-              BoxDecoration(color: on ? accent : AppColors.ink300, borderRadius: BorderRadius.circular(AppRadii.pill)),
-          alignment: on ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-          child: Container(
-            width: 22,
-            height: 22,
-            decoration: const BoxDecoration(color: AppColors.white, shape: BoxShape.circle, boxShadow: AppShadows.xs),
+  Widget build(BuildContext context) => Semantics(
+        toggled: semanticLabel == null ? null : on,
+        label: semanticLabel,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: MinTapTarget(
+            child: AnimatedContainer(
+              duration: _switchAnimation,
+              width: 46,
+              height: 28,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: ContrastPalette.of(context).ink(on ? accent : AppColors.ink300),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+              ),
+              alignment: on ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration:
+                    const BoxDecoration(color: AppColors.white, shape: BoxShape.circle, boxShadow: AppShadows.xs),
+              ),
+            ),
           ),
         ),
       );
@@ -940,62 +835,14 @@ class Chevron extends StatelessWidget {
   final double size;
   final Color? color;
   @override
-  Widget build(BuildContext context) => Icon(forwardChevron(context), size: size, color: color ?? AppColors.textHint);
+  Widget build(BuildContext context) =>
+      Icon(forwardChevron(context), size: size, color: color ?? ContrastPalette.of(context).textHint);
 }
 
 // ════════════════════════════════════════════════════════════════
 //  Motion primitives — ported from app.css / ds-loaders.css.
 //  Every one honors MediaQuery.disableAnimations (prefers-reduced-motion).
 // ════════════════════════════════════════════════════════════════
-
-/// Press-to-scale feedback wrapper. Matches `.btn:active { transform:
-/// scale(0.98) }` with `transform var(--dur-fast) var(--ease-out)`.
-/// Pass a smaller [scale] for FABs (0.93) / keypad (0.97).
-class Pressable extends StatefulWidget {
-  const Pressable({
-    required this.child,
-    super.key,
-    this.onTap,
-    this.onLongPress,
-    this.scale = 0.98,
-    this.behavior = HitTestBehavior.opaque,
-  });
-  final Widget child;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-  final double scale;
-  final HitTestBehavior behavior;
-
-  @override
-  State<Pressable> createState() => _PressableState();
-}
-
-class _PressableState extends State<Pressable> {
-  bool _down = false;
-  void _set(bool v) {
-    if ((widget.onTap ?? widget.onLongPress) != null && _down != v) setState(() => _down = v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    final target = (_down && !reduce) ? widget.scale : 1.0;
-    return GestureDetector(
-      behavior: widget.behavior,
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      onTapDown: (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
-      child: AnimatedScale(
-        scale: target,
-        duration: Motion.fast,
-        curve: Motion.easeOut,
-        child: widget.child,
-      ),
-    );
-  }
-}
 
 /// Tap row that flashes a background tint while held (`.list-row:active`,
 /// `.history-row:active` → `background: ink50`) over `--dur-base`. Use for
@@ -1009,6 +856,11 @@ class PressHighlight extends StatefulWidget {
     this.color,
     this.border,
     this.behavior = HitTestBehavior.opaque,
+    this.button = false,
+    this.semanticLabel,
+    this.selected,
+    this.checked,
+    this.excludeSemantics = false,
   });
   final Widget child;
   final VoidCallback? onTap;
@@ -1018,6 +870,17 @@ class PressHighlight extends StatefulWidget {
   /// Outline kept through the press, for tiles that read as cards.
   final BoxBorder? border;
   final HitTestBehavior behavior;
+
+  /// Set [button] and the row reads as one button node whose label is its
+  /// text. Pass [semanticLabel] (with [excludeSemantics]) when that text says
+  /// less than the action or reads in the wrong order, and [selected] /
+  /// [checked] for state that is only drawn. Opt-in, as on [Pressable]: leave
+  /// them unset when the caller already wraps the row in its own `Semantics`.
+  final bool button;
+  final String? semanticLabel;
+  final bool? selected;
+  final bool? checked;
+  final bool excludeSemantics;
   @override
   State<PressHighlight> createState() => _PressHighlightState();
 }
@@ -1031,7 +894,12 @@ class _PressHighlightState extends State<PressHighlight> {
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    return GestureDetector(
+    final annotated = widget.button ||
+        widget.semanticLabel != null ||
+        widget.selected != null ||
+        widget.checked != null ||
+        widget.excludeSemantics;
+    final row = GestureDetector(
       behavior: widget.behavior,
       onTap: widget.onTap,
       onTapDown: (_) => _set(true),
@@ -1047,6 +915,19 @@ class _PressHighlightState extends State<PressHighlight> {
         ),
         child: widget.child,
       ),
+    );
+    if (!annotated) return row;
+    return Semantics(
+      // One node per row: the row's texts merge into it rather than being
+      // read as loose fragments after an unlabeled tap target.
+      container: true,
+      button: widget.button && widget.onTap != null,
+      selected: widget.selected,
+      checked: widget.checked,
+      label: widget.semanticLabel,
+      excludeSemantics: widget.excludeSemantics,
+      onTap: widget.excludeSemantics ? widget.onTap : null,
+      child: row,
     );
   }
 }
@@ -1344,8 +1225,11 @@ class LoadingOverlay extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: Typo.subhead(ar: ar)
-                .copyWith(color: scrim ? AppColors.white : AppColors.textPrimary, fontSize: FontSizes.subheadSm),
+            style: Typo.adapt(
+              context,
+              Typo.subhead(ar: ar)
+                  .copyWith(color: scrim ? AppColors.white : AppColors.textPrimary, fontSize: FontSizes.subheadSm),
+            ),
           ),
         ],
       ],
@@ -1460,62 +1344,88 @@ class BCheck extends StatelessWidget {
   final bool radio;
   final bool ar;
 
+  // One node: the label, and checked / unchecked in words — the filled box
+  // is only drawn. Radios also say they are one of a group. The 18px box keeps
+  // its look; the row is at least 48 tall so it is not a 20px target.
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: AnimatedContainer(
-                duration: _checkFill,
-                curve: Motion.easeOut,
-                width: 18,
-                height: 18,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: checked ? accent.main : AppColors.white,
-                  shape: radio ? BoxShape.circle : BoxShape.rectangle,
-                  borderRadius: radio ? null : BorderRadius.circular(AppRadii.checkbox),
-                  border: Border.all(color: checked ? accent.main : AppColors.ink300, width: 1.5),
-                ),
-                child: radio
-                    ? AnimatedScale(
-                        scale: checked ? 1 : 0,
-                        duration: _checkFill,
-                        curve: Motion.easeOut,
-                        child: Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(color: AppColors.white, shape: BoxShape.circle),
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        checked: checked,
+        inMutuallyExclusiveGroup: radio,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 1),
+                    child: AnimatedContainer(
+                      duration: _checkFill,
+                      curve: Motion.easeOut,
+                      width: 18,
+                      height: 18,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: checked ? ContrastPalette.of(context).accent(accent).main : AppColors.white,
+                        shape: radio ? BoxShape.circle : BoxShape.rectangle,
+                        borderRadius: radio ? null : BorderRadius.circular(AppRadii.checkbox),
+                        border: Border.all(
+                          color: checked
+                              ? ContrastPalette.of(context).accent(accent).main
+                              : ContrastPalette.of(context).borderStrong,
+                          width: ContrastPalette.of(context).outline(1.5),
                         ),
-                      )
-                    : AnimatedOpacity(
-                        opacity: checked ? 1 : 0,
-                        duration: _checkMarkFade,
-                        child: const Icon(LucideIcons.check, size: 12, color: AppColors.white),
                       ),
+                      child: radio
+                          ? AnimatedScale(
+                              scale: checked ? 1 : 0,
+                              duration: _checkFill,
+                              curve: Motion.easeOut,
+                              child: Container(
+                                width: 7,
+                                height: 7,
+                                decoration: const BoxDecoration(color: AppColors.white, shape: BoxShape.circle),
+                              ),
+                            )
+                          : AnimatedOpacity(
+                              opacity: checked ? 1 : 0,
+                              duration: _checkMarkFade,
+                              child: const Icon(LucideIcons.check, size: 12, color: AppColors.white),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  if (icon != null) ...[
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 2),
+                      child: Icon(icon, size: 15, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      // Arabic at 14 is a thin face next to the 15pt stroke icon: w500
+                      // keeps a short label ("البراز") as solid as the icon beside it.
+                      style: Typo.body(ar: ar).copyWith(
+                        fontSize: FontSizes.description,
+                        height: 1.45,
+                        fontWeight: ar ? FontWeight.w500 : null,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 9),
-            if (icon != null) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Icon(icon, size: 15, color: AppColors.textPrimary),
-              ),
-              const SizedBox(width: 6),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                style: Typo.body(ar: ar)
-                    .copyWith(fontSize: FontSizes.description, height: 1.45, color: AppColors.textPrimary),
-              ),
-            ),
-          ],
+          ),
         ),
       );
 }
@@ -1539,139 +1449,4 @@ double sheetBottomInset(BuildContext context, {double base = 38}) {
     return keyboard + math.min(base, 20);
   }
   return keyboard + MediaQuery.paddingOf(context).bottom + base;
-}
-
-// ── App sheet (app.css `.app-sheet`) ─────────────────────────
-
-/// Sheet width at medium and up: `.app-sheet` (Modal md, 460) or
-/// `.app-sheet--lg` (Modal lg, 640) for the forms that need the room —
-/// quick log, add record, add prescription.
-enum SheetSize { md, lg }
-
-/// How the enclosing app sheet is presented. A compact window gets the bottom
-/// sheet; medium and up get a centred dialog, where the design hides the drag
-/// pill (`.app-sheet .sheet-grab { display: none }`). Bodies never branch on
-/// this themselves — [SheetGrab] reads it.
-class SheetPresentation extends InheritedWidget {
-  const SheetPresentation({required this.dialog, required super.child, super.key});
-
-  final bool dialog;
-
-  static bool isDialog(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<SheetPresentation>()?.dialog ?? false;
-
-  @override
-  bool updateShouldNotify(SheetPresentation oldWidget) => oldWidget.dialog != dialog;
-}
-
-/// `.sheet-grab` — the 38×4 drag pill at the top of a bottom sheet. Draws
-/// nothing when the sheet is a dialog, so no body has to know which one it is.
-class SheetGrab extends StatelessWidget {
-  const SheetGrab({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    if (SheetPresentation.isDialog(context)) return const SizedBox.shrink();
-    // Centred and sized by itself, so a parent that stretches its children
-    // (`CrossAxisAlignment.stretch`) can't widen it into a full-width bar.
-    return Center(
-      heightFactor: 1,
-      child: Container(
-        width: 38,
-        height: 4,
-        decoration: BoxDecoration(color: AppColors.ink200, borderRadius: BorderRadius.circular(AppRadii.pill)),
-      ),
-    );
-  }
-}
-
-/// `.app-sheet` — the design's one overlay primitive, in both placements.
-///
-/// Compact (< 600): a bottom sheet capped at 520 wide, as every sheet was
-/// already shown. Medium and up (`@container app (min-width: 600px)`): a
-/// centred dialog `min(460px, 100% − 48px)` wide — 640 for [SheetSize.lg] —
-/// at most `100% − 48px` tall, radius-xl on every corner, the same scrim. The
-/// window class comes from the window rather than a container because a sheet
-/// always overlays the whole app body.
-///
-/// [builder] gets the route's own context, so `Navigator.pop` inside the body
-/// closes either presentation.
-Future<R?> showAppSheet<R>(
-  BuildContext context, {
-  required WidgetBuilder builder,
-  SheetSize size = SheetSize.md,
-  Color barrierColor = AppColors.scrim,
-  bool isDismissible = true,
-  bool enableDrag = true,
-  bool useRootNavigator = false,
-  TextDirection? textDirection,
-}) {
-  final dir = textDirection ?? Directionality.maybeOf(context) ?? TextDirection.ltr;
-  final dialog = MediaQuery.sizeOf(context).width >= BalsmWindow.mediumMin;
-  Widget present(Widget child) => Directionality(
-        textDirection: dir,
-        child: SheetPresentation(dialog: dialog, child: child),
-      );
-  if (!dialog) {
-    return showModalBottomSheet<R>(
-      context: context,
-      useRootNavigator: useRootNavigator,
-      isScrollControlled: true,
-      isDismissible: isDismissible,
-      enableDrag: enableDrag,
-      backgroundColor: Colors.transparent,
-      barrierColor: barrierColor,
-      builder: (ctx) {
-        // The app draws edge to edge under a transparent navigation bar
-        // (main_balsm.dart). A sheet's own body stops above the bar — its
-        // content had scrolled under the ‹ ○ ||| buttons, burying the bottom
-        // button — and the strip under the buttons is filled with the sheet's
-        // white so it still reads as one surface to the screen edge.
-        final navBar = MediaQuery.paddingOf(ctx).bottom;
-        return present(
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: MediaQuery.removePadding(context: ctx, removeBottom: true, child: Builder(builder: builder)),
-                  ),
-                  if (navBar > 0) Container(height: navBar, color: AppColors.white),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-  final maxWidth = size == SheetSize.lg ? BalsmWindow.modalMaxWLg : BalsmWindow.modalMaxWMd;
-  return showDialog<R>(
-    context: context,
-    useRootNavigator: useRootNavigator,
-    barrierDismissible: isDismissible,
-    barrierColor: barrierColor,
-    builder: (ctx) {
-      final window = MediaQuery.sizeOf(ctx);
-      return present(
-        Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: math.min(maxWidth, window.width - 48),
-              maxHeight: window.height - 48,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadii.xl),
-              // The bottom-sheet route supplies a Material; the dialog route
-              // does not, and Text without one loses its default style.
-              child: Material(color: Colors.transparent, child: builder(ctx)),
-            ),
-          ),
-        ),
-      );
-    },
-  );
 }

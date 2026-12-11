@@ -22,6 +22,27 @@ class BalsmFlower extends StatelessWidget {
       );
 }
 
+/// The Balsm mark on a white tile, beside a provider's mark where Google or
+/// Apple is linked to Balsm (design `linking.jsx`: `LnMark` in a white,
+/// ink-100-bordered tile). Decorative: callers exclude it from semantics.
+class BalsmMarkTile extends StatelessWidget {
+  const BalsmMarkTile({super.key, this.size = 46, this.markSize = 32});
+  final double size;
+  final double markSize;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          border: Border.all(color: AppColors.ink100),
+        ),
+        child: BalsmFlower(size: markSize),
+      );
+}
+
 /// Brand loading spinner (`.b-mark-spinner`) — the canonical design-system
 /// loader: five colored dots arranged in a ring that rotates over 3.6s while
 /// each pulses .35 → 1, staggered by a fifth of the cycle. Geometry ported from
@@ -70,7 +91,7 @@ class _MarkSpinnerState extends State<MarkSpinner> with SingleTickerProviderStat
             size: Size.square(widget.size),
             painter: _MarkRingPainter(
               t * 2 * math.pi,
-              [for (var i = 0; i < 5; i++) _pulse(t + i * 0.2)],
+              List.generate(5, (i) => _pulse(t + i * 0.2)),
             ),
           );
         },

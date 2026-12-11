@@ -19,10 +19,9 @@ class MemberGroup {
   static const maxNameLength = 40;
 
   /// The default groups for [userId], in their display order.
-  static List<MemberGroup> defaults(UserId userId, DateTime now) => [
-        for (final (i, g) in DefaultGroup.values.indexed)
-          MemberGroup(id: MemberGroupId.uuid(), userId: userId, sort: i, createdAt: now, defaultGroup: g),
-      ];
+  static List<MemberGroup> defaults(UserId userId, DateTime now) => DefaultGroup.values.indexed
+      .map((e) => MemberGroup(id: MemberGroupId.uuid(), userId: userId, sort: e.$1, createdAt: now, defaultGroup: e.$2))
+      .toList();
 
   /// A group the patient named, placed after [afterSort]; or a
   /// [ValidationFailure] (`groupNameRequired` / `groupNameTooLong`).

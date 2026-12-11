@@ -41,7 +41,12 @@ class DayRecordsScreen extends ConsumerStatefulWidget {
   final List<CheckIn> checkIns;
 
   static Future<void> open(BuildContext context, List<CheckIn> day) {
-    return Navigator.of(context).push(MaterialPageRoute(builder: (_) => DayRecordsScreen(checkIns: day)));
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: 'home/day_records'),
+        builder: (_) => DayRecordsScreen(checkIns: day),
+      ),
+    );
   }
 
   @override
@@ -52,11 +57,19 @@ class DayRecordsScreen extends ConsumerStatefulWidget {
 typedef _Key = (CheckInId, CheckInMetric);
 
 class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with DeleteKit<DayRecordsScreen, _Key> {
-  late List<CheckIn> _shown = widget.checkIns;
-
-  /// The day on screen — kept apart from [_shown], which an edit can empty
-  /// by moving its only reading to another day.
+  /// The day on screen — kept apart from the check-ins shown, which an edit
+  /// can empty by moving its only reading to another day.
   late final DateTime _day = widget.checkIns.first.recordedAt.toLocal();
+
+  /// Whose check-ins these are; the screen follows that profile's live store.
+  late final HealthProfileId _owner = widget.checkIns.first.healthProfileId;
+
+  /// The day's check-ins as stored now: an edit or a delete shows once the
+  /// store has it. The route's snapshot stands in until the store answers.
+  List<CheckIn> _dayOf(AsyncValue<List<CheckIn>> stored) => switch (stored.value) {
+        final all? => checkInsOnDay(all, _day),
+        null => widget.checkIns,
+      };
 
   // Read once up front: a store still running when the screen closes must
   // not reach for ref.
@@ -69,6 +82,11 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
 
   /// Stores run one after another, so a later edit never lands first.
   Future<void> _saving = Future.value();
+
+  /// Check-ins a delete is still storing. The screen reads the day from the
+  /// store, which has not shown that delete yet, so a second delete on the same
+  /// check-in starts from this and does not bring the first one back.
+  final _inFlight = <CheckInId, CheckIn>{};
 
   @override
   void initState() {
@@ -110,13 +128,13 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   }
 
   /// Opens the quick-log form on [r] (one [symptom] of it, for a symptoms
-  /// reading) and shows the stored edit. A reading moved to another day
-  /// leaves this one.
+  /// reading). The stored edit reaches the screen through the store; a
+  /// reading moved to another day leaves this one.
   Future<void> _edit(_Reading r, {SymptomId? symptom}) async {
     final photo = await _photoOf(r.checkIn);
     if (!mounted) return;
     final d = r.metric == CheckInMetric.symptoms ? null : _dayLabel();
-    final stored = await showEditReading(
+    await showEditReading(
       context,
       checkIn: r.checkIn,
       metric: r.metric,
@@ -124,16 +142,6 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
       photoBytes: photo,
       onDelete: d == null ? null : () => _ask([r], day: d),
     );
-    if (stored == null || !mounted) return;
-    bool sameDay(DateTime t) {
-      final l = t.toLocal();
-      return l.year == _day.year && l.month == _day.month && l.day == _day.day;
-    }
-
-    setState(() {
-      _shown = _shown.map((ci) => ci.id == stored.id ? stored : ci).where((ci) => sameDay(ci.recordedAt)).toList()
-        ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
-    });
   }
 
   String _dayLabel() => '${_day.day} ${checkInMonthShort(AppScope.of(context), _day)}';
@@ -151,19 +159,23 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
         body: one != null ? c.rec_del_body_one(day, one.time) : c.rec_del_body_n(day),
         done: what,
         onConfirmed: () {
+          if (!mounted) return;
           // One store per check-in touched, however many of its readings went.
-          final gone = <CheckInId, List<CheckInMetric>>{};
-          for (final r in readings) {
-            (gone[r.checkIn.id] ??= []).add(r.metric);
+          final gone = readings.fold(<CheckInId, List<CheckInMetric>>{}, (acc, r) {
+            (acc[r.checkIn.id] ??= []).add(r.metric);
+            return acc;
+          });
+          // From the check-ins as stored now, or as an earlier delete is still
+          // storing them, so that delete holds.
+          for (final ci in _dayOf(ref.read(profileCheckInsProvider(_owner)))) {
+            if (gone[ci.id] case final metrics?) {
+              final edited = metrics.fold(_inFlight[ci.id] ?? ci, (x, m) => x.without(m));
+              _inFlight[ci.id] = edited;
+              _saving = _saving.then((_) => _persist(edited)).whenComplete(() {
+                if (identical(_inFlight[ci.id], edited)) _inFlight.remove(ci.id);
+              });
+            }
           }
-          final shown = [
-            for (final ci in _shown)
-              if (gone[ci.id] case final metrics?) metrics.fold(ci, (x, m) => x.without(m)) else ci,
-          ];
-          for (final edited in shown.where((ci) => gone.containsKey(ci.id))) {
-            _saving = _saving.then((_) => _persist(edited));
-          }
-          setState(() => _shown = shown);
         },
       ),
     );
@@ -174,7 +186,16 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
     final c = s.strings.checkin;
     final v = checkIn.vitals;
     final glucose = v.glucoseFasting ?? v.glucosePostMeal ?? v.glucoseRandom;
-    _Reading row(CheckInMetric metric, IconData icon, String label, String value, String unit, Color color, Color bg) =>
+    _Reading row(
+      CheckInMetric metric,
+      IconData icon,
+      String label,
+      String value,
+      String unit,
+      Color color,
+      Color bg, {
+      String? spoken,
+    }) =>
         _Reading(
           checkIn: checkIn,
           time: time,
@@ -185,6 +206,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
           unit: unit,
           color: color,
           bg: bg,
+          spoken: spoken,
         );
     return [
       if (v.systolic != null && v.diastolic != null)
@@ -196,6 +218,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
           c.unit_bp,
           AppColors.hueViolet,
           AppColors.hueViolet50,
+          spoken: '${c.a11y_bp_value('${v.systolic}', '${v.diastolic}')} ${c.unit_bp}',
         ),
       if (glucose != null)
         row(
@@ -246,6 +269,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
           '',
           AppColors.danger,
           AppColors.dangerBackground,
+          spoken: painSpoken(s, checkIn.painLevel.value),
         ),
     ];
   }
@@ -253,31 +277,35 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final shown = _dayOf(ref.watch(profileCheckInsProvider(_owner)));
     final c = s.strings.checkin;
     final day = _dayLabel();
     final localizations = MaterialLocalizations.of(context);
     String timeOf(CheckIn ci) => localizations.formatTimeOfDay(TimeOfDay.fromDateTime(ci.recordedAt.toLocal()));
 
-    final moods = [
-      for (final ci in _shown)
-        if (ci.mood case final mood?)
-          _Reading(
-            checkIn: ci,
-            time: timeOf(ci),
-            metric: CheckInMetric.mood,
-            icon: LucideIcons.smile,
-            label: s.strings.profile.m_mood,
-            value: moodLabel(s, mood.score),
-            unit: '',
-            color: AppColors.textPrimary,
-            bg: AppColors.ink50,
-          ),
-    ];
-    final rows = [for (final ci in _shown) ..._metricRows(s, ci, timeOf(ci))];
-    final symptoms = [
-      for (final ci in _shown)
-        if (ci.symptoms.isNotEmpty)
-          _Reading(
+    final moods = shown
+        .expand(
+          (ci) => [
+            if (ci.mood case final mood?)
+              _Reading(
+                checkIn: ci,
+                time: timeOf(ci),
+                metric: CheckInMetric.mood,
+                icon: LucideIcons.smile,
+                label: s.strings.profile.m_mood,
+                value: moodLabel(s, mood.score),
+                unit: '',
+                color: AppColors.textPrimary,
+                bg: AppColors.ink50,
+              ),
+          ],
+        )
+        .toList();
+    final rows = shown.expand((ci) => _metricRows(s, ci, timeOf(ci))).toList();
+    final symptoms = shown
+        .where((ci) => ci.symptoms.isNotEmpty)
+        .map(
+          (ci) => _Reading(
             checkIn: ci,
             time: timeOf(ci),
             metric: CheckInMetric.symptoms,
@@ -288,9 +316,10 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
             color: AppColors.warningInk,
             bg: AppColors.warningBackground,
           ),
-    ];
+        )
+        .toList();
     final all = [...moods, ...rows, ...symptoms];
-    final empty = _shown.every((ci) => ci.isEmpty);
+    final empty = shown.every((ci) => ci.isEmpty);
 
     void ask(List<_Reading> rs) => _ask(rs, day: day);
 
@@ -304,9 +333,12 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
           onEdit: editable ? () => _edit(r) : null,
         );
 
-    /// The reading opens in the edit form when tapped.
+    /// The reading opens in the edit form when tapped. A screen reader hears
+    /// it as one line — "Blood pressure, 118 over 76 mmHg, 9:00 AM" — and the
+    /// select box and ⋮ menu inside it stay their own controls.
     Widget tapToEdit(_Reading r, Widget child) => Semantics(
           button: true,
+          label: [r.label, r.spokenValue, r.time].where((x) => x.isNotEmpty).join(c.list_sep),
           onTapHint: s.strings.common.a11y_edit,
           child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _edit(r), child: child),
         );
@@ -335,12 +367,23 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                           onTap: () => Navigator.of(context).pop(),
                         ),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(day, style: Typo.heading(ar: s.rtl))),
+                        Expanded(
+                          child: RouteTitle(
+                            // Shown "6 DEC"; read "6 December", not spelled out.
+                            child: Text(
+                              day,
+                              semanticsLabel: '${_day.day} ${s.strings.settings.cal_months.split('|')[_day.month - 1]}',
+                              style: Typo.heading(ar: s.rtl),
+                            ),
+                          ),
+                        ),
                         if (all.isNotEmpty)
                           PButton(
                             s.strings.common.del_select,
                             variant: BtnVariant.ghost,
                             size: BtnSize.sm,
+                            // The ghost default, the bright accent, read 3.7:1 on white.
+                            color: s.accent.d,
                             ar: s.rtl,
                             onTap: startSelect,
                           ),
@@ -352,8 +395,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                     child: ListView(
                       padding: EdgeInsets.zero,
                       children: [
-                        for (final m in moods)
-                          Padding(
+                        ...moods.map(
+                          (m) => Padding(
                             padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 12),
                             child: swipe(
                               m,
@@ -382,17 +425,22 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                                       ),
                                       const SizedBox(width: 14),
                                       Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              m.value,
-                                              style: Typo.body(ar: s.rtl)
-                                                  .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            _TimeMeta(time: m.time, prefix: '${m.label} · '),
-                                          ],
+                                        // Read by the row's own label (tapToEdit).
+                                        child: ExcludeSemantics(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                m.value,
+                                                style: Typo.body(ar: s.rtl).copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              _TimeMeta(time: m.time, prefix: '${m.label} · '),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                       more(m),
@@ -402,6 +450,7 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                               ),
                             ),
                           ),
+                        ),
                         if (moods.isNotEmpty) const SizedBox(height: 4),
                         if (rows.isNotEmpty)
                           PCard(
@@ -429,8 +478,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                               ),
                             ),
                           ),
-                        for (final sym in symptoms)
-                          Padding(
+                        ...symptoms.map(
+                          (sym) => Padding(
                             padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
                             child: swipe(
                               sym,
@@ -488,40 +537,43 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                               ),
                             ),
                           ),
-                        for (final ci in _shown) ...[
-                          // Where it hurt — the body map as the patient marked it.
-                          if (ci.painSites.isNotEmpty)
-                            PCard(
-                              margin: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          c.body_marked,
-                                          style: Typo.body(ar: s.rtl)
-                                              .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        ),
+                        ...shown.expand(
+                          (ci) => [
+                            // Where it hurt — the body map as the patient marked it.
+                            if (ci.painSites.isNotEmpty)
+                              PCard(
+                                margin: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            c.body_marked,
+                                            style: Typo.body(ar: s.rtl)
+                                                .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                                          ),
                                         ),
-                                      ),
-                                      _TimeMeta(time: timeOf(ci)),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  BodyMapPreview(sites: ci.painSites),
-                                ],
+                                        _TimeMeta(time: timeOf(ci)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    BodyMapPreview(sites: ci.painSites),
+                                  ],
+                                ),
                               ),
-                            ),
-                          // The check-in's photo (records-vault back-reference) — design
-                          // DayRecordsScreen renders attachments inline with the readings.
-                          if (ci.photoRecordId case final photoRecordId? when !ci.isEmpty)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
-                              child: RecordAttachmentThumb(recordId: photoRecordId, height: 160),
-                            ),
-                        ],
+                            // The check-in's photo (records-vault back-reference) — design
+                            // DayRecordsScreen renders attachments inline with the readings.
+                            if (ci.photoRecordId case final photoRecordId? when !ci.isEmpty)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
+                                child: RecordAttachmentThumb(recordId: photoRecordId, height: 160),
+                              ),
+                          ],
+                        ),
                         if (empty) _EmptyDay(text: c.day_empty),
                         // Room for the notice and the selection bar over the last row.
                         const SizedBox(height: 112),
@@ -556,7 +608,8 @@ class _Reading {
     required this.unit,
     required this.color,
     required this.bg,
-  });
+    String? spoken,
+  }) : _spoken = spoken;
 
   /// The check-in it was logged in, and that check-in's clock time.
   final CheckIn checkIn;
@@ -568,6 +621,11 @@ class _Reading {
   final String unit;
   final Color color;
   final Color bg;
+
+  /// The value as a screen reader says it, when the digits read badly
+  /// ("118/76" is not "118 over 76").
+  final String? _spoken;
+  String get spokenValue => _spoken ?? (unit.isEmpty ? value : '$value $unit');
 
   _Key get key => (checkIn.id, metric);
 }
@@ -587,6 +645,7 @@ class _SymptomLine extends StatelessWidget {
       label: label,
       onTapHint: editLabel,
       excludeSemantics: true,
+      onTap: onTap,
       child: PressHighlight(
         onTap: onTap,
         child: Container(
@@ -602,7 +661,7 @@ class _SymptomLine extends StatelessWidget {
                   style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
               ),
-              const Icon(LucideIcons.pencil, size: 15, color: AppColors.textHint),
+              Icon(LucideIcons.pencil, size: 15, color: ContrastPalette.of(context).textHint),
             ],
           ),
         ),
@@ -636,23 +695,26 @@ class _MetricLine extends StatelessWidget {
               lead,
               IconSquare(row.icon, bg: row.bg, fg: row.color, size: 42, iconSize: 20),
               const SizedBox(width: 10),
+              // Read by the row's own label (tapToEdit), value and unit in words.
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      row.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                    ),
-                    const SizedBox(height: 2),
-                    _TimeMeta(time: row.time),
-                  ],
+                child: ExcludeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        row.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Typo.body(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      _TimeMeta(time: row.time),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
-              _ValueText(row: row),
+              ExcludeSemantics(child: _ValueText(row: row)),
               trail,
             ],
           ),
@@ -680,7 +742,11 @@ class _ValueText extends StatelessWidget {
             if (row.unit.isNotEmpty)
               TextSpan(
                 text: ' ${row.unit}',
-                style: Typo.num(size: FontSizes.meta, weight: FontWeight.w500, color: AppColors.textHint),
+                style: Typo.num(
+                  size: FontSizes.meta,
+                  weight: FontWeight.w500,
+                  color: ContrastPalette.of(context).textHint,
+                ),
               ),
           ],
         ),
@@ -702,11 +768,11 @@ class _TimeMeta extends StatelessWidget {
       TextSpan(
         children: [
           if (prefix.isNotEmpty) TextSpan(text: prefix),
-          const WidgetSpan(
+          WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: Padding(
-              padding: EdgeInsetsDirectional.only(end: 5),
-              child: Icon(LucideIcons.clock, size: 12, color: AppColors.textTertiary),
+              padding: const EdgeInsetsDirectional.only(end: 5),
+              child: Icon(LucideIcons.clock, size: 12, color: ContrastPalette.of(context).textTertiary),
             ),
           ),
           TextSpan(text: time),
@@ -714,7 +780,7 @@ class _TimeMeta extends StatelessWidget {
       ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Typo.meta(ar: s.rtl),
+      style: Typo.metaOf(context, ar: s.rtl),
     );
   }
 }
@@ -730,15 +796,25 @@ class _EmptyDay extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
       child: Column(
         children: [
-          const Icon(LucideIcons.calendarX, size: 28, color: AppColors.textHint),
+          Icon(LucideIcons.calendarX, size: 28, color: ContrastPalette.of(context).textHint),
           const SizedBox(height: 8),
           Text(
             text,
             textAlign: TextAlign.center,
-            style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textTertiary, height: 1.5),
+            style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
           ),
         ],
       ),
     );
   }
+}
+
+/// The check-ins of [all] recorded on [day] (local time), oldest first.
+List<CheckIn> checkInsOnDay(Iterable<CheckIn> all, DateTime day) {
+  bool sameDay(CheckIn ci) {
+    final l = ci.recordedAt.toLocal();
+    return l.year == day.year && l.month == day.month && l.day == day.day;
+  }
+
+  return all.where(sameDay).toList()..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
 }

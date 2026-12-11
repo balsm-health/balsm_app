@@ -14,10 +14,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pregnancy/pregnancy.dart' show PregnancyBaby, activePregnancyOfProvider, pregnancyBabiesProvider;
 import 'package:profile/profile.dart';
+import 'package:self_report/self_report.dart' show checkInHistoryProvider;
 
 import '../update/update_gate.dart';
 import 'app_state.dart';
 import 'assets.dart';
+import 'database_tab_claim.dart';
 import 'deep_link_handler.dart';
 import 'deep_links.dart';
 import 'desktop_menu.dart';
@@ -29,6 +31,7 @@ import 'flags.dart';
 import 'kit.dart';
 import 'maintenance/maintenance_controller.dart';
 import 'maintenance/maintenance_widgets.dart';
+import 'maintenance_device_only.dart';
 import 'offline_banner.dart';
 import 'responsive.dart';
 import 'routes.dart';
@@ -58,6 +61,7 @@ import 'widgets/account_switcher.dart';
 import 'widgets/balsm_mark.dart';
 import 'widgets/beta_banner.dart';
 import 'widgets/exit_confirm_scope.dart';
+import 'widgets/link_dialog.dart';
 import 'widgets/other_tab_screen.dart';
 
 // Scrolling the page to its end after a tab change.
@@ -97,6 +101,10 @@ class PatientApp extends ConsumerStatefulWidget {
 class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObserver {
   late final PatientAppState state = ref.read(patientAppStateProvider);
   final _navKey = GlobalKey<NavigatorState>();
+
+  /// Screen-reader focus lands on the title of every screen, sheet and dialog
+  /// as it opens. One instance: an observer serves one navigator.
+  final _headingFocus = RouteHeadingFocus();
 
   /// Rasterisation root for the desktop menu's Save-screenshot action.
   // Shared with Dev Config, which screenshots the app for bug reports.
@@ -150,9 +158,10 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
   bool _publicDelete = false;
   bool _publicDeleteCancel = false;
 
-  /// Web only: another tab owns the on-device database, so this one shows
-  /// [OtherTabScreen] instead of an app that cannot read or write anything.
-  bool _otherTab = false;
+  /// Web only: this tab needs the on-device database (it is not a public
+  /// page), so it claims it through [databaseTabClaimProvider] and shows
+  /// [OtherTabScreen] when another tab holds it.
+  bool _needsDatabaseTab = false;
 
   @override
   void initState() {
@@ -173,13 +182,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
           break;
       }
       // The public pages never touch the database, so they stay usable.
-      if (_publicResolveJti == null && !_publicDelete && !_publicDeleteCancel) {
-        unawaited(
-          claimDatabaseTab().then((owned) {
-            if (!owned && mounted) setState(() => _otherTab = true);
-          }),
-        );
-      }
+      _needsDatabaseTab = _publicResolveJti == null && !_publicDelete && !_publicDeleteCancel;
     }
     LogBuffer.instance.install();
     // FR-509: care team reconciles with the cloud when the app comes back to
@@ -449,38 +452,6 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
     });
   }
 
-  /// Chose "Use on this device only" on the pre-sign-in maintenance page.
-  bool _maintenanceDeviceOnly = false;
-
-  /// The full-screen maintenance page, when one applies (design app-mc.jsx):
-  /// a block covers the signed-in app; any maintenance covers sign-in and
-  /// account creation, until the patient picks "Use on this device only".
-  /// The walkthrough and the device-only unlock stay reachable — they never
-  /// touch the server. The public QR / deletion pages are never covered.
-  List<Widget> _maintenancePage(MaintenanceStatus m) {
-    final route = state.route;
-    if (route == AppRoutes.app) {
-      return [if (m.blocks) const Positioned.fill(child: MaintenanceScreen(signedIn: true))];
-    }
-    if (!m.pausesActions || route == AppRoutes.walkthrough || route == AppRoutes.unlock) return const [];
-    if (!m.blocks && _maintenanceDeviceOnly && state.authIntent == AuthIntent.deviceOnly) return const [];
-    return [
-      Positioned.fill(
-        child: AdaptiveFrame(
-          child: MaintenanceScreen(
-            signedIn: false,
-            onDeviceOnly: () {
-              setState(() => _maintenanceDeviceOnly = true);
-              state
-                ..setAuthIntent(AuthIntent.deviceOnly)
-                ..go(AppRoutes.phone);
-            },
-          ),
-        ),
-      ),
-    ];
-  }
-
   /// System back (Android) on a screen of the signed-in shell that sits above
   /// another: Records and Trends go up to Home, Prescriptions to Meds, as their
   /// own back buttons do. True when it handled the back; otherwise
@@ -502,7 +473,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
     // ref.watch rebuilds this subtree on every state notification — the
     // Riverpod equivalent of the old AnimatedBuilder(animation: state).
     ref.watch(patientAppStateProvider);
-    final maintenance = ref.watch(maintenanceProvider);
+    final otherTab = _needsDatabaseTab && ref.watch(databaseTabClaimProvider).value == false;
     // FR-509: reconcile on sign-in and on a dependant-profile switch. Firing on
     // the null -> non-null edge means a signed-out app never calls the API, and
     // a restored device pulls its roster as soon as the profile resolves.
@@ -521,7 +492,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
         builder: (context) => MaterialApp(
           debugShowCheckedModeBanner: false,
           navigatorKey: _navKey,
-          navigatorObservers: widget.navObservers,
+          navigatorObservers: [...widget.navObservers, _headingFocus],
           // G2: wire Flutter's Material/Cupertino/widget localizations so date
           // pickers, semantics and default tooltips localize. The app's own
           // string system (i69n `tr()`) is unchanged; these delegates only
@@ -545,21 +516,35 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
           ],
           locale: Locale(state.lang.value),
           theme: balsmTheme(),
-          // Clamp Dynamic Type so large system text never breaks layouts.
+          highContrastTheme: balsmTheme(highContrast: true),
+          // System text size, honoured up to 200% for low-vision users
+          // (MASTER.md §7.4: "Dynamic Type 200% — layout wraps, doesn't
+          // truncate"); every screen is swept at 2.0 by
+          // test/a11y/large_text_test.dart. Above 200% the OS's own zoom and
+          // magnifier take over. The 0.9 floor keeps the smallest system
+          // setting legible on the 12px meta text.
           builder: (context, child) {
             final mq = MediaQuery.of(context);
             return MediaQuery(
               data: mq.copyWith(
-                textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.3),
+                textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 2),
               ),
               // Shake anywhere → Dev Config (read-only in prod).
               child: BetaBanner(
                 state: state,
                 child: RepaintBoundary(
                   key: _captureKey,
-                  child: _otherTab
+                  child: otherTab
                       ? OtherTabScreen(state: state)
-                      : ShakeToDevConfig(navigatorKey: _navKey, child: _UpdateGate(state, child!, prefs: _updatePrefs)),
+                      : ShakeToDevConfig(
+                          navigatorKey: _navKey,
+                          // The Gmail / Workspace shortcut's alert dialog, over the
+                          // app once sign-in has finished.
+                          child: LinkDialogHost(
+                            navigatorKey: _navKey,
+                            child: _UpdateGate(state, child!, prefs: _updatePrefs),
+                          ),
+                        ),
                 ),
               ),
             );
@@ -602,7 +587,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
                           else
                             const AdaptiveFrame(child: AuthRouter()),
                           if (_publicResolveJti == null && !_publicDelete && !_publicDeleteCancel)
-                            ..._maintenancePage(maintenance),
+                            Positioned.fill(child: _MaintenanceCover(state: state)),
                           if (_publicResolveJti == null && !_publicDelete && !_publicDeleteCancel)
                             Positioned.fill(child: _BootSplash(state: state, visible: _booting)),
                         ],
@@ -644,11 +629,11 @@ class AdaptiveFrame extends StatelessWidget {
           child: Center(
             child: Container(
               width: BalsmWindow.appContentMax,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.surface,
                 border: BorderDirectional(
-                  start: BorderSide(color: AppColors.border),
-                  end: BorderSide(color: AppColors.border),
+                  start: ContrastPalette.of(context).side,
+                  end: ContrastPalette.of(context).side,
                 ),
               ),
               child: child,
@@ -663,16 +648,30 @@ class AdaptiveFrame extends StatelessWidget {
 /// Main signed-in app. Adapts navigation to the window: phones (< md) use the
 /// bottom tab bar; tablets/desktop (≥ md) use a persistent leading nav rail
 /// (Material adaptive-navigation: sidebar on large, bottom nav on small).
-class _MainApp extends StatefulWidget {
+class _MainApp extends ConsumerStatefulWidget {
   const _MainApp();
   @override
-  State<_MainApp> createState() => _MainAppState();
+  ConsumerState<_MainApp> createState() => _MainAppState();
 }
 
-class _MainAppState extends State<_MainApp> {
+class _MainAppState extends ConsumerState<_MainApp> {
   AppTab? _lastTab;
+
+  /// Set at the first tab switch: from then on, a tab's title takes
+  /// screen-reader focus as it appears. The first screen at launch does not
+  /// move it.
+  bool _switchedTab = false;
   bool _navLoading = false;
   Timer? _navTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Home and Trends both read the check-in history. Held for as long as the
+    // signed-in app is up, so switching between tabs does not drop it and show
+    // an empty streak while it reloads; it still leaves memory at sign-out.
+    ref.listenManual(checkInHistoryProvider, (_, __) {});
+  }
 
   @override
   void dispose() {
@@ -692,10 +691,14 @@ class _MainAppState extends State<_MainApp> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    // The frame a tab changes in is replaced by the loading skeleton; focus
+    // waits for the screen that follows it.
+    final changing = _lastTab != null && _lastTab != s.tab;
     if (_lastTab == null) {
       _lastTab = s.tab;
     } else if (_lastTab != s.tab) {
       _lastTab = s.tab;
+      _switchedTab = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _flashNav();
       });
@@ -704,7 +707,7 @@ class _MainAppState extends State<_MainApp> {
     // Patient app tabs: home / map (nearby care) / medications / profile, plus
     // the quick-log FAB (self-report). Any tab id without a case still
     // resolves to the "coming next" placeholder rather than crashing.
-    final screen = switch (s.tab) {
+    final tabScreen = switch (s.tab) {
       AppTab.home => const HomeScreen(),
       AppTab.map => MapScreen(filterRequest: s.mapFilterRequest),
       AppTab.meds => const MedsScreen(),
@@ -713,6 +716,9 @@ class _MainAppState extends State<_MainApp> {
       AppTab.prescriptions => const PrescriptionsScreen(),
       AppTab.profile => const ProfileScreen(),
     };
+    // Swapped in place, not pushed, so no route change tells the reader; the
+    // new tab's title takes focus once the skeleton gives way to it.
+    final screen = FocusHeadingOnShow(key: ValueKey(s.tab), enabled: _switchedTab && !changing, child: tabScreen);
 
     final content = LayoutBuilder(
       builder: (context, c) {
@@ -753,7 +759,7 @@ class _MainAppState extends State<_MainApp> {
             Expanded(child: _navLoading ? const _ScreenSkeleton() : screen),
             // Read-only maintenance: the strip sits right above the tab bar.
             const MaintenanceStrip(),
-            if (!hideTabBar) const _TabBar(),
+            if (!hideTabBar) const ShellTabBar(),
           ],
         );
       },
@@ -855,8 +861,9 @@ class _ScreenSkeleton extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Column(
             children: [
-              for (var i = 0; i < 3; i++)
-                Padding(
+              ...List.generate(
+                3,
+                (_) => Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   child: Row(
                     children: [
@@ -871,6 +878,7 @@ class _ScreenSkeleton extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
             ],
           ),
         ),
@@ -891,30 +899,64 @@ class _ScreenSkeleton extends StatelessWidget {
 @visibleForTesting
 double tabBarBottomPadding(double inset) => math.max(22 + inset.clamp(0, 12), inset);
 
-class _TabBar extends StatelessWidget {
-  const _TabBar();
+/// The quick-log disc's slot in the phone bar at large text: the 52pt disc
+/// and 2pt either side.
+const _fabSlot = 56;
+
+/// The phone's bottom tab bar. Public only so layout tests and its
+/// screen-reader contract can pump it alone.
+@visibleForTesting
+class ShellTabBar extends StatelessWidget {
+  const ShellTabBar({super.key});
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final large = BalsmWindow.isLargeText(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final style = _Tab.labelStyle(context, s);
+    // The widest single word of [label] at the reader's text size. The slots
+    // drop their side padding at large text: on a 320pt phone the four words
+    // and the disc fit only edge to edge.
+    int slot(String label) {
+      final word = label.split(' ').map((word) {
+        final painter = TextPainter(
+          text: TextSpan(text: word, style: style),
+          textScaler: scaler,
+          textDirection: s.dir,
+          maxLines: 1,
+        )..layout();
+        final width = painter.width;
+        painter.dispose();
+        return width;
+      }).fold<double>(0, math.max);
+      return word.ceil() + 1;
+    }
+
+    _Tab tab(AppTab id, IconData icon, String label) =>
+        _Tab(id: id, icon: icon, label: label, flex: large ? slot(label) : 1, padX: large ? 0 : 4);
     // `.tabbar { background: var(--balsm-surface) }` — the design dropped the
     // frosted plate for the solid surface. Nothing here clips, so the centre
     // FAB still rides 22px above the bar.
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
+        border: Border(top: ContrastPalette.of(context).side),
       ),
       child: Padding(
         padding: EdgeInsetsDirectional.only(bottom: tabBarBottomPadding(MediaQuery.paddingOf(context).bottom)),
+        // MASTER.md Q5: at large text the labels wrap to two lines and the bar
+        // grows to hold them. Equal fifths would leave each label ~56pt on a
+        // small phone, splitting "Nearby" mid-word, so at large text each slot
+        // is as wide as its label's longest word needs instead.
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Tab(id: AppTab.home, icon: LucideIcons.home, label: s.strings.nav.tab_home),
-            _Tab(id: AppTab.map, icon: LucideIcons.mapPin, label: s.strings.nav.tab_map),
+            tab(AppTab.home, LucideIcons.home, s.strings.nav.tab_home),
+            tab(AppTab.map, LucideIcons.mapPin, s.strings.nav.tab_map),
             // Quick-log "+" — opens the daily check-in flow as a route (center slot).
-            const _QuickLog(),
-            _Tab(id: AppTab.meds, icon: LucideIcons.pill, label: s.strings.nav.tab_meds),
-            _Tab(id: AppTab.profile, icon: LucideIcons.user, label: s.strings.nav.tab_profile),
+            _QuickLog(flex: large ? _fabSlot : 1),
+            tab(AppTab.meds, LucideIcons.pill, s.strings.nav.tab_meds),
+            tab(AppTab.profile, LucideIcons.user, s.strings.nav.tab_profile),
           ],
         ),
       ),
@@ -923,32 +965,47 @@ class _TabBar extends StatelessWidget {
 }
 
 class _Tab extends StatelessWidget {
-  const _Tab({required this.id, required this.icon, required this.label});
+  const _Tab({required this.id, required this.icon, required this.label, this.flex = 1, this.padX = 4});
   final AppTab id;
   final IconData icon;
   final String label;
+
+  /// The slot's share of the bar: equal by default, by label at large text.
+  final int flex;
+
+  /// Space either side of the label.
+  final double padX;
+
+  static TextStyle labelStyle(BuildContext context, PatientAppState s) =>
+      Typo.bodyOf(context, ar: s.rtl).copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600);
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final active = s.tab == id;
-    final color = active ? s.accent.main : AppColors.textHint;
+    final color = active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).textHint;
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => s.setTab(id),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 24, color: color),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: Typo.body(ar: s.rtl)
-                    .copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600, color: color),
-              ),
-            ],
+      flex: flex,
+      // A tab reads as a button that says whether it is the current one; the
+      // accent colour alone said nothing.
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: active,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => s.setTab(id),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(padX, 10, padX, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 24, color: color),
+                const SizedBox(height: 3),
+                // Centred, so a label that wraps at large text stays under its icon.
+                Text(label, textAlign: TextAlign.center, style: labelStyle(context, s).copyWith(color: color)),
+              ],
+            ),
           ),
         ),
       ),
@@ -963,9 +1020,12 @@ class _Tab extends StatelessWidget {
 /// In read-only maintenance it is washed out with a lock badge and announces
 /// "Adding is paused during maintenance"; a tap still reaches the guard.
 class _QuickLog extends StatelessWidget {
-  const _QuickLog({this.rail = false, this.wide = false});
+  const _QuickLog({this.rail = false, this.wide = false, this.flex = 1});
   final bool rail;
   final bool wide;
+
+  /// The bar slot's share, as [_Tab.flex].
+  final int flex;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -1044,6 +1104,7 @@ class _QuickLog extends StatelessWidget {
     // `.tabbar .tab-fab { align-self: center }` — level with the tabs (58
     // tall), not raised above the bar.
     return Expanded(
+      flex: flex,
       child: Padding(
         padding: const EdgeInsetsDirectional.only(top: 3),
         child: Center(child: button),
@@ -1073,9 +1134,9 @@ class _SideNav extends StatelessWidget {
       padding: expanded
           ? const EdgeInsetsDirectional.fromSTEB(12, 16, 12, 20)
           : const EdgeInsetsDirectional.fromSTEB(6, 12, 6, 16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        border: BorderDirectional(end: BorderSide(color: AppColors.border)),
+        border: BorderDirectional(end: ContrastPalette.of(context).side),
       ),
       child: SafeArea(
         child: Column(
@@ -1165,7 +1226,7 @@ class _RailItem extends StatelessWidget {
     final child = wide
         ? Row(
             children: [
-              Icon(icon, size: 20, color: active ? s.accent.d : AppColors.textSecondary),
+              Icon(icon, size: 20, color: active ? s.accent.d : ContrastPalette.of(context).textSecondary),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -1175,7 +1236,7 @@ class _RailItem extends StatelessWidget {
                   style: Typo.body(ar: s.rtl).copyWith(
                     fontSize: FontSizes.bodySm,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    color: active ? s.accent.d : AppColors.textSecondary,
+                    color: active ? s.accent.d : ContrastPalette.of(context).textSecondary,
                   ),
                 ),
               ),
@@ -1184,7 +1245,12 @@ class _RailItem extends StatelessWidget {
         : Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 24, color: active ? s.accent.main : AppColors.textHint),
+              Icon(
+                icon,
+                size: 24,
+                color:
+                    active ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).textHint,
+              ),
               const SizedBox(height: 4),
               Text(
                 label,
@@ -1195,23 +1261,30 @@ class _RailItem extends StatelessWidget {
                   fontSize: FontSizes.eyebrow,
                   fontWeight: FontWeight.w600,
                   height: 1.2,
-                  color: active ? s.accent.main : AppColors.textHint,
+                  color: active ? s.accent.main : ContrastPalette.of(context).textHint,
                 ),
               ),
             ],
           );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => s.setTab(id),
-      child: Container(
-        constraints: BoxConstraints(minHeight: wide ? 44 : 60),
-        padding: wide ? const EdgeInsets.symmetric(horizontal: 12) : const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 8),
-        alignment: wide ? AlignmentDirectional.centerStart : Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? s.accent.bg : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadii.md),
+    // As the bottom tabs: a button that says whether it is the current one.
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => s.setTab(id),
+        child: Container(
+          constraints: BoxConstraints(minHeight: wide ? 44 : 60),
+          padding:
+              wide ? const EdgeInsets.symmetric(horizontal: 12) : const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 8),
+          alignment: wide ? AlignmentDirectional.centerStart : Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? s.accent.bg : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+          child: child,
         ),
-        child: child,
       ),
     );
   }
@@ -1271,6 +1344,44 @@ class _BootSplash extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The full-screen maintenance page, when one applies (design app-mc.jsx):
+/// a block covers the signed-in app; any maintenance covers sign-in and
+/// account creation, until the patient picks "Use on this device only".
+/// The walkthrough and the device-only unlock stay reachable — they never
+/// touch the server. The public QR / deletion pages are never covered.
+///
+/// Fills the shell's stack either way; with nothing to show it is empty and
+/// takes no touches.
+class _MaintenanceCover extends ConsumerWidget {
+  const _MaintenanceCover({required this.state});
+  final PatientAppState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final m = ref.watch(maintenanceProvider);
+    final route = state.route;
+    if (route == AppRoutes.app) {
+      return m.blocks ? const MaintenanceScreen(signedIn: true) : const SizedBox.shrink();
+    }
+    if (!m.pausesActions || route == AppRoutes.walkthrough || route == AppRoutes.unlock) {
+      return const SizedBox.shrink();
+    }
+    final choseDeviceOnly = ref.watch(maintenanceDeviceOnlyProvider);
+    if (!m.blocks && choseDeviceOnly && state.authIntent == AuthIntent.deviceOnly) return const SizedBox.shrink();
+    return AdaptiveFrame(
+      child: MaintenanceScreen(
+        signedIn: false,
+        onDeviceOnly: () {
+          ref.read(maintenanceDeviceOnlyProvider.notifier).choose();
+          state
+            ..setAuthIntent(AuthIntent.deviceOnly)
+            ..go(AppRoutes.phone);
+        },
       ),
     );
   }

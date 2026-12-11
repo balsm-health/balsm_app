@@ -1,5 +1,23 @@
 package health.balsm.app
 
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        // Answers lib/brands/balsm/install_source.dart. Firebase Test Lab, which
+        // runs Play's pre-launch report, sets this system setting on its devices.
+        // Product analytics skips them.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "health.balsm.app/install_source")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "isTestDistribution") {
+                    result.success(Settings.System.getString(contentResolver, "firebase.test.lab") == "true")
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+}
