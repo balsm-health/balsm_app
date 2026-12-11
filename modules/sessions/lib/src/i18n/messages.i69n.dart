@@ -6,15 +6,8 @@ import 'package:i69n/i69n.dart' as i69n;
 String get _languageCode => 'en';
 String get _localeName => 'en';
 
-String _plural(int count,
-        {String? zero,
-        String? one,
-        String? two,
-        String? few,
-        String? many,
-        String? other}) =>
-    i69n.plural(count, _languageCode,
-        zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
+    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages implements i69n.I69nMessageBundle {
   const Messages();
@@ -26,35 +19,28 @@ class Messages implements i69n.I69nMessageBundle {
   String get signOutAll => "Sign out everywhere";
   String get signOutAllTitle => "Sign out everywhere?";
   String get signOutAllBody =>
-      "This revokes every session on all devices, including this one. You will need to sign in again.";
-  String signedOutCount(int n) =>
-      "Signed out of ${_plural(n, one: '1 session', other: '$n sessions')}.";
+      "This signs you out on all your devices, including this one. You will need to sign in again.";
+  String signedOutCount(int n) => "Signed out of ${_plural(n, one: '1 session', other: '$n sessions')}.";
   String get empty => "No active sessions.";
   String get thisDevice => "This device";
-  String get revokeTitle => "Revoke session?";
-  String revokeBody(String device) =>
-      "Sign out \"$device\"? That device will need to sign in again.";
-  String get revokeAction => "Revoke";
-  String get revoked => "Session revoked.";
+  String get revokeTitle => "Sign out this device?";
+  String revokeBody(String device) => "Sign out \"$device\"? That device will need to sign in again.";
+  String get revokeAction => "Sign out";
+  String get revoked => "Signed out.";
   String firstSeen(String date) => "First seen $date";
   String lastActive(String time) => "Active $time";
   String get deviceGeneric => "Device";
   String get deviceWeb => "Web";
   String get deviceDesktop => "Desktop";
   String get justNow => "just now";
-  String minutesAgo(int n) =>
-      "${_plural(n, one: '1 minute ago', other: '$n minutes ago')}";
-  String hoursAgo(int n) =>
-      "${_plural(n, one: '1 hour ago', other: '$n hours ago')}";
-  String daysAgo(int n) =>
-      "${_plural(n, one: '1 day ago', other: '$n days ago')}";
-  String weeksAgo(int n) =>
-      "${_plural(n, one: '1 week ago', other: '$n weeks ago')}";
+  String minutesAgo(int n) => "${_plural(n, one: '1 minute ago', other: '$n minutes ago')}";
+  String hoursAgo(int n) => "${_plural(n, one: '1 hour ago', other: '$n hours ago')}";
+  String daysAgo(int n) => "${_plural(n, one: '1 day ago', other: '$n days ago')}";
+  String weeksAgo(int n) => "${_plural(n, one: '1 week ago', other: '$n weeks ago')}";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':

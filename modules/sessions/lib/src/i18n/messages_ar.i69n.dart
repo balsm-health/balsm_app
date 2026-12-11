@@ -7,15 +7,8 @@ import 'messages.i69n.dart';
 String get _languageCode => 'ar';
 String get _localeName => 'ar';
 
-String _plural(int count,
-        {String? zero,
-        String? one,
-        String? two,
-        String? few,
-        String? many,
-        String? other}) =>
-    i69n.plural(count, _languageCode,
-        zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
+    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages_ar extends Messages {
   const Messages_ar();
@@ -26,17 +19,15 @@ class Messages_ar extends Messages {
   String get loadError => "تعذّر تحميل أجهزتك. حاول مجددًا.";
   String get signOutAll => "تسجيل الخروج من كل الأجهزة";
   String get signOutAllTitle => "تسجيل الخروج من كل الأجهزة؟";
-  String get signOutAllBody =>
-      "سيُنهي هذا كل الجلسات على جميع الأجهزة، بما فيها هذا الجهاز. ستحتاج إلى تسجيل الدخول مجددًا.";
+  String get signOutAllBody => "سيسجّل هذا خروجك من جميع أجهزتك، بما فيها هذا الجهاز. ستحتاج إلى تسجيل الدخول مجددًا.";
   String signedOutCount(int n) =>
       "تم تسجيل الخروج من ${_plural(n, one: 'جلسة واحدة', two: 'جلستين', few: '$n جلسات', many: '$n جلسة', other: '$n جلسة')}.";
   String get empty => "لا توجد جلسات نشطة.";
   String get thisDevice => "هذا الجهاز";
-  String get revokeTitle => "إنهاء الجلسة؟";
-  String revokeBody(String device) =>
-      "تسجيل الخروج من \"$device\"؟ سيحتاج ذلك الجهاز إلى تسجيل الدخول مجددًا.";
-  String get revokeAction => "إنهاء";
-  String get revoked => "تم إنهاء الجلسة.";
+  String get revokeTitle => "تسجيل الخروج من هذا الجهاز؟";
+  String revokeBody(String device) => "تسجيل الخروج من \"$device\"؟ سيحتاج ذلك الجهاز إلى تسجيل الدخول مجددًا.";
+  String get revokeAction => "تسجيل الخروج";
+  String get revoked => "تم تسجيل الخروج.";
   String firstSeen(String date) => "أول ظهور $date";
   String lastActive(String time) => "آخر نشاط $time";
   String get deviceGeneric => "جهاز";
@@ -54,8 +45,7 @@ class Messages_ar extends Messages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
