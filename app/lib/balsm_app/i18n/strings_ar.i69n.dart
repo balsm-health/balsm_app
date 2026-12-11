@@ -4207,7 +4207,7 @@ class RecordsStrings_ar extends RecordsStrings {
   String get att_url_hint => "https://…";
   String get att_url_bad => "لا يبدو أن هذا عنوان ويب.";
   String get att_url_note =>
-      "ÙØ­ÙØ¸ Ø¨ÙØ³Ù Ø§ÙØ¹ÙÙØ§Ù ÙÙØ· — ÙØ§ ÙÙÙØ²ÙÙ Ø´ÙØ¡Ø ÙÙÙÙØªØ­ ÙÙ Ø§ÙÙØªØµÙØ­.";
+      "يحفظ بلسم العنوان فقط — لا يُنزَّل شيء، ويُفتح في المتصفح.";
   String get att_paste_empty => "لا يوجد ما يُلصق.";
   String get att_one_file => "ملف واحد";
   String att_n_files(String n) => "$n ملفات";

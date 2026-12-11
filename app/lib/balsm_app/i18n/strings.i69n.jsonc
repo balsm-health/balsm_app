@@ -919,7 +919,7 @@
     "controlled": "Controlled",
     "dose_count(int n)": "${_plural(n, one:'1 dose', other:'$n doses')}",
     "adherence_a11y(int taken, String doses)": "Taken $taken of $doses in the last 7 days",
-    "adherence_none": "No doses were scheduled in the last 7 days",
+    "adherence_none": "No doses were scheduled in the last 7 days"
   },
   "nav": {
     "tab_home": "Home",
