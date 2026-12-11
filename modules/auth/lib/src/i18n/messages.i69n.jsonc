@@ -30,7 +30,7 @@
   },
   "identity": {
     "inUse": "This account is already used with another Balsm account. Sign in there, or use a different account.",
-    "alreadyLinked": "Another account from this provider is already connected. Disconnect it first.",
+    "alreadyLinked": "Another account from the same sign-in service is already connected. Disconnect it first.",
     "lastMethod": "You can't disconnect your only way to sign in. Connect another method first.",
     "unavailable": "This sign-in method isn't available right now.",
     "emailInUse": "This email is already used with another Balsm account. Use a different email.",
@@ -46,7 +46,7 @@
     "contactSupport(String email)": "Email $email",
     "serviceStatus": "Check service status"
   },
-  "errorLockedFor(int seconds)": "Too many tries. Try again in $seconds seconds.",
+  "errorLockedFor(int seconds)": "Too many tries. Try again in ${_plural(seconds, one:'1 second', other:'$seconds seconds')}.",
   "errorInvalidRequest": "Something you entered isn't right. Check it and try again.",
   "errorUnauthorized": "Please sign in again.",
   "errorForbidden": "You don't have access to this.",

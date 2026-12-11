@@ -6,6 +6,16 @@ import 'package:i69n/i69n.dart' as i69n;
 String get _languageCode => 'en';
 String get _localeName => 'en';
 
+String _plural(int count,
+        {String? zero,
+        String? one,
+        String? two,
+        String? few,
+        String? many,
+        String? other}) =>
+    i69n.plural(count, _languageCode,
+        zero: zero, one: one, two: two, few: few, many: many, other: other);
+
 class Messages implements i69n.I69nMessageBundle {
   const Messages();
   CountryMessages get country => CountryMessages(this);
@@ -15,7 +25,7 @@ class Messages implements i69n.I69nMessageBundle {
   IdentityMessages get identity => IdentityMessages(this);
   LockoutMessages get lockout => LockoutMessages(this);
   String errorLockedFor(int seconds) =>
-      "Too many tries. Try again in $seconds seconds.";
+      "Too many tries. Try again in ${_plural(seconds, one: '1 second', other: '$seconds seconds')}.";
   String get errorInvalidRequest =>
       "Something you entered isn't right. Check it and try again.";
   String get errorUnauthorized => "Please sign in again.";
@@ -239,7 +249,7 @@ class IdentityMessages implements i69n.I69nMessageBundle {
   String get inUse =>
       "This account is already used with another Balsm account. Sign in there, or use a different account.";
   String get alreadyLinked =>
-      "Another account from this provider is already connected. Disconnect it first.";
+      "Another account from the same sign-in service is already connected. Disconnect it first.";
   String get lastMethod =>
       "You can't disconnect your only way to sign in. Connect another method first.";
   String get unavailable => "This sign-in method isn't available right now.";

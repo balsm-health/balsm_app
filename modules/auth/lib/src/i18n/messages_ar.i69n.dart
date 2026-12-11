@@ -7,6 +7,16 @@ import 'messages.i69n.dart';
 String get _languageCode => 'ar';
 String get _localeName => 'ar';
 
+String _plural(int count,
+        {String? zero,
+        String? one,
+        String? two,
+        String? few,
+        String? many,
+        String? other}) =>
+    i69n.plural(count, _languageCode,
+        zero: zero, one: one, two: two, few: few, many: many, other: other);
+
 class Messages_ar extends Messages {
   const Messages_ar();
   CountryMessages_ar get country => CountryMessages_ar(this);
@@ -16,10 +26,10 @@ class Messages_ar extends Messages {
   IdentityMessages_ar get identity => IdentityMessages_ar(this);
   LockoutMessages_ar get lockout => LockoutMessages_ar(this);
   String errorLockedFor(int seconds) =>
-      "محاولات كثيرة. حاول مجددًا بعد $seconds ثانية.";
+      "محاولات كثيرة. حاول مجددًا بعد ${_plural(seconds, one: 'ثانية واحدة', two: 'ثانيتين', few: '$seconds ثوانٍ', many: '$seconds ثانية', other: '$seconds ثانية')}.";
   String get errorInvalidRequest =>
       "هناك شيء غير صحيح فيما أدخلته. راجعه وحاول مجددًا.";
-  String get errorUnauthorized => "يرجى تسجيل الدخول مجددًا.";
+  String get errorUnauthorized => "سجّل الدخول مرة أخرى.";
   String get errorForbidden => "ليس لديك صلاحية الوصول إلى هذا.";
   String get errorNotFound => "لم نتمكن من العثور على ذلك.";
   String get errorConflict =>
@@ -27,10 +37,10 @@ class Messages_ar extends Messages {
   String get errorValidation => "بعض البيانات غير صحيحة. راجعها وحاول مجددًا.";
   String get errorLocked => "محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.";
   String get errorRateLimited => "محاولات كثيرة. انتظر لحظة ثم حاول مجددًا.";
-  String get errorServer => "حدث خطأ من جانبنا. يرجى المحاولة بعد بضع دقائق.";
+  String get errorServer => "حدث خطأ من جانبنا. حاول مرة أخرى بعد بضع دقائق.";
   String get errorOtpExpired => "انتهت صلاحية الرمز. اطلب رمزًا جديدًا.";
   String get errorOtpInvalid => "الرمز غير صحيح. راجعه وحاول مجددًا.";
-  String get errorUnexpected => "حدث خطأ ما. يرجى المحاولة مجددًا.";
+  String get errorUnexpected => "حدث خطأ ما. حاول مرة أخرى.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -237,7 +247,7 @@ class IdentityMessages_ar extends IdentityMessages {
   String get inUse =>
       "هذا الحساب مستخدم بالفعل مع حساب آخر في بلسم. سجّل الدخول به هناك، أو استخدم حسابًا مختلفًا.";
   String get alreadyLinked =>
-      "حساب آخر من هذا المزوّد متصل بالفعل. افصله أولًا.";
+      "حساب آخر من نفس خدمة تسجيل الدخول متصل بالفعل. افصله أولًا.";
   String get lastMethod =>
       "لا يمكنك فصل طريقتك الوحيدة لتسجيل الدخول. اربط طريقة أخرى أولًا.";
   String get unavailable => "طريقة تسجيل الدخول هذه غير متاحة حاليًا.";
@@ -281,7 +291,7 @@ class LockoutMessages_ar extends LockoutMessages {
   const LockoutMessages_ar(this._parent) : super(_parent);
   String get title => "محاولات كثيرة جدًا";
   String get body =>
-      "محاولات كثيرة. تم إيقاف حسابك مؤقتًا. يرجى المحاولة لاحقًا.";
+      "محاولات كثيرة. تم إيقاف حسابك مؤقتًا. حاول مرة أخرى لاحقًا.";
   String get retry => "حاول مرة أخرى";
   String get needHelp => "تحتاج مساعدة؟";
   String contactSupport(String email) => "راسل $email";
