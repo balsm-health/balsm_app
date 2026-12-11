@@ -35,7 +35,6 @@ export 'src/cache/drift_cache_store.dart';
 export 'src/config/active_server.dart';
 export 'src/config/env_hosts.dart';
 export 'src/config/flavor.dart';
-export 'src/config/recaptcha_adapter.dart';
 export 'src/config/server_preset.dart';
 export 'src/contracts/account_read_providers.dart';
 // Cross-module read contracts (ports bound in the app composition root).
