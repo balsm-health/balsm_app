@@ -14,19 +14,19 @@ class Messages implements i69n.I69nMessageBundle {
   String get backupStatus => "Status";
   String get backupNow => "Back up now";
   String get viewRecoveryCode => "View recovery code";
-  String get rotateRecoveryCode => "Rotate recovery code";
+  String get rotateRecoveryCode => "Change recovery code";
   String get backupExplainer =>
       "Your health data is end-to-end encrypted and stored in your own cloud. Only your recovery code can unlock it — Balsm can never read or recover it. Keep your code safe.";
   String get backingUp => "Backing up…";
   String get backupComplete => "Backup complete";
   String get noBackupYet => "No backup set up yet — tap \"Back up now\".";
-  String get rotateTitle => "Rotate recovery code?";
+  String get rotateTitle => "Change recovery code?";
   String get rotateBody =>
-      "A new code will be generated and your backup re-encrypted. Your old code stops working immediately. Save the new one.";
-  String get rotateAction => "Rotate";
+      "We will make a new code and protect your backup with it. Your old code stops working right away. Save the new one.";
+  String get rotateAction => "Change";
   String get confirmIdentityTitle => "Confirm your identity";
   String get confirmIdentityBody =>
-      "Changing your country requires confirming your identity. You will be asked to re-authenticate.";
+      "Changing your country requires confirming your identity. You will be asked to sign in again.";
   String get privacyDisclosureTitle => "Privacy disclosure";
   String privacyDisclosureBody(String authority) =>
       "Your data is now governed under $authority. Please review the updated privacy terms.";

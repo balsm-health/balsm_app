@@ -24,22 +24,23 @@ class Messages_ar extends Messages {
       "لم يتم إعداد نسخة احتياطية بعد. اضغط \"نسخ احتياطي الآن\".";
   String get rotateTitle => "تغيير رمز الاسترداد؟";
   String get rotateBody =>
-      "سيُنشأ رمز جديد ويُعاد تشفير نسختك الاحتياطية. سيتوقف الرمز القديم عن العمل فورًا. احفظ الرمز الجديد.";
+      "سننشئ رمزًا جديدًا ونحمي نسختك الاحتياطية به. سيتوقف الرمز القديم عن العمل فورًا. احفظ الرمز الجديد.";
   String get rotateAction => "تغيير";
   String get confirmIdentityTitle => "تأكيد هويتك";
   String get confirmIdentityBody =>
-      "يتطلب تغيير بلدك تأكيد هويتك. سيُطلب منك تسجيل الدخول مجددًا.";
+      "يتطلب تغيير دولتك تأكيد هويتك. سيُطلب منك تسجيل الدخول مجددًا.";
   String get privacyDisclosureTitle => "إفصاح الخصوصية";
   String privacyDisclosureBody(String authority) =>
-      "تخضع بياناتك الآن لإشراف $authority. يرجى مراجعة شروط الخصوصية المحدّثة.";
+      "تخضع بياناتك الآن لإشراف $authority. راجع شروط الخصوصية المحدّثة.";
   String get iUnderstand => "فهمت";
   String get loadError => "تعذّر تحميل حسابك. حاول مجددًا.";
   String get noAccount => "لا يوجد حساب.";
-  String get countryWarning => "يتطلب تغيير البلد تأكيد الهوية.";
+  String get countryWarning => "يتطلب تغيير الدولة تأكيد الهوية.";
   String get languageIntro => "اختر لغتك المفضلة.";
   String get handleFormatHint =>
       "استخدم من 3 إلى 30 حرفًا إنجليزيًا أو رقمًا أو _ فقط.";
-  String get handleCheckFailed => "تعذّر التحقق من هذا المعرّف. حاول مجددًا.";
+  String get handleCheckFailed =>
+      "تعذّر التحقق من اسم المستخدم هذا. حاول مجددًا.";
   String get claimTitle => "احجز اسم المستخدم";
   String get claimIntro =>
       "اختر @اسم مستخدم فريدًا. يمكن للآخرين العثور عليك به.";
@@ -177,7 +178,7 @@ class AccountMessages_ar extends AccountMessages {
 class HandleMessages_ar extends HandleMessages {
   final Messages_ar _parent;
   const HandleMessages_ar(this._parent) : super(_parent);
-  String get title => "اختر المعرّف الخاص بك";
+  String get title => "اختر اسم المستخدم الخاص بك";
   String get available => "متاح";
   String get taken => "غير متاح. جرّب غيره.";
   String get placeholder => "مثال: my_name_24";
