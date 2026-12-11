@@ -140,7 +140,6 @@ class OtpMessages_ar extends OtpMessages {
   final Messages_ar _parent;
   const OtpMessages_ar(this._parent) : super(_parent);
   String get title => "أدخل رمز التحقق";
-  String get subtitle => "أرسلنا رمزًا إلى بريدك الإلكتروني";
   ErrorOtpMessages_ar get error => ErrorOtpMessages_ar(this);
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -151,8 +150,6 @@ class OtpMessages_ar extends OtpMessages {
     switch (key) {
       case 'title':
         return title;
-      case 'subtitle':
-        return subtitle;
       case 'error':
         return error;
       default:
@@ -183,8 +180,6 @@ class ErrorOtpMessages_ar extends ErrorOtpMessages {
 class SocialMessages_ar extends SocialMessages {
   final Messages_ar _parent;
   const SocialMessages_ar(this._parent) : super(_parent);
-  String get title => "تابع باستخدام";
-  String get subtitle => "استخدم حساب Google أو Apple لتسجيل الدخول بأمان.";
   String get google => "المتابعة باستخدام Google";
   String get apple => "المتابعة باستخدام Apple";
   ErrorSocialMessages_ar get error => ErrorSocialMessages_ar(this);
@@ -195,10 +190,6 @@ class SocialMessages_ar extends SocialMessages {
           as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
-      case 'title':
-        return title;
-      case 'subtitle':
-        return subtitle;
       case 'google':
         return google;
       case 'apple':
@@ -215,11 +206,7 @@ class ErrorSocialMessages_ar extends ErrorSocialMessages {
   final SocialMessages_ar _parent;
   const ErrorSocialMessages_ar(this._parent) : super(_parent);
   String get google => "تعذّر تسجيل الدخول عبر Google. حاول مرة أخرى.";
-  String get googleToken =>
-      "تعذّر الحصول على رمز تسجيل الدخول من Google. حاول مرة أخرى.";
   String get apple => "تعذّر تسجيل الدخول عبر Apple. حاول مرة أخرى.";
-  String get appleToken =>
-      "تعذّر الحصول على رمز تسجيل الدخول من Apple. حاول مرة أخرى.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -229,12 +216,8 @@ class ErrorSocialMessages_ar extends ErrorSocialMessages {
     switch (key) {
       case 'google':
         return google;
-      case 'googleToken':
-        return googleToken;
       case 'apple':
         return apple;
-      case 'appleToken':
-        return appleToken;
       default:
         return super[key];
     }
@@ -292,10 +275,6 @@ class LockoutMessages_ar extends LockoutMessages {
   String get title => "محاولات كثيرة جدًا";
   String get body =>
       "محاولات كثيرة. تم إيقاف حسابك مؤقتًا. حاول مرة أخرى لاحقًا.";
-  String get retry => "حاول مرة أخرى";
-  String get needHelp => "تحتاج مساعدة؟";
-  String contactSupport(String email) => "راسل $email";
-  String get serviceStatus => "تحقق من حالة الخدمة";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -307,14 +286,6 @@ class LockoutMessages_ar extends LockoutMessages {
         return title;
       case 'body':
         return body;
-      case 'retry':
-        return retry;
-      case 'needHelp':
-        return needHelp;
-      case 'contactSupport':
-        return contactSupport;
-      case 'serviceStatus':
-        return serviceStatus;
       default:
         return super[key];
     }

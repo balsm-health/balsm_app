@@ -11,21 +11,16 @@
   },
   "otp": {
     "title": "Enter verification code",
-    "subtitle": "We sent a code to your email",
     "error": {
       "invalid": "That code isn't right. Check it and try again."
     }
   },
   "social": {
-    "title": "Continue with",
-    "subtitle": "Use your Google or Apple account to sign in securely.",
     "google": "Continue with Google",
     "apple": "Continue with Apple",
     "error": {
       "google": "Couldn't sign in with Google. Please try again.",
-      "googleToken": "Couldn't sign in with Google. Please try again.",
-      "apple": "Couldn't sign in with Apple. Please try again.",
-      "appleToken": "Couldn't sign in with Apple. Please try again."
+      "apple": "Couldn't sign in with Apple. Please try again."
     }
   },
   "identity": {
@@ -40,11 +35,7 @@
   },
   "lockout": {
     "title": "Too many attempts",
-    "body": "Too many tries. Your account is paused for a little while. Please try again later.",
-    "retry": "Try again",
-    "needHelp": "Need help?",
-    "contactSupport(String email)": "Email $email",
-    "serviceStatus": "Check service status"
+    "body": "Too many tries. Your account is paused for a little while. Please try again later."
   },
   "errorLockedFor(int seconds)": "Too many tries. Try again in ${_plural(seconds, one:'1 second', other:'$seconds seconds')}.",
   "errorInvalidRequest": "Something you entered isn't right. Check it and try again.",

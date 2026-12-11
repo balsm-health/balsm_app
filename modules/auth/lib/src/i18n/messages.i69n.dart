@@ -143,7 +143,6 @@ class OtpMessages implements i69n.I69nMessageBundle {
   final Messages _parent;
   const OtpMessages(this._parent);
   String get title => "Enter verification code";
-  String get subtitle => "We sent a code to your email";
   ErrorOtpMessages get error => ErrorOtpMessages(this);
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -154,8 +153,6 @@ class OtpMessages implements i69n.I69nMessageBundle {
     switch (key) {
       case 'title':
         return title;
-      case 'subtitle':
-        return subtitle;
       case 'error':
         return error;
       default:
@@ -186,9 +183,6 @@ class ErrorOtpMessages implements i69n.I69nMessageBundle {
 class SocialMessages implements i69n.I69nMessageBundle {
   final Messages _parent;
   const SocialMessages(this._parent);
-  String get title => "Continue with";
-  String get subtitle =>
-      "Use your Google or Apple account to sign in securely.";
   String get google => "Continue with Google";
   String get apple => "Continue with Apple";
   ErrorSocialMessages get error => ErrorSocialMessages(this);
@@ -199,10 +193,6 @@ class SocialMessages implements i69n.I69nMessageBundle {
           as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
-      case 'title':
-        return title;
-      case 'subtitle':
-        return subtitle;
       case 'google':
         return google;
       case 'apple':
@@ -219,9 +209,7 @@ class ErrorSocialMessages implements i69n.I69nMessageBundle {
   final SocialMessages _parent;
   const ErrorSocialMessages(this._parent);
   String get google => "Couldn't sign in with Google. Please try again.";
-  String get googleToken => "Couldn't sign in with Google. Please try again.";
   String get apple => "Couldn't sign in with Apple. Please try again.";
-  String get appleToken => "Couldn't sign in with Apple. Please try again.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -231,12 +219,8 @@ class ErrorSocialMessages implements i69n.I69nMessageBundle {
     switch (key) {
       case 'google':
         return google;
-      case 'googleToken':
-        return googleToken;
       case 'apple':
         return apple;
-      case 'appleToken':
-        return appleToken;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -294,10 +278,6 @@ class LockoutMessages implements i69n.I69nMessageBundle {
   String get title => "Too many attempts";
   String get body =>
       "Too many tries. Your account is paused for a little while. Please try again later.";
-  String get retry => "Try again";
-  String get needHelp => "Need help?";
-  String contactSupport(String email) => "Email $email";
-  String get serviceStatus => "Check service status";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -309,14 +289,6 @@ class LockoutMessages implements i69n.I69nMessageBundle {
         return title;
       case 'body':
         return body;
-      case 'retry':
-        return retry;
-      case 'needHelp':
-        return needHelp;
-      case 'contactSupport':
-        return contactSupport;
-      case 'serviceStatus':
-        return serviceStatus;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
