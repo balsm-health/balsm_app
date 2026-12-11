@@ -28,11 +28,11 @@ void main() {
   testWidgets('saving without a name flags the name and clears once typed', (tester) async {
     await pump(tester);
     await save(tester);
-    expect(find.text('Name is required'), findsOneWidget);
+    expect(find.text('Enter the medicine name.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'x');
     await save(tester);
-    expect(find.text('Name is required'), findsNothing);
+    expect(find.text('Enter the medicine name.'), findsNothing);
   });
 
   testWidgets('the day picker shows only for a schedule that is not daily', (tester) async {

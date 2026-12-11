@@ -7,8 +7,15 @@ import 'messages.i69n.dart';
 String get _languageCode => 'ar';
 String get _localeName => 'ar';
 
-String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
-    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count,
+        {String? zero,
+        String? one,
+        String? two,
+        String? few,
+        String? many,
+        String? other}) =>
+    i69n.plural(count, _languageCode,
+        zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages_ar extends Messages {
   const Messages_ar();
@@ -32,21 +39,22 @@ class Messages_ar extends Messages {
   String get endDateOptional => "تاريخ الانتهاء (اختياري)";
   String get controlledSubstance => "مادة خاضعة للرقابة";
   String get saveMedication => "حفظ الدواء";
-  String get nameRequired => "الاسم مطلوب";
+  String get nameRequired => "أدخل اسم الدواء.";
   String get selectDay => "اختر يومًا واحدًا على الأقل";
-  String get saveError => "تعذّر حفظ الدواء";
+  String get saveError => "تعذّر حفظ هذا الدواء. حاول مجددًا.";
   String get removeTime => "إزالة الوقت";
   String get dateNotSet => "تحديد";
   String get dayInitials => "ن|ث|ر|خ|ج|س|ح";
-  String get weekdaysShort => "الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد";
+  String get weekdaysShort =>
+      "الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد";
   String get historyTitle => "سجل الجرعات";
-  String get historyLoadError => "تعذّر تحميل سجل الجرعات.";
+  String get historyLoadError => "تعذّر تحميل سجل جرعاتك. حاول مجددًا.";
   String get historyEmpty => "لا يوجد سجل جرعات بعد.";
   String snoozedUntil(String time) => "مؤجلة حتى $time";
   String get correction => "تصحيح";
   String get listTitle => "الأدوية";
   String get addShort => "إضافة";
-  String get listLoadError => "تعذّر تحميل الأدوية.";
+  String get listLoadError => "تعذّر تحميل أدويتك. حاول مجددًا.";
   String get controlled => "خاضع للرقابة";
   String get inactive => "غير نشط";
   String get active => "نشط";
@@ -57,9 +65,9 @@ class Messages_ar extends Messages {
       "كل ${_plural(n, one: 'ساعة', two: 'ساعتين', few: '$n ساعات', many: '$n ساعة', other: '$n ساعة')} بدءًا من $times";
   String scheduleEveryDays(int n, String times) =>
       "كل ${_plural(n, one: 'يوم', two: 'يومين', few: '$n أيام', many: '$n يومًا', other: '$n يوم')} · $times";
-  String get todayLoadError => "تعذّر تحميل جرعات اليوم.";
+  String get todayLoadError => "تعذّر تحميل جرعات اليوم. حاول مجددًا.";
   String get todayEmpty => "لا توجد جرعات مجدولة اليوم.";
-  String get recordError => "تعذّر تسجيل الجرعة";
+  String get recordError => "تعذّر تسجيل هذه الجرعة. حاول مجددًا.";
   String get snooze => "تأجيل";
   String get skip => "تخطٍّ";
   String get due => "مستحق";
@@ -69,7 +77,8 @@ class Messages_ar extends Messages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'list':
@@ -189,7 +198,8 @@ class ListMessages_ar extends ListMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'empty':
@@ -207,7 +217,8 @@ class TodayMessages_ar extends TodayMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -229,7 +240,8 @@ class OutcomeMessages_ar extends OutcomeMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'taken':
@@ -255,7 +267,8 @@ class NotificationMessages_ar extends NotificationMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'body':
