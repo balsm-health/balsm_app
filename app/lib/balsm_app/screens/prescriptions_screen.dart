@@ -588,7 +588,7 @@ void _showFullScreenQr(BuildContext context, PatientAppState s, String reference
 }
 
 /// `{n} medications` / `1 medication`, per the design's list subtitle.
-String _itemCount(PatientAppState s, int n) => n == 1 ? s.strings.meds.rx_med_one : s.strings.meds.rx_meds_n('$n');
+String _itemCount(PatientAppState s, int n) => s.strings.meds.med_count(n);
 
 /// `.card` on cream with the QR and its reference underneath.
 class _QrBlock extends StatelessWidget {

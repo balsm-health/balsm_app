@@ -2780,8 +2780,6 @@ class MedsStrings_ar extends MedsStrings {
   String get rx_expired => "منتهية";
   String get rx_valid_until => "صالحة حتى";
   String get rx_issued => "تاريخ الإصدار";
-  String get rx_med_one => "دواء واحد";
-  String rx_meds_n(String n) => "$n أدوية";
   String get rx_show => "أظهر للصيدلاني";
   String get rx_scan => "امسح للصرف";
   String get rx_add => "إضافة وصفة";
@@ -2946,10 +2944,6 @@ class MedsStrings_ar extends MedsStrings {
         return rx_valid_until;
       case 'rx_issued':
         return rx_issued;
-      case 'rx_med_one':
-        return rx_med_one;
-      case 'rx_meds_n':
-        return rx_meds_n;
       case 'rx_show':
         return rx_show;
       case 'rx_scan':
@@ -4243,8 +4237,8 @@ class RecordsStrings_ar extends RecordsStrings {
   String get att_url_note =>
       "يحفظ بلسم العنوان فقط — لا يُنزَّل شيء، ويُفتح في المتصفح.";
   String get att_paste_empty => "لا يوجد ما يُلصق.";
-  String get att_one_file => "ملف واحد";
-  String att_n_files(String n) => "$n ملفات";
+  String att_n_files(int n) =>
+      "${_plural(n, one: 'ملف واحد', two: 'ملفان', few: '$n ملفات', many: '$n ملفًا', other: '$n ملف')}";
   String get att_a11y_photo => "مرفق صورة";
   String get att_a11y_pdf => "مرفق PDF";
   String att_a11y_of(String n, String total) => "$n من $total";
@@ -4400,8 +4394,6 @@ class RecordsStrings_ar extends RecordsStrings {
         return att_url_note;
       case 'att_paste_empty':
         return att_paste_empty;
-      case 'att_one_file':
-        return att_one_file;
       case 'att_n_files':
         return att_n_files;
       case 'att_a11y_photo':
@@ -4561,8 +4553,10 @@ class StorageStrings_ar extends StorageStrings {
   String get store_device => "الجهاز";
   String get store_device_only_sum => "على هذا الجهاز فقط";
   String store_device_plus(String target) => "الجهاز و$target";
-  String store_device_plus_n(String n) => "الجهاز و$n سحابات";
-  String store_places(String n) => "$n أماكن";
+  String store_device_plus_n(int n) =>
+      "الجهاز + ${_plural(n, one: 'سحابة واحدة', two: 'سحابتان', few: '$n سحابات', many: '$n سحابة', other: '$n سحابة')}";
+  String store_places(int n) =>
+      "${_plural(n, one: 'مكان واحد', two: 'مكانان', few: '$n أماكن', many: '$n مكانًا', other: '$n مكان')}";
   String get store_where => "مكان الحفظ";
   String get store_loc_label => "مكان الحفظ";
   String get store_encrypted_note =>

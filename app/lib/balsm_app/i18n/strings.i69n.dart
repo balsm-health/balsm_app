@@ -2581,8 +2581,6 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get rx_expired => "Expired";
   String get rx_valid_until => "Valid until";
   String get rx_issued => "Issued";
-  String get rx_med_one => "1 medication";
-  String rx_meds_n(String n) => "$n medications";
   String get rx_show => "Show to pharmacist";
   String get rx_scan => "Scan to dispense";
   String get rx_add => "Add prescription";
@@ -2739,10 +2737,6 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return rx_valid_until;
       case 'rx_issued':
         return rx_issued;
-      case 'rx_med_one':
-        return rx_med_one;
-      case 'rx_meds_n':
-        return rx_meds_n;
       case 'rx_show':
         return rx_show;
       case 'rx_scan':
@@ -3992,8 +3986,8 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String get att_url_note =>
       "Balsm stores the address only — nothing is downloaded, and it opens in your browser.";
   String get att_paste_empty => "Nothing to paste.";
-  String get att_one_file => "1 file";
-  String att_n_files(String n) => "$n files";
+  String att_n_files(int n) =>
+      "${_plural(n, one: '1 file', other: '$n files')}";
   String get att_a11y_photo => "Photo attachment";
   String get att_a11y_pdf => "PDF attachment";
   String att_a11y_of(String n, String total) => "$n of $total";
@@ -4146,8 +4140,6 @@ class RecordsStrings implements i69n.I69nMessageBundle {
         return att_url_note;
       case 'att_paste_empty':
         return att_paste_empty;
-      case 'att_one_file':
-        return att_one_file;
       case 'att_n_files':
         return att_n_files;
       case 'att_a11y_photo':
@@ -4305,8 +4297,10 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_device => "Device";
   String get store_device_only_sum => "This device only";
   String store_device_plus(String target) => "Device + $target";
-  String store_device_plus_n(String n) => "Device + $n clouds";
-  String store_places(String n) => "$n places";
+  String store_device_plus_n(int n) =>
+      "Device + ${_plural(n, one: '1 cloud', other: '$n clouds')}";
+  String store_places(int n) =>
+      "${_plural(n, one: '1 place', other: '$n places')}";
   String get store_where => "Where it’s stored";
   String get store_loc_label => "Stored on";
   String get store_encrypted_note =>
