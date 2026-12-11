@@ -6,15 +6,8 @@ import 'package:i69n/i69n.dart' as i69n;
 String get _languageCode => 'en';
 String get _localeName => 'en';
 
-String _plural(int count,
-        {String? zero,
-        String? one,
-        String? two,
-        String? few,
-        String? many,
-        String? other}) =>
-    i69n.plural(count, _languageCode,
-        zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
+    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages implements i69n.I69nMessageBundle {
   const Messages();
@@ -56,13 +49,11 @@ class Messages implements i69n.I69nMessageBundle {
   String get controlled => "Controlled";
   String get inactive => "Inactive";
   String get active => "Active";
-  String get listEmptyBody =>
-      "Add your first medication to start tracking doses.";
+  String get listEmptyBody => "Add your first medication to start tracking doses.";
   String scheduleDailyAt(String times) => "Daily · $times";
   String scheduleOnceAt(String times) => "Once · $times";
   String scheduleEveryHours(int n, String times) => "Every ${n}h from $times";
-  String scheduleEveryDays(int n, String times) =>
-      "Every ${_plural(n, one: 'day', other: '$n days')} · $times";
+  String scheduleEveryDays(int n, String times) => "Every ${_plural(n, one: 'day', other: '$n days')} · $times";
   String get todayLoadError => "Couldn't load today's doses. Try again.";
   String get todayEmpty => "No doses scheduled today.";
   String get recordError => "Couldn't record this dose. Try again.";
@@ -70,15 +61,12 @@ class Messages implements i69n.I69nMessageBundle {
   String get skip => "Skip";
   String get due => "Due";
   String get take => "Take";
-  String get missedBanner =>
-      "You have missed doses today. Review and update them below.";
-  String get dedupBody =>
-      "Some dose entries appeared twice and were merged. Review your today list.";
+  String get missedBanner => "You have missed doses today. Review and update them below.";
+  String get dedupBody => "Some dose entries appeared twice and were merged. Check today's list.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'list':
@@ -198,8 +186,7 @@ class ListMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'empty':
@@ -217,8 +204,7 @@ class TodayMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -240,8 +226,7 @@ class OutcomeMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'taken':
@@ -267,8 +252,7 @@ class NotificationMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'body':
