@@ -14,7 +14,7 @@ class Messages implements i69n.I69nMessageBundle {
   SeverityMessages get severity => SeverityMessages(this);
   String get conditions => "Conditions";
   String get contacts => "Emergency contacts";
-  String get loadError => "Could not load profile";
+  String get loadError => "Couldn't load your profile. Try again.";
   String get noAllergies => "No allergies added";
   String get controlled => "Controlled";
   String get remove => "Remove";
@@ -38,7 +38,8 @@ class Messages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -109,7 +110,8 @@ class AllergiesMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'label':
@@ -131,7 +133,8 @@ class SeverityMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'mild':

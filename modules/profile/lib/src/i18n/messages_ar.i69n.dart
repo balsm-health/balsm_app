@@ -15,7 +15,7 @@ class Messages_ar extends Messages {
   SeverityMessages_ar get severity => SeverityMessages_ar(this);
   String get conditions => "الحالات الصحية";
   String get contacts => "جهات اتصال الطوارئ";
-  String get loadError => "تعذّر تحميل الملف الصحي";
+  String get loadError => "تعذّر تحميل ملفك الصحي. حاول مجددًا.";
   String get noAllergies => "لم تُضف أي حساسية";
   String get controlled => "خاضع للرقابة";
   String get remove => "إزالة";
@@ -39,7 +39,8 @@ class Messages_ar extends Messages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -110,7 +111,8 @@ class AllergiesMessages_ar extends AllergiesMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'label':
@@ -132,7 +134,8 @@ class SeverityMessages_ar extends SeverityMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'mild':

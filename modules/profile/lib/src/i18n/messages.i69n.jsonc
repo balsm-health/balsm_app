@@ -14,7 +14,7 @@
   },
   "conditions": "Conditions",
   "contacts": "Emergency contacts",
-  "loadError": "Could not load profile",
+  "loadError": "Couldn't load your profile. Try again.",
   "noAllergies": "No allergies added",
   "controlled": "Controlled",
   "remove": "Remove",
