@@ -11,8 +11,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../kit.dart';
 import '../routes.dart';
+import 'balsm_mark.dart';
 
 /// The verified-address shortcut (linking.jsx `LnLinkDialog`): [provider]
 /// (Google for a Gmail / Workspace address, Apple for iCloud, Gmail, Outlook…)
@@ -370,14 +370,7 @@ class _LinkMarks extends AnimatedWidget {
                   opacity: slide,
                   child: Transform.translate(
                     offset: Offset(28 * dir * (1 - slide), 0),
-                    child: IconSquare(
-                      LucideIcons.flower2,
-                      bg: a.bg,
-                      fg: a.d,
-                      size: 46,
-                      iconSize: 26,
-                      radius: AppRadii.control,
-                    ),
+                    child: const BalsmMarkTile(),
                   ),
                 ),
               ],

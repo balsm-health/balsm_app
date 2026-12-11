@@ -13,6 +13,7 @@ import '../auth/account_link_controller.dart';
 import '../kit.dart';
 import '../responsive.dart';
 import '../widgets/auth_fields.dart';
+import '../widgets/balsm_mark.dart';
 
 /// Opens "existing account found" over the sign-in screen and returns how it
 /// ended (null when the route was removed some other way).
@@ -276,7 +277,6 @@ class _Pair extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = AppScope.of(context).accent;
     return ExcludeSemantics(
       child: Padding(
         padding: const EdgeInsetsDirectional.only(top: 4, bottom: 18),
@@ -286,7 +286,7 @@ class _Pair extends StatelessWidget {
             const SizedBox(width: 10),
             const Icon(LucideIcons.link2, size: 20, color: AppColors.textTertiary),
             const SizedBox(width: 10),
-            IconSquare(LucideIcons.flower2, bg: a.bg, fg: a.d, size: 44, iconSize: 24, radius: AppRadii.control),
+            const BalsmMarkTile(size: 44, markSize: 30),
           ],
         ),
       ),
