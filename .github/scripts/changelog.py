@@ -97,7 +97,7 @@ def check(base):
 
     old = re.search(r'^version:.*$', git('show', f'{base}:{PUBSPEC}'), re.M)
     new = re.search(r'^version:.*$', PUBSPEC.read_text(), re.M)
-    if old and new and old.group(0) != new.group(0):
+    if old and new and old.group(0) != new.group(0) and new.group(0) not in released_version_lines():
         errors.append(f'{PUBSPEC} version changed ({old.group(0)} → {new.group(0)}). '
                       'Leave it: Promote raises it from the changelog notes when it releases.')
 
@@ -120,6 +120,20 @@ def check(base):
             print(f'::error::{e}')
         sys.exit(1)
     print(f'Changelog notes OK: {", ".join(added) or "none needed"}.')
+
+
+def released_version_lines():
+    """The `version:` lines at the production release tags (vX.Y.Z). A pull
+    request may carry one of them: that records a release already made (its
+    release commit coming back to a branch, which a squash merge leaves out of
+    the history), it does not raise the version."""
+    tags = [t for t in git('tag', '-l', 'v*').split() if re.fullmatch(r'v\d+\.\d+\.\d+', t)]
+    return {
+        m.group(0)
+        for t in tags
+        for m in [re.search(r'^version:.*$', git('show', f'{t}:{PUBSPEC}'), re.M)]
+        if m
+    }
 
 
 def released_versions():
