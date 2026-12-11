@@ -7,8 +7,15 @@ import 'messages.i69n.dart';
 String get _languageCode => 'ar';
 String get _localeName => 'ar';
 
-String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
-    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count,
+        {String? zero,
+        String? one,
+        String? two,
+        String? few,
+        String? many,
+        String? other}) =>
+    i69n.plural(count, _languageCode,
+        zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages_ar extends Messages {
   const Messages_ar();
@@ -16,7 +23,7 @@ class Messages_ar extends Messages {
   String get current => "الجلسة الحالية";
   String get revoke => "تسجيل الخروج";
   String get offline => "يحتاج نشاط تسجيل الدخول إلى اتصال بالإنترنت.";
-  String get loadError => "تعذّر تحميل الجلسات.";
+  String get loadError => "تعذّر تحميل أجهزتك. حاول مجددًا.";
   String get signOutAll => "تسجيل الخروج من كل الأجهزة";
   String get signOutAllTitle => "تسجيل الخروج من كل الأجهزة؟";
   String get signOutAllBody =>
@@ -26,7 +33,8 @@ class Messages_ar extends Messages {
   String get empty => "لا توجد جلسات نشطة.";
   String get thisDevice => "هذا الجهاز";
   String get revokeTitle => "إنهاء الجلسة؟";
-  String revokeBody(String device) => "تسجيل الخروج من \"$device\"؟ سيحتاج ذلك الجهاز إلى تسجيل الدخول مجددًا.";
+  String revokeBody(String device) =>
+      "تسجيل الخروج من \"$device\"؟ سيحتاج ذلك الجهاز إلى تسجيل الدخول مجددًا.";
   String get revokeAction => "إنهاء";
   String get revoked => "تم إنهاء الجلسة.";
   String firstSeen(String date) => "أول ظهور $date";
@@ -46,7 +54,8 @@ class Messages_ar extends Messages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':

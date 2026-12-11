@@ -5,7 +5,7 @@
   "current": "Current session",
   "revoke": "Sign out",
   "offline": "Sign-in activity needs a connection.",
-  "loadError": "Could not load sessions.",
+  "loadError": "Couldn't load your devices. Try again.",
   "signOutAll": "Sign out everywhere",
   "signOutAllTitle": "Sign out everywhere?",
   "signOutAllBody": "This revokes every session on all devices, including this one. You will need to sign in again.",
