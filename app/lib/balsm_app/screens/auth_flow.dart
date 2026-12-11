@@ -637,6 +637,8 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
     final cred = ref.watch(credentialsControllerProvider);
     final busy = cred.submitting;
     final error = _errorText(s, cred.error);
+    // Once something is typed, say in words what the disabled button waits for.
+    final waitingFor = error != null || busy || (ctrl.text.isEmpty && pwCtrl.text.isEmpty) ? null : _blockedReason(s);
     final (title, help, cta) = switch (s.authIntent) {
       AuthIntent.signUp => (a.signup_title, a.signup_help, a.signup_send),
       AuthIntent.signIn => (a.signin_title, a.signin_help, busy ? a.pw_signing_in : a.pw_signin),
@@ -660,6 +662,15 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                   textAlign: TextAlign.center,
                   style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
                 ),
+              ),
+            ),
+          if (waitingFor != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                waitingFor,
+                textAlign: TextAlign.center,
+                style: Typo.meta(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
             ),
           Opacity(
