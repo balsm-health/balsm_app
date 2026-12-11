@@ -201,7 +201,8 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
             Variable<String>(key.value),
             Variable<String>(profile.value),
           ],
-          readsFrom: {/* TODO: medications table after build_runner */},
+          // shortcut: the table is raw SQL, so drift cannot see writes and this stream emits once; nothing listens yet, upgrade before a screen watches it.
+          readsFrom: {},
         )
         .watch()
         .asyncMap(
@@ -219,7 +220,8 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
           'SELECT * FROM $_kMedicationsTable WHERE health_profile_id = ? '
           'ORDER BY name COLLATE NOCASE ASC',
           variables: [Variable<String>(profile.value)],
-          readsFrom: {/* TODO: medications table after build_runner */},
+          // shortcut: the table is raw SQL, so drift cannot see writes and this stream emits once; nothing listens yet, upgrade before a screen watches it.
+          readsFrom: {},
         )
         .watch()
         .asyncMap((rows) => _withHistories(rows, profile));
