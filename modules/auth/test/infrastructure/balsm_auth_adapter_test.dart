@@ -48,20 +48,20 @@ void main() {
     final e = await failWith(const ApiException(code: 'RateLimitExceeded', statusCode: 429));
 
     expect(e.code, 'RateLimitExceeded');
-    expect(e.message, 'Too many requests. Please wait before trying again.');
+    expect(e.message, 'Too many tries. Please wait a moment and try again.');
   });
 
   test('an unknown body code falls back to the status-derived message', () async {
     final e = await failWith(const ApiException(code: 'CountryDenied', statusCode: 403));
 
     expect(e.code, 'CountryDenied', reason: 'callers still branch on the server code');
-    expect(e.message, 'Access denied.');
+    expect(e.message, "You don't have access to this.");
   });
 
   test('a status-derived code keeps its own message', () async {
     final e = await failWith(const ApiException(code: 'not_found', statusCode: 404));
 
-    expect(e.message, 'The requested resource was not found.');
+    expect(e.message, "We couldn't find that.");
   });
 
   group('existing account found', () {
