@@ -19,7 +19,7 @@
   "controlled": "خاضع للرقابة",
   "remove": "إزالة",
   "removeNamed(String name)": "إزالة $name",
-  "chronicConditions": "الأمراض المزمنة",
+  "chronicConditions": "الحالات الصحية المزمنة",
   "noConditions": "لم تُضف أي حالات",
   "noContacts": "لم تُضف جهات اتصال للطوارئ",
   "primary": "أساسي",
