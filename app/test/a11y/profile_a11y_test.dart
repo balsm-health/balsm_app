@@ -334,6 +334,21 @@ void main() {
       await expectAccessible(tester);
       handle.dispose();
     });
+
+    testWidgets('personal details: a name with digits says so in words and passes the guidelines', (tester) async {
+      final handle = tester.ensureSemantics();
+      final state = PatientAppState();
+      await pump(tester, PersonalDetailsScreen(s: state), state: state);
+      final first = find.descendant(
+        of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == state.strings.onboarding.pf_fname),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(first, '12345');
+      await tester.pump();
+      expect(find.text(state.strings.onboarding.pf_name_bad), findsOne);
+      await expectAccessible(tester);
+      handle.dispose();
+    });
   });
 
   group('Sheets', () {

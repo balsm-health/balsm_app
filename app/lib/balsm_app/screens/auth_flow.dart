@@ -1975,11 +1975,19 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     unawaited(enterAfterSignIn(context, ref, s));
   }
 
+  /// What is wrong with the first or last name, in words; null when they are fine.
+  String? _nameProblem(PatientAppState s) => switch (nameIssue(first.text) ?? nameIssue(last.text)) {
+        null => null,
+        NameIssue.badCharacters => s.strings.onboarding.pf_name_bad,
+        NameIssue.tooLong => s.strings.onboarding.pf_name_long,
+      };
+
   /// Why Create is disabled, first missing field first; null when nothing is.
   String? _blockedReason(PatientAppState s, Object? dob) {
     final f = s.strings.family;
     final handle = ref.watch(handleCheckProvider(_handleKey).select((h) => h.status));
     if ('${first.text} ${last.text}'.trim().length <= 1) return f.f_a11y_need_name;
+    if (_nameProblem(s) case final problem?) return problem;
     if (dob == null) return f.f_a11y_need_dob;
     return switch (handle) {
       UsernameStatus.taken => s.strings.auth.un_taken,
@@ -1995,7 +2003,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     final s = AppScope.of(context);
     final draft = ref.watch(profileSetupDraftProvider(_form));
     final handleOk = ref.watch(handleCheckProvider(_handleKey).select((h) => h.acceptable));
-    final ok = '${first.text} ${last.text}'.trim().length > 1 && draft.dob != null && handleOk;
+    final ok = '${first.text} ${last.text}'.trim().length > 1 && _nameProblem(s) == null && draft.dob != null && handleOk;
     return ColoredBox(
       color: AppColors.cream50,
       child: SafeArea(
@@ -2047,6 +2055,17 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                           ),
                         ],
                       ),
+                      if (_nameProblem(s) case final problem?)
+                        LiveMessage(
+                          message: problem,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              problem,
+                              style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 16),
                       _UsernameField(controller: handle, checkKey: _handleKey, s: s),
                       const SizedBox(height: 16),
