@@ -382,7 +382,7 @@ void main() {
         await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text(key)));
       }
       await tester.pump();
-      final message = c.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax);
+      final message = c.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender);
       expect(find.text(message), findsOne);
       expect(find.bySemanticsLabel(message), findsWidgets);
       await expectAccessible(tester, shared: [find.byType(NumPad)]);
@@ -410,7 +410,7 @@ void main() {
       // "6" is on its way to "60".
       await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text('6')));
       await tester.pump();
-      expect(find.text(s.strings.checkin.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax)), findsNothing);
+      expect(find.text(s.strings.checkin.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender)), findsNothing);
       handle.dispose();
     });
   }

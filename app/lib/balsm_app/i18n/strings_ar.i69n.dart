@@ -128,11 +128,17 @@ class AuthStrings_ar extends AuthStrings {
   String get un_label => "المعرّف";
   String get un_ph => "مثال: my_name_24";
   String get un_avail => "متاح";
-  String get un_taken => "غير متاح. جرّب غيره.";
+  String un_taken(Gender gender) =>
+      "غير متاح. جرّب${_select(gender, {'female': 'ي', 'other': ''})} غيره.";
   String get un_checking => "جارٍ التحقق…";
-  String get un_invalid =>
-      "استخدم من 3 إلى 30 حرفًا إنجليزيًا أو رقمًا أو _ فقط.";
-  String get un_required => "اختر معرّفًا للمتابعة.";
+  String un_invalid(Gender gender) => "استخدم${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} من 3 إلى 30 حرفًا إنجليزيًا أو رقمًا أو _ فقط.";
+  String un_required(Gender gender) => "اختر${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} اسم مستخدم للمتابعة.";
   String get ph_terms_pre => "بالمتابعة فإنك توافق على";
   String get ph_terms_link => "شروط بلسم";
   String get ph_terms_and => "و";
@@ -1341,18 +1347,42 @@ class CheckinStrings_ar extends CheckinStrings {
             'female': 'ي',
             'other': ''
           })} من الحفظ.";
-  String get continue_blocked => "أكمل هذه الخطوة للمتابعة.";
-  String err_sys(int min, int max) =>
-      "الانقباضي (الرقم العلوي): أدخل من $min إلى $max.";
-  String err_dia(int min, int max) =>
-      "الانبساطي (الرقم السفلي): أدخل من $min إلى $max.";
+  String continue_blocked(Gender gender) => "أكمل${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} هذه الخطوة للمتابعة.";
+  String err_sys(int min, int max, Gender gender) =>
+      "الانقباضي (الرقم العلوي): أدخل${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} من $min إلى $max.";
+  String err_dia(int min, int max, Gender gender) =>
+      "الانبساطي (الرقم السفلي): أدخل${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} من $min إلى $max.";
   String get err_bp_order =>
       "يجب أن يكون الانقباضي (الرقم العلوي) أكبر من الانبساطي (الرقم السفلي).";
-  String err_glucose(int min, int max) => "مستوى السكر: أدخل من $min إلى $max.";
-  String err_weight(String min, String max) =>
-      "الوزن: أدخل من $min إلى $max كجم.";
-  String err_spo2(int min, int max) => "نسبة الأكسجين: أدخل من $min إلى $max.";
-  String err_pulse(int min, int max) => "معدل النبض: أدخل من $min إلى $max.";
+  String err_glucose(int min, int max, Gender gender) =>
+      "مستوى السكر: أدخل${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} من $min إلى $max.";
+  String err_weight(String min, String max, Gender gender) =>
+      "الوزن: أدخل${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} من $min إلى $max كجم.";
+  String err_spo2(int min, int max, Gender gender) =>
+      "نسبة الأكسجين: أدخل${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} من $min إلى $max.";
+  String err_pulse(int min, int max, Gender gender) =>
+      "معدل النبض: أدخل${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} من $min إلى $max.";
   String get ql_discard_title => "تجاهل هذا التسجيل؟";
   String get ql_discard_body => "لن يُحفظ ما أدخلته.";
   String get ql_discard => "تجاهل";
@@ -3207,8 +3237,12 @@ class OnboardingStrings_ar extends OnboardingStrings {
   String get pf_lname_ph => "مثال: حسن";
   String get pf_dob => "تاريخ الميلاد";
   String get pf_dob_ph => "اضغط لاختيار التاريخ";
-  String get pf_name_bad => "استخدم حروفًا فقط. المسافات و - و ' مسموحة.";
-  String get pf_name_long => "استخدم حتى 50 حرفًا.";
+  String pf_name_bad(Gender gender) => "استخدم${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} حروفًا فقط. المسافات و - و ' مسموحة.";
+  String pf_name_long(Gender gender) =>
+      "استخدم${_select(gender, {'female': 'ي', 'other': ''})} حتى 50 حرفًا.";
   String get pf_gender => "النوع";
   String get pf_female => "أنثى";
   String get pf_male => "ذكر";
@@ -4737,7 +4771,10 @@ class MapPacksStrings_ar extends MapPacksStrings {
   String get not_downloaded => "غير مُنزّلة";
   String get downloaded => "تم التنزيل";
   String get update_available => "يتوفر تحديث";
-  String get failed => "تعذّر التنزيل. حاول مجددًا.";
+  String failed(Gender gender) => "تعذّر التنزيل. حاول${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} مجددًا.";
   String get download => "تنزيل";
   String get update => "تحديث";
   String get retry => "إعادة المحاولة";

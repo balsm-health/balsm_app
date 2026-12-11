@@ -125,10 +125,11 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get un_label => "Handle";
   String get un_ph => "e.g. my_name_24";
   String get un_avail => "Available";
-  String get un_taken => "Not available. Try another.";
+  String un_taken(Gender gender) => "Not available. Try another.";
   String get un_checking => "Checking…";
-  String get un_invalid => "Use 3 to 30 English letters, numbers or _ only.";
-  String get un_required => "Choose a handle to continue.";
+  String un_invalid(Gender gender) =>
+      "Use 3 to 30 English letters, numbers or _ only.";
+  String un_required(Gender gender) => "Choose a handle to continue.";
   String get ph_terms_pre => "By continuing you agree to Balsm's";
   String get ph_terms_link => "terms";
   String get ph_terms_and => "and";
@@ -1263,17 +1264,21 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get ql_save => "Save";
   String get ql_saved => "Saved";
   String ql_save_hint(Gender gender) => "Fill in the missing details to save.";
-  String get continue_blocked => "Complete this step to continue.";
-  String err_sys(int min, int max) =>
+  String continue_blocked(Gender gender) => "Complete this step to continue.";
+  String err_sys(int min, int max, Gender gender) =>
       "Systolic (top number): enter $min to $max.";
-  String err_dia(int min, int max) =>
+  String err_dia(int min, int max, Gender gender) =>
       "Diastolic (bottom number): enter $min to $max.";
   String get err_bp_order =>
       "Systolic (top number) must be bigger than diastolic (bottom number).";
-  String err_glucose(int min, int max) => "Sugar level: enter $min to $max.";
-  String err_weight(String min, String max) => "Weight: enter $min to $max kg.";
-  String err_spo2(int min, int max) => "Oxygen level: enter $min to $max.";
-  String err_pulse(int min, int max) => "Heart rate: enter $min to $max.";
+  String err_glucose(int min, int max, Gender gender) =>
+      "Sugar level: enter $min to $max.";
+  String err_weight(String min, String max, Gender gender) =>
+      "Weight: enter $min to $max kg.";
+  String err_spo2(int min, int max, Gender gender) =>
+      "Oxygen level: enter $min to $max.";
+  String err_pulse(int min, int max, Gender gender) =>
+      "Heart rate: enter $min to $max.";
   String get ql_discard_title => "Discard this entry?";
   String get ql_discard_body => "What you entered won’t be saved.";
   String get ql_discard => "Discard";
@@ -3026,8 +3031,9 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
   String get pf_lname_ph => "e.g. Hassan";
   String get pf_dob => "Date of birth";
   String get pf_dob_ph => "Tap to choose a date";
-  String get pf_name_bad => "Use letters only. Spaces, - and ' are fine.";
-  String get pf_name_long => "Use up to 50 letters.";
+  String pf_name_bad(Gender gender) =>
+      "Use letters only. Spaces, - and ' are fine.";
+  String pf_name_long(Gender gender) => "Use up to 50 letters.";
   String get pf_gender => "Gender";
   String get pf_female => "Female";
   String get pf_male => "Male";
@@ -4510,7 +4516,7 @@ class MapPacksStrings implements i69n.I69nMessageBundle {
   String get not_downloaded => "Not downloaded";
   String get downloaded => "Downloaded";
   String get update_available => "Update available";
-  String get failed => "Couldn't download. Try again.";
+  String failed(Gender gender) => "Couldn't download. Try again.";
   String get download => "Download";
   String get update => "Update";
   String get retry => "Retry";

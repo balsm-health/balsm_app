@@ -345,7 +345,7 @@ void main() {
       );
       await tester.enterText(first, '12345');
       await tester.pump();
-      expect(find.text(state.strings.onboarding.pf_name_bad), findsOne);
+      expect(find.text(state.strings.onboarding.pf_name_bad(state.gender)), findsOne);
       await expectAccessible(tester);
       handle.dispose();
     });

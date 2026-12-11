@@ -1989,8 +1989,8 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
   /// What is wrong with the first or last name, in words; null when they are fine.
   String? _nameProblem(PatientAppState s) => switch (nameIssue(first.text) ?? nameIssue(last.text)) {
         null => null,
-        NameIssue.badCharacters => s.strings.onboarding.pf_name_bad,
-        NameIssue.tooLong => s.strings.onboarding.pf_name_long,
+        NameIssue.badCharacters => s.strings.onboarding.pf_name_bad(s.gender),
+        NameIssue.tooLong => s.strings.onboarding.pf_name_long(s.gender),
       };
 
   /// Why Create is disabled, first missing field first; null when nothing is.
@@ -2001,9 +2001,9 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     if (_nameProblem(s) case final problem?) return problem;
     if (dob == null) return f.f_a11y_need_dob;
     return switch (handle) {
-      UsernameStatus.taken => s.strings.auth.un_taken,
-      UsernameStatus.invalid => s.strings.auth.un_invalid,
-      UsernameStatus.required => s.strings.auth.un_required,
+      UsernameStatus.taken => s.strings.auth.un_taken(s.gender),
+      UsernameStatus.invalid => s.strings.auth.un_invalid(s.gender),
+      UsernameStatus.required => s.strings.auth.un_required(s.gender),
       UsernameStatus.checking => s.strings.auth.un_checking,
       _ => null,
     };
@@ -2182,8 +2182,8 @@ class _UsernameField extends ConsumerWidget {
           s.strings.auth.un_checking
         ),
       UsernameStatus.available => (LucideIcons.checkCircle2, AppColors.hueMint600, s.strings.auth.un_avail),
-      UsernameStatus.taken => (LucideIcons.xCircle, AppColors.danger, s.strings.auth.un_taken),
-      UsernameStatus.invalid => (LucideIcons.alertCircle, AppColors.sun500, s.strings.auth.un_invalid),
+      UsernameStatus.taken => (LucideIcons.xCircle, AppColors.danger, s.strings.auth.un_taken(s.gender)),
+      UsernameStatus.invalid => (LucideIcons.alertCircle, AppColors.sun500, s.strings.auth.un_invalid(s.gender)),
       _ => (null, ContrastPalette.of(context).textHint, ''),
     };
     return _Field(

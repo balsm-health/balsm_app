@@ -362,16 +362,16 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
   /// What is wrong with the first or last name, in words; null when they are fine.
   String? _nameProblem(PatientAppState s) => switch (nameIssue(_firstCtrl.text) ?? nameIssue(_lastCtrl.text)) {
         null => null,
-        NameIssue.badCharacters => s.strings.onboarding.pf_name_bad,
-        NameIssue.tooLong => s.strings.onboarding.pf_name_long,
+        NameIssue.badCharacters => s.strings.onboarding.pf_name_bad(s.gender),
+        NameIssue.tooLong => s.strings.onboarding.pf_name_long(s.gender),
       };
 
   /// The handle's status line while it holds Save back; null when it does not.
   String? _handleBlock(PatientAppState s) =>
       switch (ref.watch(handleCheckProvider(_handleKey).select((h) => h.status))) {
-        UsernameStatus.taken => s.strings.auth.un_taken,
-        UsernameStatus.invalid => s.strings.auth.un_invalid,
-        UsernameStatus.required => s.strings.auth.un_required,
+        UsernameStatus.taken => s.strings.auth.un_taken(s.gender),
+        UsernameStatus.invalid => s.strings.auth.un_invalid(s.gender),
+        UsernameStatus.required => s.strings.auth.un_required(s.gender),
         UsernameStatus.checking => s.strings.auth.un_checking,
         _ => null,
       };
@@ -671,9 +671,9 @@ class _HandleField extends ConsumerWidget {
     final message = switch (status) {
       UsernameStatus.checking => s.strings.auth.un_checking,
       UsernameStatus.available => s.strings.auth.un_avail,
-      UsernameStatus.taken => s.strings.auth.un_taken,
-      UsernameStatus.invalid => s.strings.auth.un_invalid,
-      UsernameStatus.required => s.strings.auth.un_required,
+      UsernameStatus.taken => s.strings.auth.un_taken(s.gender),
+      UsernameStatus.invalid => s.strings.auth.un_invalid(s.gender),
+      UsernameStatus.required => s.strings.auth.un_required(s.gender),
       _ => null,
     };
     final icon = switch (status) {

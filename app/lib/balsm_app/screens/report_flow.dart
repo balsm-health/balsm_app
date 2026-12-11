@@ -461,7 +461,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
                     accent: s.accent,
                     ar: s.rtl,
                     onTap: enabled ? next : null,
-                    blockedReason: enabled ? null : s.strings.checkin.continue_blocked,
+                    blockedReason: enabled ? null : s.strings.checkin.continue_blocked(s.gender),
                   ),
                 ),
               ),

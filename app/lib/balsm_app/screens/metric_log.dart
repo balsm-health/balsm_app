@@ -729,8 +729,8 @@ class _BpLogState extends ConsumerState<_BpLog> with _MetricLogState {
     final c = s.strings.checkin;
     return switch (_bp.issue) {
       (_, VitalIssue.systolicNotAboveDiastolic) => c.err_bp_order,
-      (BpField.systolic, _) => c.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax),
-      (BpField.diastolic, _) => c.err_dia(VitalLimits.diastolicMin, VitalLimits.diastolicMax),
+      (BpField.systolic, _) => c.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender),
+      (BpField.diastolic, _) => c.err_dia(VitalLimits.diastolicMin, VitalLimits.diastolicMax, s.gender),
       _ => null,
     };
   }
@@ -903,7 +903,7 @@ class _GlucoseLogState extends ConsumerState<_GlucoseLog> with _MetricLogState {
   @override
   String? get problem => _glu.issue == null
       ? null
-      : s.strings.checkin.err_glucose(VitalLimits.glucoseMin, VitalLimits.glucoseMax);
+      : s.strings.checkin.err_glucose(VitalLimits.glucoseMin, VitalLimits.glucoseMax, s.gender);
 
   @override
   MetricLogCapture get capture => MetricLogCapture(
@@ -1026,7 +1026,7 @@ class _WeightLogState extends ConsumerState<_WeightLog> with _MetricLogState {
   @override
   String? get problem => _w.issue == null
       ? null
-      : s.strings.checkin.err_weight('${VitalLimits.weightKgMin}', '${VitalLimits.weightKgMax.toInt()}');
+      : s.strings.checkin.err_weight('${VitalLimits.weightKgMin}', '${VitalLimits.weightKgMax.toInt()}', s.gender);
 
   @override
   MetricLogCapture get capture => MetricLogCapture(
@@ -1129,7 +1129,7 @@ class _O2LogState extends ConsumerState<_O2Log> with _MetricLogState {
 
   @override
   String? get problem =>
-      _o2.issue == null ? null : s.strings.checkin.err_spo2(VitalLimits.spo2Min, VitalLimits.spo2Max);
+      _o2.issue == null ? null : s.strings.checkin.err_spo2(VitalLimits.spo2Min, VitalLimits.spo2Max, s.gender);
 
   @override
   MetricLogCapture get capture => MetricLogCapture(
@@ -1239,7 +1239,7 @@ class _PulseLogState extends ConsumerState<_PulseLog> with _MetricLogState {
 
   @override
   String? get problem =>
-      _p.issue == null ? null : s.strings.checkin.err_pulse(VitalLimits.heartRateMin, VitalLimits.heartRateMax);
+      _p.issue == null ? null : s.strings.checkin.err_pulse(VitalLimits.heartRateMin, VitalLimits.heartRateMax, s.gender);
 
   @override
   MetricLogCapture get capture => MetricLogCapture(
