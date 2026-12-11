@@ -31,14 +31,16 @@ class Messages implements i69n.I69nMessageBundle {
   String privacyDisclosureBody(String authority) =>
       "Your data is now governed under $authority. Please review the updated privacy terms.";
   String get iUnderstand => "I understand";
-  String get loadError => "Could not load account.";
+  String get loadError => "Couldn't load your account. Try again.";
   String get noAccount => "No account.";
   String get countryWarning => "Changing country requires confirming identity.";
   String get languageIntro => "Choose your preferred language.";
-  String get handleFormatHint => "3-30 characters: a-z, 0-9, _ or .";
-  String get handleCheckFailed => "Could not check availability";
+  String get handleFormatHint =>
+      "Use 3 to 30 English letters, numbers or _ only.";
+  String get handleCheckFailed => "Couldn't check this handle. Try again.";
   String get claimTitle => "Claim your handle";
-  String get claimIntro => "Pick a unique @handle. People can find you with it.";
+  String get claimIntro =>
+      "Pick a unique @handle. People can find you with it.";
   String get suggestions => "Suggestions";
   String get claimAction => "Claim handle";
   String get sectionAccount => "Account";
@@ -54,7 +56,8 @@ class Messages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'account':
@@ -151,7 +154,8 @@ class AccountMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'settings':
@@ -173,12 +177,14 @@ class HandleMessages implements i69n.I69nMessageBundle {
   const HandleMessages(this._parent);
   String get title => "Choose your handle";
   String get available => "Available";
-  String get taken => "Already taken";
-  String get invalid => "Invalid handle";
+  String get taken => "Not available. Try another.";
+  String get placeholder => "e.g. my_name_24";
+  String get invalid => "Use 3 to 30 English letters, numbers or _ only.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -187,6 +193,8 @@ class HandleMessages implements i69n.I69nMessageBundle {
         return available;
       case 'taken':
         return taken;
+      case 'placeholder':
+        return placeholder;
       case 'invalid':
         return invalid;
       default:

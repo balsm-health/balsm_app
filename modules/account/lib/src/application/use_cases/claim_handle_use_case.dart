@@ -2,8 +2,8 @@ import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Allowed handle format: 3-30 chars, lowercase letters, digits, `_` and `.`.
-final RegExp kHandleFormat = RegExp(r'^[a-z0-9_.]{3,30}$');
+/// Allowed handle format (the backend's rule): 3-30 chars, lowercase letters, digits and `_`.
+final RegExp kHandleFormat = RegExp(r'^[a-z0-9_]{3,30}$');
 
 /// Validates and claims a public handle for the signed-in user.
 ///
@@ -19,7 +19,7 @@ class ClaimHandleUseCase {
     if (!kHandleFormat.hasMatch(value)) {
       return AppResult.failure(
         const ValidationFailure(
-          'Handle must be 3-30 characters using a-z, 0-9, _ or .',
+          'Use 3 to 30 English letters, numbers or _ only.',
         ),
       );
     }

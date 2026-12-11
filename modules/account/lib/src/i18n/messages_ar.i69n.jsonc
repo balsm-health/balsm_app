@@ -10,8 +10,9 @@
   "handle": {
     "title": "اختر المعرّف الخاص بك",
     "available": "متاح",
-    "taken": "مستخدم بالفعل",
-    "invalid": "معرّف غير صالح"
+    "taken": "غير متاح. جرّب غيره.",
+    "placeholder": "مثال: my_name_24",
+    "invalid": "استخدم من 3 إلى 30 حرفاً إنجليزياً أو رقماً أو _ فقط."
   },
   "backupTitle": "النسخ الاحتياطي والمزامنة",
   "backupStatus": "الحالة",
@@ -30,12 +31,12 @@
   "privacyDisclosureTitle": "إفصاح الخصوصية",
   "privacyDisclosureBody(String authority)": "تخضع بياناتك الآن لإشراف $authority. يرجى مراجعة شروط الخصوصية المحدّثة.",
   "iUnderstand": "فهمت",
-  "loadError": "تعذّر تحميل الحساب.",
+  "loadError": "تعذّر تحميل حسابك. حاول مجددًا.",
   "noAccount": "لا يوجد حساب.",
   "countryWarning": "يتطلب تغيير البلد تأكيد الهوية.",
   "languageIntro": "اختر لغتك المفضلة.",
-  "handleFormatHint": "من 3 إلى 30 حرفًا: a-z و0-9 و_ أو .",
-  "handleCheckFailed": "تعذّر التحقق من التوفر",
+  "handleFormatHint": "استخدم من 3 إلى 30 حرفاً إنجليزياً أو رقماً أو _ فقط.",
+  "handleCheckFailed": "تعذّر التحقق من هذا المعرّف. حاول مجددًا.",
   "claimTitle": "احجز اسم المستخدم",
   "claimIntro": "اختر @اسم مستخدم فريدًا. يمكن للآخرين العثور عليك به.",
   "suggestions": "اقتراحات",

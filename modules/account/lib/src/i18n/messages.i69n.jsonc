@@ -10,8 +10,9 @@
   "handle": {
     "title": "Choose your handle",
     "available": "Available",
-    "taken": "Already taken",
-    "invalid": "Invalid handle"
+    "taken": "Not available. Try another.",
+    "placeholder": "e.g. my_name_24",
+    "invalid": "Use 3 to 30 English letters, numbers or _ only."
   },
   "backupTitle": "Backup & sync",
   "backupStatus": "Status",
@@ -30,12 +31,12 @@
   "privacyDisclosureTitle": "Privacy disclosure",
   "privacyDisclosureBody(String authority)": "Your data is now governed under $authority. Please review the updated privacy terms.",
   "iUnderstand": "I understand",
-  "loadError": "Could not load account.",
+  "loadError": "Couldn't load your account. Try again.",
   "noAccount": "No account.",
   "countryWarning": "Changing country requires confirming identity.",
   "languageIntro": "Choose your preferred language.",
-  "handleFormatHint": "3-30 characters: a-z, 0-9, _ or .",
-  "handleCheckFailed": "Could not check availability",
+  "handleFormatHint": "Use 3 to 30 English letters, numbers or _ only.",
+  "handleCheckFailed": "Couldn't check this handle. Try again.",
   "claimTitle": "Claim your handle",
   "claimIntro": "Pick a unique @handle. People can find you with it.",
   "suggestions": "Suggestions",
