@@ -75,6 +75,7 @@ export 'src/domain/events/app_event.dart';
 export 'src/domain/events/country_changed.dart';
 export 'src/domain/events/language_changed.dart';
 export 'src/domain/events/session_expired.dart';
+export 'src/domain/name_format.dart';
 export 'src/domain/value_objects/base_enum.dart';
 export 'src/domain/value_objects/blood_type.dart';
 export 'src/domain/value_objects/country_code.dart';
