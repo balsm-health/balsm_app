@@ -126,12 +126,13 @@ class AuthStrings_ar extends AuthStrings {
   final Strings_ar _parent;
   const AuthStrings_ar(this._parent) : super(_parent);
   String get un_label => "المعرّف";
-  String get un_ph => "مثال: layla_hassan";
+  String get un_ph => "مثال: my_name_24";
   String get un_avail => "متاح";
-  String get un_taken => "مأخوذ بالفعل";
+  String get un_taken => "غير متاح. جرّب غيره.";
   String get un_checking => "جارٍ التحقق…";
-  String get un_invalid => "أحرف وأرقام و_ فقط (3–20 حرفاً)";
-  String get un_required => "اسم المستخدم مطلوب";
+  String get un_invalid =>
+      "استخدم من 3 إلى 30 حرفاً إنجليزياً أو رقماً أو _ فقط.";
+  String get un_required => "اختر معرّفًا للمتابعة.";
   String get ph_terms_pre => "بالمتابعة فإنك توافق على";
   String get ph_terms_link => "شروط بلسم";
   String get ph_terms_and => "و";
@@ -142,7 +143,7 @@ class AuthStrings_ar extends AuthStrings {
   String get otp_title => "أدخل رمز التحقق";
   String get otp_resend => "إعادة إرسال الرمز";
   String get link_used_or_expired =>
-      "رابط تسجيل الدخول هذا مُستخدَم من قبل أو انتهت صلاحيته. اطلب رمزًا جديدًا.";
+      "استُخدم هذا الرابط من قبل أو انتهت صلاحيته. اطلب رمزًا جديدًا.";
   String get otp_in => "إعادة الإرسال خلال";
   String get verify => "تأكيد";
   String get pw_label => "كلمة المرور";
@@ -153,7 +154,8 @@ class AuthStrings_ar extends AuthStrings {
   String get pw_signup => "إنشاء حساب";
   String get pw_signing_in => "جارٍ تسجيل الدخول…";
   String get otp_verifying => "جارٍ التحقق…";
-  String get pw_invalid_creds => "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+  String get pw_invalid_creds =>
+      "البريد الإلكتروني أو كلمة المرور غير صحيحة. راجعهما وحاول مجددًا.";
   String get pw_min_hint => "8 أحرف على الأقل";
   String get a11y_need_email => "يلزم عنوان بريد إلكتروني صحيح للمتابعة.";
   String a11y_need_password(String n) =>
@@ -1335,10 +1337,22 @@ class CheckinStrings_ar extends CheckinStrings {
   String ql_save_hint(Gender gender) => "أكمل${_select(gender, {
             'female': 'ي',
             'other': ''
-          })} الحقول المطلوبة لتتمكن${_select(gender, {
+          })} البيانات الناقصة لتتمكن${_select(gender, {
             'female': 'ي',
             'other': ''
           })} من الحفظ.";
+  String get continue_blocked => "أكمل هذه الخطوة للمتابعة.";
+  String err_sys(int min, int max) =>
+      "الانقباضي (الرقم العلوي): أدخل من $min إلى $max.";
+  String err_dia(int min, int max) =>
+      "الانبساطي (الرقم السفلي): أدخل من $min إلى $max.";
+  String get err_bp_order =>
+      "يجب أن يكون الانقباضي (الرقم العلوي) أكبر من الانبساطي (الرقم السفلي).";
+  String err_glucose(int min, int max) => "مستوى السكر: أدخل من $min إلى $max.";
+  String err_weight(String min, String max) =>
+      "الوزن: أدخل من $min إلى $max كجم.";
+  String err_spo2(int min, int max) => "نسبة الأكسجين: أدخل من $min إلى $max.";
+  String err_pulse(int min, int max) => "معدل النبض: أدخل من $min إلى $max.";
   String get ql_discard_title => "تجاهل هذا التسجيل؟";
   String get ql_discard_body => "لن يُحفظ ما أدخلته.";
   String get ql_discard => "تجاهل";
@@ -1613,6 +1627,22 @@ class CheckinStrings_ar extends CheckinStrings {
         return ql_saved;
       case 'ql_save_hint':
         return ql_save_hint;
+      case 'continue_blocked':
+        return continue_blocked;
+      case 'err_sys':
+        return err_sys;
+      case 'err_dia':
+        return err_dia;
+      case 'err_bp_order':
+        return err_bp_order;
+      case 'err_glucose':
+        return err_glucose;
+      case 'err_weight':
+        return err_weight;
+      case 'err_spo2':
+        return err_spo2;
+      case 'err_pulse':
+        return err_pulse;
       case 'ql_discard_title':
         return ql_discard_title;
       case 'ql_discard_body':
@@ -2259,7 +2289,7 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String eqr_help_active(Gender gender) => "اعرض${_select(gender, {
             'female': 'ي',
             'other': ''
-          })} هذا الرمز المشفّر لطاقم الطوارئ. ينتهي تلقائيًا ولا يحتوي على مفتاح فك التشفير إلا داخل الرابط نفسه.";
+          })} هذا الرمز لطاقم الطوارئ. يتوقف عن العمل تلقائيًا بعد فترة.";
   String get eqr_help_signin =>
       "سجّل الدخول لمشاركة بطاقة الطوارئ الصحية الخاصة بك.";
   String eqr_help_incomplete(Gender gender) => "${_select(gender, {
@@ -2269,13 +2299,13 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String eqr_help_create(Gender gender) => "أنشئ${_select(gender, {
             'female': 'ي',
             'other': ''
-          })} رمز QR مشفّرًا لملفك الصحي للطوارئ. يبقى مفتاح فك التشفير على جهازك.";
+          })} رمز QR خاصًا ببياناتك للطوارئ. يمسحه الطاقم ليطّلع عليها.";
   String get eqr_expired => "منتهي";
   String eqr_expires_in(String t) => "ينتهي خلال $t";
   String get eqr_copy => "نسخ";
   String get eqr_share => "مشاركة";
   String get eqr_save => "حفظ";
-  String get eqr_save_failed => "تعذّر الحفظ في الاستوديو";
+  String get eqr_save_failed => "تعذّر الحفظ في الصور.";
   String get eqr_save_denied => "لا يملك بلسم إذن الحفظ في صورك.";
   String get eqr_saved_toast => "تم حفظ الصورة";
   String get eqr_link_copied => "تم نسخ الرابط";
@@ -2289,10 +2319,13 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String get eqr_rotate_yes => "استبدال";
   String get eqr_rotated_toast => "الرمز الجديد جاهز";
   String eqr_rotate_failed(Gender gender) =>
-      "تعذّر استبدال الرمز — تحقق${_select(gender, {
+      "تعذّر إنشاء رمز جديد. تحقق${_select(gender, {
             'female': 'ي',
             'other': ''
-          })} من الاتصال";
+          })} من الإنترنت وحاول${_select(gender, {
+            'female': 'ي',
+            'other': ''
+          })} مجددًا.";
   String get eqr_scan_history => "سجلّ المسح";
   String get eqr_scans_empty => "لا عمليات مسح بعد";
   String get eqr_scan_client_web => "متصفح ويب";
@@ -2304,9 +2337,8 @@ class EmergencyStrings_ar extends EmergencyStrings {
   String get eqr_signin_required => "يلزم تسجيل الدخول";
   String get eqr_no_data => "لا توجد بيانات صحية بعد";
   String get a11y_qr => "رمز QR للطوارئ.";
-  String a11y_qr_expires(String t) =>
-      "رمز QR للطوارئ. تنتهي صلاحية الرمز بعد $t.";
-  String get a11y_qr_expired => "رمز QR للطوارئ. انتهت صلاحية الرمز.";
+  String a11y_qr_expires(String t) => "رمز QR للطوارئ. يتوقف عن العمل بعد $t.";
+  String get a11y_qr_expired => "رمز QR للطوارئ. انتهت صلاحيته.";
   String get a11y_qr_hint => "انقر نقرًا مزدوجًا لقراءة التفاصيل بصوت عالٍ.";
   String a11y_days(int n) =>
       "${_plural(n, one: 'يوم واحد', two: 'يومين', few: '$n أيام', many: '$n يومًا', other: '$n يوم')}";
@@ -3174,6 +3206,9 @@ class OnboardingStrings_ar extends OnboardingStrings {
   String get pf_fname_ph => "مثال: ليلى";
   String get pf_lname_ph => "مثال: حسن";
   String get pf_dob => "تاريخ الميلاد";
+  String get pf_dob_ph => "اضغط لاختيار التاريخ";
+  String get pf_name_bad => "استخدم حروفًا فقط. المسافات و - و ' مسموحة.";
+  String get pf_name_long => "استخدم حتى 50 حرفًا.";
   String get pf_gender => "النوع";
   String get pf_female => "أنثى";
   String get pf_male => "ذكر";
@@ -3232,6 +3267,12 @@ class OnboardingStrings_ar extends OnboardingStrings {
         return pf_lname_ph;
       case 'pf_dob':
         return pf_dob;
+      case 'pf_dob_ph':
+        return pf_dob_ph;
+      case 'pf_name_bad':
+        return pf_name_bad;
+      case 'pf_name_long':
+        return pf_name_long;
       case 'pf_gender':
         return pf_gender;
       case 'pf_female':
@@ -3673,7 +3714,7 @@ class ProfileStrings_ar extends ProfileStrings {
   String get pd_account => "الحساب";
   String get pd_handle_hint => "معرّفك الفريد على بلسم";
   String get pd_share_qr => "رمز الطوارئ";
-  String get pd_share_qr_h => "أظهر رمزاً مشفراً للطاقم";
+  String get pd_share_qr_h => "أظهر رمزًا للطاقم";
   String get pd_nationality => "الجنسية";
   String get pd_blood => "فصيلة الدم";
   String get pd_weight => "الوزن";
@@ -4113,7 +4154,7 @@ class RecordsStrings_ar extends RecordsStrings {
   String get rec_view => "عرض المستند";
   String get rec_kind_image => "صورة";
   String get rec_preview => "معاينة المستند";
-  String get rec_preview_failed => "تعذّر فتح هذا الملف";
+  String get rec_preview_failed => "تعذّر فتح هذا الملف.";
   String get rec_share => "مشاركة مع الطبيب";
   String rec_empty_h(Gender gender) => "${_select(gender, {
             'female': 'أضيفي',
@@ -4493,7 +4534,7 @@ class StorageStrings_ar extends StorageStrings {
   String get store_encrypted_note =>
       "أي شيء يغادر هذا الهاتف يُشفَر هنا أولاً، وأنت من يختار مكانه.";
   String get store_whole_journal =>
-      "عند وصول مزامنة السحابة، سينسخ بلسم سجلك كملف مشفر واحد — فتكون السحابة مُفعلة أو لا لكل شيء، لا لكل فئة.";
+      "عند توفر النسخ الاحتياطي السحابي، سيكون للكل أو لا شيء: يُنسخ سجلك كاملًا لا جزءًا جزءًا.";
   String get store_not_synced => "لم تتم المزامنة بعد";
   String get store_local => "على هذا الجهاز";
   String get store_icloud => "آي كلاود";
@@ -4696,7 +4737,7 @@ class MapPacksStrings_ar extends MapPacksStrings {
   String get not_downloaded => "غير مُنزّلة";
   String get downloaded => "تم التنزيل";
   String get update_available => "يتوفر تحديث";
-  String get failed => "فشل التنزيل";
+  String get failed => "تعذّر التنزيل. حاول مجددًا.";
   String get download => "تنزيل";
   String get update => "تحديث";
   String get retry => "إعادة المحاولة";

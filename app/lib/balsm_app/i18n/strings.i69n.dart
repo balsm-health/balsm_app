@@ -123,12 +123,12 @@ class AuthStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const AuthStrings(this._parent);
   String get un_label => "Handle";
-  String get un_ph => "e.g. layla_hassan";
+  String get un_ph => "e.g. my_name_24";
   String get un_avail => "Available";
-  String get un_taken => "Already taken";
+  String get un_taken => "Not available. Try another.";
   String get un_checking => "Checking…";
-  String get un_invalid => "Only letters, numbers, and _ (3–20 chars)";
-  String get un_required => "A handle is required";
+  String get un_invalid => "Use 3 to 30 English letters, numbers or _ only.";
+  String get un_required => "Choose a handle to continue.";
   String get ph_terms_pre => "By continuing you agree to Balsm's";
   String get ph_terms_link => "terms";
   String get ph_terms_and => "and";
@@ -139,7 +139,7 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get otp_title => "Enter your code";
   String get otp_resend => "Resend code";
   String get link_used_or_expired =>
-      "This sign-in link has already been used or has expired. Request a new code.";
+      "This link was already used or has expired. Ask for a new code.";
   String get otp_in => "Resend in";
   String get verify => "Verify";
   String get pw_label => "Password";
@@ -150,7 +150,8 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get pw_signup => "Sign up";
   String get pw_signing_in => "Signing in…";
   String get otp_verifying => "Verifying…";
-  String get pw_invalid_creds => "Invalid email or password.";
+  String get pw_invalid_creds =>
+      "Email or password isn't right. Check them and try again.";
   String get pw_min_hint => "At least 8 characters";
   String get a11y_need_email => "Enter a valid email address to continue.";
   String a11y_need_password(String n) =>
@@ -192,7 +193,7 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get fp_sent_help => "We sent a reset code to";
   String get fp_done => "Done";
   String get fp_success => "Password updated. Sign in with your new password.";
-  String get social_failed => "Sign-in failed. Please try again.";
+  String get social_failed => "Couldn't sign in. Please try again.";
   String get social_unavailable =>
       "Sign-in is unavailable right now. Use your email instead.";
   String auth_locked_retry(String secs) =>
@@ -851,7 +852,7 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get care_t_other => "Other";
   String get care_add_title => "Add a provider";
   String get care_add_note =>
-      "Only the name is required. Your care team syncs to your Balsm account.";
+      "Only the name is needed. What you add stays on your device.";
   String get care_f_type => "Provider type";
   String get care_f_name => "Name";
   String get care_ph_name_person => "Dr. Sara Kamal";
@@ -877,7 +878,7 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get care_save => "Save provider";
   String get care_saved => "Added to your care team";
   String get care_removed => "Removed from your care team";
-  String care_save_failed(Gender gender) => "Could not save. Try again.";
+  String care_save_failed(Gender gender) => "Couldn't save. Try again.";
   String get care_edit_title => "Edit provider";
   String get care_save_changes => "Save changes";
   String get care_edit => "Edit";
@@ -1261,7 +1262,18 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String quick_log_or(Gender gender) => "or log just one";
   String get ql_save => "Save";
   String get ql_saved => "Saved";
-  String ql_save_hint(Gender gender) => "Fill in the required fields to save.";
+  String ql_save_hint(Gender gender) => "Fill in the missing details to save.";
+  String get continue_blocked => "Complete this step to continue.";
+  String err_sys(int min, int max) =>
+      "Systolic (top number): enter $min to $max.";
+  String err_dia(int min, int max) =>
+      "Diastolic (bottom number): enter $min to $max.";
+  String get err_bp_order =>
+      "Systolic (top number) must be bigger than diastolic (bottom number).";
+  String err_glucose(int min, int max) => "Sugar level: enter $min to $max.";
+  String err_weight(String min, String max) => "Weight: enter $min to $max kg.";
+  String err_spo2(int min, int max) => "Oxygen level: enter $min to $max.";
+  String err_pulse(int min, int max) => "Heart rate: enter $min to $max.";
   String get ql_discard_title => "Discard this entry?";
   String get ql_discard_body => "What you entered won’t be saved.";
   String get ql_discard => "Discard";
@@ -1504,6 +1516,22 @@ class CheckinStrings implements i69n.I69nMessageBundle {
         return ql_saved;
       case 'ql_save_hint':
         return ql_save_hint;
+      case 'continue_blocked':
+        return continue_blocked;
+      case 'err_sys':
+        return err_sys;
+      case 'err_dia':
+        return err_dia;
+      case 'err_bp_order':
+        return err_bp_order;
+      case 'err_glucose':
+        return err_glucose;
+      case 'err_weight':
+        return err_weight;
+      case 'err_spo2':
+        return err_spo2;
+      case 'err_pulse':
+        return err_pulse;
       case 'ql_discard_title':
         return ql_discard_title;
       case 'ql_discard_body':
@@ -2126,18 +2154,18 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
   String eqr_help_empty(Gender gender) =>
       "This QR is your Balsm ID — for emergencies, bookings, and for a family member to add you to their account. Add blood type, allergies or an emergency contact to include them in the card.";
   String eqr_help_active(Gender gender) =>
-      "Show this encrypted code to emergency staff. It expires automatically; the decryption key travels only inside the link.";
+      "Show this code to emergency staff. It stops working by itself after a while.";
   String get eqr_help_signin => "Sign in to share your emergency health card.";
   String eqr_help_incomplete(Gender gender) =>
       "Add your blood type, allergies, conditions or an emergency contact to share an emergency card.";
   String eqr_help_create(Gender gender) =>
-      "Generate a secure, encrypted QR of your emergency health profile. The decryption key stays on your device.";
+      "Make a private QR code with your emergency details. Staff scan it to see them.";
   String get eqr_expired => "Expired";
   String eqr_expires_in(String t) => "Expires in $t";
   String get eqr_copy => "Copy";
   String get eqr_share => "Share";
   String get eqr_save => "Save";
-  String get eqr_save_failed => "Could not save to gallery";
+  String get eqr_save_failed => "Couldn't save to your photos.";
   String get eqr_save_denied =>
       "Balsm doesn’t have permission to save to your photos.";
   String get eqr_saved_toast => "Saved to Photos";
@@ -2150,7 +2178,7 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
   String get eqr_rotate_yes => "Replace";
   String get eqr_rotated_toast => "New QR ready";
   String eqr_rotate_failed(Gender gender) =>
-      "Could not replace the QR — check your connection";
+      "Couldn't make a new QR code. Check your internet and try again.";
   String get eqr_scan_history => "Scan history";
   String get eqr_scans_empty => "No scans yet";
   String get eqr_scan_client_web => "Web browser";
@@ -2162,8 +2190,8 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
   String get eqr_signin_required => "Sign in required";
   String get eqr_no_data => "No health data yet";
   String get a11y_qr => "Emergency QR code.";
-  String a11y_qr_expires(String t) => "Emergency QR code. Token expires in $t.";
-  String get a11y_qr_expired => "Emergency QR code. Token expired.";
+  String a11y_qr_expires(String t) => "Emergency QR code. Stops working in $t.";
+  String get a11y_qr_expired => "Emergency QR code. Expired.";
   String get a11y_qr_hint => "Double tap to read details aloud.";
   String a11y_days(int n) => "${_plural(n, one: '1 day', other: '$n days')}";
   String a11y_hours(int n) => "${_plural(n, one: '1 hour', other: '$n hours')}";
@@ -2997,6 +3025,9 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
   String get pf_fname_ph => "e.g. Layla";
   String get pf_lname_ph => "e.g. Hassan";
   String get pf_dob => "Date of birth";
+  String get pf_dob_ph => "Tap to choose a date";
+  String get pf_name_bad => "Use letters only. Spaces, - and ' are fine.";
+  String get pf_name_long => "Use up to 50 letters.";
   String get pf_gender => "Gender";
   String get pf_female => "Female";
   String get pf_male => "Male";
@@ -3051,6 +3082,12 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
         return pf_lname_ph;
       case 'pf_dob':
         return pf_dob;
+      case 'pf_dob_ph':
+        return pf_dob_ph;
+      case 'pf_name_bad':
+        return pf_name_bad;
+      case 'pf_name_long':
+        return pf_name_long;
       case 'pf_gender':
         return pf_gender;
       case 'pf_female':
@@ -3483,7 +3520,7 @@ class ProfileStrings implements i69n.I69nMessageBundle {
   String get pd_account => "Account";
   String get pd_handle_hint => "Your unique handle on Balsm";
   String get pd_share_qr => "Emergency QR";
-  String get pd_share_qr_h => "Show an encrypted code to staff";
+  String get pd_share_qr_h => "Show a code to staff";
   String get pd_nationality => "Nationality";
   String get pd_blood => "Blood type";
   String get pd_weight => "Weight";
@@ -3908,7 +3945,7 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String get rec_view => "View document";
   String get rec_kind_image => "Image";
   String get rec_preview => "Document preview";
-  String get rec_preview_failed => "Could not open this file";
+  String get rec_preview_failed => "Couldn't open this file.";
   String get rec_share => "Share with doctor";
   String rec_empty_h(Gender gender) =>
       "Add a lab test, scan, or report to keep your whole history in one place.";
@@ -3969,7 +4006,7 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String rec_edit_title(String type) => "Edit · $type";
   String get rec_changes_saved => "Changes saved";
   String get rec_save_changes => "Save changes";
-  String rec_save_failed(Gender gender) => "Could not save. Try again.";
+  String rec_save_failed(Gender gender) => "Couldn't save. Try again.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4269,7 +4306,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_encrypted_note =>
       "Anything that leaves this phone is encrypted here first, and you choose where it goes.";
   String get store_whole_journal =>
-      "When cloud sync arrives, Balsm will back up your journal as one encrypted file — so a cloud will be on or off for everything, not per category.";
+      "When cloud backup arrives, it will be all or nothing: your whole journal is backed up, not one part at a time.";
   String get store_not_synced => "Not synced yet";
   String get store_local => "On this device";
   String get store_icloud => "iCloud";
@@ -4473,7 +4510,7 @@ class MapPacksStrings implements i69n.I69nMessageBundle {
   String get not_downloaded => "Not downloaded";
   String get downloaded => "Downloaded";
   String get update_available => "Update available";
-  String get failed => "Download failed";
+  String get failed => "Couldn't download. Try again.";
   String get download => "Download";
   String get update => "Update";
   String get retry => "Retry";
