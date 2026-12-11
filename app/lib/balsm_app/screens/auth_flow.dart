@@ -2089,7 +2089,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                             child: AuthInput(
                               controller: dob,
                               semanticsLabel: s.strings.onboarding.pf_dob,
-                              hint: 'DD / MM / YYYY',
+                              hint: s.strings.onboarding.pf_dob_ph,
                               mono: true,
                               forceLtr: true,
                               accent: s.accent,
