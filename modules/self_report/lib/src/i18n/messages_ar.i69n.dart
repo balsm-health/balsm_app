@@ -68,8 +68,8 @@ class BodyMessages_ar extends BodyMessages {
   String get bk_upper => "أعلى الظهر";
   String get bk_mid => "وسط الظهر";
   String get bk_lower => "أسفل الظهر";
-  String get bk_l_glute => "أرداف أيسر";
-  String get bk_r_glute => "أرداف أيمن";
+  String get bk_l_glute => "أرداف يسرى";
+  String get bk_r_glute => "أرداف يمنى";
   String get bk_l_hamstr => "أوتار ركبة يسرى";
   String get bk_r_hamstr => "أوتار ركبة يمنى";
   String get bk_l_calf => "بطة ساق يسرى";
@@ -235,7 +235,7 @@ class TissueMessages_ar extends TissueMessages {
   final Messages_ar _parent;
   const TissueMessages_ar(this._parent) : super(_parent);
   String get skin => "الجلد";
-  String get muscle => "العضل";
+  String get muscle => "العضلة";
   String get bone => "العظم";
   String get joint => "المفصل";
   String get tendon => "الوتر";
