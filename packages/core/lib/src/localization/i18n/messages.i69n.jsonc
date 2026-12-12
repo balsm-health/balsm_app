@@ -4,12 +4,12 @@
   "status": {
     "title": "Service status",
     "operational": "All systems operational",
-    "degraded": "Running slowly",
+    "degraded": "Degraded performance",
     "down": "Service disruption",
     "unknown": "Status unknown",
-    "incidents": "Problems",
-    "no_incidents": "No problems",
-    "incident": "Problem",
+    "incidents": "Incidents",
+    "no_incidents": "No incidents",
+    "incident": "Incident",
     "unavailable": "Status unavailable",
     "unavailable_body": "We could not reach the status service. If you need help, contact support below.",
     "need_help": "Need help?"
