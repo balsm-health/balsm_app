@@ -6,8 +6,8 @@ end-to-end encrypted on the device first:
 
 | Platform | Backup store | Master-key custody |
 |----------|--------------|--------------------|
-| Android  | Google Drive `appDataFolder` (`drive.appdata`) | Block Store, plus an optional password |
-| iPhone   | iCloud, CloudKit private database | iCloud Keychain (synced), plus an optional password |
+| Android  | Google Drive `appDataFolder` (`drive.appdata`) | Block Store (with a screen lock), plus a required password (Block Store loses the key on uninstall) |
+| iPhone   | iCloud (CloudKit private database) or Google Drive | iCloud Keychain (synced), plus an optional password |
 
 The Dart code is complete. This is the one-time console and platform
 configuration that makes the stores usable. Until it is done, a run fails

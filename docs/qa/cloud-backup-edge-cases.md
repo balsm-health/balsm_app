@@ -325,3 +325,75 @@ self fold, other owners, default groups, primary contacts, idempotence, orphan r
 (frequency, saveBeforeReplace, health check, recovery key). App: `merge_round_trip_sqlcipher_test` (real SQLCipher
 merge, `canOpen`, staged opener), `restore_flow_test`, `app_backup_prefs_test`; account module
 `backup_history_key_health_test`, `backup_settings_screen_test`. Maestro 36–40 (not run on a device).
+
+## Backup password scenarios, ported from the design (2026-12-12)
+
+Design: artifact version 1797037730 (`backup.jsx` BkProtect, BkPassword, BkSettings "How it's locked",
+BkKeyCard, BkRecoveryKey, BkRestoreUnlock, BkForgotPw, BkRecoveryEnter, BK_ERRORS.wrongpw). Rendered en + ar,
+iPhone + Android: `evidence/cloud-backup/design-ref/password-<lang>-<ios|android>-<frame>.png` (frames 1.5–1.9,
+3.11, 5.0–5.5, R2.0–R2.6, R5.1).
+
+The design's new rule (`bkPwRequired`): the backup is locked with **the phone's key** by default (iCloud Keychain;
+Google Block Store protected by the screen lock), WhatsApp-passkey style. A password is required only when that key
+can't sync safely, and is otherwise an optional second lock. The recovery key is optional on every phone, for moving
+between iPhone and Android.
+
+### The rule as built, and the one place it is stricter than the design
+
+| Phone | Design | App | Why |
+|---|---|---|---|
+| iPhone, iCloud | password optional | optional (unchanged) | key in iCloud Keychain |
+| iPhone, Google Drive | password optional | **optional (was required)** | the key is in iCloud Keychain whatever the cloud; split custody (data in Google, key with Apple) is no weaker than iCloud + iCloud |
+| iPhone, key can't sync / unknown | required | required | `keySyncs() != true` (an error or unknown counts as not syncing) |
+| Android with a screen lock | optional | **required (kept)** | **safer variant, flagged:** Block Store deletes the key when Balsm is uninstalled (seen on device, matrix row 13: `Deleted restore credential for package`). A no-password Android backup could not be opened after reinstalling Balsm on the same phone, a common path. Until the key lives somewhere that survives a reinstall (e.g. a passkey in Google Password Manager), the password stays required on Android |
+| Android without a screen lock | required | required | unchanged |
+
+Core: `BackupService.passwordRequired()` (async, replaces `passwordRequiredFor(target)`): Android, or the key does
+not sync. `backupPasswordRequiredProvider` for screens. `BackupKeyVault.keepSynced()` (now behind `keySyncs`):
+"the key syncs" means the key **is** in the synced store, and a key made while the store was off (no screen lock
+yet) is copied there once it is on. Without that, adding a screen lock later would have counted as syncing for a
+key that never left the phone. Argon2id (m=64 MiB, t=3) and the 8-character minimum are unchanged.
+
+### Frame by frame
+
+| Frame | Design | App now | Status |
+|---|---|---|---|
+| 1.5 Locked with the phone's key | step after Where: hero, "Before your backup leaves this phone…", On a new phone (same account; Face ID / screen lock), privacy note, Add a password too, Moving between iPhone and Android?, Turn on backup | iPhone: `BackupProtectScreen` (route `backup/protect`, `backup.protectTurnOn` / `.protectAddPassword` / `.protectRecoveryKey`), same copy. Android: not shown (password required, see above) | **added** (iPhone) |
+| 1.6 Key can't sync safely | "Turn on iCloud Keychain / Add a screen lock to skip the password", note where the setting is, Use a backup password instead | iPhone variant (`backup.protectRecheck` checks again, also on return to the app; `backup.protectUsePassword`). iOS can't open the Keychain setting for an app, and can't report Keychain off, so this shows only when the key can't be told to sync. Android variant not shown (its password is required anyway, "skip the password" would be untrue) | **added** (iPhone) |
+| 1.7 Password, required | sheet copy names the reason (no screen lock / Keychain off) | iPhone: the design's Keychain-off copy (`passwordRequiredBodyIos`); Android: the existing "Your backup is locked with it…" (the design's "no screen lock" reason is not why Android needs it here) | **changed** (iPhone) |
+| 1.8 Password, optional second lock | "Optional. Your backup is already locked with your phone's key…", Not now | same copy; "Not now" (`backup.passwordSkip`) returns to 1.5 | **changed** |
+| 1.9 Recovery key at setup | from 1.5, saved, back to 1.5 | the row turns backup on, then opens the recovery key screen (the key is made for the backup just turned on; making it before backup is on would leave a key behind when the person backs out) | **changed order** |
+| Rules, confirm, "saved it" tick, min 8 | 8+, both match, tick gates Save, "We can't get it back for you" | unchanged | matches |
+| 2.x / 3.x privacy note | key: "locked before it leaves your phone, with a key only your own Apple devices hold"; password: "locked with your password" | the key line on any iPhone without a password (was iCloud only) | **changed** |
+| iPhone "Add a password" banner (app-only) | none | removed (no password is now the design's normal state) | **removed** |
+| 5.0 How it's locked (settings) | section "How it's locked": Your phone's key (On/Off + why), Change / Remove (when not required) or Add a password (optional / "Needed until…"), Recovery key (optional / saved on date), required note | `BackupLockSection` (`backup.phoneKey`, `.changePassword`, `.removePassword`, `.addPassword`, `.recoveryKey`), same copy; keeps the app's own "Remove recovery key" (`backup.recoveryKeyRemove`) so a key that leaked can be revoked | **changed** |
+| 5.1 Change password | full step, "New backup password", Save new password | sheet, same copy | matches (as a sheet) |
+| 5.2 Remove password | asks for the current password; platform copy | `backup/remove_password` sheet: iPhone copy, current password field (`backup.removePasswordCurrent`), Remove / Keep it; a wrong password says so and changes nothing. Core `removePassword(current)` unwraps the wrapped key with it and checks it gives this phone's key; refused while a password is required | **added** (was a plain confirm) |
+| 5.3 Needs the password, changed on another phone | unlock sheet + "Forgot it? Start a new backup" | **not built**: the phone that backs up always holds the master key; another phone changing the password takes the backup over ("Another phone is using this backup"), and taking it back adopts that phone's wrapped key. The app's needs-password state means "a required password is not set" | not applicable |
+| 3.11 status "Needs the password" | "Enter your backup password" | "Add a backup password" (unchanged): what the state means here | differs (as 5.3) |
+| 5.4 Key stopped syncing, needs a lock | card: Turn on iCloud Keychain / a screen lock, or Choose a backup password | iPhone card (`backup.keyCardTurnOn` checks again and says where the setting is; `backup.keyCardPassword`). Android: the status card asks for the password (always required there) | **changed** (was "Save your recovery key") |
+| 5.5 Password required (settings) | Off badge, Add/Change, required note | same, note: iPhone "…because iCloud Keychain is off", Android "A password is always needed on Android." | **changed** |
+| Move iCloud → Drive | "Google Drive needs a backup password" | said only when a password is required and none is set ("A backup password is needed. We'll ask for one next.") | **changed** (design's line contradicts its own rule) |
+| R2.0 Confirm with Face ID / screen lock | a confirm step before using the synced key | **not built**: the OS already asked for the old phone's screen lock / passcode when the key came to this phone (Block Store restore at setup, iCloud Keychain sync); a second prompt needs a new biometric plugin. The app unlocks with the synced key at once (R2.1) | not ported |
+| R2.1 Unlocking | "Using your phone's key from iCloud Keychain / your Google account" | same copy | **changed** (copy) |
+| R2.2–R2.4 password, wrong (hint after 2), forgot | as before | unchanged | matches |
+| R2.5 / R2.6 recovery key | "Your old phone's key didn't reach this one, for example after moving between iPhone and Android…" | same copy | **changed** (copy) |
+| R5.1 wrong password, many tries | after 5: keep trying / start fresh | unchanged (no lockout, no attempt limit: the password is checked on the phone against Argon2id, which is what slows guessing) | matches |
+| Where | "In your own Apple / Google account." | same; Android's note about reinstalls kept (still true: the password is required there) | **changed** |
+
+### Safety rules re-checked
+Nothing is saved before the lock step is finished (Back on it saves nothing; the one-time ask comes back next
+launch, as for a cancelled Google prompt). One cloud at a time, Back never discarding, nothing overwritten without
+a choice, someone else's backup never merged, Balsm Cloud coming soon: unchanged. The password and recovery key are
+never logged or kept in plain; the current password typed to remove it is only passed to `removePassword`.
+
+### Tests
+Core: `backup_key_vault_test` (keepSynced), `backup_engine_test` (removePassword: wrong, right, none),
+`backup_service_test` (rule per platform and key state, runs pass it, removal refused while required). Account:
+`backup_history_key_health_test` ("How it's locked" per platform and key state, remove with current password,
+needs-a-lock card), `backup_settings_screen_test` (sheet copy, remove, no banner, move line, Back up to Drive on
+iPhone), `backup_sheets_rtl_test` (lock step and remove sheet in Arabic). App: `backup_consent_sheet_test`
+(Android required sheet, Cancel saves nothing, iPhone lock step, Not now, password too, key not syncing, recovery
+key, Back), `storage_sheet_test`. Patrol: `backup_password_test` (lock step, then the optional sheet),
+`icloud_signed_out_test`, `icloud_backup_restore_test` (Turn on backup instead of Skip). Maestro: 38a (key from the
+cloud's screen on any phone), 40 (`backup.phoneKey`), README ids. Matrix rows 41–44.
