@@ -16,7 +16,7 @@
     "corrected": "Corrected"
   },
   "notification": {
-    "body": "Time to check your medications"
+    "body": "Time to take your medicine"
   },
   "fieldName": "Name",
   "fieldNameHint": "e.g. Amoxicillin",
@@ -31,13 +31,13 @@
   "startDate": "Start date",
   "endDate": "End date",
   "endDateOptional": "End date (optional)",
-  "controlledSubstance": "Controlled substance",
+  "controlledSubstance": "Controlled medicine",
   "saveMedication": "Save medication",
   "nameRequired": "Enter the medicine name.",
   "selectDay": "Select at least one day",
   "saveError": "Couldn't save this medicine. Try again.",
   "removeTime": "Remove time",
-  "dateNotSet": "Set",
+  "dateNotSet": "Not set",
   "dayInitials": "M|T|W|T|F|S|S",
   "weekdaysShort": "Mon|Tue|Wed|Thu|Fri|Sat|Sun",
   "historyTitle": "Dose history",
@@ -64,5 +64,5 @@
   "due": "Due",
   "take": "Take",
   "missedBanner": "You have missed doses today. Review and update them below.",
-  "dedupBody": "Some dose entries appeared twice and were merged. Check today's list."
+  "dedupBody": "Some doses appeared twice, so we combined them. Check today's list."
 }
