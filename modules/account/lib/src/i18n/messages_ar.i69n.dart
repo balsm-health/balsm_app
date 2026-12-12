@@ -11,17 +11,17 @@ class Messages_ar extends Messages {
   const Messages_ar();
   AccountMessages_ar get account => AccountMessages_ar(this);
   HandleMessages_ar get handle => HandleMessages_ar(this);
-  String get backupTitle => "النسخ الاحتياطي والمزامنة";
+  String get backupTitle => "النسخ الاحتياطي";
   String get backupStatus => "الحالة";
   String get backupNow => "نسخ احتياطي الآن";
   String get viewRecoveryCode => "عرض رمز الاسترداد";
   String get rotateRecoveryCode => "تغيير رمز الاسترداد";
   String get backupExplainer =>
-      "بياناتك الصحية مشفّرة من طرف إلى طرف ومخزّنة في حسابك السحابي. لا يفتحها إلا رمز الاسترداد، ولا يمكن لبلسم قراءتها أو استعادتها أبدًا. احتفظ برمزك في مكان آمن.";
+      "بياناتك الصحية مقفلة ومحفوظة في حسابك السحابي. لا يفتحها إلا رمز الاسترداد، ولا يستطيع بلسم قراءتها أو استرجاعها أبدًا. احفظ رمزك في مكان آمن.";
   String get backingUp => "جارٍ النسخ الاحتياطي…";
   String get backupComplete => "اكتمل النسخ الاحتياطي";
   String get noBackupYet =>
-      "لم يتم إعداد نسخة احتياطية بعد. اضغط \"نسخ احتياطي الآن\".";
+      "لا توجد نسخة احتياطية بعد. اضغط \"نسخ احتياطي الآن\".";
   String get rotateTitle => "تغيير رمز الاسترداد؟";
   String get rotateBody =>
       "سننشئ رمزًا جديدًا ونحمي نسختك الاحتياطية به. سيتوقف الرمز القديم عن العمل فورًا. احفظ الرمز الجديد.";
@@ -29,21 +29,19 @@ class Messages_ar extends Messages {
   String get confirmIdentityTitle => "تأكيد هويتك";
   String get confirmIdentityBody =>
       "يتطلب تغيير دولتك تأكيد هويتك. سيُطلب منك تسجيل الدخول مجددًا.";
-  String get privacyDisclosureTitle => "إفصاح الخصوصية";
+  String get privacyDisclosureTitle => "إشعار الخصوصية";
   String privacyDisclosureBody(String authority) =>
-      "تخضع بياناتك الآن لإشراف $authority. راجع شروط الخصوصية المحدّثة.";
+      "بياناتك الآن تحت إشراف $authority. اقرأ شروط الخصوصية الجديدة.";
   String get iUnderstand => "فهمت";
-  String get loadError => "تعذّر تحميل حسابك. حاول مجددًا.";
+  String get loadError => "تعذّر تحميل حسابك. حاول مرة أخرى.";
   String get noAccount => "لا يوجد حساب.";
-  String get countryWarning => "يتطلب تغيير الدولة تأكيد الهوية.";
+  String get countryWarning => "لتغيير الدولة، أعد تسجيل الدخول.";
   String get languageIntro => "اختر لغتك المفضلة.";
   String get handleFormatHint =>
       "استخدم من 3 إلى 30 حرفًا إنجليزيًا أو رقمًا أو _ فقط.";
-  String get handleCheckFailed =>
-      "تعذّر التحقق من اسم المستخدم هذا. حاول مجددًا.";
+  String get handleCheckFailed => "تعذّر التحقق من هذا الاسم. حاول مرة أخرى.";
   String get claimTitle => "احجز اسم المستخدم";
-  String get claimIntro =>
-      "اختر @اسم مستخدم فريدًا. يمكن للآخرين العثور عليك به.";
+  String get claimIntro => "اختر اسم مستخدم فريدًا. يمكن للآخرين البحث عنك به.";
   String get suggestions => "اقتراحات";
   String get claimAction => "حجز الاسم";
   String get sectionAccount => "الحساب";
@@ -52,7 +50,7 @@ class Messages_ar extends Messages {
   String get sectionEmergency => "الطوارئ";
   String get rowHandle => "اسم المستخدم";
   String get notSet => "غير محدد";
-  String get rowSessions => "الجلسات";
+  String get rowSessions => "الأجهزة";
   String get rowDeleteAccount => "حذف الحساب";
   String get rowEmergencyCard => "بطاقة الطوارئ";
   String get notAvailableYet => "غير متاح بعد.";
@@ -153,7 +151,7 @@ class AccountMessages_ar extends AccountMessages {
   String get settings => "الإعدادات";
   String get country => "الدولة";
   String get language => "اللغة";
-  String get offline => "لا يوجد اتصال. هذا يحتاج إلى إنترنت.";
+  String get offline => "لا يوجد إنترنت. اتصل بالإنترنت أولًا.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -178,7 +176,7 @@ class AccountMessages_ar extends AccountMessages {
 class HandleMessages_ar extends HandleMessages {
   final Messages_ar _parent;
   const HandleMessages_ar(this._parent) : super(_parent);
-  String get title => "اختر اسم المستخدم الخاص بك";
+  String get title => "اختر اسم المستخدم";
   String get available => "متاح";
   String get taken => "غير متاح. جرّب غيره.";
   String get placeholder => "مثال: my_name_24";

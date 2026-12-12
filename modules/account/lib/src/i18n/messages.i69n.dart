@@ -10,16 +10,16 @@ class Messages implements i69n.I69nMessageBundle {
   const Messages();
   AccountMessages get account => AccountMessages(this);
   HandleMessages get handle => HandleMessages(this);
-  String get backupTitle => "Backup & sync";
+  String get backupTitle => "Backup";
   String get backupStatus => "Status";
   String get backupNow => "Back up now";
   String get viewRecoveryCode => "View recovery code";
   String get rotateRecoveryCode => "Change recovery code";
   String get backupExplainer =>
-      "Your health data is end-to-end encrypted and stored in your own cloud. Only your recovery code can unlock it — Balsm can never read or recover it. Keep your code safe.";
+      "Your health data is locked and kept in your own cloud. Only your recovery code can unlock it. Balsm can never read it or get it back. Keep your code safe.";
   String get backingUp => "Backing up…";
   String get backupComplete => "Backup complete";
-  String get noBackupYet => "No backup set up yet — tap \"Back up now\".";
+  String get noBackupYet => "No backup yet. Tap \"Back up now\".";
   String get rotateTitle => "Change recovery code?";
   String get rotateBody =>
       "We will make a new code and protect your backup with it. Your old code stops working right away. Save the new one.";
@@ -27,13 +27,13 @@ class Messages implements i69n.I69nMessageBundle {
   String get confirmIdentityTitle => "Confirm your identity";
   String get confirmIdentityBody =>
       "Changing your country requires confirming your identity. You will be asked to sign in again.";
-  String get privacyDisclosureTitle => "Privacy disclosure";
+  String get privacyDisclosureTitle => "Privacy notice";
   String privacyDisclosureBody(String authority) =>
-      "Your data is now governed under $authority. Please review the updated privacy terms.";
+      "Your data is now overseen by $authority. Read the new privacy terms.";
   String get iUnderstand => "I understand";
   String get loadError => "Couldn't load your account. Try again.";
   String get noAccount => "No account.";
-  String get countryWarning => "Changing country requires confirming identity.";
+  String get countryWarning => "To change country, sign in again.";
   String get languageIntro => "Choose your preferred language.";
   String get handleFormatHint =>
       "Use 3 to 30 English letters, numbers or _ only.";
@@ -49,7 +49,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get sectionEmergency => "Emergency";
   String get rowHandle => "Handle";
   String get notSet => "Not set";
-  String get rowSessions => "Sessions";
+  String get rowSessions => "Devices";
   String get rowDeleteAccount => "Delete Account";
   String get rowEmergencyCard => "Emergency Card";
   String get notAvailableYet => "Not available yet.";
@@ -150,7 +150,7 @@ class AccountMessages implements i69n.I69nMessageBundle {
   String get settings => "Settings";
   String get country => "Country";
   String get language => "Language";
-  String get offline => "You're offline. This needs a connection.";
+  String get offline => "No internet. Connect first.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
