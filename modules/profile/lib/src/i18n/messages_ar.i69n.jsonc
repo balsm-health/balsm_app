@@ -14,12 +14,12 @@
   },
   "conditions": "الحالات الصحية",
   "contacts": "جهات اتصال الطوارئ",
-  "loadError": "تعذّر تحميل ملفك الصحي. حاول مجددًا.",
+  "loadError": "تعذّر تحميل ملفك الصحي. حاول مرة أخرى.",
   "noAllergies": "لم تُضف أي حساسية",
   "controlled": "خاضع للرقابة",
   "remove": "إزالة",
   "removeNamed(String name)": "إزالة $name",
-  "chronicConditions": "الحالات الصحية المزمنة",
+  "chronicConditions": "الحالات المزمنة",
   "noConditions": "لم تُضف أي حالات",
   "noContacts": "لم تُضف جهات اتصال للطوارئ",
   "primary": "أساسي",
@@ -28,11 +28,11 @@
   "unknown": "غير معروف",
   "allergen": "مسبّب الحساسية",
   "severityLabel": "الشدة",
-  "controlledSubstance": "مادة خاضعة للرقابة",
+  "controlledSubstance": "دواء خاضع للرقابة",
   "addCondition": "إضافة حالة",
   "condition": "الحالة",
   "addContact": "إضافة جهة اتصال للطوارئ",
   "name": "الاسم",
   "phone": "الهاتف",
-  "relationOptional": "صلة القرابة (اختياري)"
+  "relationOptional": "العلاقة (اختياري)"
 }
