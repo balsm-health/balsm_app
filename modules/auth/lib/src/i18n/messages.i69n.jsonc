@@ -9,12 +9,6 @@
     "title": "Enter your email",
     "label": "Email address"
   },
-  "otp": {
-    "title": "Enter verification code",
-    "error": {
-      "invalid": "That code isn't right. Check it and try again."
-    }
-  },
   "social": {
     "google": "Continue with Google",
     "apple": "Continue with Apple",

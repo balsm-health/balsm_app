@@ -21,7 +21,6 @@ class Messages_ar extends Messages {
   const Messages_ar();
   CountryMessages_ar get country => CountryMessages_ar(this);
   EmailMessages_ar get email => EmailMessages_ar(this);
-  OtpMessages_ar get otp => OtpMessages_ar(this);
   SocialMessages_ar get social => SocialMessages_ar(this);
   IdentityMessages_ar get identity => IdentityMessages_ar(this);
   LockoutMessages_ar get lockout => LockoutMessages_ar(this);
@@ -52,8 +51,6 @@ class Messages_ar extends Messages {
         return country;
       case 'email':
         return email;
-      case 'otp':
-        return otp;
       case 'social':
         return social;
       case 'identity':
@@ -130,47 +127,6 @@ class EmailMessages_ar extends EmailMessages {
         return title;
       case 'label':
         return label;
-      default:
-        return super[key];
-    }
-  }
-}
-
-class OtpMessages_ar extends OtpMessages {
-  final Messages_ar _parent;
-  const OtpMessages_ar(this._parent) : super(_parent);
-  String get title => "أدخل رمز التحقق";
-  ErrorOtpMessages_ar get error => ErrorOtpMessages_ar(this);
-  Object operator [](String key) {
-    var index = key.indexOf('.');
-    if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
-    }
-    switch (key) {
-      case 'title':
-        return title;
-      case 'error':
-        return error;
-      default:
-        return super[key];
-    }
-  }
-}
-
-class ErrorOtpMessages_ar extends ErrorOtpMessages {
-  final OtpMessages_ar _parent;
-  const ErrorOtpMessages_ar(this._parent) : super(_parent);
-  String get invalid => "الرمز غير صحيح. راجعه وحاول مجددًا.";
-  Object operator [](String key) {
-    var index = key.indexOf('.');
-    if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
-    }
-    switch (key) {
-      case 'invalid':
-        return invalid;
       default:
         return super[key];
     }

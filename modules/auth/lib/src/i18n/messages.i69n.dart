@@ -20,7 +20,6 @@ class Messages implements i69n.I69nMessageBundle {
   const Messages();
   CountryMessages get country => CountryMessages(this);
   EmailMessages get email => EmailMessages(this);
-  OtpMessages get otp => OtpMessages(this);
   SocialMessages get social => SocialMessages(this);
   IdentityMessages get identity => IdentityMessages(this);
   LockoutMessages get lockout => LockoutMessages(this);
@@ -55,8 +54,6 @@ class Messages implements i69n.I69nMessageBundle {
         return country;
       case 'email':
         return email;
-      case 'otp':
-        return otp;
       case 'social':
         return social;
       case 'identity':
@@ -133,47 +130,6 @@ class EmailMessages implements i69n.I69nMessageBundle {
         return title;
       case 'label':
         return label;
-      default:
-        throw Exception('Message $key doesn\'t exist in $this');
-    }
-  }
-}
-
-class OtpMessages implements i69n.I69nMessageBundle {
-  final Messages _parent;
-  const OtpMessages(this._parent);
-  String get title => "Enter verification code";
-  ErrorOtpMessages get error => ErrorOtpMessages(this);
-  Object operator [](String key) {
-    var index = key.indexOf('.');
-    if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
-    }
-    switch (key) {
-      case 'title':
-        return title;
-      case 'error':
-        return error;
-      default:
-        throw Exception('Message $key doesn\'t exist in $this');
-    }
-  }
-}
-
-class ErrorOtpMessages implements i69n.I69nMessageBundle {
-  final OtpMessages _parent;
-  const ErrorOtpMessages(this._parent);
-  String get invalid => "That code isn't right. Check it and try again.";
-  Object operator [](String key) {
-    var index = key.indexOf('.');
-    if (index > 0) {
-      return (this[key.substring(0, index)]
-          as i69n.I69nMessageBundle)[key.substring(index + 1)];
-    }
-    switch (key) {
-      case 'invalid':
-        return invalid;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
