@@ -715,7 +715,10 @@
     "nudge_ec_sub(Gender gender)": "Be prepared",
     "nudge_med(Gender gender)": "Add a medication",
     "nudge_med_sub": "Stay on track",
-    "greet": "Good morning",
+    // Home greeting by local time: 05:00-11:59, 12:00-16:59, 17:00-04:59.
+    "greet_morning": "Good morning",
+    "greet_afternoon": "Good afternoon",
+    "greet_evening": "Good evening",
     // Screen-reader label for the header avatar, which opens the account switcher.
     "a11y_accounts": "Your accounts",
     // Screen-reader label for the account holder's avatar circle.

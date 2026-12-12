@@ -692,7 +692,10 @@
     "nudge_ec_sub(Gender gender)": "${_select(gender, female: 'كوني', other: 'كن')} ${_select(gender, female: 'مستعدة', other: 'مستعدًا')}",
     "nudge_med(Gender gender)": "${_select(gender, female: 'أضيفي', other: 'أضف')} دواءً",
     "nudge_med_sub": "واظب على المتابعة",
-    "greet": "صباح الخير",
+    // Arabic has no separate afternoon greeting in everyday use: مساء الخير from noon.
+    "greet_morning": "صباح الخير",
+    "greet_afternoon": "مساء الخير",
+    "greet_evening": "مساء الخير",
     // Same spelling for both genders without vowel marks, so fixed (§4).
     "a11y_accounts": "حساباتك",
     "a11y_self_avatar": "حسابك",

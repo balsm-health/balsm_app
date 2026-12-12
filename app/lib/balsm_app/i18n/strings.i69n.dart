@@ -2308,7 +2308,9 @@ class HomeStrings implements i69n.I69nMessageBundle {
   String nudge_ec_sub(Gender gender) => "Be prepared";
   String nudge_med(Gender gender) => "Add a medication";
   String get nudge_med_sub => "Stay on track";
-  String get greet => "Good morning";
+  String get greet_morning => "Good morning";
+  String get greet_afternoon => "Good afternoon";
+  String get greet_evening => "Good evening";
   String get a11y_accounts => "Your accounts";
   String get a11y_self_avatar => "Your account";
   String get hero_time => "About 2 minutes";
@@ -2371,8 +2373,12 @@ class HomeStrings implements i69n.I69nMessageBundle {
         return nudge_med;
       case 'nudge_med_sub':
         return nudge_med_sub;
-      case 'greet':
-        return greet;
+      case 'greet_morning':
+        return greet_morning;
+      case 'greet_afternoon':
+        return greet_afternoon;
+      case 'greet_evening':
+        return greet_evening;
       case 'a11y_accounts':
         return a11y_accounts;
       case 'a11y_self_avatar':

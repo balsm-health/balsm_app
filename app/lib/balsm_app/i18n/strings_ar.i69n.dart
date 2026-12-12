@@ -2486,7 +2486,9 @@ class HomeStrings_ar extends HomeStrings {
   String nudge_med(Gender gender) =>
       "${_select(gender, {'female': 'أضيفي', 'other': 'أضف'})} دواءً";
   String get nudge_med_sub => "واظب على المتابعة";
-  String get greet => "صباح الخير";
+  String get greet_morning => "صباح الخير";
+  String get greet_afternoon => "مساء الخير";
+  String get greet_evening => "مساء الخير";
   String get a11y_accounts => "حساباتك";
   String get a11y_self_avatar => "حسابك";
   String get hero_time => "حوالي دقيقتين";
@@ -2567,8 +2569,12 @@ class HomeStrings_ar extends HomeStrings {
         return nudge_med;
       case 'nudge_med_sub':
         return nudge_med_sub;
-      case 'greet':
-        return greet;
+      case 'greet_morning':
+        return greet_morning;
+      case 'greet_afternoon':
+        return greet_afternoon;
+      case 'greet_evening':
+        return greet_evening;
       case 'a11y_accounts':
         return a11y_accounts;
       case 'a11y_self_avatar':
