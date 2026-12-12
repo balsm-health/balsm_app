@@ -417,6 +417,40 @@ void main() {
     expect((await manifest()).generations, hasLength(1));
   });
 
+  group('removePassword checks the current one first', () {
+    test('a wrong password changes nothing', () async {
+      final e = engine();
+      await e.run(passwordRequired: false);
+      await e.setPassword('pw12345678');
+      final id = await backupId();
+      final before = Map.of(store.objects);
+
+      await expectLater(e.removePassword('not-the-password'), throwsA(isA<BackupDecryptException>()));
+      expect(store.objects, before);
+      expect(local.data['balsm.backup.wrapped_key'], isNotNull);
+      expect(ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey, isNotNull);
+    });
+
+    test('the right password removes it from the phone and the manifest', () async {
+      final e = engine();
+      await e.run(passwordRequired: false);
+      await e.setPassword('pw12345678');
+      final id = await backupId();
+
+      await e.removePassword('pw12345678');
+      expect(local.data.containsKey('balsm.backup.wrapped_key'), isFalse);
+      expect(ManifestCodec.readHeader(store.objects[BackupPaths.manifest(id)]!).wrappedKey, isNull);
+      expect((await manifest()).generations, hasLength(1));
+    });
+
+    test('with no password set there is nothing to remove', () async {
+      final e = engine();
+      await e.run(passwordRequired: false);
+      await e.removePassword('anything-at-all');
+      expect(local.data.containsKey('balsm.backup.wrapped_key'), isFalse);
+    });
+  });
+
   test('setPassword whose manifest rewrite fails: next run writes the NEW key', () async {
     final e = engine();
     await e.setPassword('old-password1');

@@ -16,7 +16,7 @@ class _MemKeychain extends SecureStorageWrapper {
 /// One synced store shared by every phone on the account, an entry per id.
 class _FakeCloudKeyStore implements CloudKeyStore {
   _FakeCloudKeyStore({required this.available});
-  final bool available;
+  bool available;
   final Map<String, VaultedKey> entries = {};
   @override
   Future<bool> isAvailable() async => available;
@@ -140,5 +140,42 @@ void main() {
     expect(await BackupKeyVault(local: local).read(), isNull);
     expect(await BackupKeyVault(local: local).readFor('b1'), isNull);
     expect(await BackupKeyVault(local: local).cloudCopyAvailable(), isFalse);
+  });
+
+  group('keepSynced', () {
+    test('false with no synced store, or one that is off', () async {
+      expect(await BackupKeyVault(local: local).keepSynced(), isFalse);
+      final off = _FakeCloudKeyStore(available: false);
+      final vault = BackupKeyVault(local: local, cloud: off);
+      await vault.write(VaultedKey('b1', master));
+      expect(await vault.keepSynced(), isFalse);
+      expect(off.entries, isEmpty);
+    });
+
+    test('true with no key yet when the store is on', () async {
+      expect(await BackupKeyVault(local: local, cloud: _FakeCloudKeyStore(available: true)).keepSynced(), isTrue);
+    });
+
+    test('a key made while the store was off is mirrored once it is on', () async {
+      final cloud = _FakeCloudKeyStore(available: false);
+      final vault = BackupKeyVault(local: local, cloud: cloud);
+      await vault.write(VaultedKey('b1', master));
+      expect(cloud.entries, isEmpty);
+
+      cloud.available = true;
+      expect(await vault.keepSynced(), isTrue);
+      expect(cloud.entries['b1']!.master, master);
+    });
+
+    test("a stale synced entry is replaced; other backups' entries are untouched", () async {
+      final cloud = _FakeCloudKeyStore(available: true);
+      await cloud.put(VaultedKey('b1', otherMaster));
+      await cloud.put(VaultedKey('b2', otherMaster));
+      local.data['balsm.backup.id'] = 'b1';
+      local.data['balsm.backup.bmk'] = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=';
+      expect(await BackupKeyVault(local: local, cloud: cloud).keepSynced(), isTrue);
+      expect(cloud.entries['b1']!.master, master);
+      expect(cloud.entries['b2']!.master, otherMaster);
+    });
   });
 }

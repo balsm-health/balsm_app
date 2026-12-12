@@ -71,6 +71,9 @@ class _FakeEngine implements BackupEngine {
 
   @override
   Future<void> setPassword(String? password) async => passwords.add(password);
+  final removals = <String>[];
+  @override
+  Future<void> removePassword(String current) async => removals.add(current);
 
   @override
   Future<void> deleteAll() async => deleteAlls++;
@@ -569,23 +572,42 @@ void main() {
   });
 
   group('password', () {
-    test('required on Android for either target and on iPhone for Drive only', () {
+    test('required on Android always; on iPhone only when the key does not sync', () async {
       final svc = build();
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      expect(svc.passwordRequiredFor(BackupTarget.icloud), isTrue);
-      expect(svc.passwordRequiredFor(BackupTarget.drive), isTrue);
+      expect(await svc.passwordRequired(), isTrue);
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      expect(svc.passwordRequiredFor(BackupTarget.icloud), isFalse);
-      expect(svc.passwordRequiredFor(BackupTarget.drive), isTrue);
+      expect(await svc.passwordRequired(), isFalse, reason: 'iCloud and Google Drive alike');
+      keySyncs = false;
+      expect(await svc.passwordRequired(), isTrue);
+      keySyncs = null;
+      expect(await svc.passwordRequired(), isTrue, reason: 'unknown counts as not syncing');
       svc.dispose();
     });
 
     test('runs pass whether a password is required', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive);
       final svc = build();
       await svc.flush();
-      expect(engines[BackupTarget.icloud]!.runs.single.passwordRequired, isFalse);
+      expect(drive().runs.single.passwordRequired, isFalse);
+      keySyncs = false;
+      await svc.flush(manual: true);
+      expect(drive().runs.last.passwordRequired, isTrue);
+      svc.dispose();
+    });
+
+    test('removing checks the current password and is refused while one is required', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final svc = build();
+      await svc.removePassword('pw12345678');
+      expect(drive().removals, ['pw12345678']);
+      keySyncs = false;
+      await expectLater(svc.removePassword('pw12345678'), throwsStateError);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      keySyncs = true;
+      await expectLater(svc.removePassword('pw12345678'), throwsStateError);
+      expect(drive().removals, hasLength(1));
       svc.dispose();
     });
 

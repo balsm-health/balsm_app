@@ -453,8 +453,9 @@ Future<void> bootstrap({
           onlineStream: connectivityOnlineStream(),
           onProgress: progress,
           // iCloud Keychain always counts as syncing (iOS cannot tell when it
-          // is off); Block Store only with a screen lock.
-          keySyncs: () => backupKeyVault(keychain).cloudCopyAvailable(),
+          // is off); Block Store only with a screen lock. A key made before
+          // the store could take it is copied there now.
+          keySyncs: () => backupKeyVault(keychain).keepSynced(),
         );
         ref.onDispose(service.dispose);
         return service;

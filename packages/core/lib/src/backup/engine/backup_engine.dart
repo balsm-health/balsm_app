@@ -310,41 +310,64 @@ class BackupEngine {
   /// the password. A backup this phone has just restored (its takeover is
   /// pending) counts as its own: the header is adopted, names this install
   /// from now on, and the pending takeover is done.
-  Future<void> setPassword(String? password) => _exclusiveLocked(() async {
-        final vaulted = await _ensureKey();
-        final path = BackupPaths.manifest(vaulted.backupId);
-        final bytes = await _store.get(path);
-        final takingOver = bytes != null && ManifestCodec.readHeader(bytes).deviceInstallId != _device.installId;
-        if (takingOver && await _local.readToken(pendingTakeoverStorageKey) != vaulted.backupId) {
-          throw StateError('backup is owned by another device');
+  Future<void> setPassword(String? password) => _exclusiveLocked(() => _setPassword(password));
+
+  /// Removes the password once [current] is shown to be it: it must unwrap
+  /// this phone's wrapped key (else the manifest's) to this phone's master
+  /// key. Throws [BackupDecryptException] otherwise, changing nothing; with
+  /// no password set there is nothing to remove.
+  Future<void> removePassword(String current) => _exclusiveLocked(() async {
+        final vaulted = await _keyVault.read();
+        if (vaulted == null) return;
+        var wrapped = await _localWrappedKey(vaulted.backupId);
+        if (wrapped == null) {
+          final bytes = await _store.get(BackupPaths.manifest(vaulted.backupId));
+          wrapped = bytes == null ? null : ManifestCodec.readHeader(bytes).wrappedKey;
         }
-        final wrapped = password == null ? null : await wrapMaster(vaulted.master, password);
-        if (bytes == null) return _writeLocalWrappedKey(vaulted.backupId, wrapped);
-        final manifestKey = await BackupKeys(vaulted.master).manifestKey();
-        final current = await ManifestCodec.decode(bytes, manifestKey);
-        final h = current.header;
-        final header = ManifestHeader(
-          createdAt: h.createdAt,
-          deviceInstallId: takingOver ? _device.installId : h.deviceInstallId,
-          deviceModel: takingOver ? _device.model : h.deviceModel,
-          platform: takingOver ? _device.platform : h.platform,
-          appVersion: takingOver ? _device.appVersion : h.appVersion,
-          wrappedKey: wrapped,
-          sizeBytes: h.sizeBytes,
-          ownerTags: await backupOwnerTags(current.accounts),
-          recoveryKey: await _recoverySlot(vaulted.backupId, h.recoveryKey),
-        );
-        final encoded = await ManifestCodec.encode(
-          BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
-          manifestKey,
-        );
-        // Authenticated (decoded) before anything local changes.
-        await _writeLocalWrappedKey(vaulted.backupId, wrapped);
-        // Lease check; see the note on _ensureHeld.
-        await _ensureHeld();
-        await _store.put(path, encoded);
-        if (takingOver) await _local.deleteToken(pendingTakeoverStorageKey);
+        if (wrapped == null) return;
+        final master = await unwrapMaster(wrapped, current);
+        if (master.length != vaulted.master.length ||
+            !Iterable<int>.generate(master.length).every((i) => master[i] == vaulted.master[i])) {
+          throw const BackupDecryptException('password opens another key');
+        }
+        await _setPassword(null);
       });
+
+  Future<void> _setPassword(String? password) async {
+    final vaulted = await _ensureKey();
+    final path = BackupPaths.manifest(vaulted.backupId);
+    final bytes = await _store.get(path);
+    final takingOver = bytes != null && ManifestCodec.readHeader(bytes).deviceInstallId != _device.installId;
+    if (takingOver && await _local.readToken(pendingTakeoverStorageKey) != vaulted.backupId) {
+      throw StateError('backup is owned by another device');
+    }
+    final wrapped = password == null ? null : await wrapMaster(vaulted.master, password);
+    if (bytes == null) return _writeLocalWrappedKey(vaulted.backupId, wrapped);
+    final manifestKey = await BackupKeys(vaulted.master).manifestKey();
+    final current = await ManifestCodec.decode(bytes, manifestKey);
+    final h = current.header;
+    final header = ManifestHeader(
+      createdAt: h.createdAt,
+      deviceInstallId: takingOver ? _device.installId : h.deviceInstallId,
+      deviceModel: takingOver ? _device.model : h.deviceModel,
+      platform: takingOver ? _device.platform : h.platform,
+      appVersion: takingOver ? _device.appVersion : h.appVersion,
+      wrappedKey: wrapped,
+      sizeBytes: h.sizeBytes,
+      ownerTags: await backupOwnerTags(current.accounts),
+      recoveryKey: await _recoverySlot(vaulted.backupId, h.recoveryKey),
+    );
+    final encoded = await ManifestCodec.encode(
+      BackupManifest(header: header, accounts: current.accounts, generations: current.generations),
+      manifestKey,
+    );
+    // Authenticated (decoded) before anything local changes.
+    await _writeLocalWrappedKey(vaulted.backupId, wrapped);
+    // Lease check; see the note on _ensureHeld.
+    await _ensureHeld();
+    await _store.put(path, encoded);
+    if (takingOver) await _local.deleteToken(pendingTakeoverStorageKey);
+  }
 
   /// Makes a new recovery key for this phone's backup, replacing any earlier
   /// one, and returns it to show once (it is never stored: only the master

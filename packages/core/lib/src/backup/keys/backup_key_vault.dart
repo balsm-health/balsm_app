@@ -86,6 +86,26 @@ class BackupKeyVault {
 
   Future<bool> cloudCopyAvailable() async => await _cloud?.isAvailable() ?? false;
 
+  /// Whether this phone's backup key is held by the synced store: true only
+  /// when the store is available and has (or has just been given) the same
+  /// key. A key made while the store was off (no screen lock yet) is mirrored
+  /// here once it is on, so "the key syncs" never means a key that stayed on
+  /// the phone. With no key yet, the store's availability (a new key is
+  /// mirrored when written). Errors propagate; the caller treats them as
+  /// "does not sync".
+  Future<bool> keepSynced() async {
+    final cloud = _cloud;
+    if (cloud == null || !await cloud.isAvailable()) return false;
+    final local = await _readLocal();
+    if (local == null) return true;
+    final synced = await cloud.get(local.backupId);
+    if (synced == null || !_sameBytes(synced.master, local.master)) await cloud.put(local);
+    return true;
+  }
+
+  static bool _sameBytes(Uint8List a, Uint8List b) =>
+      a.length == b.length && Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
+
   Future<VaultedKey?> _readLocal() async {
     final encoded = await _local.readToken(_bmkKey);
     final id = await _local.readToken(_idKey);

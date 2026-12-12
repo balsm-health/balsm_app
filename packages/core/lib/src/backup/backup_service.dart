@@ -233,10 +233,17 @@ class BackupService {
   /// only if the run left the backup still owed.
   bool _rerunIfDirty = false;
 
-  /// A password protects the key unless the platform keychain syncs it
-  /// (iPhone + iCloud).
-  bool passwordRequiredFor(BackupTarget t) =>
-      defaultTargetPlatform == TargetPlatform.android || t == BackupTarget.drive;
+  /// Whether the backup needs a password (`backup.jsx` bkPwRequired), for
+  /// every cloud alike: when the phone's key does not sync safely
+  /// ([keySyncs] false, or unknown), and always on Android.
+  ///
+  /// Android differs from the design on purpose (the safer rule): Google
+  /// Block Store deletes the key when Balsm is uninstalled, so after a
+  /// reinstall on the same phone only the password (or a recovery key) opens
+  /// the backup. On iPhone the key is in iCloud Keychain, which survives a
+  /// reinstall, so the password is an optional second lock on iCloud and
+  /// Google Drive alike.
+  Future<bool> passwordRequired() async => defaultTargetPlatform == TargetPlatform.android || await keySyncs() != true;
 
   /// Makes sure Balsm may write to [target] before it is saved as the
   /// target: Google Drive asks the user once (account picker, then the
@@ -378,7 +385,7 @@ class BackupService {
     final watch = Stopwatch()..start();
     try {
       final result = await _engineFor(target).run(
-        passwordRequired: passwordRequiredFor(target),
+        passwordRequired: await passwordRequired(),
         purgeAccounts: purge,
         beforeRestore: beforeRestore,
         keepGeneration: keepGeneration,
@@ -584,11 +591,23 @@ class BackupService {
   }
 
   /// Wraps the backup key with [password] (null removes it), then backs up so
-  /// a run that needed a password goes through.
+  /// a run that needed a password goes through. Removing goes through
+  /// [removePassword], which checks the current one.
   Future<void> setPassword(String? password) async {
     final target = (await _settings()).target;
     await _serial(() => _engineFor(target).setPassword(password));
     if (password != null) await flush(manual: true);
+  }
+
+  /// Removes the backup password (`BkSettings` sheet `rmpw`) once [current]
+  /// is shown to open the backup's key. Throws [StateError] while a password
+  /// is required ([passwordRequired]): it is then the only safe lock. Throws
+  /// `BackupDecryptException` when [current] is not the password; nothing
+  /// changes then.
+  Future<void> removePassword(String current) async {
+    if (await passwordRequired()) throw StateError('a backup password is required');
+    final target = (await _settings()).target;
+    await _serial(() => _engineFor(target).removePassword(current));
   }
 
   /// The copies in the backup's history, newest first (`BkHistory`); empty
@@ -1078,6 +1097,10 @@ final restoreEngineForProvider = Provider<RestoreEngine Function(BackupTarget ta
 /// Whether the backup's key syncs by itself ([BackupService.keySyncs]); the
 /// recovery key is offered only when it does not. Invalidate to ask again.
 final backupKeySyncsProvider = FutureProvider<bool?>((ref) => ref.watch(backupServiceProvider).keySyncs());
+
+/// Whether the backup needs a password ([BackupService.passwordRequired]).
+final backupPasswordRequiredProvider =
+    FutureProvider<bool>((ref) => ref.watch(backupServiceProvider).passwordRequired());
 
 /// This phone's recovery key ([BackupService.recoveryKeyStatus]).
 /// Invalidated after a key is made, saved or removed.
