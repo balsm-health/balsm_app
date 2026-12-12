@@ -18,7 +18,7 @@
     }
   },
   "identity": {
-    "inUse": "This account is already used with another Balsm account. Sign in there, or use a different account.",
+    "inUse": "This sign-in method is already linked to another Balsm account. Sign in there, or use a different one.",
     "alreadyLinked": "Another account from the same sign-in service is already connected. Disconnect it first.",
     "lastMethod": "You can't disconnect your only way to sign in. Connect another method first.",
     "unavailable": "This sign-in method isn't available right now.",
@@ -32,11 +32,11 @@
     "body": "Too many tries. Your account is paused for a little while. Please try again later."
   },
   "errorLockedFor(int seconds)": "Too many tries. Try again in ${_plural(seconds, one:'1 second', other:'$seconds seconds')}.",
-  "errorInvalidRequest": "Something you entered isn't right. Check it and try again.",
+  "errorInvalidRequest": "Some details aren't right. Check them and try again.",
   "errorUnauthorized": "Please sign in again.",
   "errorForbidden": "You don't have access to this.",
   "errorNotFound": "We couldn't find that.",
-  "errorConflict": "This already exists. Try signing in instead.",
+  "errorConflict": "This account already exists. Sign in instead.",
   "errorValidation": "Some details aren't right. Check them and try again.",
   "errorLocked": "Too many tries. Please wait a little and try again.",
   "errorRateLimited": "Too many tries. Please wait a moment and try again.",

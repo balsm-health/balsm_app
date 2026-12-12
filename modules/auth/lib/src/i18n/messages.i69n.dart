@@ -26,11 +26,11 @@ class Messages implements i69n.I69nMessageBundle {
   String errorLockedFor(int seconds) =>
       "Too many tries. Try again in ${_plural(seconds, one: '1 second', other: '$seconds seconds')}.";
   String get errorInvalidRequest =>
-      "Something you entered isn't right. Check it and try again.";
+      "Some details aren't right. Check them and try again.";
   String get errorUnauthorized => "Please sign in again.";
   String get errorForbidden => "You don't have access to this.";
   String get errorNotFound => "We couldn't find that.";
-  String get errorConflict => "This already exists. Try signing in instead.";
+  String get errorConflict => "This account already exists. Sign in instead.";
   String get errorValidation =>
       "Some details aren't right. Check them and try again.";
   String get errorLocked =>
@@ -187,7 +187,7 @@ class IdentityMessages implements i69n.I69nMessageBundle {
   final Messages _parent;
   const IdentityMessages(this._parent);
   String get inUse =>
-      "This account is already used with another Balsm account. Sign in there, or use a different account.";
+      "This sign-in method is already linked to another Balsm account. Sign in there, or use a different one.";
   String get alreadyLinked =>
       "Another account from the same sign-in service is already connected. Disconnect it first.";
   String get lastMethod =>
