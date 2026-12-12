@@ -292,7 +292,7 @@ void main() {
         tester.getSemantics(find.bySemanticsLabel('Create empty account')),
         isSemantics(isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
       );
-      expect(find.text('Link to my current account instead'), findsOneWidget);
+      expect(find.text('Link to my current account'), findsOneWidget);
       handle.dispose();
     });
   });
@@ -301,7 +301,7 @@ void main() {
     final cases = <(String, AccountLinkOffer, LinkProblem, String)>[
       ('identity in use', _offer(), LinkProblem.identityInUse, 'That Google account is in use'),
       ('locked', _offer(), LinkProblem.locked, 'Linking is paused for now'),
-      ('expired', _offer(), LinkProblem.expired, 'This took too long'),
+      ('expired', _offer(), LinkProblem.expired, 'Linking stopped'),
       ('network', _offer(), LinkProblem.network, "Couldn't connect"),
     ];
     for (final (name, offer, problem, title) in cases) {
@@ -345,7 +345,7 @@ void main() {
       await pump(tester, _offer(alreadyLinked: true));
 
       expectHeading(tester, 'You already have a Balsm account');
-      expect(find.textContaining('signs in with a different Google account'), findsOneWidget);
+      expect(find.textContaining('signs in with another Google account'), findsOneWidget);
       // The body, the account card and the choice.
       expect(find.textContaining('ja•••8@example.test'), findsNWidgets(3));
       expect(

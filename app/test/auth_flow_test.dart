@@ -505,7 +505,7 @@ void main() {
       await open(tester, 'Use on this device only');
       expect(find.text('Forgot password?'), findsNothing);
       expect(find.textContaining('New to Balsm?', findRichText: true), findsNothing);
-      expect(find.textContaining("can't be recovered"), findsOneWidget);
+      expect(find.textContaining("can't reset your password"), findsOneWidget);
 
       await type(tester, email: 'layla@example.com', password: '1234567');
       expect(

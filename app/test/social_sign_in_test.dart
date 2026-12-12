@@ -456,7 +456,7 @@ void main() {
         await pump(tester, apple: _StubCredentials(_appleTokens));
         await tapAndSettle(tester, appleButton());
 
-        expect(find.text('Sign-in is unavailable right now. Use your email instead.'), findsOneWidget);
+        expect(find.text("This sign-in isn't available now. Use your email instead."), findsOneWidget);
       });
     });
 
@@ -479,7 +479,7 @@ void main() {
         await tapAndSettle(tester, appleButton());
 
         expect(find.text("Couldn't sign in. Please try again."), findsNothing);
-        expect(find.text('Sign-in is unavailable right now. Use your email instead.'), findsNothing);
+        expect(find.text("This sign-in isn't available now. Use your email instead."), findsNothing);
       });
 
       expect(port.calls, 1);
@@ -659,7 +659,7 @@ void main() {
         await pump(tester, google: _StubCredentials(const SocialCredentialsFailure(missingToken: true)));
         await tapAndSettle(tester, googleButton());
 
-        expect(find.text('Sign-in is unavailable right now. Use your email instead.'), findsOneWidget);
+        expect(find.text("This sign-in isn't available now. Use your email instead."), findsOneWidget);
       });
 
       expect(state.route, 'welcome');
@@ -682,13 +682,13 @@ void main() {
       (
         'google_exchange404_showsUnavailable',
         const NotFoundFailure('x'),
-        'Sign-in is unavailable right now. Use your email instead.'
+        "This sign-in isn't available now. Use your email instead."
       ),
       ('google_exchange401_showsFailed', const UnauthorizedFailure('x'), "Couldn't sign in. Please try again."),
       (
         'google_exchange403CountryDenied_showsUnavailable',
         const GeofenceFailure('x'),
-        'Sign-in is unavailable right now. Use your email instead.'
+        "This sign-in isn't available now. Use your email instead."
       ),
       (
         'google_exchange429_showsRateLimitedMessage',

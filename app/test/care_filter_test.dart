@@ -26,7 +26,7 @@ void main() {
     _entity('h', CareEntityType.hospital, en: 'Nile Hospital', ar: 'مستشفى النيل'),
     _entity('c', CareEntityType.clinic, en: 'Nour Clinic', ar: 'عيادة نور'),
     _entity('p', CareEntityType.pharmacy, en: 'Zahran Pharmacy', ar: 'صيدلية زهران'),
-    _entity('l', CareEntityType.lab, en: 'City Lab', ar: 'معمل المدينة'),
+    _entity('l', CareEntityType.lab, en: 'City Lab', ar: 'مختبر المدينة'),
     _entity('d', CareEntityType.dentist, en: 'Smile Dental', ar: 'عيادة الابتسامة للأسنان'),
   ];
 
