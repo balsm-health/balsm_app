@@ -18,14 +18,14 @@ class Messages implements i69n.I69nMessageBundle {
   String get nav_home => "Home";
   String get nav_card => "Card";
   String get nav_meds => "Meds";
-  String get nav_sessions => "Sessions";
+  String get nav_sessions => "Devices";
   String get nav_settings => "Settings";
   String get trust_on_device => "On-device";
   String get trust_private => "Private";
-  String get trust_offline => "Offline-ready";
+  String get trust_offline => "Works offline";
   String get backup_save_title => "Save your recovery code";
   String get backup_save_body =>
-      "This is the only code that can restore your health data on a new device. Write it down and keep it safe — we can never recover it.";
+      "Only this code gets your health data back on a new device. Write it down and keep it safe. If you lose it, we cannot get it back.";
   String get backup_saved => "I've saved it";
   String get restore_title => "Restore your data?";
   String get restore_body =>
@@ -122,7 +122,7 @@ class StatusMessages implements i69n.I69nMessageBundle {
   final Messages _parent;
   const StatusMessages(this._parent);
   String get title => "Service status";
-  String get operational => "All systems operational";
+  String get operational => "Everything is working";
   String get degraded => "Degraded performance";
   String get down => "Service disruption";
   String get unknown => "Status unknown";
@@ -131,7 +131,7 @@ class StatusMessages implements i69n.I69nMessageBundle {
   String get incident => "Incident";
   String get unavailable => "Status unavailable";
   String get unavailable_body =>
-      "We could not reach the status service. If you need help, contact support below.";
+      "We could not check the service status. Need help? Contact support below.";
   String get need_help => "Need help?";
   Object operator [](String key) {
     var index = key.indexOf('.');

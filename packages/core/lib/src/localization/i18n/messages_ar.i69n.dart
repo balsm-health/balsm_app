@@ -19,25 +19,25 @@ class Messages_ar extends Messages {
   String get nav_home => "الرئيسية";
   String get nav_card => "البطاقة";
   String get nav_meds => "الأدوية";
-  String get nav_sessions => "الجلسات";
+  String get nav_sessions => "الأجهزة";
   String get nav_settings => "الإعدادات";
   String get trust_on_device => "على الجهاز";
   String get trust_private => "خاص";
   String get trust_offline => "يعمل دون اتصال";
   String get backup_save_title => "احفظ رمز الاسترداد";
   String get backup_save_body =>
-      "هذا هو الرمز الوحيد الذي يستعيد بياناتك الصحية على جهاز جديد. اكتبه واحتفظ به في مكان آمن، فلا يمكننا استعادته أبدًا.";
+      "هذا الرمز وحده يعيد بياناتك الصحية إلى جهاز جديد. اكتبه واحفظه في مكان آمن. إذا فقدته، لا يمكننا استرجاعه.";
   String get backup_saved => "حفظته";
   String get restore_title => "استعادة بياناتك؟";
   String get restore_body =>
-      "وجدنا نسخة احتياطية في حسابك السحابي. أدخل رمز الاسترداد لاستعادة ملفك وأدويتك وسجلك.";
+      "وجدنا نسخة احتياطية في حسابك السحابي. أدخل رمز الاسترداد لاستعادة ملفك الصحي وأدويتك وسجلك.";
   String get restore_code_label => "رمز الاسترداد";
   String get restore_error =>
-      "الرمز غير صحيح أو لا توجد نسخة احتياطية. حاول مجددًا.";
+      "الرمز غير صحيح أو لا توجد نسخة احتياطية. حاول مرة أخرى.";
   String get restore_action => "استعادة";
   String get calendar_months =>
       "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر";
-  String get calendar_weekdays => "أحد|اثن|ثلا|أرب|خمي|جمع|سبت";
+  String get calendar_weekdays => "أحد|اثنين|ثلاثاء|أربعاء|خميس|جمعة|سبت";
   String get calendar_weekdays_full =>
       "الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت";
   String get calendar_prev_month => "الشهر السابق";
@@ -124,7 +124,7 @@ class StatusMessages_ar extends StatusMessages {
   final Messages_ar _parent;
   const StatusMessages_ar(this._parent) : super(_parent);
   String get title => "حالة الخدمة";
-  String get operational => "جميع الأنظمة تعمل";
+  String get operational => "الخدمة تعمل بشكل طبيعي";
   String get degraded => "الخدمة بطيئة";
   String get down => "انقطاع في الخدمة";
   String get unknown => "الحالة غير معروفة";
@@ -133,7 +133,7 @@ class StatusMessages_ar extends StatusMessages {
   String get incident => "عطل";
   String get unavailable => "الحالة غير متاحة";
   String get unavailable_body =>
-      "تعذّر الوصول إلى خدمة الحالة. إن احتجت مساعدة، تواصل مع الدعم أدناه.";
+      "تعذّر معرفة حالة الخدمة. تحتاج مساعدة؟ تواصل مع الدعم أدناه.";
   String get need_help => "تحتاج مساعدة؟";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -179,7 +179,7 @@ class CommonMessages_ar extends CommonMessages {
   String get confirm => "تأكيد";
   String get next => "التالي";
   String get done => "تم";
-  String get retry => "إعادة المحاولة";
+  String get retry => "حاول مرة أخرى";
   String get save => "حفظ";
   String get delete => "حذف";
   String get close => "إغلاق";
@@ -746,7 +746,7 @@ class RelationMessages_ar extends RelationMessages {
   String get partner => "زوج/زوجة";
   String get parent => "أحد الوالدين";
   String get child => "ابن/ابنة";
-  String get sibling => "شقيق/شقيقة";
+  String get sibling => "أخ/أخت";
   String get grandparent => "جد/جدة";
   String get relative => "قريب";
   String get friend => "صديق";
