@@ -100,3 +100,10 @@ Format — one entry per lesson, newest first:
   later pass: add roles, labels, state and a guideline test in the same PR (see `CLAUDE.md`, Working Rules, and
   `CODING_STANDARDS.md` §15). Nested `Semantics` that set the same flag don't merge — use the shared widgets'
   `button:` / `semanticLabel:` parameters or wrap the call site, not both.
+
+- **Rule (2026-12-13):** on #213 the user rejected suggested wording that was longer than the original, Arabic that
+  only Egyptians use (`ألية`, `صورة دم`, `السونار`), formal Arabic (`صراحةً`, `لا تتم جدولة`), and a vague status
+  (`كل شيء يعمل`). For any copy change: keep the new text within the original length + 10%; write simple, everyday
+  Arabic that every Arab reader understands the same way; check each word for a second reading (unvowelled `أُخذ`,
+  `مرفق`, `قادم` for a due dose); and have a doctor confirm medical words before they ship.
+
