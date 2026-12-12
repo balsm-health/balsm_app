@@ -11,7 +11,7 @@ class Messages_ar extends Messages {
   const Messages_ar();
   String get title => "بطاقة الطوارئ";
   String get generate => "إنشاء البطاقة";
-  String get revoke => "إلغاء البطاقة";
+  String get revoke => "إيقاف المشاركة";
   String get unavailable => "بطاقة الطوارئ هذه غير متاحة";
   String get qrUnavailable => "رمز الطوارئ هذا لم يعد متاحًا.";
   String get profileHeading => "ملف بلسم";
@@ -19,11 +19,13 @@ class Messages_ar extends Messages {
   String get fieldDateOfBirth => "تاريخ الميلاد";
   String get fieldGender => "الجنس";
   String get needsRefresh => "هذا الرمز يحتاج إلى تحديث";
-  String get needsRefreshBody => "اطلب من صاحب البطاقة فتح تطبيق بلسم مرة واحدة، وسيتحدّث الرمز تلقائيًا.";
+  String get needsRefreshBody =>
+      "اطلب من صاحب البطاقة فتح تطبيق بلسم مرة واحدة، وسيتحدّث الرمز تلقائيًا.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':

@@ -9,8 +9,8 @@ String get _localeName => 'en';
 class Messages implements i69n.I69nMessageBundle {
   const Messages();
   String get title => "Emergency card";
-  String get generate => "Generate card";
-  String get revoke => "Revoke card";
+  String get generate => "Create card";
+  String get revoke => "Stop sharing";
   String get unavailable => "This emergency card is unavailable";
   String get qrUnavailable => "This emergency QR is no longer available.";
   String get profileHeading => "Balsm Profile";
@@ -18,11 +18,13 @@ class Messages implements i69n.I69nMessageBundle {
   String get fieldDateOfBirth => "Date of birth";
   String get fieldGender => "Gender";
   String get needsRefresh => "This code needs a refresh";
-  String get needsRefreshBody => "Ask the owner to open their Balsm app once — the code updates itself.";
+  String get needsRefreshBody =>
+      "Ask the owner to open their Balsm app once — the code updates itself.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
