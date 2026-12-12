@@ -6,13 +6,13 @@ import '../demo/demo_kit.dart' show settle, tapWhenReady;
 import 'cloud_backup_kit.dart';
 
 /// The one-time backup ask on an iPhone: Turn on backup -> Where (iCloud
-/// first and picked, Google Drive says it needs a password) -> the password
-/// sheet, which on iCloud is optional. Its live rules (at least 8 characters,
-/// both match) and the "I've saved my password" tick gate Save.
+/// first and picked) -> "Locked with your phone's key" (the key is kept in
+/// iCloud Keychain, no password needed) -> "Add a password too" -> the
+/// password sheet, optional here ("Not now"). Its live rules (at least 8
+/// characters, both match) and the "I've saved my password" tick gate Save.
 ///
-/// Google Drive's own sheet (password required, no Skip) is not reached here:
-/// Drive asks for a Google sign-in before the sheet, and the simulator has no
-/// Google account. Its required variant is covered by
+/// The required variants (Android, or an iPhone whose key does not sync) are
+/// covered by app/test/backup_consent_sheet_test.dart and
 /// modules/account/test/backup_settings_screen_test.dart.
 void main() {
   cloudBackupTest('backup ask, where, and the password sheet rules', ($) async {
@@ -25,8 +25,7 @@ void main() {
     await waitForBackupAsk(tester);
     await tapId(tester, 'backup.consentTurnOn');
 
-    // Where: iCloud and Google Drive offered; the Drive line says a password
-    // is needed, the iCloud line that it is optional.
+    // Where: iCloud and Google Drive offered, each in the person's own account.
     await waitFor(tester, byId('backup.where.icloud'));
     expect(byId('backup.where.gdrive'), findsOneWidget);
     expect(find.text(c.app.restore.where_title), findsOneWidget);
@@ -37,7 +36,15 @@ void main() {
     await tapId(tester, 'backup.where.icloud');
     await tapId(tester, 'backup.whereContinue');
 
-    // The sheet, optional with iCloud.
+    // How it's locked: the phone's key, a password only as a second lock.
+    await waitFor(tester, byId('backup.protectAddPassword'));
+    expect(find.text(m.protectTitle), findsOneWidget);
+    expect(byId('backup.protectTurnOn'), findsOneWidget);
+    expect(byId('backup.protectRecoveryKey'), findsOneWidget);
+    await shot(tester, 'c1b-protect');
+    await tapId(tester, 'backup.protectAddPassword');
+
+    // The sheet, optional.
     await waitFor(tester, byId('backup.password'));
     expect(find.text(m.passwordSheetTitle), findsOneWidget);
     expect(find.text(m.passwordOptionalBody), findsOneWidget);

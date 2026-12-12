@@ -1,7 +1,14 @@
 import 'dart:async';
 
 import 'package:account/account.dart'
-    show BackupActions, BackupCloudIcon, BackupNote, accountMessagesOf, accountStrings, showBackupPasswordSheet;
+    show
+        BackupActions,
+        BackupCloudIcon,
+        BackupNote,
+        accountMessagesOf,
+        accountStrings,
+        chooseBackupProtection,
+        openRecoveryKey;
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +29,7 @@ bool _offeredThisLaunch = false;
 void resetBackupConsentForTest() => _offeredThisLaunch = false;
 
 /// The one-time ask to turn backup on (`backup.jsx` BkIntro), then where it
-/// goes (BkWhere), then the backup password (BkPassword).
+/// goes (BkWhere), then how it is locked (BkProtect / BkPassword).
 ///
 /// Offered once the patient is in the app (after onboarding, and on launch
 /// for anyone onboarded before it existed). Nothing happens when the backup
@@ -33,11 +40,12 @@ void resetBackupConsentForTest() => _offeredThisLaunch = false;
 /// (first) and Google Drive, Android Google Drive; Balsm Cloud shows as
 /// coming soon and cannot be picked. Continue first lets Google Drive ask for
 /// its permission (a cancelled prompt saves nothing and the ask comes back
-/// next launch), then records consent and turns backup on with that cloud,
-/// then asks for the backup password: required on Android and for iPhone +
-/// Google Drive (the key has no synced keychain there), optional on iPhone +
-/// iCloud. Without a password the first backup starts at once; with one,
-/// setting it starts it.
+/// next launch), then asks how it is locked (`chooseBackupProtection`): on
+/// iPhone "Locked with your phone's key" with an optional password and
+/// recovery key, on Android the backup password, which is required there.
+/// Only then is consent recorded and backup turned on with that cloud.
+/// Without a password the first backup starts at once; with one, setting it
+/// starts it.
 Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   final s = AppScope.of(context);
   final prefs = s.backup;
@@ -60,23 +68,23 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   // launch (consent is not recorded).
   if (!await service.connect(target)) return;
   if (!context.mounted) return;
-  await prefs.setTarget(target);
-  await prefs.setEnabled(true);
-  analytics.logEvent('backup_enabled', props: {'target': target.name}, key: true);
-  // The password sheet is the account module's, in the app's language
+  // How it is locked is the account module's step, in the app's language
   // (Arabic is a deferred library).
   await accountStrings.loadFor(Locale(s.lang.value));
   if (!context.mounted) return;
-  final password = await showBackupPasswordSheet(
-    context,
-    required: service.passwordRequiredFor(target),
-    m: accountMessagesOf(s.lang.value),
-  );
+  final m = accountMessagesOf(s.lang.value);
+  final protection = await chooseBackupProtection(context, m: m, service: service);
+  // Back from the lock step: nothing saved, and the ask comes back next
+  // launch (consent is not recorded), as for a cancelled Google prompt.
+  if (protection == null || !context.mounted) return;
+  await prefs.setTarget(target);
+  await prefs.setEnabled(true);
+  analytics.logEvent('backup_enabled', props: {'target': target.name}, key: true);
+  final password = protection.password;
+  if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context));
   try {
     if (password == null) {
-      // A required password left unset: the run reports it needs one and
-      // Settings asks again.
-      unawaited(service.flush(manual: true));
+      await service.flush(manual: true);
       return;
     }
     await service.setPassword(password);
@@ -92,8 +100,7 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
 /// not recorded). The chosen cloud then goes through the account module's
 /// [BackupActions.turnOn], as the status card's "Turn on backup" does: a
 /// paused backup is offered for restore before it is replaced, Google Drive
-/// asks for its permission, and the password follows (required on Android
-/// and for iPhone + Google Drive).
+/// asks for its permission, and how it is locked follows.
 Future<void> startBackupConsent(BuildContext context, WidgetRef ref, BackupTarget target) async {
   final s = AppScope.of(context);
   if (!s.backup.featureOn || s.backup.enabled) return;

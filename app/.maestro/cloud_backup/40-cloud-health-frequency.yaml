@@ -3,8 +3,8 @@ appId: app.balsm.health
 # sections 4–6): "Can this backup be restored?" (`backup.health`, Check now
 # `backup.healthCheck`; Back up now `backup.healthBackUpNow` when it needs
 # one), how often it backs up (`backup.frequency` ->
-# `backup.frequency.<daily|weekly|monthly|manual>`), the backup's key
-# (`backup.keyRow`, or `backup.recoveryKey` on a phone with no screen lock).
+# `backup.frequency.<daily|weekly|monthly|manual>`), how it's locked (the
+# phone's key `backup.phoneKey`, On or Off, and the `backup.recoveryKey` row).
 # "Use another account" is iPhone only. Runs after `_make_backup.yaml`.
 # Leaves the pace on Daily.
 ---
@@ -60,11 +60,13 @@ appId: app.balsm.health
     id: "backup.frequency"
 - tapOn:
     id: "backup.frequency.daily"
-# The key row: "Backup key" (`backup.keyRow`) when the key syncs by itself
-# (a phone with a screen lock), else "Recovery key" (`backup.recoveryKey`).
+# How it's locked: "Your phone's key" (`backup.phoneKey`, On with a screen
+# lock, Off without) and the optional "Recovery key" (`backup.recoveryKey`).
 # "Use another account" is iPhone only (moves the backup to the other cloud).
 - scrollUntilVisible:
     element:
-      id: "backup.(keyRow|recoveryKey)"
+      id: "backup.recoveryKey"
     direction: DOWN
+- assertVisible:
+    id: "backup.phoneKey"
 - takeScreenshot: 40-key-row

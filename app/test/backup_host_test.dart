@@ -147,7 +147,7 @@ void main() {
       final engine = _Engine(const []);
       final service = _Service();
       registerFallbackValue(BackupTarget.drive);
-      when(() => service.passwordRequiredFor(any())).thenReturn(true);
+      when(service.passwordRequired).thenAnswer((_) async => true);
       await tester.pumpWidget(
         ProviderScope(
           retry: noProviderRetry,

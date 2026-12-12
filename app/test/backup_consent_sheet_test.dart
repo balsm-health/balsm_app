@@ -56,9 +56,7 @@ void main() {
     analytics = _Analytics();
     kv = _MemoryKV();
     prefs = PatientAppPrefs(kv);
-    when(() => service.passwordRequiredFor(any())).thenAnswer(
-      (i) => defaultTargetPlatform == TargetPlatform.android || i.positionalArguments.first == BackupTarget.drive,
-    );
+    when(() => service.passwordRequired()).thenAnswer((_) async => defaultTargetPlatform == TargetPlatform.android);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
@@ -175,25 +173,28 @@ void main() {
     await frames(tester);
 
     verify(() => service.connect(BackupTarget.drive)).called(1);
-    expect(s.backup.target, BackupTarget.drive);
+    // Google Drive on iPhone is locked with the phone's key too (1.5): the
+    // password is an optional second lock, as with iCloud.
     final m = accountMessagesOf('en');
-    expect(find.text(m.passwordRequiredBody), findsOneWidget, reason: 'iPhone + Google Drive needs a password');
+    expect(find.text(m.protectTitle), findsOneWidget);
+    expect(s.backup.enabled, isFalse, reason: 'nothing is saved before Turn on backup');
+    await tester.tap(find.bySemanticsIdentifier('backup.protectTurnOn'));
+    await frames(tester);
+    expect(s.backup.target, BackupTarget.drive);
+    expect(s.backup.enabled, isTrue);
+    verify(() => service.flush(manual: true)).called(1);
   });
 
-  testWidgets('accept on Android: consent recorded, backup on, then the required password sheet', (tester) async {
+  testWidgets('accept on Android: the required password sheet, then consent recorded and backup on', (tester) async {
     final s = await launch(tester);
 
     await turnOn(tester);
 
-    expect(s.backup.enabled, isTrue);
-    expect(s.backup.target, BackupTarget.drive);
-    expect(await prefs.backupConsentAt(), isNotNull);
-    expect(await prefs.backupEnabled(), isTrue);
     final m = accountMessagesOf('en');
     expect(find.text(m.passwordRequiredBody), findsOneWidget);
     expect(find.text(m.passwordSkip), findsNothing, reason: 'required on Android');
-    expect(analytics.events.single.$1, 'backup_enabled');
-    expect(analytics.events.single.$2, {'target': 'drive'});
+    expect(find.text(m.protectTitle), findsNothing, reason: 'Android has no phone-key-only lock');
+    expect(s.backup.enabled, isFalse, reason: 'nothing is saved before the password');
 
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'a-long-password');
@@ -203,8 +204,27 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('backup.passwordSave'));
     await frames(tester);
 
+    expect(s.backup.enabled, isTrue);
+    expect(s.backup.target, BackupTarget.drive);
+    expect(await prefs.backupConsentAt(), isNotNull);
+    expect(await prefs.backupEnabled(), isTrue);
+    expect(analytics.events.single.$1, 'backup_enabled');
+    expect(analytics.events.single.$2, {'target': 'drive'});
     verify(() => service.setPassword('a-long-password')).called(1);
     expect(s.backup.passwordSet, isTrue);
+  });
+
+  testWidgets('Cancel on the Android password sheet saves nothing; the ask comes back', (tester) async {
+    final s = await launch(tester);
+    await turnOn(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.passwordCancel'));
+    await frames(tester);
+
+    expect(s.backup.enabled, isFalse);
+    expect(await prefs.backupConsentAt(), isNull);
+    expect(await prefs.backupConsentDeclined(), isFalse);
+    expect(analytics.events, isEmpty);
+    verifyNever(() => service.flush(manual: any(named: 'manual')));
   });
 
   testWidgets('accept on Android asks Google Drive first; a cancelled prompt saves nothing', (tester) async {
@@ -223,20 +243,103 @@ void main() {
     verifyNever(() => service.flush(manual: any(named: 'manual')));
   });
 
-  testWidgets('accept on iPhone: the password is optional, and skipping starts the backup', (tester) async {
+  testWidgets("accept on iPhone: locked with the phone's key; Not now on the password keeps it optional",
+      (tester) async {
     final s = await launch(tester, platform: TargetPlatform.iOS);
 
     await turnOn(tester);
     final m = accountMessagesOf('en');
-    expect(find.text(m.passwordOptionalBody), findsOneWidget);
+    expect(find.text(m.protectTitle), findsOneWidget);
+    expect(find.text(m.protectStepAccount), findsOneWidget);
+    expect(find.text(m.protectStepUnlock), findsOneWidget);
+    expect(find.textContaining(m.privacyKeychain, findRichText: true), findsOneWidget);
 
-    await tester.tap(find.text(m.passwordSkip));
+    await tester.tap(find.bySemanticsIdentifier('backup.protectAddPassword'));
+    await frames(tester);
+    expect(find.text(m.passwordOptionalBody), findsOneWidget);
+    await tester.tap(find.bySemanticsIdentifier('backup.passwordSkip'));
+    await frames(tester);
+    expect(find.text(m.protectTitle), findsOneWidget, reason: 'Not now goes back to the lock step');
+    expect(s.backup.enabled, isFalse);
+
+    await tester.tap(find.bySemanticsIdentifier('backup.protectTurnOn'));
     await frames(tester);
 
     verify(() => service.flush(manual: true)).called(1);
     verifyNever(() => service.setPassword(any()));
     expect(s.backup.enabled, isTrue);
     expect(s.backup.target, BackupTarget.icloud);
+  });
+
+  testWidgets('accept on iPhone with a password too: saving it turns backup on with it', (tester) async {
+    final s = await launch(tester, platform: TargetPlatform.iOS);
+    await turnOn(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.protectAddPassword'));
+    await frames(tester);
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'a-long-password');
+    await tester.enterText(fields.at(1), 'a-long-password');
+    await tester.tap(find.bySemanticsIdentifier('backup.passwordSaved'));
+    await frames(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.passwordSave'));
+    await frames(tester);
+
+    expect(s.backup.enabled, isTrue);
+    verify(() => service.setPassword('a-long-password')).called(1);
+    expect(s.backup.passwordSet, isTrue);
+  });
+
+  testWidgets('iPhone whose key does not sync: turn on iCloud Keychain, or a required password', (tester) async {
+    when(() => service.passwordRequired()).thenAnswer((_) async => true);
+    final s = await launch(tester, platform: TargetPlatform.iOS);
+    await turnOn(tester);
+    final m = accountMessagesOf('en');
+    expect(find.text(m.noSyncTitle), findsOneWidget);
+    expect(find.textContaining(m.noSyncNote, findRichText: true), findsOneWidget);
+    expect(find.bySemanticsIdentifier('backup.protectTurnOn'), findsNothing);
+
+    await tester.tap(find.bySemanticsIdentifier('backup.protectUsePassword'));
+    await frames(tester);
+    expect(find.text(m.passwordRequiredBodyIos), findsOneWidget);
+    expect(find.bySemanticsIdentifier('backup.passwordSkip'), findsNothing);
+    expect(s.backup.enabled, isFalse);
+    await tester.tap(find.bySemanticsIdentifier('backup.passwordCancel'));
+    await frames(tester);
+
+    // Still off: the step stays, its note says where the setting is.
+    await tester.tap(find.bySemanticsIdentifier('backup.protectRecheck'));
+    await frames(tester);
+    expect(find.text(m.noSyncTitle), findsOneWidget);
+
+    // Turned on meanwhile: the phone's key is enough again.
+    when(() => service.passwordRequired()).thenAnswer((_) async => false);
+    await tester.tap(find.bySemanticsIdentifier('backup.protectRecheck'));
+    await frames(tester);
+    expect(find.text(m.protectTitle), findsOneWidget);
+  });
+
+  testWidgets('Moving between iPhone and Android: backup goes on, then the recovery key opens', (tester) async {
+    when(() => service.makeRecoveryKey()).thenAnswer((_) async => throw StateError('not in this test'));
+    final s = await launch(tester, platform: TargetPlatform.iOS);
+    await turnOn(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.protectRecoveryKey'));
+    await frames(tester);
+
+    expect(s.backup.enabled, isTrue);
+    verifyNever(() => service.setPassword(any()));
+    expect(find.bySemanticsIdentifier('recoveryKey.instead'), findsOneWidget);
+  });
+
+  testWidgets('Back on the lock step saves nothing; the ask comes back next launch', (tester) async {
+    final s = await launch(tester, platform: TargetPlatform.iOS);
+    await turnOn(tester);
+    await tester.binding.handlePopRoute();
+    await frames(tester);
+
+    expect(s.backup.enabled, isFalse);
+    expect(await prefs.backupConsentAt(), isNull);
+    expect(await prefs.backupConsentDeclined(), isFalse);
   });
 
   testWidgets('Not now is remembered and never asked again', (tester) async {
@@ -390,7 +493,7 @@ void main() {
       return state;
     }
 
-    testWidgets('the ask, then Where with that cloud picked; Drive then needs its password', (tester) async {
+    testWidgets("the ask, then Where with that cloud picked; then how it's locked", (tester) async {
       final s = await fromSettings(tester);
       expect(find.text(r(s).consent_title), findsOneWidget);
       await tester.tap(find.bySemanticsIdentifier('backup.consentTurnOn'));
@@ -409,9 +512,9 @@ void main() {
 
       verify(() => service.connect(BackupTarget.drive)).called(1);
       final m = accountMessagesOf('en');
-      expect(find.text(m.passwordSheetTitle), findsOneWidget);
-      expect(find.text(m.passwordSkip), findsNothing, reason: 'iPhone + Google Drive needs a password');
-      expect(s.backup.enabled, isFalse, reason: 'nothing is on before the password');
+      // iPhone + Google Drive: locked with the phone's key, password optional.
+      expect(find.text(m.protectTitle), findsOneWidget);
+      expect(s.backup.enabled, isFalse, reason: "nothing is on before it's locked");
     });
 
     testWidgets('Not now leaves everything as it was and is not a refusal', (tester) async {

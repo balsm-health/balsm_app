@@ -18,8 +18,8 @@ import '../widgets/backup_ui.dart';
 import 'backup_cloud_screen.dart';
 
 /// "Storage & sync" (`backup.jsx` BkSettings, frame 2.1 "Clouds are rows you
-/// open"): the cloud backup's status and Back up now, "Save your recovery
-/// key" while the backup's key does not sync by itself ([BackupKeyCard]),
+/// open"): the cloud backup's status and Back up now, "Your backup needs a
+/// lock" while the phone's key does not sync on an iPhone ([BackupKeyCard]),
 /// "Your clouds" (one row
 /// per cloud, each opening its own [BackupCloudScreen]), the app's storage
 /// section ([backupStorageSectionProvider]: space on this phone and what

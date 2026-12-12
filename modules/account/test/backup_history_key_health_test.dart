@@ -103,7 +103,8 @@ void main() {
     storedCheck = null;
     keyStatus = (set: false, savedAt: null);
     keySyncs = true;
-    when(() => service.passwordRequiredFor(any())).thenReturn(false);
+    when(() => service.passwordRequired())
+        .thenAnswer((_) async => defaultTargetPlatform == TargetPlatform.android || keySyncs != true);
     when(() => service.isPaused()).thenAnswer((_) async => false);
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
@@ -352,45 +353,111 @@ void main() {
     });
   });
 
-  group('key rows', () {
-    testWidgets('the key syncs: Backup key, nothing to do', (tester) async {
+  group("how it's locked", () {
+    testWidgets("Android: the phone's key is on, the password is required and can't be removed", (tester) async {
       await pump(tester, _Prefs(), cloud: BackupCloud.drive);
-      expect(id('backup.keyRow'), findsOneWidget);
-      expect(find.text(m().keyBackupAndroid), findsOneWidget);
-      expect(id('backup.recoveryKey'), findsNothing);
+      expect(find.text(m().secLock), findsOneWidget);
+      expect(id('backup.phoneKey'), findsOneWidget);
+      expect(find.text(m().phoneKeyOnAndroid), findsOneWidget);
+      expect(find.text(m().phoneKeyOn), findsOneWidget);
+      expect(id('backup.changePassword'), findsOneWidget);
+      expect(id('backup.removePassword'), findsNothing, reason: 'required on Android');
+      expect(find.text(m().pwRequiredAndroid), findsOneWidget);
+      // The recovery key is optional everywhere.
+      expect(id('backup.recoveryKey'), findsOneWidget);
+      expect(find.text(m().recoveryKeyOptional), findsOneWidget);
       expect(id('backup.recoveryKeyRemove'), findsNothing);
     });
 
-    testWidgets('on iPhone it is the iCloud Keychain', (tester) async {
-      await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
-      expect(find.text(m().keyBackupIos), findsOneWidget);
-    });
-
-    testWidgets('unknown whether it syncs: no key row', (tester) async {
-      keySyncs = null;
-      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
-      expect(id('backup.keyRow'), findsNothing);
-      expect(id('backup.recoveryKey'), findsNothing);
-    });
-
-    testWidgets('the key does not sync and no recovery key: Needed', (tester) async {
+    testWidgets('Android without a screen lock: the key is Off', (tester) async {
       keySyncs = false;
       await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      expect(find.text(m().phoneKeyOffAndroid), findsOneWidget);
+      expect(find.text(m().phoneKeyOff), findsOneWidget);
+    });
+
+    testWidgets('iPhone with the key in iCloud Keychain: the password is optional and can be removed', (tester) async {
+      await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
+      expect(find.text(m().phoneKeyOnIos), findsOneWidget);
+      expect(id('backup.removePassword'), findsOneWidget);
+      expect(find.text(m().passwordRemoveSub), findsOneWidget);
+      expect(find.text(m().pwRequiredIos), findsNothing);
+    });
+
+    testWidgets('iPhone + Google Drive, no password: Add a password is optional', (tester) async {
+      await pump(
+        tester,
+        _Prefs()..passwordSet = false,
+        platform: TargetPlatform.iOS,
+        cloud: BackupCloud.drive,
+      );
+      expect(id('backup.addPassword'), findsOneWidget);
+      expect(find.text(m().passwordAddSub), findsOneWidget);
+    });
+
+    testWidgets('iPhone whose key does not sync: Off, and the password is required until it does', (tester) async {
+      keySyncs = false;
+      await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
+      expect(find.text(m().phoneKeyOffIos), findsOneWidget);
+      expect(id('backup.removePassword'), findsNothing);
+      expect(find.text(m().pwRequiredIos), findsOneWidget);
+    });
+
+    testWidgets('unknown whether the key syncs: no key row, and the password counts as required', (tester) async {
+      keySyncs = null;
+      await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
+      expect(id('backup.phoneKey'), findsNothing);
+      expect(id('backup.removePassword'), findsNothing);
       expect(id('backup.recoveryKey'), findsOneWidget);
-      expect(find.text(m().recoveryKeyNotSaved), findsOneWidget);
-      expect(find.text(m().recoveryKeyNeeded), findsOneWidget);
-      expect(id('backup.recoveryKeyRemove'), findsNothing);
-      expect(id('backup.keyRow'), findsNothing);
+    });
+
+    testWidgets('Remove password asks for the current one; a wrong one changes nothing', (tester) async {
+      final prefs = _Prefs(target: BackupTarget.icloud);
+      when(() => service.removePassword('wrong-password')).thenThrow(const BackupDecryptException('wrong'));
+      when(() => service.removePassword('right-password')).thenAnswer((_) async {});
+      await pump(tester, prefs, platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
+      await tapId(tester, 'backup.removePassword');
+      expect(find.text(m().rmPwTitle), findsOneWidget);
+      expect(find.text(m().rmPwBody), findsOneWidget);
+      expect(find.text(m().rmPwCurrent), findsWidgets);
+
+      bool removeEnabled() =>
+          tester
+              .widget<PButton>(find.descendant(of: id('backup.removePasswordConfirm'), matching: find.byType(PButton)))
+              .onTap !=
+          null;
+      expect(removeEnabled(), isFalse, reason: 'nothing typed yet');
+
+      final field = find.descendant(of: id('backup.removePasswordCurrent'), matching: find.byType(EditableText));
+      await tester.enterText(field, 'wrong-password');
+      await tester.pumpAndSettle();
+      expect(removeEnabled(), isTrue);
+      await tapId(tester, 'backup.removePasswordConfirm');
+      expect(find.text(m().rmPwWrong), findsOneWidget);
+      expect(prefs.passwordSet, isTrue);
+
+      await tester.enterText(field, 'right-password');
+      await tester.pumpAndSettle();
+      await tapId(tester, 'backup.removePasswordConfirm');
+      verify(() => service.removePassword('right-password')).called(1);
+      expect(prefs.passwordSet, isFalse);
+      expect(find.text(m().rmPwTitle), findsNothing);
+    });
+
+    testWidgets('Keep it on Remove password changes nothing', (tester) async {
+      final prefs = _Prefs(target: BackupTarget.icloud);
+      await pump(tester, prefs, platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
+      await tapId(tester, 'backup.removePassword');
+      await tapId(tester, 'backup.removePasswordKeep');
+      verifyNever(() => service.removePassword(any()));
+      expect(prefs.passwordSet, isTrue);
     });
 
     testWidgets('a saved recovery key: when, and Remove asks first', (tester) async {
-      keySyncs = true;
       final at = DateTime(2026, 12, 3);
       keyStatus = (set: true, savedAt: at);
       await pump(tester, _Prefs(), cloud: BackupCloud.drive);
-      expect(id('backup.keyRow'), findsNothing);
       expect(find.text(m().recoveryKeySaved(formatBackupDay(m(), at))), findsOneWidget);
-      expect(find.text(m().recoveryKeyNeeded), findsNothing);
 
       await tapId(tester, 'backup.recoveryKeyRemove');
       expect(find.text(m().recoveryKeyRemoveBody), findsOneWidget);
@@ -400,9 +467,8 @@ void main() {
       await tapId(tester, 'backup.recoveryKeyRemove');
       await tapId(tester, 'backup.recoveryKeyRemoveConfirm');
       verify(() => service.revokeRecoveryKey()).called(1);
-      // The key syncs and none is set any more: back to "Backup key".
       expect(id('backup.recoveryKeyRemove'), findsNothing);
-      expect(id('backup.keyRow'), findsOneWidget);
+      expect(find.text(m().recoveryKeyOptional), findsOneWidget);
     });
   });
 
@@ -479,33 +545,43 @@ void main() {
     });
   });
 
-  group('key card on Storage & sync', () {
-    testWidgets('the key does not sync and none is saved: Show and save the key', (tester) async {
+  group('"Your backup needs a lock" on Storage & sync', () {
+    testWidgets('iPhone, the key does not sync and no password: turn on iCloud Keychain or a password', (tester) async {
       keySyncs = false;
-      when(() => service.makeRecoveryKey()).thenAnswer((_) async => NewRecoveryKey(RecoveryKey.generate(Random(3))));
-      await pump(tester, _Prefs());
+      when(() => service.passwordRequired()).thenAnswer((_) async => true);
+      await pump(tester, _Prefs(target: BackupTarget.icloud)..passwordSet = false, platform: TargetPlatform.iOS);
       expect(find.text(m().keyCardTitle), findsOneWidget);
-      expect(find.text(m().keyCardAndroid), findsOneWidget);
-      await tapId(tester, 'backup.recoveryKeyCard');
-      expect(find.byType(RecoveryKeyScreen), findsOneWidget);
+      expect(find.text(m().keyCardIos), findsOneWidget);
+
+      await tapId(tester, 'backup.keyCardTurnOn');
+      expect(find.text(m().keychainHowTo), findsOneWidget);
+
+      await tapId(tester, 'backup.keyCardPassword');
+      expect(find.text(m().passwordRequiredBodyIos), findsOneWidget);
     });
 
-    testWidgets('not shown when the key syncs', (tester) async {
-      await pump(tester, _Prefs());
-      expect(id('backup.recoveryKeyCard'), findsNothing);
-    });
-
-    testWidgets('not shown once a key is saved', (tester) async {
+    testWidgets('not shown on Android: the status card asks for the password there', (tester) async {
       keySyncs = false;
-      keyStatus = (set: true, savedAt: DateTime(2026, 12, 3));
-      await pump(tester, _Prefs());
-      expect(id('backup.recoveryKeyCard'), findsNothing);
+      await pump(tester, _Prefs()..passwordSet = false);
+      expect(id('backup.keyCardTurnOn'), findsNothing);
+    });
+
+    testWidgets('not shown when the key syncs, or once a password is set', (tester) async {
+      await pump(tester, _Prefs(target: BackupTarget.icloud)..passwordSet = false, platform: TargetPlatform.iOS);
+      expect(id('backup.keyCardTurnOn'), findsNothing);
+      keySyncs = false;
+      await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS);
+      expect(id('backup.keyCardTurnOn'), findsNothing);
     });
 
     testWidgets('not shown while backup is off', (tester) async {
       keySyncs = false;
-      await pump(tester, _Prefs(enabled: false));
-      expect(id('backup.recoveryKeyCard'), findsNothing);
+      await pump(
+        tester,
+        _Prefs(enabled: false, target: BackupTarget.icloud)..passwordSet = false,
+        platform: TargetPlatform.iOS,
+      );
+      expect(id('backup.keyCardTurnOn'), findsNothing);
     });
   });
 

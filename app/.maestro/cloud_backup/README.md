@@ -82,9 +82,9 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `24-someone-elses-backup.yaml` | a backup made by `qa.test.user`, restored from Storage & sync while `qa.other.user` is signed in: listed under "Other backups in the same cloud" (`restore.otherBackups`), then "This is <name>'s backup" before anything is restored (only ever a separate profile, no "Sign in as"), Cancel (back to the list), then Add as a separate profile -> "... is now a separate profile" (added beside this phone's journal, nothing replaced) |
 | `36-restore-add-missing.yaml` | row 03's end state + `TestMedBeta` -> Restore from a backup -> Add what's missing -> both medicines are there |
 | `37-replace-saved-copy.yaml` | row 03's end state -> Replace: the "we save a copy of this phone" note, then the save and the replace; the saved copy in Google Drive's backup history. "We couldn't save this phone first" fails the row |
-| `38a-recovery-key-make.yaml`, `38b-recovery-key-restore.yaml` | **Precondition: the phone has no screen lock** before the backup is made (Android offers a recovery key only when the backup's key cannot sync). 38a shows the key (`backup.recoveryKeyCard` -> `backup.recoveryKey`) and screenshots it; read the key from it and delete the screenshot. On a new phone 38b: password -> Forgot the password? -> Use your recovery key -> a wrong key's error -> Back (to "Forgot your backup password?") and in again with an empty field -> the key (`-e RECOVERY_KEY=...`, never stored in the repo) -> restored |
+| `38a-recovery-key-make.yaml`, `38b-recovery-key-restore.yaml` | The recovery key is optional on every phone (design 1.9, 5.0). 38a shows the key (Google Drive's screen -> `backup.recoveryKey`) and screenshots it; read the key from it and delete the screenshot. On a new phone 38b: password -> Forgot the password? -> Use your recovery key -> a wrong key's error -> Back (to "Forgot your backup password?") and in again with an empty field -> the key (`-e RECOVERY_KEY=...`, never stored in the repo) -> restored |
 | `39-history-older-copy-add.yaml` | two copies (backup, `TestMedBeta`, backup) -> Google Drive -> Backup history -> the older copy -> Cancel, then Continue -> Add what's missing -> both medicines are there. Fails at the second copy if the history lists only one |
-| `40-cloud-health-frequency.yaml` | Google Drive's screen: restore check (`backup.health`, Check now), how often (`backup.frequency.*`, back to Daily), the key row (`backup.keyRow`, or `backup.recoveryKey` on a phone with no screen lock). "Use another account" is iPhone only |
+| `40-cloud-health-frequency.yaml` | Google Drive's screen: restore check (`backup.health`, Check now), how often (`backup.frequency.*`, back to Daily), how it's locked (`backup.phoneKey`, On or Off, and `backup.recoveryKey`). "Use another account" is iPhone only |
 
 Not automated here (they need an online test account with a backup made by
 it, and the flows use device-only accounts only): the restore offered right
@@ -169,10 +169,18 @@ exposes them to Maestro as `id:`), not by position:
   `backup.healthBackUpNow`, `backup.history` (route `backup/history`) ->
   `backup.history.version.<generation>` -> `backup.historyRestore` /
   `backup.historyCancel`; `backup.frequency` ->
-  `backup.frequency.<daily|weekly|monthly|manual>`; `backup.keyRow`,
+  `backup.frequency.<daily|weekly|monthly|manual>`; how it's locked:
+  `backup.phoneKey`, `backup.addPassword` / `backup.changePassword` /
+  `backup.removePassword` (sheet: `backup.removePasswordCurrent`,
+  `backup.removePasswordConfirm`, `backup.removePasswordKeep`),
   `backup.recoveryKey` (route `backup/recovery_key`: `recoveryKey.copy`,
   `recoveryKey.ack`, `recoveryKey.done`, `recoveryKey.instead`),
-  `backup.recoveryKeyRemove`; Storage & sync's `backup.recoveryKeyCard`;
+  `backup.recoveryKeyRemove`; Storage & sync's "Your backup needs a lock"
+  card (iPhone, key not syncing): `backup.keyCardTurnOn` / `backup.keyCardPassword`;
+- Turning backup on, iPhone (route `backup/protect`): `backup.protectTurnOn`,
+  `backup.protectAddPassword`, `backup.protectRecoveryKey`; key not syncing:
+  `backup.protectRecheck` / `backup.protectUsePassword`. Android goes straight
+  to the required password sheet (`backup.password`, unchanged);
   `backup.useAnotherAccount`.
 - While restoring: `restore.stop`; connection lost: `restore.tryNow`, and on
   Stop `restore.stopKeep` / `restore.stopLater`.

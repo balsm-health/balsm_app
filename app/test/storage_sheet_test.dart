@@ -58,9 +58,7 @@ void main() {
     quota = null;
     when(() => service.lastBackupBytes()).thenAnswer((_) async => backupBytes);
     when(() => service.quota()).thenAnswer((_) async => quota);
-    when(() => service.passwordRequiredFor(any())).thenAnswer(
-      (i) => defaultTargetPlatform == TargetPlatform.android || i.positionalArguments.first == BackupTarget.drive,
-    );
+    when(() => service.passwordRequired()).thenAnswer((_) async => defaultTargetPlatform == TargetPlatform.android);
     when(() => service.isPaused()).thenAnswer((_) async => false);
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
@@ -376,15 +374,15 @@ void main() {
       expect(analytics.events.single.$2, {'target': 'drive'});
     });
 
-    testWidgets('picking iCloud on iPhone offers an optional password with Skip', (tester) async {
+    testWidgets("picking iCloud on iPhone locks it with the phone's key, password optional", (tester) async {
       final s = stateWith();
       await openSheet(tester, s, platform: TargetPlatform.iOS);
 
       await connect(tester, StorageTarget.icloud);
-      expect(find.text(m.passwordSheetTitle), findsOneWidget);
-      expect(find.text(m.passwordSkip), findsOneWidget);
+      expect(find.text(m.protectTitle), findsOneWidget);
+      expect(find.bySemanticsIdentifier('backup.protectAddPassword'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsIdentifier('backup.passwordSkip'));
+      await tester.tap(find.bySemanticsIdentifier('backup.protectTurnOn'));
       await frames(tester);
 
       expect(s.backup.enabled, isTrue);

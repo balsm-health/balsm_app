@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'backup_format.dart';
 import 'i18n/i18n.dart';
+import 'screens/backup_protect_screen.dart';
+import 'screens/recovery_key_screen.dart';
 import 'widgets/backup_password_sheet.dart';
 import 'widgets/backup_ui.dart';
 
@@ -72,9 +74,9 @@ class BackupActions {
 
   /// Turns backup on with [target]. A paused backup is only replaced after
   /// the user was offered the restore. Google Drive then asks for its
-  /// permission, and the password comes next; cancelling either leaves
-  /// backup as it was (nothing saved). Returns whether backup is now on; the
-  /// first run continues in the background.
+  /// permission, and how it is locked comes next ([chooseBackupProtection]);
+  /// cancelling either leaves backup as it was (nothing saved). Returns
+  /// whether backup is now on; the first run continues in the background.
   Future<bool> turnOn(BackupTarget target) async {
     final service = _service;
     final wasPaused = await service.isPaused();
@@ -88,10 +90,9 @@ class BackupActions {
       }
     }
     if (!await _connect(target) || !context.mounted) return false;
-    final required = service.passwordRequiredFor(target);
-    final password = await showBackupPasswordSheet(context, required: required, m: m);
-    if (required && password == null) return false;
-    if (!context.mounted) return false;
+    final protection = await chooseBackupProtection(context, m: m, service: service);
+    if (protection == null || !context.mounted) return false;
+    final password = protection.password;
     final prefs = _prefs;
     onBusy?.call(migrating: false);
     await prefs.setTarget(target);
@@ -100,6 +101,9 @@ class BackupActions {
     // The first run can take minutes: it goes on in the background and the
     // status and progress providers report it.
     unawaited(_firstRun(service, password: password, resume: wasPaused));
+    // "Moving between iPhone and Android?": the key is made for the backup
+    // just turned on.
+    if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context));
     return true;
   }
 
@@ -126,13 +130,15 @@ class BackupActions {
     final from = prefs.target;
     if (from == to) return;
     final service = _service;
-    final deleteOld = await _askMove(from, to, askPassword: service.passwordRequiredFor(to) && !prefs.passwordSet);
+    final needsPassword = await service.passwordRequired() && !prefs.passwordSet;
+    if (!context.mounted) return;
+    final deleteOld = await _askMove(from, to, askPassword: needsPassword);
     if (deleteOld == null || !context.mounted) return;
     if (!await _connect(to) || !context.mounted) return;
     // The backup key is shared by every target (the same backup carries on
     // in [to]), so a password set now, while the old target is current, wraps
     // the key the new copy is written with too.
-    if (service.passwordRequiredFor(to) && !prefs.passwordSet) {
+    if (needsPassword) {
       final password = await showBackupPasswordSheet(context, required: true, m: m);
       if (password == null || !context.mounted) return;
       await service.setPassword(password);
@@ -358,46 +364,25 @@ class BackupActions {
     await _prefs.setFrequency(picked);
   }
 
-  /// Sets, changes or (with null) removes the backup password.
+  /// Sets or changes the backup password, or (with [remove]) removes it
+  /// once the current one is typed (`BkSettings` sheet `rmpw`).
   Future<void> setPassword({required bool remove}) async {
     final prefs = _prefs;
     if (remove) {
-      final sure = await _sheet<bool>(
+      final removed = await _sheet<bool>(
         'backup/remove_password',
-        (ctx) => BackupSheetFrame(
-          title: m.rmPwTitle,
-          closeLabel: m.close,
-          children: [
-            _Body(m.rmPwBody),
-            const SizedBox(height: 4),
-            _Button(
-              id: 'backup.removePasswordConfirm',
-              label: m.passwordRemove,
-              onTap: () => Navigator.pop(ctx, true),
-            ),
-            const SizedBox(height: 8),
-            _Button(
-              id: 'backup.removePasswordKeep',
-              label: m.rmPwKeep,
-              variant: BtnVariant.ghost,
-              onTap: () => Navigator.pop(ctx),
-            ),
-          ],
-        ),
+        (ctx) => _RemovePasswordSheet(m: m, service: _service),
       );
-      if (sure != true || !context.mounted) return;
-      try {
-        await _service.setPassword(null);
-        await prefs.setPasswordSet(false);
-        _say(m.passwordRemoved);
-      } on Object {
-        _say(m.backupFailed);
-      }
+      if (removed != true) return;
+      await prefs.setPasswordSet(false);
+      _say(m.passwordRemoved);
       return;
     }
+    final required = await _service.passwordRequired();
+    if (!context.mounted) return;
     final password = await showBackupPasswordSheet(
       context,
-      required: _service.passwordRequiredFor(prefs.target),
+      required: required,
       m: m,
       change: prefs.passwordSet,
     );
@@ -409,7 +394,12 @@ class BackupActions {
     } on Object {
       _say(m.backupFailed);
     }
+    _refreshKeyState();
   }
+
+  void _refreshKeyState() => _container
+    ..invalidate(backupKeySyncsProvider)
+    ..invalidate(backupPasswordRequiredProvider);
 
   /// After another phone took the backup over ("Back up from this phone?",
   /// `BkSettings` sheet `take`): offers to restore that phone's backup here
@@ -504,7 +494,7 @@ class BackupActions {
           children: [
             BackupIconLine(icon: LucideIcons.cloudUpload, text: m.moveLineFresh(targetName(to))),
             BackupIconLine(icon: LucideIcons.trash2, text: m.moveLineDeleteOld(targetName(from))),
-            if (askPassword) BackupIconLine(icon: LucideIcons.keyRound, text: m.moveLinePassword(targetName(to))),
+            if (askPassword) BackupIconLine(icon: LucideIcons.keyRound, text: m.moveLinePassword),
             const SizedBox(height: 6),
             _Button(id: 'backup.moveConfirm', label: m.moveConfirm, onTap: () => Navigator.pop(ctx, true)),
             const SizedBox(height: 8),
@@ -851,4 +841,129 @@ String? backupStatusLine(Messages m, SyncStatus s, {required String targetName, 
     SyncState.paused => m.statusPaused,
     SyncState.idle || SyncState.synced => null,
   };
+}
+
+/// "Remove the backup password?" (`BkSettings` sheet `rmpw`, frame 5.2):
+/// what still opens the backup, then the current password to confirm.
+/// Pops true once [BackupService.removePassword] took it off; a wrong
+/// password says so and changes nothing. The password is never kept.
+class _RemovePasswordSheet extends StatefulWidget {
+  const _RemovePasswordSheet({required this.m, required this.service});
+
+  final Messages m;
+  final BackupService service;
+
+  @override
+  State<_RemovePasswordSheet> createState() => _RemovePasswordSheetState();
+}
+
+class _RemovePasswordSheetState extends State<_RemovePasswordSheet> {
+  // Not setState: view state lives in listenables (CODING_STANDARDS §7).
+  final _current = TextEditingController();
+  final _wrong = ValueNotifier<bool>(false);
+  final _busy = ValueNotifier<bool>(false);
+  late final Listenable _form = Listenable.merge([_current, _wrong, _busy]);
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _wrong.dispose();
+    _busy.dispose();
+    super.dispose();
+  }
+
+  Future<void> _remove() async {
+    _busy.value = true;
+    try {
+      await widget.service.removePassword(_current.text);
+      if (mounted) Navigator.pop(context, true);
+    } on BackupDecryptException {
+      if (!mounted) return;
+      _current.clear();
+      _wrong.value = true;
+    } on Object {
+      if (!mounted) return;
+      Navigator.pop(context, false);
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(widget.m.backupFailed)));
+    } finally {
+      if (mounted) _busy.value = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.m;
+    return BackupSheetFrame(
+      title: m.rmPwTitle,
+      closeLabel: m.close,
+      children: [
+        _Body(m.rmPwBody),
+        const SizedBox(height: 4),
+        Semantics(
+          identifier: 'backup.removePasswordCurrent',
+          container: true,
+          child: BackupPasswordField(
+            label: m.rmPwCurrent,
+            controller: _current,
+            showLabel: m.pwShow,
+            hideLabel: m.pwHide,
+          ),
+        ),
+        ListenableBuilder(
+          listenable: _form,
+          builder: (_, __) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_wrong.value)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 6),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      children: [
+                        const Icon(LucideIcons.circleAlert, size: 15, color: AppColors.danger),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            m.rmPwWrong,
+                            style: const TextStyle(
+                              fontSize: FontSizes.bodySm,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.danger,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Semantics(
+                identifier: 'backup.removePasswordConfirm',
+                container: true,
+                child: PButton(
+                  m.passwordRemove,
+                  block: true,
+                  size: BtnSize.lg,
+                  loading: _busy.value,
+                  onTap: _current.text.length < kMinBackupPasswordLength || _busy.value
+                      ? null
+                      : () => unawaited(_remove()),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        _Button(
+          id: 'backup.removePasswordKeep',
+          label: m.rmPwKeep,
+          variant: BtnVariant.ghost,
+          onTap: () => Navigator.pop(context, false),
+        ),
+      ],
+    );
+  }
 }

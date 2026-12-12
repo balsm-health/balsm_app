@@ -99,9 +99,7 @@ void main() {
 
   setUp(() {
     service = _Service();
-    when(() => service.passwordRequiredFor(any())).thenAnswer(
-      (i) => defaultTargetPlatform == TargetPlatform.android || i.positionalArguments.first == BackupTarget.drive,
-    );
+    when(() => service.passwordRequired()).thenAnswer((_) async => defaultTargetPlatform == TargetPlatform.android);
     when(() => service.isPaused()).thenAnswer((_) async => false);
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
@@ -247,7 +245,7 @@ void main() {
       expect(find.text(m().passwordRequiredBody), findsOneWidget);
     });
 
-    testWidgets('optional on iPhone with iCloud: Continue without a password', (tester) async {
+    testWidgets('optional on iPhone (the key is in iCloud Keychain): Not now', (tester) async {
       await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
       await tester.tap(find.text(m().passwordAdd));
       await tester.pumpAndSettle();
@@ -292,7 +290,8 @@ void main() {
       expect(find.text(m().pwRequiredAndroid), findsOneWidget);
     });
 
-    testWidgets('on iPhone with iCloud asks first, then removes it', (tester) async {
+    testWidgets('on iPhone asks for the current password first, then removes it', (tester) async {
+      when(() => service.removePassword(any())).thenAnswer((_) async {});
       final prefs = _Prefs(passwordSet: true, target: BackupTarget.icloud);
       await pump(tester, prefs, platform: TargetPlatform.iOS, cloud: BackupCloud.icloud);
       await tester.tap(find.text(m().passwordRemove));
@@ -301,39 +300,32 @@ void main() {
 
       await tester.tap(find.text(m().rmPwKeep));
       await tester.pumpAndSettle();
-      verifyNever(() => service.setPassword(any()));
+      verifyNever(() => service.removePassword(any()));
 
       await tester.tap(find.text(m().passwordRemove));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.bySemanticsIdentifier('backup.removePasswordCurrent'),
+          matching: find.byType(EditableText),
+        ),
+        'the-current-one',
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text(m().passwordRemove).last);
       await tester.pumpAndSettle();
 
-      verify(() => service.setPassword(null)).called(1);
+      verify(() => service.removePassword('the-current-one')).called(1);
+      verifyNever(() => service.setPassword(any()));
       expect(prefs.passwordSet, isFalse);
     });
   });
 
-  group('password banner', () {
-    testWidgets('shows on iPhone with iCloud and no password, and stays gone once dismissed', (tester) async {
-      final prefs = _Prefs(target: BackupTarget.icloud);
-      await pump(tester, prefs, platform: TargetPlatform.iOS);
-      expect(find.text(m().bannerPassword), findsOneWidget);
-
-      await tester.tap(find.text(m().bannerDismiss));
-      await tester.pumpAndSettle();
-
-      expect(find.text(m().bannerPassword), findsNothing);
-      expect(prefs.passwordBannerDismissed, isTrue);
-    });
-
-    testWidgets('is not shown on Android', (tester) async {
-      await pump(tester, _Prefs());
-      expect(find.text(m().bannerPassword), findsNothing);
-    });
-
-    testWidgets('is not shown once a password is set', (tester) async {
-      await pump(tester, _Prefs(target: BackupTarget.icloud, passwordSet: true), platform: TargetPlatform.iOS);
-      expect(find.text(m().bannerPassword), findsNothing);
+  group('no password banner', () {
+    testWidgets("iPhone without a password: no nagging banner, the privacy note names the phone's key", (tester) async {
+      await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS);
+      expect(find.bySemanticsIdentifier('backup.bannerAdd'), findsNothing);
+      expect(find.textContaining(m().privacyKeychain, findRichText: true), findsOneWidget);
     });
   });
 
@@ -697,11 +689,19 @@ void main() {
       verify(() => service.switchTarget(BackupTarget.drive, deleteOld: true)).called(1);
     });
 
-    testWidgets('to Google Drive without a password says one comes next', (tester) async {
+    testWidgets("to Google Drive without a password: none is needed while the phone's key syncs", (tester) async {
       await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS, cloud: BackupCloud.drive);
       await tester.tap(find.text(m().moveHere));
       await tester.pumpAndSettle();
-      expect(find.text(m().moveLinePassword(m().targetDrive)), findsOneWidget);
+      expect(find.text(m().moveLinePassword), findsNothing);
+    });
+
+    testWidgets('a required password missing: the move says one comes next', (tester) async {
+      when(() => service.passwordRequired()).thenAnswer((_) async => true);
+      await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS, cloud: BackupCloud.drive);
+      await tester.tap(find.text(m().moveHere));
+      await tester.pumpAndSettle();
+      expect(find.text(m().moveLinePassword), findsOneWidget);
     });
 
     testWidgets('Connect on the other cloud is the same move', (tester) async {
@@ -853,7 +853,7 @@ void main() {
       await pump(tester, _Prefs(passwordSet: true));
       expect(find.text(m().secWhen), findsNothing);
       expect(find.text(m().cellularTitle), findsNothing);
-      expect(find.text(m().secPassword), findsNothing);
+      expect(find.text(m().secLock), findsNothing);
       expect(find.text(m().secStop), findsNothing);
       expect(find.byType(BackupSwitch), findsNothing);
       for (final id in ['backup.move', 'backup.cellular', 'backup.changePassword', 'backup.stop', 'backup.delete']) {
@@ -947,8 +947,8 @@ void main() {
       double top(Finder f) => tester.getTopLeft(f).dy;
       expect(top(find.text(m().secBackupHere)), lessThan(top(find.text(m().secYourBackup))));
       expect(top(find.text(m().secYourBackup)), lessThan(top(find.text(m().secWhen))));
-      expect(top(find.text(m().secWhen)), lessThan(top(find.text(m().secPassword))));
-      expect(top(find.text(m().secPassword)), lessThan(top(find.text('space in drive'))));
+      expect(top(find.text(m().secWhen)), lessThan(top(find.text(m().secLock))));
+      expect(top(find.text(m().secLock)), lessThan(top(find.text('space in drive'))));
       expect(top(find.text('space in drive')), lessThan(top(find.text(m().secStop))));
       for (final id in ['backup.whatsIn', 'backup.cellular', 'backup.changePassword', 'backup.stop', 'backup.delete']) {
         expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
@@ -982,7 +982,7 @@ void main() {
 
     testWidgets('history, frequency, key and health check are there; no overdue reminder', (tester) async {
       await pump(tester, _Prefs(passwordSet: true), cloud: BackupCloud.drive);
-      for (final id in ['backup.health', 'backup.history', 'backup.frequency', 'backup.keyRow']) {
+      for (final id in ['backup.health', 'backup.history', 'backup.frequency', 'backup.recoveryKey']) {
         expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
       }
       // Only the mobile-data switch: the app cannot send an overdue reminder.
@@ -1035,7 +1035,7 @@ void main() {
       );
       expect(find.text(m().cloudNotConnected), findsOneWidget);
       expect(find.text(m().secStop), findsNothing);
-      expect(find.text(m().secPassword), findsNothing);
+      expect(find.text(m().secLock), findsNothing);
       expect(find.text(m().syncingNone), findsOneWidget);
       await tester.tap(find.bySemanticsIdentifier('backup.backUpHere'));
       await tester.pumpAndSettle();
@@ -1056,19 +1056,20 @@ void main() {
       expect(started, BackupTarget.drive);
     });
 
-    testWidgets("without the app's ask, Back up to it turns backup on with it, password first", (tester) async {
+    testWidgets("without the app's ask, Back up to it turns backup on with it, locked with the phone's key",
+        (tester) async {
       final prefs = _Prefs(enabled: false, target: BackupTarget.icloud);
       await pump(tester, prefs, platform: TargetPlatform.iOS, cloud: BackupCloud.drive);
       await tester.tap(find.text(m().backUpTo(m().targetDrive)));
       await tester.pumpAndSettle();
-      expect(find.text(m().passwordSkip), findsNothing, reason: 'required with Google Drive');
-      await type(tester, _pw);
-      await tickSaved(tester);
-      await tester.tap(find.text(m().passwordSave));
+      expect(find.text(m().protectTitle), findsOneWidget, reason: 'iPhone + Google Drive: password optional');
+      expect(prefs.enabled, isFalse);
+      await tester.tap(find.bySemanticsIdentifier('backup.protectTurnOn'));
       await tester.pumpAndSettle();
       expect(prefs.enabled, isTrue);
       expect(prefs.target, BackupTarget.drive);
       verify(() => service.connect(BackupTarget.drive)).called(1);
+      verifyNever(() => service.setPassword(any()));
     });
   });
 

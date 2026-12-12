@@ -3,6 +3,7 @@ import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -111,5 +112,45 @@ void main() {
     expect(find.text(ar.takeTitle), findsOneWidget);
     expect(find.text(ar.takeBody(ar.targetDrive)), findsOneWidget);
     expect(find.text(ar.takeRestoreFirst), findsOneWidget);
+  });
+
+  /// The lock step in Arabic on a small phone, both variants.
+  Future<void> pumpProtect(WidgetTester tester, {required bool required}) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+        home: BackupProtectScreen(m: ar, required: required, recheck: () async => required),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("Locked with your phone's key in Arabic", (tester) async {
+    await pumpProtect(tester, required: false);
+    expect(tester.takeException(), isNull);
+    expect(find.text(ar.protectTitle), findsOneWidget);
+    expect(find.text(ar.protectStepAccount), findsOneWidget);
+    expect(find.text(ar.protectTurnOn), findsOneWidget);
+    // Right to left: each step's glyph sits at the right of its text.
+    final text = find.text(ar.protectStepAccount);
+    final glyph = find.byIcon(LucideIcons.userRound);
+    expect(tester.getCenter(glyph).dx, greaterThan(tester.getCenter(text).dx));
+  });
+
+  testWidgets('Turn on iCloud Keychain to skip the password, in Arabic', (tester) async {
+    await pumpProtect(tester, required: true);
+    expect(tester.takeException(), isNull);
+    expect(find.text(ar.noSyncTitle), findsOneWidget);
+    expect(find.text(ar.noSyncUsePassword), findsOneWidget);
+  });
+
+  testWidgets('Remove the backup password in Arabic', (tester) async {
+    await pump(tester, (a) => a.setPassword(remove: true));
+    expect(find.text(ar.rmPwTitle), findsOneWidget);
+    expect(find.text(ar.rmPwBody), findsOneWidget);
+    expect(find.text(ar.rmPwKeep), findsOneWidget);
   });
 }

@@ -25,7 +25,7 @@ void main() {
       await tapId(tester, 'backup.consentTurnOn');
       await tapId(tester, 'backup.where.icloud');
       await tapId(tester, 'backup.whereContinue');
-      await tapId(tester, 'backup.passwordSkip');
+      await tapId(tester, 'backup.protectTurnOn');
       await waitForHome(tester, c);
 
       await openStorageAndSync(tester, c);

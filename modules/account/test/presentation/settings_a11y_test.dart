@@ -100,7 +100,7 @@ void main() {
   testWidgets('backup settings', (tester) async {
     final handle = tester.ensureSemantics();
     final backup = _Backup();
-    when(() => backup.passwordRequiredFor(any())).thenReturn(true);
+    when(backup.passwordRequired).thenAnswer((_) async => true);
     when(backup.isPaused).thenAnswer((_) async => false);
     when(backup.lastBackupBytes).thenAnswer((_) async => null);
     when(backup.quota).thenAnswer((_) async => null);

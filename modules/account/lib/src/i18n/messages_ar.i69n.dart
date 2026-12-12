@@ -71,15 +71,13 @@ class Messages_ar extends Messages {
   String get passwordSheetTitle => "اختر كلمة مرور للنسخة";
   String get passwordRequiredBody => "تُقفل نسختك بهذه الكلمة، وستحتاجها لاسترجاعها على هاتف جديد.";
   String get passwordOptionalBody =>
-      "اختياري مع آي كلاود: نسختك محمية أصلاً بأجهزة Apple الخاصة بك. كلمة المرور تضيف قفلاً ثانياً.";
+      "اختياري. نسختك مقفلة أصلاً بمفتاح هاتفك. كلمة المرور قفل ثانٍ، وتفتح النسخة على أي هاتف.";
   String get passwordField => "كلمة المرور";
   String get passwordConfirmField => "أعد كتابتها";
   String get passwordSave => "حفظ والمتابعة";
-  String get passwordSkip => "المتابعة بدون كلمة مرور";
+  String get passwordSkip => "ليس الآن";
   String get passwordCancel => "إلغاء";
-  String get bannerPassword => "أضف كلمة مرور لتتمكن من الاستعادة حتى لو فقدت الوصول إلى سلسلة مفاتيح iCloud.";
   String get bannerAdd => "إضافة كلمة مرور";
-  String get bannerDismiss => "إخفاء";
   String get deleteBackup => "حذف النسخة الاحتياطية";
   String get deleteBackupDone => "تم حذف النسخة الاحتياطية";
   String get stopTitle => "إيقاف النسخ الاحتياطي؟";
@@ -107,7 +105,6 @@ class Messages_ar extends Messages {
   String todayAt(String time) => "اليوم، $time";
   String get secCloudBackup => "النسخ الاحتياطي";
   String get secWhen => "متى ننسخ";
-  String get secPassword => "كلمة مرور النسخة";
   String get secRestore => "الاسترجاع";
   String get secStop => "إيقاف أو حذف";
   String get stOffTitle => "النسخ الاحتياطي متوقف";
@@ -149,16 +146,15 @@ class Messages_ar extends Messages {
       "بدأ هاتف آخر النسخ إلى $target نفسه. توقف هذا الهاتف عن النسخ حتى لا تُكتب نسخة فوق أخرى.";
   String get privacyTitle => "لا يقرؤها أحد غيرك";
   String get privacyKeychain =>
-      "تُقفل النسخة بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك. لا تستطيع Apple ولا Google ولا بلسم قراءتها.";
+      "تُقفل النسخة قبل أن تغادر هاتفك بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك. لا تستطيع Apple ولا Google ولا بلسم قراءتها.";
   String get privacyPassword =>
       "تُقفل النسخة بكلمة المرور التي تختارها قبل أن تغادر هاتفك. لا تستطيع Apple ولا Google ولا بلسم قراءتها.";
   String cellularSub(String wifi) => "عند الإيقاف، ننسخ على $wifi فقط. قد تُحتسب رسوم بيانات.";
-  String get passwordAddSub => "قفل ثانٍ فوق حماية آي كلاود";
+  String get passwordAddSub => "اختياري. قفل ثانٍ يفتح النسخة على أي هاتف.";
   String passwordAddRequiredSub(String target) => "مطلوبة للنسخ إلى $target";
   String get passwordChangeSub => "تُقفل النسخة بالكلمة الجديدة فوراً";
-  String get passwordRemoveSub => "تبقى محمية بأجهزة Apple الخاصة بك";
+  String get passwordRemoveSub => "تبقى مقفلة بمفتاح هاتفك";
   String get pwRequiredAndroid => "كلمة المرور مطلوبة دائماً على أندرويد.";
-  String get pwRequiredDrive => "كلمة المرور مطلوبة عند النسخ إلى جوجل درايف.";
   String get restoreSub => "يسأل قبل تغيير أي شيء على هذا الهاتف";
   String get stopRowSub => "تختار: إبقاء آخر نسخة أو حذفها";
   String deleteRowSub(String target) => "من $target. يبقى ما على الهاتف.";
@@ -171,11 +167,10 @@ class Messages_ar extends Messages {
   String moveLineFresh(String target) => "ننشئ نسخة جديدة كاملة في $target.";
   String moveLineDeleteOld(String old) =>
       "بعد اكتمالها، نحذف النسخة القديمة من $old. لن تكون لديك نسختان في الوقت نفسه.";
-  String moveLinePassword(String target) => "$target يحتاج كلمة مرور للنسخة، سنطلبها في الخطوة التالية.";
   String get moveConfirm => "النقل";
   String get rmPwTitle => "إزالة كلمة مرور النسخة؟";
   String get rmPwBody =>
-      "ستبقى نسختك مقفلة بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك، ولن تحتاج كلمة مرور للاسترجاع على آيفون مسجّل بحسابك.";
+      "ستبقى نسختك مقفلة بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك، وتفتحها على آيفون جديد ببصمة الوجه أو الرمز. لن تفتح على أندرويد إلا بمفتاح الاسترداد.";
   String get rmPwKeep => "إبقاؤها";
   String get pwChangeTitle => "كلمة مرور جديدة للنسخة";
   String get pwChangeBody => "ستُقفل نسختك بالكلمة الجديدة من الآن. كلمة المرور القديمة لن تفتحها بعد ذلك.";
@@ -292,13 +287,8 @@ class Messages_ar extends Messages {
   String get freqManual => "يدوياً فقط";
   String freqNote(String wifi) =>
       "يعمل النسخ التلقائي في الخلفية، على $wifi ما لم تسمح ببيانات الهاتف. يمكنك النسخ الآن في أي وقت.";
-  String get keyBackupTitle => "مفتاح النسخة";
-  String get keyBackupAndroid => "محفوظ بأمان مع حساب Google وقفل الشاشة. لا تحتاج شيئاً.";
-  String get keyBackupIos => "محفوظ في سلسلة مفاتيح آي كلاود. لا تحتاج شيئاً.";
   String get recoveryKeyTitle => "مفتاح الاسترداد";
-  String get recoveryKeyNotSaved => "لم تحفظه بعد. تحتاجه لفتح النسخة على هاتف جديد.";
-  String get recoveryKeyNeeded => "مطلوب";
-  String recoveryKeySaved(String date) => "حفظته في $date. لا يمكن عرضه مجدداً، لكن يمكنك إنشاء مفتاح جديد يحلّ محله.";
+  String recoveryKeySaved(String date) => "محفوظ لديك منذ $date. يمكنك إنشاء مفتاح جديد.";
   String get recoveryKeyRemove => "إزالة مفتاح الاسترداد";
   String get recoveryKeyRemoveSub => "لن تُفتح النسخة إلا بكلمة المرور أو بالمفتاح المُزامَن";
   String get recoveryKeyRemoveTitle => "إزالة مفتاح الاسترداد؟";
@@ -318,13 +308,44 @@ class Messages_ar extends Messages {
   String get rkInsteadAndroid => "تفعيل قفل الشاشة بدلاً من ذلك";
   String get rkInsteadIos => "تشغيل سلسلة مفاتيح آي كلاود بدلاً من ذلك";
   String get rkError => "تعذّر إنشاء مفتاح الاسترداد. تحقق من الاتصال وحاول مجدداً.";
-  String get keyCardTitle => "احفظ مفتاح الاسترداد";
-  String get keyCardAndroid =>
-      "لا يوجد قفل شاشة على هذا الهاتف، لذا لا يمكن حفظ مفتاح النسخة مع حساب Google بأمان. بدونه قد لا تُفتح نسختك على هاتف جديد.";
-  String get keyCardIos =>
-      "سلسلة مفاتيح آي كلاود متوقفة، لذا لا يُحفظ مفتاح النسخة مع حساب Apple. بدونه قد لا تُفتح نسختك على هاتف جديد.";
-  String get keyCardButton => "عرض المفتاح وحفظه";
+  String get keyCardTitle => "نسختك تحتاج قفلاً";
+  String get keyCardIos => "سلسلة مفاتيح آي كلاود متوقفة، لذا لا يُحفظ مفتاح النسخة. شغّلها، أو اختر كلمة مرور للنسخة.";
   String get useAnotherAccount => "استخدام حساب آخر";
+  String get passwordRequiredBodyIos =>
+      "سلسلة مفاتيح آي كلاود متوقفة، لذا تُقفل نسختك بهذه الكلمة بدلاً من ذلك. ستحتاجها لاسترجاعها على هاتف جديد.";
+  String get passwordAddKeySub => "مطلوبة حتى يُحفظ مفتاح هاتفك بأمان";
+  String get pwRequiredIos => "كلمة المرور مطلوبة لأن سلسلة مفاتيح آي كلاود متوقفة. شغّلها لتصبح اختيارية.";
+  String get rmPwCurrent => "أدخل كلمة المرور الحالية للتأكيد";
+  String get rmPwWrong => "كلمة المرور غير صحيحة. حاول مرة أخرى.";
+  String get secLock => "كيف تُقفل النسخة";
+  String get phoneKeyTitle => "مفتاح هاتفك";
+  String get phoneKeyOnAndroid => "مع حساب Google ويحميه قفل الشاشة. على هاتف جديد تفتح النسخة بقفل الشاشة.";
+  String get phoneKeyOnIos => "في سلسلة مفاتيح آي كلاود. على آيفون جديد تفتح النسخة ببصمة الوجه أو الرمز.";
+  String get phoneKeyOffAndroid => "لا يمكن حفظه بأمان: لا يوجد قفل شاشة على هذا الهاتف.";
+  String get phoneKeyOffIos => "لا يمكن حفظه: سلسلة مفاتيح آي كلاود متوقفة.";
+  String get phoneKeyOn => "يعمل";
+  String get phoneKeyOff => "متوقف";
+  String get recoveryKeyOptional => "اختياري. للانتقال بين آيفون وأندرويد.";
+  String get keyCardTurnOn => "تشغيل سلسلة مفاتيح آي كلاود";
+  String get keyCardPassword => "اختيار كلمة مرور للنسخة";
+  String get keychainHowTo => "من الإعدادات › اسمك › آي كلاود › كلمات المرور وسلسلة المفاتيح. سنتحقق مجدداً عند عودتك.";
+  String get protectTitle => "مقفلة بمفتاح هاتفك";
+  String get protectBody =>
+      "قبل أن تغادر النسخة هاتفك، نقفلها بمفتاح يُحفظ في سلسلة مفاتيح آي كلاود. لا كلمة مرور تتذكرها.";
+  String get protectNewPhone => "على هاتف جديد";
+  String get protectStepAccount => "سجّل الدخول بحساب Apple نفسه";
+  String get protectStepUnlock => "افتحها ببصمة الوجه أو رمز الآيفون";
+  String get protectAddPassword => "إضافة كلمة مرور أيضاً";
+  String get protectRecoveryTitle => "ستنتقل بين آيفون وأندرويد؟";
+  String get protectRecoverySub => "احفظ مفتاح استرداد. مفتاح الهاتف لا ينتقل بينهما.";
+  String get protectTurnOn => "تشغيل النسخ الاحتياطي";
+  String get noSyncTitle => "شغّل سلسلة مفاتيح آي كلاود لتتجنب كلمة المرور";
+  String get noSyncBody =>
+      "نقفل النسخة بمفتاح يُحفظ في سلسلة مفاتيح آي كلاود، وهي متوقفة الآن. بدونها نحتاج كلمة مرور للنسخة.";
+  String get noSyncNote => "من الإعدادات › اسمك › آي كلاود › كلمات المرور وسلسلة المفاتيح. نعيدك إلى هنا بعد تشغيلها.";
+  String get noSyncUsePassword => "استخدام كلمة مرور للنسخة بدلاً من ذلك";
+  String get moveLinePassword => "النسخة تحتاج كلمة مرور، سنطلبها في الخطوة التالية.";
+  String get stepBack => "رجوع";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -463,12 +484,8 @@ class Messages_ar extends Messages {
         return passwordSkip;
       case 'passwordCancel':
         return passwordCancel;
-      case 'bannerPassword':
-        return bannerPassword;
       case 'bannerAdd':
         return bannerAdd;
-      case 'bannerDismiss':
-        return bannerDismiss;
       case 'deleteBackup':
         return deleteBackup;
       case 'deleteBackupDone':
@@ -521,8 +538,6 @@ class Messages_ar extends Messages {
         return secCloudBackup;
       case 'secWhen':
         return secWhen;
-      case 'secPassword':
-        return secPassword;
       case 'secRestore':
         return secRestore;
       case 'secStop':
@@ -611,8 +626,6 @@ class Messages_ar extends Messages {
         return passwordRemoveSub;
       case 'pwRequiredAndroid':
         return pwRequiredAndroid;
-      case 'pwRequiredDrive':
-        return pwRequiredDrive;
       case 'restoreSub':
         return restoreSub;
       case 'stopRowSub':
@@ -635,8 +648,6 @@ class Messages_ar extends Messages {
         return moveLineFresh;
       case 'moveLineDeleteOld':
         return moveLineDeleteOld;
-      case 'moveLinePassword':
-        return moveLinePassword;
       case 'moveConfirm':
         return moveConfirm;
       case 'rmPwTitle':
@@ -857,18 +868,8 @@ class Messages_ar extends Messages {
         return freqManual;
       case 'freqNote':
         return freqNote;
-      case 'keyBackupTitle':
-        return keyBackupTitle;
-      case 'keyBackupAndroid':
-        return keyBackupAndroid;
-      case 'keyBackupIos':
-        return keyBackupIos;
       case 'recoveryKeyTitle':
         return recoveryKeyTitle;
-      case 'recoveryKeyNotSaved':
-        return recoveryKeyNotSaved;
-      case 'recoveryKeyNeeded':
-        return recoveryKeyNeeded;
       case 'recoveryKeySaved':
         return recoveryKeySaved;
       case 'recoveryKeyRemove':
@@ -907,14 +908,74 @@ class Messages_ar extends Messages {
         return rkError;
       case 'keyCardTitle':
         return keyCardTitle;
-      case 'keyCardAndroid':
-        return keyCardAndroid;
       case 'keyCardIos':
         return keyCardIos;
-      case 'keyCardButton':
-        return keyCardButton;
       case 'useAnotherAccount':
         return useAnotherAccount;
+      case 'passwordRequiredBodyIos':
+        return passwordRequiredBodyIos;
+      case 'passwordAddKeySub':
+        return passwordAddKeySub;
+      case 'pwRequiredIos':
+        return pwRequiredIos;
+      case 'rmPwCurrent':
+        return rmPwCurrent;
+      case 'rmPwWrong':
+        return rmPwWrong;
+      case 'secLock':
+        return secLock;
+      case 'phoneKeyTitle':
+        return phoneKeyTitle;
+      case 'phoneKeyOnAndroid':
+        return phoneKeyOnAndroid;
+      case 'phoneKeyOnIos':
+        return phoneKeyOnIos;
+      case 'phoneKeyOffAndroid':
+        return phoneKeyOffAndroid;
+      case 'phoneKeyOffIos':
+        return phoneKeyOffIos;
+      case 'phoneKeyOn':
+        return phoneKeyOn;
+      case 'phoneKeyOff':
+        return phoneKeyOff;
+      case 'recoveryKeyOptional':
+        return recoveryKeyOptional;
+      case 'keyCardTurnOn':
+        return keyCardTurnOn;
+      case 'keyCardPassword':
+        return keyCardPassword;
+      case 'keychainHowTo':
+        return keychainHowTo;
+      case 'protectTitle':
+        return protectTitle;
+      case 'protectBody':
+        return protectBody;
+      case 'protectNewPhone':
+        return protectNewPhone;
+      case 'protectStepAccount':
+        return protectStepAccount;
+      case 'protectStepUnlock':
+        return protectStepUnlock;
+      case 'protectAddPassword':
+        return protectAddPassword;
+      case 'protectRecoveryTitle':
+        return protectRecoveryTitle;
+      case 'protectRecoverySub':
+        return protectRecoverySub;
+      case 'protectTurnOn':
+        return protectTurnOn;
+      case 'noSyncTitle':
+        return noSyncTitle;
+      case 'noSyncBody':
+        return noSyncBody;
+      case 'noSyncNote':
+        return noSyncNote;
+      case 'noSyncUsePassword':
+        return noSyncUsePassword;
+      case 'moveLinePassword':
+        return moveLinePassword;
+      case 'stepBack':
+        return stepBack;
       default:
         return super[key];
     }

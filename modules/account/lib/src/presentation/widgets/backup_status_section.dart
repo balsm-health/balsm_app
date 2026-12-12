@@ -60,7 +60,8 @@ class BackupStatusSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final on = prefs.enabled;
-    final iosIcloud = defaultTargetPlatform == TargetPlatform.iOS && prefs.target == BackupTarget.icloud;
+    // Without a password (iPhone only) the phone's key in iCloud Keychain locks it.
+    final keyOnly = defaultTargetPlatform == TargetPlatform.iOS && !prefs.passwordSet;
     final status = ref.watch(syncStatusProvider);
     final progress = ref.watch(backupProgressProvider);
     final space = ref.watch(backupSpaceProvider).value;
@@ -82,7 +83,6 @@ class BackupStatusSection extends ConsumerWidget {
       otherCloud: other != null,
     );
     final running = view.kind == 'running';
-    final showBanner = hub && on && iosIcloud && !prefs.passwordSet && !prefs.passwordBannerDismissed;
 
     void act(BackupStatusAction a) => unawaited(
           switch (a) {
@@ -104,14 +104,6 @@ class BackupStatusSection extends ConsumerWidget {
         // "Not now" on the one-time prompt: a quiet reminder while backup is off.
         if (hub && !on && prefs.consentDeclined) ...[
           BackupNote(body: m.consentDeclinedNote),
-          const SizedBox(height: 10),
-        ],
-        if (showBanner) ...[
-          _PasswordBanner(
-            m: m,
-            onAdd: () => actions.setPassword(remove: false),
-            onDismiss: prefs.dismissPasswordBanner,
-          ),
           const SizedBox(height: 10),
         ],
         BackupStatusCard(view: view, onAction: act),
@@ -140,7 +132,7 @@ class BackupStatusSection extends ConsumerWidget {
             icon: LucideIcons.lock,
             tone: BackupTone.ok,
             title: m.privacyTitle,
-            body: iosIcloud && !prefs.passwordSet ? m.privacyKeychain : m.privacyPassword,
+            body: keyOnly ? m.privacyKeychain : m.privacyPassword,
           ),
         ],
         if (hub && !on && prefs.hasKeptBackup) ...[
@@ -160,48 +152,4 @@ class BackupStatusSection extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// "Add a password so you can restore even if…": iPhone + iCloud keep the key
-/// in the iCloud Keychain, which the user can lose access to.
-class _PasswordBanner extends StatelessWidget {
-  const _PasswordBanner({required this.m, required this.onAdd, required this.onDismiss});
-
-  final Messages m;
-  final VoidCallback onAdd;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 8),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              m.bannerPassword,
-              style: const TextStyle(fontSize: FontSizes.bodySm, height: 1.5, color: AppColors.textPrimary),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Semantics(
-                  identifier: 'backup.bannerDismiss',
-                  container: true,
-                  child: TextButton(onPressed: onDismiss, child: Text(m.bannerDismiss)),
-                ),
-                Semantics(
-                  identifier: 'backup.bannerAdd',
-                  container: true,
-                  child: TextButton(onPressed: onAdd, child: Text(m.bannerAdd)),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
 }

@@ -42,11 +42,11 @@ void main() {
       await waitFor(tester, byId('backup.backUpHere'));
       await shot(tester, 'b2-icloud-not-connected');
 
-      // Back up to iCloud -> the ask with iCloud picked -> no password.
+      // Back up to iCloud -> the ask with iCloud picked -> locked with the phone's key.
       await tapId(tester, 'backup.backUpHere');
       await tapId(tester, 'backup.consentTurnOn');
       await tapId(tester, 'backup.whereContinue');
-      await tapId(tester, 'backup.passwordSkip');
+      await tapId(tester, 'backup.protectTurnOn');
 
       // The run finds no Apple account.
       await waitFor(tester, find.text(m.stIcloudOutTitle), timeout: const Duration(seconds: 60));

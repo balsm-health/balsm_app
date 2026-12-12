@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,8 +11,9 @@ import 'backup_ui.dart';
 ///
 /// Returns the password, or null when the user skipped or cancelled. With
 /// [required] there is no "Continue without a password" (the backup cannot
-/// be written without one), only Cancel; without it, skipping carries on
-/// with the key kept in the platform keychain alone. [change] words the sheet
+/// be written without one), only Cancel; without it ("Not now", the
+/// optional second lock of `BkProtect`), the backup stays locked with the
+/// phone's key alone. [change] words the sheet
 /// for replacing a password already set, and never offers the skip.
 ///
 /// [m] is the caller's copy, so the sheet speaks the language of the screen
@@ -70,7 +72,8 @@ class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
     final body = widget.change
         ? m.pwChangeBody
         : widget.required
-            ? m.passwordRequiredBody
+            // iPhone: only when iCloud Keychain does not keep the key.
+            ? (defaultTargetPlatform == TargetPlatform.iOS ? m.passwordRequiredBodyIos : m.passwordRequiredBody)
             : m.passwordOptionalBody;
     // `BkHero`'s heading: the display face (Montserrat, Cairo in Arabic).
     final ar = Directionality.of(context) == TextDirection.rtl;

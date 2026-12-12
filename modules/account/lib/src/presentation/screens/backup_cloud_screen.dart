@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +32,7 @@ Future<void> openBackupCloud(BuildContext context, BackupCloud cloud) => Navigat
 ///   Back up now, the weekly check that it can be restored
 ///   ([BackupHealthCard]), its history ([BackupHistoryScreen]) and what is in
 ///   it, how often it runs and the mobile-data switch, the password and the
-///   backup or recovery key ([BackupKeyRows]), its space in the cloud
+///   phone's key, password and recovery key ([BackupLockSection]), its space in the cloud
 ///   ([BackupCloudSlots.space]) and Stop or delete;
 /// * for another cloud: moving the backup there, or backing up to it while
 ///   backup is off ([BackupCloudSlots.startBackup], the one-time ask with this
@@ -331,10 +330,6 @@ class _BackupOptions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final android = defaultTargetPlatform == TargetPlatform.android;
-    final target = prefs.target;
-    final where = backupTargetName(m, target);
-    final required = ref.watch(backupServiceProvider).passwordRequiredFor(target);
     final actions = BackupActions(context, ref, m);
 
     return Column(
@@ -360,46 +355,7 @@ class _BackupOptions extends ConsumerWidget {
             ),
           ],
         ),
-        BackupSectionHeader(icon: LucideIcons.keyRound, title: m.secPassword),
-        BackupRowCard(
-          rows: [
-            if (prefs.passwordSet) ...[
-              BackupRowData(
-                id: 'backup.changePassword',
-                icon: LucideIcons.keyRound,
-                label: m.passwordChange,
-                sublabel: m.passwordChangeSub,
-                onTap: () => unawaited(actions.setPassword(remove: false)),
-              ),
-              // Only where the key also lives in the synced keychain: on
-              // Android and with Drive the password is what protects the backup.
-              if (!required)
-                BackupRowData(
-                  id: 'backup.removePassword',
-                  icon: LucideIcons.lockOpen,
-                  label: m.passwordRemove,
-                  sublabel: m.passwordRemoveSub,
-                  onTap: () => unawaited(actions.setPassword(remove: true)),
-                ),
-            ] else
-              BackupRowData(
-                id: 'backup.addPassword',
-                icon: LucideIcons.lock,
-                label: m.passwordAdd,
-                sublabel: required ? m.passwordAddRequiredSub(where) : m.passwordAddSub,
-                onTap: () => unawaited(actions.setPassword(remove: false)),
-              ),
-          ],
-        ),
-        BackupKeyRows(m: m),
-        if (required)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 0),
-            child: Text(
-              android ? m.pwRequiredAndroid : m.pwRequiredDrive,
-              style: const TextStyle(fontSize: FontSizes.meta, height: 1.5, color: AppColors.textTertiary),
-            ),
-          ),
+        BackupLockSection(m: m, prefs: prefs),
       ],
     );
   }

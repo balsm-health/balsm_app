@@ -71,15 +71,13 @@ class Messages implements i69n.I69nMessageBundle {
   String get passwordSheetTitle => "Choose a backup password";
   String get passwordRequiredBody => "Your backup is locked with it, and you'll need it to restore on a new phone.";
   String get passwordOptionalBody =>
-      "Optional with iCloud: your backup is already protected by your own Apple devices. A password adds a second lock.";
+      "Optional. Your backup is already locked with your phone’s key. A password adds a second lock, and opens the backup on any phone.";
   String get passwordField => "Password";
   String get passwordConfirmField => "Type it again";
   String get passwordSave => "Save and continue";
-  String get passwordSkip => "Continue without a password";
+  String get passwordSkip => "Not now";
   String get passwordCancel => "Cancel";
-  String get bannerPassword => "Add a password so you can restore even if you lose access to your iCloud Keychain.";
   String get bannerAdd => "Add password";
-  String get bannerDismiss => "Dismiss";
   String get deleteBackup => "Delete backup";
   String get deleteBackupDone => "Backup deleted";
   String get stopTitle => "Turn off backup?";
@@ -108,7 +106,6 @@ class Messages implements i69n.I69nMessageBundle {
   String todayAt(String time) => "Today, $time";
   String get secCloudBackup => "Cloud backup";
   String get secWhen => "When to back up";
-  String get secPassword => "Backup password";
   String get secRestore => "Restore";
   String get secStop => "Stop or delete";
   String get stOffTitle => "Backup is off";
@@ -153,16 +150,15 @@ class Messages implements i69n.I69nMessageBundle {
       "Another phone started backing up to the same $target. This phone stopped, so one backup doesn't overwrite the other.";
   String get privacyTitle => "Only you can open it";
   String get privacyKeychain =>
-      "It's locked with a key that only your own Apple devices hold. Not Apple, not Google, not Balsm can read it.";
+      "It’s locked before it leaves your phone, with a key only your own Apple devices hold. Not Apple, not Google, not Balsm can read it.";
   String get privacyPassword =>
       "It's locked with your password before it leaves your phone. Not Apple, not Google, not Balsm can read it.";
   String cellularSub(String wifi) => "When off, we only back up on $wifi. Mobile data may cost money.";
-  String get passwordAddSub => "A second lock on top of iCloud's protection";
+  String get passwordAddSub => "Optional. A second lock that opens the backup on any phone.";
   String passwordAddRequiredSub(String target) => "Needed to back up to $target";
   String get passwordChangeSub => "The backup is locked with the new one right away";
-  String get passwordRemoveSub => "Stays protected by your own Apple devices";
+  String get passwordRemoveSub => "Stays locked with your phone’s key";
   String get pwRequiredAndroid => "A password is always needed on Android.";
-  String get pwRequiredDrive => "A password is needed when backing up to Google Drive.";
   String get restoreSub => "Asks before changing anything on this phone";
   String get stopRowSub => "You choose: keep the last backup or delete it";
   String deleteRowSub(String target) => "From $target. What's on this phone stays.";
@@ -175,11 +171,10 @@ class Messages implements i69n.I69nMessageBundle {
   String moveLineFresh(String target) => "We make a fresh, full backup in $target.";
   String moveLineDeleteOld(String old) =>
       "Once it's done, we delete the old one from $old. You won't have two backups at once.";
-  String moveLinePassword(String target) => "$target needs a backup password. We'll ask for one next.";
   String get moveConfirm => "Move backup";
   String get rmPwTitle => "Remove the backup password?";
   String get rmPwBody =>
-      "Your backup stays locked with a key only your own Apple devices hold, and you won't need a password to restore on an iPhone signed in to your Apple account.";
+      "Your backup stays locked with a key only your own Apple devices hold. On a new iPhone, you open it with Face ID or your passcode. On Android, only a recovery key opens it.";
   String get rmPwKeep => "Keep it";
   String get pwChangeTitle => "New backup password";
   String get pwChangeBody =>
@@ -300,14 +295,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get freqManual => "Only when I tap Back up now";
   String freqNote(String wifi) =>
       "Automatic backups run in the background, on $wifi unless you allow mobile data. Back up now works any time.";
-  String get keyBackupTitle => "Backup key";
-  String get keyBackupAndroid => "Kept safely with your Google account and screen lock. Nothing to do.";
-  String get keyBackupIos => "Kept in your iCloud Keychain. Nothing to do.";
   String get recoveryKeyTitle => "Recovery key";
-  String get recoveryKeyNotSaved => "Not saved yet. You'll need it to open the backup on a new phone.";
-  String get recoveryKeyNeeded => "Needed";
-  String recoveryKeySaved(String date) =>
-      "You saved it on $date. It can't be shown again, but you can make a new one, which replaces it.";
+  String recoveryKeySaved(String date) => "You saved it on $date. You can make a new one.";
   String get recoveryKeyRemove => "Remove recovery key";
   String get recoveryKeyRemoveSub => "Only your password or the synced key will open the backup";
   String get recoveryKeyRemoveTitle => "Remove the recovery key?";
@@ -328,13 +317,49 @@ class Messages implements i69n.I69nMessageBundle {
   String get rkInsteadAndroid => "Turn on a screen lock instead";
   String get rkInsteadIos => "Turn on iCloud Keychain instead";
   String get rkError => "Couldn't make a recovery key. Check your connection and try again.";
-  String get keyCardTitle => "Save your recovery key";
-  String get keyCardAndroid =>
-      "This phone has no screen lock, so the key to your backup can't be kept safely with your Google account. Without it, your backup may not open on a new phone.";
+  String get keyCardTitle => "Your backup needs a lock";
   String get keyCardIos =>
-      "iCloud Keychain is off, so the key to your backup isn't kept with your Apple account. Without it, your backup may not open on a new phone.";
-  String get keyCardButton => "Show and save the key";
+      "iCloud Keychain is off, so your backup’s key isn’t kept. Turn it on, or choose a backup password.";
   String get useAnotherAccount => "Use another account";
+  String get passwordRequiredBodyIos =>
+      "iCloud Keychain is off, so your backup is locked with this password instead. You’ll need it to restore on a new phone.";
+  String get passwordAddKeySub => "Needed until your phone’s key can be kept safely";
+  String get pwRequiredIos =>
+      "The password is needed because iCloud Keychain is off. Turn it on and it becomes optional.";
+  String get rmPwCurrent => "Enter your current password to confirm";
+  String get rmPwWrong => "That password isn’t right. Try again.";
+  String get secLock => "How it’s locked";
+  String get phoneKeyTitle => "Your phone’s key";
+  String get phoneKeyOnAndroid =>
+      "With your Google account, protected by your screen lock. On a new phone, you open the backup with your screen lock.";
+  String get phoneKeyOnIos =>
+      "In your iCloud Keychain. On a new iPhone, you open the backup with Face ID or your passcode.";
+  String get phoneKeyOffAndroid => "Can’t be kept safely: this phone has no screen lock.";
+  String get phoneKeyOffIos => "Can’t be kept: iCloud Keychain is off.";
+  String get phoneKeyOn => "On";
+  String get phoneKeyOff => "Off";
+  String get recoveryKeyOptional => "Optional. For moving between iPhone and Android.";
+  String get keyCardTurnOn => "Turn on iCloud Keychain";
+  String get keyCardPassword => "Choose a backup password";
+  String get keychainHowTo =>
+      "In Settings › your name › iCloud › Passwords & Keychain. We’ll check again when you’re back.";
+  String get protectTitle => "Locked with your phone’s key";
+  String get protectBody =>
+      "Before your backup leaves this phone, we lock it with a key kept in your iCloud Keychain. No password to remember.";
+  String get protectNewPhone => "On a new phone";
+  String get protectStepAccount => "Sign in to the same Apple account";
+  String get protectStepUnlock => "Open it with Face ID or your iPhone passcode";
+  String get protectAddPassword => "Add a password too";
+  String get protectRecoveryTitle => "Moving between iPhone and Android?";
+  String get protectRecoverySub => "Save a recovery key. Your phone’s key doesn’t move between them.";
+  String get protectTurnOn => "Turn on backup";
+  String get noSyncTitle => "Turn on iCloud Keychain to skip the password";
+  String get noSyncBody =>
+      "We lock your backup with a key kept in iCloud Keychain, and it’s off right now. Without it, we need a backup password.";
+  String get noSyncNote => "In Settings › your name › iCloud › Passwords & Keychain. We’ll bring you back here after.";
+  String get noSyncUsePassword => "Use a backup password instead";
+  String get moveLinePassword => "A backup password is needed. We’ll ask for one next.";
+  String get stepBack => "Back";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -473,12 +498,8 @@ class Messages implements i69n.I69nMessageBundle {
         return passwordSkip;
       case 'passwordCancel':
         return passwordCancel;
-      case 'bannerPassword':
-        return bannerPassword;
       case 'bannerAdd':
         return bannerAdd;
-      case 'bannerDismiss':
-        return bannerDismiss;
       case 'deleteBackup':
         return deleteBackup;
       case 'deleteBackupDone':
@@ -531,8 +552,6 @@ class Messages implements i69n.I69nMessageBundle {
         return secCloudBackup;
       case 'secWhen':
         return secWhen;
-      case 'secPassword':
-        return secPassword;
       case 'secRestore':
         return secRestore;
       case 'secStop':
@@ -621,8 +640,6 @@ class Messages implements i69n.I69nMessageBundle {
         return passwordRemoveSub;
       case 'pwRequiredAndroid':
         return pwRequiredAndroid;
-      case 'pwRequiredDrive':
-        return pwRequiredDrive;
       case 'restoreSub':
         return restoreSub;
       case 'stopRowSub':
@@ -645,8 +662,6 @@ class Messages implements i69n.I69nMessageBundle {
         return moveLineFresh;
       case 'moveLineDeleteOld':
         return moveLineDeleteOld;
-      case 'moveLinePassword':
-        return moveLinePassword;
       case 'moveConfirm':
         return moveConfirm;
       case 'rmPwTitle':
@@ -867,18 +882,8 @@ class Messages implements i69n.I69nMessageBundle {
         return freqManual;
       case 'freqNote':
         return freqNote;
-      case 'keyBackupTitle':
-        return keyBackupTitle;
-      case 'keyBackupAndroid':
-        return keyBackupAndroid;
-      case 'keyBackupIos':
-        return keyBackupIos;
       case 'recoveryKeyTitle':
         return recoveryKeyTitle;
-      case 'recoveryKeyNotSaved':
-        return recoveryKeyNotSaved;
-      case 'recoveryKeyNeeded':
-        return recoveryKeyNeeded;
       case 'recoveryKeySaved':
         return recoveryKeySaved;
       case 'recoveryKeyRemove':
@@ -917,14 +922,74 @@ class Messages implements i69n.I69nMessageBundle {
         return rkError;
       case 'keyCardTitle':
         return keyCardTitle;
-      case 'keyCardAndroid':
-        return keyCardAndroid;
       case 'keyCardIos':
         return keyCardIos;
-      case 'keyCardButton':
-        return keyCardButton;
       case 'useAnotherAccount':
         return useAnotherAccount;
+      case 'passwordRequiredBodyIos':
+        return passwordRequiredBodyIos;
+      case 'passwordAddKeySub':
+        return passwordAddKeySub;
+      case 'pwRequiredIos':
+        return pwRequiredIos;
+      case 'rmPwCurrent':
+        return rmPwCurrent;
+      case 'rmPwWrong':
+        return rmPwWrong;
+      case 'secLock':
+        return secLock;
+      case 'phoneKeyTitle':
+        return phoneKeyTitle;
+      case 'phoneKeyOnAndroid':
+        return phoneKeyOnAndroid;
+      case 'phoneKeyOnIos':
+        return phoneKeyOnIos;
+      case 'phoneKeyOffAndroid':
+        return phoneKeyOffAndroid;
+      case 'phoneKeyOffIos':
+        return phoneKeyOffIos;
+      case 'phoneKeyOn':
+        return phoneKeyOn;
+      case 'phoneKeyOff':
+        return phoneKeyOff;
+      case 'recoveryKeyOptional':
+        return recoveryKeyOptional;
+      case 'keyCardTurnOn':
+        return keyCardTurnOn;
+      case 'keyCardPassword':
+        return keyCardPassword;
+      case 'keychainHowTo':
+        return keychainHowTo;
+      case 'protectTitle':
+        return protectTitle;
+      case 'protectBody':
+        return protectBody;
+      case 'protectNewPhone':
+        return protectNewPhone;
+      case 'protectStepAccount':
+        return protectStepAccount;
+      case 'protectStepUnlock':
+        return protectStepUnlock;
+      case 'protectAddPassword':
+        return protectAddPassword;
+      case 'protectRecoveryTitle':
+        return protectRecoveryTitle;
+      case 'protectRecoverySub':
+        return protectRecoverySub;
+      case 'protectTurnOn':
+        return protectTurnOn;
+      case 'noSyncTitle':
+        return noSyncTitle;
+      case 'noSyncBody':
+        return noSyncBody;
+      case 'noSyncNote':
+        return noSyncNote;
+      case 'noSyncUsePassword':
+        return noSyncUsePassword;
+      case 'moveLinePassword':
+        return moveLinePassword;
+      case 'stepBack':
+        return stepBack;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
