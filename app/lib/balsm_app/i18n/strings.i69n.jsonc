@@ -1717,7 +1717,7 @@
     "save_failed(Gender gender)": "Couldn't save. Try again.",
     "card_brand": "Emergency card · Balsm",
     "card_allergies": "Allergies",
-    "card_conditions": "Long-term conditions",
+    "card_conditions": "Chronic conditions",
     "card_none": "None recorded",
     "card_contacts": "Emergency contacts",
     "card_no_contacts": "No contact added yet",

@@ -5266,7 +5266,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String save_failed(Gender gender) => "Couldn't save. Try again.";
   String get card_brand => "Emergency card · Balsm";
   String get card_allergies => "Allergies";
-  String get card_conditions => "Long-term conditions";
+  String get card_conditions => "Chronic conditions";
   String get card_none => "None recorded";
   String get card_contacts => "Emergency contacts";
   String get card_no_contacts => "No contact added yet";
