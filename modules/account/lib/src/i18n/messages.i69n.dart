@@ -270,6 +270,9 @@ class Messages implements i69n.I69nMessageBundle {
   String get healthNeverBody => "About once a week we open a test copy to make sure your backup can be restored.";
   String get healthCheckNow => "Check now";
   String get healthCouldNotCheck => "Couldn't check right now. Try again later.";
+  String get healthNothingYet => "Nothing to check yet: this phone hasn't made a backup here.";
+  String get healthNothingPaused =>
+      "Nothing to check while backups are paused. Restore your copy, or back up this phone first.";
   String get historyTitle => "Backup history";
   String get historyRowSub => "A copy for each of the last 7 days, and weekly before that";
   String historyNote(String target) =>
@@ -838,6 +841,10 @@ class Messages implements i69n.I69nMessageBundle {
         return healthCheckNow;
       case 'healthCouldNotCheck':
         return healthCouldNotCheck;
+      case 'healthNothingYet':
+        return healthNothingYet;
+      case 'healthNothingPaused':
+        return healthNothingPaused;
       case 'historyTitle':
         return historyTitle;
       case 'historyRowSub':

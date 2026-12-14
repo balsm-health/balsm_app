@@ -247,6 +247,8 @@
   "healthNeverBody": "About once a week we open a test copy to make sure your backup can be restored.",
   "healthCheckNow": "Check now",
   "healthCouldNotCheck": "Couldn't check right now. Try again later.",
+  "healthNothingYet": "Nothing to check yet: this phone hasn't made a backup here.",
+  "healthNothingPaused": "Nothing to check while backups are paused. Restore your copy, or back up this phone first.",
   "historyTitle": "Backup history",
   "historyRowSub": "A copy for each of the last 7 days, and weekly before that",
   "historyNote(String target)": "In $target we keep a copy for each of the last 7 days, and one a week for the 4 weeks before. Your files are stored once and shared by every copy, so older copies take little extra space.",

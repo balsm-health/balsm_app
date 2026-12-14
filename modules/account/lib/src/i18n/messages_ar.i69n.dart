@@ -262,6 +262,8 @@ class Messages_ar extends Messages {
   String get healthNeverBody => "نفتح نسخة تجريبية مرة في الأسبوع تقريباً لنتأكد أن نسختك قابلة للاسترجاع.";
   String get healthCheckNow => "افحص الآن";
   String get healthCouldNotCheck => "تعذّر الفحص الآن. حاول لاحقاً.";
+  String get healthNothingYet => "لا شيء لفحصه بعد: لم يصنع هذا الهاتف نسخة هنا.";
+  String get healthNothingPaused => "لا شيء لفحصه والنسخ متوقف مؤقتاً. استرجع نسختك، أو انسخ هذا الهاتف أولاً.";
   String get historyTitle => "سجل النسخ";
   String get historyRowSub => "نسخة لكل يوم من آخر 7 أيام، ونسخة أسبوعية قبلها";
   String historyNote(String target) =>
@@ -824,6 +826,10 @@ class Messages_ar extends Messages {
         return healthCheckNow;
       case 'healthCouldNotCheck':
         return healthCouldNotCheck;
+      case 'healthNothingYet':
+        return healthNothingYet;
+      case 'healthNothingPaused':
+        return healthNothingPaused;
       case 'historyTitle':
         return historyTitle;
       case 'historyRowSub':

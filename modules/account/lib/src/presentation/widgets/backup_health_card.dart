@@ -10,8 +10,9 @@ import '../backup_format.dart';
 import '../i18n/i18n.dart';
 import 'backup_ui.dart';
 
-/// What the card is doing now, apart from the recorded check.
-enum _Run { idle, checking, failed }
+/// What the card is doing now, apart from the recorded check: [nothing] is
+/// a check that found no backup of this phone to open.
+enum _Run { idle, checking, failed, nothing }
 
 /// The card's own view state: a check in flight or one that could not be
 /// made, and whether this card made the last check (so it says "just now").
@@ -24,6 +25,11 @@ typedef _HealthUi = ({_Run run, bool checkedNow});
 ///
 /// A check that cannot be made (offline, cloud unavailable) keeps the last
 /// result and says only that it could not check; the error is never shown.
+///
+/// Never a silent no-op: while backups are paused, or before this phone has
+/// made a backup (and none was checked), there is nothing of this phone's to
+/// check, so the card says why and offers no Check now. A Check now that
+/// finds no backup says so too.
 class BackupHealthCard extends ConsumerStatefulWidget {
   const BackupHealthCard({required this.m, super.key});
 
@@ -51,7 +57,8 @@ class _BackupHealthCardState extends ConsumerState<BackupHealthCard> {
       final check = await service.checkHealth();
       if (!mounted) return;
       ref.invalidate(backupHealthCheckProvider);
-      _ui.value = (run: _Run.idle, checkedNow: check != null);
+      _ui.value =
+          check == null ? (run: _Run.nothing, checkedNow: _ui.value.checkedNow) : (run: _Run.idle, checkedNow: true);
     } on Object {
       if (!mounted) return;
       _ui.value = (run: _Run.failed, checkedNow: _ui.value.checkedNow);
@@ -69,19 +76,34 @@ class _BackupHealthCardState extends ConsumerState<BackupHealthCard> {
   Widget build(BuildContext context) {
     final m = widget.m;
     final last = ref.watch(backupHealthCheckProvider).value;
+    final (paused, backedUp) = ref.watch(
+      syncStatusProvider.select((s) => (s.state == SyncState.paused, s.lastSyncedAt != null)),
+    );
+    // Why there is nothing to check, or null when there is a backup to check.
+    final nothingWhy = switch (paused) {
+      true => m.healthNothingPaused,
+      false when !backedUp && last == null => m.healthNothingYet,
+      false => null,
+    };
     return ValueListenableBuilder<_HealthUi>(
       valueListenable: _ui,
       builder: (context, ui, _) {
         final checking = ui.run == _Run.checking;
-        final bad = !checking && last != null && !last.restorable;
+        // Nothing of this phone's to check: say why, offer no Check now.
+        final idleWhy = checking ? null : nothingWhy;
+        final bad = !checking && idleWhy == null && last != null && !last.restorable;
         final (IconData icon, BackupTone tone) = switch (last) {
           _ when checking => (LucideIcons.loaderCircle, BackupTone.accent),
+          _ when idleWhy != null => (LucideIcons.shieldQuestionMark, BackupTone.neutral),
           _ when bad => (LucideIcons.shieldAlert, BackupTone.danger),
           null => (LucideIcons.shieldQuestionMark, BackupTone.neutral),
           _ => (LucideIcons.shieldCheck, BackupTone.ok),
         };
         final (String title, String body) = switch (last) {
           _ when checking => (m.healthCheckingTitle, m.healthCheckingBody),
+          _ when idleWhy != null => (m.healthNeverTitle, idleWhy),
+          // A Check now that found no backup of this phone says so.
+          null when ui.run == _Run.nothing => (m.healthNeverTitle, m.healthNothingYet),
           null => (m.healthNeverTitle, m.healthNeverBody),
           final l when bad => (m.healthBadTitle, m.healthBadBody(formatBackupDay(m, l.at))),
           final l => (m.healthOkTitle, ui.checkedNow ? m.healthOkNow : m.healthOkOn(formatBackupDay(m, l.at))),
@@ -135,10 +157,19 @@ class _BackupHealthCardState extends ConsumerState<BackupHealthCard> {
                           style: const TextStyle(fontSize: FontSizes.meta, height: 1.45, color: AppColors.warningInk),
                         ),
                       ],
+                      // A Check now that found no backup, under an earlier
+                      // result (with none, the body already says it).
+                      if (ui.run == _Run.nothing && last != null && idleWhy == null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          m.healthNothingYet,
+                          style: const TextStyle(fontSize: FontSizes.meta, height: 1.45, color: AppColors.warningInk),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                if (!checking) ...[
+                if (!checking && idleWhy == null) ...[
                   const SizedBox(width: 10),
                   if (bad)
                     Semantics(

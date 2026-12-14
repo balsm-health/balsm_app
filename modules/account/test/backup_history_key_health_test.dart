@@ -174,11 +174,16 @@ void main() {
   }
 
   group('health card', () {
+    /// This phone has made a backup (the status the app hydrates at launch).
+    void backedUp(ProviderContainer c) =>
+        c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: DateTime.now());
+
     testWidgets('never checked: Not checked yet, and Check now records a check', (tester) async {
       when(() => service.checkHealth()).thenAnswer((_) async {
         return storedCheck = BackupHealthCheck(at: DateTime.now(), restorable: true);
       });
-      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      backedUp(await pump(tester, _Prefs(), cloud: BackupCloud.drive));
+      await tester.pumpAndSettle();
       expect(id('backup.health'), findsOneWidget);
       expect(find.text(m().healthNeverTitle), findsOneWidget);
 
@@ -204,7 +209,8 @@ void main() {
     testWidgets('while checking: says so, offers no button', (tester) async {
       final done = Completer<BackupHealthCheck?>();
       when(() => service.checkHealth()).thenAnswer((_) => done.future);
-      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      backedUp(await pump(tester, _Prefs(), cloud: BackupCloud.drive));
+      await tester.pumpAndSettle();
       await tester.tap(id('backup.healthCheck'));
       await tester.pump();
       expect(find.text(m().healthCheckingTitle), findsOneWidget);
@@ -241,6 +247,48 @@ void main() {
       expect(find.text(m().healthOkOn(formatBackupDay(m(), at))), findsOneWidget);
       expect(find.text(m().healthCouldNotCheck), findsOneWidget);
       expect(find.textContaining('SocketExceptionLike'), findsNothing);
+    });
+    testWidgets('never backed up: nothing to check yet, and no Check now', (tester) async {
+      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      expect(find.text(m().healthNeverTitle), findsOneWidget);
+      expect(find.text(m().healthNothingYet), findsOneWidget);
+      expect(id('backup.healthCheck'), findsNothing);
+      verifyNever(() => service.checkHealth());
+    });
+
+    testWidgets('paused: says why, offers no Check now, even with an earlier result', (tester) async {
+      storedCheck = BackupHealthCheck(at: DateTime(2026, 12, 6, 10), restorable: true);
+      final c = await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      c.read(syncStatusProvider.notifier).set(SyncState.paused, lastSyncedAt: DateTime.now());
+      await tester.pumpAndSettle();
+      expect(find.text(m().healthNothingPaused), findsOneWidget);
+      expect(find.text(m().healthOkTitle), findsNothing);
+      expect(id('backup.healthCheck'), findsNothing);
+      expect(id('backup.healthBackUpNow'), findsNothing);
+      verifyNever(() => service.checkHealth());
+    });
+
+    testWidgets('Check now that finds no backup says so instead of going back silently', (tester) async {
+      when(() => service.checkHealth()).thenAnswer((_) async => null);
+      backedUp(await pump(tester, _Prefs(), cloud: BackupCloud.drive));
+      await tester.pumpAndSettle();
+      expect(find.text(m().healthNeverBody), findsOneWidget);
+
+      await tapId(tester, 'backup.healthCheck');
+      verify(() => service.checkHealth()).called(1);
+      expect(find.text(m().healthNeverTitle), findsOneWidget);
+      expect(find.text(m().healthNothingYet), findsOneWidget);
+      expect(find.text(m().healthNeverBody), findsNothing);
+    });
+
+    testWidgets('Check now that finds no backup under an earlier result says so', (tester) async {
+      final at = DateTime(2026, 12, 6, 10);
+      storedCheck = BackupHealthCheck(at: at, restorable: true);
+      when(() => service.checkHealth()).thenAnswer((_) async => null);
+      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      await tapId(tester, 'backup.healthCheck');
+      expect(find.text(m().healthOkOn(formatBackupDay(m(), at))), findsOneWidget);
+      expect(find.text(m().healthNothingYet), findsOneWidget);
     });
   });
 
