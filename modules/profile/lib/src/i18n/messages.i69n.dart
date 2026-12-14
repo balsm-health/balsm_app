@@ -14,12 +14,12 @@ class Messages implements i69n.I69nMessageBundle {
   SeverityMessages get severity => SeverityMessages(this);
   String get conditions => "Conditions";
   String get contacts => "Emergency contacts";
-  String get loadError => "Could not load profile";
+  String get loadError => "Couldn't load your profile. Try again.";
   String get noAllergies => "No allergies added";
   String get controlled => "Controlled";
   String get remove => "Remove";
   String removeNamed(String name) => "Remove $name";
-  String get chronicConditions => "Chronic Conditions";
+  String get chronicConditions => "Chronic conditions";
   String get noConditions => "No conditions added";
   String get noContacts => "No emergency contacts added";
   String get primary => "Primary";
@@ -28,17 +28,18 @@ class Messages implements i69n.I69nMessageBundle {
   String get unknown => "Unknown";
   String get allergen => "Allergen";
   String get severityLabel => "Severity";
-  String get controlledSubstance => "Controlled substance";
-  String get addCondition => "Add Condition";
+  String get controlledSubstance => "Controlled medicine";
+  String get addCondition => "Add condition";
   String get condition => "Condition";
-  String get addContact => "Add Emergency Contact";
+  String get addContact => "Add emergency contact";
   String get name => "Name";
   String get phone => "Phone";
   String get relationOptional => "Relation (optional)";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':
@@ -109,7 +110,8 @@ class AllergiesMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'label':
@@ -131,7 +133,8 @@ class SeverityMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'mild':

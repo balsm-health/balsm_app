@@ -27,7 +27,7 @@ class DataLocPill extends StatelessWidget {
     final label = switch (targets.length) {
       0 => st.store_device,
       1 => targets.first.label(st),
-      _ => st.store_places('${targets.length + 1}'),
+      _ => st.store_places(targets.length + 1),
     };
 
     // `container:` keeps it a node of its own, the pill's size: without it the

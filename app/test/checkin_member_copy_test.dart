@@ -100,9 +100,9 @@ void main() {
         sex: sex,
       );
   for (final (sex, want, holder) in [
-    (Sex.female, ['متعبة', 'ضعيفة', 'عادية', 'جيدة', 'ممتازة'], Gender.male),
-    (Sex.male, ['متعب', 'ضعيف', 'عادي', 'جيد', 'ممتاز'], Gender.female),
-    (null, ['متعب', 'ضعيف', 'عادي', 'جيد', 'ممتاز'], Gender.female),
+    (Sex.female, ['سيئة جدًا', 'ضعيفة', 'عادية', 'جيدة', 'ممتازة'], Gender.male),
+    (Sex.male, ['سيئ جدًا', 'ضعيف', 'عادي', 'جيد', 'ممتاز'], Gender.female),
+    (null, ['سيئ جدًا', 'ضعيف', 'عادي', 'جيد', 'ممتاز'], Gender.female),
   ]) {
     testWidgets('AR: member with sex $sex gets their own mood words (holder $holder)', (tester) async {
       await open(tester, member: withSex(sex), ar: true, holder: holder);
@@ -112,7 +112,7 @@ void main() {
     });
   }
 
-  for (final (holder, want) in [(Gender.female, 'متعبة'), (Gender.male, 'متعب')]) {
+  for (final (holder, want) in [(Gender.female, 'سيئة جدًا'), (Gender.male, 'سيئ جدًا')]) {
     testWidgets('AR: the account holder ($holder) keeps their own mood words', (tester) async {
       await open(tester, ar: true, holder: holder);
       expect(find.text(want), findsOne);

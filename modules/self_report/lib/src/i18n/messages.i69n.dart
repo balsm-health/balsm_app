@@ -13,7 +13,8 @@ class Messages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'body':
@@ -31,71 +32,72 @@ class BodyMessages implements i69n.I69nMessageBundle {
   const BodyMessages(this._parent);
   String get head => "Head";
   String get neck => "Neck";
-  String get l_shoulder => "L. Shoulder";
-  String get r_shoulder => "R. Shoulder";
+  String get l_shoulder => "Left shoulder";
+  String get r_shoulder => "Right shoulder";
   String get chest => "Chest";
-  String get l_upper_arm => "L. Upper arm";
-  String get r_upper_arm => "R. Upper arm";
+  String get l_upper_arm => "Left upper arm";
+  String get r_upper_arm => "Right upper arm";
   String get abdomen => "Abdomen";
-  String get l_elbow => "L. Elbow";
-  String get r_elbow => "R. Elbow";
-  String get l_forearm => "L. Forearm";
-  String get r_forearm => "R. Forearm";
+  String get l_elbow => "Left elbow";
+  String get r_elbow => "Right elbow";
+  String get l_forearm => "Left forearm";
+  String get r_forearm => "Right forearm";
   String get pelvis => "Pelvis";
-  String get l_hand => "L. Hand";
-  String get r_hand => "R. Hand";
-  String get l_thigh => "L. Thigh";
-  String get r_thigh => "R. Thigh";
-  String get l_knee => "L. Knee";
-  String get r_knee => "R. Knee";
-  String get l_shin => "L. Shin";
-  String get r_shin => "R. Shin";
-  String get l_foot => "L. Foot";
-  String get r_foot => "R. Foot";
+  String get l_hand => "Left hand";
+  String get r_hand => "Right hand";
+  String get l_thigh => "Left thigh";
+  String get r_thigh => "Right thigh";
+  String get l_knee => "Left knee";
+  String get r_knee => "Right knee";
+  String get l_shin => "Left shin";
+  String get r_shin => "Right shin";
+  String get l_foot => "Left foot";
+  String get r_foot => "Right foot";
   String get bk_head => "Head";
   String get bk_neck => "Neck";
-  String get bk_l_shoulder => "L. Shoulder";
-  String get bk_r_shoulder => "R. Shoulder";
-  String get bk_l_upper_arm => "L. Upper arm";
-  String get bk_r_upper_arm => "R. Upper arm";
-  String get bk_l_elbow => "L. Elbow";
-  String get bk_r_elbow => "R. Elbow";
-  String get bk_l_forearm => "L. Forearm";
-  String get bk_r_forearm => "R. Forearm";
-  String get bk_l_hand => "L. Hand";
-  String get bk_r_hand => "R. Hand";
+  String get bk_l_shoulder => "Left shoulder";
+  String get bk_r_shoulder => "Right shoulder";
+  String get bk_l_upper_arm => "Left upper arm";
+  String get bk_r_upper_arm => "Right upper arm";
+  String get bk_l_elbow => "Left elbow";
+  String get bk_r_elbow => "Right elbow";
+  String get bk_l_forearm => "Left forearm";
+  String get bk_r_forearm => "Right forearm";
+  String get bk_l_hand => "Left hand";
+  String get bk_r_hand => "Right hand";
   String get bk_upper => "Upper back";
   String get bk_mid => "Mid back";
   String get bk_lower => "Lower back";
-  String get bk_l_glute => "L. Glute";
-  String get bk_r_glute => "R. Glute";
-  String get bk_l_hamstr => "L. Hamstring";
-  String get bk_r_hamstr => "R. Hamstring";
-  String get bk_l_calf => "L. Calf";
-  String get bk_r_calf => "R. Calf";
-  String get bk_l_heel => "L. Heel";
-  String get bk_r_heel => "R. Heel";
+  String get bk_l_glute => "Left buttock";
+  String get bk_r_glute => "Right buttock";
+  String get bk_l_hamstr => "Left back thigh";
+  String get bk_r_hamstr => "Right back thigh";
+  String get bk_l_calf => "Left calf";
+  String get bk_r_calf => "Right calf";
+  String get bk_l_heel => "Left heel";
+  String get bk_r_heel => "Right heel";
   String get sinuses => "Sinuses";
-  String get l_eye => "L. Eye";
-  String get r_eye => "R. Eye";
-  String get l_ear => "L. Ear";
-  String get r_ear => "R. Ear";
+  String get l_eye => "Left eye";
+  String get r_eye => "Right eye";
+  String get l_ear => "Left ear";
+  String get r_ear => "Right ear";
   String get jaw => "Jaw";
-  String get bk_l_ear => "L. Ear";
-  String get bk_r_ear => "R. Ear";
+  String get bk_l_ear => "Left ear";
+  String get bk_r_ear => "Right ear";
   String get heart => "Heart";
-  String get l_lung => "L. Lung";
-  String get r_lung => "R. Lung";
+  String get l_lung => "Left lung";
+  String get r_lung => "Right lung";
   String get stomach => "Stomach";
   String get liver => "Liver";
   String get intestines => "Intestines";
   String get bladder => "Bladder";
-  String get l_kidney => "L. Kidney";
-  String get r_kidney => "R. Kidney";
+  String get l_kidney => "Left kidney";
+  String get r_kidney => "Right kidney";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'head':
@@ -243,7 +245,8 @@ class TissueMessages implements i69n.I69nMessageBundle {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'skin':

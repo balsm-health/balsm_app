@@ -14,7 +14,8 @@ class Messages_ar extends Messages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'body':
@@ -35,11 +36,11 @@ class BodyMessages_ar extends BodyMessages {
   String get l_shoulder => "كتف أيسر";
   String get r_shoulder => "كتف أيمن";
   String get chest => "الصدر";
-  String get l_upper_arm => "عضد أيسر";
-  String get r_upper_arm => "عضد أيمن";
+  String get l_upper_arm => "أعلى الذراع الأيسر";
+  String get r_upper_arm => "أعلى الذراع الأيمن";
   String get abdomen => "البطن";
-  String get l_elbow => "مرفق أيسر";
-  String get r_elbow => "مرفق أيمن";
+  String get l_elbow => "مِرفق أيسر";
+  String get r_elbow => "مِرفق أيمن";
   String get l_forearm => "ساعد أيسر";
   String get r_forearm => "ساعد أيمن";
   String get pelvis => "الحوض";
@@ -57,10 +58,10 @@ class BodyMessages_ar extends BodyMessages {
   String get bk_neck => "الرقبة";
   String get bk_l_shoulder => "كتف أيسر";
   String get bk_r_shoulder => "كتف أيمن";
-  String get bk_l_upper_arm => "عضد أيسر";
-  String get bk_r_upper_arm => "عضد أيمن";
-  String get bk_l_elbow => "مرفق أيسر";
-  String get bk_r_elbow => "مرفق أيمن";
+  String get bk_l_upper_arm => "أعلى الذراع الأيسر";
+  String get bk_r_upper_arm => "أعلى الذراع الأيمن";
+  String get bk_l_elbow => "مِرفق أيسر";
+  String get bk_r_elbow => "مِرفق أيمن";
   String get bk_l_forearm => "ساعد أيسر";
   String get bk_r_forearm => "ساعد أيمن";
   String get bk_l_hand => "يد يسرى";
@@ -68,12 +69,12 @@ class BodyMessages_ar extends BodyMessages {
   String get bk_upper => "أعلى الظهر";
   String get bk_mid => "وسط الظهر";
   String get bk_lower => "أسفل الظهر";
-  String get bk_l_glute => "أرداف أيسر";
-  String get bk_r_glute => "أرداف أيمن";
-  String get bk_l_hamstr => "أوتار ركبة يسرى";
-  String get bk_r_hamstr => "أوتار ركبة يمنى";
-  String get bk_l_calf => "بطة ساق يسرى";
-  String get bk_r_calf => "بطة ساق يمنى";
+  String get bk_l_glute => "الردف الأيسر";
+  String get bk_r_glute => "الردف الأيمن";
+  String get bk_l_hamstr => "خلف الفخذ الأيسر";
+  String get bk_r_hamstr => "خلف الفخذ الأيمن";
+  String get bk_l_calf => "خلف الساق اليسرى";
+  String get bk_r_calf => "خلف الساق اليمنى";
   String get bk_l_heel => "كعب أيسر";
   String get bk_r_heel => "كعب أيمن";
   String get sinuses => "الجيوب الأنفية";
@@ -91,12 +92,13 @@ class BodyMessages_ar extends BodyMessages {
   String get liver => "الكبد";
   String get intestines => "الأمعاء";
   String get bladder => "المثانة";
-  String get l_kidney => "كلية يسرى";
-  String get r_kidney => "كلية يمنى";
+  String get l_kidney => "كُلية يسرى";
+  String get r_kidney => "كُلية يمنى";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'head':
@@ -235,7 +237,7 @@ class TissueMessages_ar extends TissueMessages {
   final Messages_ar _parent;
   const TissueMessages_ar(this._parent) : super(_parent);
   String get skin => "الجلد";
-  String get muscle => "العضل";
+  String get muscle => "العضلة";
   String get bone => "العظم";
   String get joint => "المفصل";
   String get tendon => "الوتر";
@@ -244,7 +246,8 @@ class TissueMessages_ar extends TissueMessages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'skin':

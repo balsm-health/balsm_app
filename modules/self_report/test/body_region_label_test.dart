@@ -5,7 +5,7 @@ void main() {
   test('BodyRegion.label reads the module i69n catalog', () {
     expect(Muscle.head.label(const Messages()), 'Head');
     expect(Muscle.head.label(const Messages_ar()), 'الرأس');
-    expect(Muscle.l_shoulder.label(const Messages()), 'L. Shoulder');
+    expect(Muscle.l_shoulder.label(const Messages()), 'Left shoulder');
     expect(Muscle.bk_lower.labelForLang('en'), 'Lower back');
     expect(Muscle.bk_lower.labelForLang('ar'), 'أسفل الظهر');
     expect(Muscle.jaw.label(const Messages()), 'Jaw');

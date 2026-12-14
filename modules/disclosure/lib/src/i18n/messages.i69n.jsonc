@@ -20,12 +20,12 @@
       "body": "You can export, back up, or permanently delete your data at any time from Settings."
     },
     "supervisory": {
-      "title": "Supervisory authority",
-      "body(String authority)": "Data protection complaints may be raised with $authority."
+      "title": "Complaints",
+      "body(String authority)": "You can send data protection complaints to $authority."
     },
     "sharing": {
       "title": "Sharing",
-      "body": "Nothing is shared without your explicit action. Emergency-card data is shared only through QR links you create and can revoke."
+      "body": "Nothing is shared unless you choose to share it. Emergency card details are shared only by QR links you make. You can turn a link off."
     },
     "deletion": {
       "title": "Deletion",

@@ -151,7 +151,7 @@ void main() {
       expect(find.bySemanticsLabel('Testamol, 500 mg, 08:00, Taken'), findsOne);
       expect(find.bySemanticsLabel('Testamol, 500 mg, 20:00, Skipped'), findsOne);
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Placebex, 23:30, Due, Controlled')),
+        tester.getSemantics(find.bySemanticsLabel('Placebex, 23:30, Due, Controlled medicine')),
         isSemantics(isButton: true, hasTapAction: true),
         reason: 'a controlled medicine says so, not only in violet',
       );
@@ -167,7 +167,7 @@ void main() {
     testWidgets('the adherence ring is a sentence, and the groups are headings', (tester) async {
       await pump(tester, today: doses, meds: [alpha, beta], week: const WeekAdherence(scheduled: 14, taken: 12));
       expect(
-        find.bySemanticsLabel('Adherence. Taken 12 of 14 doses in the last 7 days. On track'),
+        find.bySemanticsLabel('Doses taken. Taken 12 of 14 doses in the last 7 days. Doing well'),
         findsOne,
       );
       expect(find.bySemanticsLabel('86%'), findsNothing, reason: 'the bare ring number is folded into the sentence');
@@ -180,7 +180,7 @@ void main() {
 
     testWidgets('a week with nothing scheduled says so', (tester) async {
       await pump(tester);
-      expect(find.bySemanticsLabel('Adherence. No doses were scheduled in the last 7 days'), findsOne);
+      expect(find.bySemanticsLabel('Doses taken. No doses were scheduled in the last 7 days'), findsOne);
     });
 
     testWidgets('logging a dose announces it; the sheet actions are labelled buttons', (tester) async {

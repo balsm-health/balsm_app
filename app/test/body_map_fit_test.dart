@@ -159,7 +159,7 @@ void main() {
     testWidgets('nothing selected shows the tap caption, not chips', (tester) async {
       await pumpScoped(tester, harness());
       await tester.pump();
-      expect(find.text('Tap to mark location'), findsOneWidget);
+      expect(find.text('Tap where it hurts'), findsOneWidget);
       expect(find.byIcon(LucideIcons.x), findsNothing);
     });
 
@@ -223,7 +223,7 @@ void main() {
   group('one tissue per record — layer lock', () {
     const muscleChest = PainSite(Muscle.chest);
     const muscleNeck = PainSite(Muscle.neck);
-    const lockedHint = 'Clear selection to change body type';
+    const lockedHint = 'Clear all to change the layer';
 
     Widget harness({Set<PainSite> selected = const {}, ValueChanged<PainSite>? onToggle}) => MaterialApp(
           home: AppScope(

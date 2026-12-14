@@ -1017,6 +1017,15 @@ class _AddMedSheetState extends ConsumerState<_AddMedSheet> {
               blockedReason: draft.isNamed ? null : m.med_a11y_need_name,
             ),
           ),
+          if (!draft.isNamed)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 8),
+              child: Text(
+                m.med_a11y_need_name,
+                textAlign: TextAlign.center,
+                style: Typo.meta(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+              ),
+            ),
         ],
       ),
     );

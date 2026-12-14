@@ -63,6 +63,7 @@
   - leave fixed: copy shown before sign-in (the gender is not known yet), copy addressed to someone else (a pharmacist, a responder), and words spelt the same in both forms without vowel marks (بياناتك، يمكنك)
   - never hard-code one gender in a message that addresses the patient — the check-in copy once read feminine to every man
 - **Arabic counts use `_plural`**: Arabic has distinct forms for one, two, 3–10 and 11+ (سجل واحد / سجلين / 3 سجلات / 11 سجلًا). Any message that shows a count declares `int n` and selects with `${_plural(n, one:…, two:…, few:…, many:…, other:…)}` — see `rec_count`, `med_count`. Never build `'$n ' + noun`. For plain informational displays, the invariant label-and-number pattern (`عدد السجلات: 12`) is fine
+- **Arabic spelling and digits**: put the tanween fatha on the letter before the alif (`رمزًا`, `مؤقتًا`, not `رمزاً`), and use Western digits 0-9 in Arabic strings (`24 ساعة`, not `٢٤`). One spelling everywhere keeps search and tests simple
 - reference data (countries, languages) comes from core value objects + `CountryRegistry` — no private lists in screens
 - **where a string goes**: copy owned by one module goes in that module's bundle and is read in presentation with
   `ref.watch(<module>StringsProvider)` (`ref.read` inside callbacks); a widget that needs it becomes a `ConsumerWidget`.

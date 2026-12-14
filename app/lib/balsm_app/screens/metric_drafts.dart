@@ -91,6 +91,13 @@ typedef CaptureDraftKey = ({Object form, MetricLogCapture? initial});
 
 // ── Blood pressure ───────────────────────────────────────────
 
+/// Why the [digits] typed so far cannot be saved, or null while they are fine or
+/// still on their way ("6" is on its way to a systolic "60"; "5" is not).
+VitalIssue? _typedIssue(String digits, int min, int max) {
+  final issue = VitalLimits.rangeIssue(int.tryParse(digits), min, max);
+  return issue == null || VitalLimits.canStillBecomeValid(digits, min, max) ? null : issue;
+}
+
 @immutable
 class BpDraft {
   const BpDraft({this.sys = '', this.dia = '', this.onSys = true});
@@ -125,6 +132,18 @@ class BpDraft {
   BpDraft focus({required bool systolic}) => BpDraft(sys: sys, dia: dia, onSys: systolic);
 
   bool get valid => VitalLimits.bloodPressureOk(int.tryParse(sys), int.tryParse(dia));
+
+  /// What stops the pair from saving, once the number being typed can no longer
+  /// grow into a valid one; null while it is fine or still on its way.
+  (BpField, VitalIssue)? get issue {
+    final found = VitalLimits.bloodPressureIssue(int.tryParse(sys), int.tryParse(dia));
+    if (found == null || found.$2 == VitalIssue.systolicNotAboveDiastolic) return found;
+    final onSystolic = found.$1 == BpField.systolic;
+    final typed = onSystolic ? sys : dia;
+    final min = onSystolic ? VitalLimits.systolicMin : VitalLimits.diastolicMin;
+    final max = onSystolic ? VitalLimits.systolicMax : VitalLimits.diastolicMax;
+    return VitalLimits.canStillBecomeValid(typed, min, max) ? null : found;
+  }
 
   Vitals get vitals => valid ? Vitals(systolic: int.parse(sys), diastolic: int.parse(dia)) : Vitals.empty;
 
@@ -176,6 +195,8 @@ class GlucoseDraft {
   GlucoseDraft withContext(GlucoseContext c) => GlucoseDraft(digits: digits, context: c);
 
   bool get valid => VitalLimits.glucoseOk(int.tryParse(digits));
+
+  VitalIssue? get issue => _typedIssue(digits, VitalLimits.glucoseMin, VitalLimits.glucoseMax);
 
   Vitals get vitals {
     if (!valid) return Vitals.empty;
@@ -249,6 +270,12 @@ class WeightDraft {
 
   bool get valid => VitalLimits.weightKgOk(double.tryParse(display));
 
+  /// "0" is on its way to "0.5", so only a finished decimal counts as too low.
+  VitalIssue? get issue {
+    final found = VitalLimits.rangeIssue(double.tryParse(display), VitalLimits.weightKgMin, VitalLimits.weightKgMax);
+    return found == VitalIssue.tooLow && decimals.isEmpty ? null : found;
+  }
+
   Vitals get vitals => valid ? Vitals(weightKg: double.parse(display)) : Vitals.empty;
 
   @override
@@ -296,6 +323,8 @@ class Spo2Draft {
   int? get percent => digits.isEmpty ? null : int.tryParse(digits);
 
   bool get valid => VitalLimits.spo2Ok(percent);
+
+  VitalIssue? get issue => _typedIssue(digits, VitalLimits.spo2Min, VitalLimits.spo2Max);
 
   Vitals get vitals => valid ? Vitals(spo2: percent) : Vitals.empty;
 
@@ -365,6 +394,8 @@ class PulseDraft {
   int? get bpm => digits.isEmpty ? null : int.tryParse(digits);
 
   bool get valid => !counting && VitalLimits.heartRateOk(bpm);
+
+  VitalIssue? get issue => counting ? null : _typedIssue(digits, VitalLimits.heartRateMin, VitalLimits.heartRateMax);
 
   Vitals get vitals => valid ? Vitals(heartRate: bpm) : Vitals.empty;
 
