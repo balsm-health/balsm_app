@@ -268,6 +268,18 @@ void main() {
       verifyNever(() => service.checkHealth());
     });
 
+    testWidgets('another phone holds the backup: says why, offers no Check now', (tester) async {
+      storedCheck = BackupHealthCheck(at: DateTime(2026, 12, 6, 10), restorable: false);
+      final c = await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      c.read(syncStatusProvider.notifier).set(SyncState.ownedElsewhere, lastSyncedAt: DateTime.now());
+      await tester.pumpAndSettle();
+      expect(find.text(m().healthNothingOther), findsOneWidget);
+      expect(find.text(m().healthBadTitle), findsNothing);
+      expect(id('backup.healthCheck'), findsNothing);
+      expect(id('backup.healthBackUpNow'), findsNothing);
+      verifyNever(() => service.checkHealth());
+    });
+
     testWidgets('Check now that finds no backup says so instead of going back silently', (tester) async {
       when(() => service.checkHealth()).thenAnswer((_) async => null);
       backedUp(await pump(tester, _Prefs(), cloud: BackupCloud.drive));

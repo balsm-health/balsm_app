@@ -1432,6 +1432,7 @@
     "loc_pending_sub": "It’ll be in the next backup.",
     "loc_off_sub": "Backup is off. If this phone is lost, this goes with it.",
     "loc_paused_sub": "Backups are paused, so nothing here is being backed up. If this phone is lost, this goes with it.",
+    "loc_other_sub": "Another phone backs up here now, so nothing here is being backed up. If this phone is lost, this goes with it.",
     "loc_care_sub": "Your care team syncs here too, so it survives a lost phone.",
     "loc_not_sync": "A backup is a copy to restore from, not a sync: changes made somewhere else don’t appear here.",
     "loc_settings": "Backup settings"

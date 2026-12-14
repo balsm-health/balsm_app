@@ -21,7 +21,8 @@ enum DataLoc { backed, pending, phone }
 
 /// What is true now, for the whole journal (it is backed up together, so
 /// every category reads the same): only on this phone while backup is off or
-/// paused (no backup will run, so "in the next backup" would be false);
+/// paused or taken over by another phone (no backup will run from here, so
+/// "in the next backup" would be false);
 /// backed up while the last backup is current or a run is in flight; else
 /// waiting for the next backup (never backed up, overdue, or a backup that
 /// needs the user).
@@ -145,6 +146,7 @@ class _WhereKeptSheet extends ConsumerWidget {
       (DataLoc.backed, _) => st.loc_running_sub,
       (DataLoc.pending, _) => st.loc_pending_sub,
       (DataLoc.phone, _) when status.state == SyncState.paused && s.backup.active => st.loc_paused_sub,
+      (DataLoc.phone, _) when status.state == SyncState.ownedElsewhere && s.backup.active => st.loc_other_sub,
       (DataLoc.phone, _) => st.loc_off_sub,
     };
     final backupMark = switch (loc) {
@@ -301,7 +303,8 @@ class _SheetChrome extends StatelessWidget {
 /// journal together, so there is nothing to choose per category. "Open
 /// storage" goes to where it is chosen. Says "Backed up to" the cloud only once
 /// a current backup is there; before the first one (or while it is overdue)
-/// that it goes in the next backup; off or paused, only on this phone.
+/// that it goes in the next backup; off, paused or taken over by another
+/// phone, only on this phone.
 class CategorySyncBody extends ConsumerWidget {
   const CategorySyncBody({required this.s, required this.category, super.key});
   final PatientAppState s;

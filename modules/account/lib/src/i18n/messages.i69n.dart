@@ -273,6 +273,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get healthNothingYet => "Nothing to check yet: this phone hasn't made a backup here.";
   String get healthNothingPaused =>
       "Nothing to check while backups are paused. Restore your copy, or back up this phone first.";
+  String get healthNothingOther => "Nothing to check here: another phone backs up to this backup now.";
   String get historyTitle => "Backup history";
   String get historyRowSub => "A copy for each of the last 7 days, and weekly before that";
   String historyNote(String target) =>
@@ -845,6 +846,8 @@ class Messages implements i69n.I69nMessageBundle {
         return healthNothingYet;
       case 'healthNothingPaused':
         return healthNothingPaused;
+      case 'healthNothingOther':
+        return healthNothingOther;
       case 'historyTitle':
         return historyTitle;
       case 'historyRowSub':

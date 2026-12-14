@@ -26,10 +26,10 @@ typedef _HealthUi = ({_Run run, bool checkedNow});
 /// A check that cannot be made (offline, cloud unavailable) keeps the last
 /// result and says only that it could not check; the error is never shown.
 ///
-/// Never a silent no-op: while backups are paused, or before this phone has
-/// made a backup (and none was checked), there is nothing of this phone's to
-/// check, so the card says why and offers no Check now. A Check now that
-/// finds no backup says so too.
+/// Never a silent no-op: while backups are paused, while another phone writes
+/// the backup, or before this phone has made a backup (and none was checked),
+/// there is nothing of this phone's to check, so the card says why and offers
+/// no Check now. A Check now that finds no backup says so too.
 class BackupHealthCard extends ConsumerStatefulWidget {
   const BackupHealthCard({required this.m, super.key});
 
@@ -76,14 +76,14 @@ class _BackupHealthCardState extends ConsumerState<BackupHealthCard> {
   Widget build(BuildContext context) {
     final m = widget.m;
     final last = ref.watch(backupHealthCheckProvider).value;
-    final (paused, backedUp) = ref.watch(
-      syncStatusProvider.select((s) => (s.state == SyncState.paused, s.lastSyncedAt != null)),
-    );
-    // Why there is nothing to check, or null when there is a backup to check.
-    final nothingWhy = switch (paused) {
-      true => m.healthNothingPaused,
-      false when !backedUp && last == null => m.healthNothingYet,
-      false => null,
+    final (state, backedUp) = ref.watch(syncStatusProvider.select((s) => (s.state, s.lastSyncedAt != null)));
+    // Why there is nothing of this phone's to check, or null when there is.
+    final nothingWhy = switch (state) {
+      SyncState.paused => m.healthNothingPaused,
+      // Another phone writes the backup now: it is not this phone's to check.
+      SyncState.ownedElsewhere => m.healthNothingOther,
+      _ when !backedUp && last == null => m.healthNothingYet,
+      _ => null,
     };
     return ValueListenableBuilder<_HealthUi>(
       valueListenable: _ui,

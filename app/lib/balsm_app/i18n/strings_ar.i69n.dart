@@ -4590,6 +4590,8 @@ class StorageStrings_ar extends StorageStrings {
       "النسخ الاحتياطي متوقف. إن ضاع الهاتف، يضيع هذا معه.";
   String get loc_paused_sub =>
       "النسخ متوقف مؤقتاً، فلا يُنسخ شيء من هنا. إن ضاع الهاتف، يضيع هذا معه.";
+  String get loc_other_sub =>
+      "هاتف آخر ينسخ إلى هنا الآن، فلا يُنسخ شيء من هنا. إن ضاع الهاتف، يضيع هذا معه.";
   String get loc_care_sub =>
       "يُزامَن فريق رعايتك هنا أيضاً حتى لا تفقده إن ضاع هاتفك.";
   String get loc_not_sync =>
@@ -4836,6 +4838,8 @@ class StorageStrings_ar extends StorageStrings {
         return loc_off_sub;
       case 'loc_paused_sub':
         return loc_paused_sub;
+      case 'loc_other_sub':
+        return loc_other_sub;
       case 'loc_care_sub':
         return loc_care_sub;
       case 'loc_not_sync':

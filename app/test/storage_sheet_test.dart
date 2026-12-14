@@ -279,6 +279,63 @@ void main() {
       expect(find.text(st(s).loc_pending_sub), findsNothing);
     });
 
+    test('another phone holds the backup: every category is on this device only', () async {
+      final s = stateWith(care: true);
+      await s.backup.setTarget(BackupTarget.drive);
+      await s.backup.setEnabled(true);
+      const other = SyncStatus(state: SyncState.ownedElsewhere, message: 'Pixel 9');
+      for (final c in DataCategory.values.where((c) => c != DataCategory.care)) {
+        expect(locSummary(st(s), syncTargetsFor(c, s, other)), st(s).store_device_only_sum, reason: c.id);
+      }
+      expect(syncTargetsFor(DataCategory.care, s, other), [StorageTarget.balsmCloud]);
+      expect(syncedTo(BackupTarget.drive, s, other), isEmpty);
+    });
+
+    testWidgets('another phone holds the backup: Only on this phone, and the sheet says why', (tester) async {
+      final s = stateWith();
+      await s.backup.setTarget(BackupTarget.drive);
+      await s.backup.setEnabled(true);
+      final c = await pumpApp(
+        tester,
+        s,
+        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.meds))),
+      );
+      c.read(syncStatusProvider.notifier).set(SyncState.ownedElsewhere, lastSyncedAt: DateTime.now());
+      await frames(tester);
+      expect(find.text(st(s).loc_phone), findsOneWidget);
+      expect(find.text(st(s).loc_backed), findsNothing);
+      await tester.tap(find.byType(DataLocPill));
+      await frames(tester);
+      expect(find.text(st(s).loc_other_sub), findsOneWidget);
+      expect(find.text(st(s).loc_paused_sub), findsNothing);
+    });
+
+    testWidgets('another phone holds the backup: a category sheet says only on this phone', (tester) async {
+      final s = stateWith();
+      await s.backup.setTarget(BackupTarget.drive);
+      await s.backup.setEnabled(true);
+      final c = await pumpApp(
+        tester,
+        s,
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showCategoryStorage(context, s, DataCategory.meds),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      c.read(syncStatusProvider.notifier).set(SyncState.ownedElsewhere, lastSyncedAt: DateTime.now());
+      await tester.tap(find.text('open'));
+      await frames(tester);
+      expect(find.text(st(s).store_cat_local), findsOneWidget);
+      expect(find.text(st(s).store_device_only_sum), findsOneWidget);
+      expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsNothing);
+    });
+
     testWidgets('with backup off: Only on this phone, and the sheet says it goes with a lost phone', (tester) async {
       final s = stateWith();
       await pumpApp(
