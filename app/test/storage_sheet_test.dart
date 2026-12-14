@@ -183,7 +183,7 @@ void main() {
     test('backup off: every category is on this device only', () {
       final s = stateWith();
       for (final c in DataCategory.values.where((c) => c != DataCategory.care)) {
-        expect(locSummary(st(s), syncTargetsFor(c, s)), st(s).store_device_only_sum, reason: c.id);
+        expect(locSummary(st(s), syncTargetsFor(c, s, const SyncStatus())), st(s).store_device_only_sum, reason: c.id);
       }
     });
 
@@ -192,7 +192,11 @@ void main() {
       await s.backup.setTarget(BackupTarget.drive);
       await s.backup.setEnabled(true);
       for (final c in [DataCategory.meds, DataCategory.records]) {
-        expect(locSummary(st(s), syncTargetsFor(c, s)), st(s).store_device_plus(st(s).store_gdrive), reason: c.id);
+        expect(
+          locSummary(st(s), syncTargetsFor(c, s, const SyncStatus())),
+          st(s).store_device_plus(st(s).store_gdrive),
+          reason: c.id,
+        );
       }
     });
 
@@ -200,7 +204,7 @@ void main() {
       final s = stateWith();
       await s.backup.setEnabled(true);
       s.attachFlags(flagsWith({AppFlags.cloudBackup: false}));
-      expect(syncTargetsFor(DataCategory.meds, s), isEmpty);
+      expect(syncTargetsFor(DataCategory.meds, s, const SyncStatus()), isEmpty);
     });
 
     testWidgets('the pill says Backed up while the last backup is current; its sheet says when', (tester) async {
@@ -243,6 +247,38 @@ void main() {
       expect(find.text(st(s).loc_pending_sub), findsOneWidget);
     });
 
+    test('paused: every category is on this device only, the care team keeps Balsm Cloud', () async {
+      final s = stateWith(care: true);
+      await s.backup.setTarget(BackupTarget.icloud);
+      await s.backup.setEnabled(true);
+      const paused = SyncStatus(state: SyncState.paused);
+      for (final c in DataCategory.values.where((c) => c != DataCategory.care)) {
+        expect(locSummary(st(s), syncTargetsFor(c, s, paused)), st(s).store_device_only_sum, reason: c.id);
+      }
+      expect(syncTargetsFor(DataCategory.care, s, paused), [StorageTarget.balsmCloud]);
+    });
+
+    testWidgets('paused: Only on this phone, and the sheet says backups are paused', (tester) async {
+      final s = stateWith();
+      await s.backup.setTarget(BackupTarget.icloud);
+      await s.backup.setEnabled(true);
+      final c = await pumpApp(
+        tester,
+        s,
+        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.meds))),
+        platform: TargetPlatform.iOS,
+      );
+      // An older copy's date may be known; it is not this phone's backup.
+      c.read(syncStatusProvider.notifier).set(SyncState.paused, lastSyncedAt: DateTime.now());
+      await frames(tester);
+      expect(find.text(st(s).loc_phone), findsOneWidget);
+      expect(find.text(st(s).loc_pending), findsNothing);
+      await tester.tap(find.byType(DataLocPill));
+      await frames(tester);
+      expect(find.text(st(s).loc_paused_sub), findsOneWidget);
+      expect(find.text(st(s).loc_pending_sub), findsNothing);
+    });
+
     testWidgets('with backup off: Only on this phone, and the sheet says it goes with a lost phone', (tester) async {
       final s = stateWith();
       await pumpApp(
@@ -273,7 +309,7 @@ void main() {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.drive);
       await s.backup.setEnabled(true);
-      await pumpApp(
+      final c = await pumpApp(
         tester,
         s,
         Builder(
@@ -287,6 +323,7 @@ void main() {
           ),
         ),
       );
+      c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: DateTime.now());
       await tester.tap(find.text('open'));
       await frames(tester);
       expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsOneWidget);
@@ -648,7 +685,10 @@ void main() {
       final s = stateWith(care: true);
       await s.backup.setTarget(BackupTarget.drive);
       await s.backup.setEnabled(true);
-      expect(syncTargetsFor(DataCategory.care, s), [StorageTarget.gdrive, StorageTarget.balsmCloud]);
+      expect(
+        syncTargetsFor(DataCategory.care, s, const SyncStatus()),
+        [StorageTarget.gdrive, StorageTarget.balsmCloud],
+      );
     });
   });
 
@@ -827,7 +867,9 @@ void main() {
     testWidgets('What syncs, and where: every category, and its own sheet on tap', (tester) async {
       final s = stateWith();
       await backedUp(s, BackupTarget.drive);
-      await openSheet(tester, s);
+      final c = await openSheet(tester, s);
+      c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: DateTime.now());
+      await frames(tester);
       for (final c in DataCategory.values) {
         expect(find.bySemanticsIdentifier('storage.category.${c.id}'), findsOneWidget, reason: c.id);
       }
@@ -835,6 +877,46 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('storage.category.meds'));
       await frames(tester);
       expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsOneWidget);
+    });
+
+    testWidgets('before the first backup a category goes in the next one; it is not "Backed up" yet', (tester) async {
+      final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
+      await openSheet(tester, s);
+      await tester.ensureVisible(find.bySemanticsIdentifier('storage.category.meds'));
+      await tester.tap(find.bySemanticsIdentifier('storage.category.meds'));
+      await frames(tester);
+      expect(find.text(st(s).store_cat_pending(st(s).store_gdrive)), findsOneWidget);
+      expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsNothing);
+    });
+
+    testWidgets('paused: What syncs, and where claims no cloud for any category', (tester) async {
+      final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
+      final c = await openSheet(tester, s);
+      c.read(syncStatusProvider.notifier).set(SyncState.paused);
+      await frames(tester);
+      final t = st(s);
+      for (final cat in DataCategory.values) {
+        final row = find.bySemanticsIdentifier('storage.category.${cat.id}');
+        expect(
+          find.descendant(of: row, matching: find.text(t.store_device_only_sum)),
+          findsOneWidget,
+          reason: cat.id,
+        );
+      }
+      expect(find.text(t.store_device_plus(t.store_gdrive)), findsNothing);
+      await tester.ensureVisible(find.bySemanticsIdentifier('storage.category.meds'));
+      await tester.tap(find.bySemanticsIdentifier('storage.category.meds'));
+      await frames(tester);
+      expect(find.text(t.store_cat_local), findsOneWidget);
+      expect(find.text(t.store_cat_backed(t.store_gdrive)), findsNothing);
+    });
+
+    test('paused: nothing syncs to the backup cloud', () async {
+      final s = stateWith();
+      await backedUp(s, BackupTarget.drive);
+      expect(syncedTo(BackupTarget.drive, s, const SyncStatus(state: SyncState.paused)), isEmpty);
     });
 
     testWidgets('fills the Storage & sync screen slot with the phone part and the category list', (tester) async {
@@ -886,10 +968,13 @@ void main() {
 
     test('syncs to the backup cloud: every kind while it holds the backup, none elsewhere', () async {
       final s = stateWith();
-      expect(syncedTo(BackupTarget.drive, s), isEmpty);
+      expect(syncedTo(BackupTarget.drive, s, const SyncStatus()), isEmpty);
       await backedUp(s, BackupTarget.drive);
-      expect(syncedTo(BackupTarget.drive, s).map((c) => c.id), DataCategory.values.map((c) => c.id));
-      expect(syncedTo(BackupTarget.icloud, s), isEmpty);
+      expect(
+        syncedTo(BackupTarget.drive, s, const SyncStatus()).map((c) => c.id),
+        DataCategory.values.map((c) => c.id),
+      );
+      expect(syncedTo(BackupTarget.icloud, s, const SyncStatus()), isEmpty);
     });
 
     test('sizes: KB under a megabyte, MB under a gigabyte, else GB', () {

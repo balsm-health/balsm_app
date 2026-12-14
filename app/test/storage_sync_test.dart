@@ -87,7 +87,7 @@ void main() {
       final s = PatientAppState()..attachFlags(flags);
       for (final c in DataCategory.values.where((c) => c != DataCategory.care)) {
         expect(cloudSyncOn(c, flags), isFalse, reason: c.id);
-        expect(syncTargetsFor(c, s), isEmpty, reason: '${c.id} claims a cloud target');
+        expect(syncTargetsFor(c, s, const SyncStatus()), isEmpty, reason: '${c.id} claims a cloud target');
       }
     });
 
@@ -95,9 +95,9 @@ void main() {
       final s = PatientAppState();
       expect(s.careCloudSync, isTrue, reason: 'the choice itself is untouched');
       expect(careSyncsToCloud(s), isFalse);
-      expect(syncTargetsFor(DataCategory.care, s), isEmpty);
+      expect(syncTargetsFor(DataCategory.care, s, const SyncStatus()), isEmpty);
       expect(
-        locSummary(s.strings.storage, syncTargetsFor(DataCategory.care, s)),
+        locSummary(s.strings.storage, syncTargetsFor(DataCategory.care, s, const SyncStatus())),
         s.strings.storage.store_device_only_sum,
       );
     });
@@ -107,19 +107,19 @@ void main() {
     test('is on by default for an online account', () {
       final s = synced();
       expect(s.careCloudSync, isTrue);
-      expect(syncTargetsFor(DataCategory.care, s), [StorageTarget.balsmCloud]);
+      expect(syncTargetsFor(DataCategory.care, s, const SyncStatus()), [StorageTarget.balsmCloud]);
     });
 
     test('switched off, the care team is on the device alone', () async {
       final s = synced();
       await s.setCareCloudSync(false);
-      expect(syncTargetsFor(DataCategory.care, s), isEmpty);
+      expect(syncTargetsFor(DataCategory.care, s, const SyncStatus()), isEmpty);
     });
 
     test('a device-only account never claims the cloud', () {
       final s = synced()..setAccountMode(AccountMode.deviceOnly);
       expect(s.careCloudSync, isTrue, reason: 'the choice itself is untouched');
-      expect(syncTargetsFor(DataCategory.care, s), isEmpty);
+      expect(syncTargetsFor(DataCategory.care, s, const SyncStatus()), isEmpty);
     });
 
     testWidgets('clouds are drawn as their own marks, the device as a glyph', (tester) async {

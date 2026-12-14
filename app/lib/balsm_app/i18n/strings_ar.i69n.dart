@@ -4551,6 +4551,8 @@ class StorageStrings_ar extends StorageStrings {
   String get store_settings_row => "إعدادات النسخ الاحتياطي";
   String store_cat_backed(String target) =>
       "نُسخت احتياطيًا إلى $target مع بقية بياناتك";
+  String store_cat_pending(String target) =>
+      "يُنسخ إلى $target في النسخة التالية مع بقية بياناتك";
   String get store_cat_local => "على هذا الهاتف فقط";
   String get store_open_storage => "فتح التخزين";
   String get store_care_cloud_title => "فريق الرعاية في سحابة بلسم";
@@ -4586,6 +4588,8 @@ class StorageStrings_ar extends StorageStrings {
   String get loc_pending_sub => "سيكون في النسخة التالية.";
   String get loc_off_sub =>
       "النسخ الاحتياطي متوقف. إن ضاع الهاتف، يضيع هذا معه.";
+  String get loc_paused_sub =>
+      "النسخ متوقف مؤقتاً، فلا يُنسخ شيء من هنا. إن ضاع الهاتف، يضيع هذا معه.";
   String get loc_care_sub =>
       "يُزامَن فريق رعايتك هنا أيضاً حتى لا تفقده إن ضاع هاتفك.";
   String get loc_not_sync =>
@@ -4770,6 +4774,8 @@ class StorageStrings_ar extends StorageStrings {
         return store_settings_row;
       case 'store_cat_backed':
         return store_cat_backed;
+      case 'store_cat_pending':
+        return store_cat_pending;
       case 'store_cat_local':
         return store_cat_local;
       case 'store_open_storage':
@@ -4828,6 +4834,8 @@ class StorageStrings_ar extends StorageStrings {
         return loc_pending_sub;
       case 'loc_off_sub':
         return loc_off_sub;
+      case 'loc_paused_sub':
+        return loc_paused_sub;
       case 'loc_care_sub':
         return loc_care_sub;
       case 'loc_not_sync':

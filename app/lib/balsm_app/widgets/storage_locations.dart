@@ -9,23 +9,32 @@ import '../i18n/strings.i69n.dart';
 import '../storage_target.dart';
 import 'badges.dart';
 
-/// Where a category's data is: the active backup target when backup is on
-/// (the same for every category: the whole journal goes together), plus
-/// Balsm Cloud for the care team while its mirror is on. A list because the
-/// pill, the summary line and the stacked icons all read from it.
-List<StorageTarget> syncTargetsFor(DataCategory category, PatientAppState s) => [
-      if (s.backup.active) storageTargetFor(s.backup.target),
+/// Whether this phone's journal goes to the backup cloud: backup is on and
+/// allowed, and not paused. While paused (e.g. after a reinstall, so an
+/// older copy in the cloud is not replaced) nothing of this phone's reaches
+/// the cloud, so no screen may say it is there; a pause is lifted only by
+/// restoring or backing up. Whether the copy there is current is the pill's
+/// question (`dataLocFor`), not this one.
+bool backupReachesCloud(PatientAppState s, SyncStatus status) => s.backup.active && status.state != SyncState.paused;
+
+/// Where a category's data is: the active backup target while backup reaches
+/// it ([backupReachesCloud]; the same for every category: the whole journal
+/// goes together), plus Balsm Cloud for the care team while its mirror is on.
+/// A list because the pill, the summary line and the stacked icons all read
+/// from it.
+List<StorageTarget> syncTargetsFor(DataCategory category, PatientAppState s, SyncStatus status) => [
+      if (backupReachesCloud(s, status)) storageTargetFor(s.backup.target),
       if (category == DataCategory.care && careSyncsToCloud(s)) StorageTarget.balsmCloud,
     ];
 
 /// The kinds of data that sync to the backup cloud [target] now, for that
 /// cloud's "Syncing here" and its row in "Your clouds" (the account module's
 /// `BackupCloudSlots.syncing`). Every kind while it holds the backup (the
-/// whole journal goes together), none otherwise.
-List<BackupSyncedCategory> syncedTo(BackupTarget target, PatientAppState s) {
+/// whole journal goes together), none otherwise or while paused.
+List<BackupSyncedCategory> syncedTo(BackupTarget target, PatientAppState s, SyncStatus status) {
   final cloud = storageTargetFor(target);
   return DataCategory.values
-      .where((c) => syncTargetsFor(c, s).contains(cloud))
+      .where((c) => syncTargetsFor(c, s, status).contains(cloud))
       .map((c) => (id: c.id, icon: categoryIcon(c), label: c.label(s.strings.storage)))
       .toList();
 }

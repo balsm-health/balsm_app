@@ -889,7 +889,7 @@ void main() {
         tester,
         _Prefs(),
         slots: BackupCloudSlots(
-          syncing: (_, t) => [
+          syncing: (_, __, t) => [
             if (t == BackupTarget.drive) ...[
               (id: 'records', icon: Icons.folder, label: 'Records'),
               (id: 'meds', icon: Icons.medication, label: 'Medications'),
@@ -1010,7 +1010,7 @@ void main() {
       await pump(
         tester,
         _Prefs(),
-        slots: BackupCloudSlots(syncing: (_, __) => [(id: 'records', icon: Icons.folder, label: 'Records')]),
+        slots: BackupCloudSlots(syncing: (_, __, ___) => [(id: 'records', icon: Icons.folder, label: 'Records')]),
         cloud: BackupCloud.drive,
       );
       expect(find.text(m().secSyncingHere), findsOneWidget);
@@ -1029,7 +1029,7 @@ void main() {
         platform: TargetPlatform.iOS,
         slots: BackupCloudSlots(
           startBackup: (_, __, t) async => started = t,
-          syncing: (_, __) => const [],
+          syncing: (_, __, ___) => const [],
         ),
         cloud: BackupCloud.drive,
       );
@@ -1078,7 +1078,7 @@ void main() {
       await pump(
         tester,
         _Prefs(),
-        slots: BackupCloudSlots(syncing: (_, __) => [(id: 'care', icon: Icons.people, label: 'Care team')]),
+        slots: BackupCloudSlots(syncing: (_, __, ___) => [(id: 'care', icon: Icons.people, label: 'Care team')]),
         cloud: BackupCloud.balsmCloud,
       );
       expect(find.text(m().comingSoon), findsOneWidget);

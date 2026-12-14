@@ -4328,6 +4328,8 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_settings_row => "Backup settings";
   String store_cat_backed(String target) =>
       "Backed up to $target with the rest of your data";
+  String store_cat_pending(String target) =>
+      "Goes to $target in the next backup, with the rest of your data";
   String get store_cat_local => "Only on this phone";
   String get store_open_storage => "Open storage";
   String get store_care_cloud_title => "Care team in Balsm Cloud";
@@ -4364,6 +4366,8 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get loc_pending_sub => "It’ll be in the next backup.";
   String get loc_off_sub =>
       "Backup is off. If this phone is lost, this goes with it.";
+  String get loc_paused_sub =>
+      "Backups are paused, so nothing here is being backed up. If this phone is lost, this goes with it.";
   String get loc_care_sub =>
       "Your care team syncs here too, so it survives a lost phone.";
   String get loc_not_sync =>
@@ -4548,6 +4552,8 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_settings_row;
       case 'store_cat_backed':
         return store_cat_backed;
+      case 'store_cat_pending':
+        return store_cat_pending;
       case 'store_cat_local':
         return store_cat_local;
       case 'store_open_storage':
@@ -4606,6 +4612,8 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return loc_pending_sub;
       case 'loc_off_sub':
         return loc_off_sub;
+      case 'loc_paused_sub':
+        return loc_paused_sub;
       case 'loc_care_sub':
         return loc_care_sub;
       case 'loc_not_sync':

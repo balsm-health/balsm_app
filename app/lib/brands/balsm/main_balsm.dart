@@ -304,7 +304,7 @@ Future<void> bootstrap({
       backupCloudSlotsProvider.overrideWithValue(
         BackupCloudSlots(
           space: (_, __) => const StorageCloudSpace(),
-          syncing: (context, target) => syncedTo(target, AppScope.of(context)),
+          syncing: (context, ref, target) => syncedTo(target, AppScope.of(context), ref.watch(syncStatusProvider)),
           startBackup: startBackupConsent,
           balsmCloudSync: (context) => balsmCloudSyncAvailable(AppScope.of(context)),
           // Backup history: an older copy of this phone's own backup.

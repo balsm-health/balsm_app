@@ -44,9 +44,10 @@ class BackupCloudSlots {
   /// It brings its own section header.
   final Widget Function(BuildContext context, BackupTarget target)? space;
 
-  /// The kinds of data that really sync to `target` now (`BkCloudSync`); also
-  /// counted on the cloud's row in "Your clouds".
-  final List<BackupSyncedCategory> Function(BuildContext context, BackupTarget target)? syncing;
+  /// The kinds of data that really sync to `target` now (`BkCloudSync`):
+  /// none while backups are paused. `ref` lets it watch the backup's status,
+  /// so the list follows a pause or resume.
+  final List<BackupSyncedCategory> Function(BuildContext context, WidgetRef ref, BackupTarget target)? syncing;
 
   /// "Back up to `<cloud>`" while backup is off: the app's one-time ask with
   /// `target` already picked (`BkFlow` pick0). Without it the module's own

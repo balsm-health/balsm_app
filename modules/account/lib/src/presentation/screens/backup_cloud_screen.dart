@@ -105,7 +105,7 @@ class BackupCloudScreen extends ConsumerWidget {
                   ] else
                     _NotBackup(m: m, cloud: cloud, prefs: prefs, onBringHere: () => unawaited(bringHere())),
                   if (target != null)
-                    if (slots.syncing case final syncing?) _SyncingHere(m: m, items: syncing(context, target)),
+                    if (slots.syncing case final syncing?) _SyncingHere(m: m, items: syncing(context, ref, target)),
                 ],
               ),
             ),

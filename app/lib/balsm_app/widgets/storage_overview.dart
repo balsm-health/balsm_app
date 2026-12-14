@@ -475,15 +475,18 @@ class _Legend extends StatelessWidget {
 /// every kind of data, where it is kept, and its own sheet on tap. Read-only:
 /// the whole journal is backed up together, so there is nothing to choose per
 /// category (no per-category sync, "Sync all" or sync times).
-class StorageSyncList extends StatelessWidget {
+class StorageSyncList extends ConsumerWidget {
   const StorageSyncList({required this.s, super.key, this.inSheet = false});
 
   final PatientAppState s;
   final bool inSheet;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final st = s.strings.storage;
+    // Paused, the backup cloud holds nothing of this phone's (see
+    // backupReachesCloud).
+    final status = ref.watch(syncStatusProvider);
     final ar = s.rtl;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -504,7 +507,7 @@ class StorageSyncList extends StatelessWidget {
           child: Column(
             children: DataCategory.values.indexed.map((e) {
               final c = e.$2;
-              final targets = syncTargetsFor(c, s);
+              final targets = syncTargetsFor(c, s, status);
               final summary = locSummary(st, targets);
               return Semantics(
                 identifier: 'storage.category.${c.id}',
