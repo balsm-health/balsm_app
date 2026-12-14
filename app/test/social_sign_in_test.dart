@@ -22,8 +22,8 @@ import 'support/server_providers.dart';
 /// Sign in with Apple and Google, per the Auth Flow design: the providers sit
 /// above "Create an account" on Welcome and above the email field on the
 /// sign-up / sign-in screens, Apple first. Which providers show is
-/// `availableSocialProviders` (Apple on iOS only; Google on Android, macOS and
-/// iOS with an iOS client id). A new social account enters the app directly;
+/// `availableSocialProviders` (Apple on iOS only; Google on Android and iOS
+/// with an iOS client id). A new social account enters the app directly;
 /// the Profile tab's gaps card owns completion and everything DOB-gated stays
 /// fail-closed until Personal details is saved.
 class _MockSignInUseCase extends Mock implements SignInUseCase {}
