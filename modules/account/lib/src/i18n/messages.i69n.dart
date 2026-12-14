@@ -178,7 +178,7 @@ class HandleMessages implements i69n.I69nMessageBundle {
   String get title => "Choose your handle";
   String get available => "Available";
   String get taken => "Not available. Try another.";
-  String get placeholder => "e.g. my_name_24";
+  String get placeholder => "e.g. layla_hassan";
   String get invalid => "Use 3 to 30 English letters, numbers or _ only.";
   Object operator [](String key) {
     var index = key.indexOf('.');

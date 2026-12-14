@@ -123,7 +123,7 @@ class AuthStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const AuthStrings(this._parent);
   String get un_label => "Handle";
-  String get un_ph => "e.g. my_name_24";
+  String get un_ph => "e.g. layla_hassan";
   String get un_avail => "Available";
   String un_taken(Gender gender) => "Not available. Try another.";
   String get un_checking => "Checking…";

@@ -126,7 +126,7 @@ class AuthStrings_ar extends AuthStrings {
   final Strings_ar _parent;
   const AuthStrings_ar(this._parent) : super(_parent);
   String get un_label => "اسم المستخدم";
-  String get un_ph => "مثال: my_name_24";
+  String get un_ph => "مثال: layla_hassan";
   String get un_avail => "متاح";
   String un_taken(Gender gender) =>
       "غير متاح. جرّب${_select(gender, {'female': 'ي', 'other': ''})} غيره.";

@@ -11,7 +11,7 @@
     "title": "Choose your handle",
     "available": "Available",
     "taken": "Not available. Try another.",
-    "placeholder": "e.g. my_name_24",
+    "placeholder": "e.g. layla_hassan",
     "invalid": "Use 3 to 30 English letters, numbers or _ only."
   },
   "backupTitle": "Backup",

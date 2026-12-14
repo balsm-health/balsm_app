@@ -11,7 +11,7 @@
     "title": "اختر اسم المستخدم",
     "available": "متاح",
     "taken": "غير متاح. جرّب غيره.",
-    "placeholder": "مثال: my_name_24",
+    "placeholder": "مثال: layla_hassan",
     "invalid": "استخدم من 3 إلى 30 حرفًا إنجليزيًا أو رقمًا أو _ فقط."
   },
   "backupTitle": "النسخ الاحتياطي",

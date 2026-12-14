@@ -179,7 +179,7 @@ class HandleMessages_ar extends HandleMessages {
   String get title => "اختر اسم المستخدم";
   String get available => "متاح";
   String get taken => "غير متاح. جرّب غيره.";
-  String get placeholder => "مثال: my_name_24";
+  String get placeholder => "مثال: layla_hassan";
   String get invalid => "استخدم من 3 إلى 30 حرفًا إنجليزيًا أو رقمًا أو _ فقط.";
   Object operator [](String key) {
     var index = key.indexOf('.');

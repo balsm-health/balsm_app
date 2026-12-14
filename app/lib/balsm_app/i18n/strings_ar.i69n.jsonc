@@ -4,7 +4,7 @@
   "_i69n_language": "ar",
   "auth": {
     "un_label": "اسم المستخدم",
-    "un_ph": "مثال: my_name_24",
+    "un_ph": "مثال: layla_hassan",
     "un_avail": "متاح",
     "un_taken(Gender gender)": "غير متاح. جرّب${_select(gender, female: 'ي', other: '')} غيره.",
     "un_checking": "جارٍ التحقق…",
