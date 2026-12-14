@@ -13,6 +13,14 @@ Format — one entry per lesson, newest first:
 
 ---
 
+### Stay in balsm_app; report other repos' bugs, don't fix them (2026-12-14)
+- **Mistake:** reviewing Google/Apple sign-in, I found a bug in `Balsm-API-DotNet` (Apple's `account-deleted`
+  event not handled), then switched that repo to a new branch and edited its handler, tests and changelog. The team
+  only works in this repo.
+- **Rule:** other repos next to this one (`Balsm-API-DotNet`, `website`, `Balsm-Core`) are read-only for agents
+  working here: read them to check the contract (`git show origin/<branch>:<path>`), never switch their branch, edit,
+  commit or push. Report what is wrong there, with file and line, for that repo's team to fix.
+
 ### No logical conditions in tests (2026-12-11)
 - **Mistake:** to split text contrast out of the real-font sweeps, `ScreenHarness.verify` grew a
   `{bool textContrast = true}` flag checked with `if`, next to an existing `if (textScale >= largeTextScale)`, and the
