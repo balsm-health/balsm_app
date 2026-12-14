@@ -312,10 +312,9 @@ treated as one address.
 
 ## Interaction with Drive backup
 
-`packages/core/lib/src/backup/drive_backup_adapter.dart` builds its own
-`GoogleSignIn` (for the `drive.appdata` scope) with no client ids, and
-`docs/google-drive-backup-setup.md` still names an older bundle id
-(`health.balsm.app`; the app is `app.balsm.health`). Both are pre-existing and
-untouched here, but the two call sites share one native Google session — when
-Drive backup is picked up, they should be configured from the same
-`FlavorConfig` values rather than separately.
+Sign-in and `packages/core/lib/src/backup/drive_backup_adapter.dart` (the
+`drive.appdata` scope) share one native Google session, and both initialise it
+through `GoogleSignInGate` (`packages/core/lib/src/backup/google_sign_in_gate.dart`):
+google_sign_in 7 allows `initialize` only once, so whichever runs first sets it
+up with the flavor's client ids from `FlavorConfig`. `docs/google-drive-backup-setup.md`
+still names an older bundle id (`health.balsm.app`; the app is `app.balsm.health`).
