@@ -4,16 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit/widgets/balsm_segmented.dart';
+import 'artwork_cache.dart';
 import 'media.dart';
 import 'media_app_axes.dart';
 import 'media_choices.dart';
 import 'media_selector.dart';
 
-/// Turns a file's url (the network source's uri) into the image to draw; [NetworkImage] unless a test
-/// supplies another.
+/// Turns a file's url (the network source's uri) into the image to draw; the disk-cached [cachedMediaImage]
+/// unless a test supplies another.
 typedef MediaImageFor = ImageProvider Function(String url);
 
-ImageProvider _network(String url) => NetworkImage(url);
+ImageProvider _network(String url) => cachedMediaImage(url);
 
 /// Shows the rendition of [media] that fits this app, slot and the user's
 /// remembered choices. Draws nothing until the file has loaded, and nothing
