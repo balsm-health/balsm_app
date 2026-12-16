@@ -200,7 +200,7 @@ class _LoadStatusState extends State<_LoadStatus> {
   }
 
   void _retry() {
-    setState(() => _status = _Status.loading);
+    _set(_Status.loading);
     unawaited(
       widget.image.evict().then((_) {
         if (mounted) _resolve();
