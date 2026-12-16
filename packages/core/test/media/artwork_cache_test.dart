@@ -15,10 +15,14 @@ void main() {
   // url must be equal or every rebuild would flicker.
   test('providers for the same url are equal; other urls are not', () {
     final manager = _FakeManager();
-    expect(cachedMediaImage('https://cdn.example/a.jpg', manager: manager),
-        cachedMediaImage('https://cdn.example/a.jpg', manager: manager));
-    expect(cachedMediaImage('https://cdn.example/a.jpg', manager: manager),
-        isNot(cachedMediaImage('https://cdn.example/b.jpg', manager: manager)));
+    expect(
+      cachedMediaImage('https://cdn.example/a.jpg', manager: manager),
+      cachedMediaImage('https://cdn.example/a.jpg', manager: manager),
+    );
+    expect(
+      cachedMediaImage('https://cdn.example/a.jpg', manager: manager),
+      isNot(cachedMediaImage('https://cdn.example/b.jpg', manager: manager)),
+    );
   });
 
   test('the shared manager keeps every artwork file, evicting none selectively', () {

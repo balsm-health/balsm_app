@@ -2,7 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
-/// The on-disk cache for [MediaView] pictures (the pregnancy week artwork).
+/// The on-disk cache for `MediaView` pictures (the pregnancy week artwork).
 ///
 /// Why a manager of our own, not the package default (20 files, 7 days):
 /// `precacheMedia` asks the CDN for every week's artwork at once so that no
