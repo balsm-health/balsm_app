@@ -15,7 +15,11 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 /// replaced artwork shows within a day, and a stale copy is used offline.
 ///
 /// This is public content, never patient data (see `Media`), so it is not
-/// cleared on sign-out or account deletion.
+/// cleared on sign-out or account deletion. One trace remains on the device: the
+/// cache index stores when each file was last used, so someone with access to
+/// the unlocked phone's app files could see which week was opened last. Every
+/// week is fetched, so the set of files says nothing; do not add per-week
+/// logic here that would make the files differ.
 class ArtworkCacheManager extends CacheManager {
   ArtworkCacheManager._()
       : super(
