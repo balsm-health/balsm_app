@@ -34,6 +34,12 @@
   "error": {
     "unknown": "حدث خطأ ما. حاول مرة أخرى."
   },
+  "media": {
+    // MediaView when a picture cannot be fetched: shown only on a large picture, never as a reason or a URL.
+    "unavailable": "الصورة غير متاحة",
+    // Spoken for the frame, which is a button that tries to fetch the picture again. A noun, so no gender form.
+    "unavailable_retry": "الصورة غير متاحة. إعادة المحاولة"
+  },
   "notfound": {
     "title": "الصفحة غير موجودة",
     "body": "الصفحة التي تبحث عنها غير موجودة.",

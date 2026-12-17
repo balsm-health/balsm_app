@@ -12,6 +12,7 @@ class Messages_ar extends Messages {
   StatusMessages_ar get status => StatusMessages_ar(this);
   CommonMessages_ar get common => CommonMessages_ar(this);
   ErrorMessages_ar get error => ErrorMessages_ar(this);
+  MediaMessages_ar get media => MediaMessages_ar(this);
   NotfoundMessages_ar get notfound => NotfoundMessages_ar(this);
   CountryMessages_ar get country => CountryMessages_ar(this);
   LanguageMessages_ar get language => LanguageMessages_ar(this);
@@ -58,6 +59,8 @@ class Messages_ar extends Messages {
         return common;
       case 'error':
         return error;
+      case 'media':
+        return media;
       case 'notfound':
         return notfound;
       case 'country':
@@ -244,6 +247,28 @@ class ErrorMessages_ar extends ErrorMessages {
     switch (key) {
       case 'unknown':
         return unknown;
+      default:
+        return super[key];
+    }
+  }
+}
+
+class MediaMessages_ar extends MediaMessages {
+  final Messages_ar _parent;
+  const MediaMessages_ar(this._parent) : super(_parent);
+  String get unavailable => "الصورة غير متاحة";
+  String get unavailable_retry => "الصورة غير متاحة. إعادة المحاولة";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'unavailable':
+        return unavailable;
+      case 'unavailable_retry':
+        return unavailable_retry;
       default:
         return super[key];
     }

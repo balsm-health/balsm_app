@@ -11,6 +11,7 @@ class Messages implements i69n.I69nMessageBundle {
   StatusMessages get status => StatusMessages(this);
   CommonMessages get common => CommonMessages(this);
   ErrorMessages get error => ErrorMessages(this);
+  MediaMessages get media => MediaMessages(this);
   NotfoundMessages get notfound => NotfoundMessages(this);
   CountryMessages get country => CountryMessages(this);
   LanguageMessages get language => LanguageMessages(this);
@@ -56,6 +57,8 @@ class Messages implements i69n.I69nMessageBundle {
         return common;
       case 'error':
         return error;
+      case 'media':
+        return media;
       case 'notfound':
         return notfound;
       case 'country':
@@ -242,6 +245,28 @@ class ErrorMessages implements i69n.I69nMessageBundle {
     switch (key) {
       case 'unknown':
         return unknown;
+      default:
+        throw Exception('Message $key doesn\'t exist in $this');
+    }
+  }
+}
+
+class MediaMessages implements i69n.I69nMessageBundle {
+  final Messages _parent;
+  const MediaMessages(this._parent);
+  String get unavailable => "Picture unavailable";
+  String get unavailable_retry => "Picture unavailable. Retry";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'unavailable':
+        return unavailable;
+      case 'unavailable_retry':
+        return unavailable_retry;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

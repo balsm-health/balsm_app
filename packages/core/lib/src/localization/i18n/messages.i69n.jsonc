@@ -34,6 +34,12 @@
   "error": {
     "unknown": "Something went wrong. Please try again."
   },
+  "media": {
+    // MediaView when a picture cannot be fetched: shown only on a large picture, never as a reason or a URL.
+    "unavailable": "Picture unavailable",
+    // Spoken for the frame, which is a button that tries to fetch the picture again.
+    "unavailable_retry": "Picture unavailable. Retry"
+  },
   "notfound": {
     "title": "Page not found",
     "body": "The page you are looking for does not exist.",
