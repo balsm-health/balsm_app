@@ -123,6 +123,9 @@ push changes something they depend on since the last green CI run on the pull
 request. The **Build needed?** job decides (`.github/scripts/ci-needs-build.sh`).
 A push of docs, `*.md`, editor or agent config, another workflow file, or only a
 pubspec `version:` line skips them, and the pull request keeps its last green status.
+A pull request that changes only Dart, tests or assets also skips the Android and iOS
+builds; a pull request's APK is arm64 only. Pushes to `main`, `develop` and `release/**`
+build everything.
 
 ## 6. Flutter Performance
 
