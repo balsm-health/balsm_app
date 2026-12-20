@@ -48,14 +48,14 @@ void main() {
   }
 
   testWidgets('the list browses normally until a long press', (tester) async {
-    final s = await pump(tester, [doc('r1', 'CBC blood panel')]);
+    final s = await pump(tester, [doc('r1', 'Blood test (CBC)')]);
     expect(find.text(s.strings.records.records), findsOne);
     expect(find.text(s.strings.records.rec_n_selected('1')), findsNothing);
   });
 
   testWidgets('long press selects that record and opens the bar', (tester) async {
-    final s = await pump(tester, [doc('r1', 'CBC blood panel'), doc('r2', 'Chest X-ray')]);
-    await tester.longPress(find.text('CBC blood panel'));
+    final s = await pump(tester, [doc('r1', 'Blood test (CBC)'), doc('r2', 'Chest X-ray')]);
+    await tester.longPress(find.text('Blood test (CBC)'));
     await tester.pumpAndSettle();
 
     expect(find.text(s.strings.records.rec_n_selected('1')), findsOne);
@@ -64,8 +64,8 @@ void main() {
   });
 
   testWidgets('tapping adds and removes from the selection', (tester) async {
-    final s = await pump(tester, [doc('r1', 'CBC blood panel'), doc('r2', 'Chest X-ray')]);
-    await tester.longPress(find.text('CBC blood panel'));
+    final s = await pump(tester, [doc('r1', 'Blood test (CBC)'), doc('r2', 'Chest X-ray')]);
+    await tester.longPress(find.text('Blood test (CBC)'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Chest X-ray'));
@@ -78,8 +78,8 @@ void main() {
   });
 
   testWidgets('closing the bar returns to browsing', (tester) async {
-    final s = await pump(tester, [doc('r1', 'CBC blood panel')]);
-    await tester.longPress(find.text('CBC blood panel'));
+    final s = await pump(tester, [doc('r1', 'Blood test (CBC)')]);
+    await tester.longPress(find.text('Blood test (CBC)'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(LucideIcons.x));
@@ -88,8 +88,8 @@ void main() {
   });
 
   testWidgets('deleting asks first — bulk PHI deletion is irreversible', (tester) async {
-    final s = await pump(tester, [doc('r1', 'CBC blood panel')]);
-    await tester.longPress(find.text('CBC blood panel'));
+    final s = await pump(tester, [doc('r1', 'Blood test (CBC)')]);
+    await tester.longPress(find.text('Blood test (CBC)'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(LucideIcons.trash2));
@@ -101,6 +101,6 @@ void main() {
     await tester.tap(find.text(s.strings.common.cancel));
     await tester.pumpAndSettle();
     expect(find.text(s.strings.records.rec_n_selected('1')), findsOne);
-    expect(find.text('CBC blood panel'), findsOne);
+    expect(find.text('Blood test (CBC)'), findsOne);
   });
 }

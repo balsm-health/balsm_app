@@ -22,8 +22,8 @@ import 'support/server_providers.dart';
 /// Sign in with Apple and Google, per the Auth Flow design: the providers sit
 /// above "Create an account" on Welcome and above the email field on the
 /// sign-up / sign-in screens, Apple first. Which providers show is
-/// `availableSocialProviders` (Apple on iOS only; Google on Android, macOS and
-/// iOS with an iOS client id). A new social account enters the app directly;
+/// `availableSocialProviders` (Apple on iOS only; Google on Android and iOS
+/// with an iOS client id). A new social account enters the app directly;
 /// the Profile tab's gaps card owns completion and everything DOB-gated stays
 /// fail-closed until Personal details is saved.
 class _MockSignInUseCase extends Mock implements SignInUseCase {}
@@ -332,7 +332,7 @@ void main() {
           await tapAndSettle(tester, googleButton());
 
           expect(tester.takeException(), isNull);
-          expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+          expect(find.text("Couldn't sign in. Please try again."), findsOneWidget);
         });
       });
     }
@@ -456,7 +456,7 @@ void main() {
         await pump(tester, apple: _StubCredentials(_appleTokens));
         await tapAndSettle(tester, appleButton());
 
-        expect(find.text('Sign-in is unavailable right now. Use your email instead.'), findsOneWidget);
+        expect(find.text("This sign-in isn't available now. Use your email instead."), findsOneWidget);
       });
     });
 
@@ -467,7 +467,7 @@ void main() {
         await pump(tester, apple: _StubCredentials(_appleTokens));
         await tapAndSettle(tester, appleButton());
 
-        expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+        expect(find.text("Couldn't sign in. Please try again."), findsOneWidget);
       });
     });
 
@@ -478,8 +478,8 @@ void main() {
         await pump(tester, apple: port);
         await tapAndSettle(tester, appleButton());
 
-        expect(find.text('Sign-in failed. Please try again.'), findsNothing);
-        expect(find.text('Sign-in is unavailable right now. Use your email instead.'), findsNothing);
+        expect(find.text("Couldn't sign in. Please try again."), findsNothing);
+        expect(find.text("This sign-in isn't available now. Use your email instead."), findsNothing);
       });
 
       expect(port.calls, 1);
@@ -515,7 +515,7 @@ void main() {
         await tester.tap(appleButton());
         await tester.pumpAndSettle();
 
-        expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+        expect(find.text("Couldn't sign in. Please try again."), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsNothing, reason: 'the spinner must not stick');
       });
     });
@@ -659,7 +659,7 @@ void main() {
         await pump(tester, google: _StubCredentials(const SocialCredentialsFailure(missingToken: true)));
         await tapAndSettle(tester, googleButton());
 
-        expect(find.text('Sign-in is unavailable right now. Use your email instead.'), findsOneWidget);
+        expect(find.text("This sign-in isn't available now. Use your email instead."), findsOneWidget);
       });
 
       expect(state.route, 'welcome');
@@ -670,7 +670,7 @@ void main() {
         await pump(tester, google: _StubCredentials(const SocialCredentialsFailure()));
         await tapAndSettle(tester, googleButton());
 
-        expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+        expect(find.text("Couldn't sign in. Please try again."), findsOneWidget);
       });
     });
 
@@ -682,13 +682,13 @@ void main() {
       (
         'google_exchange404_showsUnavailable',
         const NotFoundFailure('x'),
-        'Sign-in is unavailable right now. Use your email instead.'
+        "This sign-in isn't available now. Use your email instead."
       ),
-      ('google_exchange401_showsFailed', const UnauthorizedFailure('x'), 'Sign-in failed. Please try again.'),
+      ('google_exchange401_showsFailed', const UnauthorizedFailure('x'), "Couldn't sign in. Please try again."),
       (
         'google_exchange403CountryDenied_showsUnavailable',
         const GeofenceFailure('x'),
-        'Sign-in is unavailable right now. Use your email instead.'
+        "This sign-in isn't available now. Use your email instead."
       ),
       (
         'google_exchange429_showsRateLimitedMessage',

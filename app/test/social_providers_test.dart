@@ -34,9 +34,9 @@ void main() {
       expect(available(TargetPlatform.android), [SocialProvider.google]);
     });
 
-    test('macos_returnsGoogleOnly', () {
+    test('macos_returnsEmpty', () {
       init();
-      expect(available(TargetPlatform.macOS), [SocialProvider.google]);
+      expect(available(TargetPlatform.macOS), isEmpty);
     });
 
     test('web_returnsEmpty', () {

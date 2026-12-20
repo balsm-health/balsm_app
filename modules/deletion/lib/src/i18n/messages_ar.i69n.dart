@@ -29,20 +29,20 @@ class Messages_ar extends Messages {
   String get verifyContinue => "متابعة";
   String get sendCode => "أرسل لي رمزًا";
   String get sendCodeAgain => "أرسل رمزًا جديدًا";
-  String get otpLabel => "الرمز لمرة واحدة";
+  String get otpLabel => "رمز لمرة واحدة";
   String get publicCancelTitle => "إلغاء حذف الحساب";
   String get publicCancelAction => "إلغاء الحذف";
   String get dataHeading => "ما الذي يحدث لبياناتك";
   String get dataIntro =>
       "حذف حسابك نهائي. إليك بالضبط ما يُحتفظ به وما يُحذف وما يُمسح.";
-  String get columnRetained => "يُحتفظ به";
+  String get columnRetained => "نحتفظ به";
   String get columnDeleted => "يُحذف";
   String get columnWiped => "يُمسح";
-  String get itemDisclosureRecord => "سجل الإفصاح";
+  String get itemDisclosureRecord => "سجل الموافقة";
   String get itemDeletionLog => "سجل الحذف";
   String get itemAccount => "الحساب";
   String get itemHandle => "اسم المستخدم";
-  String get itemSessions => "الجلسات";
+  String get itemSessions => "تسجيلات الدخول";
   String get itemCareTeamCloud => "فريق الرعاية (النسخة السحابية)";
   String get itemPhiDevice => "كل البيانات الصحية على الجهاز";
   String get itemCareTeam => "فريق الرعاية";
@@ -56,9 +56,9 @@ class Messages_ar extends Messages {
   String get confirmBody =>
       "سيؤدي هذا إلى جدولة حذف حسابك نهائيًا. يمكنك الإلغاء في أي وقت قبل انتهاء فترة السماح.";
   String get confirmAction => "نعم، احذف حسابي";
-  String get checkEmailTitle => "تحقق من بريدك الإلكتروني لتأكيد حذف حسابك";
+  String get checkEmailTitle => "تحقّق من بريدك الإلكتروني";
   String get checkEmailBody =>
-      "أرسلنا رابطًا إلى بريدك الإلكتروني. لا تتم جدولة حذف حسابك إلا بعد فتحه والتأكيد. يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال ٢٤ ساعة.";
+      "أرسلنا رابطًا إلى بريدك الإلكتروني. لن نبدأ حذف حسابك إلا بعد أن تفتح الرابط وتؤكد. الرابط صالح لمرة واحدة ولمدة 24 ساعة.";
   String get deleteNowAction => "احذف الآن (تطوير)";
   String get deleteNowTitle => "حذف هذا الحساب الآن؟";
   String get deleteNowBody =>
@@ -89,21 +89,21 @@ class Messages_ar extends Messages {
   String get reauthGoogle => "المتابعة باستخدام Google";
   String get reauthSocialFailed => "تعذّر تأكيد تسجيل الدخول. حاول مرة أخرى.";
   String get reauthFailed =>
-      "لم يتطابق ذلك مع حسابك. تحقّق من كلمة المرور، أو تابع بالحساب الذي سجّلت به.";
+      "لا يطابق هذا حسابك. تحقّق من كلمة المرور، أو استخدم الطريقة التي أنشأت بها حسابك.";
   String get reauthRequired => "سجّل الدخول مرة أخرى لتأكيد هويتك.";
   String get tooManyAttempts =>
       "محاولات كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى.";
   String checkEmailSentTo(String email) =>
-      "أرسلنا رابطًا إلى $email. لن يُجدوَل حذف حسابك إلا بعد فتحه وتأكيده. يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال 24 ساعة.";
+      "أرسلنا رابطًا إلى $email. لن نبدأ حذف حسابك إلا بعد أن تفتح الرابط وتؤكد. الرابط صالح لمرة واحدة ولمدة 24 ساعة.";
   String get resendEmail => "إعادة إرسال الرسالة";
   String resendIn(String time) => "إعادة الإرسال بعد $time";
   String get resendSent => "أرسلنا رابطًا جديدًا. الرابط السابق لم يعد يعمل.";
-  String get resendLimited => "طلبت عدة رسائل. حاول لاحقًا.";
+  String get resendLimited => "طلبات كثيرة. حاول لاحقًا.";
   String get cancelRequest => "إلغاء الطلب";
   String get viewRequest => "عرض طلب الحذف";
   String get linkConfirmTitle => "تأكيد حذف الحساب";
   String get linkConfirmBody =>
-      "يبدأ التأكيد فترة السماح. يُحذف حسابك عند انتهائها ما لم تُلغِ الطلب قبل ذلك.";
+      "عند التأكيد تبدأ فترة السماح. يُحذف حسابك عند انتهائها، إلا إذا ألغيت الطلب قبل ذلك.";
   String get linkConfirmedTitle => "تم تأكيد الحذف";
   String get linkExpired =>
       "انتهت صلاحية هذا الرابط أو سبق استخدامه. اطلب الحذف مرة أخرى من التطبيق.";
@@ -117,14 +117,14 @@ class Messages_ar extends Messages {
   String get keepAccount => "الاحتفاظ بحسابي";
   String get reauthEmailCode => "أرسل لي رمزًا بالبريد الإلكتروني";
   String reauthCodeSentTo(String email) =>
-      "أرسلنا رمزًا من 6 أرقام إلى $email. يعمل الرمز لمدة 10 دقائق.";
+      "أرسلنا رمزًا من 6 أرقام إلى $email. الرمز صالح لمدة 10 دقائق.";
   String get reauthCodeSent =>
-      "أرسلنا رمزًا من 6 أرقام إلى بريدك الإلكتروني. يعمل الرمز لمدة 10 دقائق.";
-  String get reauthCodeLabel => "الرمز المكوّن من 6 أرقام";
+      "أرسلنا رمزًا من 6 أرقام إلى بريدك الإلكتروني. الرمز صالح لمدة 10 دقائق.";
+  String get reauthCodeLabel => "رمز من 6 أرقام";
   String get reauthResendCode => "إعادة إرسال الرمز";
   String reauthResendCodeIn(String time) => "إعادة إرسال الرمز بعد $time";
   String get reauthNoEmail =>
-      "لا يوجد بريد إلكتروني في هذا الحساب لإرسال رمز إليه.";
+      "لا يوجد بريد إلكتروني لهذا الحساب، فلا يمكننا إرسال رمز.";
   String get reauthUnavailable =>
       "لا يمكن تأكيد تسجيل دخولك على هذا الجهاز. جرّب على الجهاز الذي تسجّل الدخول منه.";
   String get scheduledDateUnknown => "سيُحذف حسابك عند انتهاء فترة السماح.";

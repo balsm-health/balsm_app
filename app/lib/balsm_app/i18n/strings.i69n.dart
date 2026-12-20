@@ -125,32 +125,31 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get un_label => "Handle";
   String get un_ph => "e.g. layla_hassan";
   String get un_avail => "Available";
-  String get un_taken => "Already taken";
+  String un_taken(Gender gender) => "Not available. Try another.";
   String get un_checking => "Checking…";
-  String get un_invalid => "Only letters, numbers, and _ (3–20 chars)";
-  String get un_required => "A handle is required";
+  String un_invalid(Gender gender) =>
+      "Use 3 to 30 English letters, numbers or _ only.";
+  String un_required(Gender gender) => "Choose a handle to continue.";
   String get ph_terms_pre => "By continuing you agree to Balsm's";
   String get ph_terms_link => "terms";
   String get ph_terms_and => "and";
   String get ph_priv_link => "privacy policy";
   String get legal_terms_t => "Terms of use";
   String get legal_priv_t => "Privacy policy";
-  String get legal_updated => "Notice version";
-  String get otp_title => "Enter your code";
+  String get legal_updated => "Version";
   String get otp_resend => "Resend code";
   String get link_used_or_expired =>
-      "This sign-in link has already been used or has expired. Request a new code.";
+      "This link was already used or has expired. Ask for a new code.";
   String get otp_in => "Resend in";
   String get verify => "Verify";
   String get pw_label => "Password";
   String get pw_ph => "Enter your password";
   String get forgot_pw => "Forgot password?";
-  String get pw_continue => "Continue";
   String get pw_signin => "Sign in";
-  String get pw_signup => "Sign up";
   String get pw_signing_in => "Signing in…";
   String get otp_verifying => "Verifying…";
-  String get pw_invalid_creds => "Invalid email or password.";
+  String get pw_invalid_creds =>
+      "Email or password isn't right. Check them and try again.";
   String get pw_min_hint => "At least 8 characters";
   String get a11y_need_email => "Enter a valid email address to continue.";
   String a11y_need_password(String n) =>
@@ -159,10 +158,10 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get mode_device => "Device only";
   String get device_title => "Account on this device";
   String get device_help =>
-      "No internet or code needed. Your data stays on this device only, and you can go online later from Settings.";
+      "No internet or code needed. Your data stays on this device only. You can go online later in Settings.";
   String get device_pw_label => "Password to lock the app";
   String get device_warning =>
-      "Your email isn't verified yet, so your password can't be recovered until you go online. If you lose this device before then, your data goes with it.";
+      "Your email isn't confirmed yet. You can't reset your password until you go online. If you lose this device first, you lose your data.";
   String get device_create => "Create account on device";
   String get device_create_failed =>
       "Couldn't create the account on this device. Try again.";
@@ -185,16 +184,16 @@ class AuthStrings implements i69n.I69nMessageBundle {
   String get fp_title => "Reset your password";
   String get fp_help =>
       "Enter your email — we'll send a code to reset your password.";
-  String get fp_send => "Send reset code";
+  String get fp_send => "Send code";
   String get fp_code_label => "Reset code";
   String get fp_new_pw => "New password";
   String get fp_reset => "Reset password";
   String get fp_sent_help => "We sent a reset code to";
   String get fp_done => "Done";
   String get fp_success => "Password updated. Sign in with your new password.";
-  String get social_failed => "Sign-in failed. Please try again.";
+  String get social_failed => "Couldn't sign in. Please try again.";
   String get social_unavailable =>
-      "Sign-in is unavailable right now. Use your email instead.";
+      "This sign-in isn't available now. Use your email instead.";
   String auth_locked_retry(String secs) =>
       "Account temporarily locked. Try again in ${secs}s.";
   String get unlock_title => "Unlock Balsm";
@@ -247,8 +246,6 @@ class AuthStrings implements i69n.I69nMessageBundle {
         return legal_priv_t;
       case 'legal_updated':
         return legal_updated;
-      case 'otp_title':
-        return otp_title;
       case 'otp_resend':
         return otp_resend;
       case 'link_used_or_expired':
@@ -263,12 +260,8 @@ class AuthStrings implements i69n.I69nMessageBundle {
         return pw_ph;
       case 'forgot_pw':
         return forgot_pw;
-      case 'pw_continue':
-        return pw_continue;
       case 'pw_signin':
         return pw_signin;
-      case 'pw_signup':
-        return pw_signup;
       case 'pw_signing_in':
         return pw_signing_in;
       case 'otp_verifying':
@@ -419,7 +412,7 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get resend => "Resend code";
   String get resent => "We sent a new code.";
   String get network_inline =>
-      "Couldn't connect. Check your internet connection, then try again.";
+      "Couldn't connect. Check your internet and try again.";
   String linked_title(String p) => "$p is linked";
   String linked_body(String p) =>
       "You can now sign in to Balsm with $p too. Your journal is just as you left it.";
@@ -427,9 +420,9 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get row_email_password => "Email and password";
   String get row_email => "Email";
   String found_body_other(String email) =>
-      "This email is already used by a Balsm account that signs in with a different Google account ($email). Use this one instead, or create a separate account.";
+      "This email already has a Balsm account. It signs in with another Google account ($email). Use this Google account instead, or create a separate account.";
   String get found_body_other_plain =>
-      "This email is already used by a Balsm account that signs in with a different Google account. Use this one instead, or create a separate account.";
+      "This email already has a Balsm account. It signs in with another Google account. Use this Google account instead, or create a separate account.";
   String m_google_as(String email) => "Google: $email";
   String get choice_replace_title => "Use this Google account instead";
   String choice_replace_desc(String email) =>
@@ -437,7 +430,7 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get choice_replace_desc_plain =>
       "It replaces the other Google account for signing in. Your journal stays just as it is.";
   String get why_unverified =>
-      "This isn't a Gmail or Google Workspace address, so Google can't vouch for who owns it. We send it a code before linking. Nothing changes until you confirm.";
+      "This isn't a Gmail or Google Workspace address. So Google can't confirm who owns it. We send it a code before linking. Nothing changes until you confirm.";
   String get why_apple =>
       "To protect your health records, we send a code to this email before adding a new way to sign in. Nothing changes until you confirm.";
   String get why_other =>
@@ -452,9 +445,9 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get dialog_title => "Signed in to your existing Balsm account";
   String dialog_linked(String p) => "$p is now linked.";
   String dialog_body(String p, String email) =>
-      "You can sign in with $p or with your email. We sent a heads-up to $email.";
+      "You can sign in with $p or with your email. We emailed $email about this.";
   String dialog_body_plain(String p) =>
-      "You can sign in with $p or with your email. We sent a heads-up to your account’s email.";
+      "You can sign in with $p or with your email. We emailed you about this.";
   String get ways_heading => "Ways to sign in";
   String get new_badge => "New";
   String a11y_method_new(String method) => "$method, new";
@@ -466,30 +459,30 @@ class LinkStrings implements i69n.I69nMessageBundle {
   String get sep_empty =>
       "It starts empty: no profiles, records, medicines or files.";
   String sep_signin(String p) =>
-      "It signs in with $p only. Your current account keeps signing in as it does now, unchanged.";
-  String get sep_apart => "The two stay apart. Nothing moves between them.";
+      "It signs in with $p only. Your current account stays the same.";
+  String get sep_apart => "Accounts stay apart. Nothing moves between them.";
   String sep_mail(String email) => "Emails for both accounts go to $email.";
   String get sep_ack => "I understand the new account starts empty";
   String get sep_blocked =>
       "First confirm that you understand the new account starts empty.";
   String get sep_create => "Create empty account";
   String get creating => "Creating the account…";
-  String get sep_link_instead => "Link to my current account instead";
+  String get sep_link_instead => "Link to my current account";
   String p_inuse_title(String p) => "That $p account is in use";
   String get p_inuse_body =>
       "It already signs in to another Balsm account, so it can't be linked here too.";
   String get p_locked_title => "Linking is paused for now";
   String get p_locked_body =>
-      "A wrong code was entered too many times, so we paused linking for 15 minutes to keep your account safe. You can still sign in with email and password meanwhile.";
+      "Too many wrong codes. We paused linking for 15 minutes to keep your account safe. Meanwhile, you can sign in with email and password.";
   String p_locked_timer(String time) => "Try linking again in $time";
   String get signin_email_pw => "Sign in with email and password";
-  String get p_expired_title => "This took too long";
+  String get p_expired_title => "Linking stopped";
   String p_expired_body(String p) =>
       "For your safety, linking stops after 10 minutes. Sign in with $p again to start over.";
   String p_expired_a(String p) => "Sign in with $p again";
   String get p_network_title => "Couldn't connect";
   String get p_network_body =>
-      "Check your internet connection, then try again. No code was sent yet.";
+      "Check your internet and try again. We haven't sent a code yet.";
   String get try_again => "Try again";
   String get nothing_changed =>
       "Nothing was linked and nothing in your account changed.";
@@ -726,11 +719,11 @@ class BootStrings implements i69n.I69nMessageBundle {
   String get boot_preparing => "Preparing your health record";
   String get lost_t => "Your earlier data can't be opened";
   String lost_b(String app) =>
-      "This version of $app can't read what was saved on this phone before it. Nothing has been deleted, but it can't be opened here. Your account is fine: you can sign in again and start a new health record.";
+      "This version of $app can't open the data saved on this phone. Nothing was deleted. Your account is fine. You can sign in again and start a new health record.";
   String get lost_start => "Start fresh";
   String get lost_confirm_t => "Start fresh?";
   String lost_confirm_b(String app) =>
-      "$app will open empty on this phone. The data it can't read is kept aside, not deleted, and stays unreadable.";
+      "$app will open empty on this phone. Your old data is not deleted, but it can't be opened.";
   String get lost_confirm_yes => "Yes, start fresh";
   String get lost_cancel => "Cancel";
   String get lost_unavailable =>
@@ -770,18 +763,14 @@ class CareStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const CareStrings(this._parent);
   String get loc_off => "Location is turned off on this phone.";
-  String get loc_denied =>
-      "Balsm doesn’t have permission to use your location.";
+  String get loc_denied => "Balsm needs permission to use your location.";
   String loc_unavailable(Gender gender) =>
       "Couldn’t find your location. Try again outdoors.";
   String get loc_settings => "Settings";
-  String get map_sub => "places mapped nearby";
   String get to_home => "Back to home";
   String get care_intro =>
       "The people and places caring for you — doctors, nurses, pharmacies, caregivers and more.";
   String get care_find => "Find care nearby";
-  String get follow_up => "Follow-up";
-  String get check_up => "Check-up";
   String get map_nearby => "Nearby care";
   String get map_search_ph => "Search clinics, pharmacies…";
   String get map_all => "All";
@@ -800,8 +789,7 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get map_no_res_h => "Try a different search or filter.";
   String get map_search_area => "Search this area";
   String get map_zoomed_out => "Zoom in to see places";
-  String get map_zoomed_out_h =>
-      "The directory is searched around the area you are viewing.";
+  String get map_zoomed_out_h => "We search the area you see on the map.";
   String map_n_types(String n) => "$n types";
   String get map_clear => "Clear search";
   String get care_empty => "No care team yet";
@@ -811,11 +799,11 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get care_all => "All";
   String get care_no_match => "No matches";
   String care_no_match_h(Gender gender) =>
-      "Try another name, or add the provider yourself.";
+      "Try another name, or add them yourself.";
   String get care_import => "From contacts";
   String get care_import_title => "Review contacts";
   String care_import_note(Gender gender) =>
-      "Check each contact's type, then add them. Care-team records sync to your Balsm account so they survive losing this phone.";
+      "Check each contact's type, then add them. We save care-team records to your Balsm account, so you keep them if you lose this phone.";
   String get care_import_pick => "Choose from contacts";
   String get care_import_more => "Choose more contacts";
   String get care_import_empty => "No contacts chosen yet.";
@@ -834,11 +822,9 @@ class CareStrings implements i69n.I69nMessageBundle {
       "Not in your contacts? Add manually";
   String care_import_none(Gender gender) => "Select contacts";
   String get care_import_unavailable =>
-      "Your phone contacts are not available here. You can still add a provider by hand.";
+      "Your contacts are not available here. Type the details yourself.";
   String care_import_cta(String n) => "Add $n to care team";
-  String care_import_done(String n) => "$n added to your care team";
-  String care_import_skipped(String n) => "$n were already on your team";
-  String care_add(Gender gender) => "Add a care provider";
+  String care_add(Gender gender) => "Add to care team";
   String get care_call => "Call";
   String get care_remove => "Remove";
   String get care_t_doctor => "Doctor";
@@ -851,8 +837,8 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get care_t_other => "Other";
   String get care_add_title => "Add a provider";
   String get care_add_note =>
-      "Only the name is required. Your care team syncs to your Balsm account.";
-  String get care_f_type => "Provider type";
+      "Only the name is needed. What you add stays on your device.";
+  String get care_f_type => "Type";
   String get care_f_name => "Name";
   String get care_ph_name_person => "Dr. Sara Kamal";
   String get care_ph_name_place => "El Ezaby Pharmacy";
@@ -873,12 +859,12 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get care_f_address => "Address";
   String get care_ph_address => "12 Street 9, Maadi, Cairo";
   String get care_f_notes => "Notes";
-  String get care_ph_notes => "Visiting hours, how you were referred…";
-  String get care_save => "Save provider";
+  String get care_ph_notes => "Opening hours, who sent you…";
+  String get care_save => "Save";
   String get care_saved => "Added to your care team";
   String get care_removed => "Removed from your care team";
-  String care_save_failed(Gender gender) => "Could not save. Try again.";
-  String get care_edit_title => "Edit provider";
+  String care_save_failed(Gender gender) => "Couldn't save. Try again.";
+  String get care_edit_title => "Edit details";
   String get care_save_changes => "Save changes";
   String get care_edit => "Edit";
   String get care_f_map => "Map link (optional)";
@@ -891,12 +877,11 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get care_delete => "Remove from care team";
   String care_delete_q(String name) => "Remove $name from your care team?";
   String get care_delete_h =>
-      "Their details and attached files will be deleted from your device.";
+      "This deletes their details and files from your device.";
   String get care_keep => "Keep";
   String get care_attach_file => "Attach file";
   String get care_manage_files => "Manage files";
   String get care_files_done => "Done";
-  String get care_files => "Files";
   String get care_files_head => "Business card & files";
   String get care_attach => "Attach";
   String get care_attach_empty => "Attach a business card or photo";
@@ -912,7 +897,7 @@ class CareStrings implements i69n.I69nMessageBundle {
   String get type_pharmacy => "Pharmacies";
   String get type_lab => "Labs";
   String get type_scan => "Scan centers";
-  String get type_store => "Med. stores";
+  String get type_store => "Med. supplies";
   String get type_store_a11y => "Medical supply stores";
   String map_a11y_cluster(int n) =>
       "${_plural(n, one: '1 place here', other: '$n places here')}";
@@ -935,18 +920,12 @@ class CareStrings implements i69n.I69nMessageBundle {
         return loc_unavailable;
       case 'loc_settings':
         return loc_settings;
-      case 'map_sub':
-        return map_sub;
       case 'to_home':
         return to_home;
       case 'care_intro':
         return care_intro;
       case 'care_find':
         return care_find;
-      case 'follow_up':
-        return follow_up;
-      case 'check_up':
-        return check_up;
       case 'map_nearby':
         return map_nearby;
       case 'map_search_ph':
@@ -1037,10 +1016,6 @@ class CareStrings implements i69n.I69nMessageBundle {
         return care_import_unavailable;
       case 'care_import_cta':
         return care_import_cta;
-      case 'care_import_done':
-        return care_import_done;
-      case 'care_import_skipped':
-        return care_import_skipped;
       case 'care_add':
         return care_add;
       case 'care_call':
@@ -1151,8 +1126,6 @@ class CareStrings implements i69n.I69nMessageBundle {
         return care_manage_files;
       case 'care_files_done':
         return care_files_done;
-      case 'care_files':
-        return care_files;
       case 'care_files_head':
         return care_files_head;
       case 'care_attach':
@@ -1209,7 +1182,7 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get bp_normal => "In range";
   String get bp_high => "A little high";
   String q_mood_h(Gender gender) => "Pick the face that fits best.";
-  String mood_1(Gender gender) => "Rough";
+  String mood_1(Gender gender) => "Awful";
   String mood_2(Gender gender) => "Low";
   String mood_3(Gender gender) => "Okay";
   String mood_4(Gender gender) => "Good";
@@ -1223,7 +1196,7 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get glu_fast => "Fasting";
   String get glu_meal => "After a meal";
   String get glu_random => "Random";
-  String q_med_t(Gender gender) => "Did you take your medications?";
+  String q_med_t(Gender gender) => "Did you take your medicines?";
   String q_med_h(Gender gender) => "Tap each one you've taken today.";
   String get q_sym_t => "Any pain or symptoms?";
   String get pain_0 => "No pain";
@@ -1240,12 +1213,12 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get range_m => "Month";
   String get range_3m => "3 months";
   String get trend_all_metrics => "All";
-  String trend_n_metrics(String n) => "$n metrics";
+  String trend_n_metrics(String n) => "$n chosen";
   String get avg => "avg";
   String get no_checkins => "No check-ins yet";
   String get no_readings => "No readings in this range";
   String get symptoms => "Symptoms";
-  String symptoms_n(String n) => "$n symptoms";
+  String symptoms_n(String n) => "Symptoms: $n";
   String get ql_title => "Let's check in";
   String get ql_search => "Search";
   String ql_logging_for(Gender gender) => "Logging for ";
@@ -1256,12 +1229,27 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get ql_wellbeing => "Wellbeing";
   String ql_add_document(Gender gender) => "Add a document";
   String get full_checkin => "Full check-in";
-  String get ql_full_sub => "Mood · BP · glucose · meds";
-  String get a11y_ql_full_sub => "Mood, blood pressure, glucose and medicines";
+  String get ql_full_sub => "Mood · BP · sugar · meds";
+  String get a11y_ql_full_sub => "Mood, blood pressure, sugar and medicines";
   String quick_log_or(Gender gender) => "or log just one";
   String get ql_save => "Save";
   String get ql_saved => "Saved";
-  String ql_save_hint(Gender gender) => "Fill in the required fields to save.";
+  String ql_save_hint(Gender gender) => "Fill in the missing details to save.";
+  String continue_blocked(Gender gender) => "Complete this step to continue.";
+  String err_sys(int min, int max, Gender gender) =>
+      "Systolic (top number): enter $min to $max.";
+  String err_dia(int min, int max, Gender gender) =>
+      "Diastolic (bottom number): enter $min to $max.";
+  String get err_bp_order =>
+      "Systolic (top number) must be bigger than diastolic (bottom number).";
+  String err_glucose(int min, int max, Gender gender) =>
+      "Sugar level: enter $min to $max.";
+  String err_weight(String min, String max, Gender gender) =>
+      "Weight: enter $min to $max kg.";
+  String err_spo2(int min, int max, Gender gender) =>
+      "Oxygen level: enter $min to $max.";
+  String err_pulse(int min, int max, Gender gender) =>
+      "Heart rate: enter $min to $max.";
   String get ql_discard_title => "Discard this entry?";
   String get ql_discard_body => "What you entered won’t be saved.";
   String get ql_discard => "Discard";
@@ -1271,20 +1259,18 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get body_location => "Where does it hurt?";
   String get body_view_front => "Front";
   String get body_view_back => "Back";
-  String body_tap(Gender gender) => "Tap to mark location";
+  String body_tap(Gender gender) => "Tap where it hurts";
   String get body_layer => "Layer";
-  String body_layer_locked(Gender gender) =>
-      "Clear selection to change body type";
+  String body_layer_locked(Gender gender) => "Clear all to change the layer";
   String body_remove(String label) => "Remove $label";
   String get body_clear_all => "Clear all";
-  String get body_map_a11y =>
-      "Body diagram. Choose areas from the list below it.";
+  String get body_map_a11y => "Body diagram. Choose areas from the list.";
   String get body_marked => "Marked areas";
   String get rec_delete => "Delete record";
   String rec_del_body_one(String day, String time) =>
-      "This record from $day, $time will be removed. This can’t be undone.";
+      "This record from $day, $time will be deleted. This can’t be undone.";
   String rec_del_body_n(String day) =>
-      "These records from $day will be removed. This can’t be undone.";
+      "These records from $day will be deleted. This can’t be undone.";
   String rec_count(int n) =>
       "${_plural(n, one: '1 record', other: '$n records')}";
   String get rec_select_title => "Select records";
@@ -1299,7 +1285,7 @@ class CheckinStrings implements i69n.I69nMessageBundle {
       "$n $unit · $ctx";
   String bp_pair(String sys, String dia) => "$sys/$dia";
   String get cond_icd10_hint => "ICD-10 (optional)";
-  String get cond_onset_hint => "Onset yr";
+  String get cond_onset_hint => "Year it started";
   String get q_vitals_t => "Your vitals";
   String q_vitals_h(Gender gender) =>
       "Enter any readings you took today — all optional.";
@@ -1307,7 +1293,7 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get unit_bpm => "bpm";
   String get pulse_count => "Count with me";
   String pulse_how(Gender gender) =>
-      "Place two fingers on your wrist or the side of your neck, then tap the circle with each beat. The 15-second count starts on your first tap.";
+      "Put two fingers on your wrist or the side of your neck. Tap the circle with each beat. The 15-second count starts on your first tap.";
   String get pulse_keep => "Keep tapping with every beat.";
   String get pulse_beat => "Beat";
   String pulse_left(String n) => "${n}s left";
@@ -1330,7 +1316,7 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String m_q_bp_t(String name) => "What's $name's blood pressure?";
   String m_q_glu_t(String name) => "And $name's blood sugar?";
   String m_q_glu_h(Gender gender) => "Enter the reading from the glucometer.";
-  String m_q_med_t(String name) => "Did $name take their medications?";
+  String m_q_med_t(String name) => "Did $name take their medicines?";
   String m_q_med_h(Gender gender, String name) =>
       "Tap each one $name has taken today.";
   String m_q_sym_t(String name) => "Does $name have any pain or symptoms?";
@@ -1354,7 +1340,7 @@ class CheckinStrings implements i69n.I69nMessageBundle {
   String get sym_stool => "Stool";
   String get st_mood => "Mood";
   String get st_bp => "BP";
-  String get st_glucose => "Glucose";
+  String get st_glucose => "Sugar";
   String get st_heart_rate => "Pulse";
   String get st_temperature => "Temp";
   String get st_weight => "Weight";
@@ -1376,7 +1362,7 @@ class CheckinStrings implements i69n.I69nMessageBundle {
       "$metric, $range: from $from to $to";
   String a11y_trend_one(String metric, String range, String value) =>
       "$metric, $range: one reading, $value";
-  String a11y_metrics_shown(String which) => "Metrics shown: $which";
+  String a11y_metrics_shown(String which) => "Showing: $which";
   String get a11y_qty_less => "Decrease quantity";
   String get a11y_qty_more => "Increase quantity";
   Object operator [](String key) {
@@ -1504,6 +1490,22 @@ class CheckinStrings implements i69n.I69nMessageBundle {
         return ql_saved;
       case 'ql_save_hint':
         return ql_save_hint;
+      case 'continue_blocked':
+        return continue_blocked;
+      case 'err_sys':
+        return err_sys;
+      case 'err_dia':
+        return err_dia;
+      case 'err_bp_order':
+        return err_bp_order;
+      case 'err_glucose':
+        return err_glucose;
+      case 'err_weight':
+        return err_weight;
+      case 'err_spo2':
+        return err_spo2;
+      case 'err_pulse':
+        return err_pulse;
       case 'ql_discard_title':
         return ql_discard_title;
       case 'ql_discard_body':
@@ -1738,7 +1740,6 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get a11y_hide_pw => "Hide password";
   String get a11y_code_field => "Verification code";
   String a11y_code_progress(String n) => "$n of 6 digits entered";
-  String get a11y_error => "Error";
   String ph_country(Gender gender) => "Select country";
   String get ph_country_search => "Search name or code";
   String get ph_no_match => "No matches";
@@ -1762,10 +1763,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String a11y_named(String name, String value) => "$name, $value";
   String get a11y_not_set => "Not set";
   String get a11y_locate => "Find my location";
-  String get a11y_download => "Download";
   String get a11y_qr => "QR code";
   String get a11y_edit => "Edit";
-  String get a11y_notifications => "Notifications";
   String get a11y_decimal => "Decimal point";
   String get a11y_delete_digit => "Delete digit";
   String get cancel => "Cancel";
@@ -1777,7 +1776,7 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get time => "Time";
   String get details => "Details";
   String select_date(Gender gender) => "Select a date";
-  String get roadmap => "Roadmap";
+  String get roadmap => "Coming soon";
   String get member_name => "Name";
   String get member_name_ph => "Family member's name";
   String get relation => "Relation";
@@ -1796,7 +1795,7 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get fam_scan_instead => "Scan a QR code instead";
   String get fam_scan_other => "Scan a different code";
   String get fam_approval_note =>
-      "They see the request in their own Balsm app and approve it once — no health data appears until they do.";
+      "They approve the request once in their Balsm app. No health data shows until then.";
   String get fam_send_request => "Send link request";
   String get fam_pending => "Awaiting approval";
   String get fam_cancel_request => "Cancel";
@@ -1813,10 +1812,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
       "No code read yet. Move the phone slowly away from the code and hold it steady.";
   String fam_scan_failed(Gender gender) =>
       "Couldn't read this code — try again";
-  String get perm_camera_denied =>
-      "Balsm doesn’t have permission to use the camera.";
-  String get perm_photos_denied =>
-      "Balsm doesn’t have permission to use your photos.";
+  String get perm_camera_denied => "Balsm needs permission to use the camera.";
+  String get perm_photos_denied => "Balsm needs permission to use your photos.";
   String get perm_settings => "Settings";
   String get rel_default => "Family member";
   String get member_dob => "Date of birth";
@@ -1834,9 +1831,7 @@ class CommonStrings implements i69n.I69nMessageBundle {
   String get offline_banner => "You're offline — showing saved data";
   String get beta_banner => "Beta";
   String get offline_stale_places => "These places may be out of date";
-  String get offline_sessions => "Sign-in activity needs a connection";
   String get offline_write => "You're offline. This needs a connection.";
-  String get undo => "Undo";
   String get offline_badge => "Offline";
   String a11y_remove(String what) => "Remove $what";
   Object operator [](String key) {
@@ -1888,8 +1883,6 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return a11y_code_field;
       case 'a11y_code_progress':
         return a11y_code_progress;
-      case 'a11y_error':
-        return a11y_error;
       case 'ph_country':
         return ph_country;
       case 'ph_country_search':
@@ -1936,14 +1929,10 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return a11y_not_set;
       case 'a11y_locate':
         return a11y_locate;
-      case 'a11y_download':
-        return a11y_download;
       case 'a11y_qr':
         return a11y_qr;
       case 'a11y_edit':
         return a11y_edit;
-      case 'a11y_notifications':
-        return a11y_notifications;
       case 'a11y_decimal':
         return a11y_decimal;
       case 'a11y_delete_digit':
@@ -2064,12 +2053,8 @@ class CommonStrings implements i69n.I69nMessageBundle {
         return beta_banner;
       case 'offline_stale_places':
         return offline_stale_places;
-      case 'offline_sessions':
-        return offline_sessions;
       case 'offline_write':
         return offline_write;
-      case 'undo':
-        return undo;
       case 'offline_badge':
         return offline_badge;
       case 'a11y_remove':
@@ -2085,85 +2070,65 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
   const EmergencyStrings(this._parent);
   String get em_label => "Email address";
   String get em_ph => "you@example.com";
-  String get em_otp_h => "We sent a 6-digit code to";
   String em_intro(String country, Gender gender) =>
-      "$country's nationwide emergency lines. Tap any number to call right away.";
+      "Emergency numbers for $country. Tap a number to call.";
   String get em_national => "Emergency number";
   String em_none(String country, Gender gender) =>
-      "No emergency number is on file for $country yet. Call your local emergency services.";
+      "No emergency number for $country yet. Call your local emergency services.";
   String em_tap_call(Gender gender) => "Tap to call";
   String get em_ambulance => "Ambulance";
   String get em_police => "Police";
   String get em_fire => "Fire & rescue";
   String get em_tourist => "Tourist police";
   String get emergency => "Emergency";
-  String get em_one_title => "Sign in or create an account";
-  String get em_one_help =>
-      "Enter your email and a password. New here? We'll email you a code to confirm the address.";
-  String em_send_code_q(String email) =>
-      "That didn't work. Send a code to $email to continue?";
-  String get em_send_code => "Send me a code";
-  String get em_otp_neutral_h => "Enter the 6-digit code we sent to";
   String get em_adopt_title => "Use this password from now on?";
   String get em_adopt_help =>
-      "You signed in with a code. Save the password you just typed so it works next time.";
+      "You signed in with a code. Save the password you typed to use it next time.";
   String get em_adopt_yes => "Save this password";
   String get em_adopt_no => "Keep my current one";
-  String get em_adopt_saved => "Password updated.";
   String get em_adopt_failed =>
       "Couldn't save the password. You can set one in Settings.";
   String get em_pw_set_failed =>
       "Your account is ready, but the password wasn't saved. Set one in Settings.";
-  String get em_pw_title => "Welcome back";
-  String get em_pw_help => "Enter your password to sign in.";
-  String get em_pw_signup_title => "Create your account";
-  String get em_pw_signup_help => "Set a password to get started.";
   String get eqr_title => "Emergency QR";
-  String get eqr_ttl_1h => "1h";
-  String get eqr_ttl_6h => "6h";
-  String get eqr_ttl_24h => "24h";
-  String get eqr_ttl_7d => "7d";
   String eqr_help_empty(Gender gender) =>
-      "This QR is your Balsm ID — for emergencies, bookings, and for a family member to add you to their account. Add blood type, allergies or an emergency contact to include them in the card.";
+      "This QR is your Balsm ID. Use it for emergencies and bookings. A family member can scan it to add you. Add your blood type, allergies or an emergency contact to show them on the card.";
   String eqr_help_active(Gender gender) =>
-      "Show this encrypted code to emergency staff. It expires automatically; the decryption key travels only inside the link.";
+      "Show this code to emergency staff. It stops working by itself after a while.";
   String get eqr_help_signin => "Sign in to share your emergency health card.";
-  String eqr_help_incomplete(Gender gender) =>
-      "Add your blood type, allergies, conditions or an emergency contact to share an emergency card.";
   String eqr_help_create(Gender gender) =>
-      "Generate a secure, encrypted QR of your emergency health profile. The decryption key stays on your device.";
+      "Make a private QR code with your emergency details. Staff scan it to see them.";
   String get eqr_expired => "Expired";
   String eqr_expires_in(String t) => "Expires in $t";
   String get eqr_copy => "Copy";
   String get eqr_share => "Share";
   String get eqr_save => "Save";
-  String get eqr_save_failed => "Could not save to gallery";
+  String get eqr_save_failed => "Couldn't save to your photos.";
   String get eqr_save_denied =>
-      "Balsm doesn’t have permission to save to your photos.";
+      "Balsm needs permission to save to your photos.";
   String get eqr_saved_toast => "Saved to Photos";
   String get eqr_link_copied => "Link copied";
-  String get eqr_revoke => "Revoke code";
-  String get eqr_revoked_toast => "QR revoked";
+  String get eqr_revoke => "Delete code";
+  String get eqr_revoked_toast => "QR deleted";
   String get eqr_rotate => "Replace code";
   String eqr_rotate_confirm(Gender gender) =>
       "Replace this QR? Printed or shared copies will stop working immediately.";
   String get eqr_rotate_yes => "Replace";
   String get eqr_rotated_toast => "New QR ready";
   String eqr_rotate_failed(Gender gender) =>
-      "Could not replace the QR — check your connection";
+      "Couldn't make a new QR code. Check your internet and try again.";
   String get eqr_scan_history => "Scan history";
   String get eqr_scans_empty => "No scans yet";
   String get eqr_scan_client_web => "Web browser";
   String get eqr_scan_client_app => "Balsm app";
   String get eqr_scan_client_unknown => "Unknown device";
-  String get eqr_generate => "Generate QR";
-  String get eqr_generate_new => "Generate new code";
-  String get eqr_valid_for => "Valid for";
+  String get eqr_generate => "Create QR";
+  String get eqr_generate_new => "Create new code";
   String get eqr_signin_required => "Sign in required";
   String get eqr_no_data => "No health data yet";
   String get a11y_qr => "Emergency QR code.";
-  String a11y_qr_expires(String t) => "Emergency QR code. Token expires in $t.";
-  String get a11y_qr_expired => "Emergency QR code. Token expired.";
+  String a11y_qr_expires(String t) => "Emergency QR code. Stops working in $t.";
+  String get a11y_qr_expired => "Emergency QR code. Expired.";
   String get a11y_qr_hint => "Double tap to read details aloud.";
   String a11y_days(int n) => "${_plural(n, one: '1 day', other: '$n days')}";
   String a11y_hours(int n) => "${_plural(n, one: '1 hour', other: '$n hours')}";
@@ -2194,8 +2159,6 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
         return em_label;
       case 'em_ph':
         return em_ph;
-      case 'em_otp_h':
-        return em_otp_h;
       case 'em_intro':
         return em_intro;
       case 'em_national':
@@ -2214,16 +2177,6 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
         return em_tourist;
       case 'emergency':
         return emergency;
-      case 'em_one_title':
-        return em_one_title;
-      case 'em_one_help':
-        return em_one_help;
-      case 'em_send_code_q':
-        return em_send_code_q;
-      case 'em_send_code':
-        return em_send_code;
-      case 'em_otp_neutral_h':
-        return em_otp_neutral_h;
       case 'em_adopt_title':
         return em_adopt_title;
       case 'em_adopt_help':
@@ -2232,38 +2185,18 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
         return em_adopt_yes;
       case 'em_adopt_no':
         return em_adopt_no;
-      case 'em_adopt_saved':
-        return em_adopt_saved;
       case 'em_adopt_failed':
         return em_adopt_failed;
       case 'em_pw_set_failed':
         return em_pw_set_failed;
-      case 'em_pw_title':
-        return em_pw_title;
-      case 'em_pw_help':
-        return em_pw_help;
-      case 'em_pw_signup_title':
-        return em_pw_signup_title;
-      case 'em_pw_signup_help':
-        return em_pw_signup_help;
       case 'eqr_title':
         return eqr_title;
-      case 'eqr_ttl_1h':
-        return eqr_ttl_1h;
-      case 'eqr_ttl_6h':
-        return eqr_ttl_6h;
-      case 'eqr_ttl_24h':
-        return eqr_ttl_24h;
-      case 'eqr_ttl_7d':
-        return eqr_ttl_7d;
       case 'eqr_help_empty':
         return eqr_help_empty;
       case 'eqr_help_active':
         return eqr_help_active;
       case 'eqr_help_signin':
         return eqr_help_signin;
-      case 'eqr_help_incomplete':
-        return eqr_help_incomplete;
       case 'eqr_help_create':
         return eqr_help_create;
       case 'eqr_expired':
@@ -2312,8 +2245,6 @@ class EmergencyStrings implements i69n.I69nMessageBundle {
         return eqr_generate;
       case 'eqr_generate_new':
         return eqr_generate_new;
-      case 'eqr_valid_for':
-        return eqr_valid_for;
       case 'eqr_signin_required':
         return eqr_signin_required;
       case 'eqr_no_data':
@@ -2371,23 +2302,21 @@ class HomeStrings implements i69n.I69nMessageBundle {
   String nudge_ec_sub(Gender gender) => "Be prepared";
   String nudge_med(Gender gender) => "Add a medication";
   String get nudge_med_sub => "Stay on track";
-  String get greet => "Good morning";
+  String get greet_morning => "Good morning";
+  String get greet_afternoon => "Good afternoon";
+  String get greet_evening => "Good evening";
   String get a11y_accounts => "Your accounts";
   String get a11y_self_avatar => "Your account";
   String get hero_time => "About 2 minutes";
   String get streak => "day streak";
   String streak_help(Gender gender, int checked) =>
       "Checked in ${checked} of the last 7 days";
-  String get on_track => "On track";
+  String get on_track => "Doing well";
   String get away_banner => "You're away from home";
   String hero_q(Gender gender) => "How are you feeling today?";
   String hero_cta(Gender gender) => "Start check-in";
   String get hero_disclaimer =>
       "Your own self-report — not a clinical measurement";
-  String get care_team_sub => "Doctors, pharmacies and caregivers";
-  String get care_team_n => "providers following your care";
-  String get sc_providers => "providers";
-  String get sc_places => "places nearby";
   String get sc_records => "Records";
   String sc_providers_n(int n) =>
       "${_plural(n, one: 'provider', other: 'providers')}";
@@ -2398,7 +2327,7 @@ class HomeStrings implements i69n.I69nMessageBundle {
   String viewing_member(String name) => "$name is selected";
   String member_ci_q(String name) => "How is $name today?";
   String member_ci_note(Gender gender, String name) =>
-      "Log a reading or symptom on their behalf";
+      "Log a reading or symptom for them";
   String member_ci_note_child(Gender gender) =>
       "Log a temperature, weight or any symptom";
   String member_ci_cta(Gender gender, String name) => "Log for $name";
@@ -2438,8 +2367,12 @@ class HomeStrings implements i69n.I69nMessageBundle {
         return nudge_med;
       case 'nudge_med_sub':
         return nudge_med_sub;
-      case 'greet':
-        return greet;
+      case 'greet_morning':
+        return greet_morning;
+      case 'greet_afternoon':
+        return greet_afternoon;
+      case 'greet_evening':
+        return greet_evening;
       case 'a11y_accounts':
         return a11y_accounts;
       case 'a11y_self_avatar':
@@ -2460,14 +2393,6 @@ class HomeStrings implements i69n.I69nMessageBundle {
         return hero_cta;
       case 'hero_disclaimer':
         return hero_disclaimer;
-      case 'care_team_sub':
-        return care_team_sub;
-      case 'care_team_n':
-        return care_team_n;
-      case 'sc_providers':
-        return sc_providers;
-      case 'sc_places':
-        return sc_places;
       case 'sc_records':
         return sc_records;
       case 'sc_providers_n':
@@ -2537,19 +2462,17 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get morning => "Morning";
   String get evening => "Evening";
   String get sec_pm => "Afternoon";
-  String get adherence => "Adherence";
-  String get regimen => "Your daily regimen";
+  String get adherence => "Doses taken";
+  String get regimen => "Your daily medicines";
   String get last_7d => "Last 7 days";
-  String get rx_manage => "Manage your scripts";
+  String get rx_manage => "Manage your prescriptions";
   String get rx_empty => "No prescriptions yet";
   String rx_empty_h(Gender gender) =>
-      "Add a prescription to keep your scripts in one place.";
+      "Add a prescription to keep them all in one place.";
   String get rx_active => "Active";
   String get rx_expired => "Expired";
   String get rx_valid_until => "Valid until";
   String get rx_issued => "Issued";
-  String get rx_med_one => "1 medication";
-  String rx_meds_n(String n) => "$n medications";
   String get rx_show => "Show to pharmacist";
   String get rx_scan => "Scan to dispense";
   String get rx_add => "Add prescription";
@@ -2560,8 +2483,8 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get rx_date => "Date issued";
   String get rx_expiry => "Expiration";
   String get rx_added => "Prescription added";
-  String get rx_upload => "Upload a file";
-  String get rx_manual => "Type it in";
+  String get rx_upload => "Attach a file";
+  String get rx_manual => "Type it";
   String rx_or_paste_url(Gender gender) => "or paste a link";
   String get rx_url_ph => "https://…";
   String get rx_a11y_need_content =>
@@ -2569,7 +2492,7 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get rx_med_name_ph => "Medication name";
   String get rx_med_dose_ph => "Dose (e.g. 500 mg)";
   String get rx_med_desc_ph => "Notes (optional)";
-  String get rx_frequency => "Frequency";
+  String get rx_frequency => "How often";
   String get freq_once => "One time";
   String get freq_per_day => "Times per day";
   String get freq_every_x => "Every X";
@@ -2577,20 +2500,17 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get freq_every => "Every";
   String get unit_hours => "hours";
   String get unit_days => "days";
-  String freq_other_ph(Gender gender) => "Describe frequency";
-  String freq_n_per_day(String n) => "$n×/day";
+  String freq_other_ph(Gender gender) => "Describe how often";
+  String freq_n_per_day(String n) => "$n a day";
   String get rx_duration => "Duration";
-  String get dur_days => "For X days";
-  String get dur_weeks => "For X weeks";
-  String get dur_months => "For X months";
   String get unit_weeks => "weeks";
   String get unit_months => "months";
-  String get dur_until_empty => "Until package finishes";
+  String get dur_until_empty => "Until the pack is empty";
   String get dur_ongoing => "Ongoing";
   String get dur_other => "Other";
   String dur_other_ph(Gender gender) => "Describe duration";
   String get rx_add_med => "Add another medication";
-  String get rx_self_added => "Self-added";
+  String get rx_self_added => "Added by you";
   String med_count(int n) =>
       "${_plural(n, one: '1 medication', other: '$n medications')}";
   String get med_del_body_one =>
@@ -2616,20 +2536,9 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get med_scheduled => "Scheduled";
   String get med_snooze15 => "Snooze 15 min";
   String get med_skip => "Skip";
-  String get tz_changed => "Time zone changed";
-  String get tz_keep => "Keep as is";
   String get med_add_title => "Add medication";
-  String get med_field_name => "Name";
-  String get med_ph_name => "Medication name";
-  String get med_field_dose => "Dose (optional)";
-  String get med_ph_dose => "e.g. 500 mg";
-  String get med_reminder_time => "Daily reminder time";
   String get med_add_btn => "Add medication";
   String get med_a11y_need_name => "Enter the medication name to save.";
-  String get med_time_morning => "Morning";
-  String get med_time_midday => "Midday";
-  String get med_time_evening => "Evening";
-  String get med_time_night => "Night";
   String get med_self_note =>
       "For medicines without a prescription, like pain relief or vitamins. Saved as added by you.";
   String get med_when => "When do you take it?";
@@ -2637,20 +2546,19 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get med_first_dose => "First dose";
   String get med_added => "Medication added";
   String get dur_period => "For a set period";
-  String get dur_count => "Count";
   String get meds_signin_help => "Sign in to view your medications.";
   String meds_empty_help(Gender gender) =>
       "No medications yet. Add one to get started.";
   String get meds_none_today => "Nothing scheduled today.";
-  String regimen_of(String name) => "$name's daily regimen";
+  String regimen_of(String name) => "$name's daily medicines";
   String member_meds_empty(String name) => "No medicines for $name yet";
   String member_meds_empty_h(Gender gender, String name) =>
-      "Add their medicines and times, and Balsm reminds you, even offline.";
+      "Add their medicines and times. Balsm reminds you, even without internet.";
   String get med_edit_title => "Edit medication";
   String get med_save_changes => "Save changes";
   String get med_changes_saved => "Changes saved";
   String med_edit_hint(Gender gender) => "Tap a medicine to edit it.";
-  String get controlled => "Controlled";
+  String get controlled => "Controlled medicine";
   String dose_count(int n) => "${_plural(n, one: '1 dose', other: '$n doses')}";
   String adherence_a11y(int taken, String doses) =>
       "Taken $taken of $doses in the last 7 days";
@@ -2706,10 +2614,6 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return rx_valid_until;
       case 'rx_issued':
         return rx_issued;
-      case 'rx_med_one':
-        return rx_med_one;
-      case 'rx_meds_n':
-        return rx_meds_n;
       case 'rx_show':
         return rx_show;
       case 'rx_scan':
@@ -2768,12 +2672,6 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return freq_n_per_day;
       case 'rx_duration':
         return rx_duration;
-      case 'dur_days':
-        return dur_days;
-      case 'dur_weeks':
-        return dur_weeks;
-      case 'dur_months':
-        return dur_months;
       case 'unit_weeks':
         return unit_weeks;
       case 'unit_months':
@@ -2828,34 +2726,12 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return med_snooze15;
       case 'med_skip':
         return med_skip;
-      case 'tz_changed':
-        return tz_changed;
-      case 'tz_keep':
-        return tz_keep;
       case 'med_add_title':
         return med_add_title;
-      case 'med_field_name':
-        return med_field_name;
-      case 'med_ph_name':
-        return med_ph_name;
-      case 'med_field_dose':
-        return med_field_dose;
-      case 'med_ph_dose':
-        return med_ph_dose;
-      case 'med_reminder_time':
-        return med_reminder_time;
       case 'med_add_btn':
         return med_add_btn;
       case 'med_a11y_need_name':
         return med_a11y_need_name;
-      case 'med_time_morning':
-        return med_time_morning;
-      case 'med_time_midday':
-        return med_time_midday;
-      case 'med_time_evening':
-        return med_time_evening;
-      case 'med_time_night':
-        return med_time_night;
       case 'med_self_note':
         return med_self_note;
       case 'med_when':
@@ -2868,8 +2744,6 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return med_added;
       case 'dur_period':
         return dur_period;
-      case 'dur_count':
-        return dur_count;
       case 'meds_signin_help':
         return meds_signin_help;
       case 'meds_empty_help':
@@ -2922,7 +2796,6 @@ class NavStrings implements i69n.I69nMessageBundle {
   String get menu_prescriptions => "Prescriptions";
   String get menu_records => "Health records";
   String get menu_trends => "Trends";
-  String get gov_sessions => "Devices & sessions";
   String get gov_status => "Service status";
   String get gov_delete => "Delete account";
   Object operator [](String key) {
@@ -2962,8 +2835,6 @@ class NavStrings implements i69n.I69nMessageBundle {
         return menu_records;
       case 'menu_trends':
         return menu_trends;
-      case 'gov_sessions':
-        return gov_sessions;
       case 'gov_status':
         return gov_status;
       case 'gov_delete':
@@ -2980,7 +2851,6 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
   String get w_title => "Your health, kept close.";
   String get w_sub =>
       "Daily check-ins, medication reminders, and trends — saved on your phone, synced when you're ready.";
-  String get w_have => "I already have an account";
   String get w_create => "Create an account";
   String get w_device => "Use on this device only";
   String get w_signin => "Sign in";
@@ -2997,6 +2867,10 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
   String get pf_fname_ph => "e.g. Layla";
   String get pf_lname_ph => "e.g. Hassan";
   String get pf_dob => "Date of birth";
+  String get pf_dob_ph => "Tap to choose a date";
+  String pf_name_bad(Gender gender) =>
+      "Use letters only. Spaces, - and ' are fine.";
+  String pf_name_long(Gender gender) => "Use up to 50 letters.";
   String get pf_gender => "Gender";
   String get pf_female => "Female";
   String get pf_male => "Male";
@@ -3007,7 +2881,6 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
   String get dob_confirm => "Confirm";
   String get age_gate_body =>
       "Balsm is currently available for ages 18 and older. We're working on a version for younger users with parental consent.";
-  String w_start(Gender gender) => "Get started";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -3019,8 +2892,6 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
         return w_title;
       case 'w_sub':
         return w_sub;
-      case 'w_have':
-        return w_have;
       case 'w_create':
         return w_create;
       case 'w_device':
@@ -3051,6 +2922,12 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
         return pf_lname_ph;
       case 'pf_dob':
         return pf_dob;
+      case 'pf_dob_ph':
+        return pf_dob_ph;
+      case 'pf_name_bad':
+        return pf_name_bad;
+      case 'pf_name_long':
+        return pf_name_long;
       case 'pf_gender':
         return pf_gender;
       case 'pf_female':
@@ -3069,8 +2946,6 @@ class OnboardingStrings implements i69n.I69nMessageBundle {
         return dob_confirm;
       case 'age_gate_body':
         return age_gate_body;
-      case 'w_start':
-        return w_start;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -3086,20 +2961,20 @@ class WalkthroughStrings implements i69n.I69nMessageBundle {
       "Balsm is the first and largest open-source health platform built in Egypt and the Arab world — Arabic-first, and owned by the people who use it.";
   String get wt_eyebrow_2 => "A day with Balsm";
   String get wt_title_2 =>
-      "From this morning's reading to tonight's pharmacy run.";
+      "From this morning's reading to tonight's pharmacy visit.";
   String get wt_body_2 =>
-      "One record, one daily check-in, one map of care nearby — try them below, right where they live in the app.";
+      "One record, one daily check-in, one map of care nearby. Try them below, just as they look in the app.";
   String get wt_eyebrow_3 => "Yours, always";
   String get wt_title_3 => "Your data stays yours.";
   String get wt_body_3 =>
-      "Saved on your phone by design, and it works offline. You choose what is shared — and with whom.";
+      "It's saved on your phone and works without internet. You choose what to share, and with whom.";
   String get wt_skip => "Skip";
   String get wt_next => "Next";
   String get wt_start => "Get started";
   String get wt_demo_record => "Record";
   String get wt_demo_checkin => "Check-in";
   String get wt_demo_nearby => "Nearby";
-  String get wt_demo_rec1_t => "CBC blood panel";
+  String get wt_demo_rec1_t => "Blood test (CBC)";
   String get wt_demo_rec1_d => "2 days ago";
   String get wt_demo_rec2_t => "Cardiology referral";
   String get wt_demo_rec2_d => "2 weeks ago";
@@ -3188,11 +3063,11 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String get pv_sharing => "Data sharing";
   String get pv_share_team => "Share reports with care team";
   String get pv_share_team_h => "Your doctors can see your daily readings";
-  String get pv_analytics => "Anonymous analytics";
+  String get pv_analytics => "Anonymous usage data";
   String get pv_analytics_h => "Help us improve the app";
   String get pv_replay => "Share screen recordings";
   String get pv_replay_h =>
-      "Only when Balsm support asks you to. Records the app with all text and images hidden, and turns itself off after 7 days.";
+      "Only when Balsm support asks you to. It records the app screen, with all text and images hidden. It stops by itself after 7 days.";
   String get pv_replay_on_h =>
       "Recording now, with all text and images hidden. Turns itself off after 7 days.";
   String pv_replay_restart_h(Gender gender) =>
@@ -3222,7 +3097,6 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
       "Sign in with an email and password too. We'll send a code to confirm the email is yours.";
   String get pv_email_add_send => "Send code";
   String get pv_email_add_code_help => "Enter the 6-digit code we sent to";
-  String get pv_email_add_code_label => "Verification code";
   String get pv_email_add_next => "Continue";
   String get pv_email_add_resend => "Send a new code";
   String get pv_email_add_change => "Change email";
@@ -3244,30 +3118,30 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String get pv_set_pw_failed =>
       "Couldn't set your password. Please try again.";
   String get pv_set_pw_no_email =>
-      "This account has no email sign-in yet. Close this and refresh Connected accounts.";
+      "This account has no email sign-in yet. Close this, then open Connected accounts again.";
   String get pv_set_pw_signed_out =>
-      "Your session has ended. Sign in again, then set your password.";
+      "You were signed out. Sign in again, then set your password.";
   String get pv_security => "Security";
-  String get pv_bio => "Biometric app lock";
+  String get pv_bio => "App lock";
   String pv_bio_h(Gender gender) => "Unlock with your face or fingerprint";
   String get pv_pin => "Require PIN on open";
-  String get pv_pin_h => "An extra layer of protection";
+  String get pv_pin_h => "Extra protection";
   String get pv_yourdata => "Your data";
   String get pv_export => "Export my data";
-  String get pv_export_h => "As a PDF or CSV file";
+  String get pv_export_h => "PDF or spreadsheet";
   String get pv_download => "Download health records";
   String get pv_download_h => "All labs and scans";
   String get pv_connected => "Connected apps";
-  String get pv_connected_h => "Manage third-party access";
+  String get pv_connected_h => "Choose which other apps can access your data";
   String get pv_danger => "Danger zone";
   String get pv_delete => "Delete my account";
   String get pv_delete_h => "Permanently erase all your data";
-  String get pv_encrypted => "Your data is encrypted and protected";
+  String get pv_encrypted => "Your data is locked and protected";
   String get pv_title => "Your privacy & data";
   String get pv_collect => "What we collect";
   String get pv_protect => "How we protect it";
   String get pv_rights => "Your rights";
-  String get pv_authority => "Supervisory authority";
+  String get pv_authority => "Privacy authority";
   String get pv_sharing2 => "Sharing";
   String get pv_deletion => "Deletion";
   String get pv_saving => "Saving…";
@@ -3275,17 +3149,17 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
   String get pv_intro_body =>
       "Before you continue, please review how we handle your data. Your health data stays on your device.";
   String get pv_collect_body =>
-      "A minimal non-health account (email, country, language). Health records stay encrypted on your device.";
+      "Only basic account details: email, country and language. Your health records stay locked on your device.";
   String get pv_protect_body =>
-      "On-device encryption, secure transport, and least-privilege access.";
+      "Locked on your device. Sent safely. Seen only by people who need it.";
   String get pv_rights_body =>
       "Access, correct, or delete your data at any time from account settings.";
   String pv_authority_body(String authority) =>
-      "The authority overseeing your data protection in your country: $authority.";
+      "The authority in charge of data protection in your country: $authority.";
   String get pv_sharing_body =>
-      "We never sell your data. Sharing happens only with your explicit consent or a legal obligation.";
+      "We never sell your data. Sharing needs your clear yes, unless the law requires it.";
   String get pv_deletion_body =>
-      "Deleting your account removes your non-health cloud data and wipes on-device records.";
+      "Deleting your account erases your data from our system and from this device.";
   String get pv_scroll_hint => "Scroll down to continue";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -3352,8 +3226,6 @@ class PrivacyStrings implements i69n.I69nMessageBundle {
         return pv_email_add_send;
       case 'pv_email_add_code_help':
         return pv_email_add_code_help;
-      case 'pv_email_add_code_label':
-        return pv_email_add_code_label;
       case 'pv_email_add_next':
         return pv_email_add_next;
       case 'pv_email_add_resend':
@@ -3466,14 +3338,13 @@ class ProfileStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const ProfileStrings(this._parent);
   String get m_bp => "Blood pressure";
-  String get m_glucose => "Blood glucose";
+  String get m_glucose => "Blood sugar";
   String get m_mood => "Mood";
   String get m_pain => "Pain";
   String get m_weight => "Weight";
   String get m_o2 => "Oxygen";
   String get m_pulse => "Pulse";
   String pc_title(Gender gender) => "Complete your profile";
-  String pc_help(Gender gender) => "Add your name, date of birth and details";
   String pc_missing(String fields) => "Missing: $fields";
   String get pc_f_name => "name";
   String get pc_f_dob => "date of birth";
@@ -3483,7 +3354,6 @@ class ProfileStrings implements i69n.I69nMessageBundle {
   String get pd_account => "Account";
   String get pd_handle_hint => "Your unique handle on Balsm";
   String get pd_share_qr => "Emergency QR";
-  String get pd_share_qr_h => "Show an encrypted code to staff";
   String get pd_nationality => "Nationality";
   String get pd_blood => "Blood type";
   String get pd_weight => "Weight";
@@ -3500,7 +3370,7 @@ class ProfileStrings implements i69n.I69nMessageBundle {
   String pd_number_invalid(Gender gender) => "Enter a valid number";
   String get hc_title => "Change your username?";
   String get hc_body =>
-      "Your old link stops working right away. Anyone holding it — a clinician, a family member — will need the new one.";
+      "Your old link stops working right away. Doctors or family who have it will need the new one.";
   String get hc_from => "From";
   String get hc_to => "To";
   String get hc_confirm => "Change username";
@@ -3513,7 +3383,6 @@ class ProfileStrings implements i69n.I69nMessageBundle {
   String get conn_connect => "Connect";
   String get p_cond => "Medical profile";
   String get p_care => "Care team";
-  String get p_notif => "Reminders";
   String get p_lang => "Language";
   String get p_privacy => "Privacy & data";
   String get p_help => "Help & support";
@@ -3561,8 +3430,6 @@ class ProfileStrings implements i69n.I69nMessageBundle {
         return m_pulse;
       case 'pc_title':
         return pc_title;
-      case 'pc_help':
-        return pc_help;
       case 'pc_missing':
         return pc_missing;
       case 'pc_f_name':
@@ -3581,8 +3448,6 @@ class ProfileStrings implements i69n.I69nMessageBundle {
         return pd_handle_hint;
       case 'pd_share_qr':
         return pd_share_qr;
-      case 'pd_share_qr_h':
-        return pd_share_qr_h;
       case 'pd_nationality':
         return pd_nationality;
       case 'pd_blood':
@@ -3639,8 +3504,6 @@ class ProfileStrings implements i69n.I69nMessageBundle {
         return p_cond;
       case 'p_care':
         return p_care;
-      case 'p_notif':
-        return p_notif;
       case 'p_lang':
         return p_lang;
       case 'p_privacy':
@@ -3699,34 +3562,34 @@ class EcosystemStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const EcosystemStrings(this._parent);
   String get eco_row => "About Balsm & community";
-  String get eco_title => "The Balsm ecosystem";
+  String get eco_title => "About Balsm";
   String get eco_hero => "Balsm is bigger than this app";
   String get eco_sub =>
-      "A community-owned healthcare system for the Arab world. Open code, your data, no vendor in between.";
+      "A community-owned health system for the Arab world. Anyone can check how it works. Your data stays yours.";
   String get eco_p1h => "This app — for you";
   String get eco_p1b =>
       "Your records, medications and appointments, whole and in your language.";
   String get eco_p2h => "Balsm Pro — for pharmacies & clinics";
   String get eco_p2b =>
-      "Dispensing, inventory and encounters on the same open system — offline-first, on the roadmap.";
+      "Prescriptions, stock and visits in one open system. Works without internet. Coming later.";
   String get eco_help_t => "Help Balsm grow";
   String get eco_help_sub =>
       "Balsm belongs to the people who use it. Every one of these makes it stronger.";
   String get eco_tagline => "Open · Arab · Trusted";
   String eco_a1h(Gender gender) => "Tell someone you trust";
   String get eco_a1b =>
-      "Family and neighbours are how Balsm travels — one recommendation at a time.";
+      "Balsm spreads through family and neighbours, one recommendation at a time.";
   String eco_a2h(Gender gender) => "Share your feedback";
   String get eco_a2b =>
       "Rate the app and tell us what to fix. The team reads every note.";
   String get eco_a3h => "Ask your pharmacy or clinic";
   String get eco_a3b =>
-      "Providers join when patients ask. Mention Balsm on your next visit — it's free for them to own.";
+      "Pharmacies and clinics join when patients ask. Mention Balsm at your next visit. It is free for them.";
   String get eco_a4h => "Contribute to the project";
   String get eco_a4b =>
-      "Developers, translators, clinicians — the code and roadmap are open to everyone.";
+      "Developers, translators, doctors — the code and our plans are open to everyone.";
   String get eco_share_text =>
-      "I use Balsm to keep track of my health — free, open, and your data stays on your phone. Get it here:";
+      "I use Balsm to track my health — free, open, and your data stays on your phone. Get it here:";
   String get eco_link_copied => "Link copied";
   String get eco_follow_t => "Follow Balsm";
   String get eco_follow_sub =>
@@ -3884,11 +3747,10 @@ class FeedbackStrings implements i69n.I69nMessageBundle {
 class RecordsStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const RecordsStrings(this._parent);
-  String get rec_documents => "documents";
   String get reports => "Past reports";
   String get rec_search_ph => "Search records, tags, results…";
   String get rec_tags => "Tags";
-  String rec_tags_ph(Gender gender) => "Add a tag and press Enter";
+  String rec_tags_ph(Gender gender) => "Type a tag, then tap Done";
   String get rec_no_results => "No matching records";
   String get rec_no_results_h => "No records match";
   String get rec_no_results_h2 => "Nothing in this category yet.";
@@ -3908,7 +3770,7 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String get rec_view => "View document";
   String get rec_kind_image => "Image";
   String get rec_preview => "Document preview";
-  String get rec_preview_failed => "Could not open this file";
+  String get rec_preview_failed => "Couldn't open this file.";
   String get rec_share => "Share with doctor";
   String rec_empty_h(Gender gender) =>
       "Add a lab test, scan, or report to keep your whole history in one place.";
@@ -3932,7 +3794,6 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String get tag_cardiology => "Cardiology";
   String get tag_surgery => "Surgery";
   String get tag_referral => "Referral";
-  String get att_section => "Attachments";
   String get att_add => "Add file";
   String get att_source_title => "Add a file";
   String get att_src_files => "Files";
@@ -3942,15 +3803,14 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String get att_src_paste => "Paste";
   String get att_src_paste_h => "An image or link you copied";
   String get att_src_url => "Link";
-  String att_src_url_h(Gender gender) => "Type or paste a web address";
+  String att_src_url_h(Gender gender) => "Type or paste a link";
   String get att_url_title => "Add a link";
   String get att_url_hint => "https://…";
-  String get att_url_bad => "That does not look like a web address.";
+  String get att_url_bad => "Type a link that starts with https://";
   String get att_url_note =>
-      "Balsm stores the address only — nothing is downloaded, and it opens in your browser.";
-  String get att_paste_empty => "Nothing to paste.";
-  String get att_one_file => "1 file";
-  String att_n_files(String n) => "$n files";
+      "Balsm saves only the link and downloads nothing. It opens in your browser.";
+  String att_n_files(int n) =>
+      "${_plural(n, one: '1 file', other: '$n files')}";
   String get att_a11y_photo => "Photo attachment";
   String get att_a11y_pdf => "PDF attachment";
   String att_a11y_of(String n, String total) => "$n of $total";
@@ -3969,7 +3829,7 @@ class RecordsStrings implements i69n.I69nMessageBundle {
   String rec_edit_title(String type) => "Edit · $type";
   String get rec_changes_saved => "Changes saved";
   String get rec_save_changes => "Save changes";
-  String rec_save_failed(Gender gender) => "Could not save. Try again.";
+  String rec_save_failed(Gender gender) => "Couldn't save. Try again.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -3977,8 +3837,6 @@ class RecordsStrings implements i69n.I69nMessageBundle {
           as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
-      case 'rec_documents':
-        return rec_documents;
       case 'reports':
         return reports;
       case 'rec_search_ph':
@@ -4071,8 +3929,6 @@ class RecordsStrings implements i69n.I69nMessageBundle {
         return tag_surgery;
       case 'tag_referral':
         return tag_referral;
-      case 'att_section':
-        return att_section;
       case 'att_add':
         return att_add;
       case 'att_source_title':
@@ -4101,10 +3957,6 @@ class RecordsStrings implements i69n.I69nMessageBundle {
         return att_url_bad;
       case 'att_url_note':
         return att_url_note;
-      case 'att_paste_empty':
-        return att_paste_empty;
-      case 'att_one_file':
-        return att_one_file;
       case 'att_n_files':
         return att_n_files;
       case 'att_a11y_photo':
@@ -4165,7 +4017,6 @@ class SettingsStrings implements i69n.I69nMessageBundle {
   String get lang_beta => "Beta";
   String get home_country => "Home";
   String get add_record => "Add record";
-  String add_calendar(Gender gender) => "Add to calendar";
   String get na_not_available => "Not available yet";
   String get na_notify_me => "Notify me when available";
   String get na_status_support => "Service status & support";
@@ -4207,8 +4058,6 @@ class SettingsStrings implements i69n.I69nMessageBundle {
         return home_country;
       case 'add_record':
         return add_record;
-      case 'add_calendar':
-        return add_calendar;
       case 'na_not_available':
         return na_not_available;
       case 'na_notify_me':
@@ -4237,7 +4086,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
       "This permanently deletes the record and its attachment from this device. It cannot be undone.";
   String get store_deleted_rec => "Record deleted";
   String get store_manage => "Manage storage";
-  String get storage => "Storage & sync";
+  String get storage => "Storage & cloud";
   String get cat_records => "Medical records";
   String get cat_rx => "Prescriptions";
   String get cat_meds => "Medications";
@@ -4251,7 +4100,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_all_applies => "Applies to every category";
   String get store_all_data_back => "All data";
   String get store_intro =>
-      "Everything is kept on this device. Your care team can also sync to Balsm Cloud; cloud sync for the rest is not available yet.";
+      "Everything is kept on this device. You can also save your care team in Balsm Cloud. Nothing else can go to the cloud yet.";
   String get store_accounts => "Cloud accounts";
   String get store_your_data => "Your data";
   String get store_stored_in => "Stored in";
@@ -4262,26 +4111,22 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_device => "Device";
   String get store_device_only_sum => "This device only";
   String store_device_plus(String target) => "Device + $target";
-  String store_device_plus_n(String n) => "Device + $n clouds";
-  String store_places(String n) => "$n places";
+  String store_device_plus_n(int n) =>
+      "Device + ${_plural(n, one: '1 cloud', other: '$n clouds')}";
+  String store_places(int n) =>
+      "${_plural(n, one: '1 place', other: '$n places')}";
   String get store_where => "Where it’s stored";
   String get store_loc_label => "Stored on";
   String get store_encrypted_note =>
-      "Anything that leaves this phone is encrypted here first, and you choose where it goes.";
+      "Before anything leaves this phone, it is locked. You choose where it goes.";
   String get store_whole_journal =>
-      "When cloud sync arrives, Balsm will back up your journal as one encrypted file — so a cloud will be on or off for everything, not per category.";
-  String get store_not_synced => "Not synced yet";
+      "When cloud backup is ready, it will save all your data together, not one part at a time.";
   String get store_local => "On this device";
   String get store_icloud => "iCloud";
   String get store_gdrive => "Google Drive";
   String get store_balsm_cloud => "Balsm Cloud";
   String get store_local_only => "Local only";
   String get store_backed => "Backed up";
-  String get store_step_prepare => "Preparing…";
-  String get store_step_checkins => "Transferring check-ins…";
-  String get store_step_records => "Transferring records…";
-  String get store_step_rx => "Transferring prescriptions…";
-  String get store_step_verify => "Verifying & finishing…";
   String get store_choose_help =>
       "Only local storage is available right now. iCloud, Google Drive, and Balsm Cloud are all coming later.";
   String get store_coming_soon => "Coming soon";
@@ -4291,26 +4136,9 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_care_cloud_off =>
       "Off — your care team stays on this device";
   String get store_care_cloud_note =>
-      "Your care team syncs to Balsm Cloud so it survives a lost phone. Turn it off and new changes stay on this device; what is already in Balsm Cloud is kept.";
-  String get store_always_on => "Always on";
-  String get store_no_backup => "No backup";
-  String store_connecting(String target) => "Connecting to $target…";
-  String get store_auto_start => "Backup will start automatically.";
-  String get store_migrating => "Migrating";
-  String get store_removed_done => "Cloud backup removed";
-  String get store_synced_done => "All synced";
-  String get store_device_only => "Saved on this device only";
-  String store_synced_with(String target) => "Synced with $target";
-  String get store_done => "Done";
-  String get store_remove_q => "Remove cloud backup?";
-  String store_remove_help(String target) =>
-      "Your data will be removed from $target and kept on this device only.";
-  String get store_remove_cta => "Remove cloud backup";
-  String store_synced(String when) => "Backed up · synced $when";
+      "Your care team is saved in Balsm Cloud. You keep it if you lose your phone. If you turn this off, new changes stay on this device. Data already in the cloud stays.";
+  String get store_synced_done => "All saved";
   String get store_sync_now => "just now";
-  String store_sync_m(String n) => "${n}m ago";
-  String store_sync_h(String n) => "${n}h ago";
-  String store_sync_d(String n) => "${n}d ago";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4386,8 +4214,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_encrypted_note;
       case 'store_whole_journal':
         return store_whole_journal;
-      case 'store_not_synced':
-        return store_not_synced;
       case 'store_local':
         return store_local;
       case 'store_icloud':
@@ -4400,16 +4226,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_local_only;
       case 'store_backed':
         return store_backed;
-      case 'store_step_prepare':
-        return store_step_prepare;
-      case 'store_step_checkins':
-        return store_step_checkins;
-      case 'store_step_records':
-        return store_step_records;
-      case 'store_step_rx':
-        return store_step_rx;
-      case 'store_step_verify':
-        return store_step_verify;
       case 'store_choose_help':
         return store_choose_help;
       case 'store_coming_soon':
@@ -4422,42 +4238,10 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_care_cloud_off;
       case 'store_care_cloud_note':
         return store_care_cloud_note;
-      case 'store_always_on':
-        return store_always_on;
-      case 'store_no_backup':
-        return store_no_backup;
-      case 'store_connecting':
-        return store_connecting;
-      case 'store_auto_start':
-        return store_auto_start;
-      case 'store_migrating':
-        return store_migrating;
-      case 'store_removed_done':
-        return store_removed_done;
       case 'store_synced_done':
         return store_synced_done;
-      case 'store_device_only':
-        return store_device_only;
-      case 'store_synced_with':
-        return store_synced_with;
-      case 'store_done':
-        return store_done;
-      case 'store_remove_q':
-        return store_remove_q;
-      case 'store_remove_help':
-        return store_remove_help;
-      case 'store_remove_cta':
-        return store_remove_cta;
-      case 'store_synced':
-        return store_synced;
       case 'store_sync_now':
         return store_sync_now;
-      case 'store_sync_m':
-        return store_sync_m;
-      case 'store_sync_h':
-        return store_sync_h;
-      case 'store_sync_d':
-        return store_sync_d;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -4468,12 +4252,10 @@ class MapPacksStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const MapPacksStrings(this._parent);
   String get title => "Offline maps";
-  String get subtitle =>
-      "Download a governorate to use the map and nearby places without a connection.";
   String get not_downloaded => "Not downloaded";
   String get downloaded => "Downloaded";
   String get update_available => "Update available";
-  String get failed => "Download failed";
+  String failed(Gender gender) => "Couldn't download. Try again.";
   String get download => "Download";
   String get update => "Update";
   String get retry => "Retry";
@@ -4490,8 +4272,6 @@ class MapPacksStrings implements i69n.I69nMessageBundle {
     switch (key) {
       case 'title':
         return title;
-      case 'subtitle':
-        return subtitle;
       case 'not_downloaded':
         return not_downloaded;
       case 'downloaded':
@@ -4542,11 +4322,11 @@ class OfflineStrings implements i69n.I69nMessageBundle {
   String get merge_btn => "Add this phone's data to my account";
   String get merge_note =>
       "Your account keeps its current password. The password you set on this phone is no longer used.";
-  String get discard_btn => "Remove this phone's data";
-  String get discard_confirm_title => "Remove the data on this phone?";
+  String get discard_btn => "Delete Balsm data on this phone";
+  String get discard_confirm_title => "Delete Balsm data on this phone?";
   String get discard_confirm_body =>
       "Everything you added while offline on this phone will be deleted. This can't be undone.";
-  String get discard_confirm_btn => "Remove";
+  String get discard_confirm_btn => "Delete";
   String merge_failed(Gender gender) => "Couldn't finish. Try again.";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -4608,18 +4388,18 @@ class UpdateStrings implements i69n.I69nMessageBundle {
   const UpdateStrings(this._parent);
   String get upd_eyebrow_new => "New version";
   String get upd_eyebrow_required => "Required update";
-  String upd_available_t(String app) => "A newer $app is available";
+  String upd_available_t(String app) => "$app has an update";
   String get upd_available_b =>
       "Your data stays on your device while you update.";
   String upd_required_t(String app) => "Update $app to continue";
   String get upd_required_b =>
-      "This version is needed to keep your records syncing securely.";
+      "This version is needed to keep Balsm working securely.";
   String get upd_current => "Current";
   String get upd_new => "New";
   String get upd_whats_new => "What’s new";
   String get upd_now => "Update now";
   String get upd_skip => "Skip this version";
-  String get upd_full_notes => "Full release notes";
+  String get upd_full_notes => "All changes";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4690,7 +4470,7 @@ class VaccStrings implements i69n.I69nMessageBundle {
   String get add => "Add vaccination";
   String get empty_t => "No vaccinations recorded yet";
   String empty_b(Gender gender) =>
-      "Copy the doses from the paper vaccination card, and set the next due date yourself.";
+      "Copy the doses from your paper vaccination card. Set the next dose date yourself.";
   String get next_dose => "Next dose";
   String dose(int n) => "Dose $n";
   String in_days(int n) =>
@@ -4707,11 +4487,11 @@ class VaccStrings implements i69n.I69nMessageBundle {
   String get f_dose => "Dose number";
   String get f_date => "Date given";
   String get f_clinic => "Where it was given";
-  String get f_clinic_ph => "e.g. your local health office";
+  String get f_clinic_ph => "e.g. your local health center";
   String get f_next => "Next dose due";
   String get optional => "Optional";
   String f_next_hint(Gender gender) =>
-      "Set it yourself, as written on the vaccination card or as the doctor advised.";
+      "Set it yourself, from the vaccination card or your doctor's advice.";
   String get f_next_clear => "Clear";
   String get save => "Save vaccination";
   String get edit_t => "Edit vaccination";
@@ -4909,8 +4689,8 @@ class PregnancyStrings implements i69n.I69nMessageBundle {
       "You can turn on pregnancy tracking any time from Profile › Pregnancy.";
   String get hide_btn => "Hide card";
   String get row_off => "Off";
-  String get next_visit_t => "Next antenatal visit";
-  String get add_visit => "Add your next antenatal visit";
+  String get next_visit_t => "Next pregnancy visit";
+  String get add_visit => "Add your next pregnancy visit";
   String get visit_date => "Date";
   String get visit_time => "Time";
   String get visit_time_ph => "e.g. 10:30";
@@ -4934,7 +4714,7 @@ class PregnancyStrings implements i69n.I69nMessageBundle {
   String get birth_sec => "Birth and closing";
   String get arrived_one => "My baby has arrived";
   String get arrived_multi => "A baby has arrived";
-  String get end_t => "End this pregnancy";
+  String get end_t => "End pregnancy tracking";
   String get end_b =>
       "This pregnancy's records stay saved with it on your phone.";
   String get end_cta => "End tracking";
@@ -4943,9 +4723,9 @@ class PregnancyStrings implements i69n.I69nMessageBundle {
   String get rename => "Rename";
   String get stop_t => "Stop following this baby";
   String get stop_b =>
-      "Their records stay saved inside this pregnancy on your phone, and the card will no longer show.";
+      "Their records stay saved in this pregnancy, on your phone. The card will no longer show.";
   String get stop_cta => "Stop following";
-  String get shared_all => "Shared by all babies";
+  String get shared_all => "All babies";
   String get shared => "Shared";
   String get list_sep => ", ";
   String get pregnant => "Pregnant";
@@ -4969,17 +4749,16 @@ class PregnancyStrings implements i69n.I69nMessageBundle {
   String get fewer_babies => "One fewer baby";
   String get more_babies => "One more baby";
   String get add_later =>
-      "You can add a baby later at any time, for example if a later scan shows twins.";
+      "You can add a baby later, for example if a scan shows twins.";
   String get ob_name_ph => "Name";
   String get phone => "Phone";
   String get start_cta => "Start tracking";
-  String get name_hint => "You can choose a name if you like. It's optional.";
+  String get name_hint => "You can name this baby if you like.";
   String get sec_scan => "Scans & reports";
   String get sec_measure => "Measurements";
   String get sec_doc => "Tests & documents";
   String get nothing_yet => "Nothing yet.";
-  String get as_entered =>
-      "Measurements are shown exactly as you entered them.";
+  String get as_entered => "Measurements show exactly as you entered them.";
   String get add_record => "Add a record";
   String get name_sub => "Optional. Leave it empty to use the default label.";
   String get name_ph => "Name or nickname";
@@ -4987,7 +4766,7 @@ class PregnancyStrings implements i69n.I69nMessageBundle {
   String get who => "Who is this record about?";
   String get me => "Me — my own results";
   String get all_babies => "All babies — shared report";
-  String get clear_babies => "Clear babies";
+  String get clear_babies => "Deselect all babies";
   String get type => "Type";
   String get kind_scan => "Scan or report";
   String get kind_measure => "Measurements";
@@ -5005,7 +4784,7 @@ class PregnancyStrings implements i69n.I69nMessageBundle {
   String get value => "Value";
   String get value_ph => "e.g. 44 mm";
   String get as_written =>
-      "Enter the numbers as written in the report. Balsm doesn't interpret them.";
+      "Enter the numbers as written in the report. Balsm doesn't explain them.";
   String get file => "File";
   String get file_pick => "Take a photo or choose a file";
   String get file_local => "Saved on this phone only";
@@ -5344,7 +5123,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String get acc_signed_in => "Signed-in account";
   String acc_family_t(Gender gender) => "Looking for your children's profiles?";
   String acc_family_b(Gender gender) =>
-      "Family profiles aren't accounts. They live in Family.";
+      "Family profiles aren't accounts. Find them in Family.";
   String get title => "Family";
   String get add_member => "Add family member";
   String intro(Gender gender) =>
@@ -5396,7 +5175,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String age_and(String years, String months) => "$years $months";
   String born(String date) => "born $date";
   String get tile_card => "Emergency card";
-  String get no_allergies => "No allergies";
+  String get no_allergies => "No allergies recorded";
   String allergies_n(int n) =>
       "${_plural(n, one: '1 allergy', other: '$n allergies')}";
   String get tile_meds => "Medicines";
@@ -5404,11 +5183,11 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String meds_n(int n) =>
       "${_plural(n, one: '1 medicine', other: '$n medicines')}";
   String get tile_records => "Records";
-  String get no_records => "No documents yet";
+  String get no_records => "No records yet";
   String records_n(int n) =>
       "${_plural(n, one: '1 record', other: '$n records')}";
   String get tile_medical => "Medical profile";
-  String get no_blood => "No blood type";
+  String get no_blood => "Blood type not recorded";
   String conditions_n(int n) =>
       "${_plural(n, one: '1 condition', other: '$n conditions')}";
   String get tile_trends => "Trends";
@@ -5417,20 +5196,19 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String get trends_none => "Not enough data yet";
   String tile_preg_off(Gender gender) => "Off · start tracking";
   String medical_intro(String name) => "This shows on $name's emergency card.";
-  String get medical_conditions => "Long-term conditions";
+  String get medical_conditions => "Chronic conditions";
   String get medical_allergies_none => "No allergies recorded";
   String get medical_conditions_none => "No conditions recorded";
   String medical_allergy_ph(Gender gender) => "Add an allergy, e.g. Penicillin";
   String medical_condition_ph(Gender gender) => "Add a condition, e.g. Asthma";
   String get medical_add => "Add";
   String medical_remove(String item) => "Remove $item";
-  String get medical_row_sub =>
-      "Blood type, allergies and long-term conditions";
+  String get medical_row_sub => "Blood type, allergies and chronic conditions";
   String get medical_locked =>
-      "This profile is read-only, so it can't be edited here.";
+      "This profile is view only, so it can't be edited here.";
   String get trends_empty_t => "No data in this period";
   String trends_empty_b(String name, Gender gender) =>
-      "$name's readings and growth show here over time. Try a longer range.";
+      "$name's readings and growth show here over time. Try a longer period.";
   String trends_nothing(String name) => "Nothing logged for $name yet.";
   String get member_menu => "More options";
   String get edit_details => "Edit details";
@@ -5438,7 +5216,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String get close_profile => "Close profile";
   String close_confirm_t(String name) => "Close $name's profile?";
   String get close_confirm_b =>
-      "Their records stay on this phone, read-only. The profile no longer appears in the picker.";
+      "Their records stay on this phone, view only. The profile won't show in the list.";
   String closed_toast(String name) => "$name's profile is closed";
   String close_member(String name) => "Close $name's profile";
   String get edit_title => "Edit profile";
@@ -5450,10 +5228,10 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String get f_name => "Name";
   String f_name_ph(Gender gender) => "Name as you want it shown";
   String get f_a11y_need_name => "Enter a name.";
-  String get f_a11y_name_long => "The name is too long.";
+  String get f_a11y_name_long => "Use a shorter name.";
   String get f_a11y_need_relation => "Choose how you are related.";
   String get f_a11y_need_dob => "Enter the date of birth.";
-  String get f_a11y_dob_future => "The date of birth can't be in the future.";
+  String get f_a11y_dob_future => "Enter today's date or earlier.";
   String get f_a11y_need_sex => "Choose the sex.";
   String get f_group => "Group";
   String get f_dob => "Date of birth";
@@ -5470,9 +5248,9 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String consent_title(String name, Gender gender) =>
       "Before you manage $name's profile";
   String consent_body_f(String name, Gender gender) =>
-      "$name is an adult, and her health information belongs to her. Make sure she agrees to you recording and following it from your phone.";
+      "$name is an adult, and her health information belongs to her. Make sure she agrees that you can manage it on your phone.";
   String consent_body_m(String name, Gender gender) =>
-      "$name is an adult, and his health information belongs to him. Make sure he agrees to you recording and following it from your phone.";
+      "$name is an adult, and his health information belongs to him. Make sure he agrees that you can manage it on your phone.";
   String get consent_stays =>
       "Their data stays on your phone and isn't sent anywhere.";
   String consent_close(Gender gender) =>
@@ -5491,9 +5269,9 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String get card_contacts => "Emergency contacts";
   String get card_no_contacts => "No contact added yet";
   String card_note(Gender gender) =>
-      "Show this card on your phone in an emergency. Only your own card has a code a responder can scan.";
+      "Show this card on your phone in an emergency. Only your own card has a code a paramedic can scan.";
   String get own_card_note =>
-      "This card is saved on your phone, so it opens without a connection. The card with a code a responder can scan is in Profile.";
+      "This card is saved on your phone, so it opens without internet. The card with a code a paramedic can scan is in Profile.";
   String get add_contact => "Add a contact";
   String get contact_name => "Contact name";
   String get contact_phone => "Phone number";
@@ -5511,7 +5289,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String get link_requests => "Link requests";
   String link_asks(String relation) => "Asked to add you as $relation";
   String get link_waiting => "Waiting for approval";
-  String get link_read_only => "Read-only";
+  String get link_read_only => "View only";
   String get link_someone => "Balsm member";
   String link_sent(Gender gender) =>
       "Request sent. They'll see it in their Balsm app.";
@@ -5520,8 +5298,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
   String link_exists(Gender gender) =>
       "You've already asked to link with this person, or you're already linked.";
   String link_failed(Gender gender) => "Couldn't send the request. Try again.";
-  String link_offline(Gender gender) =>
-      "You're offline. Connect and try again.";
+  String link_offline(Gender gender) => "No internet. Reconnect and try again.";
   String link_action_failed(Gender gender) =>
       "Couldn't update the link. Try again.";
   String link_linked_toast(String name, Gender gender) =>
@@ -5535,7 +5312,7 @@ class FamilyStrings implements i69n.I69nMessageBundle {
       "Ask them to open Balsm to refresh their card.";
   String get link_share_t => "Share my emergency card";
   String link_share_b(Gender gender) =>
-      "Only their phone can open it — not Balsm, and no one else. You can turn it off at any time.";
+      "Only their phone can open it, not Balsm or anyone else. You can turn it off at any time.";
   String link_share_failed(Gender gender) =>
       "Couldn't change sharing. Try again.";
   String get link_unlink => "Unlink";
@@ -5932,7 +5709,7 @@ class AttributionStrings implements i69n.I69nMessageBundle {
   String you_edited(Gender gender) => "You edited this";
   String get role_family => "Family";
   String get role_doctor => "Doctor";
-  String get role_clinic => "Care provider";
+  String get role_clinic => "Clinic";
   String get locked => "Balsm keeps this history and it can’t be changed.";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -5987,21 +5764,21 @@ class MaintenanceStrings implements i69n.I69nMessageBundle {
   String get strip_details => "Details";
   String get ro_title => "Balsm is under maintenance";
   String get ro_body =>
-      "We’re improving our servers. Everything on your phone is still here and readable.";
+      "We’re improving Balsm. You can still read everything on your phone.";
   String get block_title => "Balsm is down for maintenance";
   String get block_body =>
       "We’re doing urgent work to keep your health data safe. The app will be back shortly.";
   String get pre_body =>
-      "Signing in and creating accounts are paused. You can use Balsm on this device only for now and connect your account later.";
+      "Signing in and creating accounts are paused. For now, use Balsm on this device only. Connect your account later.";
   String get paused_title => "Adding and editing are paused for now";
   String paused_body(Gender gender) =>
-      "Balsm’s servers are under maintenance. You can try again once it’s over, and nothing has been lost.";
+      "Balsm is under maintenance. Try again when it ends. Nothing is lost.";
   String get still_available => "Still available";
   String get paused_for_now => "Paused for now";
   String get ok_view => "View your records, medicines and results";
   String get ok_card => "Your emergency card and QR code";
   String get ok_reminders => "Medicine reminders on your phone";
-  String get paused_log => "Logging readings, adding records and medicines";
+  String get paused_log => "Adding readings, records and medicines";
   String get paused_sync => "Syncing and sharing with doctors";
   String get paused_signin => "Signing in and creating accounts";
   String get got_it => "Got it";

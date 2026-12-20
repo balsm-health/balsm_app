@@ -2,8 +2,11 @@
 
 A pull request that changes what ships adds one file here instead of editing
 `CHANGELOG.md` or the version. When the team sends a build to testers, the
-Promote workflow collects every note into `CHANGELOG.md`, raises `version:`
-in `app/pubspec.yaml` by the largest change among them, and deletes the notes.
+Promote workflow raises the version by the largest change among the notes the
+last production release did not ship, and tags it; the release notes are built
+from them. After a production release, Promote opens a pull request that moves
+the notes into `CHANGELOG.md`, sets `version:` in `app/pubspec.yaml`, and
+deletes them.
 See `CODING_STANDARDS.md` §9.
 
 ## The file

@@ -668,7 +668,7 @@ void main() {
         when(() => useCase.setPassword(any())).thenAnswer((_) async => AppResult.failure(const UnauthorizedFailure()));
         saveButton(tester).onTap!();
         await tester.pumpAndSettle();
-        expect(find.textContaining('session has ended'), findsOneWidget);
+        expect(find.textContaining('You were signed out'), findsOneWidget);
       });
     });
   });

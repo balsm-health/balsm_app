@@ -31,11 +31,11 @@ class HandleCheck {
     return HandleCheck(handle: handle, status: status);
   }
 
-  /// Backend handle format: 3–30 characters, a–z 0–9 `_` or `.`.
-  static final format = RegExp(r'^[a-z0-9_.]{3,30}$');
+  /// Backend handle format (`CheckHandleHandler`): 3–30 characters, a–z 0–9 or `_`.
+  static final format = RegExp(r'^[a-z0-9_]{3,30}$');
 
   /// Lower-cases [raw] and drops every character a handle cannot hold.
-  static String normalize(String raw) => raw.toLowerCase().replaceAll(RegExp('[^a-z0-9_.]'), '');
+  static String normalize(String raw) => raw.toLowerCase().replaceAll(RegExp('[^a-z0-9_]'), '');
 
   final String handle;
   final UsernameStatus status;

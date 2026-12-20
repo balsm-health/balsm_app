@@ -10,9 +10,9 @@ void main() {
   final en = stringsFor('en');
 
   test('mood words agree with the patient', () {
-    expect(ar.checkin.mood_1(Gender.female), 'متعبة');
-    expect(ar.checkin.mood_1(Gender.male), 'متعب');
-    expect(ar.checkin.mood_1(Gender.other), 'متعب');
+    expect(ar.checkin.mood_1(Gender.female), 'سيئة جدًا');
+    expect(ar.checkin.mood_1(Gender.male), 'سيئ جدًا');
+    expect(ar.checkin.mood_1(Gender.other), 'سيئ جدًا');
     expect(ar.checkin.mood_5(Gender.female), 'ممتازة');
     expect(ar.checkin.mood_5(Gender.male), 'ممتاز');
   });

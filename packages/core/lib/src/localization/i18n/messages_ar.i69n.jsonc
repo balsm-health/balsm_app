@@ -3,15 +3,15 @@
   "_i69n_language": "ar",
   "status": {
     "title": "حالة الخدمة",
-    "operational": "جميع الأنظمة تعمل",
-    "degraded": "أداء متراجع",
+    "operational": "الخدمة تعمل بشكل طبيعي",
+    "degraded": "الخدمة بطيئة",
     "down": "انقطاع في الخدمة",
     "unknown": "الحالة غير معروفة",
     "incidents": "الأعطال",
     "no_incidents": "لا توجد أعطال",
     "incident": "عطل",
     "unavailable": "الحالة غير متاحة",
-    "unavailable_body": "تعذّر الوصول إلى خدمة الحالة. إن احتجت مساعدة، تواصل مع الدعم أدناه.",
+    "unavailable_body": "تعذّر معرفة حالة الخدمة. تحتاج مساعدة؟ تواصل مع الدعم أدناه.",
     "need_help": "تحتاج مساعدة؟"
   },
   "common": {
@@ -21,18 +21,24 @@
     "confirm": "تأكيد",
     "next": "التالي",
     "done": "تم",
-    "retry": "إعادة المحاولة",
+    "retry": "حاول مرة أخرى",
     "save": "حفظ",
     "delete": "حذف",
     "close": "إغلاق",
     "copy": "نسخ",
-    "skip": "تخطٍّ",
+    "skip": "تخطّي",
     "clear": "مسح",
     "dismiss": "تجاهل",
     "loading": "جارٍ التحميل"
   },
   "error": {
     "unknown": "حدث خطأ ما. حاول مرة أخرى."
+  },
+  "media": {
+    // MediaView when a picture cannot be fetched: shown only on a large picture, never as a reason or a URL.
+    "unavailable": "الصورة غير متاحة",
+    // Spoken for the frame, which is a button that tries to fetch the picture again. A noun, so no gender form.
+    "unavailable_retry": "الصورة غير متاحة. إعادة المحاولة"
   },
   "notfound": {
     "title": "الصفحة غير موجودة",
@@ -110,12 +116,12 @@
     }
   },
   "relation": {
-    "spouse": "الزوج/الزوجة",
-    "partner": "الشريك",
+    "spouse": "زوج/زوجة",
+    "partner": "زوج/زوجة",
     "parent": "أحد الوالدين",
     "child": "ابن/ابنة",
-    "sibling": "شقيق/شقيقة",
-    "grandparent": "الجد/الجدة",
+    "sibling": "أخ/أخت",
+    "grandparent": "جد/جدة",
     "relative": "قريب",
     "friend": "صديق",
     "guardian": "ولي الأمر",
@@ -126,21 +132,21 @@
   "nav_home": "الرئيسية",
   "nav_card": "البطاقة",
   "nav_meds": "الأدوية",
-  "nav_sessions": "الجلسات",
+  "nav_sessions": "الأجهزة",
   "nav_settings": "الإعدادات",
   "trust_on_device": "على الجهاز",
   "trust_private": "خاص",
   "trust_offline": "يعمل دون اتصال",
   "backup_save_title": "احفظ رمز الاسترداد",
-  "backup_save_body": "هذا هو المفتاح الوحيد الذي يستعيد بياناتك الصحية على جهاز جديد. اكتبه واحتفظ به في مكان آمن، فلا يمكننا استعادته أبدًا.",
+  "backup_save_body": "هذا الرمز وحده يعيد بياناتك الصحية إلى جهاز جديد. اكتبه واحفظه في مكان آمن. إذا فقدته، لا يمكننا استرجاعه.",
   "backup_saved": "حفظته",
   "restore_title": "استعادة بياناتك؟",
-  "restore_body": "وجدنا نسخة احتياطية في حسابك السحابي. أدخل رمز الاسترداد لاستعادة ملفك وأدويتك وسجلك.",
+  "restore_body": "وجدنا نسخة احتياطية في حسابك السحابي. أدخل رمز الاسترداد لاستعادة ملفك الصحي وأدويتك وسجلك.",
   "restore_code_label": "رمز الاسترداد",
-  "restore_error": "الرمز غير صحيح أو لا توجد نسخة احتياطية. حاول مجددًا.",
+  "restore_error": "الرمز غير صحيح أو لا توجد نسخة احتياطية. حاول مرة أخرى.",
   "restore_action": "استعادة",
   "calendar_months": "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر",
-  "calendar_weekdays": "أحد|إثن|ثلا|أرب|خمي|جمع|سبت",
+  "calendar_weekdays": "أحد|اثنين|ثلاثاء|أربعاء|خميس|جمعة|سبت",
   // calendar_weekdays in full, as a screen reader says them.
   "calendar_weekdays_full": "الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت",
   // Screen-reader labels for the date picker's icon-only controls.

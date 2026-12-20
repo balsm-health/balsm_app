@@ -747,8 +747,8 @@ void main() {
     await pumpUntil(tester, find.text('This email already has a Balsm account'));
 
     // Cancel at the confirmation removes nothing.
-    await tapWhenReady(tester, find.text("Remove this phone's data"));
-    await pumpUntil(tester, find.text('Remove the data on this phone?'));
+    await tapWhenReady(tester, find.text('Delete Balsm data on this phone'));
+    await pumpUntil(tester, find.text('Delete Balsm data on this phone?'));
     await tapWhenReady(tester, find.text('Cancel'));
     await settle(tester, 5);
     expect(find.text('This email already has a Balsm account'), findsOneWidget);
@@ -756,9 +756,9 @@ void main() {
     expect(await doseEventCount(), 1);
     expect(await readAttachment(path, owner: offlineId), _attachment);
 
-    await tapWhenReady(tester, find.text("Remove this phone's data"));
-    await pumpUntil(tester, find.text('Remove the data on this phone?'));
-    await tapWhenReady(tester, find.text('Remove'));
+    await tapWhenReady(tester, find.text('Delete Balsm data on this phone'));
+    await pumpUntil(tester, find.text('Delete Balsm data on this phone?'));
+    await tapWhenReady(tester, find.text('Delete'));
     await enterAppAcceptingDisclosure(tester);
 
     expect(await key('balsm.user_id'), E2eFixture.userId);
@@ -1135,9 +1135,9 @@ void main() {
     await settle(tester);
 
     // Storage & sync: iCloud / Google Drive "Coming soon", Balsm Cloud "Go online".
-    await tester.scrollUntilVisible(find.text('Storage & sync'), -200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Storage & cloud'), -200, scrollable: find.byType(Scrollable).first);
     await settle(tester, 2);
-    await tapWhenReady(tester, find.text('Storage & sync'));
+    await tapWhenReady(tester, find.text('Storage & cloud'));
     await pumpUntil(tester, find.text('Balsm Cloud'));
     await settle(tester, 5);
     Finder rowOf(String label) => find.ancestor(of: find.text(label), matching: find.byType(Row)).first;

@@ -1,6 +1,8 @@
 # Claude Code Instructions
 
-Read and follow the agent instructions in the Roadmap repo: [AGENTS.md](../Balsm-Core/agents/rules/AGENTS.md), the shared standards in [Balsm-Core/agents/rules/CODING_STANDARDS.md](../Balsm-Core/agents/rules/CODING_STANDARDS.md), and this repo's own [CODING_STANDARDS.md](./CODING_STANDARDS.md) (Dart style, melos structure, localization, performance).
+Read and follow the shared agent instructions in [.agents/AGENTS.md](./.agents/AGENTS.md) (imported below) and this repo's own [CODING_STANDARDS.md](./CODING_STANDARDS.md) (Dart style, melos structure, localization, performance). The org-wide copies in the sibling `Balsm-Core/agents/rules/` repo (AGENTS.md, CODING_STANDARDS.md) apply as well when that repo is checked out next to this one; when it is not, `.agents/AGENTS.md` and this repo's files are the source.
+
+@.agents/AGENTS.md
 
 ## Patient-App-Specific Notes
 

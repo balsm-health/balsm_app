@@ -13,6 +13,14 @@ Format — one entry per lesson, newest first:
 
 ---
 
+### Stay in balsm_app; report other repos' bugs, don't fix them (2026-12-14)
+- **Mistake:** reviewing Google/Apple sign-in, I found a bug in `Balsm-API-DotNet` (Apple's `account-deleted`
+  event not handled), then switched that repo to a new branch and edited its handler, tests and changelog. The team
+  only works in this repo.
+- **Rule:** other repos next to this one (`Balsm-API-DotNet`, `website`, `Balsm-Core`) are read-only for agents
+  working here: read them to check the contract (`git show origin/<branch>:<path>`), never switch their branch, edit,
+  commit or push. Report what is wrong there, with file and line, for that repo's team to fix.
+
 ### No logical conditions in tests (2026-12-11)
 - **Mistake:** to split text contrast out of the real-font sweeps, `ScreenHarness.verify` grew a
   `{bool textContrast = true}` flag checked with `if`, next to an existing `if (textScale >= largeTextScale)`, and the
@@ -100,3 +108,10 @@ Format — one entry per lesson, newest first:
   later pass: add roles, labels, state and a guideline test in the same PR (see `CLAUDE.md`, Working Rules, and
   `CODING_STANDARDS.md` §15). Nested `Semantics` that set the same flag don't merge — use the shared widgets'
   `button:` / `semanticLabel:` parameters or wrap the call site, not both.
+
+- **Rule (2026-12-13):** on #213 the user rejected suggested wording that was longer than the original, Arabic that
+  only Egyptians use (`ألية`, `صورة دم`, `السونار`), formal Arabic (`صراحةً`, `لا تتم جدولة`), and a vague status
+  (`كل شيء يعمل`). For any copy change: keep the new text within the original length + 10%; write simple, everyday
+  Arabic that every Arab reader understands the same way; check each word for a second reading (unvowelled `أُخذ`,
+  `مرفق`, `قادم` for a due dose); and have a doctor confirm medical words before they ship.
+

@@ -1,0 +1,9 @@
+This update makes Balsm quicker to open, easier to read and safer to leave.
+
+• Sign in with Apple or Google, or link them to the account you already have
+• Add or remove ways to sign in from Connected accounts
+• Deleting your account now checks it's you and confirms by email, with 7 days to change your mind
+• Full TalkBack and VoiceOver support
+• Text up to 200%, plus Bold Text and Increase Contrast
+• Pregnancy pictures stay on your phone, even offline
+• Clearer error messages and many fixes

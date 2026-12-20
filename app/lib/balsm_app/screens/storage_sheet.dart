@@ -68,7 +68,7 @@ bool careSyncsToCloud(PatientAppState s) =>
 String locSummary(StorageStrings s, List<StorageTarget> targets) => switch (targets.length) {
       0 => s.store_device_only_sum,
       1 => s.store_device_plus(targets.first.label(s)),
-      _ => s.store_device_plus_n('${targets.length}'),
+      _ => s.store_device_plus_n(targets.length),
     };
 
 class _StorageSyncSheet extends ConsumerStatefulWidget {

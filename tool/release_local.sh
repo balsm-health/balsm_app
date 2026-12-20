@@ -93,8 +93,12 @@ case "$CHANNEL" in
   beta)       ENVF=staging; PLAY_TRACK=alpha;      PLAY_STATUS=completed ;;
   production) ENVF=prod;    PLAY_TRACK=production; PLAY_STATUS=draft ;;
 esac
-BUILD_NAME="$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)"
-[ -n "$BUILD_NAME" ] || die "no version in app/pubspec.yaml"
+# Releases are tags: a release tag on HEAD (Promote's) names the version,
+# since app/pubspec.yaml is raised only when a production release is recorded.
+# Without one, the pubspec version.
+BUILD_NAME="$(git tag --points-at HEAD | sed -E -n 's/^v([0-9]+\.[0-9]+\.[0-9]+)(-(alpha|beta)\.[0-9]+)?$/\1/p' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)"
+[ -n "$BUILD_NAME" ] || BUILD_NAME="$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)"
+[ -n "$BUILD_NAME" ] || die "no release tag on HEAD and no version in app/pubspec.yaml"
 LABEL="v$BUILD_NAME-$CHANNEL (build $BUILD_NUMBER, local)"
 
 # ── Config ────────────────────────────────────────────────────────────────

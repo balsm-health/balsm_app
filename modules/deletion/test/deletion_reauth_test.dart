@@ -66,7 +66,7 @@ void main() {
     expect(port.asked, [DeletionReauthProvider.apple]);
     expect(api.intakeProofs.first, isNull);
     expect(api.intakeProofs.last?.toJson(), {'method': 'apple', 'id_token': 'apple.jwt', 'nonce': 'raw'});
-    expect(find.text('Check your email to confirm deleting your account'), findsOneWidget);
+    expect(find.text('Check your email'), findsOneWidget);
   });
 
   testWidgets('Google sends its token', (tester) async {
@@ -119,7 +119,7 @@ void main() {
 
     expect(find.text("Confirm it's you"), findsNothing);
     expect(api.intakeProofs, [null]);
-    expect(find.text('Check your email to confirm deleting your account'), findsOneWidget);
+    expect(find.text('Check your email'), findsOneWidget);
   });
 
   testWidgets('device-only accounts never see the sheet', (tester) async {
@@ -132,7 +132,7 @@ void main() {
   });
 
   for (final (code, message) in [
-    ('ReauthFailed', "That didn't match your account"),
+    ('ReauthFailed', "That doesn't match your account"),
     ('ReauthRequired', "Sign in again to confirm it's you."),
   ]) {
     testWidgets('403 $code shows our own message', (tester) async {

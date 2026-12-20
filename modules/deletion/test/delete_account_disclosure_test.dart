@@ -50,7 +50,7 @@ void main() {
   testWidgets('the three disclosure columns are all present', (tester) async {
     await pump(tester);
 
-    expect(find.text('Retained'), findsOneWidget);
+    expect(find.text('Kept'), findsOneWidget);
     expect(find.text('Deleted'), findsOneWidget);
     expect(find.text('Wiped'), findsOneWidget);
   });

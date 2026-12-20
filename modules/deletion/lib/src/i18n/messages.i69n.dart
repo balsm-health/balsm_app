@@ -33,19 +33,19 @@ class Messages implements i69n.I69nMessageBundle {
   String get publicCancelAction => "Cancel deletion";
   String get dataHeading => "What happens to your data";
   String get dataIntro =>
-      "Deleting your account is permanent. Here is exactly what is kept, removed, and wiped.";
-  String get columnRetained => "Retained";
+      "Deleting your account is permanent. Here is exactly what is kept, deleted, and wiped.";
+  String get columnRetained => "Kept";
   String get columnDeleted => "Deleted";
   String get columnWiped => "Wiped";
-  String get itemDisclosureRecord => "Disclosure record";
+  String get itemDisclosureRecord => "Acceptance record";
   String get itemDeletionLog => "Deletion log";
   String get itemAccount => "Account";
   String get itemHandle => "Handle";
-  String get itemSessions => "Sessions";
+  String get itemSessions => "Sign-ins";
   String get itemCareTeamCloud => "Care team (cloud copy)";
-  String get itemPhiDevice => "All PHI on device";
+  String get itemPhiDevice => "All health data on device";
   String get itemCareTeam => "Care team";
-  String get itemPhiServer => "All PHI on server (after grace)";
+  String get itemPhiServer => "All health data on server (after grace period)";
   String get requestDeletion => "Request account deletion";
   String get safeBody => "Your account is safe. Nothing was deleted.";
   String get returnHome => "Return to home";
@@ -56,10 +56,9 @@ class Messages implements i69n.I69nMessageBundle {
   String get confirmBody =>
       "This schedules your account for permanent deletion. You can cancel any time before the grace period ends.";
   String get confirmAction => "Yes, delete my account";
-  String get checkEmailTitle =>
-      "Check your email to confirm deleting your account";
+  String get checkEmailTitle => "Check your email";
   String get checkEmailBody =>
-      "We sent a link to your email. Your account is scheduled for deletion only after you open it and confirm. The link works once and expires in 24 hours.";
+      "We sent a link to your email. Deletion is scheduled only after you open the link and confirm. The link works once and expires in 24 hours.";
   String get deleteNowAction => "Delete now (dev)";
   String get deleteNowTitle => "Delete this account now?";
   String get deleteNowBody =>
@@ -80,7 +79,7 @@ class Messages implements i69n.I69nMessageBundle {
       "Changed your mind? You can cancel the deletion and keep your account.";
   String get soon => "soon";
   String get publicConfirmBody =>
-      "This permanently schedules your account for deletion. You can cancel during the grace period.";
+      "This schedules your account for permanent deletion. You can cancel during the grace period.";
   String deletedOn(String date) =>
       "Your account will be permanently deleted on $date.";
   String get reauthTitle => "Confirm it's you";
@@ -95,18 +94,17 @@ class Messages implements i69n.I69nMessageBundle {
   String get reauthGoogle => "Continue with Google";
   String get reauthSocialFailed => "Couldn't confirm your sign-in. Try again.";
   String get reauthFailed =>
-      "That didn't match your account. Check your password, or continue with the account you signed up with.";
+      "That doesn't match your account. Check your password, or sign in the way you signed up.";
   String get reauthRequired => "Sign in again to confirm it's you.";
   String get tooManyAttempts =>
       "Too many attempts. Wait a few minutes and try again.";
   String checkEmailSentTo(String email) =>
-      "We sent a link to $email. Your account is scheduled for deletion only after you open it and confirm. The link works once and expires in 24 hours.";
+      "We sent a link to $email. Deletion is scheduled only after you open the link and confirm. The link works once and expires in 24 hours.";
   String get resendEmail => "Resend email";
   String resendIn(String time) => "Resend in $time";
   String get resendSent =>
       "We sent a new link. The previous one no longer works.";
-  String get resendLimited =>
-      "You've asked for several emails. Try again later.";
+  String get resendLimited => "Too many requests. Try again later.";
   String get cancelRequest => "Cancel request";
   String get viewRequest => "View deletion request";
   String get linkConfirmTitle => "Confirm account deletion";
@@ -134,7 +132,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get reauthResendCode => "Resend code";
   String reauthResendCodeIn(String time) => "Resend code in $time";
   String get reauthNoEmail =>
-      "There's no email address on this account to send a code to.";
+      "This account has no email address, so we can't send a code.";
   String get reauthUnavailable =>
       "This device can't confirm your sign-in. Try on the device you use to sign in.";
   String get scheduledDateUnknown =>

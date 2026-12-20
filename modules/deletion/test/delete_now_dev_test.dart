@@ -155,7 +155,7 @@ void main() {
     await reauthWithPassword(tester);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining("That didn't match your account"), findsOneWidget);
+    expect(find.textContaining("That doesn't match your account"), findsOneWidget);
     expect(signedOut, isFalse);
   });
 }

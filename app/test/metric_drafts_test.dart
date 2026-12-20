@@ -10,6 +10,34 @@ import 'package:self_report/self_report.dart';
 void main() {
   BpDraft typeBp(String digits) => digits.split('').fold(const BpDraft(), (d, k) => d.key(k));
 
+  group('what a typed number is told', () {
+    test('systolic 6 is still on its way, 5 and 261 are not', () {
+      expect(typeBp('6').issue, isNull);
+      expect(typeBp('5').issue, (BpField.systolic, VitalIssue.tooLow));
+      expect(typeBp('261').issue, (BpField.systolic, VitalIssue.tooHigh));
+    });
+
+    test('a swapped pair is named, a good pair has no issue', () {
+      final swapped = '120'.split('').fold(typeBp('80').focus(systolic: false), (d, k) => d.key(k));
+      expect(swapped.issue, (BpField.systolic, VitalIssue.systolicNotAboveDiastolic));
+      expect(typeBp('12080').issue, isNull);
+    });
+
+    test('glucose, oxygen and pulse follow the same rule', () {
+      expect(const GlucoseDraft(digits: '1').issue, isNull);
+      expect(const GlucoseDraft(digits: '601').issue, VitalIssue.tooHigh);
+      expect(const Spo2Draft('4').issue, VitalIssue.tooLow);
+      expect(const PulseDraft(digits: '221').issue, VitalIssue.tooHigh);
+      expect(const PulseDraft(digits: '221', counting: true).issue, isNull);
+    });
+
+    test('weight: 0 is on its way to 0.5, 0.1 is too low, 501 is too high', () {
+      expect(const WeightDraft(kg: '0').issue, isNull);
+      expect(const WeightDraft(kg: '0', decimals: '1', hasDot: true).issue, VitalIssue.tooLow);
+      expect(const WeightDraft(kg: '501').issue, VitalIssue.tooHigh);
+    });
+  });
+
   group('blood pressure', () {
     test('three systolic digits move on to diastolic by themselves', () {
       final d = typeBp('120');

@@ -132,7 +132,7 @@ void main() {
     );
     expect(find.text('Google is now linked.'), findsOneWidget);
     expect(
-      find.text('You can sign in with Google or with your email. We sent a heads-up to \u2066$email\u2069.'),
+      find.text('You can sign in with Google or with your email. We emailed \u2066$email\u2069 about this.'),
       findsOneWidget,
       reason: 'the account may have no password, so it never promises one',
     );
@@ -255,7 +255,7 @@ void main() {
     );
     expect(find.text('Apple is now linked.'), findsOneWidget);
     expect(
-      find.text('You can sign in with Apple or with your email. We sent a heads-up to \u2066$email\u2069.'),
+      find.text('You can sign in with Apple or with your email. We emailed \u2066$email\u2069 about this.'),
       findsOneWidget,
     );
     expect(find.textContaining('Google'), findsNothing);
@@ -278,7 +278,7 @@ void main() {
     await show(tester, c, provider: LinkProvider.apple, address: '');
     await settle(tester);
     expect(
-      find.text('You can sign in with Apple or with your email. We sent a heads-up to your account\u2019s email.'),
+      find.text('You can sign in with Apple or with your email. We emailed you about this.'),
       findsOneWidget,
     );
     await expectAccessible(tester);

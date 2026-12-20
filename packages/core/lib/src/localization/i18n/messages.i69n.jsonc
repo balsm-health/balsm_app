@@ -3,7 +3,7 @@
   "_i69n_language": "en",
   "status": {
     "title": "Service status",
-    "operational": "All systems operational",
+    "operational": "Everything is working",
     "degraded": "Degraded performance",
     "down": "Service disruption",
     "unknown": "Status unknown",
@@ -11,7 +11,7 @@
     "no_incidents": "No incidents",
     "incident": "Incident",
     "unavailable": "Status unavailable",
-    "unavailable_body": "We could not reach the status service. If you need help, contact support below.",
+    "unavailable_body": "We could not check the service status. Need help? Contact support below.",
     "need_help": "Need help?"
   },
   "common": {
@@ -33,6 +33,12 @@
   },
   "error": {
     "unknown": "Something went wrong. Please try again."
+  },
+  "media": {
+    // MediaView when a picture cannot be fetched: shown only on a large picture, never as a reason or a URL.
+    "unavailable": "Picture unavailable",
+    // Spoken for the frame, which is a button that tries to fetch the picture again.
+    "unavailable_retry": "Picture unavailable. Retry"
   },
   "notfound": {
     "title": "Page not found",
@@ -126,13 +132,13 @@
   "nav_home": "Home",
   "nav_card": "Card",
   "nav_meds": "Meds",
-  "nav_sessions": "Sessions",
+  "nav_sessions": "Devices",
   "nav_settings": "Settings",
   "trust_on_device": "On-device",
   "trust_private": "Private",
-  "trust_offline": "Offline-ready",
+  "trust_offline": "Works offline",
   "backup_save_title": "Save your recovery code",
-  "backup_save_body": "This is the only key that can restore your health data on a new device. Write it down and keep it safe — we can never recover it.",
+  "backup_save_body": "Only this code gets your health data back on a new device. Write it down and keep it safe. If you lose it, we cannot get it back.",
   "backup_saved": "I've saved it",
   "restore_title": "Restore your data?",
   "restore_body": "We found a backup in your cloud. Enter your recovery code to restore your profile, medications, and history.",

@@ -7,33 +7,41 @@ import 'messages.i69n.dart';
 String get _languageCode => 'ar';
 String get _localeName => 'ar';
 
-String _plural(int count, {String? zero, String? one, String? two, String? few, String? many, String? other}) =>
-    i69n.plural(count, _languageCode, zero: zero, one: one, two: two, few: few, many: many, other: other);
+String _plural(int count,
+        {String? zero,
+        String? one,
+        String? two,
+        String? few,
+        String? many,
+        String? other}) =>
+    i69n.plural(count, _languageCode,
+        zero: zero, one: one, two: two, few: few, many: many, other: other);
 
 class Messages_ar extends Messages {
   const Messages_ar();
   String get title => "الجلسات النشطة";
   String get current => "الجلسة الحالية";
   String get revoke => "تسجيل الخروج";
-  String get offline => "يحتاج نشاط تسجيل الدخول إلى اتصال بالإنترنت.";
-  String get loadError => "تعذّر تحميل الجلسات.";
+  String get offline => "تحتاج إلى الإنترنت لعرض أجهزتك.";
+  String get loadError => "تعذّر تحميل أجهزتك. حاول مرة أخرى.";
   String get signOutAll => "تسجيل الخروج من كل الأجهزة";
   String get signOutAllTitle => "تسجيل الخروج من كل الأجهزة؟";
   String get signOutAllBody =>
-      "سيُنهي هذا كل الجلسات على جميع الأجهزة، بما فيها هذا الجهاز. ستحتاج إلى تسجيل الدخول مجددًا.";
+      "سنسجّل خروجك من كل أجهزتك، بما فيها هذا الجهاز. وعليك تسجيل الدخول مرة أخرى.";
   String signedOutCount(int n) =>
-      "تم تسجيل الخروج من ${_plural(n, one: 'جلسة واحدة', two: 'جلستين', few: '$n جلسات', many: '$n جلسة', other: '$n جلسة')}.";
-  String get empty => "لا توجد جلسات نشطة.";
+      "تم تسجيل الخروج من ${_plural(n, one: 'جهاز واحد', two: 'جهازين', few: '$n أجهزة', many: '$n جهازًا', other: '$n جهاز')}.";
+  String get empty => "لا توجد أجهزة.";
   String get thisDevice => "هذا الجهاز";
-  String get revokeTitle => "إنهاء الجلسة؟";
-  String revokeBody(String device) => "تسجيل الخروج من \"$device\"؟ سيحتاج ذلك الجهاز إلى تسجيل الدخول مجددًا.";
-  String get revokeAction => "إنهاء";
-  String get revoked => "تم إنهاء الجلسة.";
-  String firstSeen(String date) => "أول ظهور $date";
+  String get revokeTitle => "تسجيل الخروج من هذا الجهاز؟";
+  String revokeBody(String device) =>
+      "تسجيل الخروج من \"$device\"؟ سيحتاج هذا الجهاز إلى تسجيل الدخول مرة أخرى.";
+  String get revokeAction => "تسجيل الخروج";
+  String get revoked => "تم تسجيل الخروج.";
+  String firstSeen(String date) => "الدخول: $date";
   String lastActive(String time) => "آخر نشاط $time";
   String get deviceGeneric => "جهاز";
-  String get deviceWeb => "الويب";
-  String get deviceDesktop => "سطح المكتب";
+  String get deviceWeb => "متصفح";
+  String get deviceDesktop => "كمبيوتر";
   String get justNow => "الآن";
   String minutesAgo(int n) =>
       "قبل ${_plural(n, one: 'دقيقة', two: 'دقيقتين', few: '$n دقائق', many: '$n دقيقة', other: '$n دقيقة')}";
@@ -46,7 +54,8 @@ class Messages_ar extends Messages {
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
-      return (this[key.substring(0, index)] as i69n.I69nMessageBundle)[key.substring(index + 1)];
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
     }
     switch (key) {
       case 'title':

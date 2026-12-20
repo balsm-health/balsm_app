@@ -373,6 +373,49 @@ void main() {
   });
 
   for (final ar in [false, true]) {
+    testWidgets('blood pressure: a number out of range says so in words and passes the guidelines (${ar ? 'ar' : 'en'})',
+        (tester) async {
+      final (s, handle) = await pump(tester, form(CheckInMetric.bloodPressure), ar: ar);
+      final c = s.strings.checkin;
+      // 2, 6, 1 → systolic 261: no longer on its way to a valid number.
+      for (final key in ['2', '6', '1']) {
+        await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text(key)));
+      }
+      await tester.pump();
+      final message = c.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender);
+      expect(find.text(message), findsOne);
+      expect(find.bySemanticsLabel(message), findsWidgets);
+      await expectAccessible(tester, shared: [find.byType(NumPad)]);
+      handle.dispose();
+    });
+
+    testWidgets('blood pressure: a swapped pair names the rule (${ar ? 'ar' : 'en'})', (tester) async {
+      final (s, handle) = await pump(tester, form(CheckInMetric.bloodPressure), ar: ar);
+      // 80 / 120: systolic 80 moves on to diastolic by hand, then 120.
+      for (final key in ['8', '0']) {
+        await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text(key)));
+      }
+      await tester.tap(find.bySemanticsLabel(RegExp(s.strings.checkin.dia)).first);
+      await tester.pump();
+      for (final key in ['1', '2', '0']) {
+        await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text(key)));
+      }
+      await tester.pump();
+      expect(find.text(s.strings.checkin.err_bp_order), findsOne);
+      handle.dispose();
+    });
+
+    testWidgets('blood pressure: a number still on its way shows no message (${ar ? 'ar' : 'en'})', (tester) async {
+      final (s, handle) = await pump(tester, form(CheckInMetric.bloodPressure), ar: ar);
+      // "6" is on its way to "60".
+      await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text('6')));
+      await tester.pump();
+      expect(find.text(s.strings.checkin.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender)), findsNothing);
+      handle.dispose();
+    });
+  }
+
+  for (final ar in [false, true]) {
     testWidgets('pain: one adjustable slider with the level in words (${ar ? 'ar' : 'en'})', (tester) async {
       final (s, handle) = await pump(tester, form(CheckInMetric.pain), ar: ar);
       final c = s.strings.checkin;
