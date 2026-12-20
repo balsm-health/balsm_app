@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// `CHANGELOG.md` and the version being built must agree: every change adds a
-/// line under the top section, and that section is the release in
-/// `app/pubspec.yaml`. See CODING_STANDARDS.md, "Versioning and the changelog".
+/// `CHANGELOG.md` and the version being built must agree: the top section is
+/// never newer than the release in `app/pubspec.yaml`. Promote's record pull
+/// request raises both together; a version set by hand (the `set-version`
+/// label) gets its section when Promote collects the notes. See
+/// CODING_STANDARDS.md, "Versioning and the changelog".
 void main() {
   final changelog = File('../CHANGELOG.md').readAsStringSync();
   // The version this checkout builds, without the build number.
@@ -12,12 +14,12 @@ void main() {
       RegExp(r'^version:\s*([0-9.]+)', multiLine: true).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1)!;
   final sections = RegExp(r'^## \[([^\]]+)\] - (.+)$', multiLine: true).allMatches(changelog).toList();
 
-  test('the top section is the version being built', () {
+  test('the top section is not newer than the version being built', () {
     expect(sections, isNotEmpty, reason: 'no "## [x.y.z] - …" heading in CHANGELOG.md');
     expect(
-      sections.first.group(1),
-      building,
-      reason: 'raise app/pubspec.yaml and the top heading of CHANGELOG.md together',
+      _compare(building, sections.first.group(1)!),
+      greaterThanOrEqualTo(0),
+      reason: 'CHANGELOG.md tops at ${sections.first.group(1)}, newer than $building in app/pubspec.yaml',
     );
   });
 
