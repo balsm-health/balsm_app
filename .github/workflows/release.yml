@@ -21,12 +21,11 @@ name: Release
 # release someone on the team starts (Promote, or a tag pushed by hand)
 # uploads anything.
 #
-# Release tags also upload to App Store Connect (TestFlight), Google Play and
-# Huawei AppGallery: see the store jobs at the end and docs/releasing.md →
-# Store uploads. Production tags then submit what was uploaded for store
-# review, behind their own approval (store-submission environment): see the
-# submit-* jobs and docs/releasing.md → Store submission. Alpha and beta are
-# never submitted.
+# Production tags also upload to App Store Connect (TestFlight), Google Play
+# and Huawei AppGallery, then submit what was uploaded for store review,
+# behind their own approval (store-submission environment): see the store and
+# submit-* jobs at the end and docs/releasing.md → Store uploads. Alpha and
+# beta are staging builds and go to Firebase testers only, never to a store.
 #
 # Release tags send the signed APK and ad-hoc IPA to the channel's Firebase
 # App Distribution group (the firebase-distribution job), signing in to Google
@@ -746,23 +745,23 @@ jobs:
           curl -fsS --retry 5 --retry-delay 5 https://app.balsm.health/.well-known/apple-app-site-association | python3 -c "import json,sys; json.load(sys.stdin); print('ok   apple-app-site-association')"
 
   # ── Store uploads ────────────────────────────────────────────────────────
-  # Release tags only (alpha, beta, production), and only once the GitHub
-  # Release exists, i.e. every build of the tag succeeded. The upload jobs
-  # submit nothing for store review and start no rollout: TestFlight gets a
-  # build, Play gets a release (a draft for production), AppGallery gets a
-  # package on the version being edited. For a production tag the submit-*
-  # jobs after them send those uploads to review, behind a second approval
-  # (store-submission); alpha and beta stay in the consoles (docs/releasing.md).
+  # Production tags only, and only once the GitHub Release exists, i.e. every
+  # build of the tag succeeded. Alpha and beta are built against staging and
+  # go to Firebase testers only: a staging build never reaches a store. The
+  # upload jobs submit nothing for store review and start no rollout:
+  # TestFlight gets a build, Play a draft release, AppGallery a package on the
+  # version being edited. The submit-* jobs after them send those uploads to
+  # review, behind a second approval (store-submission; docs/releasing.md).
   #
   # Store signing is production: every store job runs in the
   # release-production environment, which holds the store secrets and waits
-  # for one of its reviewers before each upload, alpha and beta included. The
+  # for one of its reviewers before each upload. The
   # reviewer sees the finished builds before they reach a store; a production
   # tag pushed by hand (which Promote never saw) waits the same way. A job
   # whose secrets are missing warns and passes, so a fork or an unconfigured
   # repo still releases.
 
-  # iOS → App Store Connect (TestFlight), every channel. Its own build: the
+  # iOS → App Store Connect (TestFlight), production only. Its own build: the
   # `ios` job exports an ad-hoc IPA (for Firebase) with the repo's ad-hoc
   # profile, and App Store Connect takes only an App Store-signed one, whose
   # profile and secrets live in the release-production environment.
@@ -776,6 +775,7 @@ jobs:
     needs: [setup, github-release]
     if: >-
       always() && github.ref_type == 'tag' && needs.setup.outputs.distribute == 'true'
+      && needs.setup.outputs.channel == 'production'
       && needs.github-release.result == 'success'
     runs-on: macos-latest
     environment: release-production
@@ -922,16 +922,15 @@ jobs:
                   "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
           fi
 
-  # Android → Google Play, the signed app bundle from the `android` job.
-  #   alpha      → internal testing   (completed)
-  #   beta       → closed testing "alpha" track (completed)
-  #   production → production, as a DRAFT release: a person sets the rollout
-  #                and sends it for review in Play Console.
+  # Android → Google Play, the signed app bundle from the `android` job, to
+  # the production track as a DRAFT release: submit-google-play (or a person
+  # in Play Console) sets the rollout and sends it for review.
   google-play:
     name: Google Play (${{ needs.setup.outputs.channel }})
     needs: [setup, android, github-release]
     if: >-
       always() && github.ref_type == 'tag' && needs.setup.outputs.distribute == 'true'
+      && needs.setup.outputs.channel == 'production'
       && needs.github-release.result == 'success'
     runs-on: ubuntu-latest
     environment: release-production
@@ -959,16 +958,6 @@ jobs:
           else
             echo "::warning::No signed app bundle (ANDROID_KEYSTORE_BASE64 is not set) — Google Play upload skipped. See docs/ci-secrets.md."
           fi
-      - name: Pick the track
-        id: track
-        if: env.HAS_PLAY == 'true' && env.SIGNED == 'true'
-        run: |
-          case "${{ needs.setup.outputs.channel }}" in
-            alpha)      echo "track=internal"   >> "$GITHUB_OUTPUT"; echo "status=completed" >> "$GITHUB_OUTPUT" ;;
-            beta)       echo "track=alpha"      >> "$GITHUB_OUTPUT"; echo "status=completed" >> "$GITHUB_OUTPUT" ;;
-            production) echo "track=production" >> "$GITHUB_OUTPUT"; echo "status=draft"     >> "$GITHUB_OUTPUT" ;;
-            *) echo "::error::no Play track for channel ${{ needs.setup.outputs.channel }}"; exit 1 ;;
-          esac
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: env.HAS_PLAY == 'true' && env.SIGNED == 'true'
         with:
@@ -990,14 +979,14 @@ jobs:
           packageName: app.balsm.health
           releaseFiles: dist/balsm-${{ needs.setup.outputs.channel }}.aab
           releaseName: ${{ needs.setup.outputs.tag }} (${{ needs.setup.outputs.build_number }})
-          track: ${{ steps.track.outputs.track }}
-          status: ${{ steps.track.outputs.status }}
+          track: production
+          status: draft
       - name: Summary
         if: env.HAS_PLAY == 'true' && env.SIGNED == 'true'
         id: uploaded
         run: |
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
-          echo "Uploaded ${{ needs.setup.outputs.tag }} to Google Play track **${{ steps.track.outputs.track }}** (status ${{ steps.track.outputs.status }})." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded ${{ needs.setup.outputs.tag }} to Google Play track **production** (status draft)." >> "$GITHUB_STEP_SUMMARY"
 
   # Android → Huawei AppGallery, the signed APK from the `android` job
   # (tool/appgallery_upload.sh). The package lands on the version being edited
@@ -1008,6 +997,7 @@ jobs:
     needs: [setup, android, github-release]
     if: >-
       always() && github.ref_type == 'tag' && needs.setup.outputs.distribute == 'true'
+      && needs.setup.outputs.channel == 'production'
       && needs.github-release.result == 'success'
     runs-on: ubuntu-latest
     environment: release-production
