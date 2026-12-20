@@ -12,8 +12,11 @@ approves a tag, and production is that same commit tagged again.
 | `v0.2.0-beta.N` | beta | staging | Firebase `beta-testers` (wider testers) |
 | `v0.2.0` | production | prod | Firebase `production`, the stores (uploaded, then submitted for review after its own approval: [Store submission](#store-submission)), app.balsm.health |
 
-`N` counts up from 1 for each version. The version in a tag is always the
-`version:` in `app/pubspec.yaml` at that commit, and only Promote raises it.
+`N` counts up from 1 for each version. Releases are tags, never commits:
+Promote works out the version from the changelog notes and puts it in the
+tag, and the build takes it from there. `version:` in `app/pubspec.yaml`
+follows after a production release, through the pull request Promote opens
+(step 6 below).
 
 Every push to `main` also builds every platform, to prove it still builds.
 It uploads nothing and makes no release: only a release the team starts
@@ -26,13 +29,12 @@ does.
    Unfinished work stays behind a feature flag, so `main` can be released at
    any commit.
 2. **Send a build to QA.** Actions → **Promote** → Run workflow, channel
-   `alpha`, source `main`. It collects the notes into `CHANGELOG.md`, raises
-   the version in `app/pubspec.yaml` by the largest change among them (from
-   the last production release), and commits that to `main` as
-   `[Release] <version>: collect the changelog`. Then it tags that commit
-   `v<version>-alpha.<next>` and starts the release build, which uploads to
-   the `alpha-testers` group. A commit SHA as the source works only when
-   there are no notes left to collect.
+   `alpha`, source `main` (or a commit on it). It works out the version: the
+   last production release, raised by the largest change among the notes
+   that release did not ship. It tags the commit `v<version>-alpha.<next>`,
+   commits nothing, and starts the release build, which uploads to the
+   `alpha-testers` group with the notes as its release notes. With no notes
+   since the last release it stops.
 3. **QA finds a bug:** fix it on `main` with a pull request and its note,
    then promote to alpha again. The fix joins the same version (it is not
    released yet), and the new build is `alpha.<next>`.
@@ -42,8 +44,13 @@ does.
    beta tag. The run waits for a reviewer of the `release-production`
    environment to approve, then tags the same commit `v0.2.0` and starts the
    production build.
-6. **After the stores serve it,** change the version's changelog heading from
-   `Unreleased` to the date, in a normal pull request.
+6. **Record it:** the production run then opens a pull request into `main`,
+   `[Release] <version>: record the changelog`, with the version's section
+   in `CHANGELOG.md`, `version:` in `app/pubspec.yaml`, and the notes it
+   shipped deleted. Merge it like any other. Nothing waits on it: the next
+   release already leaves out the notes this one shipped (it reads them at
+   the `v<version>` tag). When the stores serve the version, change its
+   heading from `Unreleased` to the date, in a normal pull request.
 
 The production build is compiled again, not copied from the tested one: the
 backend URLs are fixed at build time, so the staging build QA had cannot go to
@@ -533,14 +540,13 @@ so a tag pushed by hand is held to the same rules:
 
 - The tag is exactly `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N` or `vX.Y.Z`. A typo
   such as `v0.2.0-alpa` fails instead of releasing to production.
-- The version in the tag matches `app/pubspec.yaml` at the commit.
 - A production tag sits on a commit that already has an alpha or beta release
   of the same version that finished (its GitHub Release exists, which happens
   only when every build succeeded), so nothing reaches the stores that testers
   never had.
 - Promote only sends commits on `main` (or a `release/**` hotfix branch) to
-  testers, never reuses a tag that exists, and refuses an alpha of a version
-  already released when there are no notes to raise it.
+  testers, never reuses a tag that exists, and refuses an alpha when no
+  note is left that the last production release did not ship.
 
 The build number is the UTC time when the release run started
 (`YYDDDHHMM`, see [Build numbers](#build-numbers)), so it rises with every
@@ -577,12 +583,13 @@ actors can still create, move or delete release tags.
 
 ## Setup (once, repo admin)
 
-- **Promote commits to `main`**: Settings → Rules → the `main` ruleset →
-  Bypass list → add **GitHub Actions** (always allow). Promote pushes the
-  collected changelog and raised version straight to the branch; without the
-  bypass the ruleset refuses it and Promote stops before tagging. Do the same
-  for any `release/**` ruleset. Every workflow with `contents: write` can then
-  push to `main`, so keep that permission to Promote and Release.
+- **No branch bypass is needed.** Promote only creates tags and, after a
+  production release, a `changelog/v<version>` branch; it never pushes to
+  `main`. To let it open the record pull request itself, turn on Settings →
+  Actions → General → **Allow GitHub Actions to create and approve pull
+  requests**; without it the run links the branch for you to open the pull
+  request. A pull request opened by Actions starts no workflows: close and
+  reopen it (or push to it) to run CI before merging.
 - **Environment `release-production`**: Settings → Environments → New
   environment, add the required reviewers. Without reviewers, production
   promotions run without waiting.

@@ -225,11 +225,13 @@ and never raises the version.
 only version in the repo: the packages under `packages/` and `modules/` ship
 inside the app, never on their own, so they carry none.
 
-**Pull requests never change it.** It rises when the team sends a build to
-testers: the Promote workflow (alpha) collects the changelog notes, raises the
-version by the largest change among them, and commits both to the branch
-before tagging. One release takes one raise, however many pull requests it
-holds.
+**Pull requests never change it.** The release version is worked out when the
+team sends a build to testers: the Promote workflow (alpha) raises the last
+production release by the largest change among the changelog notes it did not
+ship, and puts that version in the tag; nothing is committed. After a
+production release, Promote opens a pull request that records it: the
+version's `CHANGELOG.md` section, `version:` set to it, the shipped notes
+deleted. One release takes one raise, however many pull requests it holds.
 
 | The change | Its note | Raise | Example |
 |---|---|---|---|
@@ -243,9 +245,10 @@ holds.
   released takes later notes without rising again, unless they need a bigger
   raise: fixes during QA stay on `0.2.0`; a breaking note makes it `1.0.0`.
   Before the first production release, the version being built takes every
-  note.
-- `+BUILD` goes up by one with every collect. Store builds take their build
-  number from the release workflow's run number, which only rises.
+  note. Notes still in `changelog.d/` that the last release shipped (its
+  record pull request not merged yet) are not counted again.
+- The build number is not the pubspec `+BUILD`: release builds take the UTC
+  time as `YYDDDHHMM`, which only rises (`docs/releasing.md` → Build numbers).
 - A hotfix is a pull request with a note into a `release/**` branch cut from
   the released tag; Promote it and it becomes a PATCH on that line.
 - The **Changelog note** check (`.github/workflows/changelog-note.yml`) fails a
@@ -266,8 +269,9 @@ holds.
 
 - **A pull request writes a note, not `CHANGELOG.md`.** One file in
   `changelog.d/`, named `<pr or issue>.<group>[.major|.minor].md`, whose text
-  is the line; `changelog.d/README.md` has the details. Promote moves it into
-  `CHANGELOG.md` at release, under the version it raised to.
+  is the line; `changelog.d/README.md` has the details. The release notes
+  are built from it, and after a production release Promote's record pull
+  request moves it into `CHANGELOG.md` under that version.
 - **Every version has its own section**, newest first, with its lines grouped
   as **Added**, **Changed**, **Fixed**, **Removed** or **Security** (only the
   groups a section uses). The sections below the top are never renamed or

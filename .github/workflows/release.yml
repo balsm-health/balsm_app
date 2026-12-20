@@ -6,9 +6,9 @@ name: Release
 #   v1.2.0-alpha.N → alpha (staging backend, Firebase alpha-testers)
 #   v1.2.0-beta.N  → beta  (staging backend, Firebase beta-testers)
 #   v1.2.0         → production (prod backend, Firebase production, web deploy)
-# The version in the tag must be the one in app/pubspec.yaml at that commit,
-# and a production tag must sit on a commit QA already had as an alpha or
-# beta. Anything else fails before it builds. Tags are normally made by the
+# The version is the one in the tag (Promote works it out from the changelog
+# notes; app/pubspec.yaml is not raised until the release is recorded), and a
+# production tag must sit on a commit QA already had as an alpha or beta. Anything else fails before it builds. Tags are normally made by the
 # Promote workflow (promote.yml), which checks the same and then starts this
 # workflow on the tag; see docs/releasing.md.
 #
@@ -111,10 +111,6 @@ jobs:
               ENVF=prod; GRP=production; PRE=false
             else
               echo "::error::$TAG is not a release tag: use v1.2.0-alpha.N, v1.2.0-beta.N or v1.2.0."
-              exit 1
-            fi
-            if [ "$BUILD_NAME" != "$PUBSPEC_NAME" ]; then
-              echo "::error::$TAG says $BUILD_NAME but app/pubspec.yaml at this commit is $PUBSPEC_NAME."
               exit 1
             fi
             # Production ships only what testers already had: the same
@@ -504,6 +500,24 @@ jobs:
           merge-multiple: true
       - name: List assets
         run: ls -R assets
+      # The tag's own commit has the notes in changelog.d/, not yet in
+      # CHANGELOG.md: collect them here (this checkout only) for the notes.
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: What's new
+        env:
+          VERSION: ${{ needs.setup.outputs.build_name }}
+        run: |
+          set -euo pipefail
+          cd src
+          python3 -I .github/scripts/changelog.py collect --as "$VERSION"
+          awk -v h="## [$VERSION]" 'index($0, h) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md \
+            > "$RUNNER_TEMP/whats-new.md"
+          cat "$RUNNER_TEMP/whats-new.md"
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -511,6 +525,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Balsm ${{ needs.setup.outputs.tag }}
           prerelease: ${{ needs.setup.outputs.prerelease }}
+          body_path: ${{ runner.temp }}/whats-new.md
           generate_release_notes: true
           files: assets/**/*
           fail_on_unmatched_files: true
@@ -588,7 +603,6 @@ jobs:
           {
             echo "Balsm $TAG (build ${{ needs.setup.outputs.build_number }})"
             echo "What's new: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
-            echo "Changelog: ${{ github.server_url }}/${{ github.repository }}/blob/$TAG/CHANGELOG.md"
           } > "$RUNNER_TEMP/release-notes.txt"
           cat "$RUNNER_TEMP/release-notes.txt"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -1080,13 +1094,22 @@ jobs:
             tool/store_whats_new.py
             CHANGELOG.md
             docs/store/whats-new
+            .github/scripts/changelog.py
+            changelog.d
+            app/pubspec.yaml
           sparse-checkout-cone-mode: false
           persist-credentials: false
+          # changelog.py reads the earlier release tags.
+          fetch-depth: 0
+          fetch-tags: true
       - name: Resolve the texts
         env:
           VERSION: ${{ needs.setup.outputs.build_name }}
         run: |
           set -euo pipefail
+          # The tag's commit has the notes in changelog.d/: write them into
+          # CHANGELOG.md here (this checkout only), where the script reads.
+          python3 -I .github/scripts/changelog.py collect --as "$VERSION" >/dev/null
           python3 -I tool/store_whats_new.py --version "$VERSION" --out store-notes
           {
             echo "### What's new in $VERSION, as the stores will get it"
