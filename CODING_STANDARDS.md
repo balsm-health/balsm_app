@@ -247,8 +247,9 @@ deleted. One release takes one raise, however many pull requests it holds.
   Before the first production release, the version being built takes every
   note. Notes still in `changelog.d/` that the last release shipped (its
   record pull request not merged yet) are not counted again.
-- The build number is not the pubspec `+BUILD`: release builds take the UTC
-  time as `YYDDDHHMM`, which only rises (`docs/releasing.md` → Build numbers).
+- The build number is the pubspec `+BUILD` plus one: `0.11.0+61` builds 62,
+  and the record pull request writes 62 back (`docs/releasing.md` → Build
+  numbers).
 - A hotfix is a pull request with a note into a `release/**` branch cut from
   the released tag; Promote it and it becomes a PATCH on that line.
 - The **Changelog note** check (`.github/workflows/changelog-note.yml`) fails a

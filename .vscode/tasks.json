@@ -211,7 +211,7 @@
     },
     {
       "id": "storeBuildNumber",
-      "description": "Build number: leave empty for the UTC time as YYDDDHHMM (CI's scheme), or for upload-last-build the number it was built with",
+      "description": "Build number: leave empty for the pubspec build plus one (CI's number), or for upload-last-build the number it was built with",
       "default": "",
       "type": "promptString"
     },
