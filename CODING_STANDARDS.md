@@ -240,6 +240,9 @@ deleted. One release takes one raise, however many pull requests it holds.
 | Breaking: data that cannot be read by the previous version, a removed feature, a raised minimum OS | `.major` on its group | MAJOR, the rest back to 0 | `0.2.0` → `1.0.0` |
 | Only docs, tests, CI or tooling, or a pure refactor | none (`skip-changelog` label for a refactor) | nothing | |
 
+- Setting the version by hand is the exception: a pull request that changes
+  only `version:` and carries the `set-version` label (e.g. to skip a number
+  a store already holds). Promote then releases that version.
 - The raise is counted from the **last production release** in the branch's
   history (its `vX.Y.Z` tag). A version already sent to testers but not yet
   released takes later notes without rising again, unless they need a bigger

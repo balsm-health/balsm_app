@@ -40,6 +40,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SKIP_CHANGELOG: ${{ contains(github.event.pull_request.labels.*.name, 'skip-changelog') }}
+          SET_VERSION: ${{ contains(github.event.pull_request.labels.*.name, 'set-version') }}
         run: |
           if python3 -I .github/scripts/changelog.py check "$BASE_SHA"; then
             echo "needed=false" >> "$GITHUB_OUTPUT"

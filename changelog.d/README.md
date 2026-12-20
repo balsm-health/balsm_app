@@ -36,5 +36,8 @@ over the week is visible at a glance.
 The **Changelog note** check fails a pull request that changes shipped code
 without adding a note, has a malformed one, or changes the version. A change a
 patient would not notice, such as a pure refactor, can carry the
-`skip-changelog` label instead. On every push, `claude-changelog-note.yml`
+`skip-changelog` label instead. To set the version on purpose (rare: e.g. to
+skip a version or build number a store already holds), change only
+`version:` in `app/pubspec.yaml` and label the pull request `set-version`.
+On every push, `claude-changelog-note.yml`
 writes a missing note for you; pull before your next push.
