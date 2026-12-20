@@ -115,3 +115,9 @@ Format — one entry per lesson, newest first:
   Arabic that every Arab reader understands the same way; check each word for a second reading (unvowelled `أُخذ`,
   `مرفق`, `قادم` for a due dose); and have a doctor confirm medical words before they ship.
 
+
+- **Rule (2026-12-21):** the first store upload under the `YYDDDHHMM` build-number scheme (the 0.10.0 alpha,
+  `263542023`) went to TestFlight without anyone checking the numbers the stores already held, and a store never
+  takes a smaller build number back (App Store Connect per version; Play and AppGallery for the app). Before any run
+  that uploads to a store with a new numbering, version or channel, say the build number it will carry and what
+  each store already holds, and get the user's go. Staging builds never go to a store.

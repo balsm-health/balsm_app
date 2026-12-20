@@ -11,8 +11,8 @@
 #   --stores=ios,play,huawei   which stores (default: all three; production
 #                              also deploys `web`, app.balsm.health)
 #   --build-number=N           override the build number, 1..2100000000 (default:
-#                              the UTC time as YYDDDHHMM, e.g. 263371530, the
-#                              scheme CI uses too); it must be above every build
+#                              the pubspec build plus one, as CI numbers
+#                              it: `version: 0.11.0+61` builds 62); it must be above every build
 #                              already uploaded (checked against Play's highest
 #                              versionCode). With --skip-build: the number the
 #                              last build used (dist/local/build-number)
@@ -64,8 +64,8 @@ for arg in "$@"; do
 done
 [ -n "$CHANNEL" ] || die "name the channel: production (see --help)"
 [ -n "$STORES" ] || STORES="ios,play,huawei,web"
-# Build numbers: the UTC time as YYDDDHHMM, as CI (release.yml → setup) and
-# tool/firebase_local.sh, so local and CI builds share one rising sequence.
+# Build numbers: the pubspec build plus one, as CI (release.yml → setup) and
+# tool/firebase_local.sh; Promote's record pull request writes it back.
 MAX_BUILD_NUMBER=2100000000   # Play's versionCode ceiling
 DIST="$ROOT/dist/local"
 if [ -z "$BUILD_NUMBER" ]; then
@@ -74,8 +74,9 @@ if [ -z "$BUILD_NUMBER" ]; then
     BUILD_NUMBER="$(cat "$DIST/build-number" 2>/dev/null || true)"
     [ -n "$BUILD_NUMBER" ] || die "--skip-build: no dist/local/build-number from an earlier build; pass --build-number=N"
   else
-    # 10# drops the leading zero of years 2000-2009.
-    BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
+    PUBSPEC_BUILD="$(sed -n 's/^version: *[0-9.]*[+]\([0-9][0-9]*\).*/\1/p' app/pubspec.yaml)"
+    [ -n "$PUBSPEC_BUILD" ] || die "no MAJOR.MINOR.PATCH+BUILD version in app/pubspec.yaml"
+    BUILD_NUMBER=$((PUBSPEC_BUILD + 1))
   fi
 fi
 [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]] && [ "$BUILD_NUMBER" -le "$MAX_BUILD_NUMBER" ] \
@@ -242,7 +243,7 @@ finally:
 PY
 )" || die "could not read Play's bundles (is the service account invited in Play Console?)"
   note "highest uploaded: $HIGHEST"
-  [ "$BUILD_NUMBER" -gt "$HIGHEST" ] || die "build $BUILD_NUMBER is not above Play's highest versionCode $HIGHEST (a build in this same UTC minute?): wait a minute, or pass a higher --build-number"
+  [ "$BUILD_NUMBER" -gt "$HIGHEST" ] || die "build $BUILD_NUMBER is not above Play's highest versionCode $HIGHEST (released before its record pull request was merged?): merge it, or pass a higher --build-number"
 fi
 
 # ── Build ───────────────────────────────────────────────────────────────────
@@ -375,4 +376,4 @@ has ios && note "TestFlight: the build appears after processing; nothing submitt
 has play && note "Play: track $PLAY_TRACK ($PLAY_STATUS)"
 has huawei && note "AppGallery: package on the version being edited; submit it in AppGallery Connect"
 has web && note "Web: app.balsm.health is live"
-note "Build $BUILD_NUMBER. CI numbers its builds by the same UTC clock, so its next release is already higher."
+note "Build $BUILD_NUMBER, the number CI gives this commit too."

@@ -252,10 +252,10 @@ def collect(as_version=None):
     for _, group, _, body in notes:
         new_entries.setdefault(group, []).append(as_entry(body))
 
-    if target == current:
-        top = secs[0]
-        if top.group(1) != fmt(current) or top.group(2) != 'Unreleased':
-            fail(f'CHANGELOG.md top section is "{top.group(0)}", expected "## [{fmt(current)}] - Unreleased"')
+    top = secs[0]
+    # The version being built may already have its section (testers had it);
+    # a version set by hand in app/pubspec.yaml does not, and gets a new one.
+    if target == current and top.group(1) == fmt(current) and top.group(2) == 'Unreleased':
         end = secs[1].start() if len(secs) > 1 else len(text)
         groups = split_groups(text[top.end():end])
         for g, es in new_entries.items():

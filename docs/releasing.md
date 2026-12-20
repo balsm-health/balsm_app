@@ -264,7 +264,7 @@ tool/release_local.sh production --stores=play,huawei
 ```
 
 - **Backend and destination** as in CI: prod, and Play gets a draft.
-- **Build number** is the UTC time as `YYDDDHHMM`, the scheme CI uses (see
+- **Build number** is the pubspec build plus one, as CI numbers it (see
   [Build numbers](#build-numbers)); `--build-number=N` overrides it. The
   script reads Play's highest versionCode and refuses a number that is not
   above it. `--skip-build` reuses the number the last build used
@@ -424,7 +424,7 @@ tool/firebase_local.sh alpha --skip-build                  # send what dist/loca
 | `alpha` \| `beta` | the tester group: `alpha-testers` or `beta-testers`; both build against staging |
 | `--platforms=android,ios` | which apps (default both) |
 | `--notes="..."` | added to the release notes |
-| `--build-number=N` | override the build number, 1..2100000000 (default: the UTC time, see [Build numbers](#build-numbers)) |
+| `--build-number=N` | override the build number, 1..2100000000 (default: the pubspec build plus one, see [Build numbers](#build-numbers)) |
 | `--skip-build` | send `dist/local/balsm-<channel>-firebase.apk` / `balsm-<channel>-adhoc.ipa` from an earlier run |
 | `--allow-dirty` | build with uncommitted changes (the notes say so) |
 | `--dry-run` | checks config and tools and prints the plan and the notes; reads no secret, does not sign in, builds and sends nothing; works without `.env.release` |
@@ -472,30 +472,29 @@ build and name the branch, short commit, uncommitted changes if any, your
 
 ### Build numbers
 
-Every build, from CI or from a Mac, is numbered by one scheme: the UTC time
-as `YYDDDHHMM` (year, day of the year, hour, minute; `263371530` is
-3 December 2026, 15:30 UTC). `release.yml`'s `setup` job computes it once per
-run and every platform and store of that release uses it (Android
-versionCode, iOS build number, Play, TestFlight, AppGallery, Firebase);
-`tool/firebase_local.sh` and `tool/release_local.sh` compute it the same way.
-There is no separate local range: a tester can move between local and CI
-builds in either direction, because whichever was built later has the higher
-number. `--build-number=N` overrides it in both scripts (a whole number,
-1..2100000000). The version name (`0.8.0`) is the one in `app/pubspec.yaml`.
+Every build, from CI or from a Mac, is numbered the same way: the build in
+`app/pubspec.yaml` plus one. `version: 0.11.0+61` builds `62` (Android
+versionCode, iOS build number, Play, TestFlight, AppGallery, Firebase), and
+after the production release Promote's record pull request writes
+`0.11.0+62` back, so the next release builds `63`. `release.yml`'s `setup`
+job works it out once per run; `tool/release_local.sh`,
+`tool/firebase_local.sh`, `firebase-develop.yml` and `build-apks.yml` do the
+same. `--build-number=N` overrides it in the scripts.
 
-- **The switch:** builds were numbered by the run number before, so the first
-  CI build under this scheme jumps from about 50 to about 263000000. Every
-  store accepts that (a build number only has to rise).
-- **Limit:** Play's versionCode ceiling is 2100000000. The largest number
-  this scheme makes is 993662359 (31 December 2099, 23:59), so it fits until
-  2099; in 2100 the year wraps to `00` and the scheme must change.
-- **Same minute:** two builds started in the same UTC minute get the same
-  number. Play refuses a versionCode it already has (CI's upload fails;
-  `tool/release_local.sh` checks Play's highest versionCode first and stops),
-  and TestFlight refuses a duplicate build number. Start the second one a
-  minute later, or pass `--build-number`.
-- **Re-runs:** re-running failed jobs of a Release run keeps its number (the
-  `setup` job is not re-run); re-running all jobs makes a new, higher one.
+- **Merge the record pull request before the next release.** Until it is
+  merged, `main` still has the released build in the pubspec and would build
+  the same number again, which the stores refuse. Promote (alpha) and
+  `release.yml` (production) stop with "built from the same pubspec build"
+  when that would happen.
+- **Alpha, beta and production of one commit share the number.** Only
+  production reaches the stores, so they never see it twice; a tester's
+  phone takes an alpha and a develop build of the same number over each
+  other.
+- **History:** builds were numbered by the run number until about 61, then
+  briefly by the UTC time (`YYDDDHHMM`, e.g. `263542023` for the 0.10.0 alpha,
+  which reached TestFlight as `0.10.0`). Release 0.11.0 went back to small
+  numbers at `62`. A phone with a `YYDDDHHMM` build must uninstall it before a
+  smaller one installs (Android refuses a downgrade).
 
 ### Troubleshooting
 
@@ -542,9 +541,9 @@ so a tag pushed by hand is held to the same rules:
   testers, never reuses a tag that exists, and refuses an alpha when no
   note is left that the last production release did not ship.
 
-The build number is the UTC time when the release run started
-(`YYDDDHHMM`, see [Build numbers](#build-numbers)), so it rises with every
-release and the stores never see one twice.
+The build number is the pubspec build plus one (see
+[Build numbers](#build-numbers)), and Promote refuses a release that would
+reuse the number of one already made.
 
 ## Hotfixing a released version
 
@@ -552,7 +551,9 @@ Usually not needed: fix on `main` with a note, and release as above. Only
 when `main` already holds work that must not ship yet:
 
 ```
-git switch -c release/0.2.x v0.2.0      # branch from the released tag
+# branch from the release's record commit: the released tag plus the
+# pubspec build it used, so the hotfix gets the next build number
+git switch -c release/0.2.x origin/changelog/v0.2.0
 git push origin release/0.2.x
 # fix with a changelog note, open a PR into release/0.2.x
 ```

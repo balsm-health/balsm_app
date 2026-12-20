@@ -96,6 +96,18 @@ jobs:
               grep -qx 'changed=true' <<<"$COLLECT" \
                 || { echo "::error::$SHA has no changelog notes the last release did not already ship. Merge a change with a note in changelog.d/ first."; exit 1; }
               VER=$(sed -n 's/^version=//p' <<<"$COLLECT")
+
+              # The build number is the pubspec build plus one (release.yml).
+              # A production release built from the same pubspec build means
+              # its record pull request is not merged yet, and the stores
+              # would refuse this build's number.
+              build_of() { git show "$1:app/pubspec.yaml" 2>/dev/null | sed -n 's/^version: *[0-9.]*[+]\([0-9][0-9]*\).*/\1/p'; }
+              BUILD=$(build_of "$SHA")
+              for t in $(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true); do
+                if [ "$(build_of "$t")" = "$BUILD" ]; then
+                  echo "::error::$t was built from the same pubspec build (+$BUILD). Merge its record pull request ([Release] ${t#v}) first."; exit 1
+                fi
+              done
               ;;
             beta|production)
               if [ "$CHANNEL" = beta ]; then FROM='alpha'; else FROM='alpha|beta'; fi
