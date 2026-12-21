@@ -606,6 +606,10 @@ List<String> _exposed(Artifact artifact, String appDir, {required bool obfuscate
       // every Flutter web app. Its .symbols describe the engine, not this app.
       if (f.uri.pathSegments.contains('canvaskit')) continue;
       final name = f.uri.pathSegments.last;
+      // flutter.js is Flutter's own loader, the same public script in every
+      // Flutter web app; newer Flutter writes its map even with
+      // --no-source-maps. It maps the loader, not this app's code.
+      if (name == 'flutter.js.map' && f.parent.path == out.path) continue;
       if (name.endsWith('.map') || name.endsWith('.symbols') || name.endsWith('.info.json')) {
         found.add('${_rel(f.path, appDir)} would be served with the site');
       }
