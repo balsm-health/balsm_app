@@ -12,6 +12,54 @@ Entries are grouped as **Added**, **Changed**, **Fixed**, **Removed** and
 **Security**, one line each, written so someone who was not there understands
 what changed and why it matters.
 
+## [0.11.0] - Unreleased
+
+### Added
+
+- When the server asks for it, deleting your account now sends a confirmation link to your email; the 7-day grace period starts only after you confirm, and the deletion screen shows "Check your email" until then. ([#185](https://github.com/balsm-health/balsm_app/pull/185))
+- Deleting your account now asks you to confirm it's you first when the server requires it, with only the ways your account can use: your password, Continue with Apple or Google, or a 6-digit code sent to your email. ([#185](https://github.com/balsm-health/balsm_app/pull/185))
+- The account deletion screen shows where your request stands, refreshed when you come back to the app: the masked address the confirmation link went to, Resend (with a cooldown) and Cancel request. The emailed confirm and cancel links can also be finished in the app, with the browser as fallback. ([#185](https://github.com/balsm-health/balsm_app/pull/185))
+- Dev builds can delete the signed-in account immediately ("Delete now (dev)") when the server allows it, then return to Welcome; staging and production builds never offer it. ([#185](https://github.com/balsm-health/balsm_app/pull/185))
+- Connect or disconnect Apple and Google from Account details → Connected accounts, so an account can add or remove a way to sign in (the last remaining method cannot be removed). ([#187](https://github.com/balsm-health/balsm_app/pull/187))
+- Sign in with Apple on iPhone, and Sign in with Google on iPhone, Android and Mac, from the welcome and email screens, so an account can be created or opened without typing a password. The Balsm server decides which of the two are offered, on these screens and in Connected accounts alike, so a patient who turned analytics off sees them too; on iPhone, Google appears only alongside Apple.
+  ([#187](https://github.com/balsm-health/balsm_app/pull/187))
+- An account that signs in with Apple or Google can add an email and password from Account details → Connected accounts (the email is confirmed with a code), and remove it again while another way to sign in remains; a new Apple account now keeps the name Apple shares at sign-up. ([#187](https://github.com/balsm-health/balsm_app/pull/187))
+- Account details → Connected accounts offers Set password on the Email & password row when an account made with Google or Apple has its email but no password yet (this device stays signed in), and verification-code fields now ignore spaces and dashes typed between the digits. ([#195](https://github.com/balsm-health/balsm_app/pull/195))
+- Screen readers (TalkBack, VoiceOver) can use every feature: buttons, choices and states are announced, charts and the body map have spoken alternatives, new screens and sheets put the screen reader on their title, form errors are spoken, QR scanning gives spoken guidance, and small or low-contrast controls were fixed ([#200](https://github.com/balsm-health/balsm_app/pull/200))
+- Low vision: text grows to 200% without being cut off, and the phone's Bold Text and Increase Contrast settings make text heavier and darker with 2px borders across the app ([#201](https://github.com/balsm-health/balsm_app/pull/201))
+- Signing in with Google or Apple for the first time with an email that already has a Balsm account now says so and lets you choose: link the provider to that account after a 6-digit code sent to its email (replacing a different Google account it used before), or start a separate, empty account. Apple's Hide My Email asks whether you have an account and which email it uses, a Gmail or Workspace address the server links on its own says so in an alert dialog over the app, and every screen works with a screen reader, in Arabic and with large text.
+  ([#202](https://github.com/balsm-health/balsm_app/pull/202))
+
+### Changed
+
+- The app now sends its language with every request, so emails from Balsm (such as the deletion confirmation) arrive in English or Arabic to match the app. ([#185](https://github.com/balsm-health/balsm_app/pull/185))
+- PostHog feature flags can now be targeted by build: the app sends its flavor and brand (build information only) for flag evaluation.
+  ([#187](https://github.com/balsm-health/balsm_app/pull/187))
+- Disconnecting a sign-in method in Account details → Connected accounts now asks in the app's own confirmation sheet instead of a stock system dialog. ([#195](https://github.com/balsm-health/balsm_app/pull/195))
+- Code: collection methods for transforms, plain loops for side effects, per the revised collections rule; no behaviour change ([#198](https://github.com/balsm-health/balsm_app/pull/198))
+- Pregnancy week pictures are now saved on the phone: they appear straight away after the first load and still show without a connection. While a picture loads its frame is already in place, and if it cannot be loaded the frame says so and can be tapped to try again. ([#214](https://github.com/balsm-health/balsm_app/pull/214))
+- Test builds are now numbered from the app's version file, so each build a tester installs has a higher number than the last and updates install cleanly.
+  ([#219](https://github.com/balsm-health/balsm_app/pull/219))
+
+### Fixed
+
+- Closing a form or sheet while it is still saving or waiting on a picker no longer crashes the app. Leaving the public cancel-deletion screen mid-check no longer cancels the deletion, a failed medical-profile save no longer wipes what you typed, deleting two readings in quick succession no longer brings the first back, the map's search no longer carries over to the next account that signs in, and long button labels wrap instead of running off the screen. ([#174](https://github.com/balsm-health/balsm_app/pull/174))
+- Account deletion is more dependable: emailed confirm and cancel links work without being signed in (and never sign you out), "Open in browser" always opens the Balsm server's page, a scheduled deletion without a date still shows as scheduled with Cancel, an older status check can no longer undo a newer answer, nothing about a deletion carries over to the next person who signs in, and "Delete now (dev)" no longer calls sign-out on an account that is already gone. ([#185](https://github.com/balsm-health/balsm_app/pull/185))
+- Product analytics now counts only real installs from the stores (not test builds, simulators, TestFlight or store review), keeps each patient on one identity across sign-ins and expired sessions, and records which screen was open. ([#191](https://github.com/balsm-health/balsm_app/pull/191))
+- After signing up with Google or Apple, Privacy & data now shows the email address the provider gave (including an Apple private-relay address) instead of an empty field. An email you set yourself is never replaced. ([#195](https://github.com/balsm-health/balsm_app/pull/195))
+- The account-deletion screens and the "Confirm it's you" sheet now match the rest of the app: accent buttons, the sign-in password field with show/hide, and the black Apple and white Google buttons with the real Google mark, instead of plain blue system buttons. Removing a connected account now asks in the app's own confirm sheet. ([#197](https://github.com/balsm-health/balsm_app/pull/197))
+- Fixes the app failing to build after the set-password sheet and analytics screen names were merged ([#199](https://github.com/balsm-health/balsm_app/pull/199))
+- At the largest text sizes, the welcome screen keeps its title and sign-up buttons in view with the language switch no longer covering them, language names in the language list no longer break mid-word, and the password rule "At least 8 characters" shows in full under the field. ([#203](https://github.com/balsm-health/balsm_app/pull/203))
+- With large text on a small phone, the date and time rows in logging and check-in show the value under its label instead of breaking the label mid-word. ([#208](https://github.com/balsm-health/balsm_app/pull/208))
+- Signing in with Apple to an existing account the server links on its own (a verified iCloud, Gmail or Outlook address) now shows the "Signed in to your existing Balsm account" dialog with the Apple mark, as Google already did, the dialog no longer mentions a password the account may not have, and it and the "existing account found" screen show the Balsm logo beside the Google or Apple mark.
+  ([#209](https://github.com/balsm-health/balsm_app/pull/209))
+- Wrong entries now say what to fix in plain words: blood pressure, sugar, oxygen, pulse and weight show the allowed range under the number (and say so to a screen reader), a swapped blood pressure pair says which number must be bigger, and a handle no longer says "Already taken" for a dot it cannot hold. Handles are 3 to 30 English letters, numbers or `_`, with an example in every handle field. Sign-in, code, lockout, QR and save messages were rewritten in everyday language in English and Arabic, the date of birth field says "Tap to choose a date", first and last names accept only letters, spaces, `-`, `'` and `.` up to 50 characters and say so when they do not, the English care team note now says what you add stays on your device, and Add medication says in words what it is waiting for. In Arabic, the note about attaching a link that showed garbled characters reads correctly again, counts of files, places, clouds, minutes and seconds use the right plural form, and each term has one word (username, family, vital signs, gender, mg). About 300 more labels and messages now use shorter, everyday words in English and in Arabic that reads the same in every Arab country, body sides read "Left" and "Right" in full, and Home greets you good morning, afternoon or evening by the time of day. The Mac app no longer shows Sign in with Google, which could not work there yet.
+  ([#213](https://github.com/balsm-health/balsm_app/pull/213))
+
+### Security
+
+- Screen recording is now off for everyone and is used only when Balsm support asks for it: "Share screen recordings" in Privacy & data starts off, records the app with all text and images hidden from the next app start, shows a support code to send to support, and switches itself off after 7 days or as soon as it is turned off. Before, the recorder was started for everyone when the app opened, so brief recordings could reach PostHog without that consent. ([#188](https://github.com/balsm-health/balsm_app/pull/188))
+
 ## [0.9.0] - Unreleased
 
 ### Added
