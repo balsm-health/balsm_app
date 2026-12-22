@@ -1,1 +1,0 @@
-Pregnancy week pictures are now saved on the phone: they appear straight away after the first load and still show without a connection. While a picture loads its frame is already in place, and if it cannot be loaded the frame says so and can be tapped to try again. ([#214](https://github.com/balsm-health/balsm_app/pull/214))
