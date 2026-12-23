@@ -41,6 +41,8 @@ class FakeDeletion implements DeletionApi {
   List<String>? reauthMethods;
 
   ApiException? codeError;
+  ApiException? cancelError;
+  ApiException? cancelPendingError;
   int codeCalls = 0;
 
   /// When set, `status()` waits for it: a test decides when a read lands.
@@ -70,8 +72,10 @@ class FakeDeletion implements DeletionApi {
   }
 
   @override
-  Future<DeletionCancelResponse> cancel({CancelToken? cancelToken}) async =>
-      const DeletionCancelResponse(deletionState: 'DELETION_CANCELLED');
+  Future<DeletionCancelResponse> cancel({CancelToken? cancelToken}) async {
+    if (cancelError case final e?) throw e;
+    return const DeletionCancelResponse(deletionState: 'DELETION_CANCELLED');
+  }
 
   @override
   Future<void> deleteImmediately({DeletionReauth? reauth, CancelToken? cancelToken}) async {
@@ -101,6 +105,7 @@ class FakeDeletion implements DeletionApi {
   Future<DeletionStatusResponse> cancelPending({CancelToken? cancelToken}) async {
     cancelPendingCalls++;
     if (cancelPendingGate case final gate?) await gate.future;
+    if (cancelPendingError case final e?) throw e;
     return statusResponse = const DeletionStatusResponse(state: 'none');
   }
 
