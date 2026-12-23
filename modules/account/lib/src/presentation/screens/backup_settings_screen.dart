@@ -42,7 +42,7 @@ class BackupSettingsScreen extends ConsumerWidget {
                       BalsmListRow(
                         leading: const Icon(Icons.cloud_upload_outlined),
                         label: m.backupNow,
-                        onTap: () => _backUpNow(context, backup, m),
+                        onTap: () => _backUpNow(context, ref, backup, m),
                       ),
                       BalsmListRow(
                         leading: const Icon(Icons.vpn_key_outlined),
@@ -76,7 +76,7 @@ class BackupSettingsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _backUpNow(BuildContext context, BackupService backup, Messages m) async {
+  Future<void> _backUpNow(BuildContext context, WidgetRef ref, BackupService backup, Messages m) async {
     final messenger = ScaffoldMessenger.of(context);
     if (!await backup.isProvisioned()) {
       final code = await backup.provisionIfNeeded();
@@ -84,9 +84,12 @@ class BackupSettingsScreen extends ConsumerWidget {
     }
     messenger.showSnackBar(SnackBar(content: Text(m.backingUp)));
     await backup.backUpNow();
+    if (!context.mounted) return;
+    // backUpNow never throws: a failed upload only shows in the sync status.
+    final done = ref.read(syncStatusProvider).state == SyncState.synced;
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(m.backupComplete)));
+      ..showSnackBar(SnackBar(content: Text(done ? m.backupComplete : m.backupFailed)));
   }
 
   Future<void> _viewCode(BuildContext context, BackupService backup, Messages m) async {
