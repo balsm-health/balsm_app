@@ -106,14 +106,20 @@ def check(base):
     new = re.search(r'^version:.*$', PUBSPEC.read_text(), re.M)
     version_changed = bool(old and new and old.group(0) != new.group(0))
     records_release = version_changed and fmt(version()[0]) in released_names()
-    if version_changed and not records_release:
+    # A person may set the version on purpose (e.g. to skip a number the
+    # stores already hold): the pull request carries the set-version label.
+    # The merge queue cannot see labels; the pull request already passed.
+    set_by_hand = version_changed and (os.environ.get('SET_VERSION') == 'true'
+                                       or os.environ.get('GITHUB_EVENT_NAME') == 'merge_group')
+    if version_changed and not records_release and not set_by_hand:
         errors.append(f'{PUBSPEC} version changed ({old.group(0)} → {new.group(0)}). '
-                      'Leave it: Promote raises it from the changelog notes when it releases.')
+                      'Leave it: Promote raises it from the changelog notes when it releases '
+                      '(or label the pull request set-version to set it on purpose).')
 
     shipped = git('diff', '--name-only', f'{base}...HEAD', '--', *SHIPPED).split()
-    # The pull request Promote opens after a release changes only the version,
-    # to one already tagged: it records what shipped and needs no note.
-    if records_release and shipped == [str(PUBSPEC)]:
+    # The pull request Promote opens after a release, or one labelled
+    # set-version, changes only the version: it needs no note.
+    if (records_release or set_by_hand) and shipped == [str(PUBSPEC)]:
         shipped = []
     added = [n for n in git('diff', '--name-only', '--diff-filter=A', f'{base}...HEAD', '--', str(NOTES)).split()
              if Path(n).name != 'README.md']
@@ -252,10 +258,10 @@ def collect(as_version=None):
     for _, group, _, body in notes:
         new_entries.setdefault(group, []).append(as_entry(body))
 
-    if target == current:
-        top = secs[0]
-        if top.group(1) != fmt(current) or top.group(2) != 'Unreleased':
-            fail(f'CHANGELOG.md top section is "{top.group(0)}", expected "## [{fmt(current)}] - Unreleased"')
+    top = secs[0]
+    # The version being built may already have its section (testers had it);
+    # a version set by hand in app/pubspec.yaml does not, and gets a new one.
+    if target == current and top.group(1) == fmt(current) and top.group(2) == 'Unreleased':
         end = secs[1].start() if len(secs) > 1 else len(text)
         groups = split_groups(text[top.end():end])
         for g, es in new_entries.items():

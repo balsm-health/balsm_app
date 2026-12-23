@@ -30,8 +30,9 @@
 #                        decimals kept); 100 submits a full release. Default:
 #                        $APPGALLERY_PHASED_PERCENT, else 10.
 #   --phased-days N      the phase's end time, N days from now (default:
-#                        $APPGALLERY_PHASED_DAYS, else 30). Its start time is now:
-#                        the phase begins once Huawei approves.
+#                        $APPGALLERY_PHASED_DAYS, else 30). Its start time is ten
+#                        minutes from now (AppGallery refuses one not in the
+#                        future): the phase begins once Huawei approves.
 #
 # Environment:
 #   HUAWEI_CLIENT_ID, HUAWEI_CLIENT_SECRET   AppGallery Connect API client (Connect API,
@@ -118,7 +119,7 @@ if $DRY_RUN; then
   step "PUT  $API/api/publish/v2/app-language-info?appId=$APP_ID  (newFeatures, each en* language ← $NOTES_EN)"
   step "PUT  $API/api/publish/v2/app-language-info?appId=$APP_ID  (newFeatures, each ar* language ← $NOTES_AR)"
   if [ "$RELEASE_TYPE" = 3 ]; then
-    step "POST $API/api/publish/v2/app-submit?appId=$APP_ID&releaseType=3  (submit $VERSION for review, phased: {phasedReleaseStartTime: now, phasedReleaseEndTime: now + $PHASED_DAYS days, phasedReleasePercent: \"$PHASED_PERCENT\", phasedReleaseDescription})"
+    step "POST $API/api/publish/v2/app-submit?appId=$APP_ID&releaseType=3  (submit $VERSION for review, phased: {phasedReleaseStartTime: now + 10 min, phasedReleaseEndTime: start + $PHASED_DAYS days, phasedReleasePercent: \"$PHASED_PERCENT\", phasedReleaseDescription})"
   else
     step "POST $API/api/publish/v2/app-submit?appId=$APP_ID&releaseType=1  (submit $VERSION for review, full release: 100%)"
   fi
@@ -203,16 +204,18 @@ print(json.dumps({"lang": os.environ["LANG_CODE"], "newFeatures": open(os.enviro
   [ "$(ret_code "$R")" = 0 ] || die "app-language-info ($lang) failed (ret.code=$(ret_code "$R"): $(ret_msg "$R"))"
 done
 
-# Phased release: from now (it begins once Huawei approves) for PHASED_DAYS
-# days, at PHASED_PERCENT of users. Times are UTC in AppGallery's
+# Phased release: from a few minutes from now (it begins once Huawei
+# approves; AppGallery refuses a start time that is not after the moment it
+# receives the request) for PHASED_DAYS days, at PHASED_PERCENT of users. Times are UTC in AppGallery's
 # yyyy-MM-dd'T'HH:mm:ssZZ form. A full release (100%) sends no phase.
 SUBMIT_BODY="$(RT="$RELEASE_TYPE" P="$PHASED_PERCENT" DAYS="$PHASED_DAYS" V="$VERSION" python3 -I -c 'import datetime,json,os
 if os.environ["RT"] != "3":
     print("{}"); raise SystemExit
 now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-end = now + datetime.timedelta(days=int(os.environ["DAYS"]))
+start = now + datetime.timedelta(minutes=10)
+end = start + datetime.timedelta(days=int(os.environ["DAYS"]))
 fmt = lambda t: t.strftime("%Y-%m-%dT%H:%M:%S+0000")
-print(json.dumps({"phasedReleaseStartTime": fmt(now), "phasedReleaseEndTime": fmt(end),
+print(json.dumps({"phasedReleaseStartTime": fmt(start), "phasedReleaseEndTime": fmt(end),
     "phasedReleasePercent": os.environ["P"],
     "phasedReleaseDescription": "Balsm %s, phased release from %s%%" % (os.environ["V"], os.environ["P"])}))')"
 if [ "$RELEASE_TYPE" = 3 ]; then

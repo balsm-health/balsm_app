@@ -49,10 +49,11 @@ jobs:
         run: |
           set -euo pipefail
           # One build number for the whole run, shared by every environment:
-          # the UTC time as YYDDDHHMM, the scheme release.yml's setup job and
-          # tool/firebase_local.sh use, so all builds share one rising
-          # sequence. 10# drops the leading zero of years 2000-2009.
-          BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
+          # the pubspec build plus one, as release.yml's setup job and
+          # tool/firebase_local.sh number it.
+          PUBSPEC_BUILD=$(sed -n 's/^version: *[0-9.]*[+]\([0-9][0-9]*\).*/\1/p' app/pubspec.yaml)
+          [ -n "$PUBSPEC_BUILD" ] || { echo "::error::no MAJOR.MINOR.PATCH+BUILD version in app/pubspec.yaml"; exit 1; }
+          BUILD_NUMBER=$((PUBSPEC_BUILD + 1))
           BUILD_NAME=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)
           [ -n "$BUILD_NAME" ] || { echo "::error::no version in app/pubspec.yaml"; exit 1; }
           envs=$(printf '%s' "${ENVIRONMENTS:-dev}" | tr ',' ' ')
