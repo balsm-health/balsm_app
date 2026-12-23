@@ -57,7 +57,7 @@ void main() {
   late _Accounts accounts;
 
   setUpAll(() async {
-    await loadAppFonts();
+    await loadSolidFonts();
     registerFallbackValue(const DisclosureId.value('consolidated'));
     registerFallbackValue(const UpdateProfileInput());
   });

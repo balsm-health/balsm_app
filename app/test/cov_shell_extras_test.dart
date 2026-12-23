@@ -72,9 +72,12 @@ void main() {
         actions.devConfig,
       ]) {
         open();
-        // Dev Config screenshots the app first, which needs real time.
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-        await frames(tester);
+        // Dev Config screenshots the app first, which needs real time; a slow machine needs more of it.
+        for (var i = 0; i < 50; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+          await frames(tester);
+          if (navigator.canPop()) break;
+        }
         expect(navigator.canPop(), isTrue);
         navigator.popUntil((r) => r.isFirst);
         await frames(tester);

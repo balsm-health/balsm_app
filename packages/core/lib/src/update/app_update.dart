@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -320,10 +319,13 @@ String formatReleaseDate(ReleaseNote note) {
 /// to update (web is always the deployed build).
 String? updatePlatformKey() {
   if (kIsWeb) return null;
-  if (Platform.isIOS) return 'ios';
-  if (Platform.isAndroid) return 'android';
-  if (Platform.isMacOS) return 'macos';
-  return null;
+  // defaultTargetPlatform, not dart:io, so the answer doesn't depend on the machine running a test.
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.iOS => 'ios',
+    TargetPlatform.android => 'android',
+    TargetPlatform.macOS => 'macos',
+    _ => null,
+  };
 }
 
 /// What the update check keeps on the device (`update.*`). Each brand is its

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -93,6 +94,14 @@ class _Bundle extends CachingAssetBundle {
 }
 
 void main() {
+  // The app's solid test font: a block per glyph, so contrast is the ink's and not its anti-aliased edges, which Linux
+  // and macOS draw differently.
+  setUpAll(() async {
+    final solid = File('../../app/test/fonts/solid_test.ttf').readAsBytesSync().buffer.asByteData();
+    const families = ['Inter', 'Montserrat', 'IBM Plex Sans', 'IBM Plex Sans Arabic', 'IBM Plex Mono', 'Roboto'];
+    await Future.wait(families.map((f) => (FontLoader(f)..addFont(Future.value(solid))).load()));
+  });
+
   testWidgets('the logo shows a spinner until its asset arrives', (tester) async {
     await tester.pumpWidget(app(DefaultAssetBundle(bundle: _Bundle(stall: true), child: const BalsmLogoMark())));
 

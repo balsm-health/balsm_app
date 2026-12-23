@@ -11,14 +11,26 @@ import '../support/cov_auth_harness.dart';
 /// The walkthrough's live demos, and the guidelines on every slide and tab.
 /// The screen never settles (it loops), so frames are stepped by hand.
 void main() {
-  setUpAll(loadAppFonts);
+  // Solid glyphs, so contrast is the ink's and not its anti-aliased edges, which Linux and macOS draw differently.
+  setUpAll(loadSolidFonts);
 
   Future<void> frames(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
 
+  // A solid glyph is a full em wide, so text overflows here that fits in the real faces (responsive_sweep_test checks
+  // layout with those).
+  void ignoreOverflow() {
+    final report = FlutterError.onError;
+    FlutterError.onError = (d) {
+      if (!d.exceptionAsString().contains('overflowed')) report!(d);
+    };
+    addTearDown(() => FlutterError.onError = report);
+  }
+
   Future<PatientAppState> pump(WidgetTester tester, {PatientAppState? state}) async {
+    ignoreOverflow();
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
