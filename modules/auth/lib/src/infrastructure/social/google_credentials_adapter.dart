@@ -38,13 +38,23 @@ class GoogleCredentialsAdapter implements SocialCredentialsPort {
         familyName: family,
       );
     } on GoogleSignInException catch (e) {
-      return e.code == GoogleSignInExceptionCode.canceled
-          ? const SocialCredentialsCancelled()
-          : const SocialCredentialsFailure();
+      return isUserCancel(e) ? const SocialCredentialsCancelled() : const SocialCredentialsFailure();
     } on Object catch (_) {
       return const SocialCredentialsFailure();
     }
   }
+
+  /// Whether [e] is the person backing out, which says nothing on screen.
+  ///
+  /// On Android, Credential Manager also reports a refused set-up as
+  /// `canceled`: an app whose package and signing SHA-1 match no OAuth client
+  /// fails with "[16] Account reauth failed." after the account is chosen. That
+  /// is a failure the person must hear about, so a `canceled` carrying a Google
+  /// Play services status code (`[16]`, `[10]`, …) or "reauth" counts as one.
+  static bool isUserCancel(GoogleSignInException e) =>
+      e.code == GoogleSignInExceptionCode.canceled && !_setupFailure.hasMatch(e.description ?? '');
+
+  static final _setupFailure = RegExp(r'^\s*\[\d+\]|reauth', caseSensitive: false);
 
   /// Google exposes one `displayName`, not separate name parts. Split on the
   /// first space so the common "Given Family" case prefills both fields; a

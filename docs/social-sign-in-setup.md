@@ -130,6 +130,20 @@ scheme is rejected by App Store Connect (error 90158).
      *Test and release → Setup → App signing* → *App signing key
      certificate*. Every Play install carries Play's signature, not your
      upload key's: without this client sign-in fails for all real users.
+   - **Play, original key** — the app's signing key was upgraded (key
+     rotation, e.g. around the app transfer), so Play signs with **two** keys:
+     the new one, which Play Console shows (`8E:79:F0:…:3C:09`), counts only on
+     Android 17 and later; Android 16 and older, nearly every phone, still
+     identify the app by the original key,
+     `37:B5:6D:D3:AD:37:CD:45:C9:14:81:9C:DA:46:8D:63:21:3C:64:23`. Each needs
+     its own Android client (`balsm-android-play` and
+     `balsm-android-play-legacy`). Read both from a Play-installed APK:
+
+     ```bash
+     adb shell pm path app.balsm.health          # → package:/data/app/…/base.apk
+     adb pull /data/app/…/base.apk /tmp/base.apk
+     apksigner verify --print-certs /tmp/base.apk # V3.0 signer = original, V3.2 = new
+     ```
    - **Upload** — `AC:EF:89:02:47:07:37:37:5D:80:8B:87:A1:A0:46:FA:F5:FB:53:6E`
      (the upload keystore): direct-install release APKs, AppGallery.
    - **Debug** — `69:53:27:33:60:FC:6B:51:AA:AF:51:D6:16:6A:B6:E2:8E:B9:8D:4C`,
@@ -301,8 +315,10 @@ treated as one address.
    **same** string. A mismatch surfaces as `Google ID token validation failed`
    in the API log and a generic failure in the app.
 2. Android: tap Continue with Google. Reaching the account chooser but landing
-   on "Could not get a Google sign-in token" means `serverClientId` is unset or
-   the SHA-1 is not registered.
+   on a Google sign-in error means `serverClientId` is unset or the signing
+   SHA-1 is not registered: `adb logcat` shows
+   `UNREGISTERED_ON_API_CONSOLE` and `[16] Account reauth failed.`, and the
+   SHA-1 to register is the installed APK's (`apksigner verify --print-certs`).
 3. iOS: the Google flow opens `SFSafariViewController` and returns via the
    reversed-client-id URL scheme. A "safari cannot open the page" style failure
    means the `Info.plist` scheme does not match the iOS client id.
