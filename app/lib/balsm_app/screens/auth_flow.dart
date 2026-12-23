@@ -1695,9 +1695,7 @@ class _OtpResendLine extends ConsumerWidget {
 // Governance step interposed AFTER a successful sign-in and BEFORE the app.
 // The consumer-app design never covered this flow, so it is rendered in the
 // prototype's own kit (cream surface, PButton, tokens) rather than the
-// module's core-design-system ConsolidatedDisclosureScreen — whose success
-// path hard-codes a `pushReplacementNamed('/home')` the prototype's
-// route-state Navigator does not provide. ACCEPTANCE STILL RUNS THE REAL
+// module's core-design-system ConsolidatedDisclosureScreen. ACCEPTANCE STILL RUNS THE REAL
 // use-case: AcceptDisclosureUseCase → DisclosureDao.insert persists the
 // country / supervisory-authority / language snapshots on-device (FR-040) and
 // best-effort syncs to the cloud + publishes the domain event. Fail-closed:

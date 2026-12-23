@@ -78,15 +78,18 @@ class BackupSettingsScreen extends ConsumerWidget {
 
   Future<void> _backUpNow(BuildContext context, WidgetRef ref, BackupService backup, Messages m) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Outlives this screen, so the result still shows if the user leaves mid-upload.
+    final container = ProviderScope.containerOf(context, listen: false);
     if (!await backup.isProvisioned()) {
       final code = await backup.provisionIfNeeded();
       if (code != null && context.mounted) await showRecoveryCodeDialog(context, code);
     }
     messenger.showSnackBar(SnackBar(content: Text(m.backingUp)));
     await backup.backUpNow();
-    if (!context.mounted) return;
+    // The whole app may be gone, not only this screen.
+    if (!messenger.mounted) return;
     // backUpNow never throws: a failed upload only shows in the sync status.
-    final done = ref.read(syncStatusProvider).state == SyncState.synced;
+    final done = container.read(syncStatusProvider).state == SyncState.synced;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(done ? m.backupComplete : m.backupFailed)));

@@ -48,7 +48,7 @@ class _BalsmOtpRowState extends State<BalsmOtpRow> {
   void _onChanged(int index, String raw) {
     var val = toWesternDigits(raw);
     // Typing into a filled box replaces its digit; anything longer is a paste.
-    if (val.length == 2 && _values[index].isNotEmpty) val = val.replaceFirst(_values[index], '');
+    if ((val.length == 2 || val.length > widget.length) && _values[index].isNotEmpty) val = val.replaceFirst(_values[index], '');
     // Handle paste
     if (val.length > 1) {
       final digits = val.replaceAll(RegExp(r'\D'), '');

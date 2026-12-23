@@ -14,6 +14,7 @@ void main() {
       (_) async => {'appName': 'a', 'packageName': 'p', 'version': '1.0.0', 'buildNumber': '1'},
     );
   });
+  setUp(Sentry.close);
   tearDownAll(Sentry.close);
 
   test('without a DSN nothing is initialised', () async {

@@ -34,6 +34,10 @@ void main() {
         ..transport = transport;
     });
   });
+  setUp(() async {
+    await pumpEventQueue();
+    transport.envelopes.clear();
+  });
   tearDownAll(Sentry.close);
 
   Future<String> sent() async {

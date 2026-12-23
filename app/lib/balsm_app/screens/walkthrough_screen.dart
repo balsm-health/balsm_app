@@ -596,6 +596,7 @@ class _DemoTab extends StatelessWidget {
             child: AnimatedContainer(
               duration: Motion.base,
               curve: Motion.easeOut,
+              width: double.infinity,
               height: 32,
               decoration: BoxDecoration(
                 color: on ? AppColors.white : Colors.transparent,

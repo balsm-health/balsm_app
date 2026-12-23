@@ -201,7 +201,7 @@ void main() {
     });
 
     testWidgets('with a date it names the day', (tester) async {
-      await open(tester, FakeDeletion(), graceUntil: DateTime.utc(2030, 1, 15, 12));
+      await open(tester, FakeDeletion(), graceUntil: DateTime(2030, 1, 15, 12));
 
       expect(find.text(_m.scheduledOn('January 15, 2030')), findsOneWidget);
       await expectAccessible(tester);
