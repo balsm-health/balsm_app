@@ -30,3 +30,5 @@ ignore:
   - "**/test/**"
   - "app/lib/main_*.dart"
   - "packages/balsm_boundary_lint/**"
+  - "**/*.i69n.dart"
+  - "packages/core/lib/src/test_kit/**"
