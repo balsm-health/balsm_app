@@ -1,0 +1,22 @@
+name: Cache CocoaPods
+description: >-
+  Restores and saves the CocoaPods for the iOS or macOS app, keyed on its
+  Podfile.lock, so `pod install` (run by `flutter build`) finds the pods in
+  place instead of downloading every one. Use it before the build, after
+  checkout.
+
+inputs:
+  platform:
+    description: ios or macos
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: |
+          app/${{ inputs.platform }}/Pods
+          ~/Library/Caches/CocoaPods
+        key: pods-${{ inputs.platform }}-${{ runner.arch }}-${{ hashFiles(format('app/{0}/Podfile.lock', inputs.platform)) }}
+        restore-keys: pods-${{ inputs.platform }}-${{ runner.arch }}-

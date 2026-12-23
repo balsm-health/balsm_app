@@ -1,0 +1,18 @@
+name: Cache Gradle dependencies
+description: >-
+  Restores and saves Gradle's downloaded dependencies and wrapper for the
+  Android build, keyed on the Gradle files and pubspec.lock (plugins bring
+  their own Android dependencies). Downloaded dependencies only, not Gradle's
+  larger build caches: the repo shares 10 GB of cache. Also spares the build
+  from Maven Central's rate limit. Use it after actions/setup-java.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+        key: gradle-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
+        restore-keys: gradle-

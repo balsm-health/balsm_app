@@ -180,6 +180,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: ./.github/actions/cache-gradle
       - uses: ./.github/actions/setup-flutter
       - name: Generate drift code (core)
         run: (cd packages/core && flutter pub get && dart run build_runner build)
@@ -252,6 +253,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-flutter
+      - uses: ./.github/actions/cache-pods
+        with:
+          platform: ios
       - name: Generate drift code (core)
         run: (cd packages/core && flutter pub get && dart run build_runner build)
       # app/env/shared.json is git-ignored (per-developer server list); the CLI
@@ -338,6 +342,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-flutter
+      - uses: ./.github/actions/cache-pods
+        with:
+          platform: macos
       - name: Generate drift code (core)
         run: (cd packages/core && flutter pub get && dart run build_runner build)
       # app/env/shared.json is git-ignored (per-developer server list); the CLI
@@ -815,6 +822,9 @@ jobs:
       # longer exists, and an empty version would install whatever stable is
       # newest that day.
       - uses: ./.github/actions/setup-flutter
+      - uses: ./.github/actions/cache-pods
+        with:
+          platform: ios
         if: env.HAS_TESTFLIGHT == 'true'
       - name: Generate drift code (core)
         if: env.HAS_TESTFLIGHT == 'true'
