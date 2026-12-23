@@ -10,9 +10,9 @@ name: Firebase (develop build)
 #   Actions → Run workflow, pick a branch → sent on demand
 #
 # Same building blocks as release.yml (bin/balsm, the signing secrets, the
-# keyless firebase-distribution environment) and the same YYDDDHHMM build
-# number, so a tester's phone takes a develop build over an older alpha and
-# the other way round. Only signed builds are sent: without the signing
+# keyless firebase-distribution environment) and the same build number (the
+# pubspec build plus one), so a tester's phone takes a develop build and the
+# next alpha of that version over each other. Only signed builds are sent: without the signing
 # secrets the job fails instead of sending a debug-signed APK.
 #
 # The firebase-distribution environment admits `v*` tags and branches (see
@@ -63,9 +63,11 @@ jobs:
       - id: v
         run: |
           set -e
-          # The scheme release.yml, tool/firebase_local.sh and
-          # tool/release_local.sh use: the UTC time as YYDDDHHMM.
-          BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
+          # As release.yml, tool/firebase_local.sh and tool/release_local.sh
+          # number builds: the pubspec build plus one.
+          PUBSPEC_BUILD=$(sed -n 's/^version: *[0-9.]*[+]\([0-9][0-9]*\).*/\1/p' app/pubspec.yaml)
+          [ -n "$PUBSPEC_BUILD" ] || { echo "::error::no MAJOR.MINOR.PATCH+BUILD version in app/pubspec.yaml"; exit 1; }
+          BUILD_NUMBER=$((PUBSPEC_BUILD + 1))
           BUILD_NAME=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)
           [ -n "$BUILD_NAME" ] || { echo "::error::no version in app/pubspec.yaml"; exit 1; }
           echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"

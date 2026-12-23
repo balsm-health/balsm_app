@@ -9,8 +9,8 @@
 #   --platforms=android,ios   which apps (default: both)
 #   --notes="..."             added to the release notes
 #   --build-number=N          override the build number, 1..2100000000
-#                             (default: the UTC time as YYDDDHHMM, e.g.
-#                             263371530, the scheme CI uses too)
+#                             (default: the pubspec build plus one, as CI
+#                             numbers it)
 #   --skip-build              send what dist/local/ already holds
 #   --allow-dirty             build with uncommitted changes
 #   --dry-run                 check the set-up and print the plan; reads no
@@ -53,9 +53,8 @@ DEFAULT_SA=firebase-distributor@balsm-health.iam.gserviceaccount.com
 UPLOADERS_GROUP=firebase-uploaders@balsm.health
 BUNDLE_ID=app.balsm.health
 API=https://firebaseappdistribution.googleapis.com
-# Build numbers: the UTC time as YYDDDHHMM, the scheme CI (release.yml →
-# setup) and tool/release_local.sh use, so local and CI builds share one rising
-# sequence and a tester's phone takes either over the other.
+# Build numbers: the pubspec build plus one, as CI (release.yml → setup) and
+# tool/release_local.sh number them.
 MAX_BUILD_NUMBER=2100000000   # Play's versionCode ceiling, kept for the APK
 
 CHANNEL=""
@@ -91,8 +90,9 @@ for p in ${PLATFORMS//,/ }; do case "$p" in android|ios) ;; *) die "unknown plat
 if has ios && [ "$(uname)" != Darwin ]; then die "iOS needs macOS"; fi
 
 if [ -z "$BUILD_NUMBER" ]; then
-  # 10# drops the leading zero of years 2000-2009.
-  BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
+  PUBSPEC_BUILD="$(sed -n 's/^version: *[0-9.]*[+]\([0-9][0-9]*\).*/\1/p' app/pubspec.yaml)"
+  [ -n "$PUBSPEC_BUILD" ] || die "no MAJOR.MINOR.PATCH+BUILD version in app/pubspec.yaml"
+  BUILD_NUMBER=$((PUBSPEC_BUILD + 1))
 fi
 [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]] && [ "$BUILD_NUMBER" -le "$MAX_BUILD_NUMBER" ] \
   || die "--build-number must be a whole number above 0 and at most $MAX_BUILD_NUMBER, not '$BUILD_NUMBER'"

@@ -240,6 +240,9 @@ deleted. One release takes one raise, however many pull requests it holds.
 | Breaking: data that cannot be read by the previous version, a removed feature, a raised minimum OS | `.major` on its group | MAJOR, the rest back to 0 | `0.2.0` → `1.0.0` |
 | Only docs, tests, CI or tooling, or a pure refactor | none (`skip-changelog` label for a refactor) | nothing | |
 
+- Setting the version by hand is the exception: a pull request that changes
+  only `version:` and carries the `set-version` label (e.g. to skip a number
+  a store already holds). Promote then releases that version.
 - The raise is counted from the **last production release** in the branch's
   history (its `vX.Y.Z` tag). A version already sent to testers but not yet
   released takes later notes without rising again, unless they need a bigger
@@ -247,8 +250,9 @@ deleted. One release takes one raise, however many pull requests it holds.
   Before the first production release, the version being built takes every
   note. Notes still in `changelog.d/` that the last release shipped (its
   record pull request not merged yet) are not counted again.
-- The build number is not the pubspec `+BUILD`: release builds take the UTC
-  time as `YYDDDHHMM`, which only rises (`docs/releasing.md` → Build numbers).
+- The build number is the pubspec `+BUILD` plus one: `0.11.0+61` builds 62,
+  and the record pull request writes 62 back (`docs/releasing.md` → Build
+  numbers).
 - A hotfix is a pull request with a note into a `release/**` branch cut from
   the released tag; Promote it and it becomes a PATCH on that line.
 - The **Changelog note** check (`.github/workflows/changelog-note.yml`) fails a

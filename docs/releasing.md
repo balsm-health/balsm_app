@@ -55,33 +55,33 @@ does.
 The production build is compiled again, not copied from the tested one: the
 backend URLs are fixed at build time, so the staging build QA had cannot go to
 the stores. The code is the same commit. Give the production build a short
-check before submitting it for store review.
+check before submitting it for store review: it is the first build of that
+commit in TestFlight and the first on a store track, since alpha and beta
+builds go to Firebase testers only.
 
 ## Store uploads
 
-Every release tag also sends its build to the three stores, once the GitHub
+A production tag sends its build to the three stores, once the GitHub
 Release exists (every build of the tag succeeded). The upload itself submits
-nothing for review and starts no rollout. For alpha and beta a person
-finishes each upload in the store's console; a production tag goes on to
+nothing for review and starts no rollout; the tag goes on to
 [Store submission](#store-submission). Branch pushes and pull requests never
 upload.
 
 | Channel | App Store Connect | Google Play | Huawei AppGallery |
 |---|---|---|---|
-| alpha | TestFlight build | **internal testing**, released to the track | package on the version being edited |
-| beta | TestFlight build | **closed testing (`alpha` track)**, released to the track | package on the version being edited |
+| alpha, beta | nothing | nothing | nothing |
 | production | TestFlight build | **production, as a draft release** | package on the version being edited |
 
-Alpha and beta builds talk to the staging backend. Keep them to internal
-testers in each console; never promote one to production, which Promote
-builds again against prod.
+Alpha and beta are staging builds: they go to Firebase testers only, so a
+build that talks to the staging backend (and offers Dev Config's server
+switch) never reaches a store, not even a testing track.
 
 The jobs (`testflight`, `google-play`, `appgallery` in `release.yml`) run in
 the `release-production` environment, which holds the store secrets
 (`docs/ci-secrets.md`): store signing is production. A job whose secrets are
 missing warns and passes, as the signing steps do.
 
-**Every store upload waits for approval**, alpha and beta included: a
+**Every store upload waits for approval**: a
 reviewer of `release-production` approves the waiting store jobs of a run
 together (Review deployments). For production this is the second approval:
 Promote's let the tag be made, this one lets the finished builds reach the
@@ -92,19 +92,14 @@ Promote.
 
 - **App Store Connect:** wait for the build to finish processing (an email
   arrives), answer the export-compliance question if asked, and add it to a
-  TestFlight group. For production, `submit-app-store` does the rest up to
-  review; a person releases the approved version (below).
-- **Google Play Console:** alpha and beta reach their testers on their own.
-  For production, `submit-google-play` turns the draft into a staged rollout
-  and sends it for review; without its approval or secrets, open the draft
-  under Production and do the same by hand. While the app has
-  never been published, Play accepts only draft releases on every track: the
-  alpha and beta uploads fail until the first release is out, or until the
-  status in `release.yml` is changed to `draft` for that period.
-- **AppGallery Connect:** AppGallery has no testing tracks in this flow, so
-  alpha and beta packages replace the package on the draft version; only the
-  production one is submitted, by `submit-appgallery` (or by hand: fill in
-  what is new on the version information page and submit).
+  TestFlight group if you want to check the production build there first.
+  `submit-app-store` does the rest up to review; a person releases the
+  approved version (below).
+- **Google Play Console:** `submit-google-play` turns the draft into a
+  staged rollout and sends it for review; without its approval or secrets,
+  open the draft under Production and do the same by hand.
+- **AppGallery Connect:** `submit-appgallery` submits the package (or by
+  hand: fill in what is new on the version information page and submit).
 
 ## Store submission
 
@@ -259,29 +254,28 @@ AppGallery users.
 When the pipeline cannot release (a runner outage, a broken job, a secret that
 will not load), `tool/release_local.sh` builds on your Mac and uploads to the
 same places as the store jobs, with the same checks and nothing submitted for
-review:
+review. Production only, like the store jobs: a staging build goes to
+Firebase testers with `tool/firebase_local.sh` (below).
 
 ```
-tool/release_local.sh alpha --dry-run                 # check config, print the plan
-tool/release_local.sh alpha                           # all three stores
-tool/release_local.sh beta --stores=play,huawei
+tool/release_local.sh production --dry-run            # check config, print the plan
+tool/release_local.sh production                      # all three stores and the web
+tool/release_local.sh production --stores=play,huawei
 ```
 
-- **Channel** sets the backend and destination exactly as in CI: alpha and
-  beta build against staging, production against prod (Play gets a draft).
-- **Build number** is the UTC time as `YYDDDHHMM`, the scheme CI uses (see
+- **Backend and destination** as in CI: prod, and Play gets a draft.
+- **Build number** is the pubspec build plus one, as CI numbers it (see
   [Build numbers](#build-numbers)); `--build-number=N` overrides it. The
   script reads Play's highest versionCode and refuses a number that is not
   above it. `--skip-build` reuses the number the last build used
   (`dist/local/build-number`).
 - **Production** builds only a committed, clean commit tagged `v<version>`
-  (Promote makes the tag). Alpha and beta refuse uncommitted changes unless
-  `--allow-dirty`, for test builds.
+  (Promote makes the tag).
 - **Outputs** go to `dist/local/`; `--skip-build` uploads what is there.
 
 Or from VS Code: **Tasks: Run Task** → **Stores: check (dry run)**, **Stores:
-build & upload** or **Stores: upload last build**; each asks for the channel,
-build number (leave it empty for the default) and stores.
+build & upload** or **Stores: upload last build**; each asks for the build
+number (leave it empty for the default) and stores.
 
 ### Prerequisites (once per developer)
 
@@ -430,7 +424,7 @@ tool/firebase_local.sh alpha --skip-build                  # send what dist/loca
 | `alpha` \| `beta` | the tester group: `alpha-testers` or `beta-testers`; both build against staging |
 | `--platforms=android,ios` | which apps (default both) |
 | `--notes="..."` | added to the release notes |
-| `--build-number=N` | override the build number, 1..2100000000 (default: the UTC time, see [Build numbers](#build-numbers)) |
+| `--build-number=N` | override the build number, 1..2100000000 (default: the pubspec build plus one, see [Build numbers](#build-numbers)) |
 | `--skip-build` | send `dist/local/balsm-<channel>-firebase.apk` / `balsm-<channel>-adhoc.ipa` from an earlier run |
 | `--allow-dirty` | build with uncommitted changes (the notes say so) |
 | `--dry-run` | checks config and tools and prints the plan and the notes; reads no secret, does not sign in, builds and sends nothing; works without `.env.release` |
@@ -478,30 +472,29 @@ build and name the branch, short commit, uncommitted changes if any, your
 
 ### Build numbers
 
-Every build, from CI or from a Mac, is numbered by one scheme: the UTC time
-as `YYDDDHHMM` (year, day of the year, hour, minute; `263371530` is
-3 December 2026, 15:30 UTC). `release.yml`'s `setup` job computes it once per
-run and every platform and store of that release uses it (Android
-versionCode, iOS build number, Play, TestFlight, AppGallery, Firebase);
-`tool/firebase_local.sh` and `tool/release_local.sh` compute it the same way.
-There is no separate local range: a tester can move between local and CI
-builds in either direction, because whichever was built later has the higher
-number. `--build-number=N` overrides it in both scripts (a whole number,
-1..2100000000). The version name (`0.8.0`) is the one in `app/pubspec.yaml`.
+Every build, from CI or from a Mac, is numbered the same way: the build in
+`app/pubspec.yaml` plus one. `version: 0.11.0+61` builds `62` (Android
+versionCode, iOS build number, Play, TestFlight, AppGallery, Firebase), and
+after the production release Promote's record pull request writes
+`0.11.0+62` back, so the next release builds `63`. `release.yml`'s `setup`
+job works it out once per run; `tool/release_local.sh`,
+`tool/firebase_local.sh`, `firebase-develop.yml` and `build-apks.yml` do the
+same. `--build-number=N` overrides it in the scripts.
 
-- **The switch:** builds were numbered by the run number before, so the first
-  CI build under this scheme jumps from about 50 to about 263000000. Every
-  store accepts that (a build number only has to rise).
-- **Limit:** Play's versionCode ceiling is 2100000000. The largest number
-  this scheme makes is 993662359 (31 December 2099, 23:59), so it fits until
-  2099; in 2100 the year wraps to `00` and the scheme must change.
-- **Same minute:** two builds started in the same UTC minute get the same
-  number. Play refuses a versionCode it already has (CI's upload fails;
-  `tool/release_local.sh` checks Play's highest versionCode first and stops),
-  and TestFlight refuses a duplicate build number. Start the second one a
-  minute later, or pass `--build-number`.
-- **Re-runs:** re-running failed jobs of a Release run keeps its number (the
-  `setup` job is not re-run); re-running all jobs makes a new, higher one.
+- **Merge the record pull request before the next release.** Until it is
+  merged, `main` still has the released build in the pubspec and would build
+  the same number again, which the stores refuse. Promote (alpha) and
+  `release.yml` (production) stop with "built from the same pubspec build"
+  when that would happen.
+- **Alpha, beta and production of one commit share the number.** Only
+  production reaches the stores, so they never see it twice; a tester's
+  phone takes an alpha and a develop build of the same number over each
+  other.
+- **History:** builds were numbered by the run number until about 61, then
+  briefly by the UTC time (`YYDDDHHMM`, e.g. `263542023` for the 0.10.0 alpha,
+  which reached TestFlight as `0.10.0`). Release 0.11.0 went back to small
+  numbers at `62`. A phone with a `YYDDDHHMM` build must uninstall it before a
+  smaller one installs (Android refuses a downgrade).
 
 ### Troubleshooting
 
@@ -548,9 +541,9 @@ so a tag pushed by hand is held to the same rules:
   testers, never reuses a tag that exists, and refuses an alpha when no
   note is left that the last production release did not ship.
 
-The build number is the UTC time when the release run started
-(`YYDDDHHMM`, see [Build numbers](#build-numbers)), so it rises with every
-release and the stores never see one twice.
+The build number is the pubspec build plus one (see
+[Build numbers](#build-numbers)), and Promote refuses a release that would
+reuse the number of one already made.
 
 ## Hotfixing a released version
 
@@ -558,7 +551,9 @@ Usually not needed: fix on `main` with a note, and release as above. Only
 when `main` already holds work that must not ship yet:
 
 ```
-git switch -c release/0.2.x v0.2.0      # branch from the released tag
+# branch from the release's record commit: the released tag plus the
+# pubspec build it used, so the hotfix gets the next build number
+git switch -c release/0.2.x origin/changelog/v0.2.0
 git push origin release/0.2.x
 # fix with a changelog note, open a PR into release/0.2.x
 ```
