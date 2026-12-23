@@ -51,6 +51,7 @@ export 'src/data_source/impl/shared_prefs_kv_data_source.dart';
 export 'src/data_source/impl/web_file_store_stub.dart'
     if (dart.library.js_interop) 'src/data_source/impl/web_encrypted_file_store.dart' show createWebFileStore;
 export 'src/data_source/key_value_data_source.dart';
+export 'src/data_source/live_read.dart';
 export 'src/data_source/module_preferences.dart';
 export 'src/data_source/profile_data_source.dart';
 export 'src/data_source/storage_exceptions.dart';

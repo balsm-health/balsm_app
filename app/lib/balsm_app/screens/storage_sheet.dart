@@ -627,11 +627,13 @@ class _StoredInRow extends StatelessWidget {
       ),
     );
     if (!switchable) return row;
-    return Semantics(
-      toggled: on,
-      label: target.label(st),
-      onTap: () => onChanged!(!on),
-      child: row,
+    // Merged, so the switch's own tap is not left as a second, unnamed control.
+    return MergeSemantics(
+      child: Semantics(
+        toggled: on,
+        label: target.label(st),
+        child: row,
+      ),
     );
   }
 }

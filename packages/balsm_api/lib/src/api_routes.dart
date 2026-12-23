@@ -8,9 +8,7 @@
 ///
 /// Grouped per backend module; each group builds its leaves from one base
 /// constant so the prefix lives in exactly one spot.
-class ApiRoutes {
-  ApiRoutes._();
-
+abstract final class ApiRoutes {
   // ── Auth ──────────────────────────────────────────────────────────────────
   static const _auth = '/auth';
   static const auth_otp_request = '$_auth/otp/request';

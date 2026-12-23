@@ -222,7 +222,7 @@ class _HandleField extends ConsumerWidget {
     final check = ref.watch(handleCheckProvider);
     final status = check.status;
     final message = _message(m, check);
-    final messageColor = status == HandleStatus.available ? AppColors.success : AppColors.danger;
+    final messageColor = status == HandleStatus.available ? AppColors.hueMintInk : AppColors.danger;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -273,9 +273,10 @@ class _HandleField extends ConsumerWidget {
         ),
         if (message != null) ...[
           const SizedBox(height: 6),
-          Text(
-            message,
-            style: TextStyle(fontSize: FontSizes.meta, color: messageColor),
+          // The result arrives on its own while the user types: announce it.
+          LiveMessage(
+            message: message,
+            child: Text(message, style: TextStyle(fontSize: FontSizes.meta, color: messageColor)),
           ),
         ],
       ],
@@ -291,12 +292,8 @@ class _StatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (status) {
-        HandleStatus.checking => const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        HandleStatus.available => const Icon(Icons.check_circle, color: AppColors.success, size: 22),
+        HandleStatus.checking => const BalsmLoadingIndicator(size: 18),
+        HandleStatus.available => const Icon(Icons.check_circle, color: AppColors.hueMintInk, size: 22),
         HandleStatus.taken || HandleStatus.invalid => const Icon(Icons.cancel, color: AppColors.danger, size: 22),
         HandleStatus.idle => const SizedBox.shrink(),
       };

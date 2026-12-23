@@ -3,9 +3,7 @@ import 'package:flutter/widgets.dart';
 /// Motion tokens ported verbatim from `colors_and_type.css` (`--ease-*`,
 /// `--dur-*`). The one source for every animation duration and curve in the app
 /// and the modules, so they stay identical to the claude.ai/design prototype.
-class Motion {
-  Motion._();
-
+abstract final class Motion {
   // ── Durations ──────────────────────────────────────────────
   static const fast = Duration(milliseconds: 120); // --dur-fast (press)
   static const base = Duration(milliseconds: 200); // --dur-base (state)

@@ -29,11 +29,11 @@ class _PickerSheet extends StatelessWidget {
   const _PickerSheet({required this.child});
   final Widget child;
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-        ),
+  // Material, not a decorated box: the rows' ink would paint beneath the box.
+  Widget build(BuildContext context) => Material(
+        color: AppColors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
+        clipBehavior: Clip.antiAlias,
         child: SafeArea(child: child),
       );
 }
@@ -75,6 +75,8 @@ class _AccountSwitcherSheetState extends ConsumerState<_AccountSwitcherSheet> {
       );
     }
 
+    // Rebuilds when a request is cancelled, approved or declined from here.
+    AppScope.of(context);
     final summary = ref.watch(accountSummaryProvider).value;
     final displayName = (summary?.displayName ?? '').trim();
     final extras = s.extraFamily;
@@ -299,26 +301,31 @@ class _PendingRow extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.warningBackground,
-                        borderRadius: BorderRadius.circular(AppRadii.pill),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(LucideIcons.clock, size: 12, color: AppColors.warningInk),
-                          const SizedBox(width: 5),
-                          Text(
-                            s.strings.common.fam_pending,
-                            style: Typo.bodySm(ar: s.rtl).copyWith(
-                              fontSize: FontSizes.meta,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.warningInk,
+                    // Wraps instead of overflowing beside the cancel button.
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningBackground,
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(LucideIcons.clock, size: 12, color: AppColors.warningInk),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                s.strings.common.fam_pending,
+                                style: Typo.bodySm(ar: s.rtl).copyWith(
+                                  fontSize: FontSizes.meta,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.warningInk,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -673,7 +680,11 @@ class _FoundBody extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              Avatar(initials: accountInitials(name), color: AppColors.hueMint600, size: 48, ar: s.rtl),
+              // The initials repeat the name beside them; ink mint, since white
+              // on the lighter mint is 2.3:1.
+              ExcludeSemantics(
+                child: Avatar(initials: accountInitials(name), color: AppColors.hueMintInk, size: 48, ar: s.rtl),
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(

@@ -568,39 +568,48 @@ class BChip extends StatelessWidget {
       onTap: onTap,
       button: true,
       selected: active,
-      child: AnimatedContainer(
-        duration: Motion.fast,
-        curve: Motion.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: active ? palette.ink(accent) : AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(
-            color: active ? palette.ink(accent) : palette.border,
-            width: palette.outline(1.5, focused: active),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (active) ...[
-              const Icon(LucideIcons.check, size: 14, color: AppColors.white),
-              const SizedBox(width: 6),
-            ],
-            // See PButton: filter chips sit in constrained rows and clusters.
-            Flexible(
-              child: Text(
-                label,
-                // At large text a choice wraps rather than being cut short.
-                overflow: BalsmWindow.isLargeText(context) ? null : TextOverflow.ellipsis,
-                style: Typo.bodyFace(ar).copyWith(
-                  fontSize: FontSizes.bodySm,
-                  fontWeight: FontWeight.w600,
-                  color: active ? AppColors.white : palette.textSecondary,
-                ),
+      // The 36-tall pill sits in a 48 target.
+      // Not MinTapTarget: without size factors it would take a Wrap's whole row.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
+        child: Align(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: AnimatedContainer(
+            duration: Motion.fast,
+            curve: Motion.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: active ? palette.ink(accent) : AppColors.white,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(
+                color: active ? palette.ink(accent) : palette.border,
+                width: palette.outline(1.5, focused: active),
               ),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (active) ...[
+                  const Icon(LucideIcons.check, size: 14, color: AppColors.white),
+                  const SizedBox(width: 6),
+                ],
+                // See PButton: filter chips sit in constrained rows and clusters.
+                Flexible(
+                  child: Text(
+                    label,
+                    // At large text a choice wraps rather than being cut short.
+                    overflow: BalsmWindow.isLargeText(context) ? null : TextOverflow.ellipsis,
+                    style: Typo.bodyFace(ar).copyWith(
+                      fontSize: FontSizes.bodySm,
+                      fontWeight: FontWeight.w600,
+                      color: active ? AppColors.white : palette.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

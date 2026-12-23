@@ -30,7 +30,15 @@ Future<void> openPregnancy(BuildContext context, WidgetRef ref, {HealthProfileId
   ref.invalidate(pregnancyGuidanceProvider);
   final switcher = ref.read(activeProfileSwitcherProvider);
   await (mother == null ? switcher.selectSelf() : switcher.select(mother));
-  final all = await ref.read(pregnanciesOfProvider(mother).future);
+  // Listened to while it loads: Riverpod 3 pauses a stream nothing listens to, so a bare `read` never completed
+  // from a screen that does not show the pregnancy (Profile, the quick menu) and the tap did nothing.
+  final sub = ref.listenManual(pregnanciesOfProvider(mother), (_, __) {});
+  final List<Pregnancy> all;
+  try {
+    all = await ref.read(pregnanciesOfProvider(mother).future);
+  } finally {
+    sub.close();
+  }
   if (!context.mounted) return;
   final active = all.any((p) => p.isActive);
   await pushFamilyScreen<void>(

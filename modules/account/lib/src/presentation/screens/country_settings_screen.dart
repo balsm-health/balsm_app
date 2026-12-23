@@ -137,10 +137,12 @@ class _CountrySettingsScreenState extends ConsumerState<CountrySettingsScreen> {
                                 ),
                                 showChevron: false,
                                 trailing: c.isoCode == summary.countryCode
-                                    ? const Icon(
+                                    ? Icon(
                                         Icons.check_circle,
                                         color: AppColors.hueBlue,
                                         size: 22,
+                                        // The check mark is visual only; say it in words.
+                                        semanticLabel: m.selected,
                                       )
                                     : (busy ? const SizedBox.shrink() : null),
                                 onTap: busy ? null : () => unawaited(_onSelect(summary, c.isoCode)),

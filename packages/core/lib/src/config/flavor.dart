@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart';
+
 import 'env_hosts.dart';
 import 'server_preset.dart';
 
@@ -149,7 +151,8 @@ class FlavorConfig {
   /// pairs. This relies on names/urls containing no `, ` or `: ` (true for
   /// urls, which use `://` / `:port` without spaces). Falls back to a single
   /// `Local` preset when the define is empty or unparseable.
-  static List<ServerPreset> _parseServers(String raw) {
+  @visibleForTesting
+  static List<ServerPreset> parseServers(String raw) {
     ServerPreset? presetOf(RegExpMatch obj) {
       MapEntry<String, String> fieldOf(String pair) {
         final sep = pair.indexOf(': ');
@@ -189,21 +192,22 @@ class FlavorConfig {
     String? googleServerClientId,
     String? googleIosClientId,
     String? posthogApiKey,
+    String? sentryDsn,
   }) {
     const serversRaw = String.fromEnvironment('ENVS');
-    const sentryDsn = String.fromEnvironment('SENTRY_DSN');
+    const envSentryDsn = String.fromEnvironment('SENTRY_DSN');
     const envPosthogApiKey = String.fromEnvironment('POSTHOG_API_KEY');
     const posthogHost = String.fromEnvironment('POSTHOG_HOST', defaultValue: kDefaultPosthogHost);
     const envGoogleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
     const envGoogleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
-    final resolved = (servers != null && servers.isNotEmpty) ? servers : _parseServers(serversRaw);
+    final resolved = (servers != null && servers.isNotEmpty) ? servers : parseServers(serversRaw);
     final base = brand.displayName;
     final envSuffix = switch (flavor) { Flavor.dev => ' Dev', Flavor.staging => ' Staging', Flavor.prod => '' };
     _current = FlavorConfig(
       brand: brand,
       flavor: flavor,
       servers: resolved,
-      sentryDsn: sentryDsn.isEmpty ? null : sentryDsn,
+      sentryDsn: sentryDsn ?? (envSentryDsn.isEmpty ? null : envSentryDsn),
       posthogApiKey: posthogApiKey ?? (envPosthogApiKey.isEmpty ? null : envPosthogApiKey),
       posthogHost: posthogHost.isEmpty ? kDefaultPosthogHost : posthogHost,
       appName: '$base$envSuffix',

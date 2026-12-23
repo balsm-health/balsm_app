@@ -37,6 +37,7 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
   final _doctor = TextEditingController();
   bool _saving = false;
   bool _done = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -48,17 +49,28 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
   Future<void> _save() async {
     if (_saving) return;
     final m = AppScope.of(context).strings.meds;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
     final title = _title.text.trim();
-    final saved = await ref.read(prescriptionDraftProvider(_form).notifier).save(
-          title: title.isEmpty ? m.rx_default_title : title,
-          doctor: _doctor.text.trim(),
-          strings: m,
-        );
+    var saved = false;
+    var failed = false;
+    try {
+      saved = await ref.read(prescriptionDraftProvider(_form).notifier).save(
+            title: title.isEmpty ? m.rx_default_title : title,
+            doctor: _doctor.text.trim(),
+            strings: m,
+          );
+    } on Exception {
+      // Nothing is logged: the error can carry what was typed.
+      failed = true;
+    }
     if (!mounted) return;
     setState(() {
       _saving = false;
       _done = saved;
+      _failed = failed;
     });
     if (!saved) return;
     // The form turns into a tick and the sheet closes on its own; say it.
@@ -118,12 +130,31 @@ class _AddPrescriptionSheetState extends ConsumerState<AddPrescriptionSheet> {
               padding: EdgeInsetsDirectional.fromSTEB(14, 14, 14, sheetBottomInset(context, base: 36)),
               child: _done
                   ? _Done(s: s, label: m.rx_added)
-                  : _PrescriptionForm(
-                      form: _form,
-                      title: _title,
-                      doctor: _doctor,
-                      saving: _saving,
-                      onSave: _save,
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _PrescriptionForm(
+                          form: _form,
+                          title: _title,
+                          doctor: _doctor,
+                          saving: _saving,
+                          onSave: _save,
+                        ),
+                        // In the sheet: a snack bar would sit behind it.
+                        if (_failed)
+                          Semantics(
+                            liveRegion: true,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(
+                                s.strings.records.rec_save_failed(s.gender),
+                                textAlign: TextAlign.center,
+                                style: Typo.bodySm(ar: s.rtl)
+                                    .copyWith(fontWeight: FontWeight.w600, color: AppColors.danger),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
             ),
           ),

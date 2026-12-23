@@ -52,7 +52,7 @@ class BackupService {
 
   StreamSubscription<void>? _flushSub;
   StreamSubscription<void>? _onlineSub;
-  bool _inFlight = false;
+  Future<void>? _running;
 
   String get blobKey => 'balsm-backup-$userId.aes';
 
@@ -86,17 +86,20 @@ class BackupService {
     final salt = BackupCodec.newSalt();
     await _storage.writeToken(_kRecovery, code);
     await _storage.writeToken(_kSalt, base64Encode(salt));
+    // A backup already running may have read the old code: let it finish first.
+    await _running;
     await flush();
     return code;
   }
 
-  /// Snapshot → encrypt → upload. Safe to call repeatedly; coalesces.
-  Future<void> flush() async {
-    if (_inFlight) return;
+  /// Snapshot → encrypt → upload. Safe to call repeatedly; coalesces, and a
+  /// caller that joins a running backup waits for its outcome.
+  Future<void> flush() => _running ??= _flush().whenComplete(() => _running = null);
+
+  Future<void> _flush() async {
     final code = await _storage.readToken(_kRecovery);
     final saltB64 = await _storage.readToken(_kSalt);
     if (code == null || saltB64 == null) return; // not set up yet
-    _inFlight = true;
     _status.set(SyncState.syncing);
     try {
       final json = await _snapshot.export();
@@ -111,8 +114,6 @@ class BackupService {
       await _storage.writeToken(_kDirty, '1');
       // Treat any upload failure as "will retry"; surface message for error UI.
       _status.set(SyncState.offline, message: e.toString());
-    } finally {
-      _inFlight = false;
     }
   }
 

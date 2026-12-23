@@ -74,6 +74,8 @@ class QrShareController extends Notifier<QrShareState> {
   /// keystore, so the exact same QR is re-displayed. Also kicks a silent
   /// ciphertext refresh in case the identity changed since the last sync.
   Future<void> _restorePermanent() async {
+    // The sheet can close before this microtask runs.
+    if (!ref.mounted) return;
     final record = await ref.read(permanentQrStoreProvider).read();
     if (!ref.mounted) return;
     if (record == null) return;

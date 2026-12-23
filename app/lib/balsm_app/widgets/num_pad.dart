@@ -22,19 +22,21 @@ class NumPad extends StatelessWidget {
     // `.numpad { direction: ltr }` — 1-2-3 never mirrors, even in Arabic.
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: GridView.count(
-        crossAxisCount: 3,
+      child: GridView(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         // See home_screen's metric grid: a nested BoxScrollView with a null
         // `padding` inherits MediaQuery's vertical padding (the notch/home
         // indicator insets), which would push the keypad off-centre.
         padding: EdgeInsets.zero,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        // `.numpad-key { height: 52px }` — the key height is fixed, so derive
-        // the ratio from the measured column width instead of guessing one.
-        childAspectRatio: _keyRatio(context),
+        // `.numpad-key { height: 52px }`, whatever the column width: a height
+        // worked out from the screen width fell under 48 inside a card.
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisExtent: 52,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+        ),
         children: [
           ...Iterable.generate(9, (i) => i + 1).map((d) => _Key(label: '$d', onTap: () => onKey('$d'))),
           if (decimal)
@@ -46,15 +48,6 @@ class NumPad extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  /// Column width → aspect ratio that lands each key on the design's fixed
-  /// 52pt height, whatever the available width.
-  static double _keyRatio(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    // 3 columns, 8pt gutters, inside the flow's 24pt side padding.
-    final key = ((width - 48 - 16) / 3).clamp(48.0, 120.0);
-    return key / 52.0;
   }
 }
 

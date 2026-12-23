@@ -247,7 +247,7 @@ class _PersonalDetailsScreenState extends ConsumerState<PersonalDetailsScreen> {
     final newHandle = handle.text.trim();
     // A device-only account has just stored it on the device; nothing to claim.
     if (s.accountMode == AccountMode.deviceOnly) _draft.handleClaimed(newHandle);
-    final available = ref.watch(handleCheckProvider(_handleKey).select((h) => h.status)) == UsernameStatus.available;
+    final available = ref.read(handleCheckProvider(_handleKey).select((h) => h.status)) == UsernameStatus.available;
     if (newHandle != ref.read(profileEditDraftProvider(_form)).origHandle && available) {
       final claim = await ref.read(claimHandleUseCaseProvider).execute(newHandle);
       if (!mounted) return;
@@ -663,9 +663,9 @@ class _HandleField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(handleCheckProvider(checkKey).select((h) => h.status));
     final statusColor = switch (status) {
-      UsernameStatus.available => AppColors.hueMint600,
+      UsernameStatus.available => AppColors.onSuccessBackground,
       UsernameStatus.taken || UsernameStatus.required => AppColors.danger,
-      UsernameStatus.invalid => AppColors.sun500,
+      UsernameStatus.invalid => AppColors.warningInk,
       _ => s.accent.main,
     };
     final message = switch (status) {
@@ -1539,7 +1539,9 @@ class _QrShareSheetState extends ConsumerState<_QrShareSheet> {
       if (bytes == null) return;
       if (kIsWeb) {
         // No photo library in a browser: hand the image over as a download.
+        // coverage:ignore-start
         await FilePicker.saveFile(fileName: 'balsm-qr.png', bytes: bytes, mimeType: 'image/png');
+        // coverage:ignore-end
       } else {
         await Gal.putImageBytes(bytes, name: 'balsm-qr');
       }

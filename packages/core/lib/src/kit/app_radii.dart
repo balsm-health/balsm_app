@@ -1,7 +1,5 @@
 /// Corner radii (`--r-*` in `colors_and_type.css`).
-class AppRadii {
-  AppRadii._();
-
+abstract final class AppRadii {
   static const xs = 4.0;
 
   /// An 18pt checkbox.

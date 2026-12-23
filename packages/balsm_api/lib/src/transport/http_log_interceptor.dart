@@ -17,7 +17,10 @@ import 'package:dio/dio.dart';
 /// DEBUG BUILDS ONLY either way — it prints PHI, and it is wired in
 /// `BalsmApiController.create` behind `kDebugMode`.
 class HttpLogInterceptor extends Interceptor {
-  const HttpLogInterceptor({this.redact = false});
+  const HttpLogInterceptor({this.redact = false, this.log = developer.log});
+
+  /// Where lines go; replaced in tests to read what would be printed.
+  final void Function(String message, {String name, int level, Object? error}) log;
 
   /// Replace credentials with [redacted] instead of printing them. Off by
   /// default; see the class comment for when to turn it on.
@@ -108,7 +111,7 @@ class HttpLogInterceptor extends Interceptor {
     _headers(b, _headersFor(options.headers));
     _body(b, _bodyFor(options.data));
     b.write('\n  curl: ${_curl(options)}');
-    developer.log(b.toString(), name: _name, level: 700);
+    log(b.toString(), name: _name, level: 700);
     handler.next(options);
   }
 
@@ -118,7 +121,7 @@ class HttpLogInterceptor extends Interceptor {
     final b = StringBuffer('← ${response.statusCode} ${o.method} ${o.uri}${_elapsed(o)}');
     _headers(b, _headersFor(response.headers.map));
     _body(b, _bodyFor(response.data));
-    developer.log(b.toString(), name: _name, level: 800);
+    log(b.toString(), name: _name, level: 800);
     handler.next(response);
   }
 
@@ -131,7 +134,7 @@ class HttpLogInterceptor extends Interceptor {
       _headers(b, _headersFor(res.headers.map));
       _body(b, _bodyFor(res.data));
     }
-    developer.log(b.toString(), name: _name, level: 1000, error: err.message);
+    log(b.toString(), name: _name, level: 1000, error: err.message);
     handler.next(err);
   }
 

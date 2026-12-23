@@ -27,9 +27,7 @@ enum BalsmDensity { compact, standard, comfortable }
 /// Window-class measurements. Ranges are continuous: every rule is a minimum,
 /// never a fixed size. Members marked SPEC-ONLY have no component yet
 /// (RESPONSIVE.md → Gaps).
-class BalsmWindow {
-  BalsmWindow._();
-
+abstract final class BalsmWindow {
   // ── Thresholds ─────────────────────────────────────────────
   static const compactMax = 599.0;
   static const mediumMin = 600.0;

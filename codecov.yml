@@ -29,4 +29,10 @@ ignore:
   - "**/*.mocks.dart"
   - "**/test/**"
   - "app/lib/main_*.dart"
+  # Screenshot-generation and end-to-end harnesses, never shipped to users.
+  - "app/lib/brands/*/docshots_*.dart"
+  - "app/lib/brands/*/main_docshots.dart"
+  - "app/lib/brands/*/main_e2e.dart"
   - "packages/balsm_boundary_lint/**"
+  - "**/*.i69n.dart"
+  - "packages/core/lib/src/test_kit/**"

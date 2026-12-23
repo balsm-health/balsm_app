@@ -422,10 +422,11 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bmi = _bmi;
     // Real on-device PHI. `null` while loading or when signed out (empty state).
     final profile = ref.watch(_source).value;
     _seedMeasurements(profile);
+    // After seeding: read before it, a stored weight and height showed no BMI until something else rebuilt.
+    final bmi = _bmi;
     final allergyList = profile?.allergies ?? const <Allergy>[];
     final conditionList = profile?.conditions ?? const <ChronicCondition>[];
     final selectedBlood = profile?.bloodType;
@@ -668,7 +669,7 @@ class _NumField extends StatelessWidget {
 }
 
 /// Chip list + single-line add field. Backed by real data: [labels] render the
-/// current items, [onAdd] persists a new one, and [onRemoveAt] (when provided)
+/// current items, [onAdd] persists a new one, and [onRemoveAt]
 /// deletes item `i`. No local list mutation.
 class _ChipEditor extends StatelessWidget {
   const _ChipEditor({
@@ -679,7 +680,7 @@ class _ChipEditor extends StatelessWidget {
     required this.bg,
     required this.fg,
     required this.onAdd,
-    this.onRemoveAt,
+    required this.onRemoveAt,
   });
   final PatientAppState s;
   final List<String> labels;
@@ -688,7 +689,7 @@ class _ChipEditor extends StatelessWidget {
   final Color bg;
   final Color fg;
   final void Function(String value) onAdd;
-  final void Function(int index)? onRemoveAt;
+  final void Function(int index) onRemoveAt;
   void _add() {
     final v = ctrl.text.trim();
     if (v.isEmpty) return;
@@ -707,34 +708,23 @@ class _ChipEditor extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Wrap(
                   spacing: 8,
-                  runSpacing: onRemoveAt == null ? 8 : 0,
+                  runSpacing: 0,
                   children: labels.indexed
                       .map(
-                        (e) => switch (onRemoveAt) {
-                          final onRemoveAt? => _RemovableChip(
-                              s: s,
-                              bg: bg,
-                              fg: fg,
-                              removeLabel: s.strings.common.a11y_remove(e.$2),
-                              onRemove: () => onRemoveAt(e.$1),
-                              children: [
-                                Text(
-                                  e.$2,
-                                  style: Typo.body(ar: s.rtl)
-                                      .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
-                                ),
-                              ],
+                        (e) => _RemovableChip(
+                          s: s,
+                          bg: bg,
+                          fg: fg,
+                          removeLabel: s.strings.common.a11y_remove(e.$2),
+                          onRemove: () => onRemoveAt(e.$1),
+                          children: [
+                            Text(
+                              e.$2,
+                              style: Typo.body(ar: s.rtl)
+                                  .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
                             ),
-                          _ => Container(
-                              padding: const EdgeInsetsDirectional.only(start: 11, end: 11, top: 6, bottom: 6),
-                              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.pill)),
-                              child: Text(
-                                e.$2,
-                                style: Typo.body(ar: s.rtl)
-                                    .copyWith(fontSize: FontSizes.meta, fontWeight: FontWeight.w600, color: fg),
-                              ),
-                            ),
-                        },
+                          ],
+                        ),
                       )
                       .toList(),
                 ),

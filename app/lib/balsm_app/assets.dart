@@ -1,9 +1,7 @@
 /// Bundled asset paths — the single source of truth for every `assets/…`
 /// reference in the patient app. Keep in sync with the `flutter.assets` list
 /// in `pubspec.yaml`.
-class Assets {
-  Assets._();
-
+abstract final class Assets {
   static const _brand = 'assets/brand';
   static const _body = 'assets/body';
 

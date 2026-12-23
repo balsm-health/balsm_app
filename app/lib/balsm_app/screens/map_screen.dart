@@ -190,14 +190,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     );
   }
 
-  /// On the map a tap toggles the selection. In the list it only highlighted
-  /// the row — the place's card lives on the map — so the list opens the map
-  /// on that place with its card up.
+  /// A list row only highlighted itself — the place's card lives on the map —
+  /// so the list opens the map on that place with its card up.
   void _select(CareEntity e) {
-    if (_mapView) {
-      setState(() => _selectedId = _selectedId == e.id ? null : e.id);
-      return;
-    }
     ref.read(mapViewProvider.notifier).remember(e.position, _kUserZoom, placed: true);
     setState(() {
       _selectedId = e.id;
@@ -340,6 +335,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       pins: _filterPins(ref.watch(carePinsProvider).value?.pins ?? const [], types),
                       selectedId: _selectedId,
                       onPin: _selectPin,
+                      onMapTap: _dismissCard,
                       onMoved: _onMapMoved,
                       userLocation: ref.watch(deviceLocationProvider.select((d) => d.value?.position)),
                     ),
@@ -754,8 +750,6 @@ class _EntityCardState extends State<_EntityCard> {
     return Positioned.fill(
       child: Stack(
         children: [
-          // Tap-outside-to-dismiss scrim; a screen reader uses the card's Close.
-          ExcludeSemantics(child: GestureDetector(onTap: onDismiss, child: const SizedBox.expand())),
           Align(
             alignment: Alignment.bottomCenter,
             child: RiseIn(
@@ -800,8 +794,10 @@ class _EntityCardState extends State<_EntityCard> {
                                 child: Text(
                                   e.type.label(s.strings.care),
                                   semanticsLabel: e.type.spokenLabel(s.strings.care),
-                                  style:
-                                      Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w700, color: e.type.color),
+                                  // The hue is on the tint and the icon beside it; as
+                                  // text on its own tint it read at 2:1.
+                                  style: Typo.meta(ar: s.rtl)
+                                      .copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                                 ),
                               ),
                             ],
@@ -955,6 +951,7 @@ class _TileMap extends StatefulWidget {
     required this.pins,
     required this.selectedId,
     required this.onPin,
+    required this.onMapTap,
     required this.onMoved,
     this.userLocation,
   });
@@ -968,6 +965,9 @@ class _TileMap extends StatefulWidget {
   final List<CarePin> pins;
   final String? selectedId;
   final void Function(CarePin) onPin;
+
+  /// A tap on the map itself, outside any pin: closes the open card.
+  final VoidCallback onMapTap;
 
   /// Fired when the user pans or zooms, so the directory can be re-queried
   /// around wherever they are now looking.
@@ -1009,7 +1009,8 @@ class _TileMapState extends State<_TileMap> {
     if (camera == null) {
       // Before the first frame reports a camera, cluster at the initial zoom
       // over everything rather than drawing 19k raw pins.
-      return careClustersFor(_clusters, const LatLng(-90, -180), const LatLng(90, 180), 13);
+      final zoom = widget.initialView?.zoom ?? 13;
+      return careClustersFor(_clusters, const LatLng(-90, -180), const LatLng(90, 180), zoom);
     }
     final bounds = camera.visibleBounds;
     return careClustersFor(_clusters, bounds.southWest, bounds.northEast, camera.zoom);
@@ -1018,7 +1019,9 @@ class _TileMapState extends State<_TileMap> {
   /// Zooming into a cluster is how a user drills down; tapping one should feel
   /// like opening it, not like a dead pin.
   void _expand(CarePoint cluster) {
-    final target = (_camera?.zoom ?? 13) + 2;
+    // The controller's camera, not the last move's: none has happened yet on a
+    // map just opened.
+    final target = widget.controller.camera.zoom + 2;
     widget.controller.move(cluster.position, target.clamp(3, 18));
   }
 
@@ -1049,6 +1052,7 @@ class _TileMapState extends State<_TileMap> {
             initialCenter: center,
             initialZoom: widget.initialView?.zoom ?? 13,
             onMapReady: widget.onReady,
+            onTap: (_, __) => widget.onMapTap(),
             minZoom: 3,
             maxZoom: 18,
             interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),

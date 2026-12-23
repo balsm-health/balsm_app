@@ -22,6 +22,13 @@ class LogBuffer extends ChangeNotifier {
   LogBuffer._();
   static final instance = LogBuffer._();
 
+  // One per process: a provider scope going away must not dispose it, or the
+  // hooked debugPrint would throw on its next line.
+  @override
+  // The buffer is process-wide: disposing it would break the debugPrint hook.
+  // ignore: must_call_super
+  void dispose() {}
+
   static const _cap = 500;
   final List<(DateTime, String)> _lines = [];
   List<(DateTime, String)> get lines => List.unmodifiable(_lines);
@@ -92,22 +99,26 @@ class LogsScreen extends ConsumerWidget {
       ),
       body: buf.lines.isEmpty
           ? const Center(child: Text('Nothing logged yet.', style: TextStyle(color: AppColors.textHint)))
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: buf.lines.length,
-              itemBuilder: (context, i) {
-                final (t, msg) = buf.lines[i];
-                final isError = msg.startsWith('ERROR ');
-                return SelectableText(
-                  '${t.toIso8601String().substring(11, 19)}  $msg',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Mono',
-                    fontSize: FontSizes.meta,
-                    height: 1.5,
-                    color: isError ? AppColors.danger : AppColors.textPrimary,
-                  ),
-                );
-              },
+          // One selection over the list: a SelectableText per line was an
+          // 18px-high touch target each to a screen reader.
+          : SelectionArea(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: buf.lines.length,
+                itemBuilder: (context, i) {
+                  final (t, msg) = buf.lines[i];
+                  final isError = msg.startsWith('ERROR ');
+                  return Text(
+                    '${t.toIso8601String().substring(11, 19)}  $msg',
+                    style: TextStyle(
+                      fontFamily: 'IBM Plex Mono',
+                      fontSize: FontSizes.meta,
+                      height: 1.5,
+                      color: isError ? AppColors.danger : AppColors.textPrimary,
+                    ),
+                  );
+                },
+              ),
             ),
     );
   }

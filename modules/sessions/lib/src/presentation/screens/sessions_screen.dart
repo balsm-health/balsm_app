@@ -1,4 +1,3 @@
-import 'package:balsm_api/balsm_api.dart' show isOfflineError;
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,7 +24,9 @@ final sessionsProvider = FutureProvider<List<ActiveSession>>((ref) async {
   final result = await ref.watch(listActiveSessionsUseCaseProvider).call();
   return result.fold(
     (sessions) => sessions,
-    (failure) => throw Exception(failure.message),
+    // Thrown as is: the screen tells offline apart by the failure's type.
+    // ignore: only_throw_errors
+    (failure) => throw failure,
   );
 });
 
@@ -58,7 +59,7 @@ class SessionsScreen extends ConsumerWidget {
                 // cannot succeed.
                 error: (e, _) => Padding(
                   padding: const EdgeInsets.all(20),
-                  child: isOfflineError(e)
+                  child: e is OfflineFailure
                       ? BalsmErrorBanner(message: m.offline)
                       : BalsmErrorBanner(
                           message: m.loadError,
@@ -158,6 +159,8 @@ class _SessionsList extends ConsumerWidget {
                 label: session.deviceLabel,
                 sublabel: _subtitleFor(m, session),
                 showChevron: false,
+                // The pill is only a status, so the current device reads as one node with it.
+                mergeTrailing: true,
                 onTap: session.isCurrent ? null : () => _confirmRevoke(context, ref, session),
                 trailing: session.isCurrent
                     ? BalsmPill(
@@ -166,6 +169,7 @@ class _SessionsList extends ConsumerWidget {
                       )
                     : Icon(
                         Icons.logout,
+                        semanticLabel: m.revoke,
                         size: 18,
                         color: ContrastPalette.of(context).textHint,
                       ),
@@ -234,12 +238,14 @@ class _SessionsList extends ConsumerWidget {
         return Icons.smartphone;
       case 'tablet':
       case 'ipad':
+      case 'ipados':
         return Icons.tablet_mac;
       case 'web':
       case 'browser':
         return Icons.language;
       case 'desktop':
       case 'mac':
+      case 'macos':
       case 'windows':
         return Icons.computer;
       default:

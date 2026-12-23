@@ -14,9 +14,7 @@ import 'font_sizes.dart';
 /// network at runtime". Loading these from Google would mean a signal-less
 /// device falls back to system glyphs, and every cold start reports the user
 /// to a third party — both at odds with what this product claims to be.
-class Typo {
-  Typo._();
-
+abstract final class Typo {
   /// Design `--font-display` / `--font-arabic`.
   static const _familyDisplay = 'Montserrat';
 

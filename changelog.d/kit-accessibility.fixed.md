@@ -1,0 +1,1 @@
+Text on the service status page and date picker is easier to read, long labels no longer overflow, underlined link buttons are easier to tap and are read as buttons, and a screen reader now says which device in the sessions list is this one together with its name. ([#228](https://github.com/balsm-health/balsm_app/pull/228))

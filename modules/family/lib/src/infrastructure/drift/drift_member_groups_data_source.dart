@@ -161,20 +161,15 @@ class DriftMemberGroupsDataSource extends MemberGroupsDataSource {
   Stream<MemberGroup?> watch(MemberGroupId key, {UserId? scope}) {
     final user = _resolve(scope);
     if (user == null) return Stream.value(null);
-    return _watch(() => find(key, scope: user));
+    return liveRead(_changes.stream, () => find(key, scope: user));
   }
 
   @override
   Stream<List<MemberGroup>> watchAll({UserId? scope}) {
     final user = _resolve(scope);
     if (user == null) return Stream.value(const []);
-    return _watch(() => findAll(scope: user));
+    return liveRead(_changes.stream, () => findAll(scope: user));
   }
-
-  Stream<T> _watch<T>(Future<T> Function() read) => Stream<T>.multi((emitter) async {
-        emitter.add(await read());
-        unawaited(emitter.addStream(_changes.stream.asyncMap((_) => read())));
-      });
 
   static MemberGroup _fromRow(QueryRow row) {
     final key = DefaultGroup.tryFromKey(row.readNullable<String>('system_key'));
