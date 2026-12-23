@@ -51,9 +51,11 @@ class _ConsolidatedDisclosureScreenState extends ConsumerState<ConsolidatedDiscl
 
   void _onScroll() {
     if (_scrollController.position.atEdge && _scrollController.position.pixels > 0 && !_scrolledToEnd) {
-      setState(() => _scrolledToEnd = true);
+      _markRead();
     }
   }
+
+  void _markRead() => setState(() => _scrolledToEnd = true);
 
   bool get _isRtl {
     final lang = widget.preferredLanguage.toLowerCase();
@@ -117,7 +119,7 @@ class _ConsolidatedDisclosureScreenState extends ConsumerState<ConsolidatedDiscl
                 // Text that fits the screen never scrolls, so it counts as read.
                 child: NotificationListener<ScrollMetricsNotification>(
                   onNotification: (n) {
-                    if (n.metrics.extentAfter <= 0 && !_scrolledToEnd) setState(() => _scrolledToEnd = true);
+                    if (n.metrics.extentAfter <= 0 && !_scrolledToEnd) _markRead();
                     return false;
                   },
                   child: ListView(
