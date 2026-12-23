@@ -1,5 +1,6 @@
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/i18n.dart';
@@ -67,8 +68,7 @@ class _ConsolidatedDisclosureScreenState extends ConsumerState<ConsolidatedDiscl
           preferredLanguage: widget.preferredLanguage,
         );
     if (!accepted || !mounted) return;
-    // Navigate to home on success — router handles the redirect.
-    Navigator.of(context).pushReplacementNamed('/home');
+    context.go('/home');
   }
 
   @override
@@ -94,9 +94,12 @@ class _ConsolidatedDisclosureScreenState extends ConsumerState<ConsolidatedDiscl
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      m.title,
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        m.title,
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -111,59 +114,66 @@ class _ConsolidatedDisclosureScreenState extends ConsumerState<ConsolidatedDiscl
               const SizedBox(height: 16),
               // ── Scrollable content ───────────────────────────────────────
               Expanded(
-                child: ListView(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  children: [
-                    _SectionCard(
-                      icon: Icons.storage_outlined,
-                      title: m.section.dataCollected.title,
-                      body: m.section.dataCollected.body,
-                    ),
-                    const SizedBox(height: 12),
-                    _SectionCard(
-                      icon: Icons.lock_outline,
-                      title: m.section.howProtected.title,
-                      body: m.section.howProtected.body,
-                    ),
-                    const SizedBox(height: 12),
-                    _SectionCard(
-                      icon: Icons.gavel_outlined,
-                      title: m.section.yourRights.title,
-                      body: m.section.yourRights.body,
-                    ),
-                    const SizedBox(height: 12),
-                    // Supervisory authority card
-                    _SectionCard(
-                      icon: Icons.account_balance_outlined,
-                      title: m.section.supervisory.title,
-                      body: m.section.supervisory.body(supervisoryAuthority),
-                    ),
-                    const SizedBox(height: 12),
-                    _SectionCard(
-                      icon: Icons.share_outlined,
-                      title: m.section.sharing.title,
-                      body: m.section.sharing.body,
-                    ),
-                    const SizedBox(height: 12),
-                    _SectionCard(
-                      icon: Icons.delete_outline,
-                      title: m.section.deletion.title,
-                      body: m.section.deletion.body,
-                    ),
-                    const SizedBox(height: 24),
-                    if (!_scrolledToEnd)
-                      Center(
-                        child: Text(
-                          m.scrollToContinue,
-                          style: const TextStyle(
-                            color: AppColors.ink500,
-                            fontSize: FontSizes.bodySm,
+                // Text that fits the screen never scrolls, so it counts as read.
+                child: NotificationListener<ScrollMetricsNotification>(
+                  onNotification: (n) {
+                    if (n.metrics.extentAfter <= 0 && !_scrolledToEnd) setState(() => _scrolledToEnd = true);
+                    return false;
+                  },
+                  child: ListView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    children: [
+                      _SectionCard(
+                        icon: Icons.storage_outlined,
+                        title: m.section.dataCollected.title,
+                        body: m.section.dataCollected.body,
+                      ),
+                      const SizedBox(height: 12),
+                      _SectionCard(
+                        icon: Icons.lock_outline,
+                        title: m.section.howProtected.title,
+                        body: m.section.howProtected.body,
+                      ),
+                      const SizedBox(height: 12),
+                      _SectionCard(
+                        icon: Icons.gavel_outlined,
+                        title: m.section.yourRights.title,
+                        body: m.section.yourRights.body,
+                      ),
+                      const SizedBox(height: 12),
+                      // Supervisory authority card
+                      _SectionCard(
+                        icon: Icons.account_balance_outlined,
+                        title: m.section.supervisory.title,
+                        body: m.section.supervisory.body(supervisoryAuthority),
+                      ),
+                      const SizedBox(height: 12),
+                      _SectionCard(
+                        icon: Icons.share_outlined,
+                        title: m.section.sharing.title,
+                        body: m.section.sharing.body,
+                      ),
+                      const SizedBox(height: 12),
+                      _SectionCard(
+                        icon: Icons.delete_outline,
+                        title: m.section.deletion.title,
+                        body: m.section.deletion.body,
+                      ),
+                      const SizedBox(height: 24),
+                      if (!_scrolledToEnd)
+                        Center(
+                          child: Text(
+                            m.scrollToContinue,
+                            style: const TextStyle(
+                              color: AppColors.ink500,
+                              fontSize: FontSizes.bodySm,
+                            ),
                           ),
                         ),
-                      ),
-                    const SizedBox(height: 8),
-                  ],
+                      const SizedBox(height: 8),
+                    ],
+                  ),
                 ),
               ),
               // ── Error banner ─────────────────────────────────────────────
@@ -231,12 +241,15 @@ class _SectionCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: FontSizes.bodyLg,
-                    color: AppColors.ink900,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: FontSizes.bodyLg,
+                      color: AppColors.ink900,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
