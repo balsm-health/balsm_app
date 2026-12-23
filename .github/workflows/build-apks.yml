@@ -94,6 +94,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: ./.github/actions/cache-gradle
       - uses: ./.github/actions/setup-flutter
 
       # core owns the drift schema the whole app tree depends on.

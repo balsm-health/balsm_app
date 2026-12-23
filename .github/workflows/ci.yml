@@ -201,15 +201,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # Downloaded dependencies only (not Gradle's larger build caches: the repo
-      # shares 10 GB). Also spares the build from Maven Central's rate limit.
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
-          restore-keys: gradle-
+      - uses: ./.github/actions/cache-gradle
       - uses: ./.github/actions/setup-flutter
       - name: Provision server list (env/shared.json)
         run: cp app/env/shared.example.json app/env/shared.json
@@ -229,6 +221,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-flutter
+      - uses: ./.github/actions/cache-pods
+        with:
+          platform: ios
       - name: Provision server list (env/shared.json)
         run: cp app/env/shared.example.json app/env/shared.json
       - name: Build iOS (release, no codesign, balsm · prod)

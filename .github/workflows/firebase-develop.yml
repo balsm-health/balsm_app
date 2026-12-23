@@ -111,6 +111,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: ./.github/actions/cache-gradle
       - uses: ./.github/actions/setup-flutter
       - name: Generate drift code (core)
         run: (cd packages/core && flutter pub get && dart run build_runner build)
@@ -159,6 +160,9 @@ jobs:
           [ -n "$CERT" ] && [ -n "$PROFILE" ] || { echo "::error::APPLE_CERT_P12 / APPLE_PROVISIONING_PROFILE are not set: testers only get a signed IPA. See docs/ci-secrets.md."; exit 1; }
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-flutter
+      - uses: ./.github/actions/cache-pods
+        with:
+          platform: ios
       - name: Generate drift code (core)
         run: (cd packages/core && flutter pub get && dart run build_runner build)
       - name: Provision server list (env/shared.json)
