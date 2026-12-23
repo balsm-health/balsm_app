@@ -88,7 +88,7 @@ void main() {
       expect(tester.getSemantics(find.text('Active sessions')), isSemantics(isHeader: true));
       expect(tester.getSemantics(find.text('Device b')), isSemantics(isButton: true, hasTapAction: true));
       expect(find.bySemanticsLabel(RegExp('Device b.*Sign out', dotAll: true)), findsOne);
-      expect(find.bySemanticsLabel('This device'), findsOne);
+      expect(find.bySemanticsLabel(RegExp('Device a.*This device', dotAll: true)), findsOne);
     });
   });
 

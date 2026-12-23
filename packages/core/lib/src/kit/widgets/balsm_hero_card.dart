@@ -47,7 +47,8 @@ class BalsmHeroCard extends StatelessWidget {
             : const LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [AppColors.hueBlue, AppColors.hueBlue600],
+                // White text needs 4.5:1; hueBlue alone is 3.7:1.
+                colors: [AppColors.hueBlue600, AppColors.hueBlueInk],
               ),
         borderRadius: BorderRadius.circular(AppRadii.xl),
         border: isDone ? ContrastPalette.of(context).boxBorder : null,
@@ -86,7 +87,7 @@ class BalsmHeroCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: FontSizes.bodySm,
                       fontWeight: FontWeight.w600,
-                      color: isDone ? AppColors.hueBlue : AppColors.white.withValues(alpha: 0.9),
+                      color: isDone ? AppColors.hueBlue600 : AppColors.white,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -108,15 +109,16 @@ class BalsmHeroCard extends StatelessWidget {
                       children: [
                         const Icon(Icons.check_circle_rounded, size: 18, color: AppColors.hueBlue),
                         const SizedBox(width: 6),
-                        Text(
-                          ctaLabel ?? '',
-                          style: TextStyle(
-                            fontSize: FontSizes.description,
-                            fontWeight: FontWeight.w600,
-                            color: palette.textTertiary,
+                        Expanded(
+                          child: Text(
+                            ctaLabel ?? '',
+                            style: TextStyle(
+                              fontSize: FontSizes.description,
+                              fontWeight: FontWeight.w600,
+                              color: palette.textTertiary,
+                            ),
                           ),
                         ),
-                        const Spacer(),
                         Icon(Icons.chevron_right, size: 18, color: palette.textHint),
                       ],
                     ),
@@ -126,7 +128,7 @@ class BalsmHeroCard extends StatelessWidget {
                       clockMeta,
                       style: TextStyle(
                         fontSize: FontSizes.meta,
-                        color: isDone ? palette.textTertiary : AppColors.white.withValues(alpha: 0.7),
+                        color: isDone ? palette.textTertiary : AppColors.white,
                       ),
                     ),
                   ],

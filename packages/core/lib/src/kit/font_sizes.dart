@@ -5,9 +5,7 @@ import 'typo.dart' show Typo;
 
 /// The type scale (`app.css --pt-*` at scale 1), named for the text role each size serves, the same vocabulary as
 /// the [Typo] styles built from them. Use these for any font size; never a bare number.
-class FontSizes {
-  FontSizes._();
-
+abstract final class FontSizes {
   /// Micro labels that must fit a fixed slot: the beta ribbon, a one-line label under a 44pt swatch.
   static const micro = 10.0;
 

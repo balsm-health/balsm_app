@@ -1,0 +1,1 @@
+Lists such as pregnancy, growth, family groups, vaccinations, prescriptions, records and family members now show a change saved while they were still loading, and the app notices a sign-out that happens at the same moment

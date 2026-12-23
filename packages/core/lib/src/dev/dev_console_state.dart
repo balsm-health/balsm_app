@@ -42,13 +42,17 @@ class ServerHealthNotifier extends Notifier<ServerHealthState> {
   ServerHealthNotifier([this._probe = const ServerHealthProbe()]);
   final ServerHealthProbe _probe;
 
+  /// Which check is current: an answer from an earlier one is dropped.
+  int _run = 0;
+
   @override
   ServerHealthState build() => ServerHealthState();
 
   Future<void> check(String baseUrl) async {
+    final run = ++_run;
     state = ServerHealthState(status: ServerHealthStatus.checking);
     final result = await _probe.check(baseUrl);
-    if (!ref.mounted) return;
+    if (!ref.mounted || run != _run) return;
     state = switch (result) {
       // A server that answers non-200 is reachable but unwell — worth telling
       // apart from silence, so the status code is shown either way.
@@ -67,7 +71,10 @@ class ServerHealthNotifier extends Notifier<ServerHealthState> {
   }
 
   /// Forgets the answer: after a server switch it would describe the old one.
-  void reset() => state = ServerHealthState();
+  void reset() {
+    _run++;
+    state = ServerHealthState();
+  }
 }
 
 final NotifierProvider<ServerHealthNotifier, ServerHealthState> serverHealthProvider =

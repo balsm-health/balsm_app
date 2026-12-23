@@ -27,6 +27,8 @@ const _iconTileRadius = 8.0;
 const _badgeFontSize = 9.0;
 // Developer console only: the monospaced log lines.
 const _monoFontSize = 10.5;
+// Smallest tap target (CODING_STANDARDS §15).
+const _minTarget = 48.0;
 // Developer console only.
 const _toggleAnimation = Duration(milliseconds: 180);
 
@@ -176,13 +178,16 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Dev Config',
-                  style: TextStyle(
-                    fontSize: FontSizes.subheadSm,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                    height: 1.1,
+                Semantics(
+                  header: true,
+                  child: const Text(
+                    'Dev Config',
+                    style: TextStyle(
+                      fontSize: FontSizes.subheadSm,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                      height: 1.1,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -196,7 +201,7 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
                         style: TextStyle(
                           fontFamily: _kMono,
                           fontSize: FontSizes.micro,
-                          color: AppColors.textHint,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                     ),
@@ -208,6 +213,7 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
             ),
           ),
           IconButton(
+            tooltip: 'Close',
             onPressed: () => Navigator.of(context).maybePop(),
             icon: const Icon(Icons.close, size: 20, color: AppColors.textTertiary),
           ),
@@ -236,37 +242,44 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
         children: tabs.map((t) {
           final id = t[0] as String;
           final on = _tab == id;
+          final color = on ? AppColors.onInfoBackground : AppColors.textTertiary;
           return Expanded(
-            child: InkWell(
-              onTap: () => setState(() => _tab = id),
-              child: Container(
-                height: 42,
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: on ? AppColors.hueBlue : Colors.transparent,
-                      width: 2.5,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(t[1] as IconData, size: 14, color: on ? AppColors.hueBlue : AppColors.textTertiary),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        t[2] as String,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: FontSizes.bodySm,
-                          fontWeight: FontWeight.w600,
-                          color: on ? AppColors.hueBlue : AppColors.textTertiary,
+            child: MergeSemantics(
+              child: Semantics(
+                button: true,
+                selected: on,
+                child: InkWell(
+                  onTap: () => setState(() => _tab = id),
+                  child: Container(
+                    height: _minTarget,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: on ? AppColors.hueBlue : Colors.transparent,
+                          width: 2.5,
                         ),
                       ),
                     ),
-                  ],
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(t[1] as IconData, size: 14, color: color),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            t[2] as String,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: FontSizes.bodySm,
+                              fontWeight: FontWeight.w600,
+                              color: color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -324,74 +337,84 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
         children: [
-          GestureDetector(
-            onTap: () => _select(ServerPreset(label: se.name, apiBaseUrl: se.url)),
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              decoration: BoxDecoration(
-                color: active ? AppColors.ink50 : AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadii.lg),
-                border: Border.all(
-                  color: active ? AppColors.ink600 : AppColors.border,
-                  width: 1.5,
-                ),
+          Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 4),
+            decoration: BoxDecoration(
+              color: active ? AppColors.ink50 : AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: Border.all(
+                color: active ? AppColors.ink600 : AppColors.border,
+                width: 1.5,
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(color: AppColors.ink600, shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  // The row's own tap stops before "edit" and delete, so each is its own control.
+                  child: _Tappable(
+                    onTap: () => _select(ServerPreset(label: se.name, apiBaseUrl: se.url)),
+                    selected: active,
+                    child: Row(
                       children: [
-                        Text(
-                          se.name,
-                          style: TextStyle(
-                            fontSize: FontSizes.description,
-                            fontWeight: FontWeight.w700,
-                            color: active ? DevConsoleColors.panel : AppColors.textPrimary,
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: const BoxDecoration(color: AppColors.ink600, shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 13),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                se.name,
+                                style: TextStyle(
+                                  fontSize: FontSizes.description,
+                                  fontWeight: FontWeight.w700,
+                                  color: active ? DevConsoleColors.panel : AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                se.url,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: _kMono,
+                                  fontSize: FontSizes.eyebrow,
+                                  color: AppColors.ink600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 1),
-                        Text(
-                          se.url,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              const TextStyle(fontFamily: _kMono, fontSize: FontSizes.eyebrow, color: AppColors.ink600),
-                        ),
+                        if (active)
+                          const Padding(
+                            padding: EdgeInsetsDirectional.only(end: 4),
+                            child: Icon(Icons.check_circle, size: 18, color: AppColors.ink600),
+                          ),
                       ],
                     ),
                   ),
-                  if (active)
-                    const Padding(
-                      padding: EdgeInsetsDirectional.only(end: 4),
-                      child: Icon(Icons.check_circle, size: 18, color: AppColors.ink600),
-                    ),
-                  _TinyBtn('edit', () {
-                    setState(() {
-                      if (editing) {
-                        _editingId = null;
-                      } else {
-                        _editingId = se.id;
-                        _editNameCtrl.text = se.name;
-                        _editUrlCtrl.text = se.url;
-                      }
-                    });
-                  }),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _store.deleteSavedEnv(se.id),
-                    icon: const Icon(Icons.close, size: 14, color: AppColors.textHint),
-                  ),
-                ],
-              ),
+                ),
+                _TinyBtn('edit', 'Edit ${se.name}', () {
+                  setState(() {
+                    if (editing) {
+                      _editingId = null;
+                    } else {
+                      _editingId = se.id;
+                      _editNameCtrl.text = se.name;
+                      _editUrlCtrl.text = se.url;
+                    }
+                  });
+                }),
+                IconButton(
+                  tooltip: 'Delete ${se.name}',
+                  onPressed: () => _store.deleteSavedEnv(se.id),
+                  icon: const Icon(Icons.close, size: 14, color: AppColors.textTertiary),
+                ),
+              ],
             ),
           ),
           if (editing) _editForm(se),
@@ -437,6 +460,7 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: DevConsoleColors.panel,
+                    foregroundColor: AppColors.white,
                     minimumSize: const Size(0, 34),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
@@ -507,7 +531,7 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
                   style: TextStyle(
                     fontFamily: _kMono,
                     fontSize: FontSizes.eyebrow,
-                    color: active ? es.fg : AppColors.textHint,
+                    color: active ? es.fg : AppColors.textTertiary,
                   ),
                 ),
               ],
@@ -521,18 +545,16 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
         ],
       ),
     );
-    if (onTap == null) return card;
-    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: card);
+    return _Tappable(onTap: onTap, selected: active, child: card);
   }
 
   // ── Custom environment (name + url) ─────────────────────────────────────────
-  Widget _addCustomButton() => GestureDetector(
+  Widget _addCustomButton() => _Tappable(
         onTap: () => setState(() {
           _addingCustom = true;
           _nameCtrl.clear();
           _urlCtrl.clear();
         }),
-        behavior: HitTestBehavior.opaque,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
@@ -588,7 +610,8 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
                 ElevatedButton(
                   onPressed: _loading ? null : _saveCustom,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.hueBlue,
+                    backgroundColor: AppColors.onInfoBackground,
+                    foregroundColor: AppColors.white,
                     minimumSize: const Size(0, 36),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
@@ -698,9 +721,9 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
 
   Widget _flagRow(DevFlag f, {required bool first}) {
     final on = _store.flag(f.id);
-    return GestureDetector(
+    return _Tappable(
       onTap: () => _store.setFlag(f.id, !on),
-      behavior: HitTestBehavior.opaque,
+      toggled: on,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         decoration: BoxDecoration(
@@ -772,7 +795,8 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
       FlagOrigin.source => 'from ${flags.sourceOf(f) ?? 'last launch'}',
       FlagOrigin.fallback => 'default',
     };
-    return GestureDetector(
+    return _Tappable(
+      toggled: on,
       onTap: () => flags.setOverride(
         f,
         switch (forced) {
@@ -781,7 +805,6 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
           false => null,
         },
       ),
-      behavior: HitTestBehavior.opaque,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         decoration: BoxDecoration(
@@ -818,7 +841,9 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
   }
 
   // ── Build info (dark terminal card) ────────────────────────────────────────
-  Widget _buildCard(FlavorConfig cfg) => Container(
+  Widget _buildCard(FlavorConfig cfg) => SelectionArea(child: _buildInfo(cfg));
+
+  Widget _buildInfo(FlavorConfig cfg) => Container(
         margin: const EdgeInsets.only(top: 20),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
@@ -912,6 +937,7 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
             ),
             _KeyChip(
               'copy',
+              'Copy encryption key',
               () {
                 unawaited(Clipboard.setData(ClipboardData(text: _store.encKey)));
                 _snack('Key copied');
@@ -921,7 +947,7 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
             // The key travels — into a chat, a ticket, a screenshot of this
             // very card. Regenerating is how one that has travelled stops
             // opening the next export.
-            _KeyChip('new', _regenerateKey),
+            _KeyChip('new', 'New encryption key', _regenerateKey),
           ],
         ),
       );
@@ -942,11 +968,19 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
         content: const Text(
           'Exports you have already saved stay encrypted with the current key — '
           'the new one will not open them. Keep the old key if you still need those.',
-          style: TextStyle(fontFamily: _kMono, fontSize: FontSizes.eyebrow, color: AppColors.textTertiary),
+          style: TextStyle(fontFamily: _kMono, fontSize: FontSizes.eyebrow, color: DevConsoleColors.text),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Regenerate')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: DevConsoleColors.accent),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: DevConsoleColors.accent),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Regenerate'),
+          ),
         ],
       ),
     );
@@ -1055,11 +1089,11 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.image_outlined, size: 26, color: AppColors.textHint),
+                    Icon(Icons.image_outlined, size: 26, color: AppColors.textTertiary),
                     SizedBox(height: 8),
                     Text(
                       'No screenshot captured',
-                      style: TextStyle(fontFamily: _kMono, fontSize: FontSizes.meta, color: AppColors.textHint),
+                      style: TextStyle(fontFamily: _kMono, fontSize: FontSizes.meta, color: AppColors.textTertiary),
                     ),
                   ],
                 ),
@@ -1150,7 +1184,7 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
         ElevatedButton.icon(
           onPressed: _bugSendStatus == 'sending' ? null : _sendBugReport,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.hueBlue,
+            backgroundColor: AppColors.onInfoBackground,
             foregroundColor: AppColors.white,
             minimumSize: const Size(double.infinity, 50),
           ),
@@ -1162,13 +1196,16 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
             },
             size: 17,
           ),
-          label: Text(
-            switch (_bugSendStatus) {
-              'sending' => 'Sending…',
-              'sent' => 'Report sent to Sentry!',
-              'error' => 'Failed to send',
-              _ => 'Send report to Sentry',
-            },
+          label: Semantics(
+            liveRegion: true,
+            child: Text(
+              switch (_bugSendStatus) {
+                'sending' => 'Sending…',
+                'sent' => 'Report sent to Sentry!',
+                'error' => 'Failed to send',
+                _ => 'Send report to Sentry',
+              },
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -1185,6 +1222,7 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
   InputDecoration _inputDeco(String hint) => InputDecoration(
         hintText: hint,
         isDense: true,
+        constraints: const BoxConstraints(minHeight: _minTarget),
         filled: true,
         fillColor: AppColors.surface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -1205,6 +1243,8 @@ class _ServerSelectorScreenState extends ConsumerState<ServerSelectorScreen> {
   }
 
   Future<void> _select(ServerPreset preset) async {
+    // Reached after awaits (saving a custom server): the console may be closed.
+    if (!mounted) return;
     // A result from the previous server would now be read as describing this
     // one — "200 OK" next to a backend nobody has actually reached yet.
     ref.read(serverHealthProvider.notifier).reset();
@@ -1439,7 +1479,35 @@ class _SavedHeader extends StatelessWidget {
               fontSize: FontSizes.micro,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.4,
-              color: AppColors.textHint,
+              color: AppColors.textTertiary,
+            ),
+          ),
+        ),
+      );
+}
+
+/// A tappable area of at least 48×48 dp, read as one button with its state.
+class _Tappable extends StatelessWidget {
+  const _Tappable({required this.child, required this.onTap, this.selected, this.toggled});
+  final Widget child;
+
+  /// Null for a row that only shows its state.
+  final VoidCallback? onTap;
+  final bool? selected;
+  final bool? toggled;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Semantics(
+          button: onTap != null,
+          selected: selected,
+          toggled: toggled,
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: _minTarget, minHeight: _minTarget),
+              child: child,
             ),
           ),
         ),
@@ -1447,27 +1515,32 @@ class _SavedHeader extends StatelessWidget {
 }
 
 class _TinyBtn extends StatelessWidget {
-  const _TinyBtn(this.label, this.onTap);
+  const _TinyBtn(this.label, this.spoken, this.onTap);
   final String label;
+  final String spoken;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => _Tappable(
         onTap: onTap,
-        child: Container(
-          margin: const EdgeInsetsDirectional.only(start: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: AppColors.ink100,
-            borderRadius: BorderRadius.circular(AppRadii.xs),
-          ),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontFamily: _kMono,
-              fontSize: FontSizes.micro,
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink600,
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.ink100,
+              borderRadius: BorderRadius.circular(AppRadii.xs),
+            ),
+            child: Text(
+              label,
+              semanticsLabel: spoken,
+              style: const TextStyle(
+                fontFamily: _kMono,
+                fontSize: FontSizes.micro,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink600,
+              ),
             ),
           ),
         ),
@@ -1523,6 +1596,7 @@ class _MonoField extends StatelessWidget {
                 style: const TextStyle(fontFamily: _kMono, fontSize: FontSizes.meta),
                 decoration: InputDecoration(
                   isDense: true,
+                  constraints: const BoxConstraints(minHeight: _minTarget),
                   hintText: hint,
                   filled: true,
                   fillColor: AppColors.surface,
@@ -1580,11 +1654,11 @@ class _TermRow extends StatelessWidget {
               width: 60,
               child: Text(
                 k,
-                style: const TextStyle(fontFamily: _kMono, fontSize: _monoFontSize, color: DevConsoleColors.textMuted),
+                style: const TextStyle(fontFamily: _kMono, fontSize: _monoFontSize, color: DevConsoleColors.textDim),
               ),
             ),
             Expanded(
-              child: SelectableText(
+              child: Text(
                 v,
                 style: const TextStyle(fontFamily: _kMono, fontSize: _monoFontSize, color: DevConsoleColors.text),
               ),
@@ -1602,61 +1676,74 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(width: 7, height: 7, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: FontSizes.eyebrow,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textTertiary,
+        child: MergeSemantics(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(width: 7, height: 7, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: FontSizes.eyebrow,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$val',
-                style: const TextStyle(
-                  fontFamily: _kMono,
-                  fontWeight: FontWeight.w700,
-                  fontSize: FontSizes.headline,
-                  height: 1,
-                  color: AppColors.textPrimary,
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  '$val',
+                  style: const TextStyle(
+                    fontFamily: _kMono,
+                    fontWeight: FontWeight.w700,
+                    fontSize: FontSizes.headline,
+                    height: 1,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
 }
 
 class _KeyChip extends StatelessWidget {
-  const _KeyChip(this.label, this.onTap);
+  const _KeyChip(this.label, this.spoken, this.onTap);
   final String label;
+  final String spoken;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => _Tappable(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(color: DevConsoleColors.chipFill, borderRadius: BorderRadius.circular(_chipRadius)),
-          child: Text(
-            label,
-            style: const TextStyle(fontFamily: _kMono, fontSize: FontSizes.micro, color: DevConsoleColors.textDim),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration:
+                BoxDecoration(color: DevConsoleColors.chipFill, borderRadius: BorderRadius.circular(_chipRadius)),
+            child: Text(
+              label,
+              semanticsLabel: spoken,
+              style: const TextStyle(fontFamily: _kMono, fontSize: FontSizes.micro, color: DevConsoleColors.text),
+            ),
           ),
         ),
       );
@@ -1669,9 +1756,8 @@ class _CardButton extends StatelessWidget {
   final Color? border;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => _Tappable(
         onTap: onTap,
-        behavior: HitTestBehavior.opaque,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1740,13 +1826,16 @@ class _Eyebrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Text(
-          t.toUpperCase(),
-          style: const TextStyle(
-            fontSize: FontSizes.eyebrow,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.4,
-            color: AppColors.textTertiary,
+        child: Semantics(
+          header: true,
+          child: Text(
+            t.toUpperCase(),
+            style: const TextStyle(
+              fontSize: FontSizes.eyebrow,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.4,
+              color: AppColors.textTertiary,
+            ),
           ),
         ),
       );
@@ -1800,10 +1889,11 @@ class _HealthButton extends StatelessWidget {
   final VoidCallback onCheck;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => _Tappable(
         onTap: checking ? null : onCheck,
-        child: Opacity(
-          opacity: checking ? 0.6 : 1,
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
@@ -1850,8 +1940,8 @@ class _HealthStatusLine extends StatelessWidget {
     // While checking, the design shows the URL under test rather than a
     // placeholder — it is the one moment the developer wants it confirmed.
     final (Color color, IconData? icon, String text) = switch (health.status) {
-      ServerHealthStatus.idle => (AppColors.textHint, null, 'Not checked yet'),
-      ServerHealthStatus.checking => (AppColors.textHint, null, baseUrl),
+      ServerHealthStatus.idle => (AppColors.textTertiary, null, 'Not checked yet'),
+      ServerHealthStatus.checking => (AppColors.textTertiary, null, baseUrl),
       ServerHealthStatus.ok => (AppColors.hueMintInk, Icons.check_circle_outline, health.message),
       ServerHealthStatus.fail => (AppColors.danger, Icons.cancel_outlined, health.message),
     };
@@ -1863,7 +1953,10 @@ class _HealthStatusLine extends StatelessWidget {
           const SizedBox(width: 5),
         ],
         Expanded(
-          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono.copyWith(color: color)),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono.copyWith(color: color)),
+          ),
         ),
       ],
     );
@@ -1879,26 +1972,28 @@ class _HealthDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const key = TextStyle(fontFamily: _kMono, fontSize: FontSizes.eyebrow, color: AppColors.textHint);
+    const key = TextStyle(fontFamily: _kMono, fontSize: FontSizes.eyebrow, color: AppColors.textTertiary);
     const value = TextStyle(fontFamily: _kMono, fontSize: FontSizes.eyebrow, color: AppColors.textSecondary);
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ...details.entries.map(
-            (e) => Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 120, child: Text(e.key, style: key)),
-                  Expanded(child: SelectableText(e.value == null ? '—' : '${e.value}', style: value)),
-                ],
+    return SelectionArea(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ...details.entries.map(
+              (e) => Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 120, child: Text(e.key, style: key)),
+                    Expanded(child: Text(e.value == null ? '—' : '${e.value}', style: value)),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1915,10 +2010,11 @@ class _SeverityButton extends ConsumerWidget {
     final on = ref.watch(bugReportDraftProvider.select((d) => d.severity == id));
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 6),
-      child: GestureDetector(
+      child: _Tappable(
+        selected: on,
         onTap: () => ref.read(bugReportDraftProvider.notifier).setSeverity(id),
         child: Container(
-          height: 36,
+          height: _minTarget,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? AppColors.textPrimary : AppColors.surface,

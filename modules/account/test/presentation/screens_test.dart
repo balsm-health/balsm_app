@@ -348,8 +348,8 @@ void main() {
       when(() => backup.provisionIfNeeded()).thenAnswer((_) async => 'CODE-TEST');
       upload(SyncState.synced);
       await open(tester, m.backupNow);
-      // No guideline run on this dialog: it is core's, and its SelectableText fails the tap target size (reported).
       expect(find.text('CODE-TEST'), findsOneWidget);
+      await expectAccessible(tester);
       await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       expect(find.text(m.backupComplete), findsOneWidget);

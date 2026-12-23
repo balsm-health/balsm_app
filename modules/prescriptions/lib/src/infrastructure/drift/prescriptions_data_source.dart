@@ -118,20 +118,14 @@ class DriftPrescriptionsDataSource extends PrescriptionsDataSource {
   Stream<Prescription?> watch(PrescriptionId key, {HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(null);
-    return Stream<Prescription?>.multi((emitter) async {
-      emitter.add(await find(key, scope: profile));
-      unawaited(emitter.addStream(_changes.stream.asyncMap((_) => find(key, scope: profile))));
-    });
+    return liveRead(_changes.stream, () => find(key, scope: profile));
   }
 
   @override
   Stream<List<Prescription>> watchAll({HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(const []);
-    return Stream<List<Prescription>>.multi((emitter) async {
-      emitter.add(await findAll(scope: profile));
-      unawaited(emitter.addStream(_changes.stream.asyncMap((_) => findAll(scope: profile))));
-    });
+    return liveRead(_changes.stream, () => findAll(scope: profile));
   }
 
   // ── Writes ───────────────────────────────────────────────────────────────

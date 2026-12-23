@@ -96,23 +96,15 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
   Stream<CheckIn?> watch(CheckInId key, {HealthProfileId? scope}) {
     final p = _resolve(scope);
     if (p == null) return Stream.value(null);
-    return _watch(() => find(key, scope: p));
+    return liveRead(_changes.stream, () => find(key, scope: p));
   }
 
   @override
   Stream<List<CheckIn>> watchAll({HealthProfileId? scope}) {
     final p = _resolve(scope);
     if (p == null) return Stream.value(const []);
-    return _watch(() => findAll(scope: p));
+    return liveRead(_changes.stream, () => findAll(scope: p));
   }
-
-  /// Listens for changes BEFORE the first read: a read is several queries, so
-  /// a write can land in the middle of it and must still trigger another one.
-  Stream<T> _watch<T>(Future<T> Function() read) => Stream<T>.multi((emitter) {
-        final triggers = StreamController<void>()..add(null);
-        emitter.onCancel = _changes.stream.listen(triggers.add).cancel;
-        unawaited(emitter.addStream(triggers.stream.asyncMap((_) => read())));
-      });
 
   // ── Writes ───────────────────────────────────────────────────────────────
 

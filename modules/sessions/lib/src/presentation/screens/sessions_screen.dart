@@ -159,6 +159,8 @@ class _SessionsList extends ConsumerWidget {
                 label: session.deviceLabel,
                 sublabel: _subtitleFor(m, session),
                 showChevron: false,
+                // The pill is only a status, so the current device reads as one node with it.
+                mergeTrailing: true,
                 onTap: session.isCurrent ? null : () => _confirmRevoke(context, ref, session),
                 trailing: session.isCurrent
                     ? BalsmPill(

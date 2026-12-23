@@ -44,6 +44,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get calendar_choose_year => "Choose year";
   String get sheet_scrim => "Close sheet";
   String step_of(int current, int total) => "Step $current of $total";
+  String otp_digit(int current, int total) => "Digit $current of $total";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -115,6 +116,8 @@ class Messages implements i69n.I69nMessageBundle {
         return sheet_scrim;
       case 'step_of':
         return step_of;
+      case 'otp_digit':
+        return otp_digit;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

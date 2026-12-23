@@ -101,20 +101,15 @@ class DriftGrowthLogDataSource extends ProfileDataSource<GrowthEntryId, GrowthEn
   Stream<GrowthEntry?> watch(GrowthEntryId key, {HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(null);
-    return _watch(() => find(key, scope: profile));
+    return liveRead(_changes.stream, () => find(key, scope: profile));
   }
 
   @override
   Stream<List<GrowthEntry>> watchAll({HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(const []);
-    return _watch(() => findAll(scope: profile));
+    return liveRead(_changes.stream, () => findAll(scope: profile));
   }
-
-  Stream<T> _watch<T>(Future<T> Function() read) => Stream<T>.multi((emitter) async {
-        emitter.add(await read());
-        unawaited(emitter.addStream(_changes.stream.asyncMap((_) => read())));
-      });
 
   // ── Writes ───────────────────────────────────────────────────────────────
 

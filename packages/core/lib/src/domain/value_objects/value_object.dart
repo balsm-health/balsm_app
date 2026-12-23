@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
 /// Base for immutable value objects — equality by [props], not identity.
@@ -13,16 +14,14 @@ abstract class ValueObject {
   /// The fields that define equality. Keep small and cheap.
   List<Object?> get props;
 
+  // Deep, so a collection prop (Tag.values) compares by content, not identity.
+  static const _deep = DeepCollectionEquality();
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is ValueObject && other.runtimeType == runtimeType && _propsEqual(other.props, props));
+      (other is ValueObject && other.runtimeType == runtimeType && _deep.equals(other.props, props));
 
   @override
-  int get hashCode => Object.hashAll([runtimeType, ...props]);
-
-  static bool _propsEqual(List<Object?> a, List<Object?> b) {
-    if (a.length != b.length) return false;
-    return Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
-  }
+  int get hashCode => Object.hash(runtimeType, _deep.hash(props));
 }

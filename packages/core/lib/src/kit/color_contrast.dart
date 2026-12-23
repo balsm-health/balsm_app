@@ -5,9 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'app_colors.dart';
 
 /// Picks legible foreground colours by measuring contrast (WCAG relative luminance).
-class ColorContrast {
-  ColorContrast._();
-
+abstract final class ColorContrast {
   /// Text or icon colour that stays legible on [fill].
   ///
   /// Picks ink900 or white by measuring, rather than assuming white reads on
