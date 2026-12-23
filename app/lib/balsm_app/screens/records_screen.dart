@@ -365,13 +365,18 @@ class _SearchField extends StatelessWidget {
                         controller.clear();
                         onChanged();
                       },
-                      child: MinTapTarget(
-                        child: Container(
-                          width: 28,
-                          height: 28,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
-                          child: Icon(LucideIcons.x, size: 15, color: ContrastPalette.of(context).textSecondary),
+                      // Sized, not MinTapTarget: its Center takes all the height the
+                      // decorator offers, and the field then filled the screen.
+                      child: SizedBox.square(
+                        dimension: BalsmWindow.touchTarget,
+                        child: Center(
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: AppColors.ink100, shape: BoxShape.circle),
+                            child: Icon(LucideIcons.x, size: 15, color: ContrastPalette.of(context).textSecondary),
+                          ),
                         ),
                       ),
                     ),

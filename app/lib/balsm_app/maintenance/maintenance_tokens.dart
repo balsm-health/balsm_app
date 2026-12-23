@@ -1,9 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 /// Maintenance amber (`maintenance.jsx` `MT`): the maintenance card and its details sheet.
-class MaintenanceTokens {
-  MaintenanceTokens._();
-
+abstract final class MaintenanceTokens {
   /// Top of the maintenance page's wash.
   static const pageTop = Color(0xFFFDF8E8);
 

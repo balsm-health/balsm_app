@@ -2014,7 +2014,8 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
     final s = AppScope.of(context);
     final draft = ref.watch(profileSetupDraftProvider(_form));
     final handleOk = ref.watch(handleCheckProvider(_handleKey).select((h) => h.acceptable));
-    final ok = '${first.text} ${last.text}'.trim().length > 1 && _nameProblem(s) == null && draft.dob != null && handleOk;
+    final ok =
+        '${first.text} ${last.text}'.trim().length > 1 && _nameProblem(s) == null && draft.dob != null && handleOk;
     return ColoredBox(
       color: AppColors.cream50,
       child: SafeArea(
@@ -2073,7 +2074,8 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               problem,
-                              style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
+                              style:
+                                  Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ),
@@ -2142,7 +2144,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                       children: [
                         Icon(LucideIcons.shieldCheck, size: 14, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 6),
-                        Text(s.strings.onboarding.pf_secure, style: Typo.metaOf(context, ar: s.rtl)),
+                        Flexible(child: Text(s.strings.onboarding.pf_secure, style: Typo.metaOf(context, ar: s.rtl))),
                       ],
                     ),
                   ],
@@ -2181,9 +2183,9 @@ class _UsernameField extends ConsumerWidget {
           ContrastPalette.of(context).textTertiary,
           s.strings.auth.un_checking
         ),
-      UsernameStatus.available => (LucideIcons.checkCircle2, AppColors.hueMint600, s.strings.auth.un_avail),
+      UsernameStatus.available => (LucideIcons.checkCircle2, AppColors.onSuccessBackground, s.strings.auth.un_avail),
       UsernameStatus.taken => (LucideIcons.xCircle, AppColors.danger, s.strings.auth.un_taken(s.gender)),
-      UsernameStatus.invalid => (LucideIcons.alertCircle, AppColors.sun500, s.strings.auth.un_invalid(s.gender)),
+      UsernameStatus.invalid => (LucideIcons.alertCircle, AppColors.warningInk, s.strings.auth.un_invalid(s.gender)),
       _ => (null, ContrastPalette.of(context).textHint, ''),
     };
     return _Field(
@@ -2232,9 +2234,11 @@ class _UsernameField extends ConsumerWidget {
                 children: [
                   Icon(LucideIcons.link, size: 12, color: ContrastPalette.of(context).textHint),
                   const SizedBox(width: 5),
-                  Text(
-                    s.strings.profile.pd_handle_hint,
-                    style: Typo.num(size: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
+                  Expanded(
+                    child: Text(
+                      s.strings.profile.pd_handle_hint,
+                      style: Typo.num(size: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
+                    ),
                   ),
                 ],
               ),
@@ -2259,13 +2263,9 @@ class _Segmented<V> extends StatelessWidget {
     required this.rightValue,
     required this.value,
     required this.onChanged,
-    this.leftIcon,
-    this.rightIcon,
   });
   final String left;
   final String right;
-  final IconData? leftIcon;
-  final IconData? rightIcon;
   final V leftValue;
   final V rightValue;
   final V value;
@@ -2277,7 +2277,7 @@ class _Segmented<V> extends StatelessWidget {
     // The pill itself stays the design's height; `MinTapTarget` grows only the
     // tap/semantics area to the 48px platform minimum, same pattern as
     // `RoundBtn` — nothing painted changes.
-    Widget seg(String label, IconData? icon, bool active, VoidCallback onTap) => Expanded(
+    Widget seg(String label, bool active, VoidCallback onTap) => Expanded(
           child: Semantics(
             button: true,
             selected: active,
@@ -2303,26 +2303,12 @@ class _Segmented<V> extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadii.segment),
                     boxShadow: active ? AppShadows.xs : null,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (icon != null) ...[
-                        Icon(
-                          icon,
-                          size: 14,
-                          color: active ? AppColors.textPrimary : ContrastPalette.of(context).textTertiary,
-                        ),
-                        const SizedBox(width: 5),
-                      ],
-                      Text(
-                        label,
-                        style: Typo.bodySm(ar: s.rtl).copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: active ? AppColors.textPrimary : ContrastPalette.of(context).textTertiary,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    label,
+                    style: Typo.bodySm(ar: s.rtl).copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: active ? AppColors.textPrimary : ContrastPalette.of(context).textTertiary,
+                    ),
                   ),
                 ),
               ),
@@ -2338,9 +2324,9 @@ class _Segmented<V> extends StatelessWidget {
       ),
       child: Row(
         children: [
-          seg(left, leftIcon, value == leftValue, () => onChanged(leftValue)),
+          seg(left, value == leftValue, () => onChanged(leftValue)),
           const SizedBox(width: 6),
-          seg(right, rightIcon, value == rightValue, () => onChanged(rightValue)),
+          seg(right, value == rightValue, () => onChanged(rightValue)),
         ],
       ),
     );

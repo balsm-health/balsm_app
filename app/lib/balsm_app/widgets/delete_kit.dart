@@ -92,12 +92,8 @@ mixin DeleteKit<W extends StatefulWidget, K> on State<W> {
     });
   }
 
-  /// The `⋮` popover under [button], aligned to its end edge, with one
-  /// Delete item ([label] overrides its text). True when Delete was picked.
-  Future<bool> openDeleteMenu(BuildContext button, {String? label}) async =>
-      await openRowMenu(button, deleteLabel: label) == RowMenuAction.delete;
-
-  /// The `⋮` popover: Edit first when [editLabel] is given, then Delete
+  /// The `⋮` popover under [button], aligned to its end edge: Edit first when
+  /// [editLabel] is given, then Delete
   /// ([deleteLabel] overrides its text). Null when dismissed.
   Future<RowMenuAction?> openRowMenu(BuildContext button, {String? deleteLabel, String? editLabel}) async {
     setState(() => swipeOpen = null);

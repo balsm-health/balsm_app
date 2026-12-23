@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -583,36 +584,46 @@ class _DemoTab extends StatelessWidget {
   final bool ar;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Pressable(
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: on,
+        label: label,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: Motion.base,
-          curve: Motion.easeOut,
-          height: 32,
-          decoration: BoxDecoration(
-            color: on ? AppColors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadii.lg - 3),
-            boxShadow: on ? _tabOnShadow : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textTertiary,
+        excludeSemantics: true,
+        child: MinTapTarget(
+          child: Pressable(
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: Motion.base,
+              curve: Motion.easeOut,
+              height: 32,
+              decoration: BoxDecoration(
+                color: on ? AppColors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadii.lg - 3),
+                boxShadow: on ? _tabOnShadow : null,
               ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: Typo.body(ar: ar).copyWith(
-                  fontSize: _tabLabelFontSize,
-                  fontWeight: FontWeight.w600,
-                  color: on ? accent.main : ContrastPalette.of(context).textTertiary,
-                ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 14,
+                    color:
+                        on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textTertiary,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: Typo.body(ar: ar).copyWith(
+                      fontSize: _tabLabelFontSize,
+                      fontWeight: FontWeight.w600,
+                      color: on ? accent.d : ContrastPalette.of(context).textTertiary,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       );
@@ -748,28 +759,36 @@ class _MoodButton extends StatelessWidget {
         scale: on ? 1.08 : 1.0,
         duration: Motion.base,
         curve: Motion.easeOut,
-        child: Pressable(
+        child: Semantics(
+          button: true,
+          selected: on,
+          label: label,
           onTap: onTap,
-          scale: 0.94,
-          child: AnimatedContainer(
-            duration: Motion.base,
-            curve: Motion.easeOut,
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: on ? accent.bg : AppColors.white,
-              border: Border.all(
-                color: on ? ContrastPalette.of(context).accent(accent).main : AppColors.ink100,
-                width: 1.5,
+          excludeSemantics: true,
+          child: MinTapTarget(
+            child: Pressable(
+              onTap: onTap,
+              scale: 0.94,
+              child: AnimatedContainer(
+                duration: Motion.base,
+                curve: Motion.easeOut,
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: on ? accent.bg : AppColors.white,
+                  border: Border.all(
+                    color: on ? ContrastPalette.of(context).accent(accent).main : AppColors.ink100,
+                    width: 1.5,
+                  ),
+                ),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textHint,
+                ),
               ),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textHint,
-              semanticLabel: label,
             ),
           ),
         ),
@@ -847,17 +866,27 @@ class _DemoMap extends StatelessWidget {
                   ...List.generate(
                     pins.length,
                     (i) => PositionedDirectional(
-                      start: pins[i].$1 * c.maxWidth - 10,
-                      top: pins[i].$2 * c.maxHeight - 20,
-                      child: Pressable(
+                      start: pins[i].$1 * c.maxWidth - BalsmWindow.touchTarget / 2,
+                      top: math.max(0, pins[i].$2 * c.maxHeight - 34),
+                      child: Semantics(
+                        button: true,
+                        selected: i == pin,
+                        label: pins[i].$3,
                         onTap: () => onPin(i),
-                        scale: 0.9,
-                        child: Icon(
-                          LucideIcons.mapPin,
-                          size: i == pin ? 20 : 16,
-                          color: i == pin
-                              ? ContrastPalette.of(context).accent(accent).main
-                              : ContrastPalette.of(context).textHint,
+                        excludeSemantics: true,
+                        child: Pressable(
+                          onTap: () => onPin(i),
+                          scale: 0.9,
+                          child: SizedBox.square(
+                            dimension: BalsmWindow.touchTarget,
+                            child: Icon(
+                              LucideIcons.mapPin,
+                              size: i == pin ? 20 : 16,
+                              color: i == pin
+                                  ? ContrastPalette.of(context).accent(accent).main
+                                  : ContrastPalette.of(context).textHint,
+                            ),
+                          ),
                         ),
                       ),
                     ),

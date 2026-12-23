@@ -15,8 +15,7 @@ import 'package:flutter/widgets.dart';
 ///
 /// RTL: layouts use [Row]/[Wrap] under the ambient [Directionality], so they
 /// mirror automatically under `dir=rtl`. Test each breakpoint both directions.
-class Bp {
-  Bp._();
+abstract final class Bp {
   static const xs = 375.0;
   static const sm = 480.0;
   static const md = 768.0;
@@ -25,8 +24,7 @@ class Bp {
 }
 
 /// Design spacing scale (`--space-*`, 4/8 rhythm).
-class Space {
-  Space._();
+abstract final class Space {
   static const s1 = 4.0;
   static const s2 = 8.0;
   static const s3 = 12.0;

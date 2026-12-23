@@ -357,7 +357,7 @@ class _PartRow extends StatelessWidget {
 
 /// What a help row shows on its trailing edge — the design gives each kind of
 /// destination its own mark rather than one generic chevron.
-enum _RowAffordance { none, chevron, external, share }
+enum _RowAffordance { chevron, external, share }
 
 class _ActionRow extends StatelessWidget {
   const _ActionRow({
@@ -366,7 +366,7 @@ class _ActionRow extends StatelessWidget {
     required this.body,
     required this.onTap,
     required this.first,
-    this.kind = _RowAffordance.none,
+    required this.kind,
     this.copied = false,
   });
   final IconData icon;
@@ -452,7 +452,6 @@ class _ActionRow extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.only(start: 8),
                 child: Icon(LucideIcons.share, size: 16, color: ContrastPalette.of(context).textTertiary),
               ),
-            _RowAffordance.none => const SizedBox.shrink(),
           },
         ],
       ),
