@@ -27,16 +27,18 @@ Future<BackupTarget?> connectBackupCloud(
   required Messages m,
   required BackupService service,
   required BackupTarget target,
+  Accent? accent,
 }) async {
   if (await service.connect(target)) return target;
   if (!context.mounted) return null;
   final next = await showAppSheet<BackupTarget>(
     context,
     name: 'backup/not_connected',
+    accent: accent,
     builder: (_) => _NotConnectedSheet(m: m, target: target, retry: () => service.connect(target)),
   );
   if (next == null || next == target || !context.mounted) return next;
-  return connectBackupCloud(context, m: m, service: service, target: next);
+  return connectBackupCloud(context, m: m, service: service, target: next, accent: accent);
 }
 
 /// "This device is signed out of iCloud" / "Google Drive isn't connected".

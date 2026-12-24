@@ -215,6 +215,15 @@ void main() {
       verifyNever(() => service.setPassword(any()));
     });
 
+    testWidgets('a met rule is dark enough to read (4.5:1 on white)', (tester) async {
+      await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+      await tester.tap(find.text(m().passwordAdd));
+      await tester.pumpAndSettle();
+      await type(tester, _pw);
+      final ink = tester.widget<Text>(find.text(m().pwRuleMatch)).style!.color!;
+      expect(1.05 / (ink.computeLuminance() + 0.05), greaterThanOrEqualTo(4.5));
+    });
+
     testWidgets('a valid password without the "saved it" tick is not saved', (tester) async {
       await pump(tester, _Prefs(), cloud: BackupCloud.drive);
       await tester.tap(find.text(m().passwordAdd));

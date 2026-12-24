@@ -73,10 +73,10 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   final m = accountMessagesOf(s.lang.value);
   // Before anything is saved the cloud must be reachable; if it isn't, the
   // patient is told so there and then, and "Not now" there is a "Not now".
-  final cloud = await connectBackupCloud(context, m: m, service: service, target: target);
+  final cloud = await connectBackupCloud(context, m: m, service: service, target: target, accent: s.accent);
   if (cloud == null) return prefs.declineConsent();
   if (!context.mounted) return;
-  final protection = await chooseBackupProtection(context, m: m, service: service);
+  final protection = await chooseBackupProtection(context, m: m, service: service, accent: s.accent);
   // Back from the lock step: nothing saved, and the ask comes back next
   // launch (consent is not recorded).
   if (protection == null || !context.mounted) return;
@@ -84,7 +84,7 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   await prefs.setEnabled(true);
   analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
   final password = protection.password;
-  if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context));
+  if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context, accent: s.accent));
   try {
     if (password == null) {
       await service.flush(manual: true);

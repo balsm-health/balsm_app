@@ -28,10 +28,12 @@ Future<String?> showBackupPasswordSheet(
   required bool required,
   required Messages m,
   bool change = false,
+  Accent? accent,
 }) =>
     showAppSheet<String>(
       context,
       name: 'backup/password',
+      accent: accent,
       isDismissible: !required,
       enableDrag: !required,
       builder: (_) => _BackupPasswordSheet(required: required, change: change, m: m),
@@ -211,7 +213,7 @@ class _Rule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = ok ? AppColors.hueMint600 : AppColors.textTertiary;
+    final color = ok ? AppColors.onSuccessBackground : AppColors.textTertiary;
     return Semantics(
       checked: ok,
       child: Row(

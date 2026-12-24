@@ -407,6 +407,27 @@ void main() {
     expect(await prefs.backupConsentDeclined(), isFalse);
   });
 
+  Accent accentAt(WidgetTester tester, String id) => AccentScope.of(tester.element(find.bySemanticsIdentifier(id)));
+
+  testWidgets('the iPhone lock step keeps the app accent', (tester) async {
+    final s = await launch(tester, platform: TargetPlatform.iOS);
+    await turnOn(tester);
+    expect(accentAt(tester, 'backup.protectTurnOn'), s.accent);
+  });
+
+  testWidgets('the Android password sheet keeps the app accent', (tester) async {
+    final s = await launch(tester);
+    await turnOn(tester);
+    expect(accentAt(tester, 'backup.password'), s.accent);
+  });
+
+  testWidgets('the "not signed in" sheet keeps the app accent', (tester) async {
+    when(() => service.connect(any())).thenAnswer((_) async => false);
+    final s = await launch(tester, platform: TargetPlatform.iOS);
+    await turnOn(tester);
+    expect(accentAt(tester, 'backup.outRetry'), s.accent);
+  });
+
   testWidgets('Not now is remembered and never asked again', (tester) async {
     final s = await launch(tester);
 

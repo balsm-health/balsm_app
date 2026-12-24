@@ -36,21 +36,28 @@ Future<BackupProtection?> chooseBackupProtection(
   BuildContext context, {
   required Messages m,
   required BackupService service,
+  Accent? accent,
 }) async {
   final required = await service.passwordRequired();
   if (!context.mounted) return null;
   if (defaultTargetPlatform == TargetPlatform.android) {
-    final password = await showBackupPasswordSheet(context, required: true, m: m);
+    final password = await showBackupPasswordSheet(context, required: true, m: m, accent: accent);
     return password == null ? null : BackupProtection(password: password);
   }
   // The caller's direction: the process locale is not reliable here.
   final dir = Directionality.of(context);
+  // The page sits on the navigator, above the caller's scope: carry the
+  // accent over, or its buttons fall back to the kit's blue.
+  final pageAccent = accent ?? AccentScope.of(context);
   return Navigator.of(context).push<BackupProtection>(
     MaterialPageRoute<BackupProtection>(
       settings: const RouteSettings(name: 'backup/protect'),
       builder: (_) => Directionality(
         textDirection: dir,
-        child: BackupProtectScreen(m: m, required: required, recheck: service.passwordRequired),
+        child: AccentScope(
+          accent: pageAccent,
+          child: BackupProtectScreen(m: m, required: required, recheck: service.passwordRequired),
+        ),
       ),
     ),
   );

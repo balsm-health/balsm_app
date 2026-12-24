@@ -12,12 +12,18 @@ import '../widgets/backup_ui.dart';
 
 /// Opens the recovery key screen (route `backup/recovery_key`), which makes a
 /// new key on open.
-Future<void> openRecoveryKey(BuildContext context) => Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: 'backup/recovery_key'),
-        builder: (_) => const RecoveryKeyScreen(),
-      ),
-    );
+///
+/// The page sits on the navigator, above the caller's [AccentScope], so the
+/// caller's accent, or [accent] where it has no scope, goes with it.
+Future<void> openRecoveryKey(BuildContext context, {Accent? accent}) {
+  final pageAccent = accent ?? AccentScope.of(context);
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: 'backup/recovery_key'),
+      builder: (_) => AccentScope(accent: pageAccent, child: const RecoveryKeyScreen()),
+    ),
+  );
+}
 
 /// Where making the key stands.
 sealed class _Load {

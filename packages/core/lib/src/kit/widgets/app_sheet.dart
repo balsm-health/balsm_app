@@ -69,12 +69,14 @@ Future<R?> showAppSheet<R>(
   bool enableDrag = true,
   bool useRootNavigator = false,
   TextDirection? textDirection,
+  Accent? accent,
 }) {
   final dir = textDirection ?? Directionality.maybeOf(context) ?? TextDirection.ltr;
   // The route sits on the navigator, above the caller's [AccentScope]; carry
   // the caller's accent over, as its direction is, so the sheet's buttons,
   // checkboxes and icons follow `--app-accent` instead of the kit's blue.
-  final accent = context.getInheritedWidgetOfExactType<AccentScope>()?.accent;
+  // [accent] is for a caller that has no scope above it.
+  final sheetAccent = accent ?? context.getInheritedWidgetOfExactType<AccentScope>()?.accent;
   // What a screen reader says on the scrim, which closes the sheet: Flutter's
   // default is the untranslated word "Scrim".
   final barrierLabel = coreMessagesOf(context).sheet_scrim;
@@ -84,7 +86,7 @@ Future<R?> showAppSheet<R>(
       textDirection: dir,
       child: SheetPresentation(dialog: dialog, child: child),
     );
-    return accent == null ? body : AccentScope(accent: accent, child: body);
+    return sheetAccent == null ? body : AccentScope(accent: sheetAccent, child: body);
   }
 
   // The screen name product analytics logs (AnalyticsRouteObserver).
