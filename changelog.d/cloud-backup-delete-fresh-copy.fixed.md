@@ -1,0 +1,1 @@
+Deleting your backup right after backing up really deletes it from iCloud. Before, the copy made in the last second could stay in iCloud, where it could no longer be opened or deleted, while Balsm said it was gone. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))

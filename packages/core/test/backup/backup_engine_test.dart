@@ -557,6 +557,29 @@ void main() {
     expect((await manifest()).generations.map((g) => g.generation), [4, 3]);
   });
 
+  // CloudKit's query index lags about a second behind a write (measured on a
+  // real account), so a prefix delete right after a run misses its objects.
+  test('deleteAll right after a run also removes objects the store does not list yet', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    store.unlisted.addAll(store.objects.keys);
+
+    await e.deleteAll();
+
+    expect(store.objects, isEmpty);
+  });
+
+  test('deleteCopy right after a run also removes objects the store does not list yet', () async {
+    final e = engine();
+    await e.run(passwordRequired: false);
+    final id = (await e.backupId())!;
+    store.unlisted.addAll(store.objects.keys);
+
+    await e.deleteCopy(id, forgetKey: true);
+
+    expect(store.objects, isEmpty);
+  });
+
   test('deleteAll removes the backup, legacy objects and local key material', () async {
     final e = engine();
     await e.setPassword('pw12345678');

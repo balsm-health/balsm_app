@@ -545,8 +545,7 @@ class BackupEngine {
   Future<void> deleteCopy(String backupId, {required bool forgetKey}) => _exclusiveLocked(() async {
         final bytes = await _store.get(BackupPaths.manifest(backupId));
         if (bytes != null && _ownedElsewhere(bytes)) return;
-        await _ensureHeld();
-        await _store.deletePrefix(BackupPaths.root(backupId));
+        await _deleteObjects(backupId);
         if (forgetKey) await _keyVault.deleteFor(backupId);
       });
 
@@ -566,9 +565,44 @@ class BackupEngine {
 
   Future<void> _deleteStored() async {
     final vaulted = await _keyVault.read();
-    await _ensureHeld();
-    if (vaulted != null) await _store.deletePrefix(BackupPaths.root(vaulted.backupId));
+    if (vaulted != null) await _deleteObjects(vaulted.backupId);
     await _deleteLegacy();
+  }
+
+  /// Deletes every object of backup [id]. The store's listing can lag behind
+  /// its writes (CloudKit's query index does, by about a second), so a prefix
+  /// delete alone would leave a backup made just before, with its key gone:
+  /// what the manifest names is deleted by path as well, before the manifest
+  /// itself, so a delete that stops there can still name the rest.
+  Future<void> _deleteObjects(String id) async {
+    final root = BackupPaths.root(id);
+    final listed = await _store.list(root);
+    await Future.forEach((await _namedObjects(id)).difference(listed), _heldDelete);
+    await _ensureHeld();
+    await _store.deletePrefix(root);
+    await _heldDelete(BackupPaths.manifest(id));
+  }
+
+  /// The snapshots and files backup [id]'s manifest names; none when there is
+  /// no manifest or it cannot be opened with the key at hand.
+  Future<Set<String>> _namedObjects(String id) async {
+    final bytes = await _store.get(BackupPaths.manifest(id));
+    final vaulted = await _keyVault.readFor(id);
+    if (bytes == null || vaulted == null) return {};
+    final BackupManifest manifest;
+    try {
+      manifest = await ManifestCodec.decode(bytes, await BackupKeys(vaulted.master).manifestKey());
+    } on Object {
+      return {};
+    }
+    return manifest.generations
+        .expand(
+          (g) => [
+            '${BackupPaths.root(id)}db/${g.dbObject}',
+            ...g.files.values.map((f) => BackupPaths.file(id, f.objectName)),
+          ],
+        )
+        .toSet();
   }
 
   /// Starts a fresh backup under a new master key and id; the old backup is
