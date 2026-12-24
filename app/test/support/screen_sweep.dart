@@ -695,6 +695,13 @@ List<Override> _careDirectory() => [
       careDirectoryProvider.overrideWith((ref) async => const CareResults.fresh([_pharmacy])),
     ];
 
+/// The walkthrough's second slide.
+Future<void> _walkthroughDemo(ScreenHarness h) async {
+  await h.pump(const WalkthroughScreen(), wait: briefly);
+  await h.tester.tap(find.text(h.state.strings.walkthrough.wt_next));
+  await h.frames(briefly);
+}
+
 // ── The screens ─────────────────────────────────────────────────────────────
 
 final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
@@ -1006,6 +1013,29 @@ final sweepScreens = <(String, Future<void> Function(ScreenHarness h))>[
   ),
   // The aura loops forever, so the walkthrough never settles.
   ('walkthrough', (h) => h.pump(const WalkthroughScreen(), wait: briefly)),
+  ('walkthrough: a day with Balsm', _walkthroughDemo),
+  (
+    'walkthrough: the demo check-in',
+    (h) async {
+      await _walkthroughDemo(h);
+      await h.tap(find.text(h.state.strings.walkthrough.wt_demo_checkin), wait: briefly);
+    },
+  ),
+  (
+    'walkthrough: the demo map',
+    (h) async {
+      await _walkthroughDemo(h);
+      await h.tap(find.text(h.state.strings.walkthrough.wt_demo_nearby), wait: briefly);
+    },
+  ),
+  (
+    'walkthrough: your data',
+    (h) async {
+      await _walkthroughDemo(h);
+      await h.tester.tap(find.text(h.state.strings.walkthrough.wt_next));
+      await h.frames(briefly);
+    },
+  ),
 
   // Signing in.
   ('auth: welcome', (h) => h.pump(const AuthRouter(), overrides: _auth())),

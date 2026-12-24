@@ -26,7 +26,7 @@ Future<ScreenHarness> _open(WidgetTester tester, String screen, double scale) as
   return h;
 }
 
-bool _inScroll(Finder f) => find.ancestor(of: f, matching: find.byType(SingleChildScrollView)).evaluate().isNotEmpty;
+bool _inScroll(Finder f) => find.ancestor(of: f, matching: find.byType(Scrollable)).evaluate().isNotEmpty;
 
 /// The badge in the sheet's "English" row (the sheet is last in the tree; the
 /// profile row behind it also says "English").

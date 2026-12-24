@@ -24,6 +24,7 @@ import '../routes.dart';
 import '../widgets/auth_fields.dart';
 import '../widgets/language_pill.dart';
 import '../widgets/legal_sheet.dart';
+import '../widgets/more_below.dart';
 import 'a11y_announce.dart';
 import 'device_only_detect.dart';
 import 'remove_device_account.dart';
@@ -86,11 +87,10 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    // The design's 168px lockup fits a tall phone. Below 860 high (a Galaxy
-    // A17 is 832, less its status and navigation bars) the bottom-anchored
-    // column is taller than the space, scrolls up, and the logo ends up pinned
-    // under the status bar. A smaller lockup and a tighter gap give it room.
-    final short = MediaQuery.sizeOf(context).height < 860;
+    // What the screen really has, less the status bar and the home indicator.
+    // Tighter gaps below 860; the lockup itself takes what is left over
+    // ([_Lockup]).
+    final short = MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).vertical < 860;
     // At large text the trust strip and the corner language pill take the
     // space the title and the sign-up buttons need: the strip goes into the
     // scroll, after the buttons, and the pill heads the scroll instead of
@@ -128,104 +128,108 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
                     // fade; watercolor fills the space above.
                     // `.wbody { margin-top: auto }` with a safety valve. The 168px
                     // lockup, the Apple and Google buttons and an error line together
-                    // overflow a 402x900 viewport.
-                    // reverse: true keeps the content bottom-anchored exactly as the
-                    // Spacer did, and scrolls instead of clipping when it cannot fit.
+                    // overflow a 402x900 viewport: the lockup gives up height first,
+                    // then the page scrolls, from its top, so the logo is never the
+                    // part that is cut off.
                     Expanded(
-                      child: SingleChildScrollView(
-                        reverse: true,
-                        child: Padding(
-                          // `.wbody { padding-bottom: 36px }`, trimmed on a short phone
-                          // so the block sits down by the trust row, not high above it.
-                          padding: EdgeInsetsDirectional.fromSTEB(28, 0, 28, short ? 20 : 36),
-                          child: Column(
-                            children: [
-                              if (large)
-                                const Padding(
-                                  padding: EdgeInsetsDirectional.fromSTEB(0, 12, 0, 12),
-                                  // A Row, not an Align: the pill fills a bounded width.
-                                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [LanguagePill()]),
+                      child: MoreBelow(
+                        child: CustomScrollView(
+                          slivers: [
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: Padding(
+                                // `.wbody { padding-bottom: 36px }`, trimmed on a short phone
+                                // so the block sits down by the trust row, not high above it.
+                                padding: EdgeInsetsDirectional.fromSTEB(28, 0, 28, short ? 20 : 36),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    if (large)
+                                      const Padding(
+                                        padding: EdgeInsetsDirectional.fromSTEB(0, 12, 0, 12),
+                                        // A Row, not an Align: the pill fills a bounded width.
+                                        child:
+                                            Row(mainAxisAlignment: MainAxisAlignment.end, children: [LanguagePill()]),
+                                      ),
+                                    const Flexible(child: _Lockup()),
+                                    SizedBox(height: short ? 18 : 26),
+                                    _SteadyLines(
+                                      lines: 2,
+                                      style: Typo.display(ar: s.rtl),
+                                      child: Text(
+                                        s.strings.onboarding.w_title,
+                                        textAlign: TextAlign.center,
+                                        style: Typo.display(ar: s.rtl),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    // `.wsub { max-width: 34ch }` — hold the sub to a comfortable
+                                    // measure instead of the full 28px-gutter width. 34ch against
+                                    // the 16px body face is ~326 logical px.
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 326),
+                                      child: _SteadyLines(
+                                        lines: 3,
+                                        style: Typo.bodyOf(context, ar: s.rtl),
+                                        child: Text(
+                                          s.strings.onboarding.w_sub,
+                                          textAlign: TextAlign.center,
+                                          style: Typo.body(ar: s.rtl)
+                                              .copyWith(color: ContrastPalette.of(context).textSecondary),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 30),
+                                    // Only a restore cut short is finished from here.
+                                    _ResumeRestoreEntry(offer: _offer, onOpened: () => _offer.value = _ask()),
+                                    // auth.jsx WelcomeScreen: Apple and Google first, then "or
+                                    // with email". Nothing, and no space, where no provider is
+                                    // offered.
+                                    const SocialSignInBlock(compact: false),
+                                    // One button per way in, so the next screen knows whether it
+                                    // registers, signs in or creates a device-only account.
+                                    PButton(
+                                      s.strings.onboarding.w_create,
+                                      large: true,
+                                      block: true,
+                                      accent: s.accent,
+                                      ar: s.rtl,
+                                      onTap: () => _start(s, AuthIntent.signUp),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    PButton(
+                                      s.strings.onboarding.w_signin,
+                                      variant: BtnVariant.secondary,
+                                      large: true,
+                                      block: true,
+                                      accent: s.accent,
+                                      ar: s.rtl,
+                                      onTap: () => _start(s, AuthIntent.signIn),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Semantics(
+                                      identifier: 'welcome.deviceOnly',
+                                      container: true,
+                                      child: PButton(
+                                        s.strings.onboarding.w_device,
+                                        icon: LucideIcons.smartphone,
+                                        variant: BtnVariant.ghost,
+                                        size: BtnSize.md,
+                                        block: true,
+                                        accent: s.accent,
+                                        ar: s.rtl,
+                                        // Straight to "Account on this device": a backup is
+                                        // looked for quietly there (`BkDeviceEntry`).
+                                        onTap: () => _start(s, AuthIntent.deviceOnly),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    if (large) ...[const SizedBox(height: 8), trust],
+                                  ],
                                 ),
-                              SvgPicture.asset(
-                                Assets.brand_logo_vertical,
-                                width: short ? 120 : 168,
-                                height: short ? 120 : 168,
                               ),
-                              SizedBox(height: short ? 18 : 26),
-                              _SteadyLines(
-                                lines: 2,
-                                style: Typo.display(ar: s.rtl),
-                                child: Text(
-                                  s.strings.onboarding.w_title,
-                                  textAlign: TextAlign.center,
-                                  style: Typo.display(ar: s.rtl),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              // `.wsub { max-width: 34ch }` — hold the sub to a comfortable
-                              // measure instead of the full 28px-gutter width. 34ch against
-                              // the 16px body face is ~326 logical px.
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 326),
-                                child: _SteadyLines(
-                                  lines: 3,
-                                  style: Typo.bodyOf(context, ar: s.rtl),
-                                  child: Text(
-                                    s.strings.onboarding.w_sub,
-                                    textAlign: TextAlign.center,
-                                    style:
-                                        Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 30),
-                              // Only a restore cut short is finished from here.
-                              _ResumeRestoreEntry(offer: _offer, onOpened: () => _offer.value = _ask()),
-                              // auth.jsx WelcomeScreen: Apple and Google first, then "or
-                              // with email". Nothing, and no space, where no provider is
-                              // offered.
-                              const SocialSignInBlock(compact: false),
-                              // One button per way in, so the next screen knows whether it
-                              // registers, signs in or creates a device-only account.
-                              PButton(
-                                s.strings.onboarding.w_create,
-                                large: true,
-                                block: true,
-                                accent: s.accent,
-                                ar: s.rtl,
-                                onTap: () => _start(s, AuthIntent.signUp),
-                              ),
-                              const SizedBox(height: 10),
-                              PButton(
-                                s.strings.onboarding.w_signin,
-                                variant: BtnVariant.secondary,
-                                large: true,
-                                block: true,
-                                accent: s.accent,
-                                ar: s.rtl,
-                                onTap: () => _start(s, AuthIntent.signIn),
-                              ),
-                              const SizedBox(height: 10),
-                              Semantics(
-                                identifier: 'welcome.deviceOnly',
-                                container: true,
-                                child: PButton(
-                                  s.strings.onboarding.w_device,
-                                  icon: LucideIcons.smartphone,
-                                  variant: BtnVariant.ghost,
-                                  size: BtnSize.md,
-                                  block: true,
-                                  accent: s.accent,
-                                  ar: s.rtl,
-                                  // Straight to "Account on this device": a backup is
-                                  // looked for quietly there (`BkDeviceEntry`).
-                                  onTap: () => _start(s, AuthIntent.deviceOnly),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              if (large) ...[const SizedBox(height: 8), trust],
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -258,6 +262,28 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
       ),
     );
   }
+}
+
+/// The welcome screen's logo: 168 as designed, less where the rest of the
+/// column leaves less, never under [_min].
+class _Lockup extends StatelessWidget {
+  const _Lockup();
+
+  static const double _max = 168;
+  static const double _min = 88;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _max, maxHeight: _max),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // The height the column counts on; the picture fills what it gets.
+            const SizedBox(height: _min),
+            Positioned.fill(child: SvgPicture.asset(Assets.brand_logo_vertical)),
+          ],
+        ),
+      );
 }
 
 /// Carries on after a restore with no account on the phone: signs in to
@@ -850,135 +876,137 @@ class _PhoneScreenState extends ConsumerState<_PhoneScreen> {
                 // Sign up is two steps (this, then the code); the others are one.
                 _AuthHeader(onBack: () => s.go(AppRoutes.welcome), step: _signUp ? 1 : null, total: 2),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 8),
-                        Text(title, style: Typo.title(ar: s.rtl)),
-                        const SizedBox(height: 8),
-                        Text(help, style: Typo.bodyOf(context, ar: s.rtl)),
-                        const SizedBox(height: 24),
-                        // auth.jsx PhoneScreen: the providers above the email field,
-                        // for an account that lives on the server (not device-only).
-                        if (!_device) const SocialSignInBlock(compact: true),
-                        // A backup found in iCloud sits above the form; nothing
-                        // shows while looking or when nothing is found.
-                        if (_device)
-                          FutureBuilder<DeviceOnlyDetection>(
-                            future: _detection,
-                            builder: (context, snap) => switch (snap.data) {
-                              ICloudBackupsDetected(:final found) => DeviceOnlyFoundCard(
-                                  s: s,
-                                  newest: found.first,
-                                  onRestore: busy
-                                      ? null
-                                      : () => unawaited(
-                                            _restoreFromSetup(s, target: BackupTarget.icloud, found: found),
-                                          ),
-                                ),
-                              _ => const SizedBox.shrink(),
-                            },
+                  child: MoreBelow(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 8),
+                          Text(title, style: Typo.title(ar: s.rtl)),
+                          const SizedBox(height: 8),
+                          Text(help, style: Typo.bodyOf(context, ar: s.rtl)),
+                          const SizedBox(height: 24),
+                          // auth.jsx PhoneScreen: the providers above the email field,
+                          // for an account that lives on the server (not device-only).
+                          if (!_device) const SocialSignInBlock(compact: true),
+                          // A backup found in iCloud sits above the form; nothing
+                          // shows while looking or when nothing is found.
+                          if (_device)
+                            FutureBuilder<DeviceOnlyDetection>(
+                              future: _detection,
+                              builder: (context, snap) => switch (snap.data) {
+                                ICloudBackupsDetected(:final found) => DeviceOnlyFoundCard(
+                                    s: s,
+                                    newest: found.first,
+                                    onRestore: busy
+                                        ? null
+                                        : () => unawaited(
+                                              _restoreFromSetup(s, target: BackupTarget.icloud, found: found),
+                                            ),
+                                  ),
+                                _ => const SizedBox.shrink(),
+                              },
+                            ),
+                          _Label(s.strings.emergency.em_label, ar: s.rtl),
+                          const SizedBox(height: 8),
+                          AuthInput(
+                            controller: ctrl,
+                            semanticsLabel: s.strings.emergency.em_label,
+                            id: 'emailField',
+                            hint: s.strings.emergency.em_ph,
+                            keyboard: TextInputType.emailAddress,
+                            forceLtr: true,
+                            accent: s.accent,
+                            autofillHints: const [AutofillHints.username, AutofillHints.email],
+                            onChanged: (_) => setState(() {}),
                           ),
-                        _Label(s.strings.emergency.em_label, ar: s.rtl),
-                        const SizedBox(height: 8),
-                        AuthInput(
-                          controller: ctrl,
-                          semanticsLabel: s.strings.emergency.em_label,
-                          id: 'emailField',
-                          hint: s.strings.emergency.em_ph,
-                          keyboard: TextInputType.emailAddress,
-                          forceLtr: true,
-                          accent: s.accent,
-                          autofillHints: const [AutofillHints.username, AutofillHints.email],
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: 16),
-                        // The label and the link share a line while they fit,
-                        // and take one each when large text makes them wide.
-                        SizedBox(
-                          width: double.infinity,
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _Label(_device ? a.device_pw_label : a.pw_label, ar: s.rtl),
-                              // Sign in only: a new account has no password to forget yet,
-                              // and a device-only account has no server-side record to
-                              // recover one from (see the warning card below).
-                              if (s.authIntent == AuthIntent.signIn)
-                                GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: busy ? null : () => _showForgotPassword(ctrl.text.trim()),
-                                  // 48pt target around 13pt text: the label row grows, the
-                                  // link does not look any bigger.
-                                  child: MinTapTarget(
-                                    child: Text(
-                                      a.forgot_pw,
-                                      style: Typo.meta(ar: s.rtl)
-                                          .copyWith(color: s.accent.main, fontWeight: FontWeight.w700),
+                          const SizedBox(height: 16),
+                          // The label and the link share a line while they fit,
+                          // and take one each when large text makes them wide.
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _Label(_device ? a.device_pw_label : a.pw_label, ar: s.rtl),
+                                // Sign in only: a new account has no password to forget yet,
+                                // and a device-only account has no server-side record to
+                                // recover one from (see the warning card below).
+                                if (s.authIntent == AuthIntent.signIn)
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: busy ? null : () => _showForgotPassword(ctrl.text.trim()),
+                                    // 48pt target around 13pt text: the label row grows, the
+                                    // link does not look any bigger.
+                                    child: MinTapTarget(
+                                      child: Text(
+                                        a.forgot_pw,
+                                        style: Typo.meta(ar: s.rtl)
+                                            .copyWith(color: s.accent.main, fontWeight: FontWeight.w700),
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        AuthInput(
-                          controller: pwCtrl,
-                          semanticsLabel: _device ? a.device_pw_label : a.pw_label,
-                          id: 'passwordField',
-                          // D5: 8 characters minimum in every mode — shown as the
-                          // hint instead of a generic placeholder. At large text a
-                          // one-line hint is cut short ("At least 8 ch…"), so the
-                          // rule moves under the field, where it wraps.
-                          hint: large ? '' : a.pw_min_hint,
-                          obscure: !_showPw,
-                          forceLtr: true,
-                          accent: s.accent,
-                          // A new password where one is being chosen, so the
-                          // platform can suggest a strong one; the saved one at sign in.
-                          autofillHints: [
-                            if (s.authIntent == AuthIntent.signIn)
-                              AutofillHints.password
-                            else
-                              AutofillHints.newPassword,
-                          ],
-                          // Icon-only, so a screen reader has nothing to read, and
-                          // 17px is well under a fingertip.
-                          suffixIcon: Semantics(
-                            button: true,
-                            label: _showPw ? s.strings.common.a11y_hide_pw : s.strings.common.a11y_show_pw,
-                            child: GestureDetector(
-                              // Opaque, so the whole slot the decoration reserves is
-                              // tappable rather than just the glyph.
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => setState(() => _showPw = !_showPw),
-                              child: Icon(
-                                _showPw ? LucideIcons.eyeOff : LucideIcons.eye,
-                                size: 17,
-                                color: ContrastPalette.of(context).textTertiary,
+                          const SizedBox(height: 8),
+                          AuthInput(
+                            controller: pwCtrl,
+                            semanticsLabel: _device ? a.device_pw_label : a.pw_label,
+                            id: 'passwordField',
+                            // D5: 8 characters minimum in every mode — shown as the
+                            // hint instead of a generic placeholder. At large text a
+                            // one-line hint is cut short ("At least 8 ch…"), so the
+                            // rule moves under the field, where it wraps.
+                            hint: large ? '' : a.pw_min_hint,
+                            obscure: !_showPw,
+                            forceLtr: true,
+                            accent: s.accent,
+                            // A new password where one is being chosen, so the
+                            // platform can suggest a strong one; the saved one at sign in.
+                            autofillHints: [
+                              if (s.authIntent == AuthIntent.signIn)
+                                AutofillHints.password
+                              else
+                                AutofillHints.newPassword,
+                            ],
+                            // Icon-only, so a screen reader has nothing to read, and
+                            // 17px is well under a fingertip.
+                            suffixIcon: Semantics(
+                              button: true,
+                              label: _showPw ? s.strings.common.a11y_hide_pw : s.strings.common.a11y_show_pw,
+                              child: GestureDetector(
+                                // Opaque, so the whole slot the decoration reserves is
+                                // tappable rather than just the glyph.
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => setState(() => _showPw = !_showPw),
+                                child: Icon(
+                                  _showPw ? LucideIcons.eyeOff : LucideIcons.eye,
+                                  size: 17,
+                                  color: ContrastPalette.of(context).textTertiary,
+                                ),
                               ),
                             ),
+                            onChanged: (_) => setState(() {}),
                           ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        if (large)
-                          Padding(
-                            key: const Key('passwordRule'),
-                            padding: const EdgeInsetsDirectional.fromSTEB(4, 6, 4, 0),
-                            child: Text(
-                              a.pw_min_hint,
-                              style: Typo.metaOf(context, ar: s.rtl),
+                          if (large)
+                            Padding(
+                              key: const Key('passwordRule'),
+                              padding: const EdgeInsetsDirectional.fromSTEB(4, 6, 4, 0),
+                              child: Text(
+                                a.pw_min_hint,
+                                style: Typo.metaOf(context, ar: s.rtl),
+                              ),
                             ),
-                          ),
-                        if (_device) ...[
-                          const SizedBox(height: 12),
-                          _DeviceOnlyWarning(text: a.device_warning, ar: s.rtl),
+                          if (_device) ...[
+                            const SizedBox(height: 12),
+                            _DeviceOnlyWarning(text: a.device_warning, ar: s.rtl),
+                          ],
+                          if (large) actions,
                         ],
-                        if (large) actions,
-                      ],
+                      ),
                     ),
                   ),
                 ),
