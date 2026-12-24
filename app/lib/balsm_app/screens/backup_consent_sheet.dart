@@ -71,6 +71,14 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   await accountStrings.loadFor(Locale(s.lang.value));
   if (!context.mounted) return;
   final m = accountMessagesOf(s.lang.value);
+  // Paused (an account was removed from this phone, even before a reinstall:
+  // the pause outlives the app): offer the restore before replacing the copy.
+  final wasPaused = await service.isPaused();
+  if (!context.mounted) return;
+  if (wasPaused) {
+    final replace = await BackupActions(context, ref, m).confirmReplacePaused(accent: s.accent);
+    if (!replace || !context.mounted) return;
+  }
   // Before anything is saved the cloud must be reachable; if it isn't, the
   // patient is told so there and then, and "Not now" there is a "Not now".
   final cloud = await connectBackupCloud(context, m: m, service: service, target: target, accent: s.accent);
@@ -86,6 +94,8 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   final password = protection.password;
   if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context, accent: s.accent));
   try {
+    // First: a password cannot be set on a backup that is not this phone's.
+    if (wasPaused) await service.liftPause();
     if (password == null) {
       await service.flush(manual: true);
       return;

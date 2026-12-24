@@ -1,0 +1,1 @@
+Backup no longer stays paused for good after an account was removed from the device: restoring the backup resumes it, the paused card also offers "Back up this device instead" (asking before the old copy is replaced), and turning backup on for a new account asks the same. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))

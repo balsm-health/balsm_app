@@ -101,6 +101,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get replaceTitle => "Replace your backup?";
   String replaceBody(String date) =>
       "Your backup from $date will be replaced. Restore it instead?";
+  String get replaceBodyNoDate =>
+      "Your backup will be replaced. Restore it instead?";
   String get replaceConfirm => "Replace";
   String erasedOld(String target) =>
       "The old backup in $target was deleted, because an account you removed still had to be erased from it.";
@@ -164,7 +166,8 @@ class Messages implements i69n.I69nMessageBundle {
       "Backing up to $target needs a password. Nothing is uploaded until you add one.";
   String get stPausedTitle => "Backup paused";
   String stPausedBody(String target) =>
-      "Backups are paused so your copy in $target isn't replaced. You can restore it to this device.";
+      "Backups are paused so your copy in $target isn't replaced. You can restore it to this device, or back up this device instead.";
+  String get stPausedReplace => "Back up this device instead";
   String get stOtherTitle => "There's already another backup here";
   String stOtherBodyNamed(String device, String target) =>
       "It was made on “$device”: another device, or this one before Balsm was reinstalled. This device isn't backing up to $target, so one backup doesn't overwrite the other.";
@@ -617,6 +620,8 @@ class Messages implements i69n.I69nMessageBundle {
         return replaceTitle;
       case 'replaceBody':
         return replaceBody;
+      case 'replaceBodyNoDate':
+        return replaceBodyNoDate;
       case 'replaceConfirm':
         return replaceConfirm;
       case 'erasedOld':
@@ -713,6 +718,8 @@ class Messages implements i69n.I69nMessageBundle {
         return stPausedTitle;
       case 'stPausedBody':
         return stPausedBody;
+      case 'stPausedReplace':
+        return stPausedReplace;
       case 'stOtherTitle':
         return stOtherTitle;
       case 'stOtherBodyNamed':

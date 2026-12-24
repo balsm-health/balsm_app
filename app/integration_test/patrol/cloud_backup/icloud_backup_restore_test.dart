@@ -132,4 +132,41 @@ void main() {
     expect(byId('deviceOnly.found'), findsNothing);
     await shot(tester, 'i1-icloud-nothing-found');
   });
+
+  cloudBackupTest('iCloud 5: paused by a removed account, a new account can back up', skip: !icloudSignedIn, ($) async {
+    final tester = $.tester;
+    await backUpThenPause($);
+
+    final c = await bootCloudBackup($);
+    await openDeviceOnlyForm(tester);
+    await createDeviceAccount(tester, c);
+    await tapId(tester, 'backup.consentTurnOn', timeout: const Duration(minutes: 1));
+    await tapId(tester, 'backup.whereContinue');
+    await tapId(tester, 'backup.replaceConfirm');
+    await shot(tester, 'j1-icloud-paused-replace');
+    await tapId(tester, 'backup.protectTurnOn', timeout: const Duration(minutes: 1));
+    await waitForHome(tester, c);
+    await openStorageAndSync(tester, c);
+    await waitForUpToDate(tester, c);
+    await shot(tester, 'j2-icloud-paused-backed-up');
+
+    await clearICloudBackup($);
+  });
+
+  cloudBackupTest('iCloud 6: paused by a removed account, a restore resumes backup', skip: !icloudSignedIn, ($) async {
+    final tester = $.tester;
+    await backUpThenPause($);
+
+    final c = await bootCloudBackup($);
+    await openDeviceOnlyForm(tester);
+    await waitFor(tester, byId('deviceOnly.found'));
+    await restoreFoundBackup(tester);
+    await finishRestore(tester, c);
+    await openStorageAndSync(tester, c);
+    await scrollToAndTap(tester, byId('backup.backUpNow'));
+    await waitFor(tester, find.text(c.account.backupComplete), timeout: const Duration(minutes: 2));
+    await shot(tester, 'k1-icloud-paused-restored');
+
+    await clearICloudBackup($);
+  });
 }

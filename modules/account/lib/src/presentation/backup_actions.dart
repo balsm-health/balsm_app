@@ -90,14 +90,7 @@ class BackupActions {
     final service = _service;
     final wasPaused = await service.isPaused();
     if (!context.mounted) return false;
-    if (wasPaused) {
-      final choice = await _askReplace();
-      if (choice == null || !context.mounted) return false;
-      if (choice == _Replace.restore) {
-        _openRestore(context);
-        return false;
-      }
-    }
+    if (wasPaused && (!await confirmReplacePaused() || !context.mounted)) return false;
     final cloud = await connectBackupCloud(context, m: m, service: service, target: target);
     if (cloud == null || !context.mounted) return false;
     final protection = await chooseBackupProtection(context, m: m, service: service);
@@ -119,15 +112,11 @@ class BackupActions {
 
   Future<void> _firstRun(BackupService service, {required String? password, required bool resume}) async {
     try {
-      if (password != null) {
-        await service.setPassword(password);
-        await _prefs.setPasswordSet(true);
-      }
-      if (resume) {
-        await service.resume();
-      } else if (password == null) {
-        await service.flush(manual: true);
-      }
+      // First: a password cannot be set on a backup that is not this phone's.
+      if (resume) await service.liftPause();
+      if (password == null) return await service.flush(manual: true);
+      await service.setPassword(password);
+      await _prefs.setPasswordSet(true);
     } on Object {
       _say(m.backupFailed);
     }
@@ -475,16 +464,38 @@ class BackupActions {
     );
   }
 
-  Future<_Replace?> _askReplace() async {
+  /// Asks before this phone's data replaces a paused backup. True: replace
+  /// it. "Restore" opens the restore flow and, like closing, is false.
+  /// [accent]: for a caller whose [context] is above the app's [AccentScope].
+  Future<bool> confirmReplacePaused({Accent? accent}) async {
+    final choice = await _askReplace(accent);
+    if (choice == _Replace.restore && context.mounted) _openRestore(context);
+    return choice == _Replace.replace;
+  }
+
+  /// "Back up this device instead" on a paused backup: once confirmed, lifts
+  /// the pause and backs up straight away; the status card reports the run.
+  Future<void> replacePaused() async {
+    if (!await confirmReplacePaused()) return;
+    _say(m.backingUp);
+    try {
+      await _service.resume();
+    } on Object {
+      _say(m.backupFailed);
+    }
+  }
+
+  Future<_Replace?> _askReplace(Accent? accent) async {
     final at = _status.current.lastSyncedAt;
-    final date = at == null ? '' : formatBackupDate(m, at);
-    return _sheet<_Replace>(
-      'backup/replace_confirm',
-      (ctx) => BackupSheetFrame(
+    return showAppSheet<_Replace>(
+      context,
+      name: 'backup/replace_confirm',
+      accent: accent,
+      builder: (ctx) => BackupSheetFrame(
         title: m.replaceTitle,
         closeLabel: m.close,
         children: [
-          _Body(m.replaceBody(date)),
+          _Body(at == null ? m.replaceBodyNoDate : m.replaceBody(formatBackupDate(m, at))),
           const SizedBox(height: 4),
           _Button(
             id: 'backup.replaceRestore',

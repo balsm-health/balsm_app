@@ -181,6 +181,59 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  /// Backup on but paused (an account was removed, then a new one made):
+  /// "Back up this device instead" tapped.
+  Future<void> replacePaused(WidgetTester tester, {DateTime? last}) async {
+    when(() => service.resume()).thenAnswer((_) async {});
+    final c = await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS);
+    c.read(syncStatusProvider.notifier).set(SyncState.paused, lastSyncedAt: last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsIdentifier('backup.status.replacePaused'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('paused, "Back up this device instead": asks before the copy is replaced', (tester) async {
+    await replacePaused(tester);
+    expect(find.text(m().replaceTitle), findsOneWidget);
+    verifyNever(() => service.resume());
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('paused, no date known: the question has no gap where the date goes', (tester) async {
+    await replacePaused(tester);
+    expect(find.text(m().replaceBodyNoDate), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('paused, Replace: the pause is lifted and the backup runs', (tester) async {
+    await replacePaused(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.replaceConfirm'));
+    await tester.pumpAndSettle();
+    verify(() => service.resume()).called(1);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('paused, question closed: still paused', (tester) async {
+    await replacePaused(tester);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    verifyNever(() => service.resume());
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('paused card: contrast, tap targets and labels', (tester) async {
+    final handle = tester.ensureSemantics();
+    final c = await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS);
+    c.read(syncStatusProvider.notifier).set(SyncState.paused);
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   /// [f] inside the status card (the backup cloud's row repeats its title).
   Finder inCard(Finder f) => find.descendant(of: find.byType(BackupStatusCard), matching: f);
 

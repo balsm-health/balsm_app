@@ -100,6 +100,8 @@ class Messages_ar extends Messages {
   String get replaceTitle => "استبدال نسختك الاحتياطية؟";
   String replaceBody(String date) =>
       "ستُستبدل نسختك الاحتياطية من $date. هل تريد استعادتها بدلًا من ذلك؟";
+  String get replaceBodyNoDate =>
+      "ستُستبدل نسختك الاحتياطية. هل تريد استعادتها بدلًا من ذلك؟";
   String get replaceConfirm => "استبدال";
   String erasedOld(String target) =>
       "حُذفت النسخة القديمة في $target لأن حسابًا أزلته كان لا يزال يجب محوه منها.";
@@ -159,7 +161,8 @@ class Messages_ar extends Messages {
       "النسخ إلى $target يحتاج كلمة مرور. لن يُرفع شيء قبل إضافتها.";
   String get stPausedTitle => "النسخ متوقف مؤقتًا";
   String stPausedBody(String target) =>
-      "النسخ متوقف مؤقتًا حتى لا تُستبدل نسختك في $target. يمكنك استرجاعها إلى هذا الجهاز.";
+      "النسخ متوقف مؤقتًا حتى لا تُستبدل نسختك في $target. يمكنك استرجاعها إلى هذا الجهاز، أو نسخ هذا الجهاز بدلًا منها.";
+  String get stPausedReplace => "نسخ هذا الجهاز بدلًا منها";
   String get stOtherTitle => "توجد نسخة أخرى هنا بالفعل";
   String stOtherBodyNamed(String device, String target) =>
       "أُنشئت على «$device»: جهاز آخر، أو هذا الجهاز قبل إعادة تثبيت بلسم. لا ينسخ هذا الجهاز إلى $target حتى لا تُكتب نسخة فوق أخرى.";
@@ -596,6 +599,8 @@ class Messages_ar extends Messages {
         return replaceTitle;
       case 'replaceBody':
         return replaceBody;
+      case 'replaceBodyNoDate':
+        return replaceBodyNoDate;
       case 'replaceConfirm':
         return replaceConfirm;
       case 'erasedOld':
@@ -692,6 +697,8 @@ class Messages_ar extends Messages {
         return stPausedTitle;
       case 'stPausedBody':
         return stPausedBody;
+      case 'stPausedReplace':
+        return stPausedReplace;
       case 'stOtherTitle':
         return stOtherTitle;
       case 'stOtherBodyNamed':

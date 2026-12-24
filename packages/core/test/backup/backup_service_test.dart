@@ -541,6 +541,32 @@ void main() {
     svc.dispose();
   });
 
+  test('replacing a paused backup marks it to be taken over', () async {
+    final svc = build();
+    await svc.pauseAutomatic();
+    drive().id = 'X';
+    await svc.liftPause();
+    expect(await local.readToken(BackupEngine.pendingTakeoverStorageKey), 'X');
+    svc.dispose();
+  });
+
+  test('a restore lifts the pause of a removed account', () async {
+    final svc = build();
+    await svc.pauseAutomatic();
+    await svc.onRestored(BackupTarget.drive, 'R');
+    expect(await svc.isPaused(), isFalse);
+    svc.dispose();
+  });
+
+  test('after a restore on a paused phone the next backup runs', () async {
+    final svc = build();
+    await svc.pauseAutomatic();
+    await svc.onRestored(BackupTarget.drive, 'R');
+    await svc.flush(manual: true);
+    expect(drive().runs, hasLength(1));
+    svc.dispose();
+  });
+
   test('onDeletionCancelled for an account that is not pending does nothing', () async {
     final svc = build();
     await svc.onDeletionCancelled('u1');

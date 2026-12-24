@@ -60,6 +60,8 @@ void main() {
     when(() => service.setPassword(any())).thenAnswer((_) async {});
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
+    when(() => service.isPaused()).thenAnswer((_) async => false);
+    when(() => service.liftPause()).thenAnswer((_) async {});
     await accountStrings.loadFor(const Locale('en'));
   });
 
@@ -87,6 +89,7 @@ void main() {
         overrides: [
           backupServiceProvider.overrideWithValue(service),
           analyticsLoggerProvider.overrideWithValue(analytics),
+          backupPrefsProvider.overrideWith((_) => state.backup),
         ],
         child: AppScope(
           state: state,
@@ -212,6 +215,27 @@ void main() {
     expect(analytics.events.single.$2, {'target': 'drive'});
     verify(() => service.setPassword('a-long-password')).called(1);
     expect(s.backup.passwordSet, isTrue);
+  });
+
+  testWidgets('paused by a removed account: asks before the copy is replaced', (tester) async {
+    when(() => service.isPaused()).thenAnswer((_) async => true);
+    final s = await launch(tester, platform: TargetPlatform.iOS);
+    await turnOn(tester);
+
+    expect(find.text(accountMessagesOf('en').replaceTitle), findsOneWidget);
+    expect(s.backup.enabled, isFalse);
+  });
+
+  testWidgets('paused by a removed account, Replace: the pause is lifted', (tester) async {
+    when(() => service.isPaused()).thenAnswer((_) async => true);
+    await launch(tester, platform: TargetPlatform.iOS);
+    await turnOn(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.replaceConfirm'));
+    await frames(tester);
+    await tester.tap(find.bySemanticsIdentifier('backup.protectTurnOn'));
+    await frames(tester);
+
+    verify(() => service.liftPause()).called(1);
   });
 
   testWidgets('Cancel on the Android password sheet saves nothing; the ask comes back', (tester) async {

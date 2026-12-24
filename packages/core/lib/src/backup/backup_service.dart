@@ -836,7 +836,14 @@ class BackupService {
 
   /// Records the backup a restore brought onto this phone (in [target]) as
   /// one of its copies, so deleting the backup or an account reaches it.
+  /// Lifts [pauseAutomatic]: it kept an emptied phone from replacing the
+  /// backup, and the phone holds that data again. No run starts here (the
+  /// restored account is still to be set up).
   Future<void> onRestored(BackupTarget target, String backupId) async {
+    if (await isPaused()) {
+      await _local.deleteToken(_kPaused);
+      _status.set(SyncState.idle);
+    }
     await _track(_Copy(target, backupId));
     // The size remembered was the previous backup's.
     await _local.deleteToken(_kLastBytes);
@@ -916,10 +923,21 @@ class BackupService {
 
   Future<bool> isPaused() async => await _local.readToken(_kPaused) == '1';
 
-  /// Lifts [pauseAutomatic] and backs up straight away.
-  Future<void> resume() async {
+  /// Lifts [pauseAutomatic] once the user agreed that this phone's data
+  /// replaces the paused backup; the caller starts the run. The pause outlives
+  /// a reinstall, which gets a new install id, so the backup may look like
+  /// another phone's: it is marked as this one's to take over, until a run
+  /// has done so (a run that fails on the network keeps the mark).
+  Future<void> liftPause() async {
+    final id = await _engineFor((await _settings()).target).backupId();
+    if (id != null) await _local.writeToken(BackupEngine.pendingTakeoverStorageKey, id);
     await _local.deleteToken(_kPaused);
     _status.set(SyncState.idle);
+  }
+
+  /// [liftPause], then backs up straight away.
+  Future<void> resume() async {
+    await liftPause();
     await flush(manual: true);
   }
 

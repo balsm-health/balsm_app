@@ -97,9 +97,9 @@ void main() {
       expect(v.body, isNot(contains('٢٧')));
     });
 
-    test('offline: no action', () {
+    test('offline: can be tried again', () {
       final v = view(SyncState.offline);
-      expect((v.kind, v.action), ('offline', null));
+      expect((v.kind, v.action), ('offline', BackupStatusAction.backUpNow));
     });
 
     test('an error offers Back up now; Drive refusing offers Connect', () {
@@ -164,6 +164,11 @@ void main() {
     test('paused: offers the restore', () {
       final v = view(SyncState.paused);
       expect((v.kind, v.action), ('paused', BackupStatusAction.restore));
+    });
+
+    test('paused: also offers to back up this device instead', () {
+      final v = view(SyncState.paused);
+      expect((v.secondAction, v.secondActionLabel), (BackupStatusAction.replacePaused, 'Back up this device instead'));
     });
 
     test('another phone: named only when the service names it; never a made-up name', () {

@@ -16,13 +16,16 @@ enum BackupStatusAction {
   seeSpace,
   restore,
 
+  /// Replace the paused backup with this phone's data (asks first).
+  replacePaused,
+
   /// Move the backup to the other cloud (`bkStatus` 'other' cta2).
   useAnotherAccount,
 }
 
 /// What the status card shows (`backup.jsx` bkStatus): tone, icon, title,
-/// body, at most one action and, for a phone that lost the backup to another
-/// one, a second ("Use another account").
+/// body, at most one action and, where there is another way out (a paused
+/// backup, a phone that lost the backup to another one), a second.
 class BackupStatusView {
   const BackupStatusView({
     required this.kind,
@@ -125,6 +128,9 @@ BackupStatusView backupStatusView(
         icon: Icons.wifi_off,
         title: m.stOfflineTitle,
         body: m.stOfflineBody,
+        // The phone may be online with no change left to wait for.
+        action: backUpNow.action,
+        actionLabel: m.tryAgain,
       );
     case SyncState.error when BackupService.needsDriveConnect(status, target):
       return BackupStatusView(
@@ -212,6 +218,8 @@ BackupStatusView backupStatusView(
         body: m.stPausedBody(where),
         action: BackupStatusAction.restore,
         actionLabel: m.restoreTitle,
+        secondAction: BackupStatusAction.replacePaused,
+        secondActionLabel: m.stPausedReplace,
       );
     case SyncState.idle || SyncState.synced:
       final at = status.lastSyncedAt;
@@ -383,6 +391,7 @@ class BackupStatusCard extends StatelessWidget {
         BackupStatusAction.backUpSeparately => 'backup.backUpSeparately',
         BackupStatusAction.seeSpace => 'backup.seeSpace',
         BackupStatusAction.restore => 'backup.status.restore',
+        BackupStatusAction.replacePaused => 'backup.status.replacePaused',
         BackupStatusAction.useAnotherAccount => 'backup.useAnotherAccount',
       };
 }

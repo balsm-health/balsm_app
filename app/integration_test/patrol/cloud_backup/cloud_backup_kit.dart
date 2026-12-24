@@ -372,6 +372,28 @@ Future<void> forgetBackupKey() async {
   await vault.delete();
 }
 
+/// Leaves backup paused as "Remove this account from this device" does, in
+/// the keychain, where it outlives a reinstall. Lifted when the test ends, so
+/// a failure does not reach the next one.
+Future<void> pauseBackupAsAccountRemovalDoes() async {
+  final keychain = SecureStorageWrapper();
+  addTearDown(() => keychain.deleteToken(BackupEngine.pausedStorageKey));
+  await keychain.writeToken(BackupEngine.pausedStorageKey, '1');
+}
+
+/// An account with [testMedicine] backed up to iCloud, then backup paused.
+Future<void> backUpThenPause(PatrolIntegrationTester $) async {
+  final tester = $.tester;
+  await clearICloudBackup($);
+  final c = await bootCloudBackup($);
+  await createAccountWithoutBackup(tester, c);
+  await addTestMedicine(tester, c);
+  await chooseICloudBackup(tester, c);
+  await tapId(tester, 'backup.protectTurnOn');
+  await waitForUpToDate(tester, c);
+  await pauseBackupAsAccountRemovalDoes();
+}
+
 /// "Restore my journal" on the form's card, then Restore on the page it opens.
 Future<void> restoreFoundBackup(WidgetTester tester) async {
   await tapId(tester, 'deviceOnly.found.restore');

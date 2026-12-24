@@ -103,7 +103,7 @@ void main() {
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
-    when(() => service.resume()).thenAnswer((_) async {});
+    when(() => service.liftPause()).thenAnswer((_) async {});
     when(() => service.backUpSeparately()).thenAnswer((_) async {});
     when(() => service.deleteBackup()).thenAnswer((_) async {});
     when(() => service.switchTarget(any(), deleteOld: any(named: 'deleteOld')))
@@ -700,7 +700,7 @@ void main() {
       await frames(tester);
       await savePassword(tester, 'correct horse');
 
-      verify(() => service.resume()).called(1);
+      verify(() => service.liftPause()).called(1);
     });
   });
 

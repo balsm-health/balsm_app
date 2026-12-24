@@ -93,6 +93,7 @@ class BackupStatusSection extends ConsumerWidget {
             BackupStatusAction.backUpSeparately => actions.backUpSeparately(),
             BackupStatusAction.seeSpace => Future.sync(() => showSpace?.call()),
             BackupStatusAction.restore => Future.sync(() => openBackupRestore(context)),
+            BackupStatusAction.replacePaused => actions.replacePaused(),
             BackupStatusAction.useAnotherAccount => other == null ? Future<void>.value() : actions.switchTarget(other),
           },
         );
