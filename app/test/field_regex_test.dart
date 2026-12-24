@@ -35,7 +35,7 @@ void main() {
         'مَريم',
         'Müller',
         'D. Smith',
-        ''
+        '',
       ]) {
         expect(nameIssue(n), isNull, reason: n);
       }

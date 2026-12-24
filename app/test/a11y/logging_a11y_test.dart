@@ -411,8 +411,10 @@ void main() {
       // "6" is on its way to "60".
       await tester.tap(find.descendant(of: find.byType(NumPad), matching: find.text('6')));
       await tester.pump();
-      expect(find.text(s.strings.checkin.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender)),
-          findsNothing);
+      expect(
+        find.text(s.strings.checkin.err_sys(VitalLimits.systolicMin, VitalLimits.systolicMax, s.gender)),
+        findsNothing,
+      );
       handle.dispose();
     });
   }
