@@ -1,4 +1,6 @@
 name: Release
+# A branch push keeps GitHub's default title, its commit message.
+run-name: ${{ github.ref_type == 'tag' && format('Release Balsm {0}', github.ref_name) || '' }}
 
 # Every release lands on the repo's Releases page.
 #
@@ -518,24 +520,24 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - name: What's new
+      - name: Describe the release
         env:
-          VERSION: ${{ needs.setup.outputs.build_name }}
+          TAG: ${{ needs.setup.outputs.tag }}
+          BUILD_NUMBER: ${{ needs.setup.outputs.build_number }}
         run: |
           set -euo pipefail
           cd src
-          python3 -I .github/scripts/changelog.py collect --as "$VERSION"
-          awk -v h="## [$VERSION]" 'index($0, h) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md \
-            > "$RUNNER_TEMP/whats-new.md"
-          cat "$RUNNER_TEMP/whats-new.md"
+          bash .github/scripts/release_overview.sh "$TAG" "$BUILD_NUMBER" > "$RUNNER_TEMP/overview.md"
+          # Also on the run's page, where the store uploads are approved.
+          { echo "# Balsm $TAG (build $BUILD_NUMBER)"; echo; cat "$RUNNER_TEMP/overview.md"; } >> "$GITHUB_STEP_SUMMARY"
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.setup.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Balsm ${{ needs.setup.outputs.tag }}
+          name: Balsm ${{ needs.setup.outputs.tag }} (build ${{ needs.setup.outputs.build_number }})
           prerelease: ${{ needs.setup.outputs.prerelease }}
-          body_path: ${{ runner.temp }}/whats-new.md
+          body_path: ${{ runner.temp }}/overview.md
           generate_release_notes: true
           files: assets/**/*
           fail_on_unmatched_files: true

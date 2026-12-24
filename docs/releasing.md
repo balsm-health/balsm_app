@@ -59,6 +59,19 @@ check before submitting it for store review: it is the first build of that
 commit in TestFlight and the first on a store track, since alpha and beta
 builds go to Firebase testers only.
 
+### What a release says about itself
+
+Every release is titled `Balsm <tag> (build <number>)` and described the same
+way everywhere (`.github/scripts/release_overview.sh`): version, build number,
+channel, backend, where it goes, and the changelog notes it ships. A
+production one also shows the store "What's new" texts, or says which is not
+written.
+
+- **Before it is made:** the Promote run's page. Read it before approving a
+  production release.
+- **Before the store uploads:** the Release run's page.
+- **Afterwards:** the GitHub Release.
+
 ## Store uploads
 
 A production tag sends its build to the three stores, once the GitHub
