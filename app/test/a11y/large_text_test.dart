@@ -52,9 +52,9 @@ void main() {
 
   for (final (screen, run) in sweepScreens) {
     for (final (phone, size) in phones) {
-      for (final ar in [false, true]) {
-        testWidgets('$screen · $phone · ${ar ? 'ar' : 'en'}', (tester) async {
-          final h = ScreenHarness(tester, size: size, ar: ar);
+      for (final language in sweepLanguages) {
+        testWidgets('$screen · $phone · ${language.name}', (tester) async {
+          final h = ScreenHarness(tester, size: size, language: language);
           await h.setUp();
           try {
             await run(h);
@@ -63,7 +63,9 @@ void main() {
             h.restoreErrorHandler();
           }
           try {
-            await h.verify();
+            await h.verifyLayout();
+            h.verifyNotCutShort();
+            await h.verifyTapTargets();
           } finally {
             await h.unmount();
           }

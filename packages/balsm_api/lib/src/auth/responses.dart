@@ -32,8 +32,9 @@ class AuthTokensResponse {
   /// account's id (see [VerifyOtpRequest.clientAccountId]).
   final bool adoptedClientId;
 
-  /// A first Google sign-in that the server linked on its own to the account
-  /// its Gmail / Workspace address already signs in to ([isNewUser] is false).
+  /// A first Apple/Google sign-in that the server linked on its own to the
+  /// account its verified address (Gmail / Workspace, iCloud, Outlook…)
+  /// already signs in to ([isNewUser] is false).
   final bool linkedExisting;
 }
 

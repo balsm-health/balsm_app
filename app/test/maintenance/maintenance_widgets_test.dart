@@ -463,8 +463,8 @@ void main() {
   test('Arabic countdown', () {
     final ar = stringsFor('ar').maintenance;
 
-    expect(ar.left_hm(1, 45), 'يعود خلال 1 س و45 د تقريباً');
-    expect(ar.left_m(40), 'يعود خلال 40 دقيقة تقريباً');
-    expect(ar.strip_a11y(ar.left_h(2)), 'تفاصيل الصيانة. يعود خلال 2 س تقريباً');
+    expect(ar.left_hm(1, 45), 'يعود خلال 1 س و45 د تقريبًا');
+    expect(ar.left_m(40), 'يعود خلال 40 دقيقة تقريبًا');
+    expect(ar.strip_a11y(ar.left_h(2)), 'تفاصيل الصيانة. يعود خلال 2 س تقريبًا');
   });
 }

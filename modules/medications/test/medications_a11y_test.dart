@@ -193,7 +193,7 @@ void main() {
     testWidgets('a date button reads which date it is', (tester) async {
       await pump(tester, const AddMedicationScreen());
       expect(find.bySemanticsLabel(RegExp(r'^Start date, \d{4}-\d{2}-\d{2}$')), findsOne);
-      expect(find.bySemanticsLabel('End date (optional), Set'), findsOne);
+      expect(find.bySemanticsLabel('End date (optional), Not set'), findsOne);
     });
   });
 }

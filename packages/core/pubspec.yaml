@@ -10,6 +10,8 @@ dependencies:
   app_links: ^7.2.2
   balsm_api:
     path: ../balsm_api
+  # Disk cache for the pregnancy artwork (media_view.dart); see artwork_cache.dart.
+  cached_network_image: ^4.1.2
   collection: ^1.19.0
   connectivity_plus: ^7.3.2
   cryptography: ^2.7.0
@@ -22,6 +24,7 @@ dependencies:
   equatable: ^2.0.8
   flutter:
     sdk: flutter
+  flutter_cache_manager: ^3.5.0
   flutter_localizations:
     sdk: flutter
 

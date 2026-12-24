@@ -46,11 +46,11 @@ are designed to be shipped inside apps. Nothing here belongs in a secret store.
 
 **Google Cloud project:** `balsm-health` (number 398864750921). The same clients serve Google Drive backup (`drive.appdata`, requested only when backup is turned on).
 
-**macOS:** Google sign-in also needs the Keychain Sharing entitlement (`keychain-access-groups` = `$(AppIdentifierPrefix)com.google.GIDSignIn`) and a macOS provisioning profile; until those exist keep `sign_in_google` off for macOS users.
+**macOS:** not offered. `availableSocialProviders` leaves Google out on macOS, because Google sign-in there needs the Keychain Sharing entitlement (`keychain-access-groups` = `$(AppIdentifierPrefix)com.google.GIDSignIn`) and a macOS provisioning profile, which the Mac app does not have, and because App Review 4.8 would need Apple next to it. Add macOS back in that function once both exist.
 
 **Firebase:** not used. Do not add `GoogleService-Info.plist` or `google-services.json` to the app.
 
-**Scope:** Google on iOS, Android and macOS; Apple on iOS only. Provider
+**Scope:** Google on iOS and Android; Apple on iOS only. Provider
 availability lives in `social_providers.dart`, and the buttons are
 `social_sign_in_block.dart` (Welcome and email screens) and
 `sign_in_methods_section.dart` (Account details → Connected accounts). The
@@ -63,8 +63,8 @@ One rule, `offeredSocialProviders` in `social_providers.dart`, decides for
 Welcome, the email screen and Account details alike. A provider shows when all
 of these hold:
 
-1. **This build can run it here.** Apple on iOS only; Google on Android and
-   macOS, and on iOS only with `GOOGLE_IOS_CLIENT_ID`; never on web, Windows or
+1. **This build can run it here.** Apple on iOS only; Google on Android, and
+   on iOS only with `GOOGLE_IOS_CLIENT_ID`; never on macOS, web, Windows or
    Linux.
 2. **The API offers it.** `GET /auth/providers` (anonymous) answers
    `{"data":{"apple":true|false,"google":true|false}}`: a provider is `true`
@@ -312,7 +312,10 @@ treated as one address.
 
 ## Interaction with Drive backup
 
-`packages/core/lib/src/backup/store/drive_backup_store.dart` authorizes the
-`drive.appdata` scope through `GoogleSignInGate`, the same native Google
-session as sign-in, so both use the OAuth clients set up here. The extra
-Drive-specific console steps are in `docs/cloud-backup-setup.md`.
+Sign-in and `packages/core/lib/src/backup/store/drive_backup_store.dart` (the
+`drive.appdata` scope) share one native Google session and the OAuth clients
+set up here, and both initialise it through `GoogleSignInGate`
+(`packages/core/lib/src/backup/google_sign_in_gate.dart`): google_sign_in 7
+allows `initialize` only once, so whichever runs first sets it up with the
+flavor's client ids from `FlavorConfig`. The extra Drive-specific console
+steps are in `docs/cloud-backup-setup.md`.

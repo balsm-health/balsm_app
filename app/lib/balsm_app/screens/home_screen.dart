@@ -598,21 +598,32 @@ class _ViewingBanner extends StatelessWidget {
   }
 }
 
-/// The Home header's greeting: "Good morning" in meta size above the account
-/// holder's first name (19px bold, display face). With no name — a
-/// device-only account can have none — the greeting stands alone.
+/// The Home header's greeting by local time (morning until noon, afternoon
+/// until 17:00, then evening) in meta size above the account holder's first
+/// name (19px bold, display face). With no name — a device-only account can
+/// have none — the greeting stands alone.
 class HomeGreeting extends StatelessWidget {
-  const HomeGreeting({required this.firstName, super.key});
+  const HomeGreeting({required this.firstName, this.now, super.key});
   final String firstName;
+
+  /// The clock, for tests; the device's local time when null.
+  final DateTime? now;
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final name = firstName.trim();
+    final home = s.strings.home;
+    final greeting = switch ((now ?? DateTime.now()).hour) {
+      >= 5 && < 12 => home.greet_morning,
+      >= 12 && < 17 => home.greet_afternoon,
+      _ => home.greet_evening,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(s.strings.home.greet, style: Typo.metaOf(context, ar: s.rtl)),
+        Text(greeting, style: Typo.metaOf(context, ar: s.rtl)),
         if (name.isNotEmpty)
           Text(
             name,

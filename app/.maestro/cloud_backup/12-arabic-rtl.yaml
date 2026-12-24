@@ -1,6 +1,6 @@
 appId: app.balsm.health
 # Row 12: Arabic (RTL). Walks the backup ask, Where, the password sheet,
-# Storage & sync and the restore flow, taking a screenshot of each for the
+# Storage & cloud and the restore flow, taking a screenshot of each for the
 # mirrored/localized check. run.sh row 12 also greps the app's logcat for
 # Flutter "overflowed" errors (debug builds report every overflow there).
 # Fresh install required (run.sh row 12 reinstalls first).
@@ -80,12 +80,12 @@ env:
     id: "backup.passwordSaved"
 - tapOn:
     id: "backup.passwordSave"
-# Storage & sync (backup, space, what syncs where).
+# Storage & cloud (backup, space, what syncs where).
 - extendedWaitUntil:
     visible: "الملف"
     timeout: 20000
 - tapOn: "الملف"
-- tapOn: "التخزين والمزامنة.*"
+- tapOn: "التخزين والسحابة.*"
 - extendedWaitUntil:
     visible:
       id: "backup.status"

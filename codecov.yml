@@ -1,5 +1,10 @@
 # Codecov config. Non-blocking to start — reports coverage on PRs without
 # failing merges. Ratchet `target`/`threshold` up as coverage grows.
+# Coverage arrives from four CI jobs (ci.yml, `coverage`): report once all are in.
+codecov:
+  notify:
+    after_n_builds: 4
+
 coverage:
   status:
     project:
@@ -15,6 +20,7 @@ coverage:
 comment:
   layout: "reach, diff, files"
   require_changes: true
+  after_n_builds: 4
 
 # Generated + non-product code excluded from coverage math.
 ignore:

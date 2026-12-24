@@ -156,7 +156,7 @@ class _MapPacksSheetState extends ConsumerState<_MapPacksSheet> {
         MapPackAvailability.notDownloaded => s.strings.map_packs.not_downloaded,
         MapPackAvailability.downloaded => s.strings.map_packs.downloaded,
         MapPackAvailability.updateAvailable => s.strings.map_packs.update_available,
-        MapPackAvailability.failed => s.strings.map_packs.failed,
+        MapPackAvailability.failed => s.strings.map_packs.failed(s.gender),
         MapPackAvailability.downloading => '', // shown as a percentage instead, see _row
       };
 

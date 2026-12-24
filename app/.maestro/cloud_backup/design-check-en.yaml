@@ -5,7 +5,7 @@ appId: app.balsm.health
 env:
   L: "en"
   PROFILE_TAB: "Profile"
-  STORAGE_ROW: "Storage & sync.*"
+  STORAGE_ROW: "Storage & cloud.*"
 ---
 - runFlow: _setup_device_account.yaml
 - runFlow: _design_check.yaml

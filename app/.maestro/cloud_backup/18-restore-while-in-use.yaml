@@ -1,5 +1,5 @@
 appId: app.balsm.health
-# Row 18: app in use (Meds open) -> Storage & sync -> Restore from a backup
+# Row 18: app in use (Meds open) -> Storage & cloud -> Restore from a backup
 # -> after the restore the open Meds screen shows the restored data with no
 # relaunch, and no "This backup belongs to someone else" question.
 # Runs on the state row 03 leaves: a restored device-only account, whose
@@ -20,9 +20,9 @@ env:
 - tapOn:
     id: "restore.open"
 - runFlow: _restore_replace.yaml
-# Back on Storage & sync, still scrolled down to Restore.
+# Back on Storage & cloud, still scrolled down to Restore.
 - extendedWaitUntil:
-    visible: "Storage & sync"
+    visible: "Storage & cloud"
     timeout: 60000
 - back
 - tapOn: "Meds"

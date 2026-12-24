@@ -1,9 +1,9 @@
 appId: app.balsm.health
-# From the tab bar: Profile -> Storage & sync. With the cloud_backup flag on
-# the row opens the Storage & sync screen (backup, space, what syncs where).
+# From the tab bar: Profile -> Storage & cloud. With the cloud_backup flag on
+# the row opens the Storage & cloud screen (backup, space, what syncs where).
 ---
 - tapOn: "Profile"
-- tapOn: "Storage & sync.*"
+- tapOn: "Storage & cloud.*"
 - extendedWaitUntil:
     visible:
       id: "backup.status"

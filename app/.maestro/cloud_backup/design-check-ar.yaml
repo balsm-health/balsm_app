@@ -5,7 +5,7 @@ appId: app.balsm.health
 env:
   L: "ar"
   PROFILE_TAB: "الملف"
-  STORAGE_ROW: "التخزين والمزامنة.*"
+  STORAGE_ROW: "التخزين والسحابة.*"
 ---
 - launchApp:
     stopApp: true

@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('HandleCheck.typed', () {
     test('normalizes to the characters a handle can hold', () {
-      expect(HandleCheck.normalize('Test.User_1!'), 'test.user_1');
+      expect(HandleCheck.normalize('Test.User_1!'), 'testuser_1');
     });
 
     test('empty is "required" only where a handle is mandatory', () {
@@ -22,7 +22,8 @@ void main() {
       expect(HandleCheck.typed('mine', required: true, original: 'mine').status, UsernameStatus.idle);
       expect(HandleCheck.typed('ab', required: true).status, UsernameStatus.invalid);
       expect(HandleCheck.typed('a' * 31, required: true).status, UsernameStatus.invalid);
-      expect(HandleCheck.typed('test.handle', required: true).status, UsernameStatus.checking);
+      expect(HandleCheck.typed('test_handle', required: true).status, UsernameStatus.checking);
+      expect(HandleCheck.typed('test.handle', required: true).status, UsernameStatus.invalid);
     });
 
     test('only idle and available let a form save', () {

@@ -2,26 +2,25 @@
 # Builds a release on this Mac and uploads it to the stores, the same way the
 # store jobs in .github/workflows/release.yml do: the fallback for when the
 # pipeline cannot. Nothing is submitted for review; each upload is finished in
-# its console as usual (docs/releasing.md → Store uploads).
+# its console as usual (docs/releasing.md → Store uploads). Production only:
+# staging test builds go to Firebase testers (tool/firebase_local.sh), never
+# to a store.
 #
-#   tool/release_local.sh <alpha|beta|production> [options]
+#   tool/release_local.sh production [options]
 #
 #   --stores=ios,play,huawei   which stores (default: all three; production
 #                              also deploys `web`, app.balsm.health)
 #   --build-number=N           override the build number, 1..2100000000 (default:
-#                              the UTC time as YYDDDHHMM, e.g. 263371530, the
-#                              scheme CI uses too); it must be above every build
+#                              the pubspec build plus one, as CI numbers
+#                              it: `version: 0.11.0+61` builds 62); it must be above every build
 #                              already uploaded (checked against Play's highest
 #                              versionCode). With --skip-build: the number the
 #                              last build used (dist/local/build-number)
 #   --skip-build               upload what dist/local/ already holds
-#   --allow-dirty              build with uncommitted changes (not for production)
 #   --dry-run                  check the config and print the plan; build and
 #                              upload nothing
 #
-# Channel → backend and store destination, as in CI:
-#   alpha       staging   TestFlight · Play internal (released) · AppGallery draft
-#   beta        staging   TestFlight · Play closed testing `alpha` (released) · AppGallery draft
+# Backend and store destination, as in CI:
 #   production  prod      TestFlight · Play production (draft) · AppGallery draft
 #                         · web: app.balsm.health (Cloudflare Worker)
 #
@@ -50,26 +49,23 @@ CHANNEL=""
 STORES=""
 BUILD_NUMBER=""
 SKIP_BUILD=false
-ALLOW_DIRTY=false
 DRY_RUN=false
 for arg in "$@"; do
   case "$arg" in
-    alpha|beta|production) CHANNEL="$arg" ;;
+    production) CHANNEL="$arg" ;;
+    alpha|beta) die "$arg is a staging build: it goes to Firebase testers only (tool/firebase_local.sh $arg), never to a store" ;;
     --stores=*) STORES="${arg#*=}" ;;
     --build-number=*) BUILD_NUMBER="${arg#*=}" ;;
     --skip-build) SKIP_BUILD=true ;;
-    --allow-dirty) ALLOW_DIRTY=true ;;
     --dry-run) DRY_RUN=true ;;
-    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,38p' "$0"; exit 0 ;;
     *) die "unknown argument: $arg (see --help)" ;;
   esac
 done
-[ -n "$CHANNEL" ] || die "name the channel: alpha, beta or production (see --help)"
-if [ -z "$STORES" ]; then
-  if [ "$CHANNEL" = production ]; then STORES="ios,play,huawei,web"; else STORES="ios,play,huawei"; fi
-fi
-# Build numbers: the UTC time as YYDDDHHMM, as CI (release.yml → setup) and
-# tool/firebase_local.sh, so local and CI builds share one rising sequence.
+[ -n "$CHANNEL" ] || die "name the channel: production (see --help)"
+[ -n "$STORES" ] || STORES="ios,play,huawei,web"
+# Build numbers: the pubspec build plus one, as CI (release.yml → setup) and
+# tool/firebase_local.sh; Promote's record pull request writes it back.
 MAX_BUILD_NUMBER=2100000000   # Play's versionCode ceiling
 DIST="$ROOT/dist/local"
 if [ -z "$BUILD_NUMBER" ]; then
@@ -78,23 +74,23 @@ if [ -z "$BUILD_NUMBER" ]; then
     BUILD_NUMBER="$(cat "$DIST/build-number" 2>/dev/null || true)"
     [ -n "$BUILD_NUMBER" ] || die "--skip-build: no dist/local/build-number from an earlier build; pass --build-number=N"
   else
-    # 10# drops the leading zero of years 2000-2009.
-    BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
+    PUBSPEC_BUILD="$(sed -n 's/^version: *[0-9.]*[+]\([0-9][0-9]*\).*/\1/p' app/pubspec.yaml)"
+    [ -n "$PUBSPEC_BUILD" ] || die "no MAJOR.MINOR.PATCH+BUILD version in app/pubspec.yaml"
+    BUILD_NUMBER=$((PUBSPEC_BUILD + 1))
   fi
 fi
 [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]] && [ "$BUILD_NUMBER" -le "$MAX_BUILD_NUMBER" ] \
   || die "--build-number must be a whole number above 0 and at most $MAX_BUILD_NUMBER, not '$BUILD_NUMBER'"
 has() { case ",$STORES," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 for s in ${STORES//,/ }; do case "$s" in ios|play|huawei|web) ;; *) die "unknown store: $s" ;; esac; done
-if has web && [ "$CHANNEL" != production ]; then die "web deploys production only (app.balsm.health serves the prod build)"; fi
 
-case "$CHANNEL" in
-  alpha)      ENVF=staging; PLAY_TRACK=internal;   PLAY_STATUS=completed ;;
-  beta)       ENVF=staging; PLAY_TRACK=alpha;      PLAY_STATUS=completed ;;
-  production) ENVF=prod;    PLAY_TRACK=production; PLAY_STATUS=draft ;;
-esac
-BUILD_NAME="$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)"
-[ -n "$BUILD_NAME" ] || die "no version in app/pubspec.yaml"
+ENVF=prod; PLAY_TRACK=production; PLAY_STATUS=draft
+# Releases are tags: a release tag on HEAD (Promote's) names the version,
+# since app/pubspec.yaml is raised only when a production release is recorded.
+# Without one, the pubspec version.
+BUILD_NAME="$(git tag --points-at HEAD | sed -E -n 's/^v([0-9]+\.[0-9]+\.[0-9]+)(-(alpha|beta)\.[0-9]+)?$/\1/p' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)"
+[ -n "$BUILD_NAME" ] || BUILD_NAME="$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)"
+[ -n "$BUILD_NAME" ] || die "no release tag on HEAD and no version in app/pubspec.yaml"
 LABEL="v$BUILD_NAME-$CHANNEL (build $BUILD_NUMBER, local)"
 
 # ── Config ────────────────────────────────────────────────────────────────
@@ -180,15 +176,9 @@ step "Source"
 COMMIT="$(git rev-parse --short HEAD)"
 DIRTY="$(git status --porcelain --untracked-files=no)"
 note "commit $COMMIT, version $BUILD_NAME, channel $CHANNEL → $ENVF backend"
-if [ -n "$DIRTY" ]; then
-  [ "$CHANNEL" != production ] || die "uncommitted changes: production is built from a committed, tagged commit only"
-  $ALLOW_DIRTY || die "uncommitted changes (commit them, or pass --allow-dirty for a test build)"
-  note "warning: building with uncommitted changes"
-fi
-if [ "$CHANNEL" = production ]; then
-  git tag --points-at HEAD | grep -qx "v$BUILD_NAME" \
-    || die "production builds a commit tagged v$BUILD_NAME (Promote makes it); HEAD is not"
-fi
+[ -z "$DIRTY" ] || die "uncommitted changes: production is built from a committed, tagged commit only"
+git tag --points-at HEAD | grep -qx "v$BUILD_NAME" \
+  || die "production builds a commit tagged v$BUILD_NAME (Promote makes it); HEAD is not"
 
 if $DRY_RUN; then
   step "Plan (dry run)"
@@ -253,7 +243,7 @@ finally:
 PY
 )" || die "could not read Play's bundles (is the service account invited in Play Console?)"
   note "highest uploaded: $HIGHEST"
-  [ "$BUILD_NUMBER" -gt "$HIGHEST" ] || die "build $BUILD_NUMBER is not above Play's highest versionCode $HIGHEST (a build in this same UTC minute?): wait a minute, or pass a higher --build-number"
+  [ "$BUILD_NUMBER" -gt "$HIGHEST" ] || die "build $BUILD_NUMBER is not above Play's highest versionCode $HIGHEST (released before its record pull request was merged?): merge it, or pass a higher --build-number"
 fi
 
 # ── Build ───────────────────────────────────────────────────────────────────
@@ -386,4 +376,4 @@ has ios && note "TestFlight: the build appears after processing; nothing submitt
 has play && note "Play: track $PLAY_TRACK ($PLAY_STATUS)"
 has huawei && note "AppGallery: package on the version being edited; submit it in AppGallery Connect"
 has web && note "Web: app.balsm.health is live"
-note "Build $BUILD_NUMBER. CI numbers its builds by the same UTC clock, so its next release is already higher."
+note "Build $BUILD_NUMBER, the number CI gives this commit too."

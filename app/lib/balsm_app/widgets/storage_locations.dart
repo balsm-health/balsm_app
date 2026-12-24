@@ -62,7 +62,7 @@ bool balsmCloudSyncAvailable(PatientAppState s) =>
 String locSummary(StorageStrings s, List<StorageTarget> targets) => switch (targets.length) {
       0 => s.store_device_only_sum,
       1 => s.store_device_plus(targets.first.label(s)),
-      _ => s.store_device_plus_n('${targets.length}'),
+      _ => s.store_device_plus_n(targets.length),
     };
 
 /// Glyph per data category, matching `DATA_CATS`.

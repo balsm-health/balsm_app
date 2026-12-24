@@ -58,7 +58,7 @@ env:
 - takeScreenshot: ${L}-backup-password-sheet-filled
 - tapOn:
     id: "backup.passwordSave"
-# Storage & sync hub.
+# Storage & cloud hub.
 - extendedWaitUntil:
     visible: ${PROFILE_TAB}
     timeout: 20000
@@ -123,7 +123,7 @@ env:
     commands:
       - back
 - waitForAnimationToEnd
-# Back on Storage & sync (reopen it if Back went further).
+# Back on Storage & cloud (reopen it if Back went further).
 - runFlow:
     when:
       notVisible:

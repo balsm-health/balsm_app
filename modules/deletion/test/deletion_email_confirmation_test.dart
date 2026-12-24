@@ -13,7 +13,7 @@ import 'support/fake_deletion_api.dart';
 /// answers `confirmation: "email"` and no grace period starts until then. The
 /// screen follows `GET /account/deletion/status`, read on open and on resume.
 void main() {
-  const checkEmail = 'Check your email to confirm deleting your account';
+  const checkEmail = 'Check your email';
   const awaiting = DeletionStatusResponse(
     state: 'awaiting_email_confirmation',
     emailSentTo: 'm***@g***.com',
@@ -151,7 +151,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text("You've asked for several emails. Try again later."), findsOneWidget);
+    expect(find.text('Too many requests. Try again later.'), findsOneWidget);
     expect(find.text('Resend in 20:00'), findsOneWidget);
     await tester.pump(const Duration(minutes: 21));
   });

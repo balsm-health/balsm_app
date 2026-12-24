@@ -66,20 +66,20 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `_add_fake_med.yaml` | adds the fake medication named by `MED_NAME` (required, no default: a flow's own `env` would win over `-e` and `runFlow` env); `_make_backup` passes `TestMedAlpha`, rows 36 and 39 `TestMedBeta` |
 | `_make_backup.yaml` | the three above + Back up now, waits for "Your backup is up to date" |
 | `_unlock.yaml` | relaunch + app-lock password |
-| `_open_backup_settings.yaml` | Profile -> Storage & sync (the screen, flag on) |
+| `_open_backup_settings.yaml` | Profile -> Storage & cloud (the screen, flag on) |
 | `_unlock_backup.yaml` | backup password -> Unlock backup (when asked) |
 | `_restore_replace.yaml` | restore over this phone's data: "Restore from a backup" list -> the newest (`restore.candidate.0`) -> password -> "This phone already has your journal" (`_replace_confirm.yaml`) -> Everything's back -> Continue; fails on "This is <name>'s backup" |
 | `_replace_confirm.yaml` | "This phone already has your journal": pick Replace (`restore.ontoReplace`; Add what's missing is picked first), tick `restore.replaceAck`, then Continue `restore.replaceConfirm` |
 | `_restore_add.yaml` | the same restore with "Add what's missing" (`restore.ontoAdd`, the default, no tick) -> Everything's back -> Continue |
 | `_restore_start.yaml` | Welcome (asserts no Restore button) -> Use on this device only -> the form's "Restore from a backup" (`deviceOnly.restoreLink`) -> "You may have a Balsm backup in Google Drive" -> Look in Google Drive (`restore.drive.look`) -> Google account (Drive access only) -> "We found a Balsm backup", newest picked -> Restore (`restore.found.restore`); ends on the password or "Restore <name>'s journal?" |
 | `_restore_finish.yaml` | "Restore <name>'s journal?" -> Restore this journal (`restore.whose.restore`, device-only setup only) -> Everything's back -> Continue -> one app lock password -> Open Balsm -> `TestMedAlpha` is back; no backup ask after a restore (backup turns itself on) |
-| `design-check-en.yaml`, `design-check-ar.yaml`, `_design_check.yaml` | fresh install (English / Arabic) -> a screenshot of every new backup screen: backup ask, Where, password sheet, Storage & sync, each cloud's screen, Disconnect sheet, restore list, password, Replace, Everything's back. Copy them to `docs/qa/evidence/cloud-backup/design-check/` |
+| `design-check-en.yaml`, `design-check-ar.yaml`, `_design_check.yaml` | fresh install (English / Arabic) -> a screenshot of every new backup screen: backup ask, Where, password sheet, Storage & cloud, each cloud's screen, Disconnect sheet, restore list, password, Replace, Everything's back. Copy them to `docs/qa/evidence/cloud-backup/design-check/` |
 | `consent-after-signup.yaml` | after `run.sh reinstall`: device-only account, then asserts the one-time backup ask appears within 20 s. Repeat it over several installs to check the ask is deterministic |
 | `design-check-guard-{en,ar}.yaml` (`_design_check_guard.yaml`) | right after `design-check-<lang>`: Profile -> Remove this account -> a screenshot of the removal guard, then Back (nothing removed) |
 | `design-check-restore-password-{en,ar}.yaml` (`_design_check_restore_password.yaml`) | after `run.sh reinstall`: Welcome (Arabic for `-ar`) -> Use on this device only -> "Restore from a backup" -> Look in Google Drive -> the backup found -> a screenshot of the password step; nothing restored |
 | `NN-*.yaml` | one per matrix row (`00` reproduces the Back up now finding) |
 | `18b-after-restore-check.yaml` | row 18's last steps alone (Meds shows the restored data with no relaunch), to re-check without another restore |
-| `24-someone-elses-backup.yaml` | a backup made by `qa.test.user`, restored from Storage & sync while `qa.other.user` is signed in: listed under "Other backups in the same cloud" (`restore.otherBackups`), then "This is <name>'s backup" before anything is restored (only ever a separate profile, no "Sign in as"), Cancel (back to the list), then Add as a separate profile -> "... is now a separate profile" (added beside this phone's journal, nothing replaced) |
+| `24-someone-elses-backup.yaml` | a backup made by `qa.test.user`, restored from Storage & cloud while `qa.other.user` is signed in: listed under "Other backups in the same cloud" (`restore.otherBackups`), then "This is <name>'s backup" before anything is restored (only ever a separate profile, no "Sign in as"), Cancel (back to the list), then Add as a separate profile -> "... is now a separate profile" (added beside this phone's journal, nothing replaced) |
 | `36-restore-add-missing.yaml` | row 03's end state + `TestMedBeta` -> Restore from a backup -> Add what's missing -> both medicines are there |
 | `37-replace-saved-copy.yaml` | row 03's end state -> Replace: the "we save a copy of this phone" note, then the save and the replace; the saved copy in Google Drive's backup history. "We couldn't save this phone first" fails the row |
 | `38a-recovery-key-make.yaml`, `38b-recovery-key-restore.yaml` | The recovery key is optional on every phone (design 1.9, 5.0). 38a shows the key (Google Drive's screen -> `backup.recoveryKey`) and screenshots it; read the key from it and delete the screenshot. On a new phone 38b: password -> Forgot the password? -> Use your recovery key -> a wrong key's error -> Back (to "Forgot your backup password?") and in again with an empty field -> the key (`-e RECOVERY_KEY=...`, never stored in the repo) -> restored |
@@ -97,7 +97,7 @@ on Use on this device only (`restore.onlineOwner.*`, row 26).
 The flows tap the backup screens by their Semantics identifiers (Flutter
 exposes them to Maestro as `id:`), not by position:
 
-- Storage & sync: `backup.status`, `backup.backUpNow`, `backup.keptRestore`,
+- Storage & cloud: `backup.status`, `backup.backUpNow`, `backup.keptRestore`,
   `restore.open`, `storage.category.<id>`, and the "Your clouds" rows
   `backup.cloud.<icloud|gdrive|balsm-cloud>`, each opening that cloud's screen
   (Back with Maestro's `back`); the sheet's clouds `storage.connect.<target>` /
@@ -109,7 +109,7 @@ exposes them to Maestro as `id:`), not by position:
   backup here") or `backup.backUpHere` ("Back up to <cloud>"); "Syncing here"
   rows `backup.syncing.<category>`. Disconnect sheet: `backup.disconnectConfirm`,
   `backup.disconnectCancel`. Moving, the mobile-data switch, the password and
-  Stop or delete are no longer on Storage & sync itself.
+  Stop or delete are no longer on Storage & cloud itself.
 - Restore errors: `restore.update` (Update Balsm, a newer backup),
   `restore.support` (Contact support, a backup that can't be opened).
 - Backup ask: `backup.consentTurnOn`, `backup.consentLater`,
@@ -147,7 +147,7 @@ exposes them to Maestro as `id:`), not by position:
   (`restore.launch.continue`, `restore.launch.later`, route
   `backup/restore_unfinished`).
 - Restore: with no account, `restore.candidate.<n>` (newest first, picked
-  like a radio) and `restore.restoreChosen`. Signed in (Storage & sync › Restore
+  like a radio) and `restore.restoreChosen`. Signed in (Storage & cloud › Restore
   from a backup, route `backup/restore`): the account's backups as rows
   `restore.candidate.<n>` (tap opens), other accounts' under
   `restore.otherBackups`, iPhone `restore.lookDrive`. Then `restore.password`,
@@ -175,7 +175,7 @@ exposes them to Maestro as `id:`), not by position:
   `backup.removePasswordConfirm`, `backup.removePasswordKeep`),
   `backup.recoveryKey` (route `backup/recovery_key`: `recoveryKey.copy`,
   `recoveryKey.ack`, `recoveryKey.done`, `recoveryKey.instead`),
-  `backup.recoveryKeyRemove`; Storage & sync's "Your backup needs a lock"
+  `backup.recoveryKeyRemove`; Storage & cloud's "Your backup needs a lock"
   card (iPhone, key not syncing): `backup.keyCardTurnOn` / `backup.keyCardPassword`;
 - Turning backup on, iPhone (route `backup/protect`): `backup.protectTurnOn`,
   `backup.protectAddPassword`, `backup.protectRecoveryKey`; key not syncing:
@@ -198,7 +198,7 @@ This phone · Password-locked", newest first; the flows take
 `restore.candidate.0` (the newest). How to restore onto the phone is asked on
 its own page (`_replace_confirm.yaml`, `_restore_add.yaml`).
 
-Position fallback: the Meds header ("Medications / Your daily regimen / Add")
+Position fallback: the Meds header ("Medications / Your daily medicines / Add")
 is one merged Semantics node, so `_add_fake_med.yaml` taps the + button by
 position (88%,9%) when "Add" cannot be found.
 

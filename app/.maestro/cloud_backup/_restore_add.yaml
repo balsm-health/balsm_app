@@ -1,5 +1,5 @@
 appId: app.balsm.health
-# From a restore opened over a phone that has data (Storage & sync › Restore
+# From a restore opened over a phone that has data (Storage & cloud › Restore
 # from a backup, or a copy from the backup history): the newest backup when
 # the list shows -> password (when asked) -> "This phone already has your
 # journal" with "Add what's missing (recommended)" (`restore.ontoAdd`) picked

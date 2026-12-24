@@ -8,10 +8,10 @@ enum SocialProvider { apple, google }
 /// The social sign-in providers this build can run on [platform], ordered as
 /// drawn: Apple first, then Google.
 ///
-/// Apple is iOS only. Google runs on iOS, Android and macOS and needs
+/// Apple is iOS only. Google runs on iOS and Android and needs
 /// [FlavorConfig.googleServerClientId]; on iOS it also needs
 /// [FlavorConfig.googleIosClientId], whose reversed id must be a real URL
-/// scheme. Nothing is offered on web, Windows or Linux.
+/// scheme. Nothing is offered on macOS, web, Windows or Linux.
 List<SocialProvider> availableSocialProviders({
   required FlavorConfig config,
   required TargetPlatform platform,
@@ -19,7 +19,10 @@ List<SocialProvider> availableSocialProviders({
 }) {
   if (isWeb) return const [];
   final googleOnPlatform = switch (platform) {
-    TargetPlatform.android || TargetPlatform.macOS => true,
+    TargetPlatform.android => true,
+    // shortcut: off on macOS, which lacks the Keychain Sharing entitlement Google
+    // sign-in needs and has no Apple button beside it (App Review 4.8); add
+    // macOS back with both. See docs/social-sign-in-setup.md.
     TargetPlatform.iOS => config.googleIosClientId.isNotEmpty,
     _ => false,
   };

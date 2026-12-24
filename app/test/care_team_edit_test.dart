@@ -88,7 +88,7 @@ void main() {
   group('the add affordance', () {
     testWidgets('is a FAB, not the old dashed row', (tester) async {
       final s = await pump(tester, [provider('Dr. Sara Kamal')]);
-      // `home.jsx` swapped the full-width dashed "Add a care provider" button
+      // `home.jsx` swapped the full-width dashed "Add to care team" button
       // for a FAB, and then pointed that FAB at the phone's contacts.
       expect(find.byIcon(LucideIcons.userPlus), findsOne);
       expect(find.bySemanticsLabel(s.strings.care.care_import_fab(Gender.other)), findsOne);

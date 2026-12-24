@@ -103,7 +103,7 @@ abstract final class AppFlags {
     description: 'Off hides Sign in with Apple (iOS) even when the server offers it.',
   );
 
-  /// Rollout brake for Sign in with Google (Android, macOS, iOS), as
+  /// Rollout brake for Sign in with Google (Android, iOS), as
   /// [signInApple]. Also needs the Google client ids in the build's env, and on
   /// iOS shows only alongside Apple (App Review 4.8).
   static const signInGoogle = FeatureFlag(

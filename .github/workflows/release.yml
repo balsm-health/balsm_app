@@ -6,9 +6,9 @@ name: Release
 #   v1.2.0-alpha.N → alpha (staging backend, Firebase alpha-testers)
 #   v1.2.0-beta.N  → beta  (staging backend, Firebase beta-testers)
 #   v1.2.0         → production (prod backend, Firebase production, web deploy)
-# The version in the tag must be the one in app/pubspec.yaml at that commit,
-# and a production tag must sit on a commit QA already had as an alpha or
-# beta. Anything else fails before it builds. Tags are normally made by the
+# The version is the one in the tag (Promote works it out from the changelog
+# notes; app/pubspec.yaml is not raised until the release is recorded), and a
+# production tag must sit on a commit QA already had as an alpha or beta. Anything else fails before it builds. Tags are normally made by the
 # Promote workflow (promote.yml), which checks the same and then starts this
 # workflow on the tag; see docs/releasing.md.
 #
@@ -21,12 +21,11 @@ name: Release
 # release someone on the team starts (Promote, or a tag pushed by hand)
 # uploads anything.
 #
-# Release tags also upload to App Store Connect (TestFlight), Google Play and
-# Huawei AppGallery: see the store jobs at the end and docs/releasing.md →
-# Store uploads. Production tags then submit what was uploaded for store
-# review, behind their own approval (store-submission environment): see the
-# submit-* jobs and docs/releasing.md → Store submission. Alpha and beta are
-# never submitted.
+# Production tags also upload to App Store Connect (TestFlight), Google Play
+# and Huawei AppGallery, then submit what was uploaded for store review,
+# behind their own approval (store-submission environment): see the store and
+# submit-* jobs at the end and docs/releasing.md → Store uploads. Alpha and
+# beta are staging builds and go to Firebase testers only, never to a store.
 #
 # Release tags send the signed APK and ad-hoc IPA to the channel's Firebase
 # App Distribution group (the firebase-distribution job), signing in to Google
@@ -84,17 +83,16 @@ jobs:
         run: |
           set -e
           # One build number for the whole run: every platform and store of a
-          # release carries the same one. It is the UTC time as YYDDDHHMM
-          # (year, day of year, hour, minute; e.g. 263371530), the scheme
-          # tool/firebase_local.sh and tool/release_local.sh use too, so local
-          # and CI builds share one rising sequence. 10# drops the leading zero
-          # of years 2000-2009. The largest, 993662359 (2099-12-31 23:59), is
-          # below Play's versionCode ceiling of 2100000000; in 2100 the year
-          # wraps to 00 and the scheme must change. Re-running failed jobs
-          # keeps this job's output; re-running all jobs makes a new number.
-          BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
+          # release carries the same one. It is the build in app/pubspec.yaml
+          # plus one (`version: 0.11.0+61` builds 62), the number Promote's
+          # record pull request then writes back to the pubspec, so each
+          # production release is one higher than the last. tool/release_local.sh
+          # and tool/firebase_local.sh number the same way.
           PUBSPEC_NAME=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)
-          [ -n "$PUBSPEC_NAME" ] || { echo "::error::no version in app/pubspec.yaml"; exit 1; }
+          PUBSPEC_BUILD=$(sed -n 's/^version: *[0-9.]*[+]\([0-9][0-9]*\).*/\1/p' app/pubspec.yaml)
+          [ -n "$PUBSPEC_NAME" ] && [ -n "$PUBSPEC_BUILD" ] \
+            || { echo "::error::no MAJOR.MINOR.PATCH+BUILD version in app/pubspec.yaml"; exit 1; }
+          BUILD_NUMBER=$((PUBSPEC_BUILD + 1))
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF_TYPE" != tag ]; then
             echo "::error::Run this on a release tag, not a branch. To release a commit, use the Promote workflow."
             exit 1
@@ -111,10 +109,6 @@ jobs:
               ENVF=prod; GRP=production; PRE=false
             else
               echo "::error::$TAG is not a release tag: use v1.2.0-alpha.N, v1.2.0-beta.N or v1.2.0."
-              exit 1
-            fi
-            if [ "$BUILD_NAME" != "$PUBSPEC_NAME" ]; then
-              echo "::error::$TAG says $BUILD_NAME but app/pubspec.yaml at this commit is $PUBSPEC_NAME."
               exit 1
             fi
             # Production ships only what testers already had: the same
@@ -135,6 +129,18 @@ jobs:
                 exit 1
               fi
               echo "Tested as:$TESTED"
+              # A store refuses a build number it already has: an earlier
+              # production release built from the same pubspec build means its
+              # record pull request ([Release] X.Y.Z) is not merged yet.
+              for t in $(git ls-remote --tags --refs origin 'v*' | sed -n 's#.*refs/tags/\(v[0-9]*\.[0-9]*\.[0-9]*\)$#\1#p'); do
+                [ "$t" != "$TAG" ] || continue
+                B=$(gh api "repos/$GITHUB_REPOSITORY/contents/app/pubspec.yaml?ref=$t" -H 'Accept: application/vnd.github.raw' 2>/dev/null \
+                  | sed -n 's/^version: *[0-9.]*[+]\([0-9][0-9]*\).*/\1/p')
+                if [ "$B" = "$PUBSPEC_BUILD" ]; then
+                  echo "::error::$t was built from the same pubspec build (+$B), so build $BUILD_NUMBER is already in the stores. Merge its record pull request ([Release] ${t#v}) and release a newer commit."
+                  exit 1
+                fi
+              done
             fi
             DIST=true
           else
@@ -266,25 +272,37 @@ jobs:
         with:
           p12-file-base64: ${{ secrets.APPLE_CERT_P12 }}
           p12-password: ${{ secrets.APPLE_CERT_PASSWORD }}
-      - name: Install provisioning profile
+      # The Runner target uses automatic signing, which needs an Xcode account
+      # the runner doesn't have: install the ad-hoc profile and switch Runner to
+      # manual signing with it (tool/ios_manual_signing.py).
+      - name: Install provisioning profile, manual signing for Runner
         if: env.HAS_IOS_SIGNING == 'true'
+        env:
+          PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
         run: |
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          echo "${{ secrets.APPLE_PROVISIONING_PROFILE }}" | base64 --decode \
-            > ~/Library/MobileDevice/Provisioning\ Profiles/balsm.mobileprovision
+          set -euo pipefail
+          printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/adhoc.mobileprovision"
+          echo "PROFILE_NAME=$(python3 tool/ios_manual_signing.py "$RUNNER_TEMP/adhoc.mobileprovision")" >> "$GITHUB_ENV"
       # `balsm ipa` exports with ios/signing/adhoc.plist; overwrite the tracked
       # template with the secret-configured one for this runner only.
       - name: Write export options (ios/signing/adhoc.plist)
         if: env.HAS_IOS_SIGNING == 'true'
         working-directory: app/ios/signing
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          METHOD: ${{ secrets.IOS_EXPORT_METHOD || 'release-testing' }}
         run: |
           cat > adhoc.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
-            <key>method</key><string>${{ secrets.IOS_EXPORT_METHOD || 'ad-hoc' }}</string>
-            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>method</key><string>$METHOD</string>
+            <key>teamID</key><string>$TEAM_ID</string>
             <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict>
+              <key>app.balsm.health</key><string>$PROFILE_NAME</string>
+            </dict>
             <key>compileBitcode</key><false/>
           </dict></plist>
           EOF
@@ -492,6 +510,24 @@ jobs:
           merge-multiple: true
       - name: List assets
         run: ls -R assets
+      # The tag's own commit has the notes in changelog.d/, not yet in
+      # CHANGELOG.md: collect them here (this checkout only) for the notes.
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: What's new
+        env:
+          VERSION: ${{ needs.setup.outputs.build_name }}
+        run: |
+          set -euo pipefail
+          cd src
+          python3 -I .github/scripts/changelog.py collect --as "$VERSION"
+          awk -v h="## [$VERSION]" 'index($0, h) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md \
+            > "$RUNNER_TEMP/whats-new.md"
+          cat "$RUNNER_TEMP/whats-new.md"
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -499,6 +535,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Balsm ${{ needs.setup.outputs.tag }}
           prerelease: ${{ needs.setup.outputs.prerelease }}
+          body_path: ${{ runner.temp }}/whats-new.md
           generate_release_notes: true
           files: assets/**/*
           fail_on_unmatched_files: true
@@ -576,7 +613,6 @@ jobs:
           {
             echo "Balsm $TAG (build ${{ needs.setup.outputs.build_number }})"
             echo "What's new: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
-            echo "Changelog: ${{ github.server_url }}/${{ github.repository }}/blob/$TAG/CHANGELOG.md"
           } > "$RUNNER_TEMP/release-notes.txt"
           cat "$RUNNER_TEMP/release-notes.txt"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -720,23 +756,23 @@ jobs:
           curl -fsS --retry 5 --retry-delay 5 https://app.balsm.health/.well-known/apple-app-site-association | python3 -c "import json,sys; json.load(sys.stdin); print('ok   apple-app-site-association')"
 
   # ── Store uploads ────────────────────────────────────────────────────────
-  # Release tags only (alpha, beta, production), and only once the GitHub
-  # Release exists, i.e. every build of the tag succeeded. The upload jobs
-  # submit nothing for store review and start no rollout: TestFlight gets a
-  # build, Play gets a release (a draft for production), AppGallery gets a
-  # package on the version being edited. For a production tag the submit-*
-  # jobs after them send those uploads to review, behind a second approval
-  # (store-submission); alpha and beta stay in the consoles (docs/releasing.md).
+  # Production tags only, and only once the GitHub Release exists, i.e. every
+  # build of the tag succeeded. Alpha and beta are built against staging and
+  # go to Firebase testers only: a staging build never reaches a store. The
+  # upload jobs submit nothing for store review and start no rollout:
+  # TestFlight gets a build, Play a draft release, AppGallery a package on the
+  # version being edited. The submit-* jobs after them send those uploads to
+  # review, behind a second approval (store-submission; docs/releasing.md).
   #
   # Store signing is production: every store job runs in the
   # release-production environment, which holds the store secrets and waits
-  # for one of its reviewers before each upload, alpha and beta included. The
+  # for one of its reviewers before each upload. The
   # reviewer sees the finished builds before they reach a store; a production
   # tag pushed by hand (which Promote never saw) waits the same way. A job
   # whose secrets are missing warns and passes, so a fork or an unconfigured
   # repo still releases.
 
-  # iOS → App Store Connect (TestFlight), every channel. Its own build: the
+  # iOS → App Store Connect (TestFlight), production only. Its own build: the
   # `ios` job exports an ad-hoc IPA (for Firebase) with the repo's ad-hoc
   # profile, and App Store Connect takes only an App Store-signed one, whose
   # profile and secrets live in the release-production environment.
@@ -750,6 +786,7 @@ jobs:
     needs: [setup, github-release]
     if: >-
       always() && github.ref_type == 'tag' && needs.setup.outputs.distribute == 'true'
+      && needs.setup.outputs.channel == 'production'
       && needs.github-release.result == 'success'
     runs-on: macos-latest
     environment: release-production
@@ -832,6 +869,9 @@ jobs:
           done
           echo "PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
           echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
+          # Runner is set to automatic signing, which needs an Xcode account:
+          # switch it to manual with this profile (tool/ios_manual_signing.py).
+          python3 tool/ios_manual_signing.py "$RUNNER_TEMP/appstore.mobileprovision" > /dev/null
       # `balsm ipa-appstore` exports with ios/signing/appstore.plist; overwrite
       # the tracked template for this runner only.
       - name: Write export options (ios/signing/appstore.plist)
@@ -893,16 +933,15 @@ jobs:
                   "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
           fi
 
-  # Android → Google Play, the signed app bundle from the `android` job.
-  #   alpha      → internal testing   (completed)
-  #   beta       → closed testing "alpha" track (completed)
-  #   production → production, as a DRAFT release: a person sets the rollout
-  #                and sends it for review in Play Console.
+  # Android → Google Play, the signed app bundle from the `android` job, to
+  # the production track as a DRAFT release: submit-google-play (or a person
+  # in Play Console) sets the rollout and sends it for review.
   google-play:
     name: Google Play (${{ needs.setup.outputs.channel }})
     needs: [setup, android, github-release]
     if: >-
       always() && github.ref_type == 'tag' && needs.setup.outputs.distribute == 'true'
+      && needs.setup.outputs.channel == 'production'
       && needs.github-release.result == 'success'
     runs-on: ubuntu-latest
     environment: release-production
@@ -930,16 +969,6 @@ jobs:
           else
             echo "::warning::No signed app bundle (ANDROID_KEYSTORE_BASE64 is not set) — Google Play upload skipped. See docs/ci-secrets.md."
           fi
-      - name: Pick the track
-        id: track
-        if: env.HAS_PLAY == 'true' && env.SIGNED == 'true'
-        run: |
-          case "${{ needs.setup.outputs.channel }}" in
-            alpha)      echo "track=internal"   >> "$GITHUB_OUTPUT"; echo "status=completed" >> "$GITHUB_OUTPUT" ;;
-            beta)       echo "track=alpha"      >> "$GITHUB_OUTPUT"; echo "status=completed" >> "$GITHUB_OUTPUT" ;;
-            production) echo "track=production" >> "$GITHUB_OUTPUT"; echo "status=draft"     >> "$GITHUB_OUTPUT" ;;
-            *) echo "::error::no Play track for channel ${{ needs.setup.outputs.channel }}"; exit 1 ;;
-          esac
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: env.HAS_PLAY == 'true' && env.SIGNED == 'true'
         with:
@@ -961,14 +990,14 @@ jobs:
           packageName: app.balsm.health
           releaseFiles: dist/balsm-${{ needs.setup.outputs.channel }}.aab
           releaseName: ${{ needs.setup.outputs.tag }} (${{ needs.setup.outputs.build_number }})
-          track: ${{ steps.track.outputs.track }}
-          status: ${{ steps.track.outputs.status }}
+          track: production
+          status: draft
       - name: Summary
         if: env.HAS_PLAY == 'true' && env.SIGNED == 'true'
         id: uploaded
         run: |
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
-          echo "Uploaded ${{ needs.setup.outputs.tag }} to Google Play track **${{ steps.track.outputs.track }}** (status ${{ steps.track.outputs.status }})." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded ${{ needs.setup.outputs.tag }} to Google Play track **production** (status draft)." >> "$GITHUB_STEP_SUMMARY"
 
   # Android → Huawei AppGallery, the signed APK from the `android` job
   # (tool/appgallery_upload.sh). The package lands on the version being edited
@@ -979,6 +1008,7 @@ jobs:
     needs: [setup, android, github-release]
     if: >-
       always() && github.ref_type == 'tag' && needs.setup.outputs.distribute == 'true'
+      && needs.setup.outputs.channel == 'production'
       && needs.github-release.result == 'success'
     runs-on: ubuntu-latest
     environment: release-production
@@ -1065,13 +1095,22 @@ jobs:
             tool/store_whats_new.py
             CHANGELOG.md
             docs/store/whats-new
+            .github/scripts/changelog.py
+            changelog.d
+            app/pubspec.yaml
           sparse-checkout-cone-mode: false
           persist-credentials: false
+          # changelog.py reads the earlier release tags.
+          fetch-depth: 0
+          fetch-tags: true
       - name: Resolve the texts
         env:
           VERSION: ${{ needs.setup.outputs.build_name }}
         run: |
           set -euo pipefail
+          # The tag's commit has the notes in changelog.d/: write them into
+          # CHANGELOG.md here (this checkout only), where the script reads.
+          python3 -I .github/scripts/changelog.py collect --as "$VERSION" >/dev/null
           python3 -I tool/store_whats_new.py --version "$VERSION" --out store-notes
           {
             echo "### What's new in $VERSION, as the stores will get it"

@@ -146,7 +146,7 @@ row() {
       fi
       reinstall; flow 38b-recovery-key-restore.yaml -e RECOVERY_KEY="$RECOVERY_KEY" ;;
     # 39: two copies in the history (backup, TestMedBeta, backup again), then the older one.
-    # _make_backup ends on Storage & sync (no tab bar): relaunch first.
+    # _make_backup ends on Storage & cloud (no tab bar): relaunch first.
     39)
       reinstall; flow _make_backup.yaml
       flow _unlock.yaml; flow _add_fake_med.yaml -e MED_NAME=TestMedBeta; flow 00-back-up-now.yaml

@@ -1116,7 +1116,8 @@ void main() {
     final short = _childName.trim().split(' ').first;
     await goHome(tester);
     await pumpUntil(tester, find.text(_en.home.member_ci_q(short)));
-    expect(find.text(_en.home.greet), findsOneWidget);
+    final greetings = {_en.home.greet_morning, _en.home.greet_afternoon, _en.home.greet_evening};
+    expect(find.byWidgetPredicate((w) => w is Text && greetings.contains(w.data)), findsOneWidget);
     expect(find.descendant(of: find.byType(AppBarRow), matching: find.text(f.title)), findsNothing);
     expect(find.text(_en.home.member_ci_cta(Gender.other, short)), findsOneWidget);
     expect(find.text(_en.profile.m_weight), findsOneWidget, reason: "a child's readings start with weight");

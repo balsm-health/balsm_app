@@ -1,7 +1,7 @@
 appId: app.balsm.health
 # Row 24: someone else's backup (design R4.4/R4.5). run.sh makes a backup as
 # qa.test.user, reinstalls, then this flow signs up a DIFFERENT device-only
-# account and restores from Storage & sync. The backup's header tags its
+# account and restores from Storage & cloud. The backup's header tags its
 # owner, which is not this account, so "Restore from a backup" lists it under
 # "Other backups in the same cloud" (`restore.otherBackups`) and only restores
 # it once picked. Before anything is restored the app says "This is <name>'s
@@ -110,5 +110,5 @@ env:
 - tapOn:
     id: "restore.familyDone"
 - extendedWaitUntil:
-    visible: "Storage & sync"
+    visible: "Storage & cloud"
     timeout: 30000

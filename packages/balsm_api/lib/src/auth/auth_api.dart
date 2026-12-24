@@ -28,7 +28,9 @@ abstract class AuthApi {
   /// [AuthTokensResponse.linkedExisting] reports a Gmail address linked on its own.
   Future<AuthTokensResponse> signInWithGoogle(GoogleSignInRequest request, {CancelToken? cancelToken});
 
-  /// POST /auth/apple — same 409 `AccountLinkRequired` as [signInWithGoogle].
+  /// POST /auth/apple — same 409 `AccountLinkRequired` and
+  /// [AuthTokensResponse.linkedExisting] as [signInWithGoogle] (an iCloud,
+  /// Gmail or Outlook address linked on its own).
   Future<AuthTokensResponse> signInWithApple(AppleSignInRequest request, {CancelToken? cancelToken});
 
   /// POST /auth/social/link/code — 400 'InvalidEmail', 410 'LinkExpired', 423

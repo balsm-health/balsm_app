@@ -42,7 +42,7 @@ class _RecordingLogger implements AnalyticsLogger {
   Future<void> flush() async {}
 }
 
-/// Profile → Privacy & data → "Anonymous analytics" is the patient's product
+/// Profile → Privacy & data → "Anonymous usage data" is the patient's product
 /// analytics switch. It is the one toggle on that screen that is wired to
 /// anything, so it gets its own test.
 void main() {

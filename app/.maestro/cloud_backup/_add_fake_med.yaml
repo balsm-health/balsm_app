@@ -6,7 +6,7 @@ appId: app.balsm.health
 ---
 - tapOn: "Meds"
 - extendedWaitUntil:
-    visible: ".*Your daily regimen.*"
+    visible: ".*Your daily medicines.*"
     timeout: 10000
 # The header's + is its own Semantics node ("Add medication", id meds.add).
 - tapOn:

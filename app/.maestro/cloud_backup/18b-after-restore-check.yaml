@@ -1,11 +1,11 @@
 appId: app.balsm.health
-# Row 18, tail only: from Storage & sync right after the in-app restore (no
+# Row 18, tail only: from Storage & cloud right after the in-app restore (no
 # relaunch), the Meds tab shows the restored TestMedAlpha. Used to re-check
 # 18 without repeating the restore; 18-restore-while-in-use.yaml has the same
 # steps at its end.
 ---
 - extendedWaitUntil:
-    visible: "Storage & sync"
+    visible: "Storage & cloud"
     timeout: 60000
 - back
 - tapOn: "Meds"

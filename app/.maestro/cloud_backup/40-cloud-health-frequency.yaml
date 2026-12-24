@@ -8,7 +8,7 @@ appId: app.balsm.health
 # "Use another account" is iPhone only. Runs after `_make_backup.yaml`.
 # Leaves the pace on Daily.
 ---
-# _make_backup ends on Storage & sync: relaunch to the tab bar.
+# _make_backup ends on Storage & cloud: relaunch to the tab bar.
 - runFlow: _unlock.yaml
 - runFlow: _open_backup_settings.yaml
 - tapOn:

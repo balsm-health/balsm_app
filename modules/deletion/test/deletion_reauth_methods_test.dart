@@ -108,7 +108,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(api.intakeProofs.last?.toJson(), {'method': 'email_code', 'code': '123456'});
-      expect(find.text('Check your email to confirm deleting your account'), findsOneWidget);
+      expect(find.text('Check your email'), findsOneWidget);
     });
 
     testWidgets('resend works once the countdown ends', (tester) async {
@@ -147,7 +147,7 @@ void main() {
       await tester.tap(find.text('Email me a code'));
       await settle(tester);
 
-      expect(find.text("There's no email address on this account to send a code to."), findsOneWidget);
+      expect(find.text("This account has no email address, so we can't send a code."), findsOneWidget);
       expect(find.byKey(codeField), findsNothing);
     });
   });

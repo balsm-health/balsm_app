@@ -16,7 +16,7 @@ import '../support/app_fonts.dart';
 import '../support/screen_sweep.dart';
 
 Future<ScreenHarness> _open(WidgetTester tester, String screen, double scale) async {
-  final h = ScreenHarness(tester, size: const Size(320, 568), ar: false, textScale: scale);
+  final h = ScreenHarness(tester, size: const Size(320, 568), language: sweepLanguages.first, textScale: scale);
   await h.setUp();
   try {
     await sweepScreens.firstWhere((e) => e.$1 == screen).$2(h);

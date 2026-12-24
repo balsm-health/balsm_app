@@ -465,6 +465,22 @@ void main() {
       expect((r.value as SignInSuccess).linkedExisting, isTrue);
     });
 
+    test('Apple: linked_existing reaches SignInSuccess, and its absence does not', () async {
+      when(() => adapter.signInWithApple(any(), any(), any(), any(), any(), any())).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U9', isNewUser: false, linkedExisting: true),
+      );
+      final linked =
+          await usecase.signInWithApple(idToken: 'i', authCode: 'c', nonce: 'n', email: '', countryCode: 'EG');
+      expect((linked.value as SignInSuccess).linkedExisting, isTrue);
+
+      when(() => adapter.signInWithApple(any(), any(), any(), any(), any(), any())).thenAnswer(
+        (_) async => (accessToken: 'AT', refreshToken: 'RT', userId: 'U9', isNewUser: false, linkedExisting: false),
+      );
+      final plain =
+          await usecase.signInWithApple(idToken: 'i', authCode: 'c', nonce: 'n', email: '', countryCode: 'EG');
+      expect((plain.value as SignInSuccess).linkedExisting, isFalse);
+    });
+
     test('sendLinkCode sends the typed email only for a hidden-email offer', () async {
       when(() => adapter.sendSocialLinkCode(any(), email: any(named: 'email')))
           .thenAnswer((_) async => const Duration(minutes: 10));
@@ -597,6 +613,20 @@ void main() {
       when(() => adapter.signInWithGoogle(any(), any(), any(), any())).thenAnswer((_) async => tokens(linked: true));
       await usecase.signInWithGoogle(idToken: 'i', email: 'jane.doe@example.test', countryCode: 'EG');
       expect(await signedInProps(), {'provider': 'google', 'link_outcome': 'auto_linked'});
+    });
+
+    test('a plain Apple sign-in has none', () async {
+      when(() => adapter.signInWithApple(any(), any(), any(), any(), any(), any())).thenAnswer((_) async => tokens());
+      await usecase.signInWithApple(idToken: 'i', authCode: 'c', nonce: 'n', email: '', countryCode: 'EG');
+      expect(await signedInProps(), {'provider': 'apple'});
+    });
+
+    test('auto_linked: a verified address linked by the server at Apple sign-in', () async {
+      when(() => adapter.signInWithApple(any(), any(), any(), any(), any(), any()))
+          .thenAnswer((_) async => tokens(linked: true));
+      await usecase.signInWithApple(idToken: 'i', authCode: 'c', nonce: 'n', email: '', countryCode: 'EG');
+      expect(await signedInProps(), {'provider': 'apple', 'link_outcome': 'auto_linked'});
+      expect(events.whereType<UserSignedIn>().single.linkOutcome, SignInLinkOutcome.autoLinked);
     });
 
     test('linked_by_code', () async {

@@ -61,9 +61,9 @@ env:
 - tapOn:
     id: "restore.done"
 - extendedWaitUntil:
-    visible: "Storage & sync"
+    visible: "Storage & cloud"
     timeout: 60000
-# The copy saved before the replace is in the history. Storage & sync is
+# The copy saved before the replace is in the history. Storage & cloud is
 # still scrolled down to Restore: Google Drive's row is above.
 - scrollUntilVisible:
     element:

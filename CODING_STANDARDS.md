@@ -63,6 +63,7 @@
   - leave fixed: copy shown before sign-in (the gender is not known yet), copy addressed to someone else (a pharmacist, a responder), and words spelt the same in both forms without vowel marks (بياناتك، يمكنك)
   - never hard-code one gender in a message that addresses the patient — the check-in copy once read feminine to every man
 - **Arabic counts use `_plural`**: Arabic has distinct forms for one, two, 3–10 and 11+ (سجل واحد / سجلين / 3 سجلات / 11 سجلًا). Any message that shows a count declares `int n` and selects with `${_plural(n, one:…, two:…, few:…, many:…, other:…)}` — see `rec_count`, `med_count`. Never build `'$n ' + noun`. For plain informational displays, the invariant label-and-number pattern (`عدد السجلات: 12`) is fine
+- **Arabic spelling and digits**: put the tanween fatha on the letter before the alif (`رمزًا`, `مؤقتًا`, not `رمزاً`), and use Western digits 0-9 in Arabic strings (`24 ساعة`, not `٢٤`). One spelling everywhere keeps search and tests simple
 - reference data (countries, languages) comes from core value objects + `CountryRegistry` — no private lists in screens
 - **where a string goes**: copy owned by one module goes in that module's bundle and is read in presentation with
   `ref.watch(<module>StringsProvider)` (`ref.read` inside callbacks); a widget that needs it becomes a `ConsumerWidget`.
@@ -122,6 +123,9 @@ push changes something they depend on since the last green CI run on the pull
 request. The **Build needed?** job decides (`.github/scripts/ci-needs-build.sh`).
 A push of docs, `*.md`, editor or agent config, another workflow file, or only a
 pubspec `version:` line skips them, and the pull request keeps its last green status.
+A pull request that changes only Dart, tests or assets also skips the Android and iOS
+builds; a pull request's APK is arm64 only. Pushes to `main`, `develop` and `release/**`
+build everything.
 
 ## 6. Flutter Performance
 
@@ -221,11 +225,13 @@ and never raises the version.
 only version in the repo: the packages under `packages/` and `modules/` ship
 inside the app, never on their own, so they carry none.
 
-**Pull requests never change it.** It rises when the team sends a build to
-testers: the Promote workflow (alpha) collects the changelog notes, raises the
-version by the largest change among them, and commits both to the branch
-before tagging. One release takes one raise, however many pull requests it
-holds.
+**Pull requests never change it.** The release version is worked out when the
+team sends a build to testers: the Promote workflow (alpha) raises the last
+production release by the largest change among the changelog notes it did not
+ship, and puts that version in the tag; nothing is committed. After a
+production release, Promote opens a pull request that records it: the
+version's `CHANGELOG.md` section, `version:` set to it, the shipped notes
+deleted. One release takes one raise, however many pull requests it holds.
 
 | The change | Its note | Raise | Example |
 |---|---|---|---|
@@ -234,14 +240,19 @@ holds.
 | Breaking: data that cannot be read by the previous version, a removed feature, a raised minimum OS | `.major` on its group | MAJOR, the rest back to 0 | `0.2.0` → `1.0.0` |
 | Only docs, tests, CI or tooling, or a pure refactor | none (`skip-changelog` label for a refactor) | nothing | |
 
+- Setting the version by hand is the exception: a pull request that changes
+  only `version:` and carries the `set-version` label (e.g. to skip a number
+  a store already holds). Promote then releases that version.
 - The raise is counted from the **last production release** in the branch's
   history (its `vX.Y.Z` tag). A version already sent to testers but not yet
   released takes later notes without rising again, unless they need a bigger
   raise: fixes during QA stay on `0.2.0`; a breaking note makes it `1.0.0`.
   Before the first production release, the version being built takes every
-  note.
-- `+BUILD` goes up by one with every collect. Store builds take their build
-  number from the release workflow's run number, which only rises.
+  note. Notes still in `changelog.d/` that the last release shipped (its
+  record pull request not merged yet) are not counted again.
+- The build number is the pubspec `+BUILD` plus one: `0.11.0+61` builds 62,
+  and the record pull request writes 62 back (`docs/releasing.md` → Build
+  numbers).
 - A hotfix is a pull request with a note into a `release/**` branch cut from
   the released tag; Promote it and it becomes a PATCH on that line.
 - The **Changelog note** check (`.github/workflows/changelog-note.yml`) fails a
@@ -262,8 +273,9 @@ holds.
 
 - **A pull request writes a note, not `CHANGELOG.md`.** One file in
   `changelog.d/`, named `<pr or issue>.<group>[.major|.minor].md`, whose text
-  is the line; `changelog.d/README.md` has the details. Promote moves it into
-  `CHANGELOG.md` at release, under the version it raised to.
+  is the line; `changelog.d/README.md` has the details. The release notes
+  are built from it, and after a production release Promote's record pull
+  request moves it into `CHANGELOG.md` under that version.
 - **Every version has its own section**, newest first, with its lines grouped
   as **Added**, **Changed**, **Fixed**, **Removed** or **Security** (only the
   groups a section uses). The sections below the top are never renamed or

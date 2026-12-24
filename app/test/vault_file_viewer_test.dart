@@ -110,7 +110,7 @@ void main() {
       await pump(tester, MemoryUserFileStore(), 'mem/gone.png');
 
       expect(find.byType(Image), findsNothing);
-      expect(find.text('Could not open this file'), findsOneWidget);
+      expect(find.text("Couldn't open this file."), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

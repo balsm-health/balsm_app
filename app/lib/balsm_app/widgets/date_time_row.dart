@@ -150,6 +150,13 @@ class _DateTimeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
+    final large = BalsmWindow.isLargeText(context);
+    final labelText = Text(label, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary));
+    final valueText = Text(
+      value,
+      style: Typo.body(ar: s.rtl)
+          .copyWith(fontWeight: FontWeight.w500, color: muted ? palette.textTertiary : AppColors.hueBlue),
+    );
     // One button: "Date, 12 Mar" read together.
     return PressHighlight(
       onTap: onTap,
@@ -166,12 +173,19 @@ class _DateTimeRow extends StatelessWidget {
               child: Icon(icon, size: 17, color: chipFg),
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text(label, style: Typo.body(ar: s.rtl).copyWith(color: AppColors.textPrimary))),
-            Text(
-              value,
-              style: Typo.body(ar: s.rtl)
-                  .copyWith(fontWeight: FontWeight.w500, color: muted ? palette.textTertiary : AppColors.hueBlue),
-            ),
+            // Large text: the value goes under the label, so a long value
+            // ("11:25 PM") never squeezes the label into a mid-word break.
+            if (large)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [labelText, valueText],
+                ),
+              )
+            else ...[
+              Expanded(child: labelText),
+              valueText,
+            ],
           ],
         ),
       ),

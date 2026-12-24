@@ -1,1 +1,1 @@
-The phone's Back button on a cloud's screen in Storage & sync (also after Cancel on "Disconnect") now returns to the list of clouds instead of closing all the backup screens. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))
+The phone's Back button on a cloud's screen in Storage & cloud (also after Cancel on "Disconnect") now returns to the list of clouds instead of closing all the backup screens. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))

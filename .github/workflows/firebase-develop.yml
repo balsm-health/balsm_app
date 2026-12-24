@@ -10,9 +10,9 @@ name: Firebase (develop build)
 #   Actions → Run workflow, pick a branch → sent on demand
 #
 # Same building blocks as release.yml (bin/balsm, the signing secrets, the
-# keyless firebase-distribution environment) and the same YYDDDHHMM build
-# number, so a tester's phone takes a develop build over an older alpha and
-# the other way round. Only signed builds are sent: without the signing
+# keyless firebase-distribution environment) and the same build number (the
+# pubspec build plus one), so a tester's phone takes a develop build and the
+# next alpha of that version over each other. Only signed builds are sent: without the signing
 # secrets the job fails instead of sending a debug-signed APK.
 #
 # The firebase-distribution environment admits `v*` tags and branches (see
@@ -63,9 +63,11 @@ jobs:
       - id: v
         run: |
           set -e
-          # The scheme release.yml, tool/firebase_local.sh and
-          # tool/release_local.sh use: the UTC time as YYDDDHHMM.
-          BUILD_NUMBER=$((10#$(date -u +%y%j%H%M)))
+          # As release.yml, tool/firebase_local.sh and tool/release_local.sh
+          # number builds: the pubspec build plus one.
+          PUBSPEC_BUILD=$(sed -n 's/^version: *[0-9.]*[+]\([0-9][0-9]*\).*/\1/p' app/pubspec.yaml)
+          [ -n "$PUBSPEC_BUILD" ] || { echo "::error::no MAJOR.MINOR.PATCH+BUILD version in app/pubspec.yaml"; exit 1; }
+          BUILD_NUMBER=$((PUBSPEC_BUILD + 1))
           BUILD_NAME=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' app/pubspec.yaml)
           [ -n "$BUILD_NAME" ] || { echo "::error::no version in app/pubspec.yaml"; exit 1; }
           echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
@@ -173,21 +175,33 @@ jobs:
         with:
           p12-file-base64: ${{ secrets.APPLE_CERT_P12 }}
           p12-password: ${{ secrets.APPLE_CERT_PASSWORD }}
-      - name: Install provisioning profile
+      # Runner uses automatic signing, which needs an Xcode account the runner
+      # doesn't have: install the ad-hoc profile and switch Runner to manual
+      # signing with it (tool/ios_manual_signing.py).
+      - name: Install provisioning profile, manual signing for Runner
+        env:
+          PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
         run: |
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          echo "${{ secrets.APPLE_PROVISIONING_PROFILE }}" | base64 --decode \
-            > ~/Library/MobileDevice/Provisioning\ Profiles/balsm.mobileprovision
+          set -euo pipefail
+          printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/adhoc.mobileprovision"
+          echo "PROFILE_NAME=$(python3 tool/ios_manual_signing.py "$RUNNER_TEMP/adhoc.mobileprovision")" >> "$GITHUB_ENV"
       - name: Write export options (ios/signing/adhoc.plist)
         working-directory: app/ios/signing
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          METHOD: ${{ secrets.IOS_EXPORT_METHOD || 'release-testing' }}
         run: |
           cat > adhoc.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
-            <key>method</key><string>${{ secrets.IOS_EXPORT_METHOD || 'ad-hoc' }}</string>
-            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>method</key><string>$METHOD</string>
+            <key>teamID</key><string>$TEAM_ID</string>
             <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict>
+              <key>app.balsm.health</key><string>$PROFILE_NAME</string>
+            </dict>
             <key>compileBitcode</key><false/>
           </dict></plist>
           EOF

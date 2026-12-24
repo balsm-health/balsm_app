@@ -119,7 +119,7 @@
       "label": "Stores: check (dry run)",
       "detail": "Checks .env.release and prints what a store release would build and upload. Touches nothing.",
       "type": "shell",
-      "command": "${workspaceFolder}/tool/release_local.sh ${input:storeChannel} --build-number=${input:storeBuildNumber} --stores=${input:stores} --dry-run",
+      "command": "${workspaceFolder}/tool/release_local.sh production --build-number=${input:storeBuildNumber} --stores=${input:stores} --dry-run",
       "problemMatcher": [],
       "icon": {
         "id": "checklist",
@@ -130,7 +130,7 @@
       "label": "Stores: build & upload",
       "detail": "Builds the release on this Mac and uploads it (TestFlight, Google Play, AppGallery). Nothing is submitted for review.",
       "type": "shell",
-      "command": "${workspaceFolder}/tool/release_local.sh ${input:storeChannel} --build-number=${input:storeBuildNumber} --stores=${input:stores}",
+      "command": "${workspaceFolder}/tool/release_local.sh production --build-number=${input:storeBuildNumber} --stores=${input:stores}",
       "problemMatcher": [],
       "icon": {
         "id": "cloud-upload",
@@ -141,7 +141,7 @@
       "label": "Stores: upload last build",
       "detail": "Uploads what dist/local/ already holds, without building again.",
       "type": "shell",
-      "command": "${workspaceFolder}/tool/release_local.sh ${input:storeChannel} --build-number=${input:storeBuildNumber} --stores=${input:stores} --skip-build",
+      "command": "${workspaceFolder}/tool/release_local.sh production --build-number=${input:storeBuildNumber} --stores=${input:stores} --skip-build",
       "problemMatcher": [],
       "icon": {
         "id": "cloud-upload",
@@ -210,19 +210,8 @@
       "default": "dev"
     },
     {
-      "id": "storeChannel",
-      "description": "Release channel: alpha and beta build against staging, production against prod (Play gets a draft)",
-      "type": "pickString",
-      "options": [
-        "alpha",
-        "beta",
-        "production"
-      ],
-      "default": "alpha"
-    },
-    {
       "id": "storeBuildNumber",
-      "description": "Build number: leave empty for the UTC time as YYDDDHHMM (CI's scheme), or for upload-last-build the number it was built with",
+      "description": "Build number: leave empty for the pubspec build plus one (CI's number), or for upload-last-build the number it was built with",
       "default": "",
       "type": "promptString"
     },
