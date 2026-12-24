@@ -59,6 +59,10 @@ class AuthRouter extends StatelessWidget {
 /// after signing in (the account's own backup is offered then), or on the
 /// "Account on this device" setup that "Use on this device only" opens; the
 /// only restore entry here is the card that finishes a restore cut short.
+/// The height the welcome screen's page and trust strip need with their
+/// designed gaps and the smallest logo that suits them.
+const double _kWelcomeRoomy = 760;
+
 class _WelcomeScreen extends ConsumerStatefulWidget {
   const _WelcomeScreen();
   @override
@@ -96,24 +100,24 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
     // scroll, after the buttons, and the pill heads the scroll instead of
     // floating over it, so nothing scrolls under it. At the designed size both stay as drawn.
     final large = BalsmWindow.isLargeText(context);
-    final trust = Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(large ? 0 : 24, 0, large ? 0 : 24, 22),
-      // A Wrap, not a Row: on a small phone or at large text
-      // the three go onto as many lines as they need.
-      child: Wrap(
-        key: const Key('welcomeTrust'),
-        alignment: WrapAlignment.center,
-        // Labels are translated and wrap to different line counts;
-        // top alignment keeps the three icons on one baseline.
-        spacing: 22,
-        runSpacing: 12,
-        children: [
-          _Trust(s, LucideIcons.smartphone, s.strings.settings.trust_device),
-          _Trust(s, LucideIcons.lock, s.strings.settings.trust_private),
-          _Trust(s, LucideIcons.cloudOff, s.strings.settings.trust_offline),
-        ],
-      ),
-    );
+    Widget trust({required bool tight}) => Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(large ? 0 : 24, 0, large ? 0 : 24, tight ? 8 : 22),
+          // A Wrap, not a Row: on a small phone or at large text
+          // the three go onto as many lines as they need.
+          child: Wrap(
+            key: const Key('welcomeTrust'),
+            alignment: WrapAlignment.center,
+            // Labels are translated and wrap to different line counts;
+            // top alignment keeps the three icons on one baseline.
+            spacing: 22,
+            runSpacing: 12,
+            children: [
+              _Trust(s, LucideIcons.smartphone, s.strings.settings.trust_device),
+              _Trust(s, LucideIcons.lock, s.strings.settings.trust_private),
+              _Trust(s, LucideIcons.cloudOff, s.strings.settings.trust_offline),
+            ],
+          ),
+        );
     return BalsmWelcomeBackground(
       child: SafeArea(
         child: Stack(
@@ -132,108 +136,125 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
                     // then the page scrolls, from its top, so the logo is never the
                     // part that is cut off.
                     Expanded(
-                      child: MoreBelow(
-                        child: CustomScrollView(
-                          slivers: [
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: Padding(
-                                // `.wbody { padding-bottom: 36px }`, trimmed on a short phone
-                                // so the block sits down by the trust row, not high above it.
-                                padding: EdgeInsetsDirectional.fromSTEB(28, 0, 28, short ? 20 : 36),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    if (large)
-                                      const Padding(
-                                        padding: EdgeInsetsDirectional.fromSTEB(0, 12, 0, 12),
-                                        // A Row, not an Align: the pill fills a bounded width.
-                                        child:
-                                            Row(mainAxisAlignment: MainAxisAlignment.end, children: [LanguagePill()]),
-                                      ),
-                                    const Flexible(child: _Lockup()),
-                                    SizedBox(height: short ? 18 : 26),
-                                    _SteadyLines(
-                                      lines: 2,
-                                      style: Typo.display(ar: s.rtl),
-                                      child: Text(
-                                        s.strings.onboarding.w_title,
-                                        textAlign: TextAlign.center,
-                                        style: Typo.display(ar: s.rtl),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    // `.wsub { max-width: 34ch }` — hold the sub to a comfortable
-                                    // measure instead of the full 28px-gutter width. 34ch against
-                                    // the 16px body face is ~326 logical px.
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 326),
-                                      child: _SteadyLines(
-                                        lines: 3,
-                                        style: Typo.bodyOf(context, ar: s.rtl),
-                                        child: Text(
-                                          s.strings.onboarding.w_sub,
-                                          textAlign: TextAlign.center,
-                                          style: Typo.body(ar: s.rtl)
-                                              .copyWith(color: ContrastPalette.of(context).textSecondary),
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          // A short phone (iPhone SE, the minis) at the designed
+                          // text size: the gaps close up so every way in is on
+                          // screen, and the logo takes what they leave.
+                          final tight = !large && box.maxHeight < _kWelcomeRoomy;
+                          return Column(
+                            children: [
+                              Expanded(
+                                child: MoreBelow(
+                                  child: CustomScrollView(
+                                    slivers: [
+                                      SliverFillRemaining(
+                                        hasScrollBody: false,
+                                        child: Padding(
+                                          // `.wbody { padding-bottom: 36px }`, trimmed on a short phone
+                                          // so the block sits down by the trust row, not high above it.
+                                          padding:
+                                              EdgeInsetsDirectional.fromSTEB(28, 0, 28, tight ? 8 : (short ? 20 : 36)),
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.end,
+                                            children: [
+                                              if (large)
+                                                const Padding(
+                                                  padding: EdgeInsetsDirectional.fromSTEB(0, 12, 0, 12),
+                                                  // A Row, not an Align: the pill fills a bounded width.
+                                                  child: Row(
+                                                    mainAxisAlignment: MainAxisAlignment.end,
+                                                    children: [LanguagePill()],
+                                                  ),
+                                                ),
+                                              Flexible(child: _Lockup(min: tight ? 48 : 88)),
+                                              SizedBox(height: tight ? 8 : (short ? 18 : 26)),
+                                              _SteadyLines(
+                                                lines: 2,
+                                                style: Typo.display(ar: s.rtl),
+                                                child: Text(
+                                                  s.strings.onboarding.w_title,
+                                                  textAlign: TextAlign.center,
+                                                  style: Typo.display(ar: s.rtl),
+                                                ),
+                                              ),
+                                              SizedBox(height: tight ? 8 : 14),
+                                              // `.wsub { max-width: 34ch }` — hold the sub to a comfortable
+                                              // measure instead of the full 28px-gutter width. 34ch against
+                                              // the 16px body face is ~326 logical px.
+                                              ConstrainedBox(
+                                                constraints: const BoxConstraints(maxWidth: 326),
+                                                child: _SteadyLines(
+                                                  lines: 3,
+                                                  style: Typo.bodyOf(context, ar: s.rtl),
+                                                  child: Text(
+                                                    s.strings.onboarding.w_sub,
+                                                    textAlign: TextAlign.center,
+                                                    style: Typo.body(ar: s.rtl)
+                                                        .copyWith(color: ContrastPalette.of(context).textSecondary),
+                                                  ),
+                                                ),
+                                              ),
+                                              SizedBox(height: tight ? 14 : 30),
+                                              // Only a restore cut short is finished from here.
+                                              _ResumeRestoreEntry(offer: _offer, onOpened: () => _offer.value = _ask()),
+                                              // auth.jsx WelcomeScreen: Apple and Google first, then "or
+                                              // with email". Nothing, and no space, where no provider is
+                                              // offered.
+                                              SocialSignInBlock(compact: tight),
+                                              // One button per way in, so the next screen knows whether it
+                                              // registers, signs in or creates a device-only account.
+                                              PButton(
+                                                s.strings.onboarding.w_create,
+                                                large: true,
+                                                block: true,
+                                                accent: s.accent,
+                                                ar: s.rtl,
+                                                onTap: () => _start(s, AuthIntent.signUp),
+                                              ),
+                                              SizedBox(height: tight ? 8 : 10),
+                                              PButton(
+                                                s.strings.onboarding.w_signin,
+                                                variant: BtnVariant.secondary,
+                                                large: true,
+                                                block: true,
+                                                accent: s.accent,
+                                                ar: s.rtl,
+                                                onTap: () => _start(s, AuthIntent.signIn),
+                                              ),
+                                              SizedBox(height: tight ? 8 : 10),
+                                              Semantics(
+                                                identifier: 'welcome.deviceOnly',
+                                                container: true,
+                                                child: PButton(
+                                                  s.strings.onboarding.w_device,
+                                                  icon: LucideIcons.smartphone,
+                                                  variant: BtnVariant.ghost,
+                                                  size: BtnSize.md,
+                                                  block: true,
+                                                  accent: s.accent,
+                                                  ar: s.rtl,
+                                                  // Straight to "Account on this device": a backup is
+                                                  // looked for quietly there (`BkDeviceEntry`).
+                                                  onTap: () => _start(s, AuthIntent.deviceOnly),
+                                                ),
+                                              ),
+                                              SizedBox(height: tight ? 4 : 16),
+                                              if (large) ...[const SizedBox(height: 8), trust(tight: false)],
+                                            ],
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 30),
-                                    // Only a restore cut short is finished from here.
-                                    _ResumeRestoreEntry(offer: _offer, onOpened: () => _offer.value = _ask()),
-                                    // auth.jsx WelcomeScreen: Apple and Google first, then "or
-                                    // with email". Nothing, and no space, where no provider is
-                                    // offered.
-                                    const SocialSignInBlock(compact: false),
-                                    // One button per way in, so the next screen knows whether it
-                                    // registers, signs in or creates a device-only account.
-                                    PButton(
-                                      s.strings.onboarding.w_create,
-                                      large: true,
-                                      block: true,
-                                      accent: s.accent,
-                                      ar: s.rtl,
-                                      onTap: () => _start(s, AuthIntent.signUp),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    PButton(
-                                      s.strings.onboarding.w_signin,
-                                      variant: BtnVariant.secondary,
-                                      large: true,
-                                      block: true,
-                                      accent: s.accent,
-                                      ar: s.rtl,
-                                      onTap: () => _start(s, AuthIntent.signIn),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Semantics(
-                                      identifier: 'welcome.deviceOnly',
-                                      container: true,
-                                      child: PButton(
-                                        s.strings.onboarding.w_device,
-                                        icon: LucideIcons.smartphone,
-                                        variant: BtnVariant.ghost,
-                                        size: BtnSize.md,
-                                        block: true,
-                                        accent: s.accent,
-                                        ar: s.rtl,
-                                        // Straight to "Account on this device": a backup is
-                                        // looked for quietly there (`BkDeviceEntry`).
-                                        onTap: () => _start(s, AuthIntent.deviceOnly),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    if (large) ...[const SizedBox(height: 8), trust],
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                              if (!large) trust(tight: tight),
+                            ],
+                          );
+                        },
                       ),
                     ),
-                    if (!large) trust,
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -265,12 +286,12 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
 }
 
 /// The welcome screen's logo: 168 as designed, less where the rest of the
-/// column leaves less, never under [_min].
+/// column leaves less, never under [min].
 class _Lockup extends StatelessWidget {
-  const _Lockup();
+  const _Lockup({required this.min});
+  final double min;
 
   static const double _max = 168;
-  static const double _min = 88;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -279,7 +300,7 @@ class _Lockup extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             // The height the column counts on; the picture fills what it gets.
-            const SizedBox(height: _min),
+            SizedBox(height: min),
             Positioned.fill(child: SvgPicture.asset(Assets.brand_logo_vertical)),
           ],
         ),

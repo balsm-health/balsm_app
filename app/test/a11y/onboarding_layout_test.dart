@@ -8,6 +8,7 @@ library;
 
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/auth/server_social_providers.dart';
+import 'package:app/balsm_app/dev/shake_to_dev_config.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
@@ -30,6 +31,7 @@ import '../support/server_providers.dart';
 typedef _Device = ({String name, Size size, double top, double bottom});
 
 const _Device _se = (name: 'iPhone SE', size: Size(375, 667), top: 20, bottom: 0);
+const _Device _mini = (name: 'iPhone 13 mini', size: Size(375, 812), top: 50, bottom: 34);
 const _Device _iPhone17e = (name: 'iPhone 17e', size: Size(390, 844), top: 47, bottom: 34);
 const _Device _iPhone14Pro = (name: 'iPhone 14 Pro', size: Size(393, 852), top: 59, bottom: 34);
 const _Device _iPhone17Pro = (name: 'iPhone 17 Pro', size: Size(402, 874), top: 62, bottom: 34);
@@ -102,7 +104,7 @@ void main() {
     await h.frames(briefly);
   }
 
-  Future<void> welcome(ScreenHarness h) {
+  Future<void> welcome(ScreenHarness h, {bool canShake = true}) {
     final disclosure = _MockDisclosureDao();
     when(() => disclosure.watchAcceptance(any(), any())).thenAnswer((_) => Stream<DisclosureAcceptance?>.value(null));
     return h.pump(
@@ -110,9 +112,13 @@ void main() {
       overrides: [
         disclosureDaoProvider.overrideWithValue(disclosure),
         serverSocialProvidersProvider.overrideWith(FixedServerSocialProviders.new),
+        canShakeProvider.overrideWith((_) async => canShake),
       ],
     );
   }
+
+  /// As a simulator or emulator shows it: with the Dev Config pill.
+  Future<void> welcomeWithDevPill(ScreenHarness h) => welcome(h, canShake: false);
 
   Future<void> deviceOnly(ScreenHarness h) async {
     await welcome(h);
@@ -235,7 +241,18 @@ void main() {
       );
     }
 
-    for (final device in [_iPhone17e, _iPhone14Pro, _iPhone17Pro, _iPhoneMax]) {
+    for (final device in [_se, _mini, _iPhone17e, _iPhone14Pro, _iPhone17Pro, _iPhoneMax, _iPad]) {
+      testWidgets(
+        'welcome, designed size: the whole page fits, no arrow · ${device.name} · ${language.name}',
+        (tester) async {
+          final h = await open(tester, device, language, 1, welcome);
+          expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.maxScrollExtent, 0);
+          expect(_cue, findsNothing);
+          await h.unmount();
+        },
+        variant: _iOS,
+      );
+
       testWidgets(
         'welcome: every way in is on screen without scrolling · ${device.name} · ${language.name}',
         (tester) async {
@@ -245,6 +262,35 @@ void main() {
             tester.getRect(find.text(h.state.strings.onboarding.w_device)).bottom,
             lessThanOrEqualTo(viewport.bottom),
           );
+          await h.unmount();
+        },
+        variant: _iOS,
+      );
+    }
+
+    testWidgets(
+      'welcome with the Dev Config pill: the whole page still fits · ${language.name}',
+      (tester) async {
+        final h = await open(tester, _iPhone17Pro, language, 1, welcomeWithDevPill);
+        expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.maxScrollExtent, 0);
+        await h.unmount();
+      },
+      variant: _iOS,
+    );
+
+    for (final (name, device, scale, show) in [
+      ('welcome', _se, _axExtraLarge, welcome),
+      ('welcome', _iPhone17Pro, _axExtraLarge, welcomeWithDevPill),
+      ('welcome', _iPad, _axExtraLarge, welcome),
+      ('walkthrough', _se, _axExtraLarge, walkthrough),
+      ('account on this device', _iPhone17e, _axExtraLarge, deviceOnly),
+    ]) {
+      testWidgets(
+        '$name: the arrow is under the page, not over it · ${device.name} · ${language.name}',
+        (tester) async {
+          final h = await open(tester, device, language, scale, show);
+          final page = tester.getRect(find.byType(Scrollable).first);
+          expect(tester.getRect(_cue).top, greaterThanOrEqualTo(page.bottom));
           await h.unmount();
         },
         variant: _iOS,
