@@ -3,7 +3,7 @@ appId: app.balsm.health
 env:
   L: "en"
   PROFILE_TAB: "Profile"
-  REMOVE_ROW: "Remove this account from this phone"
+  REMOVE_ROW: "Remove this account from this device"
   REMOVE: "Remove"
   UNLOCK: "Unlock"
 ---

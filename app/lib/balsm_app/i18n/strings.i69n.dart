@@ -206,7 +206,7 @@ class AuthStrings implements i69n.I69nMessageBundle {
       "Too many attempts. Try again in ${secs}s.";
   String get unlock_btn => "Unlock";
   String get unlock_failed => "Couldn't unlock right now. Try again.";
-  String get remove_device_account => "Remove this account from this phone";
+  String get remove_device_account => "Remove this account from this device";
   String get remove_device_confirm_title => "Remove this account and its data?";
   String get remove_device_confirm_body =>
       "This account only exists on this phone. Everything in it will be deleted and can't be recovered.";
@@ -4103,7 +4103,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_all_applies => "Applies to every category";
   String get store_all_data_back => "All data";
   String get store_intro =>
-      "Your journal stays on this phone. You can also back it up, encrypted, to your own cloud. Your care team can sync to Balsm Cloud too.";
+      "Your journal stays on this device. You can also back it up, encrypted, to your own cloud. Your care team can sync to Balsm Cloud too.";
   String get store_accounts => "Cloud accounts";
   String get store_your_data => "Your data";
   String get store_stored_in => "Stored in";
@@ -4120,7 +4120,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_where => "Where it’s stored";
   String get store_loc_label => "Stored on";
   String get store_encrypted_note =>
-      "Before anything leaves this phone, it is locked. You choose where it goes.";
+      "Before anything leaves this device, it is locked. You choose where it goes.";
   String get usage_lab => "Lab tests";
   String get usage_scans => "Scans";
   String get usage_reports => "Reports";
@@ -4150,7 +4150,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_care_cloud_off =>
       "Off — your care team stays on this device";
   String get store_care_cloud_note =>
-      "Your care team is saved in Balsm Cloud. You keep it if you lose your phone. If you turn this off, new changes stay on this device. Data already in the cloud stays.";
+      "Your care team is saved in Balsm Cloud. You keep it if you lose your device. If you turn this off, new changes stay on this device. Data already in the cloud stays.";
   String store_connecting(String target) => "Connecting to $target…";
   String get store_migrating => "Migrating";
   String get store_synced_done => "All saved";
@@ -4165,19 +4165,19 @@ class StorageStrings implements i69n.I69nMessageBundle {
       "Backed up to $target with the rest of your data";
   String store_cat_pending(String target) =>
       "Goes to $target in the next backup, with the rest of your data";
-  String get store_cat_local => "Only on this phone";
+  String get store_cat_local => "Only on this device";
   String get store_open_storage => "Open storage";
   String get store_care_cloud_title => "Care team in Balsm Cloud";
-  String get ov_phone => "Space on this phone";
+  String get ov_phone => "Space on this device";
   String get ov_used_by_balsm => "used by Balsm";
   String ov_in(String cloud) => "In $cloud";
   String get ov_backup_caption => "Balsm backup";
   String ov_backup_note(String date) =>
-      "Last backup: $date. Packed and locked, so a little smaller than on the phone.";
+      "Last backup: $date. Packed and locked, so a little smaller than on the device.";
   String get ov_backup_note_nodate =>
-      "Packed and locked, so a little smaller than on the phone.";
+      "Packed and locked, so a little smaller than on the device.";
   String get ov_icloud_note =>
-      "iCloud manages its own space. To see how much is left, open Settings › your name › iCloud on your iPhone.";
+      "iCloud manages its own space. To see how much is left, open Settings › your name › iCloud.";
   String ov_quota_of(String cloud, String used, String total) =>
       "$cloud space: $used of $total used";
   String ov_quota_used(String cloud, String used) => "$cloud space: $used used";
@@ -4188,10 +4188,10 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get sync_what => "What syncs, and where";
   String get loc_backed => "Backed up";
   String get loc_pending => "In the next backup";
-  String get loc_phone => "Only on this phone";
+  String get loc_phone => "Only on this device";
   String loc_a11y(String state) => "Where this is kept: $state";
   String get loc_title => "Where this is kept";
-  String get loc_on_phone => "On this phone";
+  String get loc_on_phone => "On this device";
   String get loc_on_phone_sub =>
       "The original. Everything you see in Balsm comes from here.";
   String loc_in_backup(String cloud) => "In your backup · $cloud";
@@ -4200,13 +4200,13 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get loc_running_sub => "Backing up now. Locked; only you can open it.";
   String get loc_pending_sub => "It’ll be in the next backup.";
   String get loc_off_sub =>
-      "Backup is off. If this phone is lost, this goes with it.";
+      "Backup is off. If this device is lost, this goes with it.";
   String get loc_paused_sub =>
-      "Backups are paused, so nothing here is being backed up. If this phone is lost, this goes with it.";
+      "Backups are paused, so nothing here is being backed up. If this device is lost, this goes with it.";
   String get loc_other_sub =>
-      "Another phone backs up here now, so nothing here is being backed up. If this phone is lost, this goes with it.";
+      "Another device backs up here now, so nothing here is being backed up. If this device is lost, this goes with it.";
   String get loc_care_sub =>
-      "Your care team syncs here too, so it survives a lost phone.";
+      "Your care team syncs here too, so it survives a lost device.";
   String get loc_not_sync =>
       "A backup is a copy to restore from, not a sync: changes made somewhere else don’t appear here.";
   String get loc_settings => "Backup settings";
@@ -4431,7 +4431,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   final Strings _parent;
   const RestoreStrings(this._parent);
   String get consent_body =>
-      "Balsm keeps everything on this phone only. If the phone is lost or replaced, your records go with it, unless you have a backup.";
+      "Balsm keeps everything on this device only. If the device is lost or replaced, your records go with it, unless you have a backup.";
   String get consent_accept => "Turn on backup";
   String get consent_decline => "Not now";
   String get entry_restore => "Restore from backup";
@@ -4448,19 +4448,19 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get go_on => "Continue";
   String get unrecoverable_title => "This backup can't be opened";
   String get unrecoverable_body =>
-      "Its key isn't in this phone's keychain and it has no password, so nobody can open it, not even Balsm.";
+      "Its key isn't in this device's keychain and it has no password, so nobody can open it, not even Balsm.";
   String get start_fresh => "Start fresh";
   String get newer_title => "Update Balsm first";
   String get newer_body =>
       "This backup was made by a newer version of Balsm. Update the app, then come back to restore it. Nothing will be lost.";
   String space(String size) =>
-      "Free up $size on this phone, then try again. Nothing on this phone was lost.";
+      "Free up $size on this device, then try again. Nothing on this device was lost.";
   String get busy => "A backup is running — try again in a minute";
   String get blocked_title => "Restore can't continue — please contact support";
   String get blocked_body =>
-      "An earlier restore didn't finish, and the data it set aside is kept safe on this phone. Our support team can help you continue.";
+      "An earlier restore didn't finish, and the data it set aside is kept safe on this device. Our support team can help you continue.";
   String get failed =>
-      "The restore didn't finish. Nothing on this phone was lost. Try again.";
+      "The restore didn't finish. Nothing on this device was lost. Try again.";
   String get try_again => "Try again";
   String get stage_manifest => "Opening the backup…";
   String get stage_database => "Restoring your journal…";
@@ -4473,17 +4473,17 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get cant_signin => "I can't sign in";
   String get keep_title => "Keep your restored data?";
   String get keep_body =>
-      "Keep it on this phone as a device-only account, or discard it.";
-  String get keep_device => "Keep on this phone only";
+      "Keep it here as a device-only account, or discard it.";
+  String get keep_device => "Keep on this device only";
   String get discard => "Discard";
-  String get lock_title => "Lock Balsm on this phone";
+  String get lock_title => "Lock Balsm on this device";
   String get lock_body =>
-      "Your journal is back. The app lock doesn’t come over from your old phone, so choose a password to lock it here.";
+      "Your journal is back. The app lock doesn’t come over from your old device, so choose a password to lock it here.";
   String get email_label => "Email";
   String get pw_new => "Password";
   String pw_short(String n) => "At least $n characters";
   String get lock_failed =>
-      "Couldn't set up the account on this phone. Try again.";
+      "Couldn't set up the account on this device. Try again.";
   String get mm_title => "This backup belongs to someone else";
   String get mm_body =>
       "Nothing has been restored yet. Choose what fits, so no one’s records end up in someone else’s profile.";
@@ -4501,7 +4501,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get mm_cancel => "Don’t restore";
   String get mm_cancel_body => "The backup stays in the cloud, untouched.";
   String get mm_cancel_body_restored =>
-      "It’s removed from this phone. The backup stays in the cloud, untouched.";
+      "It’s removed from this device. The backup stays in the cloud, untouched.";
   String mm_family_warn(String name) =>
       "You’ll be able to see and manage $name’s records. Nothing is added to your own profile, and nothing is merged.";
   String family_done_title(String name) => "$name is now a separate profile";
@@ -4510,7 +4510,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get family_done_note => "Switch to it from the “Viewing” bar on Home.";
   String get settle_failed => "Couldn't move your restored data. Try again.";
   String get guard_body =>
-      "Its records and files will be deleted from this phone. You have a backup, but changes made since it aren’t in it.";
+      "Its records and files will be deleted from this device. You have a backup, but changes made since it aren’t in it.";
   String get guard_remove => "Remove without backing up";
   String get consent_title => "Keep a safe copy of your health records";
   String get consent_p1_t => "Everything, in one place";
@@ -4518,7 +4518,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "Your records, lab tests, scans and prescriptions, with every file you’ve attached.";
   String get consent_p2_t => "Only you can open it";
   String get consent_p2_b => "Not even Apple, Google or Balsm can read it.";
-  String get consent_p3_t => "New phone? It all comes back";
+  String get consent_p3_t => "New device? It all comes back";
   String get consent_p3_b => "Sign in and restore your backup in minutes.";
   String get consent_foot =>
       "You can turn it off or delete the backup any time.";
@@ -4531,7 +4531,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get where_balsm =>
       "Coming soon: a copy on Balsm’s servers, locked the same way.";
   String get where_android =>
-      "On Android, backups go to Google Drive. Keep your backup password: you need it to restore after you reinstall Balsm on this phone. Only a new phone set up from your Google backup can skip it.";
+      "On Android, backups go to Google Drive. Keep your backup password: you need it to restore after you reinstall Balsm on this device. Only a new device set up from your Google backup can skip it.";
   String get offer_title => "Welcome back";
   String get offer_fresh => "Start fresh without it";
   String get offer_restore => "Restore";
@@ -4540,7 +4540,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get card_title => "Your backup";
   String card_from(String device) => "From $device";
   String get card_locked => "Password-locked";
-  String get card_this_phone => "This phone";
+  String get card_this_phone => "This device";
   String get search_title => "Looking for your backup…";
   String search_in(String target) => "In $target";
   String get pw_hint =>
@@ -4554,7 +4554,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "Balsm never sees it, so it can’t be reset. You can keep trying, or start fresh and the backup stays in your account untouched.";
   String get progress_title => "Bringing your data back…";
   String get progress_body =>
-      "Keep Balsm open and your phone connected. If anything interrupts, we’ll pick up where we left off.";
+      "Keep Balsm open and your device connected. If anything interrupts, we’ll pick up where we left off.";
   String get progress_records => "Records and health data";
   String get progress_files => "Lab tests, scans and other files";
   String get stop => "Stop";
@@ -4580,15 +4580,15 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get update_app => "Update Balsm";
   String get damaged_title => "This backup can’t be opened";
   String get damaged_body =>
-      "Part of it doesn’t seem to have saved completely. Nothing on this phone was changed. If you still have your old phone, back up from it again, then try.";
+      "Part of it doesn’t seem to have saved completely. Nothing on this device was changed. If you still have your old device, back up from it again, then try.";
   String get contact_support => "Contact support";
-  String get space_title => "Not enough space on this phone";
+  String get space_title => "Not enough space on this device";
   String get resume_title => "Your restore isn’t finished";
   String get resume_body =>
       "What came back so far is safe. Let’s bring back the rest.";
   String get signin_note =>
       "If you sign in with a different account, we’ll ask before putting the data there.";
-  String get guard_title => "Before you remove this account from this phone";
+  String get guard_title => "Before you remove this account from this device";
   String get guard_backup_first => "Back up now, then remove";
   String get guard_backing_up => "Backing up…";
   String guard_stays(String target) =>
@@ -4597,14 +4597,14 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "The backup didn’t finish, so nothing was removed. Try again.";
   String get forgot_title => "Forgot your Balsm password?";
   String get forgot_body =>
-      "To protect your data, Balsm has to be erased from this phone to reset it. But you have a backup: restore it right after, and you’ll lose nothing up to your last backup.";
+      "To protect your data, Balsm has to be erased from this device to reset it. But you have a backup: restore it right after, and you’ll lose nothing up to your last backup.";
   String get forgot_restore => "Erase Balsm, then restore from backup";
-  String get forgot_erase => "Erase this phone and start fresh";
+  String get forgot_erase => "Erase this device and start fresh";
   String get setup_restore_link => "Restore from a backup";
   String get pick_title => "Where is your backup?";
   String get pick_body =>
       "Google Drive asks only for access to Balsm's backup in your Drive. You don't need a Balsm account.";
-  String get pick_icloud => "Your Apple account on this iPhone";
+  String get pick_icloud => "Your Apple account on this device";
   String get pick_drive => "Your Google account";
   String get detect_card_title => "We found a Balsm backup";
   String detect_card_from(String device, String date) => "from $device, $date";
@@ -4619,9 +4619,9 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get skip_now => "Skip for now";
   String found_many(int n) => "We found $n Balsm backups";
   String get found_in_icloud =>
-      "In this iPhone’s iCloud. Restore it to bring your journal back to this phone. We’ll show whose it is once it’s unlocked.";
+      "In your iCloud. Restore it to bring your journal back to this device. We’ll show whose it is once it’s unlocked.";
   String get found_in_drive =>
-      "In Google Drive. Restore it to bring your journal back to this phone. We’ll show whose it is once it’s unlocked.";
+      "In Google Drive. Restore it to bring your journal back to this device. We’ll show whose it is once it’s unlocked.";
   String get found_newest => "Newest";
   String get found_skip_note =>
       "Skipping doesn’t delete anything. The backup stays where it is, and you can restore it later from Profile › Storage & cloud.";
@@ -4640,15 +4640,16 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get check_note =>
       "This doesn’t mean there’s no backup. We just couldn’t look.";
   String get unlocking_title => "Unlocking your backup…";
-  String get unlocking_icloud => "Using your phone’s key from iCloud Keychain.";
+  String get unlocking_icloud =>
+      "Using your device’s key from iCloud Keychain.";
   String get unlocking_google =>
-      "Using your phone’s key from your Google account.";
+      "Using your device’s key from your Google account.";
   String whose_title(String name) => "Restore $name’s journal?";
   String get whose_body =>
-      "This journal was kept on a phone without a Balsm account. Check it’s yours before restoring it.";
-  String get whose_on_phone => "On a phone only";
+      "This journal was kept on a device without a Balsm account. Check it’s yours before restoring it.";
+  String get whose_on_phone => "On a device only";
   String get whose_note =>
-      "There’s nothing in Balsm on this phone yet, so nothing will be replaced.";
+      "There’s nothing in Balsm on this device yet, so nothing will be replaced.";
   String get whose_restore => "Restore this journal";
   String get whose_fresh => "Start fresh instead";
   String get choose_another => "Choose another backup";
@@ -4657,12 +4658,12 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "It was made by an account that signs in to Balsm. To keep that person’s records safe, it can only be restored after signing in to that account.";
   String get owned_account => "Balsm account";
   String get owned_note =>
-      "Nothing was restored and nothing changed on this phone.";
+      "Nothing was restored and nothing changed on this device.";
   String get owned_signin => "Sign in to that account";
-  String get lock_from => "From the backup · on this phone only";
+  String get lock_from => "From the backup · on this device only";
   String get lock_pw_label => "Password to lock the app";
   String get lock_note =>
-      "This isn’t your backup password. It only locks the app on this phone.";
+      "This isn’t your backup password. It only locks the app on this device.";
   String get lock_open => "Open Balsm";
   String get card_title_other => "Backup";
   String get si_title_one => "Restore your backup?";
@@ -4702,18 +4703,18 @@ class RestoreStrings implements i69n.I69nMessageBundle {
   String get list_elsewhere => "Somewhere else";
   String get list_look_drive => "Look in Google Drive";
   String get list_look_drive_body =>
-      "For backups made on a phone that used Google Drive";
+      "For backups made on a device that used Google Drive";
   String get list_drive_none => "No backups in Google Drive";
   String get list_drive_none_body => "We looked in your Google Drive";
   String get list_safe => "Restoring never removes anything without asking";
-  String get onto_title => "This phone already has your journal";
+  String get onto_title => "This device already has your journal";
   String get onto_body =>
       "Choose how to restore the backup. Nothing changes until you choose.";
-  String get onto_replace => "Replace this phone’s journal";
+  String get onto_replace => "Replace this device’s journal";
   String onto_replace_body(String date) =>
-      "The backup from $date takes the place of what’s on this phone. Anything added after that is removed.";
+      "The backup from $date takes the place of what’s on this device. Anything added after that is removed.";
   String onto_ack(String date) =>
-      "I understand anything added after $date will be removed from this phone";
+      "I understand anything added after $date will be removed from this device";
   String sep_title(String name) => "This is $name’s backup";
   String get sep_body =>
       "It belongs to another Balsm account. You can add it as a separate family profile, kept apart from your own journal. It’s never mixed into yours.";
@@ -4723,11 +4724,11 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "Your connection is slow. Wi-Fi will speed it up. Keep Balsm open and it carries on.";
   String get paused_title => "Waiting for the internet…";
   String get paused_body =>
-      "The restore paused because the connection dropped. It carries on by itself when you’re back online. Nothing on this phone is lost.";
+      "The restore paused because the connection dropped. It carries on by itself when you’re back online. Nothing on this device is lost.";
   String get try_now => "Try now";
   String get stop_later => "Stop and finish later";
   String get stop_paused_body =>
-      "Nothing on this phone is lost. You can finish later from Profile › Storage & cloud.";
+      "Nothing on this device is lost. You can finish later from Profile › Storage & cloud.";
   String done_list(String date) =>
       "We restored your backup from $date. Here’s what came back:";
   String get done_list_plain => "Here’s what came back:";
@@ -4741,23 +4742,23 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "${_plural(n, one: '1 medicine with its dose history', other: '$n medicines with their dose history')}";
   String get done_rest => "Getting the rest ready";
   String done_backup_on(String target) => "Backup carries on to $target";
-  String get done_backup_on_body => "From this phone, from now on";
+  String get done_backup_on_body => "From this device, from now on";
   String get launch_title => "Let’s finish restoring your backup";
   String get launch_body =>
-      "Last time, the restore stopped before it finished. Everything that came back is safe on this phone.";
+      "Last time, the restore stopped before it finished. Everything that came back is safe on this device.";
   String get launch_continue => "Continue restoring";
   String get onto_how => "How to restore";
   String get onto_add => "Add what’s missing (recommended)";
   String get onto_add_body =>
-      "Keeps everything on this phone and brings back anything only the backup has.";
+      "Keeps everything on this device and brings back anything only the backup has.";
   String get onto_saved_note =>
-      "Before replacing, we save a copy of this phone as it is now to your backup history, so you can undo.";
+      "Before replacing, we save a copy of this device as it is now to your backup history, so you can undo.";
   String get onto_unsaved_note =>
-      "Backup is off on this phone, so no copy of it is saved first. Replacing can’t be undone.";
-  String get saving_first => "Saving a copy of this phone first…";
+      "Backup is off on this device, so no copy of it is saved first. Replacing can’t be undone.";
+  String get saving_first => "Saving a copy of this device first…";
   String get saving_first_body =>
       "So you can undo the replace from your backup history.";
-  String get save_failed_title => "We couldn’t save this phone first";
+  String get save_failed_title => "We couldn’t save this device first";
   String get save_failed_body =>
       "Without that copy, replacing can’t be undone. Try again, or replace without a copy.";
   String get replace_without_copy => "Replace without a copy";
@@ -4776,7 +4777,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "Starting fresh doesn’t delete the old backup. We’ll ask before a new backup ever takes its place.";
   String get key_title => "Enter your recovery key";
   String get key_body =>
-      "Your old phone’s key didn’t reach this one, for example after moving between iPhone and Android. Enter the 24-character recovery key you saved.";
+      "Your old device’s key didn’t reach this one, for example after moving between iPhone and Android. Enter the 24-character recovery key you saved.";
   String get key_label => "Recovery key";
   String get key_hint => "Dashes, spaces and lower case don’t matter.";
   String get key_unlock => "Unlock backup";
@@ -4784,7 +4785,7 @@ class RestoreStrings implements i69n.I69nMessageBundle {
       "That key doesn’t open this backup. Check each group.";
   String get version_gone => "That copy is no longer in the backup";
   String get version_missing =>
-      "We couldn’t find this phone’s backup. Try again in a moment.";
+      "We couldn’t find this device’s backup. Try again in a moment.";
   String get launch_note =>
       "“Later” keeps what’s back. We’ll remind you on Home.";
   Object operator [](String key) {

@@ -37,9 +37,9 @@ class SyncStatusBadge extends ConsumerWidget {
         SyncState.idle => (Icons.smartphone, AppColors.ink600, 'Local only'),
         // Interim labels; Task 12's backup screen replaces them with i69n strings.
         SyncState.quotaFull => (Icons.cloud_off, AppColors.danger, 'Cloud storage full'),
-        SyncState.ownedElsewhere => (Icons.phonelink_erase, AppColors.ink600, 'Used by another phone'),
+        SyncState.ownedElsewhere => (Icons.phonelink_erase, AppColors.ink600, 'Used by another device'),
         SyncState.needsPassword => (Icons.lock_outline, AppColors.sun600, 'Password needed'),
-        SyncState.lowSpace => (Icons.sd_card_alert_outlined, AppColors.sun600, 'Low space on phone'),
+        SyncState.lowSpace => (Icons.sd_card_alert_outlined, AppColors.sun600, 'Low space on device'),
         SyncState.paused => (Icons.pause_circle_outline, AppColors.ink600, 'Paused'),
       };
 

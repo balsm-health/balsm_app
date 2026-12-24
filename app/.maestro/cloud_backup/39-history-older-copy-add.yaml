@@ -5,7 +5,7 @@ appId: app.balsm.health
 # lists the newest as Latest (not tappable); the second copy
 # (`backup.history.version.<generation>`, index 1) opens "Restore the copy
 # from <date>?" -> Continue (`backup.historyRestore`) -> the restore of that
-# copy -> "This phone already has your journal" -> Add (default) ->
+# copy -> "This device already has your journal" -> Add (default) ->
 # Everything's back. Cancel (`backup.historyCancel`) is checked first.
 env:
   BACKUP_PASSWORD: "BackupPw2026x"

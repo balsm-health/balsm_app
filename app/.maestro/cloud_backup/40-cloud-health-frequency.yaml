@@ -60,7 +60,7 @@ appId: app.balsm.health
     id: "backup.frequency"
 - tapOn:
     id: "backup.frequency.daily"
-# How it's locked: "Your phone's key" (`backup.phoneKey`, On with a screen
+# How it's locked: "Your device's key" (`backup.phoneKey`, On with a screen
 # lock, Off without) and the optional "Recovery key" (`backup.recoveryKey`).
 # "Use another account" is iPhone only (moves the backup to the other cloud).
 - scrollUntilVisible:

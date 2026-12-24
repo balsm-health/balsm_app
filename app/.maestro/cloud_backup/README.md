@@ -68,8 +68,8 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `_unlock.yaml` | relaunch + app-lock password |
 | `_open_backup_settings.yaml` | Profile -> Storage & cloud (the screen, flag on) |
 | `_unlock_backup.yaml` | backup password -> Unlock backup (when asked) |
-| `_restore_replace.yaml` | restore over this phone's data: "Restore from a backup" list -> the newest (`restore.candidate.0`) -> password -> "This phone already has your journal" (`_replace_confirm.yaml`) -> Everything's back -> Continue; fails on "This is <name>'s backup" |
-| `_replace_confirm.yaml` | "This phone already has your journal": pick Replace (`restore.ontoReplace`; Add what's missing is picked first), tick `restore.replaceAck`, then Continue `restore.replaceConfirm` |
+| `_restore_replace.yaml` | restore over this phone's data: "Restore from a backup" list -> the newest (`restore.candidate.0`) -> password -> "This device already has your journal" (`_replace_confirm.yaml`) -> Everything's back -> Continue; fails on "This is <name>'s backup" |
+| `_replace_confirm.yaml` | "This device already has your journal": pick Replace (`restore.ontoReplace`; Add what's missing is picked first), tick `restore.replaceAck`, then Continue `restore.replaceConfirm` |
 | `_restore_add.yaml` | the same restore with "Add what's missing" (`restore.ontoAdd`, the default, no tick) -> Everything's back -> Continue |
 | `_restore_start.yaml` | Welcome (asserts no Restore button) -> Use on this device only -> the form's "Restore from a backup" (`deviceOnly.restoreLink`) -> "You may have a Balsm backup in Google Drive" -> Look in Google Drive (`restore.drive.look`) -> Google account (Drive access only) -> "We found a Balsm backup", newest picked -> Restore (`restore.found.restore`); ends on the password or "Restore <name>'s journal?" |
 | `_restore_finish.yaml` | "Restore <name>'s journal?" -> Restore this journal (`restore.whose.restore`, device-only setup only) -> Everything's back -> Continue -> one app lock password -> Open Balsm -> `TestMedAlpha` is back; no backup ask after a restore (backup turns itself on) |
@@ -81,7 +81,7 @@ app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
 | `18b-after-restore-check.yaml` | row 18's last steps alone (Meds shows the restored data with no relaunch), to re-check without another restore |
 | `24-someone-elses-backup.yaml` | a backup made by `qa.test.user`, restored from Storage & cloud while `qa.other.user` is signed in: listed under "Other backups in the same cloud" (`restore.otherBackups`), then "This is <name>'s backup" before anything is restored (only ever a separate profile, no "Sign in as"), Cancel (back to the list), then Add as a separate profile -> "... is now a separate profile" (added beside this phone's journal, nothing replaced) |
 | `36-restore-add-missing.yaml` | row 03's end state + `TestMedBeta` -> Restore from a backup -> Add what's missing -> both medicines are there |
-| `37-replace-saved-copy.yaml` | row 03's end state -> Replace: the "we save a copy of this phone" note, then the save and the replace; the saved copy in Google Drive's backup history. "We couldn't save this phone first" fails the row |
+| `37-replace-saved-copy.yaml` | row 03's end state -> Replace: the "we save a copy of this device" note, then the save and the replace; the saved copy in Google Drive's backup history. "We couldn't save this device first" fails the row |
 | `38a-recovery-key-make.yaml`, `38b-recovery-key-restore.yaml` | The recovery key is optional on every phone (design 1.9, 5.0). 38a shows the key (Google Drive's screen -> `backup.recoveryKey`) and screenshots it; read the key from it and delete the screenshot. On a new phone 38b: password -> Forgot the password? -> Use your recovery key -> a wrong key's error -> Back (to "Forgot your backup password?") and in again with an empty field -> the key (`-e RECOVERY_KEY=...`, never stored in the repo) -> restored |
 | `39-history-older-copy-add.yaml` | two copies (backup, `TestMedBeta`, backup) -> Google Drive -> Backup history -> the older copy -> Cancel, then Continue -> Add what's missing -> both medicines are there. Fails at the second copy if the history lists only one |
 | `40-cloud-health-frequency.yaml` | Google Drive's screen: restore check (`backup.health`, Check now), how often (`backup.frequency.*`, back to Daily), how it's locked (`backup.phoneKey`, On or Off, and `backup.recoveryKey`). "Use another account" is iPhone only |
@@ -158,7 +158,7 @@ exposes them to Maestro as `id:`), not by position:
   `restore.ontoAdd` (Add what's missing, picked first) / `restore.ontoReplace`;
   Replace needs `restore.replaceAck`; Continue is `restore.replaceConfirm`
   (Back restores nothing). With backup on, Replace saves this phone first
-  ("Saving a copy of this phone first…"); if it can't: `restore.saveFailedRetry`,
+  ("Saving a copy of this device first…"); if it can't: `restore.saveFailedRetry`,
   `restore.replaceWithoutCopy`, `restore.saveFailedCancel`.
 - Forgot the backup password: `restore.forgot` -> `restore.useRecoveryKey`
   (only when the backup has a recovery key) / `restore.tryAgain` (Try the
@@ -194,7 +194,7 @@ exposes them to Maestro as `id:`), not by position:
   `backup.guardRestore`, `backup.guardErase` (Unlock's Start over).
 
 Restore list cards read "<cloud> · <date, time> · <size>" and "From <model> ·
-This phone · Password-locked", newest first; the flows take
+This device · Password-locked", newest first; the flows take
 `restore.candidate.0` (the newest). How to restore onto the phone is asked on
 its own page (`_replace_confirm.yaml`, `_restore_add.yaml`).
 

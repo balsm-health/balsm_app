@@ -1,7 +1,7 @@
 appId: app.balsm.health
 # From a restore opened over a phone that has data (Storage & cloud › Restore
 # from a backup, or a copy from the backup history): the newest backup when
-# the list shows -> password (when asked) -> "This phone already has your
+# the list shows -> password (when asked) -> "This device already has your
 # journal" with "Add what's missing (recommended)" (`restore.ontoAdd`) picked
 # first -> Continue -> "Everything's back" -> Continue. Nothing on the phone is
 # replaced or removed. The caller waits for the screen it lands on.
@@ -9,7 +9,7 @@ env:
   BACKUP_PASSWORD: "BackupPw2026x"
 ---
 - extendedWaitUntil:
-    visible: "Restore from a backup|Enter your backup password|This phone already has your journal"
+    visible: "Restore from a backup|Enter your backup password|This device already has your journal"
     timeout: 60000
 - runFlow:
     when:
@@ -19,7 +19,7 @@ env:
       - tapOn:
           id: "restore.candidate.0"
 - extendedWaitUntil:
-    visible: "Enter your backup password|This phone already has your journal"
+    visible: "Enter your backup password|This device already has your journal"
     timeout: 60000
 - runFlow: _unlock_backup.yaml
 - extendedWaitUntil:

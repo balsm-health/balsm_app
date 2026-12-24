@@ -1,11 +1,11 @@
 appId: app.balsm.health
 # Row 37: Replace with backup on (design R4.7). Runs on the state row 03
-# leaves (backup on, TestMedAlpha). Picking "Replace this phone's journal"
-# shows "Before replacing, we save a copy of this phone as it is now to your
+# leaves (backup on, TestMedAlpha). Picking "Replace this device's journal"
+# shows "Before replacing, we save a copy of this device as it is now to your
 # backup history, so you can undo."; after the tick and Continue the app saves
 # this phone first, then replaces it. The copy saved first shows in Google
 # Drive's backup history (`backup.history`). If the save fails the app says
-# "We couldn't save this phone first" with Try again
+# "We couldn't save this device first" with Try again
 # (`restore.saveFailedRetry`), Replace without a copy
 # (`restore.replaceWithoutCopy`) and Cancel (`restore.saveFailedCancel`): the
 # flow screenshots it and cancels.
@@ -21,7 +21,7 @@ env:
 - tapOn:
     id: "restore.open"
 - extendedWaitUntil:
-    visible: "Restore from a backup|Enter your backup password|This phone already has your journal"
+    visible: "Restore from a backup|Enter your backup password|This device already has your journal"
     timeout: 60000
 - runFlow:
     when:
@@ -38,7 +38,7 @@ env:
 - tapOn:
     id: "restore.ontoReplace"
 - extendedWaitUntil:
-    visible: "Before replacing, we save a copy of this phone.*"
+    visible: "Before replacing, we save a copy of this device.*"
     timeout: 10000
 - takeScreenshot: 37-replace-note
 - tapOn:
@@ -46,11 +46,11 @@ env:
 - tapOn:
     id: "restore.replaceConfirm"
 - extendedWaitUntil:
-    visible: "Everything.s back|We couldn.t save this phone first"
+    visible: "Everything.s back|We couldn.t save this device first"
     timeout: 180000
 - runFlow:
     when:
-      visible: "We couldn.t save this phone first"
+      visible: "We couldn.t save this device first"
     commands:
       - takeScreenshot: 37-save-failed
       - tapOn:

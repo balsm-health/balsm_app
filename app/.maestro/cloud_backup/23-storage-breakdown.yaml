@@ -1,5 +1,5 @@
 appId: app.balsm.health
-# Row 23: Storage & cloud's "Space on this phone" has a row per category and
+# Row 23: Storage & cloud's "Space on this device" has a row per category and
 # a total; "Your clouds" opens Google Drive's own screen, which holds the
 # backup (row 23 runs after _make_backup): "In Google Drive", mobile data,
 # the password, Stop or delete, and the Disconnect sheet (cancelled). The OS
@@ -9,7 +9,7 @@ appId: app.balsm.health
 - runFlow: _unlock.yaml
 - runFlow: _open_backup_settings.yaml
 - scrollUntilVisible:
-    element: "Space on this phone"
+    element: "Space on this device"
     direction: DOWN
 - scrollUntilVisible:
     element: ".*used by Balsm.*"

@@ -92,7 +92,7 @@ env:
     timeout: 10000
 - takeScreenshot: 12-storage-sync-ar
 - scrollUntilVisible:
-    element: "المساحة على هذا الهاتف"
+    element: "المساحة على هذا الجهاز"
     direction: DOWN
 - takeScreenshot: 12-space-ar
 - scrollUntilVisible:

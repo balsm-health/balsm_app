@@ -1,7 +1,7 @@
 appId: app.balsm.health
 # Design check: the removal guard (design 9.1), from design-check-guard-en /
 # -ar right after design-check-en / -ar (an account whose backup is on):
-# Profile -> Remove this account from this phone -> Remove -> the guard, then
+# Profile -> Remove this account from this device -> Remove -> the guard, then
 # Back leaves it without removing anything. The caller's env gives
 # L, PROFILE_TAB, REMOVE_ROW, REMOVE, UNLOCK (localized texts).
 env:
