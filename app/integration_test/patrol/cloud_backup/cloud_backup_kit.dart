@@ -20,21 +20,24 @@
 import 'dart:io';
 
 import 'package:account/account.dart' show Messages, accountStrings;
+import 'package:app/balsm_app/backup/backup_wiring.dart' show backupKeyVault;
 import 'package:app/balsm_app/care/care_entity.dart' show DeviceLocationIssue, deviceLocationProvider;
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/i18n/strings.i69n.dart' as en;
 import 'package:app/balsm_app/i18n/strings_ar.i69n.dart' as ar;
 import 'package:app/balsm_app/prefs.dart';
+import 'package:app/balsm_app/screens/backup_consent_sheet.dart' show resetBackupConsentForTest;
 import 'package:app/brands/balsm/main_balsm.dart' as app;
 import 'package:core/core.dart';
 import 'package:flutter/services.dart' show MethodChannel, PlatformException;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:patrol/patrol.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../demo/demo_kit.dart' show pumpUntil, scrollTo, settle, tapWhenReady;
+import '../demo/demo_kit.dart' show pumpUntil, scrollTo, scrollToAndTap, settle, tapWhenReady;
 
 /// `--dart-define=PATROL_ICLOUD=true`: the simulator is signed in to a TEST
 /// Apple Account, so the iCloud backup/restore tests may run.
@@ -42,6 +45,15 @@ const icloudSignedIn = bool.fromEnvironment('PATROL_ICLOUD');
 
 const testEmail = 'qa.test.user@example.com';
 const testAppPassword = 'TestPass!2026';
+
+/// Invented names and passwords for the iCloud cycle.
+const testMedicine = 'TestMedAlpha';
+const testBackupPassword = 'TestBackup1';
+const testWrongPassword = 'TestBackup2';
+
+/// The running app's container, so a second boot in one test can close the
+/// first app (its database and backup scheduler) as an uninstall would.
+ProviderContainer? _running;
 
 /// The copy a test reads, in the language it booted the app in.
 class Copy {
@@ -132,7 +144,15 @@ Future<void> tapId(WidgetTester tester, String id, {Duration timeout = const Dur
 /// install look used, and the boot's reinstall repair (iOS keeps the keychain
 /// across an uninstall; `PatientAppPrefs.isFreshInstall`) would then keep the
 /// previous test's device-only account and open Unlock instead of Welcome.
+///
+/// Called again in the same test, it is the reinstall: the first app is closed
+/// before its files go.
 Future<Copy> bootCloudBackup(PatrolIntegrationTester $, {String lang = 'en'}) async {
+  await $.tester.pumpWidget(const SizedBox.shrink());
+  _running?.dispose();
+  _running = null;
+  // The ask is offered once per launch; this is a new launch.
+  resetBackupConsentForTest();
   await simulateReinstall();
   final prefs = PatientAppPrefs(await SharedPrefsKVDataSource.create());
   await prefs.setLang(lang);
@@ -148,6 +168,7 @@ Future<Copy> bootCloudBackup(PatrolIntegrationTester $, {String lang = 'en'}) as
       deviceLocationProvider.overrideWith((ref) async => (position: null, issue: DeviceLocationIssue.denied)),
     ],
     onContainerReady: (c) async {
+      _running = c;
       // The Dev Config override: wins over remote config and the build's
       // FEATURE_FLAGS, exactly as the Maestro run.sh `flag` step does.
       await FeatureFlags.current!.setOverride(AppFlags.cloudBackup, true);
@@ -255,6 +276,129 @@ Future<void> openStorageAndSync(WidgetTester tester, Copy c) async {
   await scrollTo(tester, row);
   await tapWhenReady(tester, row);
   await waitFor(tester, byId('backup.status'));
+}
+
+/// Creates the device-only account and answers the backup ask "Not now".
+Future<void> createAccountWithoutBackup(WidgetTester tester, Copy c) async {
+  await openDeviceOnlyForm(tester);
+  await createDeviceAccount(tester, c);
+  await waitForBackupAsk(tester);
+  await tapId(tester, 'backup.consentLater');
+  await waitForHome(tester, c);
+}
+
+/// Medications -> Add: [testMedicine].
+Future<void> addTestMedicine(WidgetTester tester, Copy c) async {
+  await tapWhenReady(tester, find.text(c.app.nav.tab_meds));
+  await tapId(tester, 'meds.add');
+  await waitFor(tester, find.text(c.app.meds.med_add_title));
+  await _enterMedicineField(tester, c.app.meds.rx_med_name_ph, testMedicine);
+  await _enterMedicineField(tester, c.app.meds.rx_med_dose_ph, '500');
+  await scrollToAndTap(tester, find.text(c.app.meds.med_add_btn));
+  await waitFor(tester, find.text(testMedicine));
+}
+
+/// Types into the medicine sheet's field whose spoken name is [label].
+Future<void> _enterMedicineField(WidgetTester tester, String label, String text) async {
+  final field = find.descendant(
+    of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label),
+    matching: find.byType(EditableText),
+  );
+  await scrollTo(tester, field);
+  await tester.enterText(field.hitTestable().first, text);
+  FocusManager.instance.primaryFocus?.unfocus();
+  await settle(tester, 3);
+}
+
+/// Storage & sync -> iCloud -> Back up to iCloud, up to "How it's locked".
+Future<void> chooseICloudBackup(WidgetTester tester, Copy c) async {
+  await openStorageAndSync(tester, c);
+  await scrollToAndTap(tester, byId('backup.cloud.icloud'));
+  await scrollToAndTap(tester, byId('backup.backUpHere'));
+  await tapId(tester, 'backup.consentTurnOn');
+  await tapId(tester, 'backup.whereContinue');
+  await waitFor(tester, byId('backup.protectTurnOn'), timeout: const Duration(seconds: 60));
+}
+
+/// Adds [testBackupPassword] on "How it's locked".
+Future<void> lockWithTestPassword(WidgetTester tester, Copy c) async {
+  await tapId(tester, 'backup.protectAddPassword');
+  await waitFor(tester, byId('backup.password'));
+  await tester.enterText(fieldOf('backup.password'), testBackupPassword);
+  await tester.enterText(fieldOf('backup.passwordConfirm'), testBackupPassword);
+  FocusManager.instance.primaryFocus?.unfocus();
+  await settle(tester, 4);
+  await tapWhenReady(tester, find.text(c.account.pwSavedAck));
+  await tapWhenReady(tester, find.widgetWithText(PButton, c.account.passwordSave));
+}
+
+/// The text field inside the field with Semantics identifier [id].
+Finder fieldOf(String id) => find.descendant(of: byId(id), matching: find.byType(EditableText)).hitTestable().first;
+
+/// Waits for "Your backup is up to date" (a real upload can take a while).
+Future<void> waitForUpToDate(WidgetTester tester, Copy c) =>
+    waitFor(tester, find.text(c.account.stOkTitle), timeout: const Duration(minutes: 2));
+
+/// On iCloud's screen: Delete backup, ticked and confirmed, until Balsm says
+/// it is deleted.
+Future<void> deleteICloudBackup(WidgetTester tester, Copy c) async {
+  await scrollToAndTap(tester, byId('backup.delete'));
+  await tapId(tester, 'backup.deleteUnderstood');
+  await tapId(tester, 'backup.deleteConfirm');
+  await waitFor(tester, find.text(c.account.deleteBackupDone), timeout: const Duration(minutes: 1));
+}
+
+/// Leaves iCloud with no Balsm backup, through the app's own UI, whatever an
+/// earlier run left there. Backup is turned on first because only then can it
+/// be deleted; an earlier backup makes that stop at "Another device is using
+/// this backup", and Delete backup still removes it.
+Future<void> clearICloudBackup(PatrolIntegrationTester $) async {
+  final tester = $.tester;
+  final c = await bootCloudBackup($);
+  await createAccountWithoutBackup(tester, c);
+  await chooseICloudBackup(tester, c);
+  await tapId(tester, 'backup.protectTurnOn');
+  await deleteICloudBackup(tester, c);
+}
+
+/// Forgets the backup key on this phone and its iCloud Keychain copy, as on a
+/// new phone where the key has not arrived. The test puts it back at its end:
+/// if it failed before restoring, [clearICloudBackup] can still delete the
+/// backup (without its key, only a restore with the password could).
+Future<void> forgetBackupKey() async {
+  final vault = backupKeyVault(SecureStorageWrapper());
+  final key = (await vault.read())!;
+  addTearDown(() => vault.write(key));
+  await vault.delete();
+}
+
+/// "Restore my journal" on the form's card, then Restore on the page it opens.
+Future<void> restoreFoundBackup(WidgetTester tester) async {
+  await tapId(tester, 'deviceOnly.found.restore');
+  await tapId(tester, 'restore.found.restore', timeout: const Duration(minutes: 1));
+}
+
+/// Once the backup is open: Restore this journal, "Everything's back", then
+/// the lock step (a password for this phone), until the app opens.
+Future<void> finishRestore(WidgetTester tester, Copy c) async {
+  await tapId(tester, 'restore.whose.restore', timeout: const Duration(minutes: 1));
+  await waitFor(tester, find.text(c.app.restore.done_title), timeout: const Duration(minutes: 2));
+  // What came back, counted on this phone: the profile and the medicine.
+  expect(find.text(c.app.restore.done_profiles(1, 0)), findsOneWidget);
+  expect(find.text(c.app.restore.done_meds(1)), findsOneWidget);
+  await tapId(tester, 'restore.done');
+  await waitFor(tester, byId('restore.lockPassword'));
+  await tester.enterText(fieldOf('restore.lockPassword'), testAppPassword);
+  FocusManager.instance.primaryFocus?.unfocus();
+  await settle(tester, 4);
+  await tapId(tester, 'restore.lock');
+  await waitForHome(tester, c);
+}
+
+/// Medications lists [testMedicine].
+Future<void> expectTestMedicine(WidgetTester tester, Copy c) async {
+  await tapWhenReady(tester, find.text(c.app.nav.tab_meds));
+  await waitFor(tester, find.text(testMedicine));
 }
 
 /// Taps the screen's back round button: the app's own "Back" label, or the

@@ -89,10 +89,32 @@ patrol test --device $SIM --flavor balsm \
   --target integration_test/patrol/cloud_backup/icloud_backup_restore_test.dart
 ```
 
-It turns on iCloud backup, waits for "Your backup is up to date", taps Back up
-now, and after the (simulated) reinstall expects "We found a Balsm backup" on
-"Account on this device". With `PATROL_ICLOUD=true` the
-signed-out tests skip themselves.
+Four numbered tests (Patrol runs tests by name, not in declared order). Each
+one stands alone: it first deletes any Balsm backup through the app, sets up
+its own account and data (medicine `TestMedAlpha`), reinstalls inside the test
+(`bootCloudBackup` again: the first app is closed, its files deleted, the
+keychain kept), and leaves no backup behind. So iCloud may be in any state.
+
+| Test | Proves against real iCloud |
+|---|---|
+| `iCloud 1` | device-only account, a medicine, iCloud backup on, Back up now -> "Your backup is up to date"; Check now -> "Your backup can be restored"; history lists the copies; Medications says "Device + iCloud" |
+| `iCloud 2` | reinstall -> "We found a Balsm backup" -> restored with the key in the keychain, no password -> lock step -> the profile and the medicine are back |
+| `iCloud 3` | backup with a password, Balsm's key removed from the keychain -> restore asks for the password, refuses a wrong one, restores with the right one |
+| `iCloud 4` | Delete backup right after a backup, then a reinstall finds nothing |
+
+What a simulator does **not** prove: that iCloud Keychain brings the key to a
+second device. In `iCloud 2` the key is still in the same simulator's
+keychain; `iCloud 3` stands in for a phone the key has not reached. That needs
+two iPhones on one Apple Account (matrix row 1).
+
+A backup made by another run or phone is not overwritten: turning backup on
+then stops at "Another device is using this backup" (a reinstall counts as
+another device). Do not assert "up to date" without deleting it first. If a
+run is killed in the middle of `iCloud 3`, its backup can be left without its
+key: restore it once with the password in the kit (`testBackupPassword`), then
+delete it in the app.
+
+With `PATROL_ICLOUD=true` the signed-out tests skip themselves.
 
 ### Not covered here
 
