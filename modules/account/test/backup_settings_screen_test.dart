@@ -533,6 +533,28 @@ void main() {
       expect(find.text(m().deleteBackupDone), findsOneWidget);
     });
 
+    // A real delete takes seconds, and turning backup off first takes the
+    // Delete row (whose context started it) off the screen.
+    for (final (name, outcome, message) in [
+      ('done', () async {}, () => m().deleteBackupDone),
+      ('failed', () async => throw StateError('no network'), () => m().deleteBackupFailed(m().targetDrive)),
+    ]) {
+      testWidgets('a delete that takes a while still says it is $name', (tester) async {
+        when(() => service.deleteBackup()).thenAnswer((_) => Future.delayed(const Duration(seconds: 2), outcome));
+        await pump(tester, _Prefs(), cloud: BackupCloud.drive);
+        await tester.tap(find.text(m().deleteBackup));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(m().deleteAck));
+        await tester.pump();
+        await tester.tap(find.text(m().deleteBackup).last);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump();
+
+        expect(find.text(message()), findsOneWidget);
+      });
+    }
+
     testWidgets('says the delete also stops backing up and leaves nothing to restore', (tester) async {
       await pump(tester, _Prefs(), cloud: BackupCloud.drive);
       await tester.tap(find.text(m().deleteBackup));

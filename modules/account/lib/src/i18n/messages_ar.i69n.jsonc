@@ -82,6 +82,7 @@
   "bannerAdd": "إضافة كلمة مرور",
   "deleteBackup": "حذف النسخة الاحتياطية",
   "deleteBackupDone": "تم حذف النسخة الاحتياطية",
+  "deleteBackupFailed(String target)": "لم تُحذف النسخة الاحتياطية. قد تكون ما زالت في $target.",
   "stopTitle": "إيقاف النسخ الاحتياطي؟",
   "stopConfirm": "إيقاف النسخ الاحتياطي",
   "cancel": "إلغاء",

@@ -89,6 +89,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get bannerAdd => "Add password";
   String get deleteBackup => "Delete backup";
   String get deleteBackupDone => "Backup deleted";
+  String deleteBackupFailed(String target) =>
+      "The backup wasn't deleted. It may still be in $target.";
   String get stopTitle => "Turn off backup?";
   String get stopConfirm => "Turn off backup";
   String get cancel => "Cancel";
@@ -591,6 +593,8 @@ class Messages implements i69n.I69nMessageBundle {
         return deleteBackup;
       case 'deleteBackupDone':
         return deleteBackupDone;
+      case 'deleteBackupFailed':
+        return deleteBackupFailed;
       case 'stopTitle':
         return stopTitle;
       case 'stopConfirm':

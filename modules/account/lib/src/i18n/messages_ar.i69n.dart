@@ -89,6 +89,8 @@ class Messages_ar extends Messages {
   String get bannerAdd => "إضافة كلمة مرور";
   String get deleteBackup => "حذف النسخة الاحتياطية";
   String get deleteBackupDone => "تم حذف النسخة الاحتياطية";
+  String deleteBackupFailed(String target) =>
+      "لم تُحذف النسخة الاحتياطية. قد تكون ما زالت في $target.";
   String get stopTitle => "إيقاف النسخ الاحتياطي؟";
   String get stopConfirm => "إيقاف النسخ الاحتياطي";
   String get cancel => "إلغاء";
@@ -571,6 +573,8 @@ class Messages_ar extends Messages {
         return deleteBackup;
       case 'deleteBackupDone':
         return deleteBackupDone;
+      case 'deleteBackupFailed':
+        return deleteBackupFailed;
       case 'stopTitle':
         return stopTitle;
       case 'stopConfirm':

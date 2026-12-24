@@ -1,0 +1,1 @@
+Deleting your backup now tells you when it is done. If iCloud or Google Drive could not delete it, Balsm says the backup may still be there; before, neither message was shown. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))

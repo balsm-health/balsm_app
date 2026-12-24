@@ -49,7 +49,8 @@ class BackupActions {
         _prefs = ref.read(backupPrefsProvider),
         _analytics = ref.read(analyticsLoggerProvider),
         _status = ref.read(syncStatusProvider.notifier),
-        _container = ProviderScope.containerOf(context, listen: false);
+        _container = ProviderScope.containerOf(context, listen: false),
+        _messenger = ScaffoldMessenger.maybeOf(context);
 
   final BuildContext context;
   final Messages m;
@@ -64,12 +65,17 @@ class BackupActions {
   /// gone by then, the app's container is not.
   final ProviderContainer _container;
 
+  /// Taken now: the row that starts a flow can be gone when it ends (turning
+  /// backup off removes Delete backup), and the result must still be said.
+  final ScaffoldMessengerState? _messenger;
+
   String targetName(BackupTarget t) => backupTargetName(m, t);
 
   void _say(String text) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
+    final messenger = _messenger;
+    if (messenger == null || !messenger.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
@@ -292,7 +298,7 @@ class BackupActions {
       _prefs.setHasKeptBackup(false);
       _say(m.deleteBackupDone);
     } on Object {
-      _say(m.backupFailed);
+      _say(m.deleteBackupFailed(targetName(target)));
     }
   }
 

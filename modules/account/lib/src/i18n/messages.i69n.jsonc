@@ -82,6 +82,7 @@
   "bannerAdd": "Add password",
   "deleteBackup": "Delete backup",
   "deleteBackupDone": "Backup deleted",
+  "deleteBackupFailed(String target)": "The backup wasn't deleted. It may still be in $target.",
   "stopTitle": "Turn off backup?",
   "stopConfirm": "Turn off backup",
   "cancel": "Cancel",
