@@ -153,15 +153,14 @@ class TermsLine extends StatelessWidget {
       decoration: TextDecoration.underline,
       decorationColor: accent,
     );
-    // A Wrap, not one text with links inside it: a link in running text is only
-    // as tall as its line, and each of these has a 48 target.
+    // Not one text with links inside it: a link in running text is only as tall
+    // as its line, and each of these has a 48 target. The links share one row
+    // under the sentence, so the form above keeps its height.
     //
     // A screen reader gets the whole sentence first, then the two links, each
     // activatable. The "and" between them would be read as a fragment.
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           a.ph_terms_pre,
@@ -169,9 +168,16 @@ class TermsLine extends StatelessWidget {
           style: base,
           semanticsLabel: '${a.ph_terms_pre} ${a.ph_terms_link} ${a.ph_terms_and} ${a.ph_priv_link}.',
         ),
-        _LegalLink(label: a.ph_terms_link, style: link, kind: LegalKind.terms),
-        ExcludeSemantics(child: Text(a.ph_terms_and, style: base)),
-        _LegalLink(label: a.ph_priv_link, style: link, kind: LegalKind.privacy),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          children: [
+            _LegalLink(label: a.ph_terms_link, style: link, kind: LegalKind.terms),
+            ExcludeSemantics(child: Text(a.ph_terms_and, style: base)),
+            _LegalLink(label: a.ph_priv_link, style: link, kind: LegalKind.privacy),
+          ],
+        ),
       ],
     );
   }

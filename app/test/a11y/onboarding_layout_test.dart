@@ -14,6 +14,7 @@ import 'package:app/balsm_app/dev/shake_to_dev_config.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/routes.dart';
 import 'package:app/balsm_app/screens/auth_flow.dart';
+import 'package:app/balsm_app/screens/device_only_detect.dart';
 import 'package:app/balsm_app/screens/walkthrough_screen.dart';
 import 'package:app/balsm_app/shell.dart' show ShellSideNav;
 import 'package:core/core.dart';
@@ -21,6 +22,7 @@ import 'package:disclosure/disclosure.dart'
     show DisclosureAcceptance, DisclosureDao, DisclosureId, disclosureDaoProvider;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show WidgetRef;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_svg/flutter_svg.dart' show SvgPicture;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -107,7 +109,7 @@ void main() {
     await h.frames(briefly);
   }
 
-  Future<void> welcome(ScreenHarness h, {bool canShake = true}) {
+  Future<void> welcome(ScreenHarness h, {bool canShake = true, List<Override> more = const []}) {
     final disclosure = _MockDisclosureDao();
     when(() => disclosure.watchAcceptance(any(), any())).thenAnswer((_) => Stream<DisclosureAcceptance?>.value(null));
     return h.pump(
@@ -116,6 +118,7 @@ void main() {
         disclosureDaoProvider.overrideWithValue(disclosure),
         serverSocialProvidersProvider.overrideWith(FixedServerSocialProviders.new),
         canShakeProvider.overrideWith((_) async => canShake),
+        ...more,
       ],
     );
   }
@@ -123,13 +126,35 @@ void main() {
   /// As a simulator or emulator shows it: with the Dev Config pill.
   Future<void> welcomeWithDevPill(ScreenHarness h) => welcome(h, canShake: false);
 
-  Future<void> deviceOnly(ScreenHarness h) async {
-    await welcome(h);
+  Future<void> deviceOnly(ScreenHarness h, {List<Override> more = const []}) async {
+    await welcome(h, more: more);
     h.state
       ..setAuthIntent(AuthIntent.deviceOnly)
       ..go(AppRoutes.phone);
     await h.frames(settle);
   }
+
+  /// The same form with a backup found in iCloud: its card sits above the form.
+  Future<void> deviceOnlyWithBackup(ScreenHarness h) => deviceOnly(
+        h,
+        more: [
+          deviceOnlyBackupDetectorProvider.overrideWithValue(
+            () async => ICloudBackupsDetected([
+              BackupCandidate(
+                backupId: 'b1',
+                header: ManifestHeader(
+                  createdAt: DateTime.utc(2026, 11, 20),
+                  deviceInstallId: 'install-b1',
+                  deviceModel: 'iPhone 17',
+                  platform: 'ios',
+                  appVersion: '1.0',
+                  sizeBytes: 1 << 20,
+                ),
+              ),
+            ]),
+          ),
+        ],
+      );
 
   ScrollPosition page(WidgetTester tester) => tester
       .state<ScrollableState>(
@@ -340,6 +365,27 @@ void main() {
           find.descendant(of: find.text(h.state.strings.emergency.em_ph), matching: find.byType(RichText)),
         );
         expect(hint.size.height, lessThan(2 * hint.getMinIntrinsicHeight(double.infinity)));
+        await h.unmount();
+      },
+      variant: _iOS,
+    );
+
+    testWidgets(
+      'account on this device, a backup found: the e-mail field can be tapped without scrolling · ${language.name}',
+      (tester) async {
+        final h = await open(tester, _iPhone17Pro, language, 1, deviceOnlyWithBackup);
+        expect(find.byKey(const ValueKey('emailField')).hitTestable(), findsOneWidget);
+        await h.unmount();
+      },
+      variant: _iOS,
+    );
+
+    testWidgets(
+      'account on this device: the terms and privacy links share one row · ${language.name}',
+      (tester) async {
+        final h = await open(tester, _iPhone17Pro, language, 1, deviceOnly);
+        final a = h.state.strings.auth;
+        expect(tester.getCenter(find.text(a.ph_terms_link)).dy, tester.getCenter(find.text(a.ph_priv_link)).dy);
         await h.unmount();
       },
       variant: _iOS,
