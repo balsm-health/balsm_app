@@ -101,7 +101,17 @@ class BackupHistoryScreen extends ConsumerWidget {
                     now: now ?? DateTime.now(),
                     onPick: restore == null ? null : (v) => unawaited(pick(v)),
                   ),
-                AsyncError() => _HistoryError(m: m, onRetry: () => ref.invalidate(_history)),
+                AsyncError(:final error) => _HistoryError(
+                    m: m,
+                    target: prefs.target,
+                    error: error,
+                    neverBackedUp: ref.watch(syncStatusProvider.select((s) => s.lastSyncedAt == null)),
+                    onRetry: () => ref.invalidate(_history),
+                    onConnectDrive: () async {
+                      await BackupActions(context, ref, m).connectDrive();
+                      ref.invalidate(_history);
+                    },
+                  ),
                 _ => const Center(child: CircularProgressIndicator()),
               },
             ),
@@ -195,23 +205,64 @@ class _HistoryList extends StatelessWidget {
   }
 }
 
+/// Why the history cannot be shown, in words: signed out of the cloud, no
+/// connection, or simply that it did not load; and the way on.
 class _HistoryError extends StatelessWidget {
-  const _HistoryError({required this.m, required this.onRetry});
+  const _HistoryError({
+    required this.m,
+    required this.target,
+    required this.error,
+    required this.neverBackedUp,
+    required this.onRetry,
+    required this.onConnectDrive,
+  });
 
   final Messages m;
+  final BackupTarget target;
+
+  /// Only its kind is read; its text is never shown.
+  final Object error;
+  final bool neverBackedUp;
   final VoidCallback onRetry;
+  final Future<void> Function() onConnectDrive;
 
   @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 32),
-        children: [
-          BackupNote(icon: LucideIcons.cloudOff, tone: BackupTone.warn, body: m.historyError),
-          const SizedBox(height: 12),
+  Widget build(BuildContext context) {
+    final where = backupTargetName(m, target);
+    final drive = target == BackupTarget.drive;
+    final signedOut = error is BackupUnavailableException;
+    final (String? title, String body) = switch (error) {
+      BackupUnavailableException() when drive => (m.stDriveTitle(where), m.stDriveBody(where)),
+      BackupUnavailableException() => (
+          m.stIcloudOutTitle,
+          neverBackedUp ? m.stIcloudOutNeverBody : m.stIcloudOutBody,
+        ),
+      _ when BackupService.isNetworkError(error) => (null, m.historyError),
+      _ => (null, m.historyFailed),
+    };
+    return ListView(
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 32),
+      children: [
+        BackupNote(
+          icon: signedOut ? LucideIcons.userRoundX : LucideIcons.cloudOff,
+          tone: BackupTone.warn,
+          title: title,
+          body: body,
+        ),
+        const SizedBox(height: 12),
+        if (signedOut && drive)
+          Semantics(
+            identifier: 'backup.historyConnectDrive',
+            container: true,
+            child: PButton(m.signInGoogle, block: true, onTap: () => unawaited(onConnectDrive())),
+          )
+        else
           Semantics(
             identifier: 'backup.historyRetry',
             container: true,
             child: PButton(m.tryAgain, block: true, variant: BtnVariant.secondary, onTap: onRetry),
           ),
-        ],
-      );
+      ],
+    );
+  }
 }

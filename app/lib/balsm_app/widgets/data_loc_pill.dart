@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:account/account.dart' show BackupNote, BackupRowCard, BackupRowData;
-import 'package:core/core.dart' show BackupTarget, SyncState, SyncStatus, syncStatusProvider;
+import 'package:core/core.dart' show BackupService, BackupTarget, SyncState, SyncStatus, syncStatusProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,19 +20,31 @@ import 'storage_locations.dart';
 enum DataLoc { backed, pending, phone }
 
 /// What is true now, for the whole journal (it is backed up together, so
-/// every category reads the same): only on this phone while backup is off or
-/// paused or taken over by another phone (no backup will run from here, so
-/// "in the next backup" would be false);
+/// every category reads the same): only on this device while backup is off or
+/// stops here ([backupStopsHere]: paused, taken over by another device, or
+/// signed out; no backup will run from here, so "in the next backup" would be
+/// false);
 /// backed up while the last backup is current or a run is in flight; else
 /// waiting for the next backup (never backed up, overdue, or a backup that
 /// needs the user).
 DataLoc dataLocFor(PatientAppState s, SyncStatus status) {
-  if (!backupReachesCloud(s, status)) return DataLoc.phone;
+  if (!s.backup.active || backupStopsHere(status)) return DataLoc.phone;
   final current = status.state == SyncState.syncing ||
       ((status.state == SyncState.synced || status.state == SyncState.idle) &&
           status.lastSyncedAt != null &&
           !status.stale);
   return current ? DataLoc.backed : DataLoc.pending;
+}
+
+/// Why nothing here is being backed up while signed out of the backup's cloud,
+/// and, when an earlier backup was made, that it stays in the account; null
+/// when not signed out.
+String? signedOutLine(PatientAppState s, SyncStatus status) {
+  if (!s.backup.active || !BackupService.signedOut(status)) return null;
+  final st = s.strings.storage;
+  final cloud = backupCloudName(s, s.backup.target);
+  final at = status.lastSyncedAt;
+  return at == null ? st.loc_signedout_sub(cloud) : st.loc_signedout_kept_sub(cloud, backupWhen(s, at));
 }
 
 /// Header pill saying where this screen's data is kept (`backup.jsx`
@@ -147,7 +159,7 @@ class _WhereKeptSheet extends ConsumerWidget {
       (DataLoc.pending, _) => st.loc_pending_sub,
       (DataLoc.phone, _) when status.state == SyncState.paused && s.backup.active => st.loc_paused_sub,
       (DataLoc.phone, _) when status.state == SyncState.ownedElsewhere && s.backup.active => st.loc_other_sub,
-      (DataLoc.phone, _) => st.loc_off_sub,
+      (DataLoc.phone, _) => signedOutLine(s, status) ?? st.loc_off_sub,
     };
     final backupMark = switch (loc) {
       DataLoc.backed => const _StateMark(LucideIcons.circleCheck, AppColors.hueMint600),
@@ -304,7 +316,7 @@ class _SheetChrome extends StatelessWidget {
 /// storage" goes to where it is chosen. Says "Backed up to" the cloud only once
 /// a current backup is there; before the first one (or while it is overdue)
 /// that it goes in the next backup; off, paused or taken over by another
-/// phone, only on this phone.
+/// device, only on this device; signed out of the cloud, that and why.
 class CategorySyncBody extends ConsumerWidget {
   const CategorySyncBody({required this.s, required this.category, super.key});
   final PatientAppState s;
@@ -324,7 +336,7 @@ class CategorySyncBody extends ConsumerWidget {
     final line = switch (dataLocFor(s, status)) {
       DataLoc.backed => st.store_cat_backed(cloud),
       DataLoc.pending => st.store_cat_pending(cloud),
-      DataLoc.phone => st.store_cat_local,
+      DataLoc.phone => signedOutLine(s, status) ?? st.store_cat_local,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

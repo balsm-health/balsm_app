@@ -4205,6 +4205,10 @@ class StorageStrings implements i69n.I69nMessageBundle {
       "Backups are paused, so nothing here is being backed up. If this device is lost, this goes with it.";
   String get loc_other_sub =>
       "Another device backs up here now, so nothing here is being backed up. If this device is lost, this goes with it.";
+  String loc_signedout_sub(String cloud) =>
+      "Signed out of $cloud, so nothing here is being backed up. If this device is lost, this goes with it.";
+  String loc_signedout_kept_sub(String cloud, String when) =>
+      "Signed out of $cloud, so nothing new is being backed up. Your last backup ($when) stays in your account.";
   String get loc_care_sub =>
       "Your care team syncs here too, so it survives a lost device.";
   String get loc_not_sync =>
@@ -4415,6 +4419,10 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return loc_paused_sub;
       case 'loc_other_sub':
         return loc_other_sub;
+      case 'loc_signedout_sub':
+        return loc_signedout_sub;
+      case 'loc_signedout_kept_sub':
+        return loc_signedout_kept_sub;
       case 'loc_care_sub':
         return loc_care_sub;
       case 'loc_not_sync':

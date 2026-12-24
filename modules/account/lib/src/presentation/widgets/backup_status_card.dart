@@ -137,14 +137,17 @@ BackupStatusView backupStatusView(
         actionLabel: m.signInGoogle,
       );
     // CloudKit's "no account": only the user can sign in again, in the
-    // phone's Settings, which Balsm cannot open at the iCloud page.
-    case SyncState.error when target == BackupTarget.icloud && status.message == 'unavailable':
+    // device's Settings, which Balsm cannot open at the iCloud page. Try again
+    // is for after that.
+    case SyncState.error when BackupService.signedOut(status):
       return BackupStatusView(
         kind: 'signedout',
         tone: BackupTone.warn,
         icon: Icons.person_off_outlined,
         title: m.stIcloudOutTitle,
-        body: m.stIcloudOutBody,
+        body: status.lastSyncedAt == null ? m.stIcloudOutNeverBody : m.stIcloudOutBody,
+        action: backUpNow.action,
+        actionLabel: m.tryAgain,
       );
     case SyncState.error:
       return BackupStatusView(

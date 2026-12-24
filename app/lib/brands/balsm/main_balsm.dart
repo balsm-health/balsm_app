@@ -443,6 +443,9 @@ Future<void> bootstrap({
               await drive.close();
             }
           },
+          // Whether the device is signed in to iCloud, asked before backup is
+          // turned on there.
+          icloudAccountStatus: () => CloudKitBackupStore().accountStatus(),
           // The one interactive Google prompt (account picker + the
           // drive.appdata permission); every run then uses it silently.
           connectDrive: () async {

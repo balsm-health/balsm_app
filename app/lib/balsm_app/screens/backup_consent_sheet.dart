@@ -8,6 +8,7 @@ import 'package:account/account.dart'
         accountMessagesOf,
         accountStrings,
         chooseBackupProtection,
+        connectBackupCloud,
         openRecoveryKey;
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -38,9 +39,11 @@ void resetBackupConsentForTest() => _offeredThisLaunch = false;
 ///
 /// "Turn on backup" leads to the choice of cloud: iPhone offers iCloud
 /// (first) and Google Drive, Android Google Drive; Balsm Cloud shows as
-/// coming soon and cannot be picked. Continue first lets Google Drive ask for
-/// its permission (a cancelled prompt saves nothing and the ask comes back
-/// next launch), then asks how it is locked (`chooseBackupProtection`): on
+/// coming soon and cannot be picked. Continue first makes sure that cloud can
+/// be reached (`connectBackupCloud`: Google Drive asks for its permission,
+/// iCloud needs the device signed in; when it can't, a sheet says nothing was
+/// backed up and offers to try again, the other cloud or "Not now", which
+/// counts as declining), then asks how it is locked (`chooseBackupProtection`): on
 /// iPhone "Locked with your phone's key" with an optional password and
 /// recovery key, on Android the backup password, which is required there.
 /// Only then is consent recorded and backup turned on with that cloud.
@@ -63,23 +66,23 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   // Resolved now: the password sheet can outlive this widget's ref.
   final service = ref.read(backupServiceProvider);
   final analytics = ref.read(analyticsLoggerProvider);
-  // Google Drive asks for its permission before anything is saved: a
-  // cancelled prompt leaves backup off and the ask is offered again next
-  // launch (consent is not recorded).
-  if (!await service.connect(target)) return;
-  if (!context.mounted) return;
-  // How it is locked is the account module's step, in the app's language
-  // (Arabic is a deferred library).
+  // The next steps are the account module's, in the app's language (Arabic is
+  // a deferred library).
   await accountStrings.loadFor(Locale(s.lang.value));
   if (!context.mounted) return;
   final m = accountMessagesOf(s.lang.value);
+  // Before anything is saved the cloud must be reachable; if it isn't, the
+  // patient is told so there and then, and "Not now" there is a "Not now".
+  final cloud = await connectBackupCloud(context, m: m, service: service, target: target);
+  if (cloud == null) return prefs.declineConsent();
+  if (!context.mounted) return;
   final protection = await chooseBackupProtection(context, m: m, service: service);
   // Back from the lock step: nothing saved, and the ask comes back next
-  // launch (consent is not recorded), as for a cancelled Google prompt.
+  // launch (consent is not recorded).
   if (protection == null || !context.mounted) return;
-  await prefs.setTarget(target);
+  await prefs.setTarget(cloud);
   await prefs.setEnabled(true);
-  analytics.logEvent('backup_enabled', props: {'target': target.name}, key: true);
+  analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
   final password = protection.password;
   if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context));
   try {

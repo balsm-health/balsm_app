@@ -7,10 +7,9 @@ import 'cloud_backup_kit.dart';
 /// An iPhone that is not signed in to iCloud. Run on a simulator with no
 /// Apple Account (skipped with `--dart-define=PATROL_ICLOUD=true`).
 void main() {
-  // Storage & sync before and after choosing iCloud: before, the iCloud row
-  // is just "Not connected"; once a backup run meets no Apple account, the
-  // status card and iCloud's own screen say the iPhone is signed out of
-  // iCloud (no generic error, no crash).
+  // Choosing iCloud: the ask says there and then that the device is signed out
+  // of iCloud, that nothing was backed up and that backup stays off, and
+  // offers Google Drive. "Not now" leaves the iCloud row "Not connected".
   cloudBackupTest(
     'Storage & sync: iCloud says the iPhone is signed out',
     // A --dart-define switch: false only by default.
@@ -42,23 +41,26 @@ void main() {
       await waitFor(tester, byId('backup.backUpHere'));
       await shot(tester, 'b2-icloud-not-connected');
 
-      // Back up to iCloud -> the ask with iCloud picked -> locked with the phone's key.
+      // Back up to iCloud -> the ask with iCloud picked -> signed out.
       await tapId(tester, 'backup.backUpHere');
       await tapId(tester, 'backup.consentTurnOn');
       await tapId(tester, 'backup.whereContinue');
-      await tapId(tester, 'backup.protectTurnOn');
-
-      // The run finds no Apple account.
       await waitFor(tester, find.text(m.stIcloudOutTitle), timeout: const Duration(seconds: 60));
-      expect(find.text(m.stIcloudOutBody), findsWidgets);
-      expect(find.text(m.stErrorTitle), findsNothing);
+      expect(find.text(m.outIcloudBody), findsOneWidget);
+      expect(byId('backup.outUseOther'), findsOneWidget);
       await shot(tester, 'b3-icloud-signed-out');
 
-      // Storage & sync's status card says the same.
+      // Still signed out: Try again says so.
+      await tapId(tester, 'backup.outRetry');
+      await waitFor(tester, find.text(m.outIcloudStill));
+
+      // Not now: backup is still off, here and in Storage & sync.
+      await tapId(tester, 'backup.outNotNow');
+      await waitFor(tester, byId('backup.backUpHere'));
       await goBack(tester, c);
       await waitFor(tester, byId('backup.status'));
-      expect(find.descendant(of: byId('backup.status'), matching: find.text(m.stIcloudOutTitle)), findsOneWidget);
-      await shot(tester, 'b4-storage-sync-signed-out');
+      expect(find.descendant(of: byId('backup.status'), matching: find.text(m.stOffTitle)), findsOneWidget);
+      await shot(tester, 'b4-storage-sync-still-off');
     },
   );
 

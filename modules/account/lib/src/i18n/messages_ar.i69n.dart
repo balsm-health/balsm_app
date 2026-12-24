@@ -55,6 +55,7 @@ class Messages_ar extends Messages {
       "آخر نسخة احتياطية $when. مرّ أكثر من أسبوع، فانسخ احتياطيًا الآن.";
   String get statusOffline => "لا يوجد اتصال. سيتم النسخ عند الاتصال.";
   String get statusError => "لم تكتمل آخر نسخة احتياطية. ستُعاد المحاولة.";
+  String statusSignedOut(String target) => "هذا الجهاز غير مسجّل في $target.";
   String statusQuotaFull(String target) =>
       "مساحة $target ممتلئة. أفرغ بعض المساحة ثم أعد النسخ الاحتياطي.";
   String get statusOwnedElsewhere =>
@@ -212,6 +213,7 @@ class Messages_ar extends Messages {
   String cloudSyncsMany(String n) => "مزامنة $n فئات";
   String get cloudConnected => "مربوط";
   String get cloudNotConnected => "غير مربوط";
+  String get cloudSignedOut => "غير مسجّل الدخول";
   String get cloudBalsmSoon => "النسخ قريبًا";
   String get cloudBalsmSoonSync => "النسخ قريبًا · المزامنة متاحة";
   String get pwShow => "إظهار كلمة المرور";
@@ -219,6 +221,7 @@ class Messages_ar extends Messages {
   String get comingSoon => "قريبًا";
   String get cloudConnect => "ربط";
   String get cloudDisconnect => "فصل";
+  String get cloudTurnOff => "إيقاف";
   String get secBackupHere => "النسخة الاحتياطية هنا";
   String get secBackup => "النسخ الاحتياطي";
   String get moveHere => "نقل النسخة الاحتياطية إلى هنا";
@@ -235,6 +238,8 @@ class Messages_ar extends Messages {
   String disconnectTitle(String target) => "فصل $target؟";
   String disconnectLineBackup(String target) =>
       "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقًا.";
+  String disconnectLineNothing(String target) =>
+      "يتوقف النسخ. لم يُنسخ شيء من هذا الجهاز إلى $target.";
   String get disconnectLineSync => "تتوقف مزامنة أي بيانات إلى هذه السحابة.";
   String stStaleBody(String target, String date, String wifi) =>
       "آخر نسخة في $target كانت يوم $date. لم يتمكن بلسم من النسخ تلقائيًا؛ انسخ الآن وأنت على $wifi.";
@@ -244,6 +249,20 @@ class Messages_ar extends Messages {
   String get stIcloudOutTitle => "هذا الجهاز غير مسجّل في آي كلاود";
   String get stIcloudOutBody =>
       "لا يستطيع بلسم الوصول إلى نسختك حتى تسجّل الدخول بحساب Apple في الإعدادات. لم يضع شيء من جهازك.";
+  String get stIcloudOutNeverBody =>
+      "لم يُنسخ شيء بعد. سجّل الدخول بحساب Apple في الإعدادات، ثم حاول مجددًا.";
+  String get outIcloudBody =>
+      "لم يُنسخ شيء، والنسخ الاحتياطي ما زال متوقفًا. سجّل الدخول بحساب Apple في الإعدادات، ثم حاول مجددًا.";
+  String get outIcloudStill => "ما زال الجهاز غير مسجّل في آي كلاود.";
+  String get outIcloudUnchanged =>
+      "هذا الجهاز غير مسجّل في آي كلاود. لم يتغيّر شيء.";
+  String get outDriveTitle => "لم يُربط Google Drive";
+  String get outDriveBody =>
+      "لم يُنسخ شيء، والنسخ الاحتياطي ما زال متوقفًا. لاستخدام Google Drive، اسمح لبلسم عندما تسألك Google.";
+  String get outDriveStill => "ما زال Google Drive غير مربوط.";
+  String outUse(String target) => "استخدام $target بدلًا منه";
+  String get outLater =>
+      "يمكنك تشغيل النسخ في أي وقت من الملف الشخصي › التخزين والسحابة.";
   String get takeTitle => "النسخ من هذا الجهاز؟";
   String takeBody(String target) =>
       "يبدأ هذا الجهاز نسخة خاصة به في $target. تبقى نسخة الجهاز الآخر كما هي، ويتابع ذلك الجهاز النسخ إليها.";
@@ -320,6 +339,7 @@ class Messages_ar extends Messages {
   String get historyEmpty => "لا نسخ بعد. تظهر هنا بعد أول نسخة احتياطية.";
   String get historyError =>
       "تعذّر تحميل سجل النسخ. تحقق من الاتصال وحاول مجددًا.";
+  String get historyFailed => "تعذّر تحميل سجل النسخ. حاول مجددًا.";
   String historyRestoreTitle(String date) => "الاسترجاع من نسخة $date؟";
   String get historyRestoreBody =>
       "قد تكون على هذا الجهاز تغييرات أحدث من هذه النسخة. في الخطوة التالية تختار: إضافة ما ينقص فقط، أو استبدال ما على الجهاز.";
@@ -493,6 +513,8 @@ class Messages_ar extends Messages {
         return statusOffline;
       case 'statusError':
         return statusError;
+      case 'statusSignedOut':
+        return statusSignedOut;
       case 'statusQuotaFull':
         return statusQuotaFull;
       case 'statusOwnedElsewhere':
@@ -749,6 +771,8 @@ class Messages_ar extends Messages {
         return cloudConnected;
       case 'cloudNotConnected':
         return cloudNotConnected;
+      case 'cloudSignedOut':
+        return cloudSignedOut;
       case 'cloudBalsmSoon':
         return cloudBalsmSoon;
       case 'cloudBalsmSoonSync':
@@ -763,6 +787,8 @@ class Messages_ar extends Messages {
         return cloudConnect;
       case 'cloudDisconnect':
         return cloudDisconnect;
+      case 'cloudTurnOff':
+        return cloudTurnOff;
       case 'secBackupHere':
         return secBackupHere;
       case 'secBackup':
@@ -787,6 +813,8 @@ class Messages_ar extends Messages {
         return disconnectTitle;
       case 'disconnectLineBackup':
         return disconnectLineBackup;
+      case 'disconnectLineNothing':
+        return disconnectLineNothing;
       case 'disconnectLineSync':
         return disconnectLineSync;
       case 'stStaleBody':
@@ -799,6 +827,24 @@ class Messages_ar extends Messages {
         return stIcloudOutTitle;
       case 'stIcloudOutBody':
         return stIcloudOutBody;
+      case 'stIcloudOutNeverBody':
+        return stIcloudOutNeverBody;
+      case 'outIcloudBody':
+        return outIcloudBody;
+      case 'outIcloudStill':
+        return outIcloudStill;
+      case 'outIcloudUnchanged':
+        return outIcloudUnchanged;
+      case 'outDriveTitle':
+        return outDriveTitle;
+      case 'outDriveBody':
+        return outDriveBody;
+      case 'outDriveStill':
+        return outDriveStill;
+      case 'outUse':
+        return outUse;
+      case 'outLater':
+        return outLater;
       case 'takeTitle':
         return takeTitle;
       case 'takeBody':
@@ -913,6 +959,8 @@ class Messages_ar extends Messages {
         return historyEmpty;
       case 'historyError':
         return historyError;
+      case 'historyFailed':
+        return historyFailed;
       case 'historyRestoreTitle':
         return historyRestoreTitle;
       case 'historyRestoreBody':

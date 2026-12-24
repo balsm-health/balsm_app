@@ -216,6 +216,8 @@ final class CloudKitBackupPlugin {
       return FlutterError(code: "quota", message: nil, details: nil)
     case .notAuthenticated, .accountTemporarilyUnavailable:
       return FlutterError(code: "noAccount", message: error.localizedDescription, details: nil)
+    case .networkUnavailable, .networkFailure:
+      return FlutterError(code: "network", message: error.localizedDescription, details: nil)
     default:
       return FlutterError(code: "cloudkit", message: error.localizedDescription, details: nil)
     }

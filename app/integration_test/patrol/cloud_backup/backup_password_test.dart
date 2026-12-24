@@ -6,7 +6,7 @@ import '../demo/demo_kit.dart' show settle, tapWhenReady;
 import 'cloud_backup_kit.dart';
 
 /// The one-time backup ask on an iPhone: Turn on backup -> Where (iCloud
-/// first and picked) -> "Locked with your phone's key" (the key is kept in
+/// first and picked) -> "Locked with your device's key" (the key is kept in
 /// iCloud Keychain, no password needed) -> "Add a password too" -> the
 /// password sheet, optional here ("Not now"). Its live rules (at least 8
 /// characters, both match) and the "I've saved my password" tick gate Save.
@@ -17,6 +17,7 @@ import 'cloud_backup_kit.dart';
 void main() {
   cloudBackupTest('backup ask, where, and the password sheet rules', ($) async {
     final tester = $.tester;
+    pretendSignedInToICloud(tester);
     final c = await bootCloudBackup($);
     final m = c.account;
 

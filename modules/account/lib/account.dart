@@ -30,6 +30,7 @@ export 'src/presentation/screens/handle_claim_screen.dart';
 export 'src/presentation/screens/language_settings_screen.dart';
 export 'src/presentation/screens/recovery_key_screen.dart';
 export 'src/presentation/screens/settings_screen.dart';
+export 'src/presentation/widgets/backup_connect_sheet.dart' show connectBackupCloud;
 export 'src/presentation/widgets/backup_health_card.dart';
 export 'src/presentation/widgets/backup_key_widgets.dart';
 export 'src/presentation/widgets/backup_password_sheet.dart';

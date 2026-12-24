@@ -111,10 +111,22 @@ void main() {
       expect(view(SyncState.error, message: 'platform', target: BackupTarget.icloud).kind, 'error');
     });
 
-    test('iCloud with no account: signed out, and no button Balsm cannot keep', () {
+    test('iCloud with no account, never backed up: signed out, nothing there yet, Try again', () {
       final v = view(SyncState.error, message: 'unavailable', target: BackupTarget.icloud);
-      expect((v.kind, v.tone, v.action), ('signedout', BackupTone.warn, null));
+      expect((v.kind, v.tone, v.action), ('signedout', BackupTone.warn, BackupStatusAction.backUpNow));
       expect(v.title, en.stIcloudOutTitle);
+      expect(v.body, en.stIcloudOutNeverBody);
+      expect(v.actionLabel, en.tryAgain);
+    });
+
+    test('iCloud with no account, backed up before: that backup is out of reach, not gone', () {
+      final v = view(
+        SyncState.error,
+        message: 'unavailable',
+        target: BackupTarget.icloud,
+        last: now.subtract(const Duration(days: 1)),
+      );
+      expect(v.kind, 'signedout');
       expect(v.body, en.stIcloudOutBody);
     });
 

@@ -276,20 +276,28 @@ class BackupChevron extends StatelessWidget {
 /// `Switch` (`.b-switch`): a 40×23 pill, the app accent when on and the
 /// control border (ink-500) when off, with a white thumb.
 class BackupSwitch extends StatelessWidget {
-  const BackupSwitch({required this.value, required this.onChanged, super.key});
+  const BackupSwitch({required this.value, required this.onChanged, required this.label, super.key});
 
   final bool value;
+
+  /// What the switch turns on, for a screen reader.
+  final String label;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) => Semantics(
         toggled: value,
+        label: label,
+        // The excluded GestureDetector's tap goes with it; the node carries its own.
         onTap: () => onChanged(!value),
+        excludeSemantics: true,
         child: GestureDetector(
           onTap: () => onChanged(!value),
           behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+          // A 48dp target; the switch keeps its place at the row's end.
+          child: Container(
+            constraints: const BoxConstraints.tightFor(width: BalsmWindow.touchTarget, height: BalsmWindow.touchTarget),
+            alignment: AlignmentDirectional.centerEnd,
             child: AnimatedContainer(
               duration: Motion.fast,
               curve: Motion.easeOut,

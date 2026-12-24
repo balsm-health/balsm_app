@@ -1,10 +1,12 @@
+import 'dart:io' show SocketException;
+
 import 'package:flutter/services.dart';
 
 import 'backup_store.dart';
 
 /// [BackupStore] over the user's private CloudKit database, through the iOS
 /// `CloudKitBackupPlugin`. Native `quota` and `noAccount` errors surface as the
-/// store's own exceptions; any other [PlatformException] propagates.
+/// store's own exceptions and `network` as a [SocketException]; any other [PlatformException] propagates.
 class CloudKitBackupStore implements BackupStore {
   CloudKitBackupStore({MethodChannel? channel}) : _channel = channel ?? const MethodChannel('balsm/cloudkit');
 
@@ -44,6 +46,7 @@ class CloudKitBackupStore implements BackupStore {
       throw switch (e.code) {
         'quota' => const BackupStoreQuotaException(),
         'noAccount' => BackupUnavailableException(e.message ?? 'No iCloud account'),
+        'network' => SocketException(e.message ?? 'iCloud cannot be reached'),
         _ => e,
       };
     }

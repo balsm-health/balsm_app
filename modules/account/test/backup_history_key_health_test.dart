@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show SocketException;
 import 'dart:math';
 
 import 'package:account/account.dart';
@@ -380,7 +381,7 @@ void main() {
     });
 
     testWidgets('a history that cannot be read offers Try again', (tester) async {
-      when(() => service.history()).thenThrow(StateError('offline'));
+      when(() => service.history()).thenThrow(const SocketException('offline'));
       await pump(tester, _Prefs(), cloud: BackupCloud.drive);
       await tapId(tester, 'backup.history');
       expect(find.text(m().historyError), findsOneWidget);

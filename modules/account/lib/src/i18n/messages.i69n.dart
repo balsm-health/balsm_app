@@ -55,6 +55,8 @@ class Messages implements i69n.I69nMessageBundle {
       "Last backup $when. It's been over a week, so back up now.";
   String get statusOffline => "Offline. Will back up when you're connected.";
   String get statusError => "The last backup didn't finish. It will try again.";
+  String statusSignedOut(String target) =>
+      "This device is signed out of $target.";
   String statusQuotaFull(String target) =>
       "Your $target storage is full. Free up space, then back up again.";
   String get statusOwnedElsewhere => "This backup is in use by another device.";
@@ -220,6 +222,7 @@ class Messages implements i69n.I69nMessageBundle {
   String cloudSyncsMany(String n) => "Syncs $n categories";
   String get cloudConnected => "Connected";
   String get cloudNotConnected => "Not connected";
+  String get cloudSignedOut => "Signed out";
   String get cloudBalsmSoon => "Backup coming soon";
   String get cloudBalsmSoonSync => "Backup coming soon · sync available";
   String get pwShow => "Show password";
@@ -227,6 +230,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get comingSoon => "Coming soon";
   String get cloudConnect => "Connect";
   String get cloudDisconnect => "Disconnect";
+  String get cloudTurnOff => "Turn off";
   String get secBackupHere => "Backup here";
   String get secBackup => "Backup";
   String get moveHere => "Move your backup here";
@@ -243,6 +247,8 @@ class Messages implements i69n.I69nMessageBundle {
   String disconnectTitle(String target) => "Disconnect $target?";
   String disconnectLineBackup(String target) =>
       "Backup stops. Your last backup stays in $target, and you can still restore it or delete it later.";
+  String disconnectLineNothing(String target) =>
+      "Backup stops. Nothing from this device was backed up to $target.";
   String get disconnectLineSync =>
       "Anything syncing to this cloud stops syncing.";
   String stStaleBody(String target, String date, String wifi) =>
@@ -253,6 +259,20 @@ class Messages implements i69n.I69nMessageBundle {
   String get stIcloudOutTitle => "This device is signed out of iCloud";
   String get stIcloudOutBody =>
       "Balsm can't reach your backup until you sign in to your Apple account in Settings. Nothing on this device is lost.";
+  String get stIcloudOutNeverBody =>
+      "Nothing is backed up yet. Sign in to your Apple account in Settings, then try again.";
+  String get outIcloudBody =>
+      "Nothing was backed up, and backup stays off. Sign in to your Apple account in Settings, then try again.";
+  String get outIcloudStill => "Still signed out of iCloud.";
+  String get outIcloudUnchanged =>
+      "This device is signed out of iCloud. Nothing was changed.";
+  String get outDriveTitle => "Google Drive isn't connected";
+  String get outDriveBody =>
+      "Nothing was backed up, and backup stays off. To use Google Drive, allow Balsm when Google asks.";
+  String get outDriveStill => "Google Drive still isn't connected.";
+  String outUse(String target) => "Use $target instead";
+  String get outLater =>
+      "You can turn backup on any time in Profile › Storage & cloud.";
   String get takeTitle => "Back up from this device?";
   String takeBody(String target) =>
       "This device starts its own backup in $target. The other device's backup stays as it is, and that device keeps backing up to it.";
@@ -336,6 +356,7 @@ class Messages implements i69n.I69nMessageBundle {
       "No copies yet. They show here after your first backup.";
   String get historyError =>
       "Couldn't load your backup history. Check your connection and try again.";
+  String get historyFailed => "Couldn't load your backup history. Try again.";
   String historyRestoreTitle(String date) => "Restore the copy from $date?";
   String get historyRestoreBody =>
       "This device may have newer changes than this copy. Next you choose: add only what's missing, or replace what's on the device.";
@@ -512,6 +533,8 @@ class Messages implements i69n.I69nMessageBundle {
         return statusOffline;
       case 'statusError':
         return statusError;
+      case 'statusSignedOut':
+        return statusSignedOut;
       case 'statusQuotaFull':
         return statusQuotaFull;
       case 'statusOwnedElsewhere':
@@ -768,6 +791,8 @@ class Messages implements i69n.I69nMessageBundle {
         return cloudConnected;
       case 'cloudNotConnected':
         return cloudNotConnected;
+      case 'cloudSignedOut':
+        return cloudSignedOut;
       case 'cloudBalsmSoon':
         return cloudBalsmSoon;
       case 'cloudBalsmSoonSync':
@@ -782,6 +807,8 @@ class Messages implements i69n.I69nMessageBundle {
         return cloudConnect;
       case 'cloudDisconnect':
         return cloudDisconnect;
+      case 'cloudTurnOff':
+        return cloudTurnOff;
       case 'secBackupHere':
         return secBackupHere;
       case 'secBackup':
@@ -806,6 +833,8 @@ class Messages implements i69n.I69nMessageBundle {
         return disconnectTitle;
       case 'disconnectLineBackup':
         return disconnectLineBackup;
+      case 'disconnectLineNothing':
+        return disconnectLineNothing;
       case 'disconnectLineSync':
         return disconnectLineSync;
       case 'stStaleBody':
@@ -818,6 +847,24 @@ class Messages implements i69n.I69nMessageBundle {
         return stIcloudOutTitle;
       case 'stIcloudOutBody':
         return stIcloudOutBody;
+      case 'stIcloudOutNeverBody':
+        return stIcloudOutNeverBody;
+      case 'outIcloudBody':
+        return outIcloudBody;
+      case 'outIcloudStill':
+        return outIcloudStill;
+      case 'outIcloudUnchanged':
+        return outIcloudUnchanged;
+      case 'outDriveTitle':
+        return outDriveTitle;
+      case 'outDriveBody':
+        return outDriveBody;
+      case 'outDriveStill':
+        return outDriveStill;
+      case 'outUse':
+        return outUse;
+      case 'outLater':
+        return outLater;
       case 'takeTitle':
         return takeTitle;
       case 'takeBody':
@@ -932,6 +979,8 @@ class Messages implements i69n.I69nMessageBundle {
         return historyEmpty;
       case 'historyError':
         return historyError;
+      case 'historyFailed':
+        return historyFailed;
       case 'historyRestoreTitle':
         return historyRestoreTitle;
       case 'historyRestoreBody':

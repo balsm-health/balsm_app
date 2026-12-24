@@ -1,3 +1,5 @@
+import 'dart:io' show SocketException;
+
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,6 +93,12 @@ void main() {
     await expectLater(store.get('p'), throwsA(isA<BackupUnavailableException>()));
     await expectLater(store.list('p'), throwsA(isA<BackupUnavailableException>()));
     await expectLater(store.deletePrefix('p'), throwsA(isA<BackupUnavailableException>()));
+  });
+
+  test('network maps to SocketException: no connection, to be retried on reconnect', () async {
+    reply = (_) => throw PlatformException(code: 'network', message: 'offline');
+
+    await expectLater(store.get('p'), throwsA(isA<SocketException>()));
   });
 
   test('other platform errors propagate', () async {

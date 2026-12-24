@@ -59,6 +59,7 @@ class BackupCloudScreen extends ConsumerWidget {
     final slots = ref.watch(backupCloudSlotsProvider);
     final target = cloud.target;
     final holds = target != null && prefs.enabled && prefs.target == target;
+    final signedOut = holds && ref.watch(syncStatusProvider.select(BackupService.signedOut));
 
     /// Connect, "Move your backup here" and "Back up to <cloud>": moves the
     /// backup here while it is on elsewhere, else starts one here.
@@ -90,7 +91,11 @@ class BackupCloudScreen extends ConsumerWidget {
                   _CloudHead(
                     m: m,
                     cloud: cloud,
-                    connected: holds,
+                    link: switch (holds) {
+                      true when signedOut => _CloudLink.signedOut,
+                      true => _CloudLink.connected,
+                      false => _CloudLink.none,
+                    },
                     onConnect: () => unawaited(bringHere()),
                     onDisconnect: () => unawaited(disconnect()),
                   ),
@@ -167,28 +172,74 @@ class BackupBadge extends StatelessWidget {
   }
 }
 
+/// Whether this device is linked to the cloud: not at all, holding the backup,
+/// or holding it while signed out of the account ([BackupService.signedOut]).
+enum _CloudLink { none, connected, signedOut }
+
 /// `BkCloudHead`: the cloud's mark, whether it is connected, and Disconnect
-/// or Connect. Balsm Cloud says "Coming soon" and offers neither. The account
+/// or Connect. Signed out of the account it says so, and the same button turns
+/// backup off (there is nothing to disconnect from). Balsm Cloud says "Coming soon" and offers neither. The account
 /// the cloud is connected as is not shown: the backup service does not expose
 /// it.
 class _CloudHead extends StatelessWidget {
   const _CloudHead({
     required this.m,
     required this.cloud,
-    required this.connected,
+    required this.link,
     required this.onConnect,
     required this.onDisconnect,
   });
 
   final Messages m;
   final BackupCloud cloud;
-  final bool connected;
+  final _CloudLink link;
   final VoidCallback onConnect;
   final VoidCallback onDisconnect;
 
   @override
   Widget build(BuildContext context) {
-    final soon = cloud.target == null;
+    final linked = link != _CloudLink.none;
+    final name = Row(
+      children: [
+        BackupCloudMark(cloud: cloud, size: 44),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            switch (link) {
+              _CloudLink.none => m.cloudNotConnected,
+              _CloudLink.connected => m.cloudConnected,
+              _CloudLink.signedOut => m.cloudSignedOut,
+            },
+            style: const TextStyle(
+              fontSize: FontSizes.body,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+    // Beside the name as designed; under it at large text, where there is no
+    // room for both.
+    final large = BalsmWindow.isLargeText(context);
+    final action = cloud.target == null
+        ? BackupBadge(text: m.comingSoon, muted: true)
+        : Semantics(
+            identifier: linked ? 'backup.cloudDisconnect' : 'backup.cloudConnect',
+            container: true,
+            child: PButton(
+              switch (link) {
+                _CloudLink.none => m.cloudConnect,
+                _CloudLink.connected => m.cloudDisconnect,
+                _CloudLink.signedOut => m.cloudTurnOff,
+              },
+              size: BtnSize.md,
+              block: large,
+              variant: linked ? BtnVariant.secondary : BtnVariant.soft,
+              color: linked ? AppColors.danger : null,
+              onTap: linked ? onDisconnect : onConnect,
+            ),
+          );
     return Container(
       padding: const EdgeInsetsDirectional.all(16),
       decoration: BoxDecoration(
@@ -196,43 +247,9 @@ class _CloudHead extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.lg),
         border: Border.all(color: AppColors.border),
       ),
-      child: Row(
-        children: [
-          BackupCloudMark(cloud: cloud, size: 44),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              connected ? m.cloudConnected : m.cloudNotConnected,
-              style: const TextStyle(
-                fontSize: FontSizes.body,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (soon)
-            BackupBadge(text: m.comingSoon, muted: true)
-          else if (connected)
-            Semantics(
-              identifier: 'backup.cloudDisconnect',
-              container: true,
-              child: PButton(
-                m.cloudDisconnect,
-                size: BtnSize.md,
-                variant: BtnVariant.secondary,
-                color: AppColors.danger,
-                onTap: onDisconnect,
-              ),
-            )
-          else
-            Semantics(
-              identifier: 'backup.cloudConnect',
-              container: true,
-              child: PButton(m.cloudConnect, size: BtnSize.md, variant: BtnVariant.soft, onTap: onConnect),
-            ),
-        ],
-      ),
+      child: large
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [name, action])
+          : Row(spacing: 8, children: [Expanded(child: name), action]),
     );
   }
 }
@@ -351,7 +368,7 @@ class _BackupOptions extends ConsumerWidget {
               icon: null,
               label: m.cellularTitle,
               sublabel: m.cellularSub(kWifiToken),
-              trailing: BackupSwitch(value: prefs.cellular, onChanged: prefs.setCellular),
+              trailing: BackupSwitch(label: m.cellularTitle, value: prefs.cellular, onChanged: prefs.setCellular),
             ),
           ],
         ),

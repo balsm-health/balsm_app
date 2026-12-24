@@ -9,19 +9,37 @@ import '../i18n/strings.i69n.dart';
 import '../storage_target.dart';
 import 'badges.dart';
 
-/// Whether this phone's journal goes to the backup cloud: backup is on and
-/// allowed, not paused, and not taken over by another phone. While paused
-/// (e.g. after a reinstall, so an older copy in the cloud is not replaced),
-/// or while another phone writes the backup (this one stopped, so one backup
-/// does not overwrite the other), nothing of this phone's reaches the cloud,
-/// so no screen may say it is there. Whether the copy there is current is the
-/// pill's question (`dataLocFor`), not this one.
+/// Whether this device's journal is in the backup cloud, or on its way there:
+/// what every "Device + iCloud" and "Syncing here" says. Whether the copy
+/// there is current is the pill's question (`dataLocFor`), not this one.
+///
+/// - Backup stopped here ([backupStopsHere]): no.
+/// - Nothing in the way (idle, syncing, synced): yes.
+/// - Held up for now (offline, an error, the cloud full, a password or space
+///   needed): only if an earlier backup got there. That copy is still in the
+///   cloud, so it is not said to be gone; with none ever made, nothing is
+///   there to claim.
 bool backupReachesCloud(PatientAppState s, SyncStatus status) =>
-    s.backup.active && !backupStopsHere.contains(status.state);
+    s.backup.active &&
+    !backupStopsHere(status) &&
+    switch (status.state) {
+      SyncState.idle || SyncState.syncing || SyncState.synced => true,
+      SyncState.offline ||
+      SyncState.error ||
+      SyncState.quotaFull ||
+      SyncState.needsPassword ||
+      SyncState.lowSpace =>
+        status.lastSyncedAt != null,
+      SyncState.paused || SyncState.ownedElsewhere => false,
+    };
 
-/// The states in which this phone does not back up at all until the patient
-/// acts: paused, or another phone now writes the backup.
-const Set<SyncState> backupStopsHere = {SyncState.paused, SyncState.ownedElsewhere};
+/// Whether this device does not back up at all until the patient acts: paused
+/// (e.g. after a reinstall, so an older copy in the cloud is not replaced),
+/// another device now writes the backup (this one stopped, so one backup does
+/// not overwrite the other), or signed out of the cloud's account. Nothing of
+/// this device's reaches the cloud meanwhile, so no screen may say it does.
+bool backupStopsHere(SyncStatus status) =>
+    status.state == SyncState.paused || status.state == SyncState.ownedElsewhere || BackupService.signedOut(status);
 
 /// Where a category's data is: the active backup target while backup reaches
 /// it ([backupReachesCloud]; the same for every category: the whole journal
@@ -36,7 +54,7 @@ List<StorageTarget> syncTargetsFor(DataCategory category, PatientAppState s, Syn
 /// The kinds of data that sync to the backup cloud [target] now, for that
 /// cloud's "Syncing here" and its row in "Your clouds" (the account module's
 /// `BackupCloudSlots.syncing`). Every kind while it holds the backup (the
-/// whole journal goes together), none otherwise, while paused, or while another phone holds it.
+/// whole journal goes together), none otherwise ([backupReachesCloud]).
 List<BackupSyncedCategory> syncedTo(BackupTarget target, PatientAppState s, SyncStatus status) {
   final cloud = storageTargetFor(target);
   return DataCategory.values

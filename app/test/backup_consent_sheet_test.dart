@@ -1,4 +1,4 @@
-import 'package:account/account.dart' show accountMessagesOf, accountStrings;
+import 'package:account/account.dart' show Messages, accountMessagesOf, accountStrings;
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/i18n/strings.i69n.dart';
@@ -241,6 +241,71 @@ void main() {
     expect(find.text(accountMessagesOf('en').passwordRequiredBody), findsNothing);
     expect(analytics.events, isEmpty);
     verifyNever(() => service.flush(manual: any(named: 'manual')));
+  });
+
+  for (final (lang, ar) in [('en', false), ('ar', true)]) {
+    group('iCloud picked on a device signed out of it, $lang', () {
+      late Messages m;
+
+      setUp(() async {
+        await accountStrings.loadFor(Locale(lang));
+        m = accountMessagesOf(lang);
+        when(() => service.connect(BackupTarget.icloud)).thenAnswer((_) async => false);
+      });
+
+      Future<PatientAppState> open(WidgetTester tester) async {
+        final s = await launch(tester, platform: TargetPlatform.iOS, ar: ar);
+        await turnOn(tester);
+        return s;
+      }
+
+      Future<void> tapId(WidgetTester tester, String id) async {
+        await tester.tap(find.bySemanticsIdentifier(id));
+        await frames(tester);
+      }
+
+      testWidgets('says so before going Home: signed out, nothing backed up, backup stays off', (tester) async {
+        final s = await open(tester);
+        expect(find.text(m.stIcloudOutTitle), findsOneWidget);
+        expect(find.text(m.outIcloudBody), findsOneWidget);
+        expect(s.backup.enabled, isFalse);
+        expect(await prefs.backupConsentAt(), isNull);
+        verifyNever(() => service.flush(manual: any(named: 'manual')));
+      });
+
+      testWidgets('Not now is a Not now: backup off, the ask does not come back', (tester) async {
+        final s = await open(tester);
+        await tapId(tester, 'backup.outNotNow');
+        expect(find.text('home'), findsOneWidget);
+        expect(s.backup.enabled, isFalse);
+        expect(await prefs.backupConsentDeclined(), isTrue);
+      });
+
+      testWidgets('signed in, then Try again: goes on to the lock and turns on', (tester) async {
+        final s = await open(tester);
+        when(() => service.connect(BackupTarget.icloud)).thenAnswer((_) async => true);
+        await tapId(tester, 'backup.outRetry');
+        await tapId(tester, 'backup.protectTurnOn');
+        expect((s.backup.enabled, s.backup.target), (true, BackupTarget.icloud));
+        verify(() => service.flush(manual: true)).called(1);
+      });
+
+      testWidgets('Google Drive instead: turns on there', (tester) async {
+        final s = await open(tester);
+        await tapId(tester, 'backup.outUseOther');
+        await tapId(tester, 'backup.protectTurnOn');
+        expect((s.backup.enabled, s.backup.target), (true, BackupTarget.drive));
+      });
+    });
+  }
+
+  testWidgets('a declined Google prompt says so instead of going Home as if it worked', (tester) async {
+    when(() => service.connect(BackupTarget.drive)).thenAnswer((_) async => false);
+    await launch(tester);
+    await turnOn(tester);
+    final m = accountMessagesOf('en');
+    expect(find.text(m.outDriveTitle), findsOneWidget);
+    expect(find.text(m.outDriveBody), findsOneWidget);
   });
 
   testWidgets("accept on iPhone: locked with the phone's key; Not now on the password keeps it optional",

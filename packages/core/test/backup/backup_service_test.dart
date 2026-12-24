@@ -1428,6 +1428,67 @@ void main() {
     });
   });
 
+  group('connect (iCloud account)', () {
+    BackupService withStatus(Future<String> Function() accountStatus) => BackupService(
+          bus: bus,
+          engineFor: (t) => engines[t]!,
+          status: status,
+          analytics: analytics,
+          settings: () async => settings,
+          onWifi: () async => wifi,
+          local: local,
+          localOwners: () async => owners,
+          icloudAccountStatus: accountStatus,
+        );
+
+    for (final (answer, connected) in [
+      ('available', true),
+      ('noAccount', false),
+      ('restricted', false),
+      // Not a sign-out: the run reports what it meets.
+      ('temporarilyUnavailable', true),
+    ]) {
+      test('$answer: connected is $connected', () async {
+        final svc = withStatus(() async => answer);
+        expect(await svc.connect(BackupTarget.icloud), connected);
+        svc.dispose();
+      });
+    }
+
+    test('a status that cannot be read is not a sign-out, and never throws', () async {
+      final svc = withStatus(() async => throw PlatformException(code: 'network'));
+      expect(await svc.connect(BackupTarget.icloud), isTrue);
+      svc.dispose();
+    });
+
+    test('asks iCloud nothing for Google Drive', () async {
+      var asked = 0;
+      final svc = withStatus(() async {
+        asked++;
+        return 'noAccount';
+      });
+      expect(await svc.connect(BackupTarget.drive), isTrue);
+      expect(asked, 0);
+      svc.dispose();
+    });
+
+    test('a run that meets no iCloud account reads as signed out', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      engines[BackupTarget.icloud]!.results.add(const BackupUnavailableException('No iCloud account'));
+      final svc = build();
+      await svc.flush(manual: true);
+      expect(BackupService.signedOut(status.current), isTrue);
+      svc.dispose();
+    });
+
+    test('offline is not signed out', () {
+      expect(
+        BackupService.signedOut(const SyncStatus(state: SyncState.offline, message: 'unavailable')),
+        isFalse,
+      );
+    });
+  });
+
   group('automatic backup frequency', () {
     Future<void> lastBackupDaysAgo(int days) =>
         local.writeToken(BackupService.lastSuccessStorageKey, clock.subtract(Duration(days: days)).toIso8601String());

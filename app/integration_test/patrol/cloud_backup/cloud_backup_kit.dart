@@ -27,6 +27,7 @@ import 'package:app/balsm_app/i18n/strings_ar.i69n.dart' as ar;
 import 'package:app/balsm_app/prefs.dart';
 import 'package:app/brands/balsm/main_balsm.dart' as app;
 import 'package:core/core.dart';
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -81,6 +82,23 @@ void cloudBackupTest(String description, Future<void> Function(PatrolIntegration
       semantics.dispose();
     }
   });
+}
+
+/// Makes iCloud answer as signed in on a simulator that has no Apple Account,
+/// so a test can reach the steps after "Where should your backup go?" (turning
+/// backup on stops there while the device is signed out). Nothing can be stored:
+/// every other call still answers "no account".
+void pretendSignedInToICloud(WidgetTester tester) {
+  const channel = MethodChannel('balsm/cloudkit');
+  final messenger = tester.binding.defaultBinaryMessenger
+    ..setMockMethodCallHandler(
+      channel,
+      (call) async => switch (call.method) {
+        'accountStatus' => 'available',
+        _ => throw PlatformException(code: 'noAccount'),
+      },
+    );
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 }
 
 /// Waits for [finder] to be on screen and hit-testable.

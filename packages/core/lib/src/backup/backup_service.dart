@@ -126,12 +126,14 @@ class BackupService {
     Future<bool> Function()? hasCloudCopy,
     Future<CloudQuota?> Function()? driveQuota,
     Future<bool> Function()? connectDrive,
+    Future<String> Function()? icloudAccountStatus,
     Future<bool> Function()? restorePending,
     Stream<bool>? onlineStream,
     void Function(BackupProgress? progress)? onProgress,
     Future<bool> Function()? keySyncs,
     DateTime Function()? now,
   })  : _connectDrive = connectDrive,
+        _icloudAccountStatus = icloudAccountStatus,
         _keySyncs = keySyncs,
         _now = now ?? DateTime.now,
         _restorePending = restorePending ?? (() async => false),
@@ -208,6 +210,9 @@ class BackupService {
   /// be shown (the background task), which never needs it.
   final Future<bool> Function()? _connectDrive;
 
+  /// `CloudKitBackupStore.accountStatus`; null where there is no iCloud.
+  final Future<String> Function()? _icloudAccountStatus;
+
   /// A restore has replaced the phone's data but is not settled (files still
   /// to restore, or its account not set up yet): the phone's accounts cannot
   /// be told, so nothing runs, writes or erases until it is.
@@ -248,11 +253,14 @@ class BackupService {
   /// Makes sure Balsm may write to [target] before it is saved as the
   /// target: Google Drive asks the user once (account picker, then the
   /// app-data permission); runs only ever use the permission silently.
-  /// False when the user cancelled or it could not be granted; iCloud needs
-  /// nothing. Never throws.
+  /// False when the user cancelled or it could not be granted. iCloud asks
+  /// nothing: false only when the device has no usable iCloud account; an
+  /// account that cannot be told (offline) counts as connected, and the run
+  /// reports what it meets. Never throws.
   Future<bool> connect(BackupTarget target) async {
+    if (target == BackupTarget.icloud) return !await _noICloudAccount();
     final connectDrive = _connectDrive;
-    if (target != BackupTarget.drive || connectDrive == null) return true;
+    if (connectDrive == null) return true;
     try {
       return await connectDrive();
     } on Object {
@@ -260,10 +268,22 @@ class BackupService {
     }
   }
 
+  Future<bool> _noICloudAccount() async {
+    try {
+      return const {'noAccount', 'restricted'}.contains(await _icloudAccountStatus?.call());
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Whether [s] means this device is signed out of the backup's cloud: the
+  /// last run met no iCloud account, or no Google Drive session. Nothing here
+  /// reaches the cloud until the patient signs in again.
+  static bool signedOut(SyncStatus s) => s.state == SyncState.error && s.message == 'unavailable';
+
   /// Whether [s] means Google Drive no longer lets Balsm in (the app-data
   /// permission was never granted or was revoked): [connect] fixes it.
-  static bool needsDriveConnect(SyncStatus s, BackupTarget target) =>
-      target == BackupTarget.drive && s.state == SyncState.error && s.message == 'unavailable';
+  static bool needsDriveConnect(SyncStatus s, BackupTarget target) => target == BackupTarget.drive && signedOut(s);
 
   /// Backs up now if allowed. [manual] runs ignore the Wi-Fi rule; nothing
   /// runs while disabled or paused.
@@ -499,6 +519,10 @@ class BackupService {
         props: {'target': target.name, 'error_class': errorClass},
         key: true,
       );
+
+  /// Whether [e], thrown by a read of the backup ([history], [checkHealth]),
+  /// means there is no connection, rather than some other failure.
+  static bool isNetworkError(Object e) => _errorClass(e) == 'network';
 
   static String _errorClass(Object e) => switch (e) {
         BackupUnavailableException() => 'unavailable',

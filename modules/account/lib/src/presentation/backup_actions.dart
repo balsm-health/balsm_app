@@ -10,6 +10,7 @@ import 'backup_format.dart';
 import 'i18n/i18n.dart';
 import 'screens/backup_protect_screen.dart';
 import 'screens/recovery_key_screen.dart';
+import 'widgets/backup_connect_sheet.dart';
 import 'widgets/backup_password_sheet.dart';
 import 'widgets/backup_ui.dart';
 
@@ -73,10 +74,12 @@ class BackupActions {
   }
 
   /// Turns backup on with [target]. A paused backup is only replaced after
-  /// the user was offered the restore. Google Drive then asks for its
-  /// permission, and how it is locked comes next ([chooseBackupProtection]);
-  /// cancelling either leaves backup as it was (nothing saved). Returns
-  /// whether backup is now on; the first run continues in the background.
+  /// the user was offered the restore. The cloud must then be reachable
+  /// ([connectBackupCloud]: signed in to iCloud, or Google Drive allowed; the
+  /// other cloud can be picked there instead), and how it is locked comes next
+  /// ([chooseBackupProtection]); leaving either leaves backup as it was
+  /// (nothing saved). Returns whether backup is now on; the first run
+  /// continues in the background.
   Future<bool> turnOn(BackupTarget target) async {
     final service = _service;
     final wasPaused = await service.isPaused();
@@ -89,15 +92,16 @@ class BackupActions {
         return false;
       }
     }
-    if (!await _connect(target) || !context.mounted) return false;
+    final cloud = await connectBackupCloud(context, m: m, service: service, target: target);
+    if (cloud == null || !context.mounted) return false;
     final protection = await chooseBackupProtection(context, m: m, service: service);
     if (protection == null || !context.mounted) return false;
     final password = protection.password;
     final prefs = _prefs;
     onBusy?.call(migrating: false);
-    await prefs.setTarget(target);
+    await prefs.setTarget(cloud);
     await prefs.setEnabled(true);
-    _analytics.logEvent('backup_enabled', props: {'target': target.name}, key: true);
+    _analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
     // The first run can take minutes: it goes on in the background and the
     // status and progress providers report it.
     unawaited(_firstRun(service, password: password, resume: wasPaused));
@@ -169,15 +173,20 @@ class BackupActions {
   /// [BackupService.connect], telling the user when it did not happen.
   Future<bool> _connect(BackupTarget target) async {
     final ok = await _service.connect(target);
-    if (!ok) _say(m.driveNotConnected);
+    if (!ok) _say(target == BackupTarget.icloud ? m.outIcloudUnchanged : m.driveNotConnected);
     return ok;
   }
 
   /// "Turn off backup?" (`BkSettings` sheet `stop`): one sheet asks what
   /// happens to the copy in the cloud, keeping it by default; then backup
   /// stops and, when chosen, that copy is deleted. Nothing on the phone is
-  /// touched.
+  /// touched. While signed out of the cloud its copy cannot be deleted from
+  /// here, so this is [disconnect]: backup stops and any copy there stays.
   Future<void> turnOff() async {
+    if (BackupService.signedOut(_status.current)) {
+      await disconnect();
+      return;
+    }
     final prefs = _prefs;
     final target = prefs.target;
     final at = _status.current.lastSyncedAt;
@@ -193,12 +202,15 @@ class BackupActions {
   /// "Disconnect `<cloud>`?" for the cloud that holds the backup: backup stops,
   /// the last backup stays there (restorable, deletable later), anything
   /// syncing to it stops, and this phone keeps everything. The same as
-  /// stopping without deleting: nothing in the cloud is deleted. Returns
+  /// stopping without deleting: nothing in the cloud is deleted. When nothing
+  /// was ever backed up, it says that instead of "your last backup stays".
+  /// Returns
   /// whether it was disconnected.
   Future<bool> disconnect() async {
     final prefs = _prefs;
     final target = prefs.target;
     final where = targetName(target);
+    final copyThere = _status.current.lastSyncedAt != null || prefs.hasKeptBackup;
     final ok = await _sheet<bool>(
       'backup/disconnect',
       (ctx) => BackupSheetFrame(
@@ -206,7 +218,10 @@ class BackupActions {
         closeLabel: m.close,
         icon: BackupCloudIcon(target: target, size: 32),
         children: [
-          BackupIconLine(icon: LucideIcons.cloudOff, text: m.disconnectLineBackup(where)),
+          BackupIconLine(
+            icon: LucideIcons.cloudOff,
+            text: copyThere ? m.disconnectLineBackup(where) : m.disconnectLineNothing(where),
+          ),
           BackupIconLine(icon: LucideIcons.refreshCw, text: m.disconnectLineSync),
           BackupIconLine(icon: LucideIcons.smartphone, text: m.deleteLinePhone),
           const SizedBox(height: 6),
@@ -833,6 +848,7 @@ String? backupStatusLine(Messages m, SyncStatus s, {required String targetName, 
   return switch (s.state) {
     SyncState.syncing => m.statusSyncing,
     SyncState.offline => m.statusOffline,
+    SyncState.error when BackupService.signedOut(s) => m.statusSignedOut(targetName),
     SyncState.error => m.statusError,
     SyncState.quotaFull => m.statusQuotaFull(targetName),
     SyncState.ownedElsewhere => m.statusOwnedElsewhere,

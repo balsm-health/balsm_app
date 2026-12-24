@@ -427,12 +427,15 @@ void main() {
       expect(find.text(m().signInGoogle), findsOneWidget);
     });
 
-    testWidgets('signed out of iCloud: says so, offers no button it cannot keep', (tester) async {
+    testWidgets('signed out of iCloud: says so, and offers to try again', (tester) async {
       final container = await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS);
-      container.read(syncStatusProvider.notifier).set(SyncState.error, message: 'unavailable');
+      container
+          .read(syncStatusProvider.notifier)
+          .set(SyncState.error, message: 'unavailable', lastSyncedAt: DateTime.now());
       await tester.pumpAndSettle();
       expect(inCard(find.text(m().stIcloudOutTitle)), findsOneWidget);
       expect(find.text(m().stIcloudOutBody), findsOneWidget);
+      expect(inCard(find.text(m().tryAgain)), findsOneWidget);
       expect(find.text(m().backupNow), findsNothing);
     });
 
@@ -640,7 +643,8 @@ void main() {
 
       expect(find.byType(TextFormField), findsNothing);
       expect(prefs.enabled, isFalse);
-      expect(find.text(m().driveNotConnected), findsOneWidget);
+      expect(find.text(m().outDriveTitle), findsOneWidget);
+      expect(find.text(m().outDriveBody), findsOneWidget);
       verifyNever(() => service.setPassword(any()));
     });
   });
@@ -1094,7 +1098,9 @@ void main() {
   group('Disconnect', () {
     testWidgets('says what happens; Cancel changes nothing', (tester) async {
       final prefs = _Prefs();
-      await pump(tester, prefs, cloud: BackupCloud.drive);
+      final container = await pump(tester, prefs, cloud: BackupCloud.drive);
+      container.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: DateTime.now());
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsIdentifier('backup.cloudDisconnect'));
       await tester.pumpAndSettle();
       expect(find.text(m().disconnectTitle(m().targetDrive)), findsOneWidget);

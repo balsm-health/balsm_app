@@ -4449,6 +4449,10 @@ class StorageStrings_ar extends StorageStrings {
       "النسخ متوقف مؤقتًا، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
   String get loc_other_sub =>
       "جهاز آخر ينسخ إلى هنا الآن، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
+  String loc_signedout_sub(String cloud) =>
+      "الجهاز غير مسجّل في $cloud، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
+  String loc_signedout_kept_sub(String cloud, String when) =>
+      "الجهاز غير مسجّل في $cloud، فلا يُنسخ شيء جديد. تبقى نسختك الأخيرة ($when) في حسابك.";
   String get loc_care_sub =>
       "يُزامَن فريق رعايتك هنا أيضًا حتى لا تفقده إن ضاع جهازك.";
   String get loc_not_sync =>
@@ -4659,6 +4663,10 @@ class StorageStrings_ar extends StorageStrings {
         return loc_paused_sub;
       case 'loc_other_sub':
         return loc_other_sub;
+      case 'loc_signedout_sub':
+        return loc_signedout_sub;
+      case 'loc_signedout_kept_sub':
+        return loc_signedout_kept_sub;
       case 'loc_care_sub':
         return loc_care_sub;
       case 'loc_not_sync':

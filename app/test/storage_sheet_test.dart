@@ -5,7 +5,7 @@ import 'package:app/balsm_app/i18n/strings.i69n.dart';
 import 'package:app/balsm_app/kit.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/storage_target.dart';
-import 'package:app/balsm_app/widgets/backup_step.dart' show backupWhen;
+import 'package:app/balsm_app/widgets/backup_step.dart' show backupCloudName, backupWhen;
 import 'package:app/balsm_app/widgets/data_loc_pill.dart';
 import 'package:app/balsm_app/widgets/storage_locations.dart';
 import 'package:app/balsm_app/widgets/storage_overview.dart';
@@ -35,6 +35,46 @@ Future<void> frames(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+const _signedOut = SyncStatus(state: SyncState.error, message: 'unavailable');
+final DateTime _yesterday = DateTime.now().subtract(const Duration(days: 1));
+
+/// State, whether an earlier backup is in the cloud, then what is said: that
+/// the data is in the cloud (or on its way), and the pill.
+final List<(String, SyncStatus, bool, DataLoc)> _placesByState = [
+  ('idle, never backed up', const SyncStatus(), true, DataLoc.pending),
+  ('idle, backed up', SyncStatus(lastSyncedAt: _yesterday), true, DataLoc.backed),
+  ('first run', const SyncStatus(state: SyncState.syncing), true, DataLoc.backed),
+  ('a later run', SyncStatus(state: SyncState.syncing, lastSyncedAt: _yesterday), true, DataLoc.backed),
+  ('synced, no date', const SyncStatus(state: SyncState.synced), true, DataLoc.pending),
+  ('synced', SyncStatus(state: SyncState.synced, lastSyncedAt: _yesterday), true, DataLoc.backed),
+  ('offline, never backed up', const SyncStatus(state: SyncState.offline), false, DataLoc.pending),
+  ('offline', SyncStatus(state: SyncState.offline, lastSyncedAt: _yesterday), true, DataLoc.pending),
+  ('error, never backed up', const SyncStatus(state: SyncState.error, message: 'other'), false, DataLoc.pending),
+  (
+    'error',
+    SyncStatus(state: SyncState.error, message: 'other', lastSyncedAt: _yesterday),
+    true,
+    DataLoc.pending,
+  ),
+  ('signed out, never backed up', _signedOut, false, DataLoc.phone),
+  (
+    'signed out',
+    SyncStatus(state: SyncState.error, message: 'unavailable', lastSyncedAt: _yesterday),
+    false,
+    DataLoc.phone,
+  ),
+  ('cloud full, never backed up', const SyncStatus(state: SyncState.quotaFull), false, DataLoc.pending),
+  ('cloud full', SyncStatus(state: SyncState.quotaFull, lastSyncedAt: _yesterday), true, DataLoc.pending),
+  ('password needed, never backed up', const SyncStatus(state: SyncState.needsPassword), false, DataLoc.pending),
+  ('password needed', SyncStatus(state: SyncState.needsPassword, lastSyncedAt: _yesterday), true, DataLoc.pending),
+  ('low space, never backed up', const SyncStatus(state: SyncState.lowSpace), false, DataLoc.pending),
+  ('low space', SyncStatus(state: SyncState.lowSpace, lastSyncedAt: _yesterday), true, DataLoc.pending),
+  ('paused, never backed up', const SyncStatus(state: SyncState.paused), false, DataLoc.phone),
+  ('paused', SyncStatus(state: SyncState.paused, lastSyncedAt: _yesterday), false, DataLoc.phone),
+  ('another device, never backed up', const SyncStatus(state: SyncState.ownedElsewhere), false, DataLoc.phone),
+  ('another device', SyncStatus(state: SyncState.ownedElsewhere, lastSyncedAt: _yesterday), false, DataLoc.phone),
+];
 
 void main() {
   late _Service service;
@@ -335,6 +375,90 @@ void main() {
       expect(find.text(st(s).store_device_only_sum), findsOneWidget);
       expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsNothing);
     });
+
+    // One decision for every state, with and without an earlier backup: which
+    // places "What syncs, and where" names, and what the pill says.
+    for (final (name, status, inCloud, loc) in _placesByState) {
+      test('$name: the cloud is named: $inCloud; the pill: ${loc.name}', () async {
+        final s = stateWith();
+        await s.backup.setTarget(BackupTarget.icloud);
+        await s.backup.setEnabled(true);
+        expect(syncTargetsFor(DataCategory.meds, s, status).contains(StorageTarget.icloud), inCloud);
+        expect(syncedTo(BackupTarget.icloud, s, status).isNotEmpty, inCloud, reason: '"Syncing here" agrees');
+        expect(dataLocFor(s, status), loc);
+      });
+    }
+
+    test('every sync state is decided, both ways', () {
+      final decided = _placesByState.map((p) => (p.$2.state, p.$2.lastSyncedAt != null)).toSet();
+      expect(decided, SyncState.values.expand((s) => [(s, true), (s, false)]).toSet());
+    });
+
+    test('signed out: the care team keeps its own place in Balsm Cloud', () async {
+      final s = stateWith(care: true);
+      await s.backup.setTarget(BackupTarget.icloud);
+      await s.backup.setEnabled(true);
+      expect(syncTargetsFor(DataCategory.care, s, _signedOut), [StorageTarget.balsmCloud]);
+    });
+
+    for (final (lang, target) in [
+      (LanguageCode.en, BackupTarget.icloud),
+      (LanguageCode.en, BackupTarget.drive),
+      (LanguageCode.ar, BackupTarget.icloud),
+      (LanguageCode.ar, BackupTarget.drive),
+    ]) {
+      group('signed out of ${target.name}, ${lang.name}', () {
+        Future<(PatientAppState, ProviderContainer)> open(WidgetTester tester, SyncStatus status, Widget home) async {
+          final s = stateWith()..setLang(lang);
+          await s.backup.setTarget(target);
+          await s.backup.setEnabled(true);
+          final c = await pumpApp(tester, s, home, platform: TargetPlatform.iOS);
+          c.read(syncStatusProvider.notifier).current = status;
+          await frames(tester);
+          return (s, c);
+        }
+
+        const pill = Scaffold(body: Center(child: DataLocPill(category: DataCategory.meds)));
+        final list = Builder(
+          builder: (context) => Scaffold(
+            body: SingleChildScrollView(child: StorageSyncList(s: AppScope.of(context))),
+          ),
+        );
+
+        testWidgets('What syncs, and where names no cloud for any category', (tester) async {
+          final (s, _) = await open(tester, _signedOut, list);
+          expect(find.text(st(s).store_device_only_sum), findsNWidgets(DataCategory.values.length));
+          expect(find.text(st(s).store_device_plus(backupCloudName(s, target))), findsNothing);
+        });
+
+        testWidgets("a category's sheet says why it is only here", (tester) async {
+          final (s, _) = await open(tester, _signedOut, list);
+          await tester.tap(find.bySemanticsIdentifier('storage.category.meds'));
+          await frames(tester);
+          expect(find.text(st(s).loc_signedout_sub(backupCloudName(s, target))), findsOneWidget);
+          expect(find.text(st(s).store_cat_pending(backupCloudName(s, target))), findsNothing);
+        });
+
+        testWidgets('the pill says only on this device, and its sheet says why', (tester) async {
+          final (s, _) = await open(tester, _signedOut, pill);
+          expect(find.text(st(s).loc_phone), findsOneWidget);
+          await tester.tap(find.byType(DataLocPill));
+          await frames(tester);
+          expect(find.text(st(s).loc_signedout_sub(backupCloudName(s, target))), findsOneWidget);
+        });
+
+        testWidgets('with an earlier backup, the sheet says it stays in the account', (tester) async {
+          final at = DateTime.now().subtract(const Duration(days: 1));
+          final (s, _) = await open(tester, _signedOut.copyWith(message: 'unavailable', lastSyncedAt: at), pill);
+          await tester.tap(find.byType(DataLocPill));
+          await frames(tester);
+          expect(
+            find.text(st(s).loc_signedout_kept_sub(backupCloudName(s, target), backupWhen(s, at))),
+            findsOneWidget,
+          );
+        });
+      });
+    }
 
     testWidgets('with backup off: Only on this phone, and the sheet says it goes with a lost phone', (tester) async {
       final s = stateWith();
