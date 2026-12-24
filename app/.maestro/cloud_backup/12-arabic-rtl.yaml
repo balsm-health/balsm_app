@@ -108,7 +108,7 @@ env:
     id: "restore.open"
 - extendedWaitUntil:
     # Settings' "Restore from a backup" lists the backups first.
-    visible: "الاسترجاع من نسخة احتياطية|أهلاً بعودتك|أدخل كلمة مرور النسخة|.*؟"
+    visible: "الاسترجاع من نسخة احتياطية|أهلًا بعودتك|أدخل كلمة مرور النسخة|.*؟"
     timeout: 60000
 - takeScreenshot: 12-restore-ar
 # Every string on the screen must be Arabic: the backup dates must not be

@@ -67,7 +67,7 @@ class Messages_ar extends Messages {
   String agoMinutes(String n) => "قبل $n د";
   String agoHours(String n) => "قبل $n س";
   String agoDays(String n) => "قبل $n ي";
-  String get backUpSeparately => "النسخ من هذا الهاتف بدلاً منه";
+  String get backUpSeparately => "النسخ من هذا الهاتف بدلًا منه";
   String get backupNotRun => "لم يتم تشغيل النسخ الاحتياطي.";
   String get cellularTitle => "النسخ عبر بيانات الهاتف";
   String get passwordAdd => "إضافة كلمة مرور";
@@ -79,7 +79,7 @@ class Messages_ar extends Messages {
   String get passwordRequiredBody =>
       "تُقفل نسختك بهذه الكلمة، وستحتاجها لاسترجاعها على هاتف جديد.";
   String get passwordOptionalBody =>
-      "اختياري. نسختك مقفلة أصلاً بمفتاح هاتفك. كلمة المرور قفل ثانٍ، وتفتح النسخة على أي هاتف.";
+      "اختياري. نسختك مقفلة أصلًا بمفتاح هاتفك. كلمة المرور قفل ثانٍ، وتفتح النسخة على أي هاتف.";
   String get passwordField => "كلمة المرور";
   String get passwordConfirmField => "أعد كتابتها";
   String get passwordSave => "حفظ والمتابعة";
@@ -130,33 +130,33 @@ class Messages_ar extends Messages {
       "آخر نسخة: $when في $target · $size";
   String stNeverBody(String target) => "انسخ الآن لإنشاء أول نسخة في $target.";
   String stStaleTitleFew(String n) => "لا نسخة احتياطية منذ $n أيام";
-  String stStaleTitleMany(String n) => "لا نسخة احتياطية منذ $n يوماً";
+  String stStaleTitleMany(String n) => "لا نسخة احتياطية منذ $n يومًا";
   String get stOfflineTitle => "في انتظار الإنترنت";
   String get stOfflineBody =>
       "ستبدأ النسخة التالية عند الاتصال. لم يضع شيء من هاتفك.";
   String get stErrorTitle => "لم تكتمل آخر نسخة";
-  String get stErrorBody => "سيحاول بلسم مجدداً تلقائياً. لم يضع شيء من هاتفك.";
+  String get stErrorBody => "سيحاول بلسم مجددًا تلقائيًا. لم يضع شيء من هاتفك.";
   String stDriveTitle(String target) => "تم تسجيل الخروج من $target";
   String stFullTitle(String target) => "مساحة $target ممتلئة";
   String stFullIcloudBody(String target) =>
-      "لا مكان للنسخة في $target. أفرغ بعض المساحة من إعدادات الآيفون، ثم حاول مجدداً.";
+      "لا مكان للنسخة في $target. أفرغ بعض المساحة من إعدادات الآيفون، ثم حاول مجددًا.";
   String stFullDriveBody(String need, String free) =>
       "تحتاج النسخة $need، والمتاح $free فقط.";
   String stFullBody(String target) =>
-      "لا مكان للنسخة في $target. أفرغ بعض المساحة، ثم حاول مجدداً.";
-  String get tryAgain => "حاول مجدداً";
+      "لا مكان للنسخة في $target. أفرغ بعض المساحة، ثم حاول مجددًا.";
+  String get tryAgain => "حاول مجددًا";
   String get stLowTitle => "هاتفك شبه ممتلئ";
   String stLowBody(String size) =>
-      "يحتاج بلسم نحو $size فارغة لتجهيز النسخة. أفرغ بعض المساحة ثم حاول مجدداً.";
+      "يحتاج بلسم نحو $size فارغة لتجهيز النسخة. أفرغ بعض المساحة ثم حاول مجددًا.";
   String get stLowBodyUnknown =>
-      "يحتاج بلسم مساحة فارغة أكبر لتجهيز النسخة. أفرغ بعض المساحة ثم حاول مجدداً.";
+      "يحتاج بلسم مساحة فارغة أكبر لتجهيز النسخة. أفرغ بعض المساحة ثم حاول مجددًا.";
   String get seeSpace => "ما الذي يشغل المساحة؟";
   String get stNeedPwTitle => "أضف كلمة مرور للنسخة";
   String stNeedPwBody(String target) =>
       "النسخ إلى $target يحتاج كلمة مرور. لن يُرفع شيء قبل إضافتها.";
-  String get stPausedTitle => "النسخ متوقف مؤقتاً";
+  String get stPausedTitle => "النسخ متوقف مؤقتًا";
   String stPausedBody(String target) =>
-      "النسخ متوقف مؤقتاً حتى لا تُستبدل نسختك في $target. يمكنك استرجاعها إلى هذا الهاتف.";
+      "النسخ متوقف مؤقتًا حتى لا تُستبدل نسختك في $target. يمكنك استرجاعها إلى هذا الهاتف.";
   String get stOtherTitle => "هاتف آخر يستخدم هذه النسخة الآن";
   String stOtherBodyNamed(String device, String target) =>
       "بدأ «$device» النسخ إلى $target نفسه. توقف هذا الهاتف عن النسخ حتى لا تُكتب نسخة فوق أخرى.";
@@ -171,16 +171,16 @@ class Messages_ar extends Messages {
       "عند الإيقاف، ننسخ على $wifi فقط. قد تُحتسب رسوم بيانات.";
   String get passwordAddSub => "اختياري. قفل ثانٍ يفتح النسخة على أي هاتف.";
   String passwordAddRequiredSub(String target) => "مطلوبة للنسخ إلى $target";
-  String get passwordChangeSub => "تُقفل النسخة بالكلمة الجديدة فوراً";
+  String get passwordChangeSub => "تُقفل النسخة بالكلمة الجديدة فورًا";
   String get passwordRemoveSub => "تبقى مقفلة بمفتاح هاتفك";
-  String get pwRequiredAndroid => "كلمة المرور مطلوبة دائماً على أندرويد.";
+  String get pwRequiredAndroid => "كلمة المرور مطلوبة دائمًا على أندرويد.";
   String get restoreSub => "يسأل قبل تغيير أي شيء على هذا الهاتف";
   String get stopRowSub => "تختار: إبقاء آخر نسخة أو حذفها";
   String deleteRowSub(String target) => "من $target. يبقى ما على الهاتف.";
   String get stopKeep => "إبقاء النسخ الاحتياطي";
   String get deleteTitle => "حذف النسخة الاحتياطية؟";
   String deleteLineCloud(String target) =>
-      "نحذف النسخة من $target نهائياً ونوقف النسخ.";
+      "نحذف النسخة من $target نهائيًا ونوقف النسخ.";
   String get deleteLinePhone => "كل ما على هذا الهاتف يبقى كما هو.";
   String get deleteAck => "أفهم أنه لا يمكن التراجع";
   String moveTitle(String target) => "النقل إلى $target؟";
@@ -212,11 +212,11 @@ class Messages_ar extends Messages {
   String cloudSyncsMany(String n) => "مزامنة $n فئات";
   String get cloudConnected => "مربوط";
   String get cloudNotConnected => "غير مربوط";
-  String get cloudBalsmSoon => "النسخ قريباً";
-  String get cloudBalsmSoonSync => "النسخ قريباً · المزامنة متاحة";
+  String get cloudBalsmSoon => "النسخ قريبًا";
+  String get cloudBalsmSoonSync => "النسخ قريبًا · المزامنة متاحة";
   String get pwShow => "إظهار كلمة المرور";
   String get pwHide => "إخفاء كلمة المرور";
-  String get comingSoon => "قريباً";
+  String get comingSoon => "قريبًا";
   String get cloudConnect => "ربط";
   String get cloudDisconnect => "فصل";
   String get secBackupHere => "النسخة الاحتياطية هنا";
@@ -227,19 +227,19 @@ class Messages_ar extends Messages {
   String backUpTo(String target) => "النسخ الاحتياطي إلى $target";
   String get backUpToSub => "نسخة مقفلة من كل شيء على هذا الهاتف";
   String get balsmSoonNote =>
-      "النسخ إلى بلسم كلاود قريباً، مقفل بالطريقة نفسها.";
+      "النسخ إلى بلسم كلاود قريبًا، مقفل بالطريقة نفسها.";
   String get secSyncingHere => "ما يُزامَن هنا";
   String get syncingRow => "يُزامَن";
   String get syncingNone =>
       "لا يُزامَن شيء هنا بعد. راجع «ما يُزامَن وإلى أين» في التخزين والسحابة.";
   String disconnectTitle(String target) => "فصل $target؟";
   String disconnectLineBackup(String target) =>
-      "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقاً.";
+      "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقًا.";
   String get disconnectLineSync => "تتوقف مزامنة أي بيانات إلى هذه السحابة.";
   String stStaleBody(String target, String date, String wifi) =>
-      "آخر نسخة في $target كانت يوم $date. لم يتمكن بلسم من النسخ تلقائياً؛ انسخ الآن وأنت على $wifi.";
+      "آخر نسخة في $target كانت يوم $date. لم يتمكن بلسم من النسخ تلقائيًا؛ انسخ الآن وأنت على $wifi.";
   String stDriveBody(String target) =>
-      "لا يستطيع بلسم الوصول إلى نسختك في $target. سجّل الدخول مجدداً لمتابعة النسخ. لم يضع شيء من هاتفك.";
+      "لا يستطيع بلسم الوصول إلى نسختك في $target. سجّل الدخول مجددًا لمتابعة النسخ. لم يضع شيء من هاتفك.";
   String get signInGoogle => "تسجيل الدخول إلى جوجل";
   String get stIcloudOutTitle => "هذا الآيفون غير مسجّل في آي كلاود";
   String get stIcloudOutBody =>
@@ -248,11 +248,11 @@ class Messages_ar extends Messages {
   String takeBody(String target) =>
       "يبدأ هذا الهاتف نسخة خاصة به في $target. تبقى نسخة الهاتف الآخر كما هي، ويتابع ذلك الهاتف النسخ إليها.";
   String get takeNote =>
-      "إن كان على ذلك الهاتف ما ليس هنا، استرجعه هنا أولاً حتى لا يضيع.";
-  String get takeRestoreFirst => "استرجاع نسختها أولاً";
+      "إن كان على ذلك الهاتف ما ليس هنا، استرجعه هنا أولًا حتى لا يضيع.";
+  String get takeRestoreFirst => "استرجاع نسختها أولًا";
   String get takeConfirm => "النسخ من هذا الهاتف";
   String get incrLine =>
-      "بعد النسخة الأولى نرفع الملفات الجديدة والمعدّلة فقط، لذا يكون النسخ سريعاً وخفيفاً.";
+      "بعد النسخة الأولى نرفع الملفات الجديدة والمعدّلة فقط، لذا يكون النسخ سريعًا وخفيفًا.";
   String get secYourBackup => "النسخة وما فيها";
   String get whatsInTitle => "ما الذي في نسختك؟";
   String get whatsInSub => "كل اليوميات والملفات. لا تشمل إعدادات هذا الهاتف.";
@@ -267,15 +267,15 @@ class Messages_ar extends Messages {
   String get whatsInMaps =>
       "خرائط بلا إنترنت: لا تُنسخ؛ نزّلها من جديد بعد الاسترجاع";
   String get whatsInDeleted =>
-      "حين تحذف ملفاً أو حساباً، يُزال من النسخة أيضاً في النسخ التالي.";
-  String get gotIt => "حسناً";
+      "حين تحذف ملفًا أو حسابًا، يُزال من النسخة أيضًا في النسخ التالي.";
+  String get gotIt => "حسنًا";
   String get turnOffBody => "لن ننسخ أي شيء جديد. ماذا نفعل بالنسخة الموجودة؟";
   String get turnOffChoice => "النسخة الموجودة";
   String turnOffKeep(String target) => "إبقاؤها في $target";
   String turnOffKeepSub(String date) =>
-      "نسخة $date تبقى، ويمكنك الاسترجاع منها لاحقاً.";
+      "نسخة $date تبقى، ويمكنك الاسترجاع منها لاحقًا.";
   String get turnOffKeepSubNoDate =>
-      "آخر نسخة تبقى، ويمكنك الاسترجاع منها لاحقاً.";
+      "آخر نسخة تبقى، ويمكنك الاسترجاع منها لاحقًا.";
   String get turnOffDelete => "حذفها";
   String turnOffDeleteSub(String target) =>
       "تُحذف من $target مع كل نسخها السابقة.";
@@ -297,13 +297,13 @@ class Messages_ar extends Messages {
       "في $date لم يُفتح جزء من النسخة. انسخ الآن لصنع نسخة كاملة جديدة.";
   String get healthNeverTitle => "لم تُفحص بعد";
   String get healthNeverBody =>
-      "نفتح نسخة تجريبية مرة في الأسبوع تقريباً لنتأكد أن نسختك قابلة للاسترجاع.";
+      "نفتح نسخة تجريبية مرة في الأسبوع تقريبًا لنتأكد أن نسختك قابلة للاسترجاع.";
   String get healthCheckNow => "افحص الآن";
-  String get healthCouldNotCheck => "تعذّر الفحص الآن. حاول لاحقاً.";
+  String get healthCouldNotCheck => "تعذّر الفحص الآن. حاول لاحقًا.";
   String get healthNothingYet =>
       "لا شيء لفحصه بعد: لم يصنع هذا الهاتف نسخة هنا.";
   String get healthNothingPaused =>
-      "لا شيء لفحصه والنسخ متوقف مؤقتاً. استرجع نسختك، أو انسخ هذا الهاتف أولاً.";
+      "لا شيء لفحصه والنسخ متوقف مؤقتًا. استرجع نسختك، أو انسخ هذا الهاتف أولًا.";
   String get healthNothingOther =>
       "لا شيء لفحصه هنا: هاتف آخر ينسخ إلى هذه النسخة الآن.";
   String get historyTitle => "سجل النسخ";
@@ -311,25 +311,25 @@ class Messages_ar extends Messages {
   String historyNote(String target) =>
       "نحتفظ في $target بنسخة لكل يوم من آخر 7 أيام، ونسخة لكل أسبوع من الأسابيع الأربعة قبلها. تُحفظ ملفاتك مرة واحدة وتشترك فيها كل النسخ، لذا لا تأخذ النسخ القديمة مساحة تُذكر.";
   String get historyDays => "آخر 7 أيام";
-  String get historyWeekly => "أسبوعياً";
+  String get historyWeekly => "أسبوعيًا";
   String get historyLatest => "الأحدث";
   String get historyEarlier => "نسخة سابقة";
   String historyFrom(String size, String device) => "$size · من $device";
   String get historyBeforeRestore => "حُفظت قبل استرجاع";
-  String get historyFooter => "النسخ الأقدم تُحذف تلقائياً";
+  String get historyFooter => "النسخ الأقدم تُحذف تلقائيًا";
   String get historyEmpty => "لا نسخ بعد. تظهر هنا بعد أول نسخة احتياطية.";
   String get historyError =>
-      "تعذّر تحميل سجل النسخ. تحقق من الاتصال وحاول مجدداً.";
+      "تعذّر تحميل سجل النسخ. تحقق من الاتصال وحاول مجددًا.";
   String historyRestoreTitle(String date) => "الاسترجاع من نسخة $date؟";
   String get historyRestoreBody =>
       "قد تكون على هذا الهاتف تغييرات أحدث من هذه النسخة. في الخطوة التالية تختار: إضافة ما ينقص فقط، أو استبدال ما على الهاتف.";
   String get historyRestoreNote => "لا يتغير شيء قبل أن تختار.";
   String get historyContinue => "متابعة";
   String get freqTitle => "النسخ التلقائي";
-  String get freqDaily => "يومياً";
-  String get freqWeekly => "أسبوعياً";
-  String get freqMonthly => "شهرياً";
-  String get freqManual => "يدوياً فقط";
+  String get freqDaily => "يوميًا";
+  String get freqWeekly => "أسبوعيًا";
+  String get freqMonthly => "شهريًا";
+  String get freqManual => "يدويًا فقط";
   String freqNote(String wifi) =>
       "يعمل النسخ التلقائي في الخلفية، على $wifi ما لم تسمح ببيانات الهاتف. يمكنك النسخ الآن في أي وقت.";
   String get recoveryKeyTitle => "مفتاح الاسترداد";
@@ -346,23 +346,23 @@ class Messages_ar extends Messages {
   String get recoveryKeyRemoved => "أُزيل مفتاح الاسترداد";
   String get rkHeadline => "مفتاح الاسترداد";
   String get rkBody =>
-      "بهذا المفتاح تفتح نسختك على هاتف جديد إن لم يكن مفتاح النسخة معك. احفظه بعيداً عن هذا الهاتف: في مدير كلمات المرور أو مكتوباً في مكان آمن.";
+      "بهذا المفتاح تفتح نسختك على هاتف جديد إن لم يكن مفتاح النسخة معك. احفظه بعيدًا عن هذا الهاتف: في مدير كلمات المرور أو مكتوبًا في مكان آمن.";
   String get rkCopy => "نسخ";
   String get rkCopied => "نُسخ";
   String get rkWarn =>
-      "لا تحتفظ بلسم بنسخة منه. إن ضاع المفتاح وكلمة المرور معاً، لا يمكن فتح النسخة.";
+      "لا تحتفظ بلسم بنسخة منه. إن ضاع المفتاح وكلمة المرور معًا، لا يمكن فتح النسخة.";
   String get rkAck => "حفظت المفتاح في مكان آمن خارج هذا الهاتف";
   String get rkDone => "تم";
-  String get rkInsteadAndroid => "تفعيل قفل الشاشة بدلاً من ذلك";
-  String get rkInsteadIos => "تشغيل سلسلة مفاتيح آي كلاود بدلاً من ذلك";
+  String get rkInsteadAndroid => "تفعيل قفل الشاشة بدلًا من ذلك";
+  String get rkInsteadIos => "تشغيل سلسلة مفاتيح آي كلاود بدلًا من ذلك";
   String get rkError =>
-      "تعذّر إنشاء مفتاح الاسترداد. تحقق من الاتصال وحاول مجدداً.";
-  String get keyCardTitle => "نسختك تحتاج قفلاً";
+      "تعذّر إنشاء مفتاح الاسترداد. تحقق من الاتصال وحاول مجددًا.";
+  String get keyCardTitle => "نسختك تحتاج قفلًا";
   String get keyCardIos =>
       "سلسلة مفاتيح آي كلاود متوقفة، لذا لا يُحفظ مفتاح النسخة. شغّلها، أو اختر كلمة مرور للنسخة.";
   String get useAnotherAccount => "استخدام حساب آخر";
   String get passwordRequiredBodyIos =>
-      "سلسلة مفاتيح آي كلاود متوقفة، لذا تُقفل نسختك بهذه الكلمة بدلاً من ذلك. ستحتاجها لاسترجاعها على هاتف جديد.";
+      "سلسلة مفاتيح آي كلاود متوقفة، لذا تُقفل نسختك بهذه الكلمة بدلًا من ذلك. ستحتاجها لاسترجاعها على هاتف جديد.";
   String get passwordAddKeySub => "مطلوبة حتى يُحفظ مفتاح هاتفك بأمان";
   String get pwRequiredIos =>
       "كلمة المرور مطلوبة لأن سلسلة مفاتيح آي كلاود متوقفة. شغّلها لتصبح اختيارية.";
@@ -383,14 +383,14 @@ class Messages_ar extends Messages {
   String get keyCardTurnOn => "تشغيل سلسلة مفاتيح آي كلاود";
   String get keyCardPassword => "اختيار كلمة مرور للنسخة";
   String get keychainHowTo =>
-      "من الإعدادات › اسمك › آي كلاود › كلمات المرور وسلسلة المفاتيح. سنتحقق مجدداً عند عودتك.";
+      "من الإعدادات › اسمك › آي كلاود › كلمات المرور وسلسلة المفاتيح. سنتحقق مجددًا عند عودتك.";
   String get protectTitle => "مقفلة بمفتاح هاتفك";
   String get protectBody =>
       "قبل أن تغادر النسخة هاتفك، نقفلها بمفتاح يُحفظ في سلسلة مفاتيح آي كلاود. لا كلمة مرور تتذكرها.";
   String get protectNewPhone => "على هاتف جديد";
   String get protectStepAccount => "سجّل الدخول بحساب Apple نفسه";
   String get protectStepUnlock => "افتحها ببصمة الوجه أو رمز الآيفون";
-  String get protectAddPassword => "إضافة كلمة مرور أيضاً";
+  String get protectAddPassword => "إضافة كلمة مرور أيضًا";
   String get protectRecoveryTitle => "ستنتقل بين آيفون وأندرويد؟";
   String get protectRecoverySub =>
       "احفظ مفتاح استرداد. مفتاح الهاتف لا ينتقل بينهما.";
@@ -400,7 +400,7 @@ class Messages_ar extends Messages {
       "نقفل النسخة بمفتاح يُحفظ في سلسلة مفاتيح آي كلاود، وهي متوقفة الآن. بدونها نحتاج كلمة مرور للنسخة.";
   String get noSyncNote =>
       "من الإعدادات › اسمك › آي كلاود › كلمات المرور وسلسلة المفاتيح. نعيدك إلى هنا بعد تشغيلها.";
-  String get noSyncUsePassword => "استخدام كلمة مرور للنسخة بدلاً من ذلك";
+  String get noSyncUsePassword => "استخدام كلمة مرور للنسخة بدلًا من ذلك";
   String get moveLinePassword =>
       "النسخة تحتاج كلمة مرور، سنطلبها في الخطوة التالية.";
   String get stepBack => "رجوع";

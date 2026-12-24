@@ -4418,9 +4418,9 @@ class StorageStrings_ar extends StorageStrings {
   String ov_in(String cloud) => "في $cloud";
   String get ov_backup_caption => "نسخة بلسم الاحتياطية";
   String ov_backup_note(String date) =>
-      "آخر نسخة: $date. مضغوطة ومقفلة، لذا أصغر قليلاً مما على الهاتف.";
+      "آخر نسخة: $date. مضغوطة ومقفلة، لذا أصغر قليلًا مما على الهاتف.";
   String get ov_backup_note_nodate =>
-      "مضغوطة ومقفلة، لذا أصغر قليلاً مما على الهاتف.";
+      "مضغوطة ومقفلة، لذا أصغر قليلًا مما على الهاتف.";
   String get ov_icloud_note =>
       "يدير آي كلاود مساحته بنفسه. لمعرفة المساحة المتبقية، افتح الإعدادات › اسمك › آي كلاود على الآيفون.";
   String ov_quota_of(String cloud, String used, String total) =>
@@ -4446,11 +4446,11 @@ class StorageStrings_ar extends StorageStrings {
   String get loc_off_sub =>
       "النسخ الاحتياطي متوقف. إن ضاع الهاتف، يضيع هذا معه.";
   String get loc_paused_sub =>
-      "النسخ متوقف مؤقتاً، فلا يُنسخ شيء من هنا. إن ضاع الهاتف، يضيع هذا معه.";
+      "النسخ متوقف مؤقتًا، فلا يُنسخ شيء من هنا. إن ضاع الهاتف، يضيع هذا معه.";
   String get loc_other_sub =>
       "هاتف آخر ينسخ إلى هنا الآن، فلا يُنسخ شيء من هنا. إن ضاع الهاتف، يضيع هذا معه.";
   String get loc_care_sub =>
-      "يُزامَن فريق رعايتك هنا أيضاً حتى لا تفقده إن ضاع هاتفك.";
+      "يُزامَن فريق رعايتك هنا أيضًا حتى لا تفقده إن ضاع هاتفك.";
   String get loc_not_sync =>
       "النسخة الاحتياطية نسخة تسترجع منها، وليست مزامنة: ما يتغير في مكان آخر لا يظهر هنا.";
   String get loc_settings => "إعدادات النسخ الاحتياطي";
@@ -4694,11 +4694,11 @@ class RestoreStrings_ar extends RestoreStrings {
   String get unrecoverable_body =>
       "مفتاحها ليس في سلسلة مفاتيح هذا الهاتف وليست لها كلمة مرور، لذا لا يستطيع أحد فتحها، ولا حتى بلسم.";
   String get start_fresh => "البدء من جديد";
-  String get newer_title => "حدّث بلسم أولاً";
+  String get newer_title => "حدّث بلسم أولًا";
   String get newer_body =>
       "هذه النسخة من إصدار أحدث من بلسم. حدّث التطبيق ثم عد لاسترجاعها. لن يضيع شيء.";
   String space(String size) =>
-      "أفرغ $size على هذا الهاتف ثم حاول مجدداً. لم يضع شيء من هذا الهاتف.";
+      "أفرغ $size على هذا الهاتف ثم حاول مجددًا. لم يضع شيء من هذا الهاتف.";
   String get busy => "يجري نسخ احتياطي الآن — حاول مرة أخرى بعد دقيقة";
   String get blocked_title =>
       "لا يمكن متابعة الاستعادة — يُرجى التواصل مع الدعم";
@@ -4730,7 +4730,7 @@ class RestoreStrings_ar extends RestoreStrings {
   String get lock_failed => "تعذّر إعداد الحساب على هذا الهاتف. حاول مرة أخرى.";
   String get mm_title => "هذه النسخة لشخص آخر";
   String get mm_body =>
-      "لم نسترجع شيئاً بعد. اختر ما يناسب، حتى لا تذهب سجلات أحد إلى ملف شخص آخر.";
+      "لم نسترجع شيئًا بعد. اختر ما يناسب، حتى لا تذهب سجلات أحد إلى ملف شخص آخر.";
   String get mm_body_restored =>
       "لم يُضَف شيء إلى حسابك بعد. اختر ما يناسب، حتى لا تذهب سجلات أحد إلى ملف شخص آخر.";
   String get mm_owner => "صاحب النسخة";
@@ -4746,8 +4746,8 @@ class RestoreStrings_ar extends RestoreStrings {
   String get mm_cancel_body_restored =>
       "تُحذف من هذا الهاتف، وتبقى النسخة في السحابة كما هي.";
   String mm_family_warn(String name) =>
-      "ستتمكن من رؤية سجلات $name وإدارتها. لا نضيف شيئاً إلى ملفك أنت، ولا ندمج البيانات.";
-  String family_done_title(String name) => "أصبح $name ملفاً منفصلاً";
+      "ستتمكن من رؤية سجلات $name وإدارتها. لا نضيف شيئًا إلى ملفك أنت، ولا ندمج البيانات.";
+  String family_done_title(String name) => "أصبح $name ملفًا منفصلًا";
   String get family_done_body => "سجلاته في ملف خاص به، ولم يُضف شيء إلى ملفك.";
   String get family_done_note => "انتقل إليه من شريط «تعرض» في الرئيسية.";
   String get settle_failed => "تعذّر نقل بياناتك المستعادة. حاول مرة أخرى.";
@@ -4768,14 +4768,14 @@ class RestoreStrings_ar extends RestoreStrings {
   String get where_icloud => "في حساب Apple الخاص بك.";
   String get where_drive => "في حساب Google الخاص بك.";
   String get where_balsm =>
-      "قريباً: نسخة على خوادم بلسم، مقفلة بالطريقة نفسها.";
+      "قريبًا: نسخة على خوادم بلسم، مقفلة بالطريقة نفسها.";
   String get where_android =>
       "على أندرويد تُحفظ النسخة في Google Drive. احتفظ بكلمة مرور النسخة: ستحتاجها للاستعادة إذا أعدت تثبيت بلسم على هذا الهاتف. لا يتخطاها إلا هاتف جديد أُعدّ من نسخة Google الاحتياطية.";
-  String get offer_title => "أهلاً بعودتك";
+  String get offer_title => "أهلًا بعودتك";
   String get offer_fresh => "البدء من جديد بدونها";
   String get offer_restore => "استرجاع";
   String get offer_note =>
-      "إن بدأت من جديد، تبقى النسخة في حسابك ويمكنك استرجاعها لاحقاً من الملف الشخصي › التخزين والسحابة.";
+      "إن بدأت من جديد، تبقى النسخة في حسابك ويمكنك استرجاعها لاحقًا من الملف الشخصي › التخزين والسحابة.";
   String get card_title => "نسختك الاحتياطية";
   String card_from(String device) => "من $device";
   String get card_locked => "مقفلة بكلمة مرور";
@@ -4788,37 +4788,37 @@ class RestoreStrings_ar extends RestoreStrings {
   String get forgot => "نسيت كلمة المرور؟";
   String get wrongpw_title => "كلمة المرور لا تفتح هذه النسخة";
   String wrongpw_body(String n) =>
-      "جرّبت $n مرات. يمكنك المحاولة مجدداً، أو البدء من جديد وتبقى النسخة في حسابك كما هي.";
+      "جرّبت $n مرات. يمكنك المحاولة مجددًا، أو البدء من جديد وتبقى النسخة في حسابك كما هي.";
   String get wrongpw_forgot_body =>
-      "بلسم لا يرى كلمة المرور، لذا لا يمكن إعادة ضبطها. يمكنك المحاولة مجدداً، أو البدء من جديد وتبقى النسخة في حسابك كما هي.";
+      "بلسم لا يرى كلمة المرور، لذا لا يمكن إعادة ضبطها. يمكنك المحاولة مجددًا، أو البدء من جديد وتبقى النسخة في حسابك كما هي.";
   String get progress_title => "نسترجع بياناتك…";
   String get progress_body =>
-      "أبقِ بلسم مفتوحاً والهاتف متصلاً. إن انقطع شيء، نكمل من حيث توقفنا.";
+      "أبقِ بلسم مفتوحًا والهاتف متصلًا. إن انقطع شيء، نكمل من حيث توقفنا.";
   String get progress_records => "السجلات والبيانات الصحية";
   String get progress_files => "التحاليل والأشعة والملفات الأخرى";
   String get stop => "إيقاف";
   String get stop_title => "إيقاف الاسترجاع؟";
   String get stop_body =>
       "لا يمكن إيقاف الاسترجاع في منتصفه: نضع بياناتك في مكانها، وسيكتمل وحده. إن انقطع شيء، نكمل من حيث توقفنا.";
-  String get stop_note => "لن نحذف شيئاً دون أن نسألك.";
+  String get stop_note => "لن نحذف شيئًا دون أن نسألك.";
   String get stop_keep => "متابعة الاسترجاع";
   String done_body(String date) => "استرجعنا نسختك من $date.";
   String get none_title => "لا توجد نسخة احتياطية";
   String none_body(String target) =>
       "بحثنا في $target ولم نجد نسخة لبلسم. ربما حُفظت في حساب آخر.";
-  String get none_note => "«لا توجد نسخة» تعني أننا بحثنا فعلاً ولم نجد شيئاً.";
+  String get none_note => "«لا توجد نسخة» تعني أننا بحثنا فعلًا ولم نجد شيئًا.";
   String get search_other => "البحث في حساب آخر";
   String get nosearch_title => "تعذّر البحث عن نسختك";
   String get nosearch_body =>
-      "تعذّر الوصول إلى سحابتك، لذا لا نعرف بعد إن كانت لديك نسخة. تحقّق من اتصالك وحاول مجدداً قبل أن تبدأ من جديد.";
+      "تعذّر الوصول إلى سحابتك، لذا لا نعرف بعد إن كانت لديك نسخة. تحقّق من اتصالك وحاول مجددًا قبل أن تبدأ من جديد.";
   String get nosearch_note =>
-      "هذا يختلف عن «لا توجد نسخة»: لم نتمكن من البحث أصلاً.";
+      "هذا يختلف عن «لا توجد نسخة»: لم نتمكن من البحث أصلًا.";
   String get fresh_anyway => "البدء من جديد على أي حال";
-  String get later => "لاحقاً";
+  String get later => "لاحقًا";
   String get update_app => "تحديث بلسم";
   String get damaged_title => "لا يمكن فتح هذه النسخة";
   String get damaged_body =>
-      "يبدو أن جزءاً منها لم يُحفظ كاملاً. لم نغيّر شيئاً على هذا الهاتف. إن كان هاتفك القديم معك، انسخ منه من جديد ثم حاول.";
+      "يبدو أن جزءًا منها لم يُحفظ كاملًا. لم نغيّر شيئًا على هذا الهاتف. إن كان هاتفك القديم معك، انسخ منه من جديد ثم حاول.";
   String get contact_support => "التواصل مع الدعم";
   String get space_title => "لا توجد مساحة كافية على هذا الهاتف";
   String get resume_title => "لم يكتمل الاسترجاع";
@@ -4829,12 +4829,12 @@ class RestoreStrings_ar extends RestoreStrings {
   String get guard_backup_first => "نسخ احتياطي الآن، ثم الإزالة";
   String get guard_backing_up => "جارٍ النسخ…";
   String guard_stays(String target) =>
-      "النسخة تبقى في $target بعد الإزالة، ويمكن استرجاعها لاحقاً.";
+      "النسخة تبقى في $target بعد الإزالة، ويمكن استرجاعها لاحقًا.";
   String get guard_backup_failed =>
-      "لم يكتمل النسخ، لذا لم نُزل شيئاً. حاول مجدداً.";
+      "لم يكتمل النسخ، لذا لم نُزل شيئًا. حاول مجددًا.";
   String get forgot_title => "نسيت كلمة مرور بلسم؟";
   String get forgot_body =>
-      "لحماية بياناتك، يجب مسح بلسم من هذا الهاتف لإعادة ضبطها. لكن لديك نسخة احتياطية: استرجعها بعد المسح ولن تفقد شيئاً حتى آخر نسخة.";
+      "لحماية بياناتك، يجب مسح بلسم من هذا الهاتف لإعادة ضبطها. لكن لديك نسخة احتياطية: استرجعها بعد المسح ولن تفقد شيئًا حتى آخر نسخة.";
   String get forgot_restore => "مسح بلسم ثم الاسترجاع من النسخة";
   String get forgot_erase => "مسح الهاتف والبدء من جديد";
   String get setup_restore_link => "الاسترجاع من نسخة احتياطية";
@@ -4855,26 +4855,26 @@ class RestoreStrings_ar extends RestoreStrings {
   String get drive_ask_look => "البحث في Google Drive";
   String get skip_now => "تخطَّ الآن";
   String found_many(int n) =>
-      "${_plural(n, zero: 'لم نجد نسخاً احتياطية لبلسم', one: 'وجدنا نسخة احتياطية لبلسم', two: 'وجدنا نسختين احتياطيتين لبلسم', few: 'وجدنا $n نسخ احتياطية لبلسم', many: 'وجدنا $n نسخة احتياطية لبلسم', other: 'وجدنا $n نسخة احتياطية لبلسم')}";
+      "${_plural(n, zero: 'لم نجد نسخًا احتياطية لبلسم', one: 'وجدنا نسخة احتياطية لبلسم', two: 'وجدنا نسختين احتياطيتين لبلسم', few: 'وجدنا $n نسخ احتياطية لبلسم', many: 'وجدنا $n نسخة احتياطية لبلسم', other: 'وجدنا $n نسخة احتياطية لبلسم')}";
   String get found_in_icloud =>
       "في آي كلاود على هذا الآيفون. استرجعها لتعود يومياتك إلى هذا الهاتف. سنعرض لمن هي بعد فتحها.";
   String get found_in_drive =>
       "في Google Drive. استرجعها لتعود يومياتك إلى هذا الهاتف. سنعرض لمن هي بعد فتحها.";
   String get found_newest => "الأحدث";
   String get found_skip_note =>
-      "التخطي لا يحذف شيئاً. تبقى النسخة مكانها، ويمكنك استرجاعها لاحقاً من الملف الشخصي › التخزين والسحابة.";
+      "التخطي لا يحذف شيئًا. تبقى النسخة مكانها، ويمكنك استرجاعها لاحقًا من الملف الشخصي › التخزين والسحابة.";
   String get declined_title => "لم يتمكن بلسم من البحث في Google Drive";
   String get declined_body =>
       "بدون موافقتك لا يمكننا البحث هناك. لم يضع شيء: إن كانت لديك نسخة، فهي باقية في Google Drive.";
   String get declined_note =>
-      "يمكنك المحاولة لاحقاً من «الاسترجاع من نسخة احتياطية» في شاشة الحساب على هذا الجهاز.";
+      "يمكنك المحاولة لاحقًا من «الاسترجاع من نسخة احتياطية» في شاشة الحساب على هذا الجهاز.";
   String get continue_without => "المتابعة بدون استرجاع";
   String get offline_title => "أنت غير متصل بالإنترنت";
   String get offline_body =>
-      "لم نتمكن من التحقق من وجود نسخة احتياطية. اتصل وحاول مجدداً، أو تابع بدون استرجاع.";
+      "لم نتمكن من التحقق من وجود نسخة احتياطية. اتصل وحاول مجددًا، أو تابع بدون استرجاع.";
   String unreached_title(String target) => "لم نتمكن من الوصول إلى $target";
   String unreached_body(String target) =>
-      "لم يستجب $target الآن. حاول مجدداً، أو تابع بدون استرجاع.";
+      "لم يستجب $target الآن. حاول مجددًا، أو تابع بدون استرجاع.";
   String get check_note =>
       "هذا لا يعني أنه لا توجد نسخة. لم نتمكن من البحث فقط.";
   String get unlocking_title => "نفتح نسختك…";
@@ -4888,7 +4888,7 @@ class RestoreStrings_ar extends RestoreStrings {
   String get whose_note =>
       "لا يوجد شيء في بلسم على هذا الهاتف بعد، لذا لن يُستبدل أي شيء.";
   String get whose_restore => "استرجاع هذه اليوميات";
-  String get whose_fresh => "البدء من جديد بدلاً من ذلك";
+  String get whose_fresh => "البدء من جديد بدلًا من ذلك";
   String get choose_another => "اختيار نسخة أخرى";
   String get owned_title => "هذه النسخة لحساب في بلسم";
   String get owned_body =>
@@ -4914,15 +4914,15 @@ class RestoreStrings_ar extends RestoreStrings {
   String get si_drive_link => "نسختك في Google Drive؟ ابحث هناك";
   String get si_drive_title => "قد تكون نسختك في Google Drive";
   String get si_declined_note =>
-      "يمكنك البحث لاحقاً من الملف الشخصي › التخزين والسحابة › الاسترجاع من نسخة احتياطية.";
-  String get si_slow => "يستغرق هذا وقتاً أطول من المعتاد.";
+      "يمكنك البحث لاحقًا من الملف الشخصي › التخزين والسحابة › الاسترجاع من نسخة احتياطية.";
+  String get si_slow => "يستغرق هذا وقتًا أطول من المعتاد.";
   String get si_continue_waiting => "المتابعة دون انتظار";
   String get si_keep_looking =>
       "سنواصل البحث ونخبرك في الرئيسية إن وجدنا نسخة.";
   String get si_offline_body =>
-      "لم نتمكن من التحقق من وجود نسخة احتياطية. اتصل وحاول مجدداً، أو تابع: سنتحقق عند عودة الاتصال ونخبرك إن وجدنا شيئاً.";
+      "لم نتمكن من التحقق من وجود نسخة احتياطية. اتصل وحاول مجددًا، أو تابع: سنتحقق عند عودة الاتصال ونخبرك إن وجدنا شيئًا.";
   String si_unreached_body(String target) =>
-      "لم يستجب $target الآن. حاول مجدداً، أو تابع وسنواصل المحاولة في الخلفية.";
+      "لم يستجب $target الآن. حاول مجددًا، أو تابع وسنواصل المحاولة في الخلفية.";
   String get later_title => "وجدنا نسختك الاحتياطية";
   String later_body(String device, String date) =>
       "من $device، $date. استرجعها لتعود يومياتك.";
@@ -4939,7 +4939,7 @@ class RestoreStrings_ar extends RestoreStrings {
   String get list_look_drive_body => "لنسخ أُنشئت على هاتف استخدم Google Drive";
   String get list_drive_none => "لا توجد نسخ في Google Drive";
   String get list_drive_none_body => "بحثنا في Google Drive الخاص بك";
-  String get list_safe => "الاسترجاع لا يحذف شيئاً دون أن يسألك";
+  String get list_safe => "الاسترجاع لا يحذف شيئًا دون أن يسألك";
   String get onto_title => "على هذا الهاتف يومياتك بالفعل";
   String get onto_body => "اختر كيف نسترجع النسخة. لن يتغير شيء قبل أن تختار.";
   String get onto_replace => "استبدال يوميات هذا الهاتف";
@@ -4949,26 +4949,26 @@ class RestoreStrings_ar extends RestoreStrings {
       "أفهم أن ما أُضيف بعد $date سيُزال من هذا الهاتف";
   String sep_title(String name) => "هذه نسخة $name";
   String get sep_body =>
-      "تخص حساباً آخر في بلسم. يمكنك إضافتها كملف عائلي منفصل، بعيداً عن يومياتك. لا تُدمج في ملفك أبداً.";
+      "تخص حسابًا آخر في بلسم. يمكنك إضافتها كملف عائلي منفصل، بعيدًا عن يومياتك. لا تُدمج في ملفك أبدًا.";
   String get sep_tag => "ملف منفصل";
   String get sep_add => "إضافة كملف منفصل";
   String get slow_note =>
-      "الاتصال بطيء. الاتصال بشبكة Wi-Fi يسرّع ذلك. أبقِ بلسم مفتوحاً ونكمل.";
+      "الاتصال بطيء. الاتصال بشبكة Wi-Fi يسرّع ذلك. أبقِ بلسم مفتوحًا ونكمل.";
   String get paused_title => "في انتظار الإنترنت…";
   String get paused_body =>
       "توقف الاسترجاع لأن الاتصال انقطع. سيكمل وحده عند عودته، ولم يضع شيء على هذا الهاتف.";
   String get try_now => "المحاولة الآن";
-  String get stop_later => "الإيقاف والإكمال لاحقاً";
+  String get stop_later => "الإيقاف والإكمال لاحقًا";
   String get stop_paused_body =>
-      "لم يضع شيء على هذا الهاتف. يمكنك الإكمال لاحقاً من الملف الشخصي › التخزين والسحابة.";
+      "لم يضع شيء على هذا الهاتف. يمكنك الإكمال لاحقًا من الملف الشخصي › التخزين والسحابة.";
   String done_list(String date) => "استرجعنا نسختك من $date. هذا ما عاد:";
   String get done_list_plain => "هذا ما عاد:";
   String done_profiles(int n, int family) =>
-      "${_plural(family, zero: 'ملفك', one: 'ملفان: لك وفرد من العائلة', two: '3 ملفات: لك وفردان من العائلة', few: '$n ملفات: لك و$family أفراد من العائلة', many: '$n ملفاً: لك و$family فرداً من العائلة', other: '$n ملف: لك و$family فرد من العائلة')}";
+      "${_plural(family, zero: 'ملفك', one: 'ملفان: لك وفرد من العائلة', two: '3 ملفات: لك وفردان من العائلة', few: '$n ملفات: لك و$family أفراد من العائلة', many: '$n ملفًا: لك و$family فردًا من العائلة', other: '$n ملف: لك و$family فرد من العائلة')}";
   String done_records(int n) =>
-      "${_plural(n, one: 'سجل واحد', two: 'سجلان', few: '$n سجلات', many: '$n سجلاً', other: '$n سجل')}";
+      "${_plural(n, one: 'سجل واحد', two: 'سجلان', few: '$n سجلات', many: '$n سجلًا', other: '$n سجل')}";
   String done_files(int n) =>
-      "${_plural(n, one: 'ملف مرفق واحد', two: 'ملفان مرفقان', few: '$n ملفات مرفقة', many: '$n ملفاً مرفقاً', other: '$n ملف مرفق')}";
+      "${_plural(n, one: 'ملف مرفق واحد', two: 'ملفان مرفقان', few: '$n ملفات مرفقة', many: '$n ملفًا مرفقًا', other: '$n ملف مرفق')}";
   String done_meds(int n) =>
       "${_plural(n, one: 'دواء واحد مع سجل جرعاته', two: 'دواءان مع سجل الجرعات', few: '$n أدوية مع سجل الجرعات', many: '$n دواءً مع سجل الجرعات', other: '$n دواء مع سجل الجرعات')}";
   String get done_rest => "نجهّز الباقي";
@@ -4985,20 +4985,20 @@ class RestoreStrings_ar extends RestoreStrings {
   String get onto_saved_note =>
       "قبل الاستبدال، نحفظ نسخة من هذا الهاتف كما هو الآن في سجل النسخ، حتى تتمكن من التراجع.";
   String get onto_unsaved_note =>
-      "النسخ الاحتياطي متوقف على هذا الهاتف، لذا لا تُحفظ نسخة منه أولاً. لا يمكن التراجع عن الاستبدال.";
-  String get saving_first => "نحفظ نسخة من هذا الهاتف أولاً…";
+      "النسخ الاحتياطي متوقف على هذا الهاتف، لذا لا تُحفظ نسخة منه أولًا. لا يمكن التراجع عن الاستبدال.";
+  String get saving_first => "نحفظ نسخة من هذا الهاتف أولًا…";
   String get saving_first_body =>
       "حتى تتمكن من التراجع عن الاستبدال من سجل النسخ.";
-  String get save_failed_title => "تعذّر حفظ نسخة من هذا الهاتف أولاً";
+  String get save_failed_title => "تعذّر حفظ نسخة من هذا الهاتف أولًا";
   String get save_failed_body =>
-      "بدون هذه النسخة لا يمكن التراجع عن الاستبدال. حاول مجدداً، أو استبدل دون نسخة.";
+      "بدون هذه النسخة لا يمكن التراجع عن الاستبدال. حاول مجددًا، أو استبدل دون نسخة.";
   String get replace_without_copy => "الاستبدال دون نسخة";
   String get forgotpw_title => "نسيت كلمة مرور النسخة؟";
   String get forgotpw_body =>
       "لا تعرف بلسم هذه الكلمة، لذا لا نستطيع إعادة ضبطها أو فتح النسخة نيابةً عنك.";
   String get use_key => "استخدام مفتاح الاسترداد";
-  String get use_key_sub => "إن حفظت واحداً عند تشغيل النسخ";
-  String get try_pw => "محاولة كلمة المرور مجدداً";
+  String get use_key_sub => "إن حفظت واحدًا عند تشغيل النسخ";
+  String get try_pw => "محاولة كلمة المرور مجددًا";
   String get try_pw_sub => "لا حد للمحاولات، ولا يضيع شيء";
   String forgotpw_note_key(String target) =>
       "بدون كلمة المرور أو مفتاح الاسترداد، لا يستطيع أحد فتح هذه النسخة، ولا بلسم. تبقى في $target حتى تحذفها.";
@@ -5008,15 +5008,15 @@ class RestoreStrings_ar extends RestoreStrings {
       "البدء من جديد لا يحذف النسخة القديمة. سنسألك قبل أن تحل محلها أي نسخة جديدة.";
   String get key_title => "أدخل مفتاح الاسترداد";
   String get key_body =>
-      "مفتاح هاتفك القديم لم يصل إلى هذا الهاتف، كأن تنتقل بين آيفون وأندرويد. أدخل مفتاح الاسترداد المكوّن من 24 حرفاً ورقماً الذي حفظته.";
+      "مفتاح هاتفك القديم لم يصل إلى هذا الهاتف، كأن تنتقل بين آيفون وأندرويد. أدخل مفتاح الاسترداد المكوّن من 24 حرفًا ورقمًا الذي حفظته.";
   String get key_label => "مفتاح الاسترداد";
   String get key_hint => "الشرطات والمسافات والأحرف الصغيرة لا تهم.";
   String get key_unlock => "فتح النسخة";
   String get key_wrong => "هذا المفتاح لا يفتح النسخة. تحقق من كل مجموعة.";
   String get version_gone => "لم تعد هذه النسخة موجودة في النسخ الاحتياطي";
   String get version_missing =>
-      "تعذّر العثور على نسخة هذا الهاتف. حاول مجدداً بعد قليل.";
-  String get launch_note => "«لاحقاً» يُبقي ما عاد. سنذكّرك في الرئيسية.";
+      "تعذّر العثور على نسخة هذا الهاتف. حاول مجددًا بعد قليل.";
+  String get launch_note => "«لاحقًا» يُبقي ما عاد. سنذكّرك في الرئيسية.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
