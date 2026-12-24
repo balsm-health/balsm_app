@@ -163,6 +163,24 @@ void main() {
     return container;
   }
 
+  testWidgets('backup off, iPhone: says what a backup password is', (tester) async {
+    await pump(tester, _Prefs(enabled: false), platform: TargetPlatform.iOS);
+    expect(find.textContaining(m().pwWhatBodyIos, findRichText: true), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('backup off, Android: says a password will be chosen', (tester) async {
+    await pump(tester, _Prefs(enabled: false));
+    expect(find.textContaining(m().pwWhatBodyAndroid, findRichText: true), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('backup on: the explanation is gone', (tester) async {
+    await pump(tester, _Prefs());
+    expect(find.textContaining(m().pwWhatTitle, findRichText: true), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   /// [f] inside the status card (the backup cloud's row repeats its title).
   Finder inCard(Finder f) => find.descendant(of: find.byType(BackupStatusCard), matching: f);
 

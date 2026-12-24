@@ -95,6 +95,9 @@ Future<R?> showAppSheet<R>(
       routeSettings: settings,
       useRootNavigator: useRootNavigator,
       isScrollControlled: true,
+      // A sheet as tall as the screen (very large text) stops under the status
+      // bar instead of running its title into the clock.
+      useSafeArea: true,
       isDismissible: isDismissible,
       enableDrag: enableDrag,
       backgroundColor: Colors.transparent,

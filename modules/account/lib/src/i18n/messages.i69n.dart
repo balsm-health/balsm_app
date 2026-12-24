@@ -59,7 +59,8 @@ class Messages implements i69n.I69nMessageBundle {
       "This device is signed out of $target.";
   String statusQuotaFull(String target) =>
       "Your $target storage is full. Free up space, then back up again.";
-  String get statusOwnedElsewhere => "This backup is in use by another device.";
+  String get statusOwnedElsewhere =>
+      "This backup was made by another device, or before Balsm was reinstalled here.";
   String get statusNeedsPassword => "Add a password to start backing up.";
   String statusLowSpace(String size) =>
       "Free up $size on this device to back up.";
@@ -164,11 +165,11 @@ class Messages implements i69n.I69nMessageBundle {
   String get stPausedTitle => "Backup paused";
   String stPausedBody(String target) =>
       "Backups are paused so your copy in $target isn't replaced. You can restore it to this device.";
-  String get stOtherTitle => "Another device is using this backup";
+  String get stOtherTitle => "There's already another backup here";
   String stOtherBodyNamed(String device, String target) =>
-      "“$device” started backing up to the same $target. This device stopped, so one backup doesn't overwrite the other.";
+      "It was made on “$device”: another device, or this one before Balsm was reinstalled. This device isn't backing up to $target, so one backup doesn't overwrite the other.";
   String stOtherBody(String target) =>
-      "Another device started backing up to the same $target. This device stopped, so one backup doesn't overwrite the other.";
+      "It was made by another device, or by this one before Balsm was reinstalled. This device isn't backing up to $target, so one backup doesn't overwrite the other.";
   String get privacyTitle => "Only you can open it";
   String get privacyKeychain =>
       "It’s locked before it leaves your device, with a key only your own Apple devices hold. Not Apple, not Google, not Balsm can read it.";
@@ -204,6 +205,11 @@ class Messages implements i69n.I69nMessageBundle {
   String get rmPwBody =>
       "Your backup stays locked with a key only your own Apple devices hold. On a new Apple device, you open it with Face ID, Touch ID or your passcode. On Android, only a recovery key opens it.";
   String get rmPwKeep => "Keep it";
+  String get pwWhatTitle => "What's a backup password?";
+  String get pwWhatBodyIos =>
+      "Your backup is locked before it leaves this device. You can add a backup password, which opens it on any device. If you forget it, we can't get it back for you.";
+  String get pwWhatBodyAndroid =>
+      "You'll choose a password that locks your backup before it leaves this device, and opens it on a new one. If you forget it, we can't get it back for you.";
   String get pwChangeTitle => "New backup password";
   String get pwChangeBody =>
       "Your backup will be locked with the new one from now on. The old password won't open it any more.";
@@ -341,7 +347,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get healthNothingPaused =>
       "Nothing to check while backups are paused. Restore your copy, or back up this device first.";
   String get healthNothingOther =>
-      "Nothing to check here: another device backs up to this backup now.";
+      "Nothing to check here: this backup was made by another device, or before Balsm was reinstalled.";
   String get historyTitle => "Backup history";
   String get historyRowSub =>
       "A copy for each of the last 7 days, and weekly before that";
@@ -761,6 +767,12 @@ class Messages implements i69n.I69nMessageBundle {
         return rmPwBody;
       case 'rmPwKeep':
         return rmPwKeep;
+      case 'pwWhatTitle':
+        return pwWhatTitle;
+      case 'pwWhatBodyIos':
+        return pwWhatBodyIos;
+      case 'pwWhatBodyAndroid':
+        return pwWhatBodyAndroid;
       case 'pwChangeTitle':
         return pwChangeTitle;
       case 'pwChangeBody':

@@ -67,6 +67,14 @@ class AuthInput extends StatelessWidget {
     final style = mono
         ? Typo.num(size: FontSizes.subhead)
         : Typo.body().copyWith(fontSize: FontSizes.subhead, color: AppColors.textPrimary);
+    // Under enlarged system text a hint of several words wraps; one without a
+    // space (an example e-mail) would break in the middle of the word, so it
+    // shrinks to the line instead.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1;
+    final shrink = large && !hint.contains(' ');
+    final hintStyle = mono
+        ? Typo.num(size: FontSizes.subhead, color: palette.textHint)
+        : Typo.body().copyWith(fontSize: FontSizes.subhead, color: palette.textHint);
     final field = TextField(
       key: switch (id) { final id? => Key(id), _ => null },
       controller: controller,
@@ -83,13 +91,16 @@ class AuthInput extends StatelessWidget {
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
         prefixStyle: Typo.num(size: FontSizes.bodySm, weight: FontWeight.w700, color: palette.textTertiary),
-        hintText: hint,
-        // Under enlarged system text a hint that no longer fits wraps instead
-        // of being cut off with "…"; at the default size it stays one line.
-        hintMaxLines: MediaQuery.textScalerOf(context).scale(1) > 1 ? 4 : null,
-        hintStyle: (mono
-            ? Typo.num(size: FontSizes.subhead, color: palette.textHint)
-            : Typo.body().copyWith(fontSize: FontSizes.subhead, color: palette.textHint)),
+        hintText: shrink ? null : hint,
+        hint: shrink
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(hint, maxLines: 1, style: hintStyle),
+              )
+            : null,
+        hintMaxLines: large ? 4 : null,
+        hintStyle: hintStyle,
         filled: true,
         fillColor: AppColors.white,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),

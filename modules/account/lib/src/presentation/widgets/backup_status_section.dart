@@ -135,6 +135,15 @@ class BackupStatusSection extends ConsumerWidget {
             body: keyOnly ? m.privacyKeychain : m.privacyPassword,
           ),
         ],
+        // Said before backup is turned on, not first in the password sheet.
+        if (hub && !on) ...[
+          const SizedBox(height: 10),
+          BackupNote(
+            icon: LucideIcons.keyRound,
+            title: m.pwWhatTitle,
+            body: defaultTargetPlatform == TargetPlatform.iOS ? m.pwWhatBodyIos : m.pwWhatBodyAndroid,
+          ),
+        ],
         if (hub && !on && prefs.hasKeptBackup) ...[
           const SizedBox(height: 10),
           BackupRowCard(

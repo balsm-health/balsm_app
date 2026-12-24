@@ -2136,11 +2136,6 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                         s.strings.privacy.pv_deletion,
                         s.strings.privacy.pv_deletion_body,
                       ),
-                      const SizedBox(height: 8),
-                      if (!_readToEnd)
-                        Center(
-                          child: Text(s.strings.privacy.pv_scroll_hint, style: Typo.metaOf(context, ar: s.rtl)),
-                        ),
                     ],
                   ),
                 ),
@@ -2160,6 +2155,16 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                             textAlign: TextAlign.center,
                             style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
                           ),
+                        ),
+                      ),
+                    // Why the button is off, beside it from the start.
+                    if (!_readToEnd)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(bottom: 10),
+                        child: Text(
+                          s.strings.privacy.pv_scroll_hint,
+                          textAlign: TextAlign.center,
+                          style: Typo.metaOf(context, ar: s.rtl),
                         ),
                       ),
                     Opacity(

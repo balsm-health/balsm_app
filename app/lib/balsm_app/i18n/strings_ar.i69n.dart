@@ -4448,7 +4448,7 @@ class StorageStrings_ar extends StorageStrings {
   String get loc_paused_sub =>
       "النسخ متوقف مؤقتًا، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
   String get loc_other_sub =>
-      "جهاز آخر ينسخ إلى هنا الآن، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
+      "أنشأ النسخة الموجودة جهاز آخر، أو هذا الجهاز قبل إعادة تثبيت بلسم، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
   String loc_signedout_sub(String cloud) =>
       "الجهاز غير مسجّل في $cloud، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
   String loc_signedout_kept_sub(String cloud, String when) =>

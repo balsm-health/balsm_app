@@ -350,8 +350,8 @@ Future<void> deleteICloudBackup(WidgetTester tester, Copy c) async {
 
 /// Leaves iCloud with no Balsm backup, through the app's own UI, whatever an
 /// earlier run left there. Backup is turned on first because only then can it
-/// be deleted; an earlier backup makes that stop at "Another device is using
-/// this backup", and Delete backup still removes it.
+/// be deleted; an earlier backup makes that stop at "There's already another
+/// backup here", and Delete backup still removes it.
 Future<void> clearICloudBackup(PatrolIntegrationTester $) async {
   final tester = $.tester;
   final c = await bootCloudBackup($);

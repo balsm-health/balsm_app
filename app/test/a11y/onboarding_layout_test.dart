@@ -6,6 +6,8 @@
 /// here is invented for the test; nothing is patient data.
 library;
 
+import 'dart:async' show unawaited;
+
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/auth/server_social_providers.dart';
 import 'package:app/balsm_app/dev/shake_to_dev_config.dart';
@@ -18,6 +20,7 @@ import 'package:core/core.dart';
 import 'package:disclosure/disclosure.dart'
     show DisclosureAcceptance, DisclosureDao, DisclosureId, disclosureDaoProvider;
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show WidgetRef;
 import 'package:flutter_svg/flutter_svg.dart' show SvgPicture;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -324,6 +327,55 @@ void main() {
       (tester) async {
         final h = await open(tester, _iPhone17e, language, _axExtraLarge, deviceOnly);
         expect(_cue, findsOneWidget);
+        await h.unmount();
+      },
+      variant: _iOS,
+    );
+
+    testWidgets(
+      'account on this device, very large text: the example e-mail stays on one line · ${language.name}',
+      (tester) async {
+        final h = await open(tester, _iPhone17e, language, _axExtraLarge, deviceOnly);
+        final hint = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(h.state.strings.emergency.em_ph), matching: find.byType(RichText)),
+        );
+        expect(hint.size.height, lessThan(2 * hint.getMinIntrinsicHeight(double.infinity)));
+        await h.unmount();
+      },
+      variant: _iOS,
+    );
+
+    Future<void> consent(ScreenHarness h) async {
+      await deviceOnly(h);
+      final screen = h.tester.element(find.byWidgetPredicate((w) => w.runtimeType.toString() == '_PhoneScreen'));
+      unawaited(enterAfterSignIn(screen, screen as WidgetRef, h.state));
+      await h.frames(settle);
+    }
+
+    for (final (device, scale) in [(_se, 1.0), (_iPhone17e, _axExtraLarge)]) {
+      testWidgets(
+        'consent: "Scroll down to continue" is by the button from the start · ${device.name} · ${language.name}',
+        (tester) async {
+          final h = await open(tester, device, language, scale, consent);
+          final hint = tester.getRect(find.text(h.state.strings.privacy.pv_scroll_hint));
+          final button = tester.getRect(find.text(h.state.strings.privacy.pv_agree));
+          expect(hint.bottom, lessThanOrEqualTo(button.top));
+          expect(hint.top, greaterThanOrEqualTo(tester.getRect(find.byType(Scrollable).last).bottom));
+          await h.unmount();
+        },
+        variant: _iOS,
+      );
+    }
+
+    testWidgets(
+      'consent: the hint goes once the end is reached · ${language.name}',
+      (tester) async {
+        final h = await open(tester, _se, language, 1, consent);
+        tester.state<ScrollableState>(find.byType(Scrollable).last).position.jumpTo(
+              tester.state<ScrollableState>(find.byType(Scrollable).last).position.maxScrollExtent,
+            );
+        await h.frames(briefly);
+        expect(find.text(h.state.strings.privacy.pv_scroll_hint), findsNothing);
         await h.unmount();
       },
       variant: _iOS,

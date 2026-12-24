@@ -4204,7 +4204,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get loc_paused_sub =>
       "Backups are paused, so nothing here is being backed up. If this device is lost, this goes with it.";
   String get loc_other_sub =>
-      "Another device backs up here now, so nothing here is being backed up. If this device is lost, this goes with it.";
+      "The backup there was made by another device, or before Balsm was reinstalled here, so nothing here is being backed up. If this device is lost, this goes with it.";
   String loc_signedout_sub(String cloud) =>
       "Signed out of $cloud, so nothing here is being backed up. If this device is lost, this goes with it.";
   String loc_signedout_kept_sub(String cloud, String when) =>

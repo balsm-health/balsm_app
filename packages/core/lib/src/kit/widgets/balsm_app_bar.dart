@@ -7,7 +7,7 @@ import 'min_tap_target.dart';
 
 enum BalsmAppBarVariant { withAvatar, titleOnly, withBackButton }
 
-/// App bar (56pt) porting prototype `.appbar`.
+/// App bar (56pt, taller when large text puts the title on more lines) porting prototype `.appbar`.
 /// Use inside a screen's Column header — not a PreferredSizeWidget.
 class BalsmAppBar extends StatelessWidget {
   const BalsmAppBar({
@@ -43,8 +43,9 @@ class BalsmAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 56,
+    final wrap = MediaQuery.textScalerOf(context).scale(1) > 1;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(
@@ -68,7 +69,7 @@ class BalsmAppBar extends StatelessWidget {
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      maxLines: 1,
+                      maxLines: wrap ? 3 : 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),

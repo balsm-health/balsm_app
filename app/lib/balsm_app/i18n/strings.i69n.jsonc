@@ -1366,7 +1366,7 @@
     "loc_pending_sub": "It’ll be in the next backup.",
     "loc_off_sub": "Backup is off. If this device is lost, this goes with it.",
     "loc_paused_sub": "Backups are paused, so nothing here is being backed up. If this device is lost, this goes with it.",
-    "loc_other_sub": "Another device backs up here now, so nothing here is being backed up. If this device is lost, this goes with it.",
+    "loc_other_sub": "The backup there was made by another device, or before Balsm was reinstalled here, so nothing here is being backed up. If this device is lost, this goes with it.",
     "loc_signedout_sub(String cloud)": "Signed out of $cloud, so nothing here is being backed up. If this device is lost, this goes with it.",
     "loc_signedout_kept_sub(String cloud, String when)": "Signed out of $cloud, so nothing new is being backed up. Your last backup ($when) stays in your account.",
     "loc_care_sub": "Your care team syncs here too, so it survives a lost device.",

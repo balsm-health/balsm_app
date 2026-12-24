@@ -1,6 +1,5 @@
 import 'package:core/core.dart';
 import 'package:disclosure/disclosure.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -139,55 +138,69 @@ class _LegalSheet extends ConsumerWidget {
 }
 
 /// `TermsLine` — the consent sentence with tappable terms / privacy links.
-class TermsLine extends StatefulWidget {
+class TermsLine extends StatelessWidget {
   const TermsLine({required this.s, super.key});
   final PatientAppState s;
-  @override
-  State<TermsLine> createState() => _TermsLineState();
-}
-
-class _TermsLineState extends State<TermsLine> {
-  // Recognizers own a gesture arena entry each, so they are built once and
-  // disposed with the widget rather than per frame.
-  late final _terms = TapGestureRecognizer()..onTap = () => showLegalSheet(context, LegalKind.terms);
-  late final _privacy = TapGestureRecognizer()..onTap = () => showLegalSheet(context, LegalKind.privacy);
-
-  @override
-  void dispose() {
-    _terms.dispose();
-    _privacy.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.s;
     final a = s.strings.auth;
     final base = Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5);
+    final accent = ContrastPalette.of(context).accent(s.accent).d;
     final link = base.copyWith(
-      color: ContrastPalette.of(context).accent(s.accent).d,
+      color: accent,
       fontWeight: FontWeight.w600,
       decoration: TextDecoration.underline,
-      decorationColor: ContrastPalette.of(context).accent(s.accent).d,
+      decorationColor: accent,
     );
+    // A Wrap, not one text with links inside it: a link in running text is only
+    // as tall as its line, and each of these has a 48 target.
+    //
     // A screen reader gets the whole sentence first, then the two links, each
-    // activatable. The "and" between them and the closing "." would be read
-    // as fragments of their own; their empty labels leave nothing to focus.
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '${a.ph_terms_pre} ',
-            semanticsLabel: '${a.ph_terms_pre} ${a.ph_terms_link} ${a.ph_terms_and} ${a.ph_priv_link}.',
-          ),
-          TextSpan(text: a.ph_terms_link, style: link, recognizer: _terms),
-          TextSpan(text: ' ${a.ph_terms_and} ', semanticsLabel: ''),
-          TextSpan(text: a.ph_priv_link, style: link, recognizer: _privacy),
-          const TextSpan(text: '.', semanticsLabel: ''),
-        ],
+    // activatable. The "and" between them would be read as a fragment.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        Text(
+          a.ph_terms_pre,
+          textAlign: TextAlign.center,
+          style: base,
+          semanticsLabel: '${a.ph_terms_pre} ${a.ph_terms_link} ${a.ph_terms_and} ${a.ph_priv_link}.',
+        ),
+        _LegalLink(label: a.ph_terms_link, style: link, kind: LegalKind.terms),
+        ExcludeSemantics(child: Text(a.ph_terms_and, style: base)),
+        _LegalLink(label: a.ph_priv_link, style: link, kind: LegalKind.privacy),
+      ],
+    );
+  }
+}
+
+/// One link of [TermsLine], at least 48 × 48.
+class _LegalLink extends StatelessWidget {
+  const _LegalLink({required this.label, required this.style, required this.kind});
+  final String label;
+  final TextStyle style;
+  final LegalKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    void open() => showLegalSheet(context, kind);
+    return Semantics(
+      container: true,
+      link: true,
+      label: label,
+      onTap: open,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: open,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: BalsmWindow.touchTarget, minHeight: BalsmWindow.touchTarget),
+          child: Center(widthFactor: 1, heightFactor: 1, child: Text(label, textAlign: TextAlign.center, style: style)),
+        ),
       ),
-      textAlign: TextAlign.center,
-      style: base,
     );
   }
 }

@@ -42,6 +42,33 @@ void main() {
     expect(await sheetAccent(tester, scope: Accent.violet), Accent.violet);
   });
 
+  testWidgets("a phone's tall sheet stops under the status bar", (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 47);
+    tester.view.viewPadding = const FakeViewPadding(top: 47);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAppSheet<void>(
+                context,
+                name: 'test/tall',
+                builder: (_) => const SizedBox(key: Key('tall'), height: 2000),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byKey(const Key('tall'))).dy, greaterThanOrEqualTo(47));
+  });
+
   testWidgets('a caller with no accent leaves the kit fallback', (tester) async {
     expect(await sheetAccent(tester), Accent.blue);
   });

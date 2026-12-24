@@ -59,7 +59,7 @@ class Messages_ar extends Messages {
   String statusQuotaFull(String target) =>
       "مساحة $target ممتلئة. أفرغ بعض المساحة ثم أعد النسخ الاحتياطي.";
   String get statusOwnedElsewhere =>
-      "هذه النسخة الاحتياطية مستخدمة من جهاز آخر.";
+      "أنشأ هذه النسخة جهاز آخر، أو هذا الجهاز قبل إعادة تثبيت بلسم.";
   String get statusNeedsPassword => "أضف كلمة مرور لبدء النسخ الاحتياطي.";
   String statusLowSpace(String size) =>
       "أفرغ $size على هذا الجهاز لإجراء النسخ الاحتياطي.";
@@ -160,11 +160,11 @@ class Messages_ar extends Messages {
   String get stPausedTitle => "النسخ متوقف مؤقتًا";
   String stPausedBody(String target) =>
       "النسخ متوقف مؤقتًا حتى لا تُستبدل نسختك في $target. يمكنك استرجاعها إلى هذا الجهاز.";
-  String get stOtherTitle => "جهاز آخر يستخدم هذه النسخة الآن";
+  String get stOtherTitle => "توجد نسخة أخرى هنا بالفعل";
   String stOtherBodyNamed(String device, String target) =>
-      "بدأ «$device» النسخ إلى $target نفسه. توقف هذا الجهاز عن النسخ حتى لا تُكتب نسخة فوق أخرى.";
+      "أُنشئت على «$device»: جهاز آخر، أو هذا الجهاز قبل إعادة تثبيت بلسم. لا ينسخ هذا الجهاز إلى $target حتى لا تُكتب نسخة فوق أخرى.";
   String stOtherBody(String target) =>
-      "بدأ جهاز آخر النسخ إلى $target نفسه. توقف هذا الجهاز عن النسخ حتى لا تُكتب نسخة فوق أخرى.";
+      "أنشأها جهاز آخر، أو هذا الجهاز قبل إعادة تثبيت بلسم. لا ينسخ هذا الجهاز إلى $target حتى لا تُكتب نسخة فوق أخرى.";
   String get privacyTitle => "لا يقرؤها أحد غيرك";
   String get privacyKeychain =>
       "تُقفل النسخة قبل أن تغادر جهازك بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك. لا تستطيع Apple ولا Google ولا بلسم قراءتها.";
@@ -195,6 +195,11 @@ class Messages_ar extends Messages {
   String get rmPwBody =>
       "ستبقى نسختك مقفلة بمفتاح لا يملكه إلا أجهزة Apple الخاصة بك، وتفتحها على جهاز Apple جديد ببصمة الوجه أو الإصبع أو الرمز. لن تفتح على أندرويد إلا بمفتاح الاسترداد.";
   String get rmPwKeep => "إبقاؤها";
+  String get pwWhatTitle => "ما كلمة مرور النسخة؟";
+  String get pwWhatBodyIos =>
+      "تُقفل نسختك قبل أن تغادر هذا الجهاز. يمكنك إضافة كلمة مرور تفتحها على أي جهاز. إن نسيتها، لا نستطيع استعادتها لك.";
+  String get pwWhatBodyAndroid =>
+      "ستختار كلمة مرور تُقفل نسختك قبل أن تغادر هذا الجهاز، وتفتحها على جهاز جديد. إن نسيتها، لا نستطيع استعادتها لك.";
   String get pwChangeTitle => "كلمة مرور جديدة للنسخة";
   String get pwChangeBody =>
       "ستُقفل نسختك بالكلمة الجديدة من الآن. كلمة المرور القديمة لن تفتحها بعد ذلك.";
@@ -326,7 +331,7 @@ class Messages_ar extends Messages {
   String get healthNothingPaused =>
       "لا شيء لفحصه والنسخ متوقف مؤقتًا. استرجع نسختك، أو انسخ هذا الجهاز أولًا.";
   String get healthNothingOther =>
-      "لا شيء لفحصه هنا: جهاز آخر ينسخ إلى هذه النسخة الآن.";
+      "لا شيء لفحصه هنا: أنشأ هذه النسخة جهاز آخر، أو هذا الجهاز قبل إعادة تثبيت بلسم.";
   String get historyTitle => "سجل النسخ";
   String get historyRowSub => "نسخة لكل يوم من آخر 7 أيام، ونسخة أسبوعية قبلها";
   String historyNote(String target) =>
@@ -741,6 +746,12 @@ class Messages_ar extends Messages {
         return rmPwBody;
       case 'rmPwKeep':
         return rmPwKeep;
+      case 'pwWhatTitle':
+        return pwWhatTitle;
+      case 'pwWhatBodyIos':
+        return pwWhatBodyIos;
+      case 'pwWhatBodyAndroid':
+        return pwWhatBodyAndroid;
       case 'pwChangeTitle':
         return pwChangeTitle;
       case 'pwChangeBody':
