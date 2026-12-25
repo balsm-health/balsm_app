@@ -173,7 +173,7 @@ void main() {
 
       await tester.tap(find.byType(DataLocPill));
       await tester.pumpAndSettle();
-      expect(find.text(st.loc_title), findsOne);
+      expect(find.text(st.store_where), findsOne);
       expect(find.text(st.loc_off_sub), findsOne);
     });
 

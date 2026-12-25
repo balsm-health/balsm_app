@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:account/account.dart' show BackupNote, BackupRowCard, BackupRowData;
+import 'package:account/account.dart' show BackupActions, accountMessagesOf, backupStatusLine;
 import 'package:core/core.dart' show BackupService, BackupTarget, SyncState, SyncStatus, syncStatusProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -13,6 +13,7 @@ import '../screens/storage_sheet.dart' show showStorageSync;
 import '../storage_target.dart';
 import '../tokens.dart';
 import 'backup_step.dart' show backupCloudName, backupWhen;
+import 'badges.dart' show StorageIcon;
 import 'storage_locations.dart';
 
 /// Where a screen's data is kept (`backup.jsx` bkLocState): in the backup,
@@ -49,7 +50,7 @@ String? signedOutLine(PatientAppState s, SyncStatus status) {
 
 /// Header pill saying where this screen's data is kept (`backup.jsx`
 /// BkLocPill, board 8.1): "Backed up", "In the next backup" or "Only on this
-/// phone", with its icon; tapped, it explains ([showWhereKept]).
+/// phone", with its icon; tapped, it explains ([showCategoryStorage]).
 ///
 /// [compact] draws the icon alone, for a header that already holds buttons
 /// (`storage.jsx` DataLocPill `compact`); the words stay in its Semantics
@@ -64,7 +65,8 @@ class DataLocPill extends ConsumerWidget {
     final palette = ContrastPalette.of(context);
     final s = AppScope.of(context);
     final st = s.strings.storage;
-    final loc = dataLocFor(s, ref.watch(syncStatusProvider));
+    final status = ref.watch(syncStatusProvider);
+    final loc = dataLocFor(s, status);
     final (icon, label, color) = _look(st, loc, AccentScope.of(context).d);
 
     // `container:` keeps it a node of its own, the pill's size: without it the
@@ -76,11 +78,11 @@ class DataLocPill extends ConsumerWidget {
       button: true,
       label: st.loc_a11y(label),
       // The excluded Pressable's tap goes with it; the node carries its own.
-      onTap: () => showWhereKept(context, s, category),
+      onTap: () => showCategoryStorage(context, s, category),
       excludeSemantics: true,
       child: MinTapTarget(
         child: Pressable(
-          onTap: () => showWhereKept(context, s, category),
+          onTap: () => showCategoryStorage(context, s, category),
           child: Container(
             // 30 tall as designed; taller when large system text needs it.
             constraints: const BoxConstraints(minHeight: 30),
@@ -99,7 +101,10 @@ class DataLocPill extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 14, color: palette.ink(color)),
+                if (compact)
+                  LocIcons(targets: syncTargetsFor(category, s, status))
+                else
+                  Icon(icon, size: 14, color: palette.ink(color)),
                 if (!compact) ...[
                   const SizedBox(width: 6),
                   // Flexible: at large text the words wrap inside the pill
@@ -126,100 +131,8 @@ class DataLocPill extends ConsumerWidget {
       };
 }
 
-/// "Where this is kept" (`backup.jsx` BkWhereSheet, board 8.3/8.4): this
-/// phone holds the original; the backup's copy is current, waiting, or there
-/// is none; the care team's own mirror to Balsm Cloud while it is on. Says a
-/// backup is a copy to restore from, not a sync, and leads to the backup's
-/// settings.
-void showWhereKept(BuildContext context, PatientAppState s, DataCategory category) => unawaited(
-      showAppSheet<void>(
-        context,
-        name: 'data_where_kept',
-        textDirection: s.dir,
-        builder: (_) => _WhereKeptSheet(s: s, category: category),
-      ),
-    );
-
-class _WhereKeptSheet extends ConsumerWidget {
-  const _WhereKeptSheet({required this.s, required this.category});
-  final PatientAppState s;
-  final DataCategory category;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final st = s.strings.storage;
-    final status = ref.watch(syncStatusProvider);
-    final loc = dataLocFor(s, status);
-    final target = s.backup.target;
-    final at = status.lastSyncedAt;
-    final accent = AccentScope.of(context);
-    final backupLine = switch ((loc, at)) {
-      (DataLoc.backed, final at?) when status.state != SyncState.syncing => st.loc_backed_sub(backupWhen(s, at)),
-      (DataLoc.backed, _) => st.loc_running_sub,
-      (DataLoc.pending, _) => st.loc_pending_sub,
-      (DataLoc.phone, _) when status.state == SyncState.paused && s.backup.active => st.loc_paused_sub,
-      (DataLoc.phone, _) when status.state == SyncState.ownedElsewhere && s.backup.active => st.loc_other_sub,
-      (DataLoc.phone, _) => signedOutLine(s, status) ?? st.loc_off_sub,
-    };
-    final backupMark = switch (loc) {
-      DataLoc.backed => const _StateMark(LucideIcons.circleCheck, AppColors.hueMint600),
-      DataLoc.pending => _StateMark(LucideIcons.clock, accent.main),
-      DataLoc.phone => const _StateMark(LucideIcons.circleMinus, AppColors.textHint),
-    };
-    const kept = _StateMark(LucideIcons.circleCheck, AppColors.hueMint600);
-    return _SheetChrome(
-      s: s,
-      title: st.loc_title,
-      children: [
-        const SizedBox(height: 16),
-        BackupRowCard(
-          rows: [
-            BackupRowData(
-              id: 'storage.loc.phone',
-              icon: LucideIcons.smartphone,
-              label: st.loc_on_phone,
-              sublabel: st.loc_on_phone_sub,
-              trailing: kept,
-            ),
-            BackupRowData(
-              id: 'storage.loc.backup',
-              icon: target == BackupTarget.icloud ? LucideIcons.cloud : LucideIcons.hardDrive,
-              label: st.loc_in_backup(backupCloudName(s, target)),
-              sublabel: backupLine,
-              trailing: backupMark,
-            ),
-            if (category == DataCategory.care && careSyncsToCloud(s))
-              BackupRowData(
-                id: 'storage.loc.balsmCloud',
-                icon: LucideIcons.users,
-                label: st.store_balsm_cloud,
-                sublabel: st.loc_care_sub,
-                trailing: kept,
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        BackupNote(body: st.loc_not_sync),
-        const SizedBox(height: 16),
-        Semantics(
-          identifier: 'storage.loc.settings',
-          container: true,
-          child: PButton(
-            st.loc_settings,
-            variant: BtnVariant.secondary,
-            accent: s.accent,
-            ar: s.rtl,
-            block: true,
-            onTap: () => showStorageSync(context),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One category's storage sheet (`storage.jsx` DataLocPill's modal), from a
-/// row of "What syncs, and where"; the pill opens [showWhereKept].
+/// One category's storage sheet (`storage.jsx` DataLocPill's modal), from the
+/// pill or a row of "What syncs, and where".
 void showCategoryStorage(BuildContext context, PatientAppState s, DataCategory category) => unawaited(
       showAppSheet<void>(
         context,
@@ -228,16 +141,6 @@ void showCategoryStorage(BuildContext context, PatientAppState s, DataCategory c
         builder: (_) => _WhereSheet(s: s, category: category),
       ),
     );
-
-/// A row's state at its end: a tick, a clock or a minus, coloured.
-class _StateMark extends StatelessWidget {
-  const _StateMark(this.icon, this.color);
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(child: Icon(icon, size: 18, color: color));
-}
 
 /// One category's storage sheet, from a row of "What syncs, and where"
 /// (`storage.jsx` DataLocPill's modal).
@@ -325,19 +228,28 @@ class CategorySyncBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncStatusProvider);
-    return ListenableBuilder(listenable: s, builder: (context, _) => _body(context, status));
+    return ListenableBuilder(listenable: s, builder: (context, _) => _body(context, ref, status));
   }
 
-  Widget _body(BuildContext context, SyncStatus status) {
+  Widget _body(BuildContext context, WidgetRef ref, SyncStatus status) {
     final st = s.strings.storage;
     final ar = s.rtl;
     final targets = syncTargetsFor(category, s, status);
-    final cloud = storageTargetFor(s.backup.target).label(st);
-    final line = switch (dataLocFor(s, status)) {
-      DataLoc.backed => st.store_cat_backed(cloud),
-      DataLoc.pending => st.store_cat_pending(cloud),
-      DataLoc.phone => signedOutLine(s, status) ?? st.store_cat_local,
+    final loc = dataLocFor(s, status);
+    final at = status.lastSyncedAt;
+    // Why nothing is being backed up; null while the rows say it all.
+    final stopped = switch (status.state) {
+      _ when loc != DataLoc.phone => null,
+      SyncState.paused when s.backup.active => st.loc_paused_sub,
+      SyncState.ownedElsewhere when s.backup.active => st.loc_other_sub,
+      _ => signedOutLine(s, status) ?? st.loc_off_sub,
     };
+    // Shown in the sheet: a snack bar would sit behind it.
+    final note = stopped ??
+        backupStatusLine(accountMessagesOf(s.lang.value), status, targetName: backupCloudName(s, s.backup.target));
+    final summary = locSummary(st, targets);
+    final clouds = StorageTarget.picker
+        .where((t) => t == StorageTarget.balsmCloud || (t.toBackupTarget() != null && t.isAvailable(s.flags)));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -362,29 +274,238 @@ class CategorySyncBody extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.only(top: 2),
-                    child: Text(locSummary(st, targets), style: Typo.meta(ar: ar)),
+                    child: Text(
+                      loc == DataLoc.backed && at != null
+                          ? '$summary · ${st.store_backed_when(backupWhen(s, at))}'
+                          : summary,
+                      style: Typo.meta(ar: ar),
+                    ),
                   ),
                 ],
               ),
             ),
-            LocIcons(targets: targets),
           ],
         ),
         const SizedBox(height: 16),
-        Text(
-          line,
-          style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.5),
+        Semantics(
+          header: true,
+          child: Text(
+            st.store_stored_in.toUpperCase(),
+            style: Typo.meta(ar: ar).copyWith(fontWeight: FontWeight.w700, letterSpacing: ar ? 0 : 2),
+          ),
         ),
-        const SizedBox(height: 16),
-        PButton(
-          st.store_open_storage,
-          variant: BtnVariant.secondary,
-          accent: s.accent,
-          ar: ar,
-          block: true,
-          onTap: () => showStorageSync(context),
+        const SizedBox(height: 10),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              _StoredInRow(
+                s: s,
+                id: 'local',
+                icon: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.textSecondary,
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                  ),
+                  child: const Icon(LucideIcons.smartphone, size: 18, color: AppColors.white),
+                ),
+                title: st.store_this_device,
+                sub: st.store_this_device_sub,
+                trailing: const Icon(LucideIcons.lock, size: 16, color: AppColors.textSecondary),
+              ),
+              ...clouds.map((t) => _cloudRow(context, ref, t, loc)),
+            ],
+          ),
         ),
+        if (note != null) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            liveRegion: true,
+            child: Text(note, style: Typo.bodySm(ar: ar).copyWith(color: AppColors.textSecondary, height: 1.5)),
+          ),
+        ],
+        if (s.backup.active) ...[
+          const SizedBox(height: 16),
+          Semantics(
+            identifier: stopped == null ? 'storage.in.backUpNow' : 'storage.in.settings',
+            container: true,
+            child: PButton(
+              stopped == null ? accountMessagesOf(s.lang.value).backupNow : st.loc_settings,
+              large: true,
+              accent: s.accent,
+              ar: ar,
+              block: true,
+              loading: status.state == SyncState.syncing,
+              onTap: () => stopped == null
+                  ? unawaited(BackupActions(context, ref, accountMessagesOf(s.lang.value)).backUpNow())
+                  : showStorageSync(context),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Text(st.store_encrypted_note, textAlign: TextAlign.center, style: Typo.meta(ar: ar)),
       ],
+    );
+  }
+
+  /// A cloud: the one the backup is in (its row opens the backup's settings),
+  /// one it can go to, or Balsm Cloud, which only mirrors the care team today.
+  Widget _cloudRow(BuildContext context, WidgetRef ref, StorageTarget t, DataLoc loc) {
+    final st = s.strings.storage;
+    final target = t.toBackupTarget();
+    if (target == null) {
+      final mirrored = category == DataCategory.care && careSyncsToCloud(s);
+      return _StoredInRow(
+        s: s,
+        id: t.id,
+        icon: _CloudTile(t, on: mirrored),
+        title: t.label(st),
+        sub: mirrored ? st.loc_care_sub : st.store_coming_soon,
+        on: mirrored,
+      );
+    }
+    final here = s.backup.active && s.backup.target == target;
+    return _StoredInRow(
+      s: s,
+      id: t.id,
+      icon: _CloudTile(t, on: here),
+      title: t.label(st),
+      sub: switch (loc) {
+        _ when !here => st.store_not_connected,
+        DataLoc.backed => st.store_backed_here,
+        DataLoc.pending => st.store_pending_here,
+        DataLoc.phone => st.store_stopped_here,
+      },
+      on: here && loc != DataLoc.phone,
+      onTap: here ? () => showStorageSync(context) : null,
+      trailing: here
+          ? null
+          : Semantics(
+              identifier: 'storage.in.${t.id}.connect',
+              container: true,
+              button: true,
+              label: '${st.store_connect} ${t.label(st)}',
+              onTap: () => unawaited(_connect(context, ref, target)),
+              excludeSemantics: true,
+              child: PButton(
+                st.store_connect,
+                variant: BtnVariant.secondary,
+                accent: s.accent,
+                ar: s.rtl,
+                onTap: () => unawaited(_connect(context, ref, target)),
+              ),
+            ),
+    );
+  }
+
+  /// One backup, in one cloud: connecting another moves it there (asks first).
+  Future<void> _connect(BuildContext context, WidgetRef ref, BackupTarget target) async {
+    final actions = BackupActions(context, ref, accountMessagesOf(s.lang.value));
+    await (s.backup.enabled ? actions.switchTarget(target) : actions.turnOn(target));
+  }
+}
+
+/// A cloud's mark on its tile: in colour on white where the backup is, grey
+/// on grey where it isn't.
+class _CloudTile extends StatelessWidget {
+  const _CloudTile(this.target, {required this.on});
+  final StorageTarget target;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? AppColors.white : AppColors.ink100,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          border: on ? Border.all(color: AppColors.ink100) : null,
+        ),
+        child: StorageIcon(target, size: 20, muted: !on),
+      );
+}
+
+/// A place in "Stored in": tinted and ticked when this data is kept there.
+class _StoredInRow extends StatelessWidget {
+  const _StoredInRow({
+    required this.s,
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.sub,
+    this.on = false,
+    this.onTap,
+    this.trailing,
+  });
+
+  final PatientAppState s;
+  final String id;
+  final Widget icon;
+  final String title;
+  final String sub;
+  final bool on;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final end = trailing;
+    final text = Row(
+      children: [
+        ExcludeSemantics(child: icon),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              ),
+              Text(sub, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+            ],
+          ),
+        ),
+        if (on)
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(color: AppColors.hueBlue600, borderRadius: BorderRadius.circular(AppRadii.sm)),
+            child: const Icon(LucideIcons.check, size: 14, color: AppColors.white),
+          ),
+      ],
+    );
+    return Container(
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: on ? AppColors.hueBlue50 : null,
+        border: id == 'local' ? null : const BorderDirectional(top: BorderSide(color: AppColors.ink100)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              identifier: 'storage.in.$id',
+              container: true,
+              button: onTap != null,
+              label: '$title, $sub',
+              onTap: onTap,
+              excludeSemantics: true,
+              child: onTap == null ? text : MinTapTarget(child: Pressable(onTap: onTap, child: text)),
+            ),
+          ),
+          if (end != null) ...[const SizedBox(width: 10), end],
+        ],
+      ),
     );
   }
 }

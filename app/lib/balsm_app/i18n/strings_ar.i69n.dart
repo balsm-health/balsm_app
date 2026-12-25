@@ -4351,6 +4351,12 @@ class StorageStrings_ar extends StorageStrings {
       "تبقى يومياتك على هذا الجهاز. ويمكنك أيضًا نسخها احتياطيًا، مشفّرةً، إلى سحابتك الخاصة. ويمكن مزامنة فريق رعايتك مع سحابة بلسم كذلك.";
   String get store_accounts => "حسابات السحابة";
   String get store_your_data => "بياناتك";
+  String get store_this_device_sub => "محفوظة هنا دائمًا، وتعمل بلا إنترنت.";
+  String get store_this_device => "هذا الجهاز";
+  String get store_backed_here => "منسوخة هنا مع كل بياناتك";
+  String get store_pending_here => "تُنسخ هنا في النسخة التالية مع كل بياناتك";
+  String get store_stopped_here => "توقف النسخ هنا";
+  String store_backed_when(String when) => "آخر نسخة: $when";
   String get store_stored_in => "محفوظ في";
   String get store_connect => "ربط";
   String get store_disconnect => "إلغاء الربط";
@@ -4406,12 +4412,6 @@ class StorageStrings_ar extends StorageStrings {
   String get store_restore => "استعادة";
   String store_kept(String target) => "نسختك الاحتياطية في $target محفوظة";
   String get store_settings_row => "إعدادات النسخ الاحتياطي";
-  String store_cat_backed(String target) =>
-      "نُسخت احتياطيًا إلى $target مع بقية بياناتك";
-  String store_cat_pending(String target) =>
-      "يُنسخ إلى $target في النسخة التالية مع بقية بياناتك";
-  String get store_cat_local => "على هذا الجهاز فقط";
-  String get store_open_storage => "فتح التخزين";
   String get store_care_cloud_title => "فريق الرعاية في سحابة بلسم";
   String get ov_phone => "المساحة على هذا الجهاز";
   String get ov_used_by_balsm => "يستخدمها بلسم";
@@ -4436,13 +4436,6 @@ class StorageStrings_ar extends StorageStrings {
   String get loc_pending => "في النسخة التالية";
   String get loc_phone => "على هذا الجهاز فقط";
   String loc_a11y(String state) => "مكان البيانات: $state";
-  String get loc_title => "أين تُحفظ هذه البيانات؟";
-  String get loc_on_phone => "على هذا الجهاز";
-  String get loc_on_phone_sub => "الأصل. كل ما تراه في بلسم يأتي من هنا.";
-  String loc_in_backup(String cloud) => "في نسختك · $cloud";
-  String loc_backed_sub(String when) => "نُسخ $when. مقفل، لا يفتحه إلا أنت.";
-  String get loc_running_sub => "جارٍ النسخ الآن. مقفل، لا يفتحه إلا أنت.";
-  String get loc_pending_sub => "سيكون في النسخة التالية.";
   String get loc_off_sub =>
       "النسخ الاحتياطي متوقف. إن ضاع الجهاز، يضيع هذا معه.";
   String get loc_paused_sub =>
@@ -4455,8 +4448,6 @@ class StorageStrings_ar extends StorageStrings {
       "الجهاز غير مسجّل في $cloud، فلا يُنسخ شيء جديد. تبقى نسختك الأخيرة ($when) في حسابك.";
   String get loc_care_sub =>
       "يُزامَن فريق رعايتك هنا أيضًا حتى لا تفقده إن ضاع جهازك.";
-  String get loc_not_sync =>
-      "النسخة الاحتياطية نسخة تسترجع منها، وليست مزامنة: ما يتغير في مكان آخر لا يظهر هنا.";
   String get loc_settings => "إعدادات النسخ الاحتياطي";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -4505,6 +4496,18 @@ class StorageStrings_ar extends StorageStrings {
         return store_accounts;
       case 'store_your_data':
         return store_your_data;
+      case 'store_this_device_sub':
+        return store_this_device_sub;
+      case 'store_this_device':
+        return store_this_device;
+      case 'store_backed_here':
+        return store_backed_here;
+      case 'store_pending_here':
+        return store_pending_here;
+      case 'store_stopped_here':
+        return store_stopped_here;
+      case 'store_backed_when':
+        return store_backed_when;
       case 'store_stored_in':
         return store_stored_in;
       case 'store_connect':
@@ -4597,14 +4600,6 @@ class StorageStrings_ar extends StorageStrings {
         return store_kept;
       case 'store_settings_row':
         return store_settings_row;
-      case 'store_cat_backed':
-        return store_cat_backed;
-      case 'store_cat_pending':
-        return store_cat_pending;
-      case 'store_cat_local':
-        return store_cat_local;
-      case 'store_open_storage':
-        return store_open_storage;
       case 'store_care_cloud_title':
         return store_care_cloud_title;
       case 'ov_phone':
@@ -4643,20 +4638,6 @@ class StorageStrings_ar extends StorageStrings {
         return loc_phone;
       case 'loc_a11y':
         return loc_a11y;
-      case 'loc_title':
-        return loc_title;
-      case 'loc_on_phone':
-        return loc_on_phone;
-      case 'loc_on_phone_sub':
-        return loc_on_phone_sub;
-      case 'loc_in_backup':
-        return loc_in_backup;
-      case 'loc_backed_sub':
-        return loc_backed_sub;
-      case 'loc_running_sub':
-        return loc_running_sub;
-      case 'loc_pending_sub':
-        return loc_pending_sub;
       case 'loc_off_sub':
         return loc_off_sub;
       case 'loc_paused_sub':
@@ -4669,8 +4650,6 @@ class StorageStrings_ar extends StorageStrings {
         return loc_signedout_kept_sub;
       case 'loc_care_sub':
         return loc_care_sub;
-      case 'loc_not_sync':
-        return loc_not_sync;
       case 'loc_settings':
         return loc_settings;
       default:

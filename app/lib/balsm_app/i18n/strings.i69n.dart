@@ -4106,6 +4106,13 @@ class StorageStrings implements i69n.I69nMessageBundle {
       "Your journal stays on this device. You can also back it up, encrypted, to your own cloud. Your care team can sync to Balsm Cloud too.";
   String get store_accounts => "Cloud accounts";
   String get store_your_data => "Your data";
+  String get store_this_device_sub => "Always kept here. Works offline.";
+  String get store_this_device => "This device";
+  String get store_backed_here => "Backed up here with all your data";
+  String get store_pending_here =>
+      "Goes here in the next backup, with all your data";
+  String get store_stopped_here => "Backup has stopped here";
+  String store_backed_when(String when) => "Last backup: $when";
   String get store_stored_in => "Stored in";
   String get store_connect => "Connect";
   String get store_disconnect => "Disconnect";
@@ -4161,12 +4168,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_restore => "Restore";
   String store_kept(String target) => "Your backup in $target is kept";
   String get store_settings_row => "Backup settings";
-  String store_cat_backed(String target) =>
-      "Backed up to $target with the rest of your data";
-  String store_cat_pending(String target) =>
-      "Goes to $target in the next backup, with the rest of your data";
-  String get store_cat_local => "Only on this device";
-  String get store_open_storage => "Open storage";
   String get store_care_cloud_title => "Care team in Balsm Cloud";
   String get ov_phone => "Space on this device";
   String get ov_used_by_balsm => "used by Balsm";
@@ -4190,15 +4191,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get loc_pending => "In the next backup";
   String get loc_phone => "Only on this device";
   String loc_a11y(String state) => "Where this is kept: $state";
-  String get loc_title => "Where this is kept";
-  String get loc_on_phone => "On this device";
-  String get loc_on_phone_sub =>
-      "The original. Everything you see in Balsm comes from here.";
-  String loc_in_backup(String cloud) => "In your backup · $cloud";
-  String loc_backed_sub(String when) =>
-      "Backed up $when. Locked; only you can open it.";
-  String get loc_running_sub => "Backing up now. Locked; only you can open it.";
-  String get loc_pending_sub => "It’ll be in the next backup.";
   String get loc_off_sub =>
       "Backup is off. If this device is lost, this goes with it.";
   String get loc_paused_sub =>
@@ -4211,8 +4203,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
       "Signed out of $cloud, so nothing new is being backed up. Your last backup ($when) stays in your account.";
   String get loc_care_sub =>
       "Your care team syncs here too, so it survives a lost device.";
-  String get loc_not_sync =>
-      "A backup is a copy to restore from, not a sync: changes made somewhere else don’t appear here.";
   String get loc_settings => "Backup settings";
   Object operator [](String key) {
     var index = key.indexOf('.');
@@ -4261,6 +4251,18 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_accounts;
       case 'store_your_data':
         return store_your_data;
+      case 'store_this_device_sub':
+        return store_this_device_sub;
+      case 'store_this_device':
+        return store_this_device;
+      case 'store_backed_here':
+        return store_backed_here;
+      case 'store_pending_here':
+        return store_pending_here;
+      case 'store_stopped_here':
+        return store_stopped_here;
+      case 'store_backed_when':
+        return store_backed_when;
       case 'store_stored_in':
         return store_stored_in;
       case 'store_connect':
@@ -4353,14 +4355,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_kept;
       case 'store_settings_row':
         return store_settings_row;
-      case 'store_cat_backed':
-        return store_cat_backed;
-      case 'store_cat_pending':
-        return store_cat_pending;
-      case 'store_cat_local':
-        return store_cat_local;
-      case 'store_open_storage':
-        return store_open_storage;
       case 'store_care_cloud_title':
         return store_care_cloud_title;
       case 'ov_phone':
@@ -4399,20 +4393,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return loc_phone;
       case 'loc_a11y':
         return loc_a11y;
-      case 'loc_title':
-        return loc_title;
-      case 'loc_on_phone':
-        return loc_on_phone;
-      case 'loc_on_phone_sub':
-        return loc_on_phone_sub;
-      case 'loc_in_backup':
-        return loc_in_backup;
-      case 'loc_backed_sub':
-        return loc_backed_sub;
-      case 'loc_running_sub':
-        return loc_running_sub;
-      case 'loc_pending_sub':
-        return loc_pending_sub;
       case 'loc_off_sub':
         return loc_off_sub;
       case 'loc_paused_sub':
@@ -4425,8 +4405,6 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return loc_signedout_kept_sub;
       case 'loc_care_sub':
         return loc_care_sub;
-      case 'loc_not_sync':
-        return loc_not_sync;
       case 'loc_settings':
         return loc_settings;
       default:

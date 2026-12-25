@@ -263,13 +263,93 @@ void main() {
 
       await tester.tap(find.byType(DataLocPill));
       await frames(tester);
-      expect(find.text(st(s).loc_title), findsOneWidget);
-      expect(find.text(st(s).loc_on_phone), findsOneWidget);
-      expect(find.text(st(s).loc_in_backup(st(s).store_gdrive)), findsOneWidget);
-      expect(find.text(st(s).loc_backed_sub(backupWhen(s, at))), findsOneWidget);
-      expect(find.text(st(s).loc_not_sync), findsOneWidget);
-      expect(find.text(st(s).loc_settings), findsOneWidget);
+      expect(find.text(st(s).store_where), findsOneWidget);
+      expect(find.text(st(s).store_this_device), findsOneWidget);
+      expect(find.bySemanticsIdentifier('storage.in.gdrive'), findsOneWidget);
+      expect(find.textContaining(st(s).store_backed_when(backupWhen(s, at))), findsOneWidget);
+      expect(find.text(st(s).store_backed_here), findsOneWidget);
+      expect(find.bySemanticsIdentifier('storage.in.backUpNow'), findsOneWidget);
       expect(find.byType(PSwitch), findsNothing);
+    });
+
+    Future<PatientAppState> openWhere(WidgetTester tester, {required bool on, bool ar = false}) async {
+      final s = stateWith()..lang = [LanguageCode.en, LanguageCode.ar][ar ? 1 : 0];
+      await s.backup.setTarget(BackupTarget.icloud);
+      await s.backup.setEnabled(on);
+      final c = await pumpApp(
+        tester,
+        s,
+        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.meds, compact: true))),
+        platform: TargetPlatform.iOS,
+      );
+      c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: DateTime.now());
+      await frames(tester);
+      await tester.tap(find.byType(DataLocPill));
+      await frames(tester);
+      return s;
+    }
+
+    Future<void> expectAccessible(WidgetTester tester) async {
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    }
+
+    testWidgets("Where it's stored names each place and its state as one node", (tester) async {
+      final handle = tester.ensureSemantics();
+      final s = await openWhere(tester, on: true);
+      final labels = tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).toList();
+      expect(
+        labels,
+        containsAllInOrder([
+          '${st(s).store_this_device}, ${st(s).store_this_device_sub}',
+          '${st(s).store_icloud}, ${st(s).store_backed_here}',
+          '${st(s).store_gdrive}, ${st(s).store_not_connected}',
+          '${st(s).store_connect} ${st(s).store_gdrive}',
+          '${st(s).store_balsm_cloud}, ${st(s).store_coming_soon}',
+        ]),
+      );
+      debugDefaultTargetPlatformOverride = null;
+      handle.dispose();
+    });
+
+    testWidgets("Where it's stored: Back up now runs a backup", (tester) async {
+      await openWhere(tester, on: true);
+      await tester.tap(find.bySemanticsIdentifier('storage.in.backUpNow'));
+      await frames(tester);
+      verify(() => service.flush(manual: true)).called(1);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets("Where it's stored: no Back up now while backup is off", (tester) async {
+      await openWhere(tester, on: false);
+      expect(find.bySemanticsIdentifier('storage.in.backUpNow'), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets("Where it's stored is accessible: backed up", (tester) async {
+      final handle = tester.ensureSemantics();
+      await openWhere(tester, on: true);
+      await expectAccessible(tester);
+      debugDefaultTargetPlatformOverride = null;
+      handle.dispose();
+    });
+
+    testWidgets("Where it's stored is accessible: backup off", (tester) async {
+      final handle = tester.ensureSemantics();
+      await openWhere(tester, on: false);
+      await expectAccessible(tester);
+      debugDefaultTargetPlatformOverride = null;
+      handle.dispose();
+    });
+
+    testWidgets("Where it's stored is accessible: Arabic", (tester) async {
+      final handle = tester.ensureSemantics();
+      await openWhere(tester, on: true, ar: true);
+      await expectAccessible(tester);
+      debugDefaultTargetPlatformOverride = null;
+      handle.dispose();
     });
 
     testWidgets('backup on but not yet current: In the next backup', (tester) async {
@@ -284,7 +364,7 @@ void main() {
       expect(find.text(st(s).loc_pending), findsOneWidget);
       await tester.tap(find.byType(DataLocPill));
       await frames(tester);
-      expect(find.text(st(s).loc_pending_sub), findsOneWidget);
+      expect(find.text(st(s).store_pending_here), findsOneWidget);
     });
 
     test('paused: every category is on this device only, the care team keeps Balsm Cloud', () async {
@@ -316,7 +396,7 @@ void main() {
       await tester.tap(find.byType(DataLocPill));
       await frames(tester);
       expect(find.text(st(s).loc_paused_sub), findsOneWidget);
-      expect(find.text(st(s).loc_pending_sub), findsNothing);
+      expect(find.text(st(s).store_pending_here), findsNothing);
     });
 
     test('another phone holds the backup: every category is on this device only', () async {
@@ -371,9 +451,9 @@ void main() {
       c.read(syncStatusProvider.notifier).set(SyncState.ownedElsewhere, lastSyncedAt: DateTime.now());
       await tester.tap(find.text('open'));
       await frames(tester);
-      expect(find.text(st(s).store_cat_local), findsOneWidget);
+      expect(find.text(st(s).store_stopped_here), findsOneWidget);
       expect(find.text(st(s).store_device_only_sum), findsOneWidget);
-      expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsNothing);
+      expect(find.text(st(s).store_backed_here), findsNothing);
     });
 
     // One decision for every state, with and without an earlier backup: which
@@ -436,7 +516,7 @@ void main() {
           await tester.tap(find.bySemanticsIdentifier('storage.category.meds'));
           await frames(tester);
           expect(find.text(st(s).loc_signedout_sub(backupCloudName(s, target))), findsOneWidget);
-          expect(find.text(st(s).store_cat_pending(backupCloudName(s, target))), findsNothing);
+          expect(find.text(st(s).store_pending_here), findsNothing);
         });
 
         testWidgets('the pill says only on this device, and its sheet says why', (tester) async {
@@ -507,8 +587,8 @@ void main() {
       c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: DateTime.now());
       await tester.tap(find.text('open'));
       await frames(tester);
-      expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsOneWidget);
-      expect(find.text(st(s).store_open_storage), findsOneWidget);
+      expect(find.text(st(s).store_backed_here), findsOneWidget);
+      expect(find.bySemanticsIdentifier('storage.in.backUpNow'), findsOneWidget);
     });
   });
 
@@ -1057,7 +1137,7 @@ void main() {
       await tester.ensureVisible(find.bySemanticsIdentifier('storage.category.meds'));
       await tester.tap(find.bySemanticsIdentifier('storage.category.meds'));
       await frames(tester);
-      expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsOneWidget);
+      expect(find.text(st(s).store_backed_here), findsOneWidget);
     });
 
     testWidgets('before the first backup a category goes in the next one; it is not "Backed up" yet', (tester) async {
@@ -1067,8 +1147,8 @@ void main() {
       await tester.ensureVisible(find.bySemanticsIdentifier('storage.category.meds'));
       await tester.tap(find.bySemanticsIdentifier('storage.category.meds'));
       await frames(tester);
-      expect(find.text(st(s).store_cat_pending(st(s).store_gdrive)), findsOneWidget);
-      expect(find.text(st(s).store_cat_backed(st(s).store_gdrive)), findsNothing);
+      expect(find.text(st(s).store_pending_here), findsOneWidget);
+      expect(find.text(st(s).store_backed_here), findsNothing);
     });
 
     testWidgets('paused: What syncs, and where claims no cloud for any category', (tester) async {
@@ -1090,8 +1170,8 @@ void main() {
       await tester.ensureVisible(find.bySemanticsIdentifier('storage.category.meds'));
       await tester.tap(find.bySemanticsIdentifier('storage.category.meds'));
       await frames(tester);
-      expect(find.text(t.store_cat_local), findsOneWidget);
-      expect(find.text(t.store_cat_backed(t.store_gdrive)), findsNothing);
+      expect(find.text(t.store_stopped_here), findsOneWidget);
+      expect(find.text(t.store_backed_here), findsNothing);
     });
 
     test('paused: nothing syncs to the backup cloud', () async {
