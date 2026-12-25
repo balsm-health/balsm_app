@@ -1,0 +1,1 @@
+Backup and restore texts say "this device" instead of "this phone" or "this iPhone", so they are right on an iPad too, in English and Arabic. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

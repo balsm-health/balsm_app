@@ -1,0 +1,1 @@
+The Medications screen's + button is now its own button for screen readers, read as "Add medication" (Arabic "إضافة دواء"), and the backup-settings row, kept-backup Restore row and care-team cloud switch in Storage & cloud are their own nodes too. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

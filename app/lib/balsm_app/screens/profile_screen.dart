@@ -195,7 +195,7 @@ class ProfileScreen extends ConsumerWidget {
                 iconFg: stCfg.color,
                 trailingWidget: Pill(s.storageProvider.label(s.strings.storage), dot: false, ar: s.rtl),
                 first: true,
-                onTap: () => showStorageSync(context),
+                onTap: () => openStorageAndSync(context),
               ),
               // Device-only accounts: the way to a server account (Balsm Cloud,
               // sharing). Same row widget as Storage, directly beneath it.
@@ -322,7 +322,8 @@ class ProfileScreen extends ConsumerWidget {
                 ar: s.rtl,
                 color: AppColors.danger,
                 onTap: () async {
-                  if (!await confirmRemoveDeviceAccount(context, s)) return;
+                  if (!await confirmRemoveDeviceAccount(context, s) || !context.mounted) return;
+                  if (!await guardRemovalWithBackup(context, ref)) return;
                   if (!await removeDeviceAccount(ref, s) && context.mounted) {
                     ScaffoldMessenger.maybeOf(context)
                         ?.showSnackBar(SnackBar(content: Text(s.strings.offline.merge_failed(s.gender))));

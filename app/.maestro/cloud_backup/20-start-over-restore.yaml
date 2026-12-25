@@ -1,0 +1,83 @@
+appId: app.balsm.health
+# Row 20: unlock screen of an existing account -> "Forgot password? Start
+# over" -> "Forgot your Balsm password?" -> Erase Balsm, then restore from
+# backup -> set a NEW app password -> restore
+# completes, and the new password unlocks the app after a relaunch.
+env:
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+  BACKUP_PASSWORD: "BackupPw2026x"
+  NEW_APP_PASSWORD: "NewPass2026y"
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Forgot password\\? Start over"
+    timeout: 20000
+- tapOn: "Forgot password\\? Start over"
+- extendedWaitUntil:
+    visible: "Without the password.*"
+    timeout: 10000
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "Remove this account and its data\\?"
+    timeout: 10000
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "Forgot your Balsm password\\?"
+    timeout: 15000
+- takeScreenshot: 20-guard
+- tapOn:
+    id: "backup.guardRestore"
+- extendedWaitUntil:
+    visible: "Choose an account|Welcome back|Enter your backup password|Lock Balsm on this device|This device already has your journal"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Choose an account"
+    commands:
+      - tapOn: ${DRIVE_ACCOUNT}
+- extendedWaitUntil:
+    visible: "Welcome back|Enter your backup password|Lock Balsm on this device|This device already has your journal"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Welcome back"
+    commands:
+      - tapOn:
+          id: "restore.candidate.0"
+      # The newest is already picked; Restore brings it back.
+      - tapOn:
+          id: "restore.restoreChosen"
+- extendedWaitUntil:
+    visible: "Enter your backup password|Lock Balsm on this device|This device already has your journal"
+    timeout: 60000
+# The account was not removed yet, so the flow asks before replacing it.
+- runFlow:
+    when:
+      visible: "This device already has your journal"
+    commands:
+      - takeScreenshot: 20-replace-confirm
+      - runFlow: _replace_confirm.yaml
+- extendedWaitUntil:
+    visible: "Enter your backup password|Lock Balsm on this device"
+    timeout: 60000
+- runFlow: _unlock_backup.yaml
+# With a password the key is resolved first, so the replace question can
+# come after it.
+- extendedWaitUntil:
+    visible: "Lock Balsm on this device|This device already has your journal"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "This device already has your journal"
+    commands:
+      - runFlow: _replace_confirm.yaml
+- runFlow:
+    file: _restore_finish.yaml
+    env:
+      APP_PASSWORD: ${NEW_APP_PASSWORD}
+- runFlow:
+    file: _unlock.yaml
+    env:
+      APP_PASSWORD: ${NEW_APP_PASSWORD}
+- takeScreenshot: 20-unlocked-with-new-password

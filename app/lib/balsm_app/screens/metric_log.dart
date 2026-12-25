@@ -1238,8 +1238,9 @@ class _PulseLogState extends ConsumerState<_PulseLog> with _MetricLogState {
   bool get valid => _p.valid;
 
   @override
-  String? get problem =>
-      _p.issue == null ? null : s.strings.checkin.err_pulse(VitalLimits.heartRateMin, VitalLimits.heartRateMax, s.gender);
+  String? get problem => _p.issue == null
+      ? null
+      : s.strings.checkin.err_pulse(VitalLimits.heartRateMin, VitalLimits.heartRateMax, s.gender);
 
   @override
   MetricLogCapture get capture => MetricLogCapture(

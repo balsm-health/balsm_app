@@ -24,16 +24,6 @@ class Messages implements i69n.I69nMessageBundle {
   String get trust_on_device => "On-device";
   String get trust_private => "Private";
   String get trust_offline => "Works offline";
-  String get backup_save_title => "Save your recovery code";
-  String get backup_save_body =>
-      "Only this code gets your health data back on a new device. Write it down and keep it safe. If you lose it, we cannot get it back.";
-  String get backup_saved => "I've saved it";
-  String get restore_title => "Restore your data?";
-  String get restore_body =>
-      "We found a backup in your cloud. Enter your recovery code to restore your profile, medications, and history.";
-  String get restore_code_label => "Recovery code";
-  String get restore_error => "Wrong code or no backup found. Try again.";
-  String get restore_action => "Restore";
   String get calendar_months =>
       "January|February|March|April|May|June|July|August|September|October|November|December";
   String get calendar_weekdays => "Sun|Mon|Tue|Wed|Thu|Fri|Sat";
@@ -83,22 +73,6 @@ class Messages implements i69n.I69nMessageBundle {
         return trust_private;
       case 'trust_offline':
         return trust_offline;
-      case 'backup_save_title':
-        return backup_save_title;
-      case 'backup_save_body':
-        return backup_save_body;
-      case 'backup_saved':
-        return backup_saved;
-      case 'restore_title':
-        return restore_title;
-      case 'restore_body':
-        return restore_body;
-      case 'restore_code_label':
-        return restore_code_label;
-      case 'restore_error':
-        return restore_error;
-      case 'restore_action':
-        return restore_action;
       case 'calendar_months':
         return calendar_months;
       case 'calendar_weekdays':

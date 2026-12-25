@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -12,6 +13,7 @@ import '../routes.dart';
 import '../tokens.dart';
 import '../widgets/balsm_mark.dart';
 import '../widgets/language_pill.dart';
+import '../widgets/more_below.dart';
 
 // The 28pt icon tile in a walkthrough demo row.
 const _iconTileRadius = 8.0;
@@ -19,6 +21,10 @@ const _iconTileRadius = 8.0;
 const _tabLabelFontSize = 11.5;
 // A demo row, drawn at the scale of the mock phone.
 const _demoRowFontSize = 12.5;
+// The illustration's box, and what it shrinks to at large system text, where
+// the copy needs the room more.
+const _stageSize = 208.0;
+const _stageSizeLargeText = 132.0;
 // One cycle of the looping walkthrough demo.
 const _demoLoop = Duration(milliseconds: 2700);
 
@@ -35,6 +41,23 @@ const List<BoxShadow> _demoShadow = [
 const List<BoxShadow> _tabOnShadow = [
   BoxShadow(color: Color(0x1F14202B), blurRadius: 4, offset: Offset(0, 1)), // rgba(20,32,43,0.12)
 ];
+
+/// How wide [label] is on one line in [style], at the reader's text size and
+/// weight: what decides whether labels fit side by side.
+double _lineWidth(BuildContext context, String label, TextStyle style) {
+  final merged = DefaultTextStyle.of(context).style.merge(style);
+  final painter = TextPainter(
+    text: TextSpan(
+      text: label,
+      style: MediaQuery.boldTextOf(context) ? merged.copyWith(fontWeight: FontWeight.bold) : merged,
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width.ceilToDouble() + 1;
+}
 
 /// First-run onboarding walkthrough — Treatment **A · Petal** from the live
 /// Claude Design (`wt-treatments.jsx`, skin `petal`), picked over the
@@ -278,51 +301,53 @@ class _MarkSlide extends StatelessWidget {
     // Centred in the space the slide has, and scrolling when large system
     // text makes the copy taller than that space.
     return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // The mark and its aura are illustration; the copy below says it all.
-              if (slide.demo)
-                _WtDayDemo(accent: slide.accent, ar: ar, strings: strings)
-              else
-                ExcludeSemantics(child: _MarkStage(slide: slide)),
-              const SizedBox(height: 34),
-              // `.wt-mark-copy { max-width: 332px }` constrains the whole copy
-              // block, not just the body line — eyebrow and title share the cap too.
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 332),
-                child: Column(
-                  children: [
-                    // `.eyebrow-l { text-transform: uppercase }` — a no-op on Arabic.
-                    Text(
-                      slide.eyebrow.toUpperCase(),
-                      textAlign: TextAlign.center,
-                      style: Typo.eyebrow(slide.ink, ar: ar),
-                    ),
-                    const SizedBox(height: 13),
-                    Semantics(
-                      container: true,
-                      header: true,
-                      child: Text(
-                        slide.title,
+      builder: (context, box) => MoreBelow(
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // The mark and its aura are illustration; the copy below says it all.
+                if (slide.demo)
+                  _WtDayDemo(accent: slide.accent, ar: ar, strings: strings)
+                else
+                  ExcludeSemantics(child: _MarkStage(slide: slide)),
+                const SizedBox(height: 34),
+                // `.wt-mark-copy { max-width: 332px }` constrains the whole copy
+                // block, not just the body line — eyebrow and title share the cap too.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 332),
+                  child: Column(
+                    children: [
+                      // `.eyebrow-l { text-transform: uppercase }` — a no-op on Arabic.
+                      Text(
+                        slide.eyebrow.toUpperCase(),
                         textAlign: TextAlign.center,
-                        style: Typo.display(ar: ar)
-                            .copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: -0.52),
+                        style: Typo.eyebrow(slide.ink, ar: ar),
                       ),
-                    ),
-                    const SizedBox(height: 13),
-                    Text(slide.body, textAlign: TextAlign.center, style: Typo.bodyOf(context, ar: ar)),
-                    if (slide.note case final note?) ...[
-                      const SizedBox(height: 12),
-                      Text(note, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: ar)),
+                      const SizedBox(height: 13),
+                      Semantics(
+                        container: true,
+                        header: true,
+                        child: Text(
+                          slide.title,
+                          textAlign: TextAlign.center,
+                          style: Typo.display(ar: ar)
+                              .copyWith(fontSize: FontSizes.title, height: 1.16, letterSpacing: -0.52),
+                        ),
+                      ),
+                      const SizedBox(height: 13),
+                      Text(slide.body, textAlign: TextAlign.center, style: Typo.bodyOf(context, ar: ar)),
+                      if (slide.note case final note?) ...[
+                        const SizedBox(height: 12),
+                        Text(note, textAlign: TextAlign.center, style: Typo.metaOf(context, ar: ar)),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -335,27 +360,32 @@ class _MarkStage extends StatelessWidget {
   const _MarkStage({required this.slide});
   final _Slide slide;
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 208,
-        height: 208,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // `.wt-aura { position: absolute; inset: -16px; }` on the 208px
-            // stage — the aura box is 240px, overflowing the stage by design.
-            OverflowBox(
-              maxWidth: 240,
-              maxHeight: 240,
-              child: _MarkAura(color: slide.accent.main),
-            ),
-            Container(
-              width: 132,
-              height: 132,
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: BalsmWindow.isLargeText(context) ? _stageSizeLargeText : _stageSize,
+        child: FittedBox(
+          child: SizedBox.square(
+            dimension: _stageSize,
+            child: Stack(
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: AppColors.white, shape: BoxShape.circle, boxShadow: _tileShadow),
-              child: _slideGlyph(context, slide),
+              children: [
+                // `.wt-aura { position: absolute; inset: -16px; }` on the 208px
+                // stage — the aura box is 240px, overflowing the stage by design.
+                OverflowBox(
+                  maxWidth: 240,
+                  maxHeight: 240,
+                  child: _MarkAura(color: slide.accent.main),
+                ),
+                Container(
+                  width: 132,
+                  height: 132,
+                  alignment: Alignment.center,
+                  decoration:
+                      const BoxDecoration(color: AppColors.white, shape: BoxShape.circle, boxShadow: _tileShadow),
+                  child: _slideGlyph(context, slide),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
 }
@@ -492,7 +522,8 @@ class _WtDayDemoState extends State<_WtDayDemo> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 332),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          // 12 all round as drawn; the tab bar's own 4 of touch room is part of it.
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 12),
           decoration: const BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.all(Radius.circular(AppRadii.xl)),
@@ -501,29 +532,8 @@ class _WtDayDemoState extends State<_WtDayDemo> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: AppColors.cream100, borderRadius: BorderRadius.circular(AppRadii.lg)),
-                child: Row(
-                  spacing: 4,
-                  children: [
-                    ...tabs.indexed.map((e) {
-                      final (i, tab) = e;
-                      return Expanded(
-                        child: _DemoTab(
-                          icon: tab.$1,
-                          label: tab.$2,
-                          on: i == _tab,
-                          accent: widget.accent,
-                          ar: widget.ar,
-                          onTap: () => _pick(i),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
+              _DemoTabBar(tabs: tabs, current: _tab, accent: widget.accent, ar: widget.ar, onPick: _pick),
+              const SizedBox(height: 6),
               // `.wt-demo-panel { min-height: 108px }` — a floor, not a fixed
               // height: the Record tab's two rows render slightly taller than
               // 108px with real font metrics, so a hard SizedBox clipped/
@@ -567,6 +577,71 @@ class _WtDayDemoState extends State<_WtDayDemo> {
   }
 }
 
+/// The demo's three tabs. Equal shares of one row as designed; where a name is
+/// wider than its share (large system text, a narrow phone) each tab takes the
+/// width its name needs and they go onto as many lines as that takes.
+class _DemoTabBar extends StatelessWidget {
+  const _DemoTabBar({
+    required this.tabs,
+    required this.current,
+    required this.accent,
+    required this.ar,
+    required this.onPick,
+  });
+  final List<(IconData, String)> tabs;
+  final int current;
+  final Accent accent;
+  final bool ar;
+  final ValueChanged<int> onPick;
+
+  static const double _gap = 4;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final share = (box.maxWidth - 2 * _gap - (tabs.length - 1) * _gap) / tabs.length;
+          final needed = tabs.map((t) => _DemoTab.widthOf(context, t.$2, ar: ar)).reduce(math.max);
+          final items = tabs.indexed
+              .map(
+                (e) => _DemoTab(
+                  icon: e.$2.$1,
+                  label: e.$2.$2,
+                  on: e.$1 == current,
+                  accent: accent,
+                  ar: ar,
+                  onTap: () => onPick(e.$1),
+                ),
+              )
+              .toList();
+          return Stack(
+            children: [
+              // The bar as drawn, 4 in from the tabs' 48dp touch height.
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.cream100,
+                      borderRadius: BorderRadius.circular(AppRadii.lg),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _gap),
+                child: needed <= share
+                    ? Row(spacing: _gap, children: items.map((t) => Expanded(child: t)).toList())
+                    : SizedBox(
+                        width: double.infinity,
+                        child: Wrap(alignment: WrapAlignment.center, spacing: _gap, children: items),
+                      ),
+              ),
+            ],
+          );
+        },
+      );
+}
+
 class _DemoTab extends StatelessWidget {
   const _DemoTab({
     required this.icon,
@@ -582,40 +657,58 @@ class _DemoTab extends StatelessWidget {
   final Accent accent;
   final bool ar;
   final VoidCallback onTap;
+
+  static const double _iconSize = 14;
+  static const double _iconGap = 5;
+  static const double _inset = 6;
+
+  static TextStyle _style({required bool ar}) =>
+      Typo.body(ar: ar).copyWith(fontSize: _tabLabelFontSize, fontWeight: FontWeight.w600);
+
+  /// The width a tab named [label] needs to show it on one line.
+  static double widthOf(BuildContext context, String label, {required bool ar}) =>
+      _lineWidth(context, label, _style(ar: ar)) + _iconSize + _iconGap + 2 * _inset;
+
   @override
-  Widget build(BuildContext context) => Pressable(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: Motion.base,
-          curve: Motion.easeOut,
-          height: 32,
-          decoration: BoxDecoration(
-            color: on ? AppColors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadii.lg - 3),
-            boxShadow: on ? _tabOnShadow : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textTertiary,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: Typo.body(ar: ar).copyWith(
-                  fontSize: _tabLabelFontSize,
-                  fontWeight: FontWeight.w600,
-                  color: on ? accent.main : ContrastPalette.of(context).textTertiary,
+  Widget build(BuildContext context) {
+    final palette = ContrastPalette.of(context);
+    return Pressable(
+      onTap: onTap,
+      button: true,
+      selected: on,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget, minWidth: BalsmWindow.touchTarget),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: AnimatedContainer(
+            duration: Motion.base,
+            curve: Motion.easeOut,
+            // 32 as drawn; taller when large system text needs it.
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: _inset),
+            decoration: BoxDecoration(
+              color: on ? AppColors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadii.lg - 3),
+              boxShadow: on ? _tabOnShadow : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: _iconSize, color: on ? palette.accent(accent).main : palette.textTertiary),
+                const SizedBox(width: _iconGap),
+                Text(
+                  label,
+                  style: _style(ar: ar).copyWith(color: on ? palette.accent(accent).d : palette.textTertiary),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Record tab — two non-PHI marketing preview rows (matches the design's mock
@@ -711,10 +804,10 @@ class _DemoCheckin extends StatelessWidget {
             width: double.infinity,
             child: CustomPaint(painter: _SparklinePainter(color: accent.main)),
           ),
-          const SizedBox(height: 12),
+          // 12 above and 8 between as drawn, less the buttons' touch room.
+          const SizedBox(height: 7),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 8,
             children: [
               ...moods.indexed.map((e) {
                 final (i, m) = e;
@@ -751,25 +844,29 @@ class _MoodButton extends StatelessWidget {
         child: Pressable(
           onTap: onTap,
           scale: 0.94,
-          child: AnimatedContainer(
-            duration: Motion.base,
-            curve: Motion.easeOut,
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: on ? accent.bg : AppColors.white,
-              border: Border.all(
-                color: on ? ContrastPalette.of(context).accent(accent).main : AppColors.ink100,
-                width: 1.5,
+          button: true,
+          selected: on,
+          child: MinTapTarget(
+            child: AnimatedContainer(
+              duration: Motion.base,
+              curve: Motion.easeOut,
+              width: 38,
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: on ? accent.bg : AppColors.white,
+                border: Border.all(
+                  color: on ? ContrastPalette.of(context).accent(accent).main : AppColors.ink100,
+                  width: 1.5,
+                ),
               ),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textHint,
-              semanticLabel: label,
+              child: Icon(
+                icon,
+                size: 18,
+                color: on ? ContrastPalette.of(context).accent(accent).main : ContrastPalette.of(context).textHint,
+                semanticLabel: label,
+              ),
             ),
           ),
         ),
@@ -847,17 +944,25 @@ class _DemoMap extends StatelessWidget {
                   ...List.generate(
                     pins.length,
                     (i) => PositionedDirectional(
-                      start: pins[i].$1 * c.maxWidth - 10,
-                      top: pins[i].$2 * c.maxHeight - 20,
+                      // The pin as drawn, centred in its touch target, which
+                      // stays inside the map.
+                      start: pins[i].$1 * c.maxWidth - BalsmWindow.touchTarget / 2,
+                      top: math.max(0, pins[i].$2 * c.maxHeight - 10 - BalsmWindow.touchTarget / 2),
                       child: Pressable(
                         onTap: () => onPin(i),
                         scale: 0.9,
-                        child: Icon(
-                          LucideIcons.mapPin,
-                          size: i == pin ? 20 : 16,
-                          color: i == pin
-                              ? ContrastPalette.of(context).accent(accent).main
-                              : ContrastPalette.of(context).textHint,
+                        button: true,
+                        selected: i == pin,
+                        semanticLabel: pins[i].$3,
+                        child: SizedBox.square(
+                          dimension: BalsmWindow.touchTarget,
+                          child: Icon(
+                            LucideIcons.mapPin,
+                            size: i == pin ? 20 : 16,
+                            color: i == pin
+                                ? ContrastPalette.of(context).accent(accent).main
+                                : ContrastPalette.of(context).textHint,
+                          ),
                         ),
                       ),
                     ),
@@ -866,19 +971,24 @@ class _DemoMap extends StatelessWidget {
                     bottom: 8,
                     start: 8,
                     end: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.white.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(AppRadii.pill),
-                      ),
-                      child: Text(
-                        pins[pin].$3,
-                        textAlign: TextAlign.center,
-                        style: Typo.body(ar: ar).copyWith(
-                          fontSize: FontSizes.eyebrow,
-                          fontWeight: FontWeight.w600,
-                          color: ContrastPalette.of(context).textSecondary,
+                    // The chosen pin says its own name.
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.white.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                          ),
+                          child: Text(
+                            pins[pin].$3,
+                            textAlign: TextAlign.center,
+                            style: Typo.body(ar: ar).copyWith(
+                              fontSize: FontSizes.eyebrow,
+                              fontWeight: FontWeight.w600,
+                              color: ContrastPalette.of(context).textSecondary,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1006,12 +1116,48 @@ class _WtActions extends StatelessWidget {
   /// Back's share of the row once shown: 2 parts to Next's 3.
   static const double _backShare = 2 / 5;
 
+  /// What a large [PButton] adds around its label: 24 a side, a 20 icon and
+  /// its gap of 10.
+  static const double _buttonChrome = 2 * 24 + 20 + 10;
+
   @override
   Widget build(BuildContext context) {
     final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : Motion.base;
+    final back = PButton(
+      backLabel,
+      icon: backArrow(context),
+      variant: BtnVariant.secondary,
+      large: true,
+      block: true,
+      ar: ar,
+      onTap: onBack,
+    );
+    // One button for the whole walkthrough: only its label cross-fades
+    // to "Get started"; the fill, glow and arrow never rebuild.
+    final next = PButton(
+      nextLabel,
+      trailingIcon: forwardArrow(context),
+      animateLabel: true,
+      large: true,
+      block: true,
+      ar: ar,
+      onTap: onNext,
+    );
     return LayoutBuilder(
       builder: (context, c) {
         final backWidth = (c.maxWidth - _gap) * _backShare;
+        final label = Typo.bodyFace(ar).copyWith(fontSize: FontSizes.subhead, fontWeight: FontWeight.w600);
+        bool fits(String text, double width) => _lineWidth(context, text, label) + _buttonChrome <= width;
+        // Side by side only while both names fit on their line: at large
+        // system text (or on a narrow phone) they would break mid-word, so
+        // each takes the full width, Next first.
+        if (!fits(backLabel, backWidth) || !fits(nextLabel, c.maxWidth - _gap - backWidth)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _gap,
+            children: [next, if (showBack) back],
+          );
+        }
         return TweenAnimationBuilder<double>(
           tween: Tween(end: showBack ? 1 : 0),
           duration: duration,
@@ -1030,22 +1176,14 @@ class _WtActions extends StatelessWidget {
                       child: ClipRect(
                         child: SizedBox(
                           width: backWidth * t,
-                          height: _buttonHeight,
+                          height: _slotHeight(context),
                           child: OverflowBox(
                             minWidth: backWidth,
                             maxWidth: backWidth,
-                            minHeight: _buttonHeight,
-                            maxHeight: _buttonHeight,
+                            minHeight: _slotHeight(context),
+                            maxHeight: _slotHeight(context),
                             alignment: AlignmentDirectional.centerStart,
-                            child: PButton(
-                              backLabel,
-                              icon: backArrow(context),
-                              variant: BtnVariant.secondary,
-                              large: true,
-                              block: true,
-                              ar: ar,
-                              onTap: onBack,
-                            ),
+                            child: back,
                           ),
                         ),
                       ),
@@ -1054,23 +1192,16 @@ class _WtActions extends StatelessWidget {
                 ),
                 SizedBox(width: _gap * t),
               ],
-              Expanded(
-                // One button for the whole walkthrough: only its label cross-fades
-                // to "Get started"; the fill, glow and arrow never rebuild.
-                child: PButton(
-                  nextLabel,
-                  trailingIcon: forwardArrow(context),
-                  animateLabel: true,
-                  large: true,
-                  block: true,
-                  ar: ar,
-                  onTap: onNext,
-                ),
-              ),
+              Expanded(child: next),
             ],
           ),
         );
       },
     );
   }
+
+  /// One line of the label at the reader's text size, with the button's 8 of
+  /// padding above and below; never under [_buttonHeight].
+  static double _slotHeight(BuildContext context) =>
+      math.max(_buttonHeight, MediaQuery.textScalerOf(context).scale(FontSizes.subhead) * 1.6 + 16);
 }

@@ -407,12 +407,17 @@ class AppUpdateChecker {
   Future<({String installed, String platform})?> _context() async {
     final platform = updatePlatformKey();
     if (platform == null) return null;
-    try {
-      final info = await PackageInfo.fromPlatform();
-      return (installed: info.version, platform: platform);
-    } on Object catch (_) {
-      // No platform channel (tests) — nothing to compare against.
-      return null;
-    }
+    final installed = await installedAppVersion();
+    return installed == null ? null : (installed: installed, platform: platform);
+  }
+}
+
+/// The installed app's version (e.g. `0.8.0`), or null when the platform
+/// cannot say (no platform channel, e.g. in tests).
+Future<String?> installedAppVersion() async {
+  try {
+    return (await PackageInfo.fromPlatform()).version;
+  } on Object catch (_) {
+    return null;
   }
 }

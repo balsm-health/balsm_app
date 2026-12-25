@@ -12,6 +12,11 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
+  /// The SQLCipher database file at [path] (not the app's own), keyed with
+  /// [keyHex], with this app's schema upgrade run on it when it opens. Used
+  /// for a backup snapshot staged for a merge restore. Not on the web.
+  AppDatabase.openKeyed(String path, String keyHex) : this(openKeyedExecutor(path, keyHex));
+
   @override
   int get schemaVersion => 1;
 
@@ -295,7 +300,7 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 /// whole table is always safe: every row can be re-fetched. It shares the
 /// encrypted database only to reuse the one connection and the one key.
 ///
-/// `cache_entry` must NEVER appear in `SnapshotService._tables`.
+/// `cache_entry` must NEVER appear in the backup table list.
 const _cacheSchema = <String>[
   '''
   CREATE TABLE IF NOT EXISTS cache_entry (
@@ -312,7 +317,7 @@ const _cacheSchema = <String>[
 /// [_cacheSchema]: not PHI, not a TTL cache (rows are written once per
 /// verified download, not per fetch), and every row/file is safely
 /// re-downloadable from the CDN. Must never appear in
-/// `SnapshotService._tables`, same rule as `cache_entry`.
+/// the backup table list, same rule as `cache_entry`.
 const _mapPacksSchema = <String>[
   '''
   CREATE TABLE IF NOT EXISTS map_pack_download (

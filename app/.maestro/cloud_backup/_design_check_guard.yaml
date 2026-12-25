@@ -1,0 +1,46 @@
+appId: app.balsm.health
+# Design check: the removal guard (design 9.1), from design-check-guard-en /
+# -ar right after design-check-en / -ar (an account whose backup is on):
+# Profile -> Remove this account from this device -> Remove -> the guard, then
+# Back leaves it without removing anything. The caller's env gives
+# L, PROFILE_TAB, REMOVE_ROW, REMOVE, UNLOCK (localized texts).
+env:
+  APP_PASSWORD: "TestPass2026x"
+---
+# After the restore the app may sit on its lock screen: relaunch and unlock.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "unlockPasswordField"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "unlockPasswordField"
+    commands:
+      - tapOn:
+          id: "unlockPasswordField"
+      - inputText: ${APP_PASSWORD}
+      - hideKeyboard
+      - tapOn: ${UNLOCK}
+- extendedWaitUntil:
+    visible: ${PROFILE_TAB}
+    timeout: 20000
+- tapOn: ${PROFILE_TAB}
+- scrollUntilVisible:
+    element: ${REMOVE_ROW}
+    direction: DOWN
+- tapOn: ${REMOVE_ROW}
+- extendedWaitUntil:
+    visible: ${REMOVE}
+    timeout: 10000
+- tapOn: ${REMOVE}
+- extendedWaitUntil:
+    visible:
+      id: "backup.guardRemove"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: ${L}-removal-guard-sheet
+- back

@@ -1,0 +1,1 @@
+The one-time backup question now always appears after creating an account: it waits until the terms page has finished closing (a second tap on it could land on "Not now"), and a backup flag that arrives after launch still brings it up in the same run. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

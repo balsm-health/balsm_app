@@ -107,7 +107,7 @@ Three tiers, all on-device:
 | Secrets | platform keystore (`SecureStorageWrapper`) | session tokens, permanent-QR key |
 
 Raw-SQL DAO convention for new tables; new tables never join
-`SnapshotService._tables` without an explicit ruling (backup scope is a
+the backup table list without an explicit ruling (backup scope is a
 decision, not a default).
 
 ## Feature flags
@@ -138,7 +138,7 @@ Details and how-tos: [feature-flags.md](feature-flags.md).
   design history, one dated file per feature
 - Execution plans: [`superpowers/plans/`](superpowers/plans/)
 - Feature flags: [feature-flags.md](feature-flags.md)
-- CI secrets: [ci-secrets.md](ci-secrets.md) · Drive backup:
-  [google-drive-backup-setup.md](google-drive-backup-setup.md)
+- CI secrets: [ci-secrets.md](ci-secrets.md) · Cloud backup:
+  [cloud-backup-setup.md](cloud-backup-setup.md)
 - Server-side counterpart: `../Balsm-API-DotNet/docs/` (C4 diagrams, OpenAPI,
   Insomnia collections)

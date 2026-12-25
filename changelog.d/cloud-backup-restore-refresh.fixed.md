@@ -1,0 +1,1 @@
+After restoring a backup from Settings and keeping its data in the signed-in account, the open screens (Meds and the rest) show the restored data straight away instead of staying empty until the app is relaunched, and the account keeps one own profile instead of gaining an empty second one. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

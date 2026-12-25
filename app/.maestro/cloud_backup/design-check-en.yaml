@@ -1,0 +1,11 @@
+appId: app.balsm.health
+# Design check, English: fresh install -> device-only account -> every new
+# backup screen (see _design_check.yaml). Copy the screenshots to
+# docs/qa/evidence/cloud-backup/design-check/.
+env:
+  L: "en"
+  PROFILE_TAB: "Profile"
+  STORAGE_ROW: "Storage & cloud.*"
+---
+- runFlow: _setup_device_account.yaml
+- runFlow: _design_check.yaml

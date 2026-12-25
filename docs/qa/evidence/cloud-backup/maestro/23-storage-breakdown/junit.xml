@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="80.627" timestamp="2026-12-09T03:12:45">
+    <testcase id="23-storage-breakdown" name="23-storage-breakdown" classname="23-storage-breakdown" file="app/.maestro/cloud_backup/23-storage-breakdown.yaml" time="80.607" timestamp="2026-12-09T03:12:45" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

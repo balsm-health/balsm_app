@@ -1,0 +1,116 @@
+appId: app.balsm.health
+# Row 12: Arabic (RTL). Walks the backup ask, Where, the password sheet,
+# Storage & cloud and the restore flow, taking a screenshot of each for the
+# mirrored/localized check. run.sh row 12 also greps the app's logcat for
+# Flutter "overflowed" errors (debug builds report every overflow there).
+# Fresh install required (run.sh row 12 reinstalls first).
+env:
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Skip|Use on this device only"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- tapOn: "Switch to Arabic"
+- extendedWaitUntil:
+    visible: "استخدمه على هذا الجهاز فقط"
+    timeout: 10000
+- takeScreenshot: 12-welcome-ar
+- tapOn: "استخدمه على هذا الجهاز فقط"
+- runFlow: _device_only_start_fresh.yaml
+- tapOn:
+    id: "emailField"
+- inputText: "qa.test.user@example.com"
+- hideKeyboard
+- tapOn:
+    id: "passwordField"
+- inputText: "TestPass2026x"
+- hideKeyboard
+- tapOn: "إنشاء الحساب على الجهاز"
+- extendedWaitUntil:
+    visible: "أوافق وأتابع"
+    timeout: 15000
+- scroll
+- scroll
+- tapOn: "أوافق وأتابع"
+- runFlow:
+    when:
+      visible: "أوافق وأتابع"
+    commands:
+      - tapOn: "أوافق وأتابع"
+# The one-time backup ask, then where it goes.
+- extendedWaitUntil:
+    visible: "احتفظ بنسخة آمنة من ملفك الصحي"
+    timeout: 15000
+- takeScreenshot: 12-consent-ar
+- tapOn:
+    id: "backup.consentTurnOn"
+- extendedWaitUntil:
+    visible: "أين نحفظ النسخة؟"
+    timeout: 10000
+- takeScreenshot: 12-where-ar
+- tapOn:
+    id: "backup.whereContinue"
+- extendedWaitUntil:
+    visible: "Choose an account"
+    timeout: 20000
+- tapOn: ${DRIVE_ACCOUNT}
+- extendedWaitUntil:
+    visible:
+      id: "backup.password"
+    timeout: 30000
+# Password sheet.
+- takeScreenshot: 12-password-sheet-ar
+- tapOn:
+    id: "backup.password"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "backup.passwordConfirm"
+- inputText: ${BACKUP_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "backup.passwordSaved"
+- tapOn:
+    id: "backup.passwordSave"
+# Storage & cloud (backup, space, what syncs where).
+- extendedWaitUntil:
+    visible: "الملف"
+    timeout: 20000
+- tapOn: "الملف"
+- tapOn: "التخزين والسحابة.*"
+- extendedWaitUntil:
+    visible:
+      id: "backup.status"
+    timeout: 10000
+- takeScreenshot: 12-storage-sync-ar
+- scrollUntilVisible:
+    element: "المساحة على هذا الجهاز"
+    direction: DOWN
+- takeScreenshot: 12-space-ar
+- scrollUntilVisible:
+    element: "ما يُزامَن وإلى أين"
+    direction: DOWN
+- takeScreenshot: 12-what-syncs-ar
+# Restore flow, first screen only (no restore is carried out).
+- scrollUntilVisible:
+    element:
+      id: "restore.open"
+    direction: DOWN
+- tapOn:
+    id: "restore.open"
+- extendedWaitUntil:
+    # Settings' "Restore from a backup" lists the backups first.
+    visible: "الاسترجاع من نسخة احتياطية|أهلًا بعودتك|أدخل كلمة مرور النسخة|.*؟"
+    timeout: 60000
+- takeScreenshot: 12-restore-ar
+# Every string on the screen must be Arabic: the backup dates must not be
+# English weekday/month names.
+- assertNotVisible: ".*(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec) .*"

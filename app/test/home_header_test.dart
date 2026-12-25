@@ -60,7 +60,11 @@ void main() {
     });
 
     testWidgets('greets in Arabic', (tester) async {
-      await pump(tester, HomeGreeting(firstName: 'نور', now: DateTime(2026, 1, 1, 9)), state: PatientAppState()..setLang(LanguageCode.ar));
+      await pump(
+        tester,
+        HomeGreeting(firstName: 'نور', now: DateTime(2026, 1, 1, 9)),
+        state: PatientAppState()..setLang(LanguageCode.ar),
+      );
       expect(find.text('صباح الخير'), findsOne);
       expect(find.text('نور'), findsOne);
     });
@@ -79,7 +83,11 @@ void main() {
         final now = DateTime(2026, 1, 1, hour, 59);
         await pump(tester, HomeGreeting(firstName: 'Noor', now: now));
         expect(find.text(en), findsOne, reason: 'en at $hour:59');
-        await pump(tester, HomeGreeting(firstName: 'نور', now: now), state: PatientAppState()..setLang(LanguageCode.ar));
+        await pump(
+          tester,
+          HomeGreeting(firstName: 'نور', now: now),
+          state: PatientAppState()..setLang(LanguageCode.ar),
+        );
         expect(find.text(ar), findsOne, reason: 'ar at $hour:59');
       }
     });

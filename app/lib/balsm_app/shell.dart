@@ -37,6 +37,7 @@ import 'responsive.dart';
 import 'routes.dart';
 import 'screens/add_prescription_sheet.dart';
 import 'screens/auth_flow.dart';
+import 'screens/backup_consent_sheet.dart';
 import 'screens/care_team_screen.dart';
 import 'screens/ecosystem_sheet.dart';
 import 'screens/feedback_sheet.dart';
@@ -54,6 +55,7 @@ import 'screens/profile_subscreens.dart';
 import 'screens/quick_log.dart';
 import 'screens/records_screen.dart';
 import 'screens/report_flow.dart';
+import 'screens/restore_home.dart' show RestoreResumeOnLaunch;
 import 'screens/storage_sheet.dart';
 import 'screens/trends_screen.dart';
 import 'theme.dart';
@@ -66,6 +68,19 @@ import 'widgets/other_tab_screen.dart';
 
 // Scrolling the page to its end after a tab change.
 const _scrollToEnd = Duration(milliseconds: 280);
+
+/// The locales the framework's own strings (Material, Cupertino, widgets)
+/// support, for every `MaterialApp` the app builds, including the scoped ones
+/// over the shell. Four first-class locales (FR-207): English + the three
+/// Arabic regions. `PatientAppState.lang` only tracks the base language (no
+/// region), so an 'ar' locale resolves to the first supported Arabic entry
+/// (ar-EG); all render Arabic. RTL stays driven by a manual `Directionality`.
+const kAppSupportedLocales = [
+  Locale('en'),
+  Locale('ar', 'EG'),
+  Locale('ar', 'SA'),
+  Locale('ar', 'AE'),
+];
 
 /// Root of the patient app prototype. Watches the Riverpod-owned
 /// [PatientAppState] and renders the auth flow or the main tabbed app
@@ -424,7 +439,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
         case 'ecosystem':
           unawaited(showEcosystemSheet(next));
         case 'storage':
-          showStorageSync(next);
+          openStorageAndSync(next);
         case 'quicklog':
           showQuickLog(next, source: ProductSource.menu);
         case 'checkin':
@@ -503,17 +518,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
           // Flutter 3.47 moved these out of flutter_localizations into the
           // design packages, so importing both made the name ambiguous.
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          // Four first-class locales (FR-207): English + the three Arabic
-          // regions. `state.lang` only tracks the base language (no region),
-          // so an 'ar' locale resolves to the first supported Arabic entry
-          // (ar-EG) for framework localization; all render Arabic. RTL stays
-          // driven by the manual Directionality below.
-          supportedLocales: const [
-            Locale('en'),
-            Locale('ar', 'EG'),
-            Locale('ar', 'SA'),
-            Locale('ar', 'AE'),
-          ],
+          supportedLocales: kAppSupportedLocales,
           locale: Locale(state.lang.value),
           theme: balsmTheme(),
           highContrastTheme: balsmTheme(highContrast: true),
@@ -729,7 +734,7 @@ class _MainAppState extends ConsumerState<_MainApp> {
         if (c.maxWidth >= BalsmWindow.mediumMin) {
           return Row(
             children: [
-              _SideNav(expanded: c.maxWidth >= BalsmWindow.wideMin),
+              ShellSideNav(expanded: c.maxWidth >= BalsmWindow.wideMin),
               // `.app-main`: from 1024 the screen is contained on the cream canvas
               // while the rail keeps the window edge. The pane is the window less
               // the rail, so the threshold moves by the same amount.
@@ -766,19 +771,25 @@ class _MainAppState extends ConsumerState<_MainApp> {
     );
 
     // One mount covers both layouts — the phone Column and the tablet
-    // _SideNav Row are both inside `content`. Per-screen mounting would stack
-    // duplicates as the user moves between tabs.
-    return _OfflineAwareBody(
-      child: Stack(
-        children: [
-          content,
-          PositionedDirectional(
-            top: 0,
-            start: 0,
-            end: 0,
-            child: TopLoadingBar(loading: _navLoading, color: s.accent.main),
+    // ShellSideNav Row are both inside `content`. Per-screen mounting would stack
+    // duplicates as the user moves between tabs. The one-time cloud backup
+    // prompt is offered once the signed-in app is up (after onboarding, and
+    // on launch for anyone onboarded before it).
+    return BackupConsentOnLaunch(
+      child: RestoreResumeOnLaunch(
+        child: _OfflineAwareBody(
+          child: Stack(
+            children: [
+              content,
+              PositionedDirectional(
+                top: 0,
+                start: 0,
+                end: 0,
+                child: TopLoadingBar(loading: _navLoading, color: s.accent.main),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1119,18 +1130,46 @@ class _QuickLog extends StatelessWidget {
 /// hairline at the inline end — growing at 1440 into the 240px sidebar
 /// (`--shell-sidebar-w`, 16/12/20 padding). Order is the design's: brand,
 /// quick-log, then the tabs.
-class _SideNav extends StatelessWidget {
-  const _SideNav({this.expanded = false});
+class ShellSideNav extends StatelessWidget {
+  const ShellSideNav({super.key, this.expanded = false});
 
   /// Wide window class (≥1440): the sidebar with the brand block and labelled
   /// rows. Otherwise the medium/expanded icon rail.
   final bool expanded;
 
+  /// The rail's own padding and a tab's, on both sides.
+  static const double _railInset = 2 * (6 + 4);
+
+  /// [BalsmWindow.railW], or as wide as the longest word of the tab names
+  /// needs: with larger system text the designed 72 would split a name
+  /// mid-word ("Profil-e").
+  static double _railWidth(BuildContext context, List<String> labels, {required bool ar}) {
+    final style = DefaultTextStyle.of(context).style.merge(_railLabel(ar: ar));
+    final word = labels.map((l) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: l,
+          style: MediaQuery.boldTextOf(context) ? style.copyWith(fontWeight: FontWeight.bold) : style,
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = painter.minIntrinsicWidth;
+      painter.dispose();
+      return width;
+    }).reduce(math.max);
+    return math.max(BalsmWindow.railW, word.ceilToDouble() + _railInset + 2);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final nav = s.strings.nav;
     return Container(
-      width: expanded ? BalsmWindow.sidebarW : BalsmWindow.railW,
+      height: double.infinity,
+      width: expanded
+          ? BalsmWindow.sidebarW
+          : _railWidth(context, [nav.tab_home, nav.tab_map, nav.tab_meds, nav.tab_profile], ar: s.rtl),
       padding: expanded
           ? const EdgeInsetsDirectional.fromSTEB(12, 16, 12, 20)
           : const EdgeInsetsDirectional.fromSTEB(6, 12, 6, 16),
@@ -1139,23 +1178,30 @@ class _SideNav extends StatelessWidget {
         border: BorderDirectional(end: ContrastPalette.of(context).side),
       ),
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: Space.s1,
-          children: [
-            _NavBrand(expanded: expanded),
-            _QuickLog(rail: true, wide: expanded),
-            _RailItem(id: AppTab.home, icon: LucideIcons.home, label: s.strings.nav.tab_home, wide: expanded),
-            _RailItem(id: AppTab.map, icon: LucideIcons.mapPin, label: s.strings.nav.tab_map, wide: expanded),
-            _RailItem(id: AppTab.meds, icon: LucideIcons.pill, label: s.strings.nav.tab_meds, wide: expanded),
-            _RailItem(id: AppTab.profile, icon: LucideIcons.user, label: s.strings.nav.tab_profile, wide: expanded),
-            const Spacer(),
-          ],
+        // Scrolls where the window is shorter than the tabs (a phone on its
+        // side, or large text).
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Space.s1,
+            children: [
+              _NavBrand(expanded: expanded),
+              _QuickLog(rail: true, wide: expanded),
+              _RailItem(id: AppTab.home, icon: LucideIcons.home, label: nav.tab_home, wide: expanded),
+              _RailItem(id: AppTab.map, icon: LucideIcons.mapPin, label: nav.tab_map, wide: expanded),
+              _RailItem(id: AppTab.meds, icon: LucideIcons.pill, label: nav.tab_meds, wide: expanded),
+              _RailItem(id: AppTab.profile, icon: LucideIcons.user, label: nav.tab_profile, wide: expanded),
+            ],
+          ),
         ),
       ),
     );
   }
 }
+
+/// A tab's name on the rail; its colour says whether it is the current one.
+TextStyle _railLabel({required bool ar}) =>
+    Typo.body(ar: ar).copyWith(fontSize: FontSizes.eyebrow, fontWeight: FontWeight.w600, height: 1.2);
 
 /// `.nav-brand` — the mark alone on the rail (`.nav-mark` 40px, `.nav-word`
 /// hidden); on the sidebar a 44px mark beside the wordmark, `Balsm` in the
@@ -1257,12 +1303,8 @@ class _RailItem extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: Typo.body(ar: s.rtl).copyWith(
-                  fontSize: FontSizes.eyebrow,
-                  fontWeight: FontWeight.w600,
-                  height: 1.2,
-                  color: active ? s.accent.main : ContrastPalette.of(context).textHint,
-                ),
+                style: _railLabel(ar: s.rtl)
+                    .copyWith(color: active ? s.accent.main : ContrastPalette.of(context).textHint),
               ),
             ],
           );

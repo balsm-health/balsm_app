@@ -197,6 +197,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
         RoundBtn(
           icon: LucideIcons.plus,
           semanticLabel: s.strings.meds.med_add_title,
+          identifier: 'meds.add',
           iconSize: 20,
           onTap: () => _openAddMedication(userId),
         ),
@@ -256,7 +257,8 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
                         ),
                       ),
                       if (!large) ...[
-                        const DataLocPill(category: DataCategory.meds),
+                        // Icon only: this header already holds Select and Add.
+                        const DataLocPill(category: DataCategory.meds, compact: true),
                         const SizedBox(width: 8),
                         ...actions.indexed.expand((e) => [if (e.$1 > 0) const SizedBox(width: 8), e.$2]),
                       ],

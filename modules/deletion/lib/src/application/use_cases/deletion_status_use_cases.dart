@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/value_objects/deletion_status.dart';
 import '../../i18n/strings.dart';
+import '../ports/backup_erasure_port.dart';
 import 'deletion_failures.dart';
 
 DeletionStatus _statusFrom(DeletionStatusResponse res) => DeletionStatus(
@@ -15,14 +16,27 @@ DeletionStatus _statusFrom(DeletionStatusResponse res) => DeletionStatus(
 
 /// Reads `GET /account/deletion/status`. A server without the endpoint (404)
 /// is a failure the screen treats as "nothing known", not as an error.
+///
+/// A deletion seen as scheduled (e.g. the emailed link was confirmed outside
+/// the app) erases the account from the encrypted cloud backup; the backup
+/// side treats repeats as harmless. Any other state changes nothing: `none`
+/// is also what the server answers after a purge or for a state this build
+/// does not know, so only an explicit in-app cancel lets an account back in.
 class LoadDeletionStatusUseCase {
-  LoadDeletionStatusUseCase(this._api);
+  LoadDeletionStatusUseCase(this._api, this._backup, this._userId);
 
   final DeletionApi _api;
+  final BackupErasurePort _backup;
+
+  /// The signed-in account, null on the public entries.
+  final String? Function() _userId;
 
   Future<AppResult<DeletionStatus>> call() async {
+    final userId = _userId();
     try {
-      return AppResult.success(_statusFrom(await _api.status()));
+      final status = _statusFrom(await _api.status());
+      if (status.state == DeletionStatusState.scheduled) await eraseFromBackup(_backup, userId);
+      return AppResult.success(status);
     } on ApiException catch (e) {
       if (e.statusCode == 404) return AppResult.failure(const NotFoundFailure());
       return AppResult.failure(deletionFailureFor(e));
@@ -148,8 +162,13 @@ class FollowDeletionLinkUseCase {
   }
 }
 
-final loadDeletionStatusUseCaseProvider =
-    Provider<LoadDeletionStatusUseCase>((ref) => LoadDeletionStatusUseCase(ref.watch(deletionApiProvider)));
+final loadDeletionStatusUseCaseProvider = Provider<LoadDeletionStatusUseCase>(
+  (ref) => LoadDeletionStatusUseCase(
+    ref.watch(deletionApiProvider),
+    ref.watch(backupErasurePortProvider),
+    () => ref.read(currentUserIdProvider)?.value,
+  ),
+);
 
 final resendDeletionEmailUseCaseProvider =
     Provider<ResendDeletionEmailUseCase>((ref) => ResendDeletionEmailUseCase(ref.watch(deletionApiProvider)));

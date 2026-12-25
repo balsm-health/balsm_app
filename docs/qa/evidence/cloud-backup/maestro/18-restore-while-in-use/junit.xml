@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="105.973" timestamp="2026-12-09T01:01:18">
+    <testcase id="18-restore-while-in-use" name="18-restore-while-in-use" classname="18-restore-while-in-use" file="app/.maestro/cloud_backup/18-restore-while-in-use.yaml" time="105.954" timestamp="2026-12-09T01:01:18" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

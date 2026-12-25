@@ -1,0 +1,10 @@
+appId: app.balsm.health
+# Design check, Arabic: the removal guard. Run right after design-check-ar.
+env:
+  L: "ar"
+  PROFILE_TAB: "الملف"
+  REMOVE_ROW: "إزالة هذا الحساب من هذا الجهاز"
+  REMOVE: "إزالة"
+  UNLOCK: "فتح"
+---
+- runFlow: _design_check_guard.yaml

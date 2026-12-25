@@ -1,0 +1,1 @@
+Removing a device-only account from the phone no longer lets a backup run that was already going (including the daily background backup) overwrite the cloud backup with the emptied phone: removal now waits for every run to stop, and a run that sees the pause writes nothing. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

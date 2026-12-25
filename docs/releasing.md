@@ -237,7 +237,8 @@ testers), and this change adds no HMS SDK. On those phones:
   services). Email sign-in and the offline account still work; Sign in with
   Apple is iOS-only.
 - **Google Drive backup does not work**: it signs in through the same Google
-  account (`docs/google-drive-backup-setup.md`). The app stays "Local only".
+  account (`docs/cloud-backup-setup.md`), and the backup key's Block Store
+  also needs Play services, so cloud backup is unavailable there.
 - **Location** (`geolocator`) falls back from the fused provider to Android's
   own location manager: it works, but a first fix can be slower.
 - **QR scanning** (`mobile_scanner`) uses the ML Kit model bundled in the

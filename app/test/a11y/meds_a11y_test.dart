@@ -215,10 +215,12 @@ void main() {
       await expectAccessible(tester);
     });
 
-    testWidgets('the header: "Stored on" is its own pill-sized button, read after the title', (tester) async {
+    testWidgets('the header: the storage pill is its own pill-sized button, read after the title', (tester) async {
       final (s, _) = await pump(tester, meds: [alpha]);
       final m = s.strings.meds;
-      final pill = find.bySemanticsLabel(RegExp('^${s.strings.storage.store_loc_label}: '));
+      // "Where this is kept: <state>" (the cloud-backup pill's label).
+      final prefix = s.strings.storage.loc_a11y('');
+      final pill = find.bySemanticsLabel(RegExp('^${RegExp.escape(prefix)}'));
       expect(pill, findsOne);
       final node = tester.getSemantics(pill);
       expect(node, isSemantics(isButton: true, hasTapAction: true));
@@ -226,7 +228,7 @@ void main() {
       // screen's width and covered the title.
       expect(node.rect.size, tester.getSize(find.byType(DataLocPill)));
       final order = tester.semantics.simulatedAccessibilityTraversal().map((n) => n.label).toList();
-      final pillAt = order.indexWhere((l) => l.startsWith(s.strings.storage.store_loc_label));
+      final pillAt = order.indexWhere((l) => l.startsWith(prefix));
       expect(order.indexOf(m.medications), lessThan(pillAt));
       await expectAccessible(tester);
     });

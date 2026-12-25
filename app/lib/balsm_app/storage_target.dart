@@ -1,3 +1,7 @@
+import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
+
+import 'flags.dart';
 import 'i18n/strings.i69n.dart';
 
 /// Where the on-device journal is backed up. Closed catalog — adding a
@@ -36,17 +40,36 @@ enum StorageTarget {
       };
 }
 
-/// Whether a target can actually receive data today.
+/// Whether a target can receive data in this build, on this phone, right now.
 ///
-/// `storage.jsx` offers all three clouds as connectable. In this build none of
-/// them is: `ICloudBackupAdapter` throws (the `cloud_kit` plugin was removed),
-/// Balsm Cloud has no adapter at all, and `BackupService` is not wired to
-/// Drive. A target that cannot receive a byte must not render as a switch —
-/// telling a patient their health record reached a cloud it never left for is
-/// the one failure this screen cannot have.
+/// The device always can. iCloud needs the cloud-backup flag and an iPhone;
+/// Google Drive needs the flag. Balsm Cloud has no backup adapter yet (the
+/// care team mirrors to it on its own switch), so it is "Coming soon". A
+/// target that cannot receive a byte must not render as selectable: telling a
+/// patient their health record reached a cloud it never left for is the one
+/// failure this screen cannot have.
 extension StorageTargetAvailability on StorageTarget {
-  bool get isAvailable => isLocal;
+  bool isAvailable(FeatureFlags flags) => switch (this) {
+        StorageTarget.local => true,
+        StorageTarget.icloud => cloudBackupAllowed(flags) && defaultTargetPlatform == TargetPlatform.iOS,
+        StorageTarget.gdrive => cloudBackupAllowed(flags),
+        StorageTarget.balsmCloud => false,
+      };
+
+  /// The backup engine's name for this target; the device and Balsm Cloud
+  /// are not backup targets.
+  BackupTarget? toBackupTarget() => switch (this) {
+        StorageTarget.icloud => BackupTarget.icloud,
+        StorageTarget.gdrive => BackupTarget.drive,
+        StorageTarget.local || StorageTarget.balsmCloud => null,
+      };
 }
+
+/// The picker entry for a backup engine target.
+StorageTarget storageTargetFor(BackupTarget t) => switch (t) {
+      BackupTarget.icloud => StorageTarget.icloud,
+      BackupTarget.drive => StorageTarget.gdrive,
+    };
 
 /// The kinds of data the storage screen accounts for, in the order
 /// `storage.jsx` lists them (`DATA_CATS`).

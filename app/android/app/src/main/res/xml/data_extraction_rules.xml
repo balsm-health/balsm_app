@@ -2,7 +2,10 @@
 <!-- Nothing leaves the phone by backup or device-to-device transfer.
      The patient's data is on-device only, and the database is encrypted with a
      key held in this device's keystore, which is never backed up: a restored
-     copy could not be opened anyway. Android 12+ reads this file; older
+     copy could not be opened anyway. This covers balsm.db (and its -wal/-shm/-journal
+     files) and the vault/ directory: the encrypted cloud backup is the only
+     copy that leaves the phone, and it is made by the app, not by Android.
+     Android 12+ reads this file; older
      versions read allowBackup / fullBackupContent on <application>. -->
 <data-extraction-rules>
   <cloud-backup>

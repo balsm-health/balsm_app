@@ -14,8 +14,8 @@
 - [releasing.md](releasing.md) — how a commit becomes an alpha, beta and
   production release: tags, the Promote workflow, hotfixes
 - [ci-secrets.md](ci-secrets.md) — what CI needs and where it lives
-- [google-drive-backup-setup.md](google-drive-backup-setup.md) — OAuth setup
-  for the encrypted Drive backup
+- [cloud-backup-setup.md](cloud-backup-setup.md) — Drive, CloudKit and key-store setup
+  for the encrypted cloud backup
 - [`store/listing-copy.md`](store/listing-copy.md) — store listing copy
 
 Setup/run/test commands: repo [README](../README.md). Binding agent +

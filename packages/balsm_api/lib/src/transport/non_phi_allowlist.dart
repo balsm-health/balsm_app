@@ -55,6 +55,12 @@ const Set<String> kNonPhiAllowlist = {
   // Product-analytics dimensions. Structural only — a funnel step index, an
   // experiment arm, the state a toggle moved to.
   'step', 'variant', 'enabled', 'source', 'result',
+  // Cloud backup outcomes: the target ('icloud' | 'drive'), coarse size and
+  // uploaded-file buckets, a constant error class, and where a restored key
+  // came from ('keychain' | 'password' | 'recovery_key'), and how a restore
+  // met the phone's data ('mode': 'add' | 'replace'). Never names or counts
+  // of medical items.
+  'target', 'size_bucket', 'files_bucket', 'error_class', 'key_source', 'mode',
   // How a Google/Apple sign-in ended when it found an existing account: one of
   // the constants auto_linked, linked_by_code, replaced, separate. Never an
   // address or an id.

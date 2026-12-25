@@ -1,0 +1,1 @@
+Restoring a backup onto the device-only account that an earlier restore of the same backup set up no longer asks "This isn't the account in your backup": a restored device-only account now keeps its own account id, so the next restore recognises it as the same account. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

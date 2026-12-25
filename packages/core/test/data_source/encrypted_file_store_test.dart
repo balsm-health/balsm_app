@@ -94,4 +94,20 @@ void main() {
     expect(() => store.save('../escape.pdf', payload), throwsA(isA<StorageWriteException>()));
     expect(() => store.read('../../etc/passwd'), throwsA(isA<StorageWriteException>()));
   });
+
+  test('listAll lists every owner files without the .enc suffix', () async {
+    await store.save('r1.pdf', payload, scope: alice);
+    await store.save('r2.png', payload, scope: alice);
+    await store.save('s1.pdf', payload, scope: bob);
+    final all = await store.listAll();
+    expect(
+      all.map((f) => '${f.owner}/${f.fileName}').toSet(),
+      {'alice/r1.pdf', 'alice/r2.png', 'bob/s1.pdf'},
+    );
+  });
+
+  test('listAll is empty when the root does not exist', () async {
+    await root.delete(recursive: true);
+    expect(await store.listAll(), isEmpty);
+  });
 }

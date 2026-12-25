@@ -1,0 +1,18 @@
+appId: app.balsm.health
+# On "Enter your backup password": types BACKUP_PASSWORD into the backup's
+# password field and unlocks it. Runs only when the backup asks for one.
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- runFlow:
+    when:
+      visible:
+        id: "restore.password"
+    commands:
+      - tapOn:
+          id: "restore.password"
+      - eraseText: 30
+      - inputText: ${BACKUP_PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          id: "restore.unlock"

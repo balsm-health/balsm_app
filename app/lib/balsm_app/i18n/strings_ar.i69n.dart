@@ -41,6 +41,7 @@ class Strings_ar extends Strings {
   RecordsStrings_ar get records => RecordsStrings_ar(this);
   SettingsStrings_ar get settings => SettingsStrings_ar(this);
   StorageStrings_ar get storage => StorageStrings_ar(this);
+  RestoreStrings_ar get restore => RestoreStrings_ar(this);
   MapPacksStrings_ar get map_packs => MapPacksStrings_ar(this);
   OfflineStrings_ar get offline => OfflineStrings_ar(this);
   UpdateStrings_ar get update => UpdateStrings_ar(this);
@@ -96,6 +97,8 @@ class Strings_ar extends Strings {
         return settings;
       case 'storage':
         return storage;
+      case 'restore':
+        return restore;
       case 'map_packs':
         return map_packs;
       case 'offline':
@@ -212,7 +215,7 @@ class AuthStrings_ar extends AuthStrings {
   String unlock_locked(String secs) => "محاولات كثيرة. حاول بعد $secs ثانية.";
   String get unlock_btn => "فتح";
   String get unlock_failed => "تعذّر فتح التطبيق الآن. حاول مرة أخرى.";
-  String get remove_device_account => "إزالة هذا الحساب من هذا الهاتف";
+  String get remove_device_account => "إزالة هذا الحساب من هذا الجهاز";
   String get remove_device_confirm_title => "إزالة هذا الحساب وبياناته؟";
   String get remove_device_confirm_body =>
       "هذا الحساب موجود على هذا الهاتف فقط. سيُحذف كل ما فيه ولا يمكن استعادته.";
@@ -4345,14 +4348,13 @@ class StorageStrings_ar extends StorageStrings {
   String get store_all_applies => "ينطبق على كل الفئات";
   String get store_all_data_back => "كل البيانات";
   String get store_intro =>
-      "كل شيء محفوظ على هذا الجهاز. يمكنك أيضًا حفظ فريق رعايتك في سحابة بلسم. لا يمكن حفظ باقي البيانات في السحابة بعد.";
+      "تبقى يومياتك على هذا الجهاز. ويمكنك أيضًا نسخها احتياطيًا، مشفّرةً، إلى سحابتك الخاصة. ويمكن مزامنة فريق رعايتك مع سحابة بلسم كذلك.";
   String get store_accounts => "حسابات السحابة";
   String get store_your_data => "بياناتك";
   String get store_stored_in => "محفوظ في";
   String get store_connect => "ربط";
   String get store_disconnect => "إلغاء الربط";
   String get store_not_connected => "غير مرتبط";
-  String get store_local_always => "محفوظ هنا دائمًا — يعمل دون إنترنت";
   String get store_device => "الجهاز";
   String get store_device_only_sum => "على هذا الجهاز فقط";
   String store_device_plus(String target) => "الجهاز و$target";
@@ -4363,13 +4365,25 @@ class StorageStrings_ar extends StorageStrings {
   String get store_where => "مكان الحفظ";
   String get store_loc_label => "مكان الحفظ";
   String get store_encrypted_note =>
-      "كل ما يخرج من هذا الهاتف يُشفَّر أولًا. وأنت تختار أين يذهب.";
+      "كل ما يخرج من هذا الجهاز يُشفَّر أولًا. وأنت تختار أين يذهب.";
+  String get usage_lab => "تحاليل";
+  String get usage_scans => "أشعة";
+  String get usage_reports => "تقارير";
+  String get usage_rx => "الروشتات";
+  String get usage_care => "ملفات فريق الرعاية";
+  String get usage_checkin => "صور المتابعة";
+  String get usage_health => "البيانات الصحية";
+  String get usage_other => "أخرى";
+  String usage_kb(String n) => "$n ك.ب";
+  String usage_mb(String n) => "$n م.ب";
+  String usage_gb(String n) => "$n ج.ب";
+  String usage_tb(String n) => "$n ت.ب";
   String get store_whole_journal =>
-      "عند توفر النسخ الاحتياطي السحابي، سيحفظ بلسم كل بياناتك معًا، وليس جزءًا جزءًا.";
+      "ينسخ النسخ الاحتياطي سجلك كله كملف مشفّر واحد، فتكون السحابة مُفعّلة أو متوقفة لكل شيء، لا لكل فئة.";
   String get store_local => "على هذا الجهاز";
   String get store_icloud => "آي كلاود";
   String get store_gdrive => "جوجل درايف";
-  String get store_balsm_cloud => "سحابة بلسم";
+  String get store_balsm_cloud => "بلسم كلاود";
   String get store_local_only => "محلي فقط";
   String get store_backed => "محفوظ احتياطيًا";
   String get store_choose_help =>
@@ -4381,9 +4395,69 @@ class StorageStrings_ar extends StorageStrings {
   String get store_care_cloud_off =>
       "غير مفعّلة — فريق رعايتك يبقى على هذا الجهاز";
   String get store_care_cloud_note =>
-      "فريق رعايتك محفوظ في سحابة بلسم، فلا تفقده إذا ضاع هاتفك. إذا أوقفت هذا الخيار، تبقى التغييرات الجديدة على هذا الجهاز. وما في السحابة الآن يبقى فيها.";
+      "فريق رعايتك محفوظ في سحابة بلسم، فلا تفقده إذا ضاع جهازك. إذا أوقفت هذا الخيار، تبقى التغييرات الجديدة على هذا الجهاز. وما في السحابة الآن يبقى فيها.";
+  String store_connecting(String target) => "جارٍ الربط بـ $target…";
+  String get store_migrating => "جارٍ النقل";
   String get store_synced_done => "تم حفظ كل شيء";
   String get store_sync_now => "الآن";
+  String get store_backup_intro =>
+      "تُنسخ يومياتك احتياطيًا كنسخة واحدة مشفّرة من طرف إلى طرف في سحابتك الخاصة. لا يمكن لبلسم قراءتها أبدًا.";
+  String get store_connecting_sub => "سيبدأ النسخ الاحتياطي تلقائيًا.";
+  String get store_restore => "استعادة";
+  String store_kept(String target) => "نسختك الاحتياطية في $target محفوظة";
+  String get store_settings_row => "إعدادات النسخ الاحتياطي";
+  String store_cat_backed(String target) =>
+      "نُسخت احتياطيًا إلى $target مع بقية بياناتك";
+  String store_cat_pending(String target) =>
+      "يُنسخ إلى $target في النسخة التالية مع بقية بياناتك";
+  String get store_cat_local => "على هذا الجهاز فقط";
+  String get store_open_storage => "فتح التخزين";
+  String get store_care_cloud_title => "فريق الرعاية في سحابة بلسم";
+  String get ov_phone => "المساحة على هذا الجهاز";
+  String get ov_used_by_balsm => "يستخدمها بلسم";
+  String ov_in(String cloud) => "في $cloud";
+  String get ov_backup_caption => "نسخة بلسم الاحتياطية";
+  String ov_backup_note(String date) =>
+      "آخر نسخة: $date. مضغوطة ومقفلة، لذا أصغر قليلًا مما على الجهاز.";
+  String get ov_backup_note_nodate =>
+      "مضغوطة ومقفلة، لذا أصغر قليلًا مما على الجهاز.";
+  String get ov_icloud_note =>
+      "يدير آي كلاود مساحته بنفسه. لمعرفة المساحة المتبقية، افتح الإعدادات › اسمك › آي كلاود.";
+  String ov_quota_of(String cloud, String used, String total) =>
+      "مساحة $cloud: $used من $total مستخدمة";
+  String ov_quota_used(String cloud, String used) =>
+      "مساحة $cloud: $used مستخدمة";
+  String ov_legend_backup(String size) => "نسخة بلسم · $size";
+  String get ov_legend_other => "ملفات أخرى في Drive";
+  String ov_legend_free(String size) => "متاح · $size";
+  String get ov_from_google => "أرقام المساحة من Google مباشرة.";
+  String get sync_what => "ما يُزامَن وإلى أين";
+  String get loc_backed => "محفوظ ومنسوخ";
+  String get loc_pending => "في النسخة التالية";
+  String get loc_phone => "على هذا الجهاز فقط";
+  String loc_a11y(String state) => "مكان البيانات: $state";
+  String get loc_title => "أين تُحفظ هذه البيانات؟";
+  String get loc_on_phone => "على هذا الجهاز";
+  String get loc_on_phone_sub => "الأصل. كل ما تراه في بلسم يأتي من هنا.";
+  String loc_in_backup(String cloud) => "في نسختك · $cloud";
+  String loc_backed_sub(String when) => "نُسخ $when. مقفل، لا يفتحه إلا أنت.";
+  String get loc_running_sub => "جارٍ النسخ الآن. مقفل، لا يفتحه إلا أنت.";
+  String get loc_pending_sub => "سيكون في النسخة التالية.";
+  String get loc_off_sub =>
+      "النسخ الاحتياطي متوقف. إن ضاع الجهاز، يضيع هذا معه.";
+  String get loc_paused_sub =>
+      "النسخ متوقف مؤقتًا، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
+  String get loc_other_sub =>
+      "أنشأ النسخة الموجودة جهاز آخر، أو هذا الجهاز قبل إعادة تثبيت بلسم، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
+  String loc_signedout_sub(String cloud) =>
+      "الجهاز غير مسجّل في $cloud، فلا يُنسخ شيء من هنا. إن ضاع الجهاز، يضيع هذا معه.";
+  String loc_signedout_kept_sub(String cloud, String when) =>
+      "الجهاز غير مسجّل في $cloud، فلا يُنسخ شيء جديد. تبقى نسختك الأخيرة ($when) في حسابك.";
+  String get loc_care_sub =>
+      "يُزامَن فريق رعايتك هنا أيضًا حتى لا تفقده إن ضاع جهازك.";
+  String get loc_not_sync =>
+      "النسخة الاحتياطية نسخة تسترجع منها، وليست مزامنة: ما يتغير في مكان آخر لا يظهر هنا.";
+  String get loc_settings => "إعدادات النسخ الاحتياطي";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -4439,8 +4513,6 @@ class StorageStrings_ar extends StorageStrings {
         return store_disconnect;
       case 'store_not_connected':
         return store_not_connected;
-      case 'store_local_always':
-        return store_local_always;
       case 'store_device':
         return store_device;
       case 'store_device_only_sum':
@@ -4457,6 +4529,30 @@ class StorageStrings_ar extends StorageStrings {
         return store_loc_label;
       case 'store_encrypted_note':
         return store_encrypted_note;
+      case 'usage_lab':
+        return usage_lab;
+      case 'usage_scans':
+        return usage_scans;
+      case 'usage_reports':
+        return usage_reports;
+      case 'usage_rx':
+        return usage_rx;
+      case 'usage_care':
+        return usage_care;
+      case 'usage_checkin':
+        return usage_checkin;
+      case 'usage_health':
+        return usage_health;
+      case 'usage_other':
+        return usage_other;
+      case 'usage_kb':
+        return usage_kb;
+      case 'usage_mb':
+        return usage_mb;
+      case 'usage_gb':
+        return usage_gb;
+      case 'usage_tb':
+        return usage_tb;
       case 'store_whole_journal':
         return store_whole_journal;
       case 'store_local':
@@ -4483,10 +4579,980 @@ class StorageStrings_ar extends StorageStrings {
         return store_care_cloud_off;
       case 'store_care_cloud_note':
         return store_care_cloud_note;
+      case 'store_connecting':
+        return store_connecting;
+      case 'store_migrating':
+        return store_migrating;
       case 'store_synced_done':
         return store_synced_done;
       case 'store_sync_now':
         return store_sync_now;
+      case 'store_backup_intro':
+        return store_backup_intro;
+      case 'store_connecting_sub':
+        return store_connecting_sub;
+      case 'store_restore':
+        return store_restore;
+      case 'store_kept':
+        return store_kept;
+      case 'store_settings_row':
+        return store_settings_row;
+      case 'store_cat_backed':
+        return store_cat_backed;
+      case 'store_cat_pending':
+        return store_cat_pending;
+      case 'store_cat_local':
+        return store_cat_local;
+      case 'store_open_storage':
+        return store_open_storage;
+      case 'store_care_cloud_title':
+        return store_care_cloud_title;
+      case 'ov_phone':
+        return ov_phone;
+      case 'ov_used_by_balsm':
+        return ov_used_by_balsm;
+      case 'ov_in':
+        return ov_in;
+      case 'ov_backup_caption':
+        return ov_backup_caption;
+      case 'ov_backup_note':
+        return ov_backup_note;
+      case 'ov_backup_note_nodate':
+        return ov_backup_note_nodate;
+      case 'ov_icloud_note':
+        return ov_icloud_note;
+      case 'ov_quota_of':
+        return ov_quota_of;
+      case 'ov_quota_used':
+        return ov_quota_used;
+      case 'ov_legend_backup':
+        return ov_legend_backup;
+      case 'ov_legend_other':
+        return ov_legend_other;
+      case 'ov_legend_free':
+        return ov_legend_free;
+      case 'ov_from_google':
+        return ov_from_google;
+      case 'sync_what':
+        return sync_what;
+      case 'loc_backed':
+        return loc_backed;
+      case 'loc_pending':
+        return loc_pending;
+      case 'loc_phone':
+        return loc_phone;
+      case 'loc_a11y':
+        return loc_a11y;
+      case 'loc_title':
+        return loc_title;
+      case 'loc_on_phone':
+        return loc_on_phone;
+      case 'loc_on_phone_sub':
+        return loc_on_phone_sub;
+      case 'loc_in_backup':
+        return loc_in_backup;
+      case 'loc_backed_sub':
+        return loc_backed_sub;
+      case 'loc_running_sub':
+        return loc_running_sub;
+      case 'loc_pending_sub':
+        return loc_pending_sub;
+      case 'loc_off_sub':
+        return loc_off_sub;
+      case 'loc_paused_sub':
+        return loc_paused_sub;
+      case 'loc_other_sub':
+        return loc_other_sub;
+      case 'loc_signedout_sub':
+        return loc_signedout_sub;
+      case 'loc_signedout_kept_sub':
+        return loc_signedout_kept_sub;
+      case 'loc_care_sub':
+        return loc_care_sub;
+      case 'loc_not_sync':
+        return loc_not_sync;
+      case 'loc_settings':
+        return loc_settings;
+      default:
+        return super[key];
+    }
+  }
+}
+
+class RestoreStrings_ar extends RestoreStrings {
+  final Strings_ar _parent;
+  const RestoreStrings_ar(this._parent) : super(_parent);
+  String get consent_body =>
+      "بلسم يحفظ كل شيء على هذا الجهاز فقط. إن ضاع الجهاز أو تغيّر، تضيع معه سجلاتك، إلا إن كانت لديك نسخة احتياطية.";
+  String get consent_accept => "تشغيل النسخ الاحتياطي";
+  String get consent_decline => "ليس الآن";
+  String get entry_restore => "الاستعادة من نسخة احتياطية";
+  String get entry_finish => "إكمال الاسترجاع";
+  String get title => "الاستعادة من نسخة احتياطية";
+  String get from_drive => "الاستعادة من Google Drive";
+  String get choose =>
+      "وجدنا أكثر من نسخة احتياطية. اختر النسخة التي تريد استرجاعها.";
+  String get pw_title => "أدخل كلمة مرور النسخة";
+  String get pw_body =>
+      "هي الكلمة التي اخترتها عند تشغيل النسخ الاحتياطي، وليست كلمة مرور حسابك.";
+  String get pw_label => "كلمة مرور النسخة الاحتياطية";
+  String get pw_wrong => "كلمة المرور غير صحيحة. حاول مرة أخرى.";
+  String get go_on => "متابعة";
+  String get unrecoverable_title => "لا يمكن فتح هذه النسخة";
+  String get unrecoverable_body =>
+      "مفتاحها ليس في سلسلة مفاتيح هذا الجهاز وليست لها كلمة مرور، لذا لا يستطيع أحد فتحها، ولا حتى بلسم.";
+  String get start_fresh => "البدء من جديد";
+  String get newer_title => "حدّث بلسم أولًا";
+  String get newer_body =>
+      "هذه النسخة من إصدار أحدث من بلسم. حدّث التطبيق ثم عد لاسترجاعها. لن يضيع شيء.";
+  String space(String size) =>
+      "أفرغ $size على هذا الجهاز ثم حاول مجددًا. لم يضع شيء من هذا الجهاز.";
+  String get busy => "يجري نسخ احتياطي الآن — حاول مرة أخرى بعد دقيقة";
+  String get blocked_title =>
+      "لا يمكن متابعة الاستعادة — يُرجى التواصل مع الدعم";
+  String get blocked_body =>
+      "لم تكتمل استعادة سابقة، والبيانات التي جنّبتها محفوظة بأمان على هذا الجهاز. يستطيع فريق الدعم مساعدتك على المتابعة.";
+  String get failed =>
+      "لم تكتمل الاستعادة. لم يُفقد شيء من هذا الجهاز. حاول مرة أخرى.";
+  String get try_again => "حاول مرة أخرى";
+  String get stage_manifest => "جارٍ فتح النسخة الاحتياطية…";
+  String get stage_database => "جارٍ استعادة يومياتك…";
+  String get stage_files => "جارٍ استعادة ملفاتك…";
+  String get done_title => "عاد كل شيء";
+  String get signin_title => "خطوة أخيرة: ادخل إلى حسابك";
+  String signin_body(String email) =>
+      "هذه النسخة لحساب $email. سجّل الدخول بالطريقة نفسها التي استخدمتها من قبل، حتى تبقى بياناتك مربوطة بك ويعمل النسخ الاحتياطي من جديد.";
+  String get signin => "تسجيل الدخول";
+  String get cant_signin => "لا أستطيع تسجيل الدخول";
+  String get keep_title => "الاحتفاظ بالبيانات المستعادة؟";
+  String get keep_body => "احتفظ بها هنا كحساب على الجهاز فقط، أو احذفها.";
+  String get keep_device => "الاحتفاظ بها على هذا الجهاز فقط";
+  String get discard => "حذف";
+  String get lock_title => "قفل بلسم على هذا الجهاز";
+  String get lock_body =>
+      "عادت يومياتك. قفل التطبيق لا ينتقل من جهازك القديم، فاختر كلمة مرور لقفله هنا.";
+  String get email_label => "البريد الإلكتروني";
+  String get pw_new => "كلمة المرور";
+  String pw_short(String n) => "$n أحرف على الأقل";
+  String get lock_failed => "تعذّر إعداد الحساب على هذا الجهاز. حاول مرة أخرى.";
+  String get mm_title => "هذه النسخة لشخص آخر";
+  String get mm_body =>
+      "لم نسترجع شيئًا بعد. اختر ما يناسب، حتى لا تذهب سجلات أحد إلى ملف شخص آخر.";
+  String get mm_body_restored =>
+      "لم يُضَف شيء إلى حسابك بعد. اختر ما يناسب، حتى لا تذهب سجلات أحد إلى ملف شخص آخر.";
+  String get mm_owner => "صاحب النسخة";
+  String get mm_me => "أنت الآن";
+  String get mm_group => "ماذا تريد أن تفعل؟";
+  String mm_signin(String name) => "تسجيل الدخول باسم $name";
+  String get mm_signin_body => "الخيار المعتاد: تعود البيانات إلى حساب صاحبها.";
+  String mm_family(String name) => "إضافة $name كملف عائلي هنا";
+  String get mm_family_body =>
+      "فقط إن كنت تتابع رعايته. تبقى السجلات منفصلة وباسم صاحبها.";
+  String get mm_cancel => "عدم الاسترجاع";
+  String get mm_cancel_body => "تبقى النسخة في السحابة كما هي.";
+  String get mm_cancel_body_restored =>
+      "تُحذف من هذا الجهاز، وتبقى النسخة في السحابة كما هي.";
+  String mm_family_warn(String name) =>
+      "ستتمكن من رؤية سجلات $name وإدارتها. لا نضيف شيئًا إلى ملفك أنت، ولا ندمج البيانات.";
+  String family_done_title(String name) => "أصبح $name ملفًا منفصلًا";
+  String get family_done_body => "سجلاته في ملف خاص به، ولم يُضف شيء إلى ملفك.";
+  String get family_done_note => "انتقل إليه من شريط «تعرض» في الرئيسية.";
+  String get settle_failed => "تعذّر نقل بياناتك المستعادة. حاول مرة أخرى.";
+  String get guard_body =>
+      "ستُحذف سجلاته وملفاته من هذا الجهاز. لديك نسخة احتياطية، لكن ما تغيّر بعدها ليس فيها.";
+  String get guard_remove => "الإزالة دون نسخ";
+  String get consent_title => "احتفظ بنسخة آمنة من ملفك الصحي";
+  String get consent_p1_t => "كل شيء في مكان واحد";
+  String get consent_p1_b => "سجلاتك وتحاليلك وأشعتك ووصفاتك، وكل ملف أرفقته.";
+  String get consent_p2_t => "لا يفتحها أحد غيرك";
+  String get consent_p2_b => "حتى Apple وGoogle وبلسم لا يستطيعون قراءتها.";
+  String get consent_p3_t => "جهاز جديد؟ كل شيء يعود";
+  String get consent_p3_b => "سجّل الدخول واسترجع النسخة في دقائق.";
+  String get consent_foot => "يمكنك إيقافه أو حذف النسخة في أي وقت.";
+  String get where_title => "أين نحفظ النسخة؟";
+  String get where_body => "تُحفظ في حسابك أنت، ومكان واحد فقط في كل مرة.";
+  String get where_label => "مكان النسخة الاحتياطية";
+  String get where_icloud => "في حساب Apple الخاص بك.";
+  String get where_drive => "في حساب Google الخاص بك.";
+  String get where_balsm =>
+      "قريبًا: نسخة على خوادم بلسم، مقفلة بالطريقة نفسها.";
+  String get where_android =>
+      "على أندرويد تُحفظ النسخة في Google Drive. احتفظ بكلمة مرور النسخة: ستحتاجها للاستعادة إذا أعدت تثبيت بلسم على هذا الجهاز. لا يتخطاها إلا جهاز جديد أُعدّ من نسخة Google الاحتياطية.";
+  String get offer_title => "أهلًا بعودتك";
+  String get offer_fresh => "البدء من جديد بدونها";
+  String get offer_restore => "استرجاع";
+  String get offer_note =>
+      "إن بدأت من جديد، تبقى النسخة في حسابك ويمكنك استرجاعها لاحقًا من الملف الشخصي › التخزين والسحابة.";
+  String get card_title => "نسختك الاحتياطية";
+  String card_from(String device) => "من $device";
+  String get card_locked => "مقفلة بكلمة مرور";
+  String get card_this_phone => "هذا الجهاز";
+  String get search_title => "نبحث عن نسختك…";
+  String search_in(String target) => "في $target";
+  String get pw_hint =>
+      "جرّب كلمات المرور التي تستخدمها عادة، وانتبه للأحرف الكبيرة. يمكنك المحاولة بلا حد، ولا يضيع شيء.";
+  String get unlock => "فتح النسخة";
+  String get forgot => "نسيت كلمة المرور؟";
+  String get wrongpw_title => "كلمة المرور لا تفتح هذه النسخة";
+  String wrongpw_body(String n) =>
+      "جرّبت $n مرات. يمكنك المحاولة مجددًا، أو البدء من جديد وتبقى النسخة في حسابك كما هي.";
+  String get wrongpw_forgot_body =>
+      "بلسم لا يرى كلمة المرور، لذا لا يمكن إعادة ضبطها. يمكنك المحاولة مجددًا، أو البدء من جديد وتبقى النسخة في حسابك كما هي.";
+  String get progress_title => "نسترجع بياناتك…";
+  String get progress_body =>
+      "أبقِ بلسم مفتوحًا والجهاز متصلًا. إن انقطع شيء، نكمل من حيث توقفنا.";
+  String get progress_records => "السجلات والبيانات الصحية";
+  String get progress_files => "التحاليل والأشعة والملفات الأخرى";
+  String get stop => "إيقاف";
+  String get stop_title => "إيقاف الاسترجاع؟";
+  String get stop_body =>
+      "لا يمكن إيقاف الاسترجاع في منتصفه: نضع بياناتك في مكانها، وسيكتمل وحده. إن انقطع شيء، نكمل من حيث توقفنا.";
+  String get stop_note => "لن نحذف شيئًا دون أن نسألك.";
+  String get stop_keep => "متابعة الاسترجاع";
+  String done_body(String date) => "استرجعنا نسختك من $date.";
+  String get none_title => "لا توجد نسخة احتياطية";
+  String none_body(String target) =>
+      "بحثنا في $target ولم نجد نسخة لبلسم. ربما حُفظت في حساب آخر.";
+  String get none_note => "«لا توجد نسخة» تعني أننا بحثنا فعلًا ولم نجد شيئًا.";
+  String get search_other => "البحث في حساب آخر";
+  String get nosearch_title => "تعذّر البحث عن نسختك";
+  String get nosearch_body =>
+      "تعذّر الوصول إلى سحابتك، لذا لا نعرف بعد إن كانت لديك نسخة. تحقّق من اتصالك وحاول مجددًا قبل أن تبدأ من جديد.";
+  String get nosearch_note =>
+      "هذا يختلف عن «لا توجد نسخة»: لم نتمكن من البحث أصلًا.";
+  String get fresh_anyway => "البدء من جديد على أي حال";
+  String get later => "لاحقًا";
+  String get update_app => "تحديث بلسم";
+  String get damaged_title => "لا يمكن فتح هذه النسخة";
+  String get damaged_body =>
+      "يبدو أن جزءًا منها لم يُحفظ كاملًا. لم نغيّر شيئًا على هذا الجهاز. إن كان جهازك القديم معك، انسخ منه من جديد ثم حاول.";
+  String get contact_support => "التواصل مع الدعم";
+  String get space_title => "لا توجد مساحة كافية على هذا الجهاز";
+  String get resume_title => "لم يكتمل الاسترجاع";
+  String get resume_body => "ما عاد حتى الآن محفوظ؛ لنكمل الباقي.";
+  String get signin_note =>
+      "إن دخلت بحساب مختلف، نسألك قبل أن نضع البيانات فيه.";
+  String get guard_title => "قبل إزالة هذا الحساب من هذا الجهاز";
+  String get guard_backup_first => "نسخ احتياطي الآن، ثم الإزالة";
+  String get guard_backing_up => "جارٍ النسخ…";
+  String guard_stays(String target) =>
+      "النسخة تبقى في $target بعد الإزالة، ويمكن استرجاعها لاحقًا.";
+  String get guard_backup_failed =>
+      "لم يكتمل النسخ، لذا لم نُزل شيئًا. حاول مجددًا.";
+  String get forgot_title => "نسيت كلمة مرور بلسم؟";
+  String get forgot_body =>
+      "لحماية بياناتك، يجب مسح بلسم من هذا الجهاز لإعادة ضبطها. لكن لديك نسخة احتياطية: استرجعها بعد المسح ولن تفقد شيئًا حتى آخر نسخة.";
+  String get forgot_restore => "مسح بلسم ثم الاسترجاع من النسخة";
+  String get forgot_erase => "مسح الجهاز والبدء من جديد";
+  String get setup_restore_link => "الاسترجاع من نسخة احتياطية";
+  String get pick_title => "أين نسختك الاحتياطية؟";
+  String get pick_body =>
+      "يطلب Google Drive الوصول إلى نسخة بلسم في Drive فقط. لا تحتاج إلى حساب في بلسم.";
+  String get pick_icloud => "حساب Apple على هذا الجهاز";
+  String get pick_drive => "حساب Google الخاص بك";
+  String get detect_card_title => "وجدنا نسخة احتياطية لبلسم";
+  String detect_card_from(String device, String date) => "من $device، $date";
+  String get detect_card_restore => "استرجاع يومياتي";
+  String get detect_card_note => "سنعرض لمن هي بعد فتحها، قبل أن يُكتب أي شيء.";
+  String get setup_drive_link => "نسختك في Google Drive؟";
+  String get drive_ask_title =>
+      "قد تكون لديك نسخة احتياطية لبلسم في Google Drive";
+  String get drive_ask_body =>
+      "للتحقق، ستطلب Google موافقتك مرة واحدة ليفتح بلسم مجلد نسخه فقط. لا يرى بلسم ملفاتك الأخرى في Drive.";
+  String get drive_ask_look => "البحث في Google Drive";
+  String get skip_now => "تخطَّ الآن";
+  String found_many(int n) =>
+      "${_plural(n, zero: 'لم نجد نسخًا احتياطية لبلسم', one: 'وجدنا نسخة احتياطية لبلسم', two: 'وجدنا نسختين احتياطيتين لبلسم', few: 'وجدنا $n نسخ احتياطية لبلسم', many: 'وجدنا $n نسخة احتياطية لبلسم', other: 'وجدنا $n نسخة احتياطية لبلسم')}";
+  String get found_in_icloud =>
+      "في حسابك على آي كلاود. استرجعها لتعود يومياتك إلى هذا الجهاز. سنعرض لمن هي بعد فتحها.";
+  String get found_in_drive =>
+      "في Google Drive. استرجعها لتعود يومياتك إلى هذا الجهاز. سنعرض لمن هي بعد فتحها.";
+  String get found_newest => "الأحدث";
+  String get found_skip_note =>
+      "التخطي لا يحذف شيئًا. تبقى النسخة مكانها، ويمكنك استرجاعها لاحقًا من الملف الشخصي › التخزين والسحابة.";
+  String get declined_title => "لم يتمكن بلسم من البحث في Google Drive";
+  String get declined_body =>
+      "بدون موافقتك لا يمكننا البحث هناك. لم يضع شيء: إن كانت لديك نسخة، فهي باقية في Google Drive.";
+  String get declined_note =>
+      "يمكنك المحاولة لاحقًا من «الاسترجاع من نسخة احتياطية» في شاشة الحساب على هذا الجهاز.";
+  String get continue_without => "المتابعة بدون استرجاع";
+  String get offline_title => "أنت غير متصل بالإنترنت";
+  String get offline_body =>
+      "لم نتمكن من التحقق من وجود نسخة احتياطية. اتصل وحاول مجددًا، أو تابع بدون استرجاع.";
+  String unreached_title(String target) => "لم نتمكن من الوصول إلى $target";
+  String unreached_body(String target) =>
+      "لم يستجب $target الآن. حاول مجددًا، أو تابع بدون استرجاع.";
+  String get check_note =>
+      "هذا لا يعني أنه لا توجد نسخة. لم نتمكن من البحث فقط.";
+  String get unlocking_title => "نفتح نسختك…";
+  String get unlocking_icloud =>
+      "باستخدام مفتاح جهازك من سلسلة مفاتيح آي كلاود.";
+  String get unlocking_google => "باستخدام مفتاح جهازك المحفوظ مع حساب Google.";
+  String whose_title(String name) => "استرجاع يوميات $name؟";
+  String get whose_body =>
+      "هذه يوميات حُفظت على جهاز بدون حساب في بلسم. تأكد أنها لك قبل استرجاعها.";
+  String get whose_on_phone => "على الجهاز فقط";
+  String get whose_note =>
+      "لا يوجد شيء في بلسم على هذا الجهاز بعد، لذا لن يُستبدل أي شيء.";
+  String get whose_restore => "استرجاع هذه اليوميات";
+  String get whose_fresh => "البدء من جديد بدلًا من ذلك";
+  String get choose_another => "اختيار نسخة أخرى";
+  String get owned_title => "هذه النسخة لحساب في بلسم";
+  String get owned_body =>
+      "أُنشئت من حساب يسجّل الدخول إلى بلسم. لحماية سجلات صاحبه، لا تُسترجع إلا بعد تسجيل الدخول إلى ذلك الحساب.";
+  String get owned_account => "حساب في بلسم";
+  String get owned_note => "لم يُسترجع شيء ولم يتغير شيء على هذا الجهاز.";
+  String get owned_signin => "تسجيل الدخول إلى هذا الحساب";
+  String get lock_from => "من النسخة · على هذا الجهاز فقط";
+  String get lock_pw_label => "كلمة مرور لقفل التطبيق";
+  String get lock_note =>
+      "ليست كلمة مرور النسخة. هذه تقفل التطبيق على هذا الجهاز فقط.";
+  String get lock_open => "فتح بلسم";
+  String get card_title_other => "نسخة احتياطية";
+  String get si_title_one => "هل تريد استرجاع نسختك الاحتياطية؟";
+  String get si_title_many => "اختر نسخة لاسترجاعها";
+  String si_body_one(String email) =>
+      "وجدنا نسخة لحساب $email. استرجعها لتعود يومياتك وملفاتك كما كانت.";
+  String get si_body_one_plain =>
+      "وجدنا نسخة لحسابك. استرجعها لتعود يومياتك وملفاتك كما كانت.";
+  String get si_body_many => "وجدنا أكثر من نسخة لحسابك. اخترنا الأحدث.";
+  String get si_hidden_others =>
+      "توجد نسخة أخرى في السحابة نفسها لحساب شخص آخر، لذا لا نعرضها هنا.";
+  String get si_drive_link => "نسختك في Google Drive؟ ابحث هناك";
+  String get si_drive_title => "قد تكون نسختك في Google Drive";
+  String get si_declined_note =>
+      "يمكنك البحث لاحقًا من الملف الشخصي › التخزين والسحابة › الاسترجاع من نسخة احتياطية.";
+  String get si_slow => "يستغرق هذا وقتًا أطول من المعتاد.";
+  String get si_continue_waiting => "المتابعة دون انتظار";
+  String get si_keep_looking =>
+      "سنواصل البحث ونخبرك في الرئيسية إن وجدنا نسخة.";
+  String get si_offline_body =>
+      "لم نتمكن من التحقق من وجود نسخة احتياطية. اتصل وحاول مجددًا، أو تابع: سنتحقق عند عودة الاتصال ونخبرك إن وجدنا شيئًا.";
+  String si_unreached_body(String target) =>
+      "لم يستجب $target الآن. حاول مجددًا، أو تابع وسنواصل المحاولة في الخلفية.";
+  String get later_title => "وجدنا نسختك الاحتياطية";
+  String later_body(String device, String date) =>
+      "من $device، $date. استرجعها لتعود يومياتك.";
+  String later_body_date(String date) => "من $date. استرجعها لتعود يومياتك.";
+  String get not_now => "ليس الآن";
+  String get list_title => "الاسترجاع من نسخة احتياطية";
+  String list_yours(String target) => "نسخك في $target";
+  String get list_others => "نسخ أخرى في السحابة نفسها";
+  String get list_other_title => "نسخة حساب آخر";
+  String list_other_body(String what) =>
+      "$what. تُفتح كملف منفصل فقط، ولا تُدمج في ملفك.";
+  String get list_elsewhere => "مكان آخر";
+  String get list_look_drive => "البحث في Google Drive";
+  String get list_look_drive_body => "لنسخ أُنشئت على جهاز استخدم Google Drive";
+  String get list_drive_none => "لا توجد نسخ في Google Drive";
+  String get list_drive_none_body => "بحثنا في Google Drive الخاص بك";
+  String get list_safe => "الاسترجاع لا يحذف شيئًا دون أن يسألك";
+  String get onto_title => "على هذا الجهاز يومياتك بالفعل";
+  String get onto_body => "اختر كيف نسترجع النسخة. لن يتغير شيء قبل أن تختار.";
+  String get onto_replace => "استبدال يوميات هذا الجهاز";
+  String onto_replace_body(String date) =>
+      "تحل نسخة $date محل ما على الجهاز. يُزال ما أضفته بعد ذلك.";
+  String onto_ack(String date) =>
+      "أفهم أن ما أُضيف بعد $date سيُزال من هذا الجهاز";
+  String sep_title(String name) => "هذه نسخة $name";
+  String get sep_body =>
+      "تخص حسابًا آخر في بلسم. يمكنك إضافتها كملف عائلي منفصل، بعيدًا عن يومياتك. لا تُدمج في ملفك أبدًا.";
+  String get sep_tag => "ملف منفصل";
+  String get sep_add => "إضافة كملف منفصل";
+  String get slow_note =>
+      "الاتصال بطيء. الاتصال بشبكة Wi-Fi يسرّع ذلك. أبقِ بلسم مفتوحًا ونكمل.";
+  String get paused_title => "في انتظار الإنترنت…";
+  String get paused_body =>
+      "توقف الاسترجاع لأن الاتصال انقطع. سيكمل وحده عند عودته، ولم يضع شيء على هذا الجهاز.";
+  String get try_now => "المحاولة الآن";
+  String get stop_later => "الإيقاف والإكمال لاحقًا";
+  String get stop_paused_body =>
+      "لم يضع شيء على هذا الجهاز. يمكنك الإكمال لاحقًا من الملف الشخصي › التخزين والسحابة.";
+  String done_list(String date) => "استرجعنا نسختك من $date. هذا ما عاد:";
+  String get done_list_plain => "هذا ما عاد:";
+  String done_profiles(int n, int family) =>
+      "${_plural(family, zero: 'ملفك', one: 'ملفان: لك وفرد من العائلة', two: '3 ملفات: لك وفردان من العائلة', few: '$n ملفات: لك و$family أفراد من العائلة', many: '$n ملفًا: لك و$family فردًا من العائلة', other: '$n ملف: لك و$family فرد من العائلة')}";
+  String done_records(int n) =>
+      "${_plural(n, one: 'سجل واحد', two: 'سجلان', few: '$n سجلات', many: '$n سجلًا', other: '$n سجل')}";
+  String done_files(int n) =>
+      "${_plural(n, one: 'ملف مرفق واحد', two: 'ملفان مرفقان', few: '$n ملفات مرفقة', many: '$n ملفًا مرفقًا', other: '$n ملف مرفق')}";
+  String done_meds(int n) =>
+      "${_plural(n, one: 'دواء واحد مع سجل جرعاته', two: 'دواءان مع سجل الجرعات', few: '$n أدوية مع سجل الجرعات', many: '$n دواءً مع سجل الجرعات', other: '$n دواء مع سجل الجرعات')}";
+  String get done_rest => "نجهّز الباقي";
+  String done_backup_on(String target) => "النسخ مستمر إلى $target";
+  String get done_backup_on_body => "من هذا الجهاز، من الآن";
+  String get launch_title => "لنكمل استرجاع نسختك";
+  String get launch_body =>
+      "توقف الاسترجاع آخر مرة قبل أن يكتمل. كل ما عاد محفوظ على هذا الجهاز.";
+  String get launch_continue => "متابعة الاسترجاع";
+  String get onto_how => "طريقة الاسترجاع";
+  String get onto_add => "إضافة ما ينقص (مُوصى به)";
+  String get onto_add_body =>
+      "يبقى كل ما على هذا الجهاز، ويعود ما في النسخة فقط.";
+  String get onto_saved_note =>
+      "قبل الاستبدال، نحفظ نسخة من هذا الجهاز كما هو الآن في سجل النسخ، حتى تتمكن من التراجع.";
+  String get onto_unsaved_note =>
+      "النسخ الاحتياطي متوقف على هذا الجهاز، لذا لا تُحفظ نسخة منه أولًا. لا يمكن التراجع عن الاستبدال.";
+  String get saving_first => "نحفظ نسخة من هذا الجهاز أولًا…";
+  String get saving_first_body =>
+      "حتى تتمكن من التراجع عن الاستبدال من سجل النسخ.";
+  String get save_failed_title => "تعذّر حفظ نسخة من هذا الجهاز أولًا";
+  String get save_failed_body =>
+      "بدون هذه النسخة لا يمكن التراجع عن الاستبدال. حاول مجددًا، أو استبدل دون نسخة.";
+  String get replace_without_copy => "الاستبدال دون نسخة";
+  String get forgotpw_title => "نسيت كلمة مرور النسخة؟";
+  String get forgotpw_body =>
+      "لا تعرف بلسم هذه الكلمة، لذا لا نستطيع إعادة ضبطها أو فتح النسخة نيابةً عنك.";
+  String get use_key => "استخدام مفتاح الاسترداد";
+  String get use_key_sub => "إن حفظت واحدًا عند تشغيل النسخ";
+  String get try_pw => "محاولة كلمة المرور مجددًا";
+  String get try_pw_sub => "لا حد للمحاولات، ولا يضيع شيء";
+  String forgotpw_note_key(String target) =>
+      "بدون كلمة المرور أو مفتاح الاسترداد، لا يستطيع أحد فتح هذه النسخة، ولا بلسم. تبقى في $target حتى تحذفها.";
+  String forgotpw_note(String target) =>
+      "بدون كلمة المرور، لا يستطيع أحد فتح هذه النسخة، ولا بلسم. تبقى في $target حتى تحذفها.";
+  String get fresh_note =>
+      "البدء من جديد لا يحذف النسخة القديمة. سنسألك قبل أن تحل محلها أي نسخة جديدة.";
+  String get key_title => "أدخل مفتاح الاسترداد";
+  String get key_body =>
+      "مفتاح جهازك القديم لم يصل إلى هذا الجهاز، كأن تنتقل بين آيفون وأندرويد. أدخل مفتاح الاسترداد المكوّن من 24 حرفًا ورقمًا الذي حفظته.";
+  String get key_label => "مفتاح الاسترداد";
+  String get key_hint => "الشرطات والمسافات والأحرف الصغيرة لا تهم.";
+  String get key_unlock => "فتح النسخة";
+  String get key_wrong => "هذا المفتاح لا يفتح النسخة. تحقق من كل مجموعة.";
+  String get version_gone => "لم تعد هذه النسخة موجودة في النسخ الاحتياطي";
+  String get version_missing =>
+      "تعذّر العثور على نسخة هذا الجهاز. حاول مجددًا بعد قليل.";
+  String get launch_note => "«لاحقًا» يُبقي ما عاد. سنذكّرك في الرئيسية.";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'consent_body':
+        return consent_body;
+      case 'consent_accept':
+        return consent_accept;
+      case 'consent_decline':
+        return consent_decline;
+      case 'entry_restore':
+        return entry_restore;
+      case 'entry_finish':
+        return entry_finish;
+      case 'title':
+        return title;
+      case 'from_drive':
+        return from_drive;
+      case 'choose':
+        return choose;
+      case 'pw_title':
+        return pw_title;
+      case 'pw_body':
+        return pw_body;
+      case 'pw_label':
+        return pw_label;
+      case 'pw_wrong':
+        return pw_wrong;
+      case 'go_on':
+        return go_on;
+      case 'unrecoverable_title':
+        return unrecoverable_title;
+      case 'unrecoverable_body':
+        return unrecoverable_body;
+      case 'start_fresh':
+        return start_fresh;
+      case 'newer_title':
+        return newer_title;
+      case 'newer_body':
+        return newer_body;
+      case 'space':
+        return space;
+      case 'busy':
+        return busy;
+      case 'blocked_title':
+        return blocked_title;
+      case 'blocked_body':
+        return blocked_body;
+      case 'failed':
+        return failed;
+      case 'try_again':
+        return try_again;
+      case 'stage_manifest':
+        return stage_manifest;
+      case 'stage_database':
+        return stage_database;
+      case 'stage_files':
+        return stage_files;
+      case 'done_title':
+        return done_title;
+      case 'signin_title':
+        return signin_title;
+      case 'signin_body':
+        return signin_body;
+      case 'signin':
+        return signin;
+      case 'cant_signin':
+        return cant_signin;
+      case 'keep_title':
+        return keep_title;
+      case 'keep_body':
+        return keep_body;
+      case 'keep_device':
+        return keep_device;
+      case 'discard':
+        return discard;
+      case 'lock_title':
+        return lock_title;
+      case 'lock_body':
+        return lock_body;
+      case 'email_label':
+        return email_label;
+      case 'pw_new':
+        return pw_new;
+      case 'pw_short':
+        return pw_short;
+      case 'lock_failed':
+        return lock_failed;
+      case 'mm_title':
+        return mm_title;
+      case 'mm_body':
+        return mm_body;
+      case 'mm_body_restored':
+        return mm_body_restored;
+      case 'mm_owner':
+        return mm_owner;
+      case 'mm_me':
+        return mm_me;
+      case 'mm_group':
+        return mm_group;
+      case 'mm_signin':
+        return mm_signin;
+      case 'mm_signin_body':
+        return mm_signin_body;
+      case 'mm_family':
+        return mm_family;
+      case 'mm_family_body':
+        return mm_family_body;
+      case 'mm_cancel':
+        return mm_cancel;
+      case 'mm_cancel_body':
+        return mm_cancel_body;
+      case 'mm_cancel_body_restored':
+        return mm_cancel_body_restored;
+      case 'mm_family_warn':
+        return mm_family_warn;
+      case 'family_done_title':
+        return family_done_title;
+      case 'family_done_body':
+        return family_done_body;
+      case 'family_done_note':
+        return family_done_note;
+      case 'settle_failed':
+        return settle_failed;
+      case 'guard_body':
+        return guard_body;
+      case 'guard_remove':
+        return guard_remove;
+      case 'consent_title':
+        return consent_title;
+      case 'consent_p1_t':
+        return consent_p1_t;
+      case 'consent_p1_b':
+        return consent_p1_b;
+      case 'consent_p2_t':
+        return consent_p2_t;
+      case 'consent_p2_b':
+        return consent_p2_b;
+      case 'consent_p3_t':
+        return consent_p3_t;
+      case 'consent_p3_b':
+        return consent_p3_b;
+      case 'consent_foot':
+        return consent_foot;
+      case 'where_title':
+        return where_title;
+      case 'where_body':
+        return where_body;
+      case 'where_label':
+        return where_label;
+      case 'where_icloud':
+        return where_icloud;
+      case 'where_drive':
+        return where_drive;
+      case 'where_balsm':
+        return where_balsm;
+      case 'where_android':
+        return where_android;
+      case 'offer_title':
+        return offer_title;
+      case 'offer_fresh':
+        return offer_fresh;
+      case 'offer_restore':
+        return offer_restore;
+      case 'offer_note':
+        return offer_note;
+      case 'card_title':
+        return card_title;
+      case 'card_from':
+        return card_from;
+      case 'card_locked':
+        return card_locked;
+      case 'card_this_phone':
+        return card_this_phone;
+      case 'search_title':
+        return search_title;
+      case 'search_in':
+        return search_in;
+      case 'pw_hint':
+        return pw_hint;
+      case 'unlock':
+        return unlock;
+      case 'forgot':
+        return forgot;
+      case 'wrongpw_title':
+        return wrongpw_title;
+      case 'wrongpw_body':
+        return wrongpw_body;
+      case 'wrongpw_forgot_body':
+        return wrongpw_forgot_body;
+      case 'progress_title':
+        return progress_title;
+      case 'progress_body':
+        return progress_body;
+      case 'progress_records':
+        return progress_records;
+      case 'progress_files':
+        return progress_files;
+      case 'stop':
+        return stop;
+      case 'stop_title':
+        return stop_title;
+      case 'stop_body':
+        return stop_body;
+      case 'stop_note':
+        return stop_note;
+      case 'stop_keep':
+        return stop_keep;
+      case 'done_body':
+        return done_body;
+      case 'none_title':
+        return none_title;
+      case 'none_body':
+        return none_body;
+      case 'none_note':
+        return none_note;
+      case 'search_other':
+        return search_other;
+      case 'nosearch_title':
+        return nosearch_title;
+      case 'nosearch_body':
+        return nosearch_body;
+      case 'nosearch_note':
+        return nosearch_note;
+      case 'fresh_anyway':
+        return fresh_anyway;
+      case 'later':
+        return later;
+      case 'update_app':
+        return update_app;
+      case 'damaged_title':
+        return damaged_title;
+      case 'damaged_body':
+        return damaged_body;
+      case 'contact_support':
+        return contact_support;
+      case 'space_title':
+        return space_title;
+      case 'resume_title':
+        return resume_title;
+      case 'resume_body':
+        return resume_body;
+      case 'signin_note':
+        return signin_note;
+      case 'guard_title':
+        return guard_title;
+      case 'guard_backup_first':
+        return guard_backup_first;
+      case 'guard_backing_up':
+        return guard_backing_up;
+      case 'guard_stays':
+        return guard_stays;
+      case 'guard_backup_failed':
+        return guard_backup_failed;
+      case 'forgot_title':
+        return forgot_title;
+      case 'forgot_body':
+        return forgot_body;
+      case 'forgot_restore':
+        return forgot_restore;
+      case 'forgot_erase':
+        return forgot_erase;
+      case 'setup_restore_link':
+        return setup_restore_link;
+      case 'pick_title':
+        return pick_title;
+      case 'pick_body':
+        return pick_body;
+      case 'pick_icloud':
+        return pick_icloud;
+      case 'pick_drive':
+        return pick_drive;
+      case 'detect_card_title':
+        return detect_card_title;
+      case 'detect_card_from':
+        return detect_card_from;
+      case 'detect_card_restore':
+        return detect_card_restore;
+      case 'detect_card_note':
+        return detect_card_note;
+      case 'setup_drive_link':
+        return setup_drive_link;
+      case 'drive_ask_title':
+        return drive_ask_title;
+      case 'drive_ask_body':
+        return drive_ask_body;
+      case 'drive_ask_look':
+        return drive_ask_look;
+      case 'skip_now':
+        return skip_now;
+      case 'found_many':
+        return found_many;
+      case 'found_in_icloud':
+        return found_in_icloud;
+      case 'found_in_drive':
+        return found_in_drive;
+      case 'found_newest':
+        return found_newest;
+      case 'found_skip_note':
+        return found_skip_note;
+      case 'declined_title':
+        return declined_title;
+      case 'declined_body':
+        return declined_body;
+      case 'declined_note':
+        return declined_note;
+      case 'continue_without':
+        return continue_without;
+      case 'offline_title':
+        return offline_title;
+      case 'offline_body':
+        return offline_body;
+      case 'unreached_title':
+        return unreached_title;
+      case 'unreached_body':
+        return unreached_body;
+      case 'check_note':
+        return check_note;
+      case 'unlocking_title':
+        return unlocking_title;
+      case 'unlocking_icloud':
+        return unlocking_icloud;
+      case 'unlocking_google':
+        return unlocking_google;
+      case 'whose_title':
+        return whose_title;
+      case 'whose_body':
+        return whose_body;
+      case 'whose_on_phone':
+        return whose_on_phone;
+      case 'whose_note':
+        return whose_note;
+      case 'whose_restore':
+        return whose_restore;
+      case 'whose_fresh':
+        return whose_fresh;
+      case 'choose_another':
+        return choose_another;
+      case 'owned_title':
+        return owned_title;
+      case 'owned_body':
+        return owned_body;
+      case 'owned_account':
+        return owned_account;
+      case 'owned_note':
+        return owned_note;
+      case 'owned_signin':
+        return owned_signin;
+      case 'lock_from':
+        return lock_from;
+      case 'lock_pw_label':
+        return lock_pw_label;
+      case 'lock_note':
+        return lock_note;
+      case 'lock_open':
+        return lock_open;
+      case 'card_title_other':
+        return card_title_other;
+      case 'si_title_one':
+        return si_title_one;
+      case 'si_title_many':
+        return si_title_many;
+      case 'si_body_one':
+        return si_body_one;
+      case 'si_body_one_plain':
+        return si_body_one_plain;
+      case 'si_body_many':
+        return si_body_many;
+      case 'si_hidden_others':
+        return si_hidden_others;
+      case 'si_drive_link':
+        return si_drive_link;
+      case 'si_drive_title':
+        return si_drive_title;
+      case 'si_declined_note':
+        return si_declined_note;
+      case 'si_slow':
+        return si_slow;
+      case 'si_continue_waiting':
+        return si_continue_waiting;
+      case 'si_keep_looking':
+        return si_keep_looking;
+      case 'si_offline_body':
+        return si_offline_body;
+      case 'si_unreached_body':
+        return si_unreached_body;
+      case 'later_title':
+        return later_title;
+      case 'later_body':
+        return later_body;
+      case 'later_body_date':
+        return later_body_date;
+      case 'not_now':
+        return not_now;
+      case 'list_title':
+        return list_title;
+      case 'list_yours':
+        return list_yours;
+      case 'list_others':
+        return list_others;
+      case 'list_other_title':
+        return list_other_title;
+      case 'list_other_body':
+        return list_other_body;
+      case 'list_elsewhere':
+        return list_elsewhere;
+      case 'list_look_drive':
+        return list_look_drive;
+      case 'list_look_drive_body':
+        return list_look_drive_body;
+      case 'list_drive_none':
+        return list_drive_none;
+      case 'list_drive_none_body':
+        return list_drive_none_body;
+      case 'list_safe':
+        return list_safe;
+      case 'onto_title':
+        return onto_title;
+      case 'onto_body':
+        return onto_body;
+      case 'onto_replace':
+        return onto_replace;
+      case 'onto_replace_body':
+        return onto_replace_body;
+      case 'onto_ack':
+        return onto_ack;
+      case 'sep_title':
+        return sep_title;
+      case 'sep_body':
+        return sep_body;
+      case 'sep_tag':
+        return sep_tag;
+      case 'sep_add':
+        return sep_add;
+      case 'slow_note':
+        return slow_note;
+      case 'paused_title':
+        return paused_title;
+      case 'paused_body':
+        return paused_body;
+      case 'try_now':
+        return try_now;
+      case 'stop_later':
+        return stop_later;
+      case 'stop_paused_body':
+        return stop_paused_body;
+      case 'done_list':
+        return done_list;
+      case 'done_list_plain':
+        return done_list_plain;
+      case 'done_profiles':
+        return done_profiles;
+      case 'done_records':
+        return done_records;
+      case 'done_files':
+        return done_files;
+      case 'done_meds':
+        return done_meds;
+      case 'done_rest':
+        return done_rest;
+      case 'done_backup_on':
+        return done_backup_on;
+      case 'done_backup_on_body':
+        return done_backup_on_body;
+      case 'launch_title':
+        return launch_title;
+      case 'launch_body':
+        return launch_body;
+      case 'launch_continue':
+        return launch_continue;
+      case 'onto_how':
+        return onto_how;
+      case 'onto_add':
+        return onto_add;
+      case 'onto_add_body':
+        return onto_add_body;
+      case 'onto_saved_note':
+        return onto_saved_note;
+      case 'onto_unsaved_note':
+        return onto_unsaved_note;
+      case 'saving_first':
+        return saving_first;
+      case 'saving_first_body':
+        return saving_first_body;
+      case 'save_failed_title':
+        return save_failed_title;
+      case 'save_failed_body':
+        return save_failed_body;
+      case 'replace_without_copy':
+        return replace_without_copy;
+      case 'forgotpw_title':
+        return forgotpw_title;
+      case 'forgotpw_body':
+        return forgotpw_body;
+      case 'use_key':
+        return use_key;
+      case 'use_key_sub':
+        return use_key_sub;
+      case 'try_pw':
+        return try_pw;
+      case 'try_pw_sub':
+        return try_pw_sub;
+      case 'forgotpw_note_key':
+        return forgotpw_note_key;
+      case 'forgotpw_note':
+        return forgotpw_note;
+      case 'fresh_note':
+        return fresh_note;
+      case 'key_title':
+        return key_title;
+      case 'key_body':
+        return key_body;
+      case 'key_label':
+        return key_label;
+      case 'key_hint':
+        return key_hint;
+      case 'key_unlock':
+        return key_unlock;
+      case 'key_wrong':
+        return key_wrong;
+      case 'version_gone':
+        return version_gone;
+      case 'version_missing':
+        return version_missing;
+      case 'launch_note':
+        return launch_note;
       default:
         return super[key];
     }

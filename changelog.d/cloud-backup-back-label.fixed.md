@@ -1,0 +1,1 @@
+The round back button at the top of Storage & cloud's cloud screens and the other screens that use it is now read by screen readers as a "Back" button (Arabic "رجوع"); before, it was an unlabelled image. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

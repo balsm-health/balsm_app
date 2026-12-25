@@ -15,7 +15,7 @@ const List<String> kDeviceAccountFlowKeys = [
 ];
 
 /// Session tokens a go-online that never finished may have stored.
-const _kSessionTokens = ['balsm.access_token', 'balsm.refresh_token'];
+const List<String> kDeviceAccountSessionTokens = ['balsm.access_token', 'balsm.refresh_token'];
 
 /// "Remove this account from this phone" for a device-only account — what
 /// Profile offers instead of Sign out, and what Unlock's "Forgot password?
@@ -67,7 +67,7 @@ class DeviceAccountRemover {
       await discardOwner(_db, owner: owner);
       await _files.deleteOwnerFiles(owner: owner);
     }
-    await Future.forEach([...kDeviceAccountFlowKeys, ..._kSessionTokens], _storage.deleteToken);
+    await Future.forEach([...kDeviceAccountFlowKeys, ...kDeviceAccountSessionTokens], _storage.deleteToken);
     // Last: until the mode is gone, a crash lands back on Unlock and this
     // can run again.
     await _offline.wipe();

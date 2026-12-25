@@ -83,7 +83,7 @@ appId: app.balsm.health
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: ".*Your daily regimen.*"
+    visible: ".*Your daily medicines.*"
     timeout: 10000
 - takeScreenshot: dl-05-warm-tab-meds
 
@@ -93,7 +93,7 @@ appId: app.balsm.health
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: ".*Anonymous analytics.*"
+    visible: ".*Anonymous usage data.*"
     timeout: 10000
 - takeScreenshot: dl-06-warm-screen-privacy
 

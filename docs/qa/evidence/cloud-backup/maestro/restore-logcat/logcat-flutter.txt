@@ -1,0 +1,4 @@
+12-07 05:40:24.583 30259 30296 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_vk_impeller.cc(74)] Using the Impeller rendering backend (Vulkan).
+12-07 05:40:24.765 30259 30322 I flutter : The Dart VM service is listening on http://127.0.0.1:42241/ttftBtM4-vs=/
+12-07 05:41:30.295 30259 31136 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_vk_impeller.cc(74)] Using the Impeller rendering backend (Vulkan).
+12-07 05:41:31.696 30259 30259 E FlutterGeolocator: There is still another flutter engine connected, not stopping location service

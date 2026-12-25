@@ -1,0 +1,39 @@
+appId: app.balsm.health
+# From a restore opened over a phone that has data (Storage & cloud's kept
+# backup): "Restore from a backup" lists the backups -> the newest -> password
+# -> "This device already has your journal" (tick, Continue) -> "Everything's
+# back" -> Continue. The caller waits for the screen it lands on.
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+---
+- extendedWaitUntil:
+    visible: "Restore from a backup|Enter your backup password|This device already has your journal"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: "restore.candidate.0"
+    commands:
+      - takeScreenshot: restore-choose-backup
+      # "Your backups": the newest is first; tapping it opens its restore.
+      - tapOn:
+          id: "restore.candidate.0"
+- extendedWaitUntil:
+    visible: "Enter your backup password|This device already has your journal"
+    timeout: 60000
+- runFlow: _unlock_backup.yaml
+- extendedWaitUntil:
+    visible: "This device already has your journal"
+    timeout: 60000
+- runFlow: _replace_confirm.yaml
+- extendedWaitUntil:
+    visible: "Everything.s back|This is .*s backup"
+    timeout: 120000
+- takeScreenshot: restore-result
+# The same device-only account keeps the backup's account id, so the restore
+# must not ask whose it is ("This is <name>'s backup").
+- assertNotVisible: "This is .*s backup"
+- assertVisible: "Everything.s back"
+- takeScreenshot: restore-done
+- tapOn:
+    id: "restore.done"

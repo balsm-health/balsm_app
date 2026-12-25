@@ -280,6 +280,50 @@ void main2() {
       expect(await primaries(db), ['c-off']);
     });
 
+    test("adoptOwnerAsDependent: the restored self becomes a named dependent, the target's self untouched", () async {
+      final db = await seedReal();
+      addTearDown(db.close);
+      await db.customStatement('INSERT INTO health_profile (id, user_id, is_self, kind, updated_at) '
+          "VALUES ('p-kid','off',0,'dependent','t')");
+      await db.customStatement("INSERT INTO active_profile VALUES ('off','p-kid',1)");
+      await db.customStatement("INSERT INTO active_profile VALUES ('srv','p-srv',1)");
+      await db.customStatement('INSERT INTO medications (id, user_id, health_profile_id, name, schedule_type, '
+          "schedule_config, start_date) VALUES ('m-null','off',NULL,'n','daily','{}','t')");
+
+      await adoptOwnerAsDependent(db, from: 'off', to: 'srv', displayName: 'Restored');
+
+      final profiles = await db
+          .customSelect('SELECT id, user_id, is_self, kind, display_name FROM health_profile ORDER BY id')
+          .get();
+      expect(
+        profiles.map(
+          (r) =>
+              '${r.data['id']}|${r.data['user_id']}|${r.data['is_self']}|${r.data['kind']}|${r.data['display_name']}',
+        ),
+        ['p-kid|srv|0|dependent|null', 'p-off|srv|0|dependent|Restored', 'p-srv|srv|1|self|null'],
+      );
+      // Nothing merged: the restored rows keep their own profile.
+      final meds =
+          await db.customSelect('SELECT id, user_id, health_profile_id AS p FROM medications ORDER BY id').get();
+      expect(
+        meds.map((r) => '${r.data['id']}|${r.data['user_id']}|${r.data['p']}'),
+        ['m-null|srv|p-off', 'm-off|srv|p-off', 'm-srv|srv|p-srv'],
+      );
+      final selected = await db.customSelect('SELECT user_id, health_profile_id AS p FROM active_profile').get();
+      expect(selected.map((r) => '${r.data['user_id']}|${r.data['p']}'), ['srv|p-srv']);
+      // A second run finds nothing of 'off' left.
+      expect(await adoptOwnerAsDependent(db, from: 'off', to: 'srv', displayName: 'Restored'), 0);
+    });
+
+    test('adoptOwnerAsDependent keeps a name the profile already has', () async {
+      final db = await seedReal();
+      addTearDown(db.close);
+      await db.customStatement("UPDATE health_profile SET display_name = 'Own name' WHERE id = 'p-off'");
+      await adoptOwnerAsDependent(db, from: 'off', to: 'srv', displayName: 'Restored');
+      final row = await db.customSelect("SELECT display_name AS n FROM health_profile WHERE id = 'p-off'").getSingle();
+      expect(row.read<String>('n'), 'Own name');
+    });
+
     test('discardOwner removes only the offline owner, grandchildren included', () async {
       final db = await seedReal();
       addTearDown(db.close);

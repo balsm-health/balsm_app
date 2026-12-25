@@ -1,0 +1,72 @@
+appId: app.balsm.health
+# Row 40: Google Drive's screen, the parts added with the history (design
+# sections 4–6): "Can this backup be restored?" (`backup.health`, Check now
+# `backup.healthCheck`; Back up now `backup.healthBackUpNow` when it needs
+# one), how often it backs up (`backup.frequency` ->
+# `backup.frequency.<daily|weekly|monthly|manual>`), how it's locked (the
+# phone's key `backup.phoneKey`, On or Off, and the `backup.recoveryKey` row).
+# "Use another account" is iPhone only. Runs after `_make_backup.yaml`.
+# Leaves the pace on Daily.
+---
+# _make_backup ends on Storage & cloud: relaunch to the tab bar.
+- runFlow: _unlock.yaml
+- runFlow: _open_backup_settings.yaml
+- tapOn:
+    id: "backup.cloud.gdrive"
+- scrollUntilVisible:
+    element:
+      id: "backup.health"
+    direction: DOWN
+- takeScreenshot: 40-health
+- tapOn:
+    id: "backup.healthCheck"
+# "Checking your backup…" while it downloads and opens a test copy.
+- extendedWaitUntil:
+    notVisible: "Checking your backup.*"
+    timeout: 120000
+- takeScreenshot: 40-health-checked
+- runFlow:
+    when:
+      visible:
+        id: "backup.healthBackUpNow"
+    commands:
+      - tapOn:
+          id: "backup.healthBackUpNow"
+- scrollUntilVisible:
+    element:
+      id: "backup.frequency"
+    direction: DOWN
+- tapOn:
+    id: "backup.frequency"
+- extendedWaitUntil:
+    visible:
+      id: "backup.frequency.weekly"
+    timeout: 10000
+- assertVisible:
+    id: "backup.frequency.daily"
+- assertVisible:
+    id: "backup.frequency.monthly"
+- assertVisible:
+    id: "backup.frequency.manual"
+- takeScreenshot: 40-frequency
+- tapOn:
+    id: "backup.frequency.weekly"
+- extendedWaitUntil:
+    visible: ".*Weekly.*"
+    timeout: 10000
+- takeScreenshot: 40-frequency-weekly
+# Back to daily.
+- tapOn:
+    id: "backup.frequency"
+- tapOn:
+    id: "backup.frequency.daily"
+# How it's locked: "Your device's key" (`backup.phoneKey`, On with a screen
+# lock, Off without) and the optional "Recovery key" (`backup.recoveryKey`).
+# "Use another account" is iPhone only (moves the backup to the other cloud).
+- scrollUntilVisible:
+    element:
+      id: "backup.recoveryKey"
+    direction: DOWN
+- assertVisible:
+    id: "backup.phoneKey"
+- takeScreenshot: 40-key-row

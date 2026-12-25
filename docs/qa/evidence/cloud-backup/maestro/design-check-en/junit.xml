@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="273.121" timestamp="2026-12-07T00:09:10">
+    <testcase id="design-check-en" name="design-check-en" classname="design-check-en" file="app/.maestro/cloud_backup/design-check-en.yaml" time="273.097" timestamp="2026-12-07T00:09:10" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

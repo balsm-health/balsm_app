@@ -299,7 +299,8 @@ class _DeepLinkHandlerState extends ConsumerState<DeepLinkHandler> {
         if (purpose == MagicLinkPurpose.deleteAccount) {
           pushSubScreen(context, name: 'public/delete_account', (_) => const PublicDeleteScreen(alreadyVerified: true));
         } else {
-          unawaited(enterAfterSignIn(context, ref, s));
+          // A sign-in link: an existing account, offered its own backup.
+          unawaited(enterAfterSignIn(context, ref, s, offerRestore: true));
         }
       },
       (failure) {

@@ -1,0 +1,142 @@
+# Cloud backup — platform setup
+
+The encrypted cloud backup (`packages/core/lib/src/backup/`) copies the whole
+phone (database, vault files, backup manifest) to the patient's **own** cloud,
+end-to-end encrypted on the device first:
+
+| Platform | Backup store | Master-key custody |
+|----------|--------------|--------------------|
+| Android  | Google Drive `appDataFolder` (`drive.appdata`) | Block Store (with a screen lock), plus a required password (Block Store loses the key on uninstall) |
+| iPhone   | iCloud (CloudKit private database) or Google Drive | iCloud Keychain (synced), plus an optional password |
+
+The Dart code is complete. This is the one-time console and platform
+configuration that makes the stores usable. Until it is done, a run fails
+gracefully (status "Couldn't back up"); nothing crashes.
+
+The whole feature sits behind the `cloud_backup` feature flag
+(`AppFlags.cloudBackup`, default **off**). With the flag off no backup runs,
+the backup UI is hidden, and nothing is deleted: an existing cloud backup stays
+restorable. See [feature-flags.md](feature-flags.md) to turn it on per
+environment.
+
+## 1. Google Drive (Android, and Drive on iPhone)
+
+1. Create / select a project at <https://console.cloud.google.com>.
+2. **APIs & Services → Enable APIs** → enable **Google Drive API**.
+3. **OAuth consent screen**:
+   - User type: External.
+   - Add scope **`https://www.googleapis.com/auth/drive.appdata`** (requested
+     in `store/drive_backup_store.dart`). The app only sees its own hidden folder,
+     never the user's files.
+   - Add test users while unverified.
+4. **Credentials → Create OAuth client ID**, one per platform:
+   - **iOS**: bundle id `app.balsm.health` (+ the `.dev` / `.staging`
+     variants).
+   - **Android**: package name + **SHA-1** of each signing key
+     (`./gradlew signingReport` or `keytool`), for debug, dev, staging, prod.
+5. Follow [social-sign-in-setup.md](social-sign-in-setup.md) for the client
+   ids, `google-services.json` and the iOS URL scheme: backup authorizes the
+   `drive.appdata` scope through the same native Google session as sign-in.
+
+The consent prompt for the scope appears the first time a user turns backup on
+(it cannot be silent). Each build variant's SHA-1 must be registered or the
+silent authorization returns nothing.
+
+## 2. CloudKit (iPhone)
+
+The backup uses the **private** database of the container
+**`iCloud.app.balsm.health`** (App ID `app.balsm.health`), with one record
+type, `BackupObject`: `recordName` = object path, an `asset` field holds the
+bytes (`app/ios/Runner/CloudKitBackupPlugin.swift`).
+
+1. Apple Developer → Identifiers → the App ID: enable **iCloud** with
+   **CloudKit**, and add the container `iCloud.app.balsm.health`.
+2. `Runner.entitlements` already lists the container. Keep it out of
+   `Runner-Personal.entitlements` (a personal team cannot use CloudKit).
+3. In the [CloudKit Console](https://icloud.developer.apple.com) open the
+   container → **Development** environment → **Schema → Indexes**, record type
+   `BackupObject` (it appears after the first run from a debug build, or
+   create it with a `path` String field), and add on the `path` field:
+   - a **Queryable** index (listing uses `path BEGINSWITH prefix`), and
+   - a **Sortable** index.
+4. **Deploy Schema Changes… → Production**. Without this step TestFlight and
+   App Store builds fail every list call even though debug builds work, because
+   they read the Production environment.
+
+## 3. Android Block Store
+
+The backup master key is kept with Block Store
+(`com.google.android.gms:play-services-auth-blockstore`, wired in
+`BlockStorePlugin.kt`) so a new phone signed in to the same Google account can
+recover it. There is nothing to configure in a console; it needs Google Play
+services (phones without them, such as recent Huawei models, have no cloud
+backup) and the user's Google account with device backup enabled.
+
+## 4. iOS Info.plist and background modes (`app/ios/Runner`)
+
+The daily background backup is a `BGProcessingTask`:
+
+- `Info.plist` → `BGTaskSchedulerPermittedIdentifiers` lists
+  **`health.balsm.backup.daily`** (the same id as `kBackupDailyTask` in
+  `app/lib/balsm_app/backup/backup_scheduler.dart`, registered in
+  `AppDelegate`).
+- `Info.plist` → `UIBackgroundModes` contains **`processing`**.
+
+Android uses WorkManager periodic work under the same name; no manifest change.
+
+## 5. Android Auto Backup is off
+
+`allowBackup="false"` and `data_extraction_rules.xml` exclude everything,
+including `balsm.db` (+ `-wal`/`-shm`/`-journal`) and `vault/`. A database
+restored by Android without its key would be unreadable and confusing; the
+encrypted cloud backup is the only copy that leaves the phone.
+
+## 6. Verify
+
+- Turn on the `cloud_backup` flag, then **Settings → Backup & sync → Back up
+  now**. The badge reads "Synced · just now".
+- Drive: the account's *Settings → Manage apps* shows Balsm holding hidden app
+  data. iCloud: *Settings → [name] → iCloud → Manage Account Storage → Balsm*.
+- New phone: sign in, accept the restore offer, enter the backup password if
+  one was set. Data returns.
+- Delete the account (or use the dev "Delete now"): the account's data leaves
+  the backup; deleting the last account on the phone deletes the whole backup.
+
+## Release checklist
+
+Tick every box before the `cloud_backup` flag is turned on for real users. The
+console steps are described in sections 1-5 above.
+
+- [ ] CloudKit container `iCloud.app.balsm.health` exists and the App ID has the
+      iCloud (CloudKit) capability ([section 2](#2-cloudkit-iphone)).
+- [ ] CloudKit Console: `BackupObject.path` has **Queryable** and **Sortable**
+      indexes, then the schema is deployed to **Production**.
+- [ ] iCloud entitlement is only in `Runner.entitlements` (personal-team builds
+      have no iCloud) and present in the dev, staging and prod provisioning
+      profiles.
+- [ ] Google OAuth consent screen lists `drive.appdata` (submit verification if
+      Google requires it) ([section 1](#1-google-drive-android-and-drive-on-iphone)).
+- [ ] `Info.plist` has `BGTaskSchedulerPermittedIdentifiers`
+      (`health.balsm.backup.daily`) and the `processing` background mode
+      ([section 4](#4-ios-infoplist-and-background-modes-appiosrunner)).
+- [ ] `cloud_backup` flag created in PostHog with fallback **off**
+      ([feature-flags.md](feature-flags.md)).
+- [ ] Privacy policy updated, English and Arabic, in the `website` repo (separate
+      PR): backup to the user's own iCloud / Google Drive, end-to-end encrypted,
+      Balsm cannot read it, how to delete it.
+- [ ] App Store privacy labels updated.
+- [ ] Google Play Data safety form updated.
+- [ ] CHANGELOG has a line for this feature ending with the PR as a full
+      Markdown link.
+- [ ] Device test matrix passed:
+      [qa/cloud-backup-test-matrix.md](qa/cloud-backup-test-matrix.md).
+
+Known unrelated failures on this branch (not caused by cloud backup): 20
+pre-existing kit golden test failures and 3 failures in
+`deletion_email_confirmation_test`.
+
+## Notes
+
+- With **no password** the key is protected by the platform keychain only
+  (iCloud Keychain / Block Store). A password adds a second factor that Balsm
+  cannot reset: forgetting it makes the backup unrecoverable, by design.

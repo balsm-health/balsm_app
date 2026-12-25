@@ -1,0 +1,46 @@
+appId: app.balsm.health
+# Design check, Arabic (RTL): fresh install -> Arabic -> device-only account
+# -> every new backup screen (see _design_check.yaml). Copy the screenshots
+# to docs/qa/evidence/cloud-backup/design-check/.
+env:
+  L: "ar"
+  PROFILE_TAB: "الملف"
+  STORAGE_ROW: "التخزين والسحابة.*"
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Skip|Use on this device only"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- tapOn: "Switch to Arabic"
+- extendedWaitUntil:
+    visible: "استخدمه على هذا الجهاز فقط"
+    timeout: 10000
+- tapOn: "استخدمه على هذا الجهاز فقط"
+- runFlow: _device_only_start_fresh.yaml
+- tapOn:
+    id: "emailField"
+- inputText: "qa.test.user@example.com"
+- hideKeyboard
+- tapOn:
+    id: "passwordField"
+- inputText: "TestPass2026x"
+- hideKeyboard
+- tapOn: "إنشاء الحساب على الجهاز"
+- extendedWaitUntil:
+    visible: "أوافق وأتابع"
+    timeout: 15000
+- scroll
+- scroll
+- tapOn: "أوافق وأتابع"
+- runFlow:
+    when:
+      visible: "أوافق وأتابع"
+    commands:
+      - tapOn: "أوافق وأتابع"
+- runFlow: _design_check.yaml

@@ -1,6 +1,7 @@
 // deletion package — public API barrel
 
 // Application
+export 'src/application/ports/backup_erasure_port.dart' show BackupErasurePort, backupErasurePortProvider;
 export 'src/application/ports/deletion_reauth_port.dart';
 export 'src/application/ports/reauth_port.dart';
 export 'src/application/use_cases/cancel_deletion_use_case.dart';

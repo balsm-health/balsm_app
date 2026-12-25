@@ -1,0 +1,1 @@
+The backup check in Storage & cloud no longer does nothing when tapped: while backups are paused, or before this phone has made a backup, it says there is nothing to check yet and offers no Check now, and a check that finds no backup says so. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

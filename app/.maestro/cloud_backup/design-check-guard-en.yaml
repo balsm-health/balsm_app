@@ -1,0 +1,10 @@
+appId: app.balsm.health
+# Design check, English: the removal guard. Run right after design-check-en.
+env:
+  L: "en"
+  PROFILE_TAB: "Profile"
+  REMOVE_ROW: "Remove this account from this device"
+  REMOVE: "Remove"
+  UNLOCK: "Unlock"
+---
+- runFlow: _design_check_guard.yaml

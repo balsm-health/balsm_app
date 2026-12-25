@@ -76,6 +76,10 @@ class WebEncryptedFileStore implements UserFileStore {
   Future<void> _dropPartition(String userId) =>
       _idb.run<JSAny?>(_files, (s) => s.delete(Idb.prefixed('$userId/')), write: true);
 
+  /// Web is out of scope for cloud backup.
+  @override
+  Future<List<VaultFile>> listAll() async => [];
+
   @override
   Future<String> save(String fileName, Uint8List bytes, {UserId? scope}) async {
     final user = _require(scope);

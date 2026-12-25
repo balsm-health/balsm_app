@@ -121,7 +121,14 @@ void main() {
     /// mentions on purpose, each with where its data went. Adding one here
     /// is a decision: the data under the old name is abandoned unless a
     /// migration moves it.
-    const retired = <String, String>{};
+    const retired = <String, String>{
+      // The Drive backup that cloud backup replaced: its screen was never
+      // reachable in a store build, so no recovery code or salt was written.
+      // Cloud backup keeps its own keys and ignores the old `.aes` blobs
+      // (docs/superpowers/specs/2026-12-06-cloud-backup-design.md).
+      'balsm.backup.recovery': 'the retired recovery-code backup; nothing to move',
+      'balsm.backup.salt': 'the retired recovery-code backup; nothing to move',
+    };
 
     final repo = Directory('..').absolute;
     final sources = [

@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="RKGL900W6FN" tests="1" failures="0" time="138.409" timestamp="2026-12-09T03:06:44">
+    <testcase id="12-arabic-rtl" name="12-arabic-rtl" classname="12-arabic-rtl" file="app/.maestro/cloud_backup/12-arabic-rtl.yaml" time="138.391" timestamp="2026-12-09T03:06:44" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,1 @@
+With very large text, page titles and the example email are no longer cut or split and a tall sheet stops below the clock; the privacy screen says "Scroll down to continue" beside its button from the start, and the terms and privacy links are easier to tap. The "Both match" line of the backup password is darker. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

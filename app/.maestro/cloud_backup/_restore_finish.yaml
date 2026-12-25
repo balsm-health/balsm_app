@@ -1,0 +1,63 @@
+appId: app.balsm.health
+# After the backup is unlocked: "Restore <name>'s journal?" (a device-only
+# backup restored from "Account on this device") -> Restore this journal ->
+# "Everything's back" -> Continue -> "Lock Balsm on this device" (the email
+# comes from the backup; one app password, Open Balsm). Then dismisses
+# system prompts and checks the fake medication came back.
+env:
+  APP_PASSWORD: "TestPass2026x"
+---
+- extendedWaitUntil:
+    visible: "Restore .*journal\\?|Everything.s back|Lock Balsm on this device"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: "restore.whose.restore"
+    commands:
+      - takeScreenshot: restore-whose-journal
+      - tapOn:
+          id: "restore.whose.restore"
+- extendedWaitUntil:
+    visible: "Everything.s back|Lock Balsm on this device"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Everything.s back"
+    commands:
+      - tapOn:
+          id: "restore.done"
+- extendedWaitUntil:
+    visible: "Lock Balsm on this device"
+    timeout: 30000
+- tapOn:
+    id: "restore.lockPassword"
+- inputText: ${APP_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "restore.lock"
+- extendedWaitUntil:
+    visible: "Don.t allow|Everything.s back|Keep a safe copy of your health records|Profile|Finish restoring"
+    timeout: 120000
+- runFlow:
+    when:
+      visible: "Everything.s back"
+    commands:
+      - tapOn:
+          id: "restore.done"
+- extendedWaitUntil:
+    visible: "Don.t allow|Keep a safe copy of your health records|Profile"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Don.t allow"
+    commands:
+      - tapOn: "Don.t allow"
+# A successful restore turns backup on in the restored cloud by itself: the
+# one-time "Keep a safe copy" ask must not come back.
+- assertNotVisible: "Keep a safe copy of your health records"
+- tapOn: "Meds"
+- extendedWaitUntil:
+    visible: ".*TestMedAlpha.*"
+    timeout: 15000
+- takeScreenshot: restore-data-present

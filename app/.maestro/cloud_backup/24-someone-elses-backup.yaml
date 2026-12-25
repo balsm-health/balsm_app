@@ -1,0 +1,114 @@
+appId: app.balsm.health
+# Row 24: someone else's backup (design R4.4/R4.5). run.sh makes a backup as
+# qa.test.user, reinstalls, then this flow signs up a DIFFERENT device-only
+# account and restores from Storage & cloud. The backup's header tags its
+# owner, which is not this account, so "Restore from a backup" lists it under
+# "Other backups in the same cloud" (`restore.otherBackups`) and only restores
+# it once picked. Before anything is restored the app says "This is <name>'s
+# backup", only ever as a separate profile: Cancel goes back to the list with
+# the phone as it was; Add as a separate profile adds it beside this phone's
+# journal, replacing nothing ("... is now a separate profile"). Fake
+# test data only.
+env:
+  BACKUP_PASSWORD: "BackupPw2026x"
+  DRIVE_ACCOUNT: ".*@balsm\\.health"
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Skip|Use on this device only"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Skip"
+    commands:
+      - tapOn: "Skip"
+- tapOn: "Use on this device only"
+- runFlow: _device_only_start_fresh.yaml
+- tapOn:
+    id: "emailField"
+- inputText: "qa.other.user@example.com"
+- hideKeyboard
+- tapOn:
+    id: "passwordField"
+- inputText: "TestPass2026x"
+- hideKeyboard
+- tapOn: "Create account on device"
+- extendedWaitUntil:
+    visible: "I agree & continue"
+    timeout: 15000
+- scroll
+- scroll
+- tapOn: "I agree & continue"
+- runFlow:
+    when:
+      visible: "I agree & continue"
+    commands:
+      - tapOn: "I agree & continue"
+# The one-time backup ask may come up: not now.
+- runFlow:
+    when:
+      visible: "Not now"
+    commands:
+      - tapOn: "Not now"
+- runFlow: _open_backup_settings.yaml
+- scrollUntilVisible:
+    element:
+      id: "restore.open"
+    direction: DOWN
+- tapOn:
+    id: "restore.open"
+- extendedWaitUntil:
+    visible: "Choose an account|Restore from a backup"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Choose an account"
+    commands:
+      - tapOn: ${DRIVE_ACCOUNT}
+# Never picked for the patient: the list comes first, the backup under
+# "Other backups in the same cloud".
+- extendedWaitUntil:
+    visible:
+      id: "restore.otherBackups"
+    timeout: 60000
+- assertVisible: "Other backups in the same cloud"
+- takeScreenshot: 24-other-backups
+- tapOn:
+    id: "restore.candidate.0"
+- runFlow: _unlock_backup.yaml
+- extendedWaitUntil:
+    visible:
+      id: "restore.separate.add"
+    timeout: 60000
+- assertVisible: "This is .*s backup"
+- assertNotVisible:
+    id: "restore.mismatch.signIn"
+- takeScreenshot: 24-someone-elses-backup
+# Cancel: back on the list, nothing replaced.
+- tapOn:
+    id: "restore.separate.cancel"
+- extendedWaitUntil:
+    visible:
+      id: "restore.otherBackups"
+    timeout: 30000
+# Again, as a separate profile this time.
+- tapOn:
+    id: "restore.candidate.0"
+- runFlow: _unlock_backup.yaml
+- extendedWaitUntil:
+    visible:
+      id: "restore.separate.add"
+    timeout: 60000
+- tapOn:
+    id: "restore.separate.add"
+- takeScreenshot: 24-adding-separate
+- extendedWaitUntil:
+    visible: ".* is now a separate profile"
+    timeout: 120000
+- takeScreenshot: 24-separate-profile-added
+- tapOn:
+    id: "restore.familyDone"
+- extendedWaitUntil:
+    visible: "Storage & cloud"
+    timeout: 30000
