@@ -1,1 +1,1 @@
-Backup and restore texts say "this device" instead of "this phone" or "this iPhone", so they are right on an iPad too, in English and Arabic. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))
+Backup and restore texts say "this device" instead of "this phone" or "this iPhone", so they are right on an iPad too, in English and Arabic. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

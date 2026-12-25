@@ -1,1 +1,1 @@
-Storage & cloud explains what a backup password is before you turn backup on, and after reinstalling Balsm it no longer says that another device must be using your backup. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))
+Storage & cloud explains what a backup password is before you turn backup on, and after reinstalling Balsm it no longer says that another device must be using your backup. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

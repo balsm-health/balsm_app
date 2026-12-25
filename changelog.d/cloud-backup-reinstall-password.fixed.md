@@ -1,1 +1,1 @@
-On Android, choosing where to back up now says up front that the backup password is needed to restore after reinstalling Balsm on the same phone; only a new phone set up from a Google backup restores without it. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))
+On Android, choosing where to back up now says up front that the backup password is needed to restore after reinstalling Balsm on the same phone; only a new phone set up from a Google backup restores without it. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

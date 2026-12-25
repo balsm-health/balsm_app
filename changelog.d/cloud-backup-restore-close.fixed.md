@@ -1,1 +1,1 @@
-A restore no longer opens a second connection to the database before closing the first, which logged a warning on every restore and could let a query race the swap. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))
+A restore no longer opens a second connection to the database before closing the first, which logged a warning on every restore and could let a query race the swap. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

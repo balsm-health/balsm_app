@@ -1,1 +1,1 @@
-"Waiting for the internet" on the backup card has a Try again button, for when the connection is back but the backup has not started again by itself. ([cloud backup](https://github.com/balsm-health/balsm_app/pulls?q=head%3Afeat%2Fcloud-backup))
+"Waiting for the internet" on the backup card has a Try again button, for when the connection is back but the backup has not started again by itself. ([#230](https://github.com/balsm-health/balsm_app/pull/230))
