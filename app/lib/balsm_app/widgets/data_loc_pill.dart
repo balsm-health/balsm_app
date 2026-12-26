@@ -375,6 +375,7 @@ class CategorySyncBody extends ConsumerWidget {
         title: t.label(st),
         sub: mirrored ? st.loc_care_sub : st.store_coming_soon,
         on: mirrored,
+        soon: !mirrored,
       );
     }
     final here = s.backup.active && s.backup.target == target;
@@ -448,6 +449,7 @@ class _StoredInRow extends StatelessWidget {
     required this.title,
     required this.sub,
     this.on = false,
+    this.soon = false,
     this.onTap,
     this.trailing,
   });
@@ -458,6 +460,9 @@ class _StoredInRow extends StatelessWidget {
   final String title;
   final String sub;
   final bool on;
+
+  /// Not available yet: the whole row is grey, and spoken as unavailable.
+  final bool soon;
   final VoidCallback? onTap;
   final Widget? trailing;
 
@@ -474,9 +479,15 @@ class _StoredInRow extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                style: Typo.bodySm(ar: s.rtl).copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: soon ? AppColors.textHint : AppColors.textPrimary,
+                ),
               ),
-              Text(sub, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary)),
+              Text(
+                sub,
+                style: Typo.meta(ar: s.rtl).copyWith(color: soon ? AppColors.textHint : AppColors.textSecondary),
+              ),
             ],
           ),
         ),
@@ -493,7 +504,11 @@ class _StoredInRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 60),
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: on ? AppColors.hueBlue50 : null,
+        color: switch ((on, soon)) {
+          (true, _) => AppColors.hueBlue50,
+          (_, true) => AppColors.ink50,
+          _ => null,
+        },
         border: id == 'local' ? null : const BorderDirectional(top: BorderSide(color: AppColors.ink100)),
       ),
       child: Row(
@@ -503,6 +518,7 @@ class _StoredInRow extends StatelessWidget {
               identifier: 'storage.in.$id',
               container: true,
               button: onTap != null,
+              enabled: soon ? false : null,
               label: '$title, $sub',
               onTap: onTap,
               excludeSemantics: true,

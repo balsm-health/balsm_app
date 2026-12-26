@@ -328,6 +328,23 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
+    testWidgets("Where it's stored: Balsm Cloud is greyed out", (tester) async {
+      final s = await openWhere(tester, on: true);
+      expect(tester.widget<Text>(find.text(st(s).store_balsm_cloud)).style?.color, AppColors.textHint);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets("Where it's stored: Balsm Cloud is spoken as unavailable", (tester) async {
+      final handle = tester.ensureSemantics();
+      await openWhere(tester, on: true);
+      expect(
+        tester.getSemantics(find.bySemanticsIdentifier('storage.in.balsm-cloud')),
+        isSemantics(hasEnabledState: true, isEnabled: false),
+      );
+      debugDefaultTargetPlatformOverride = null;
+      handle.dispose();
+    });
+
     testWidgets("Where it's stored: no Back up now while backup is off", (tester) async {
       await openWhere(tester, on: false);
       expect(find.bySemanticsIdentifier('storage.in.backUpNow'), findsNothing);

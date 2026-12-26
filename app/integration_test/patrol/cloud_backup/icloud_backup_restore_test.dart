@@ -53,6 +53,16 @@ void main() {
     );
     await shot(tester, 'f4-icloud-categories');
 
+    // The row opens "Where it's stored": the backup's cloud is the one named.
+    await tester.tap(byId('storage.category.meds'));
+    await waitFor(tester, byId('storage.in.icloud'));
+    expect(find.text(st.store_backed_here), findsOneWidget);
+    expect(byId('storage.in.backUpNow'), findsOneWidget);
+    await shot(tester, 'f5-icloud-where-stored');
+    await tester.tapAt(const Offset(20, 60));
+    // Can be tapped again only once the sheet is gone.
+    await waitFor(tester, byId('storage.category.meds'));
+
     await clearICloudBackup($);
   });
 
