@@ -10,6 +10,9 @@ import 'backup_ui.dart';
 enum BackupStatusAction {
   turnOn,
   backUpNow,
+
+  /// Turn on "Back up over mobile data" and run the waiting backup.
+  allowMobileData,
   connectDrive,
   addPassword,
   backUpSeparately,
@@ -120,6 +123,16 @@ BackupStatusView backupStatusView(
         title: m.statusSyncing,
         body: m.stRunningBody,
         running: true,
+      );
+    case SyncState.offline when status.message == BackupService.waitingForWifi:
+      return BackupStatusView(
+        kind: 'wifi',
+        tone: BackupTone.neutral,
+        icon: Icons.wifi_off,
+        title: m.wifiOnlyTitle,
+        body: m.wifiOnlyBody,
+        action: BackupStatusAction.allowMobileData,
+        actionLabel: m.cellularTitle,
       );
     case SyncState.offline:
       return BackupStatusView(
@@ -385,6 +398,7 @@ class BackupStatusCard extends StatelessWidget {
 
   static String _actionId(BackupStatusAction a) => switch (a) {
         BackupStatusAction.backUpNow => 'backup.backUpNow',
+        BackupStatusAction.allowMobileData => 'backup.allowMobileData',
         BackupStatusAction.turnOn => 'backup.turnOn',
         BackupStatusAction.connectDrive => 'backup.connectDrive',
         BackupStatusAction.addPassword => 'backup.status.addPassword',

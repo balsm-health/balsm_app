@@ -123,6 +123,8 @@ class BackupService {
     required Future<bool> Function() onWifi,
     required SecureStorageWrapper local,
     required Future<Set<String>> Function() localOwners,
+    Future<bool> Function()? onMobileData,
+    Future<void Function()> Function()? extraTime,
     Future<bool> Function()? hasCloudCopy,
     Future<CloudQuota?> Function()? driveQuota,
     Future<bool> Function()? connectDrive,
@@ -142,6 +144,8 @@ class BackupService {
         _analytics = analytics,
         _settings = settings,
         _onWifi = onWifi,
+        _onMobileData = onMobileData ?? (() async => false),
+        _extraTime = extraTime,
         _local = local,
         _localOwners = localOwners,
         _hasCloudCopy = hasCloudCopy ?? (() async => false),
@@ -153,7 +157,13 @@ class BackupService {
     });
   }
 
-  static const _kDirty = 'balsm.backup.dirty';
+  /// '1' while a backup is owed: waiting for a connection, or cut short.
+  static const owedStorageKey = 'balsm.backup.dirty';
+  static const String _kDirty = owedStorageKey;
+
+  /// [SyncStatus.message] of an offline status that waits for Wi-Fi only:
+  /// the phone is on mobile data, which backups may not use.
+  static const waitingForWifi = 'wifi';
 
   /// ISO-8601 time of the last successful backup.
   static const lastSuccessStorageKey = 'balsm.backup.last';
@@ -195,6 +205,11 @@ class BackupService {
   final AnalyticsLogger _analytics;
   final Future<BackupSettings> Function() _settings;
   final Future<bool> Function() _onWifi;
+  final Future<bool> Function() _onMobileData;
+
+  /// Asks the OS to let a run finish after the app is left; the returned
+  /// callback gives the time back.
+  final Future<void Function()> Function()? _extraTime;
   final SecureStorageWrapper _local;
 
   /// Ids of the accounts that still have rows or vault files on this phone.
@@ -285,6 +300,14 @@ class BackupService {
   /// permission was never granted or was revoked): [connect] fixes it.
   static bool needsDriveConnect(SyncStatus s, BackupTarget target) => target == BackupTarget.drive && signedOut(s);
 
+  /// Runs the backup that is waiting, if there is one: mobile data was just
+  /// allowed.
+  Future<void> runIfOwed() => _retryIfDirty();
+
+  /// Whether backing up now would spend mobile data the patient has not
+  /// allowed for backups: ask first.
+  Future<bool> wouldUseMobileData() async => !(await _settings()).cellular && await _onMobileData();
+
   /// Backs up now if allowed. [manual] runs ignore the Wi-Fi rule; nothing
   /// runs while disabled or paused.
   Future<void> flush({bool manual = false}) {
@@ -342,6 +365,10 @@ class BackupService {
     if (!manual && !s.cellular && !await _onWifi()) {
       // Owed: the next online event (e.g. joining Wi-Fi) retries.
       await _local.writeToken(_kDirty, '1');
+      // Said on screen, unless something else needs the patient first.
+      if (!_terminalStates.contains(_status.current.state) && await _onMobileData()) {
+        await _setStatus(SyncState.offline, message: waitingForWifi);
+      }
       return;
     }
     await _run(s.target, purge: purge.excluded, erased: purge.erased);
@@ -403,6 +430,10 @@ class BackupService {
     _status.set(SyncState.syncing);
     _onProgress?.call(const BackupProgress(0, 0));
     final watch = Stopwatch()..start();
+    // Owed until it completes: a run cut short when the app is suspended or
+    // killed is finished by the next launch or the background task.
+    await _local.writeToken(_kDirty, '1');
+    final giveBackTime = await _extraTime?.call();
     try {
       final result = await _engineFor(target).run(
         passwordRequired: await passwordRequired(),
@@ -469,6 +500,7 @@ class BackupService {
       await _failed(target, e);
       return false;
     } finally {
+      giveBackTime?.call();
       _onProgress?.call(null);
     }
   }
@@ -617,10 +649,11 @@ class BackupService {
   /// Wraps the backup key with [password] (null removes it), then backs up so
   /// a run that needed a password goes through. Removing goes through
   /// [removePassword], which checks the current one.
-  Future<void> setPassword(String? password) async {
+  /// [manual] false: the backup that follows keeps to the Wi-Fi rule.
+  Future<void> setPassword(String? password, {bool manual = true}) async {
     final target = (await _settings()).target;
     await _serial(() => _engineFor(target).setPassword(password));
-    if (password != null) await flush(manual: true);
+    if (password != null) await flush(manual: manual);
   }
 
   /// Removes the backup password (`BkSettings` sheet `rmpw`) once [current]

@@ -3,6 +3,7 @@
 /// phone. Shared by bootstrap and the background backup task.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,6 +47,20 @@ Future<int> diskFreeBytes() async {
     return _unknownFreeBytes;
   } on PlatformException {
     return _unknownFreeBytes;
+  }
+}
+
+/// iOS stops an app seconds after it is left; this asks for the extra time it
+/// grants (about half a minute) so a backup under way can finish. Returns how
+/// to give it back. Elsewhere, or when refused, it does nothing: an unfinished
+/// run stays owed and the background task completes it.
+Future<void Function()> backupExtraTime() async {
+  if (defaultTargetPlatform != TargetPlatform.iOS) return () {};
+  try {
+    final id = await _disk.invokeMethod<int>('beginExtraTime');
+    return () => unawaited(_disk.invokeMethod<void>('endExtraTime', id).catchError((Object _) {}));
+  } on Object {
+    return () {};
   }
 }
 

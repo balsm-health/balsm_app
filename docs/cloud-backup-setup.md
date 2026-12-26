@@ -84,6 +84,18 @@ The daily background backup is a `BGProcessingTask`:
 
 Android uses WorkManager periodic work under the same name; no manifest change.
 
+When backups run:
+
+- Changes are sent together: 15 minutes after the first one, or on leaving the
+  app. A requested deletion goes at once.
+- The daily run is skipped when nothing was written since the last backup (at
+  most three days). A backup that was cut short or is waiting stays owed and is
+  finished by the next launch, connection change or daily run.
+- iOS: the time of the next run is kept across launches (`backupNextRunAt`),
+  and a run asks for extra time (`balsm/disk` → `beginExtraTime`) when the app
+  is left. iOS picks the moment, and runs nothing after a force-quit.
+- Android: not on a low battery; on Wi-Fi unless mobile data is allowed.
+
 ## 5. Android Auto Backup is off
 
 `allowBackup="false"` and `data_extraction_rules.xml` exclude everything,

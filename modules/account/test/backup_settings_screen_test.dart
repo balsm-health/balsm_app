@@ -103,6 +103,9 @@ void main() {
     when(() => service.isPaused()).thenAnswer((_) async => false);
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
+    when(() => service.wouldUseMobileData()).thenAnswer((_) async => false);
+    when(() => service.runIfOwed()).thenAnswer((_) async {});
+    when(() => service.liftPause()).thenAnswer((_) async {});
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
     when(() => service.lastBackupBytes()).thenAnswer((_) async => null);
     when(() => service.quota()).thenAnswer((_) async => null);
@@ -184,7 +187,6 @@ void main() {
   /// Backup on but paused (an account was removed, then a new one made):
   /// "Back up this device instead" tapped.
   Future<void> replacePaused(WidgetTester tester, {DateTime? last}) async {
-    when(() => service.resume()).thenAnswer((_) async {});
     final c = await pump(tester, _Prefs(target: BackupTarget.icloud), platform: TargetPlatform.iOS);
     c.read(syncStatusProvider.notifier).set(SyncState.paused, lastSyncedAt: last);
     await tester.pumpAndSettle();
@@ -195,7 +197,7 @@ void main() {
   testWidgets('paused, "Back up this device instead": asks before the copy is replaced', (tester) async {
     await replacePaused(tester);
     expect(find.text(m().replaceTitle), findsOneWidget);
-    verifyNever(() => service.resume());
+    verifyNever(() => service.liftPause());
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -209,7 +211,7 @@ void main() {
     await replacePaused(tester);
     await tester.tap(find.bySemanticsIdentifier('backup.replaceConfirm'));
     await tester.pumpAndSettle();
-    verify(() => service.resume()).called(1);
+    verify(() => service.liftPause()).called(1);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -217,7 +219,7 @@ void main() {
     await replacePaused(tester);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    verifyNever(() => service.resume());
+    verifyNever(() => service.liftPause());
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -576,6 +578,73 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(m().backupComplete), findsOneWidget);
+    });
+
+    testWidgets('on mobile data: Use it this time backs up now', (tester) async {
+      final prefs = _Prefs();
+      when(() => service.wouldUseMobileData()).thenAnswer((_) async => true);
+      await pump(tester, prefs);
+      await tester.tap(find.text(m().backupNow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('backup.mobileOnce'));
+      await tester.pumpAndSettle();
+      verify(() => service.flush(manual: true)).called(1);
+    });
+
+    testWidgets('on mobile data: Use it this time leaves the setting off', (tester) async {
+      final prefs = _Prefs();
+      when(() => service.wouldUseMobileData()).thenAnswer((_) async => true);
+      await pump(tester, prefs);
+      await tester.tap(find.text(m().backupNow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('backup.mobileOnce'));
+      await tester.pumpAndSettle();
+      expect(prefs.cellular, isFalse);
+    });
+
+    testWidgets('on mobile data: Always allow turns the setting on', (tester) async {
+      final prefs = _Prefs();
+      when(() => service.wouldUseMobileData()).thenAnswer((_) async => true);
+      await pump(tester, prefs);
+      await tester.tap(find.text(m().backupNow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('backup.mobileAlways'));
+      await tester.pumpAndSettle();
+      expect(prefs.cellular, isTrue);
+    });
+
+    testWidgets('on mobile data: Wait for Wi-Fi does not back up now', (tester) async {
+      final prefs = _Prefs();
+      when(() => service.wouldUseMobileData()).thenAnswer((_) async => true);
+      await pump(tester, prefs);
+      await tester.tap(find.text(m().backupNow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('backup.mobileWait'));
+      await tester.pumpAndSettle();
+      verifyNever(() => service.flush(manual: true));
+    });
+
+    testWidgets('waiting for Wi-Fi: the card says so and allowing mobile data runs the waiting backup', (tester) async {
+      final container = await pump(tester, _Prefs());
+      container.read(syncStatusProvider.notifier).set(SyncState.offline, message: BackupService.waitingForWifi);
+      await tester.pumpAndSettle();
+      expect(find.text(m().wifiOnlyBody), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('backup.allowMobileData'));
+      await tester.pumpAndSettle();
+      verify(() => service.runIfOwed()).called(1);
+    });
+
+    testWidgets('the mobile data question is accessible', (tester) async {
+      final handle = tester.ensureSemantics();
+      when(() => service.wouldUseMobileData()).thenAnswer((_) async => true);
+      await pump(tester, _Prefs());
+      await tester.tap(find.text(m().backupNow));
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      handle.dispose();
     });
 
     testWidgets('a run that did nothing is reported as not run', (tester) async {

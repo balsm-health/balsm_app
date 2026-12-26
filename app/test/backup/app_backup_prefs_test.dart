@@ -33,7 +33,7 @@ void main() {
     flags = flagsWith({AppFlags.cloudBackup: true});
     scheduled = [];
     backup = AppBackupPrefs(flags: () => flags)
-      ..scheduler = (on) async {
+      ..scheduler = (on, {required cellular}) async {
         scheduled.add(on);
       };
   });

@@ -21,6 +21,9 @@ const kBackupRestoreRoute = 'account.backup.restore';
 /// Opens the restore flow (which also finishes a restore cut short).
 void openBackupRestore(BuildContext context) => GoRouter.maybeOf(context)?.pushNamed(kBackupRestoreRoute);
 
+/// The patient's answer to "Use mobile data?"; no answer waits for Wi-Fi.
+enum _MobileData { once, always }
+
 /// What the user does with a backup that is paused because the phone's data
 /// was removed.
 enum _Replace { restore, replace }
@@ -101,21 +104,27 @@ class BackupActions {
     await prefs.setTarget(cloud);
     await prefs.setEnabled(true);
     _analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
+    final now = await mayUseMobileData();
     // The first run can take minutes: it goes on in the background and the
     // status and progress providers report it.
-    unawaited(_firstRun(service, password: password, resume: wasPaused));
+    unawaited(_firstRun(service, password: password, resume: wasPaused, now: now));
     // "Moving between iPhone and Android?": the key is made for the backup
     // just turned on.
     if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context));
     return true;
   }
 
-  Future<void> _firstRun(BackupService service, {required String? password, required bool resume}) async {
+  Future<void> _firstRun(
+    BackupService service, {
+    required String? password,
+    required bool resume,
+    required bool now,
+  }) async {
     try {
       // First: a password cannot be set on a backup that is not this phone's.
       if (resume) await service.liftPause();
-      if (password == null) return await service.flush(manual: true);
-      await service.setPassword(password);
+      if (password == null) return await service.flush(manual: now);
+      await service.setPassword(password, manual: now);
       await _prefs.setPasswordSet(true);
     } on Object {
       _say(m.backupFailed);
@@ -143,6 +152,7 @@ class BackupActions {
       await service.setPassword(password);
       await prefs.setPasswordSet(true);
     }
+    if (!await mayUseMobileData()) return;
     onBusy?.call(migrating: true);
     try {
       final result = await service.switchTarget(to, deleteOld: deleteOld);
@@ -159,7 +169,7 @@ class BackupActions {
   Future<void> connectDrive() async {
     if (!await _connect(BackupTarget.drive)) return;
     try {
-      await _service.flush(manual: true);
+      await _service.flush(manual: await mayUseMobileData());
     } on Object {
       _say(m.backupFailed);
     }
@@ -447,9 +457,61 @@ class BackupActions {
     }
   }
 
+  /// Whether a backup may run on the connection there is. On mobile data that
+  /// backups may not use, asks: this time, always (turns the setting on), or
+  /// wait for Wi-Fi, which is also what closing the sheet means.
+  Future<bool> mayUseMobileData({Accent? accent}) async {
+    if (!await _service.wouldUseMobileData()) return true;
+    if (!context.mounted) return false;
+    final choice = await showAppSheet<_MobileData>(
+      context,
+      name: 'backup/mobile_data',
+      builder: (ctx) => AccentScope(
+        accent: accent ?? AccentScope.of(context),
+        child: BackupSheetFrame(
+          title: m.mobileAskTitle,
+          closeLabel: m.close,
+          children: [
+            _Body(m.mobileAskBody),
+            const SizedBox(height: 16),
+            _Button(
+              id: 'backup.mobileOnce',
+              label: m.mobileAskOnce,
+              onTap: () => Navigator.pop(ctx, _MobileData.once),
+            ),
+            const SizedBox(height: 8),
+            _Button(
+              id: 'backup.mobileAlways',
+              label: m.mobileAskAlways,
+              variant: BtnVariant.secondary,
+              onTap: () => Navigator.pop(ctx, _MobileData.always),
+            ),
+            const SizedBox(height: 8),
+            _Button(
+              id: 'backup.mobileWait',
+              label: m.mobileAskWait,
+              variant: BtnVariant.secondary,
+              onTap: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == _MobileData.always) await _prefs.setCellular(true);
+    return choice != null;
+  }
+
+  /// The "Back up over mobile data" setting; allowing it runs a waiting backup.
+  Future<void> setMobileData(bool allowed) async {
+    await _prefs.setCellular(allowed);
+    if (allowed) await _service.runIfOwed();
+  }
+
   /// Backs up now and reports what really happened: complete only when a run
   /// finished, otherwise the state it ended in.
   Future<void> backUpNow() async {
+    // Declined on mobile data: left waiting for Wi-Fi, which the status says.
+    if (!await mayUseMobileData()) return _service.flush();
     final started = DateTime.now().subtract(const Duration(seconds: 1));
     _say(m.backingUp);
     try {
@@ -477,9 +539,11 @@ class BackupActions {
   /// the pause and backs up straight away; the status card reports the run.
   Future<void> replacePaused() async {
     if (!await confirmReplacePaused()) return;
+    final now = await mayUseMobileData();
     _say(m.backingUp);
     try {
-      await _service.resume();
+      await _service.liftPause();
+      await _service.flush(manual: now);
     } on Object {
       _say(m.backupFailed);
     }
@@ -864,6 +928,7 @@ String? backupStatusLine(Messages m, SyncStatus s, {required String targetName, 
   }
   return switch (s.state) {
     SyncState.syncing => m.statusSyncing,
+    SyncState.offline when s.message == BackupService.waitingForWifi => m.wifiOnlyTitle,
     SyncState.offline => m.statusOffline,
     SyncState.error when BackupService.signedOut(s) => m.statusSignedOut(targetName),
     SyncState.error => m.statusError,

@@ -102,6 +102,8 @@ void main() {
     when(() => service.isPaused()).thenAnswer((_) async => false);
     when(() => service.connect(any())).thenAnswer((_) async => true);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
+    when(() => service.wouldUseMobileData()).thenAnswer((_) async => false);
+    when(() => service.runIfOwed()).thenAnswer((_) async {});
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
     when(() => service.liftPause()).thenAnswer((_) async {});
     when(() => service.backUpSeparately()).thenAnswer((_) async {});

@@ -278,7 +278,8 @@ Future<void> bootstrap({
     pendingMerge: boot.pendingMerge,
     hasOfflinePassword: boot.hasOfflinePassword,
   );
-  state.backup.scheduler = (enabled) => registerBackupScheduler(enabled: enabled);
+  state.backup.scheduler =
+      (enabled, {required cellular}) => registerBackupScheduler(enabled: enabled, cellular: cellular);
   state.attachFlags(flags);
   final fileStore = await createUserFileStore(
     activeUser: () => containerUserId,
@@ -431,6 +432,8 @@ Future<void> bootstrap({
           analytics: ref.watch(analyticsLoggerProvider),
           settings: () => loadBackupSettings(flags: flags, prefs: paPrefs),
           onWifi: onUnmeteredNetwork,
+          onMobileData: onMobileDataOnly,
+          extraTime: backupExtraTime,
           local: keychain,
           localOwners: () => localBackupOwners(ref.read(appDatabaseProvider), fileStore),
           hasCloudCopy: () => hasKeptBackup(keychain),
@@ -572,8 +575,12 @@ Future<void> bootstrap({
     backupKeyVault(keychain).read().then((k) => state.backup.setHasKeptBackup(k != null)).catchError((_) {}),
   );
   unawaited(
-    loadBackupSettings(flags: flags, prefs: paPrefs)
-        .then((s) => registerBackupScheduler(enabled: s.enabled && s.frequency != BackupFrequency.manual)),
+    loadBackupSettings(flags: flags, prefs: paPrefs).then(
+      (s) => registerBackupScheduler(
+        enabled: s.enabled && s.frequency != BackupFrequency.manual,
+        cellular: s.cellular,
+      ),
+    ),
   );
   // Which social providers the server accepts (GET /auth/providers): asked at
   // every start; Welcome, the email screen and Account details ask again.

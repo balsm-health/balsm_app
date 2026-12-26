@@ -19,7 +19,7 @@ class AppBackupPrefs extends BackupPrefs {
 
   /// Schedules (true) or cancels (false) the daily backup task. Null in tests
   /// and before the app binds it.
-  Future<void> Function(bool enabled)? scheduler;
+  Future<void> Function(bool enabled, {required bool cellular})? scheduler;
 
   bool _enabled = false;
   BackupTarget _target = PatientAppPrefs.defaultBackupTarget();
@@ -98,7 +98,7 @@ class AppBackupPrefs extends BackupPrefs {
 
   Future<void> _reschedule() {
     _scheduled = _automatic;
-    return scheduler?.call(_automatic) ?? Future.value();
+    return scheduler?.call(_automatic, cellular: _cellular) ?? Future.value();
   }
 
   @override
@@ -142,6 +142,7 @@ class AppBackupPrefs extends BackupPrefs {
     _cellular = value;
     notifyListeners();
     await _prefs?.setBackupCellular(value);
+    await _reschedule();
   }
 
   @override

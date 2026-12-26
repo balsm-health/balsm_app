@@ -88,6 +88,7 @@ class BackupStatusSection extends ConsumerWidget {
           switch (a) {
             BackupStatusAction.turnOn => actions.turnOn(prefs.target),
             BackupStatusAction.backUpNow => actions.backUpNow(),
+            BackupStatusAction.allowMobileData => actions.setMobileData(true),
             BackupStatusAction.connectDrive => actions.connectDrive(),
             BackupStatusAction.addPassword => actions.setPassword(remove: false),
             BackupStatusAction.backUpSeparately => actions.backUpSeparately(),

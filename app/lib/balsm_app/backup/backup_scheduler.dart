@@ -3,6 +3,8 @@
 /// (`BGTaskSchedulerPermittedIdentifiers`) and registered in AppDelegate.
 library;
 
+import 'dart:io';
+
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -23,26 +25,34 @@ const _recentEnough = Duration(hours: 12);
 /// Schedules the daily background backup when [enabled] (the flag is on and
 /// the patient turned backup on), and cancels it otherwise, so a phone without
 /// backup is never woken for nothing. Call at launch and whenever the setting
-/// changes. Safe to repeat: Android keeps existing work, iOS replaces the
-/// pending request. A run still re-checks the settings when it fires
+/// changes. Safe to repeat: Android keeps the period it is in, iOS keeps the
+/// time already asked for ([nextIosRun]). A run still re-checks the settings when it fires
 /// ([runBackgroundBackup]).
-Future<void> registerBackupScheduler({required bool enabled}) async {
+/// [cellular]: backups may use mobile data, so the OS need not wait for Wi-Fi.
+Future<void> registerBackupScheduler({required bool enabled, required bool cellular}) async {
   if (kIsWeb) return;
   final mobile = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   if (!mobile) return;
   await Workmanager().initialize(backupCallbackDispatcher);
-  if (!enabled) return Workmanager().cancelByUniqueName(kBackupDailyTask);
+  final kv = await SharedPrefsKVDataSource.create();
+  if (!enabled) {
+    await kv.delete(_kNextRun);
+    return Workmanager().cancelByUniqueName(kBackupDailyTask);
+  }
   switch (defaultTargetPlatform) {
     case TargetPlatform.android:
       await Workmanager().registerPeriodicTask(
         kBackupDailyTask,
         kBackupDailyTask,
         frequency: const Duration(hours: 24),
-        constraints: Constraints(networkType: NetworkType.unmetered),
-        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+        constraints: Constraints(
+          networkType: cellular ? NetworkType.connected : NetworkType.unmetered,
+          requiresBatteryNotLow: true,
+        ),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
       );
     case TargetPlatform.iOS:
-      await _scheduleIosRun();
+      await _scheduleIosRun(kv);
     case TargetPlatform.fuchsia || TargetPlatform.linux || TargetPlatform.macOS || TargetPlatform.windows:
       return;
   }
@@ -51,12 +61,58 @@ Future<void> registerBackupScheduler({required bool enabled}) async {
 /// iOS processing tasks are one-shot: each run (and each launch) asks for the
 /// next one. The Wi-Fi rule is applied by the run itself, so any network will
 /// do here.
-Future<void> _scheduleIosRun() => Workmanager().registerProcessingTask(
-      kBackupDailyTask,
-      kBackupDailyTask,
-      initialDelay: const Duration(hours: 24),
-      constraints: Constraints(networkType: NetworkType.connected),
-    );
+Future<void> _scheduleIosRun(SharedPrefsKVDataSource kv) async {
+  final now = DateTime.now();
+  final at = nextIosRun(DateTime.tryParse(await kv.get<String>(_kNextRun) ?? ''), now);
+  await kv.put(_kNextRun, at.toIso8601String());
+  await Workmanager().registerProcessingTask(
+    kBackupDailyTask,
+    kBackupDailyTask,
+    initialDelay: at.isAfter(now) ? at.difference(now) : Duration.zero,
+    constraints: Constraints(networkType: NetworkType.connected),
+  );
+}
+
+/// When the next iOS run was asked for; cleared once one starts.
+const _kNextRun = 'backupNextRunAt';
+
+/// The time already asked for ([scheduled]), even when it has passed (iOS has
+/// not found a moment yet), else a day from [now]. Each request replaces the
+/// last, so asking for "in 24 hours" at every launch would put the run off
+/// forever for someone who opens the app daily.
+@visibleForTesting
+DateTime nextIosRun(DateTime? scheduled, DateTime now) {
+  final latest = now.add(const Duration(hours: 24));
+  // A time further off comes from a clock that was changed.
+  return scheduled == null || scheduled.isAfter(latest) ? latest : scheduled;
+}
+
+/// How long unchanged data may go without a new backup: well inside the week
+/// after which the app says the backup is old.
+const _refreshAfter = Duration(days: 3);
+
+/// Whether a background run has anything to do. One that is [owed] (waiting
+/// for Wi-Fi, or cut short) always has; otherwise not when the last backup is
+/// recent, nor when nothing was written since ([changedAt]).
+@visibleForTesting
+bool backgroundRunNeeded({
+  required bool owed,
+  required DateTime? last,
+  required DateTime? changedAt,
+  required DateTime now,
+}) {
+  if (owed || last == null) return true;
+  final age = now.difference(last);
+  if (age < _recentEnough) return false;
+  return age >= _refreshAfter || changedAt == null || changedAt.isAfter(last);
+}
+
+/// When the database was last written: its file or its write-ahead log.
+DateTime? _changedAt(File db) {
+  final stats = [db, File('${db.path}-wal')].map((f) => f.statSync());
+  final times = stats.where((s) => s.type != FileSystemEntityType.notFound).map((s) => s.modified);
+  return times.isEmpty ? null : times.reduce((a, b) => a.isAfter(b) ? a : b);
+}
 
 /// Entry point of the background engine. Sets up only what a backup needs
 /// (see [runBackgroundBackup]); the UI is never booted.
@@ -65,13 +121,17 @@ void backupCallbackDispatcher() {
   Workmanager().executeTask((task, _) async {
     if (task != kBackupDailyTask) return true;
     var enabled = true;
+    var cellular = false;
     try {
+      final kv = await SharedPrefsKVDataSource.create();
+      await kv.delete(_kNextRun);
+      cellular = await PatientAppPrefs(kv).backupCellular();
       enabled = await runBackgroundBackup();
     } on Object {
       // Nothing to report from here: the next trigger tries again.
     }
     // Backup turned off since the task was scheduled: stop waking the phone.
-    await registerBackupScheduler(enabled: enabled);
+    await registerBackupScheduler(enabled: enabled, cellular: cellular);
     return true;
   });
 }
@@ -114,11 +174,17 @@ Future<bool> runBackgroundBackup() async {
   if (await restoreUnsettled(prefs, keychain)) return true;
   if (await checkDbKey() == DbKeyStatus.lost) return true;
   final last = DateTime.tryParse(await keychain.readToken(BackupService.lastSuccessStorageKey) ?? '');
-  if (last != null && DateTime.now().difference(last) < _recentEnough) return true;
+  final locations = await BackupLocations.resolve();
+  final needed = backgroundRunNeeded(
+    owed: await keychain.readToken(BackupService.owedStorageKey) == '1',
+    last: last,
+    changedAt: _changedAt(locations.dbFile),
+    now: DateTime.now(),
+  );
+  if (!needed) return true;
 
   final db = await AppDatabase.open();
   try {
-    final locations = await BackupLocations.resolve();
     final vault = await createUserFileStore(activeUser: () => null, keychain: keychain);
     final device = await loadDeviceIdentity(prefs);
     final accounts = AppBackupAccountsReader(keychain: keychain);

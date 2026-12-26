@@ -60,7 +60,24 @@ import workmanager_apple
   private static func registerDisk(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "balsm/disk", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
-      guard call.method == "freeBytes" else {
+      switch call.method {
+      case "beginExtraTime":
+        // iOS ends the app if a task outlives its time, so expiry ends it too.
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = UIApplication.shared.beginBackgroundTask(withName: "backup") {
+          UIApplication.shared.endBackgroundTask(task)
+        }
+        result(NSNumber(value: task.rawValue))
+        return
+      case "endExtraTime":
+        if let id = call.arguments as? NSNumber {
+          UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: id.intValue))
+        }
+        result(nil)
+        return
+      case "freeBytes":
+        break
+      default:
         result(FlutterMethodNotImplemented)
         return
       }

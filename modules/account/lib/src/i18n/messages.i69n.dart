@@ -140,6 +140,15 @@ class Messages implements i69n.I69nMessageBundle {
       "Back up now to make your first copy in $target.";
   String stStaleTitleFew(String n) => "No backup for $n days";
   String stStaleTitleMany(String n) => "No backup for $n days";
+  String get wifiOnlyTitle => "Waiting for Wi-Fi";
+  String get wifiOnlyBody =>
+      "Your next backup starts when you're on Wi-Fi. You can allow backups over mobile data.";
+  String get mobileAskTitle => "Use mobile data?";
+  String get mobileAskBody =>
+      "You're not on Wi-Fi. Backing up now uses mobile data, and charges may apply.";
+  String get mobileAskOnce => "Use it this time";
+  String get mobileAskAlways => "Always allow mobile data";
+  String get mobileAskWait => "Wait for Wi-Fi";
   String get stOfflineTitle => "Waiting for the internet";
   String get stOfflineBody =>
       "Your next backup starts when you're back online. Nothing on this device is lost.";
@@ -682,6 +691,20 @@ class Messages implements i69n.I69nMessageBundle {
         return stStaleTitleFew;
       case 'stStaleTitleMany':
         return stStaleTitleMany;
+      case 'wifiOnlyTitle':
+        return wifiOnlyTitle;
+      case 'wifiOnlyBody':
+        return wifiOnlyBody;
+      case 'mobileAskTitle':
+        return mobileAskTitle;
+      case 'mobileAskBody':
+        return mobileAskBody;
+      case 'mobileAskOnce':
+        return mobileAskOnce;
+      case 'mobileAskAlways':
+        return mobileAskAlways;
+      case 'mobileAskWait':
+        return mobileAskWait;
       case 'stOfflineTitle':
         return stOfflineTitle;
       case 'stOfflineBody':

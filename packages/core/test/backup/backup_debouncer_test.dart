@@ -21,12 +21,12 @@ void main() {
     return BackupDebouncer(bus);
   }
 
-  testWidgets('one request an hour after the last change, and none after it', (tester) async {
+  testWidgets('one request 15 minutes after the first of several changes, and none after it', (tester) async {
     final debouncer = start();
+    bus.publish(_Changed('dose_taken'));
+    await tester.pump(const Duration(minutes: 10));
     bus.publish(_Changed('vital_logged'));
-    await tester.pump(const Duration(minutes: 30));
-    bus.publish(_Changed('vital_logged'));
-    await tester.pump(const Duration(minutes: 59));
+    await tester.pump(const Duration(minutes: 4));
     expect(requests, isEmpty);
     await tester.pump(const Duration(minutes: 1));
     expect(requests, hasLength(1));
@@ -36,9 +36,9 @@ void main() {
     debouncer.dispose();
   });
 
-  testWidgets('critical events request at once', (tester) async {
+  testWidgets('a deletion requests at once', (tester) async {
     final debouncer = start();
-    bus.publish(_Changed('dose_taken'));
+    bus.publish(_Changed('deletion_requested'));
     await tester.pump();
     expect(requests, hasLength(1));
     debouncer.dispose();

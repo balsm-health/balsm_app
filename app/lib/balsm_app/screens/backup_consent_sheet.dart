@@ -91,16 +91,17 @@ Future<void> maybeShowBackupConsent(BuildContext context, WidgetRef ref) async {
   await prefs.setTarget(cloud);
   await prefs.setEnabled(true);
   analytics.logEvent('backup_enabled', props: {'target': cloud.name}, key: true);
+  final now = !context.mounted || await BackupActions(context, ref, m).mayUseMobileData(accent: s.accent);
   final password = protection.password;
   if (protection.recoveryKey && context.mounted) unawaited(openRecoveryKey(context, accent: s.accent));
   try {
     // First: a password cannot be set on a backup that is not this phone's.
     if (wasPaused) await service.liftPause();
     if (password == null) {
-      await service.flush(manual: true);
+      await service.flush(manual: now);
       return;
     }
-    await service.setPassword(password);
+    await service.setPassword(password, manual: now);
     await prefs.setPasswordSet(true);
   } on Object {
     // The backup status line reports what went wrong; nothing to add here.

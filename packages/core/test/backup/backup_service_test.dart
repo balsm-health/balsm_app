@@ -155,6 +155,8 @@ void main() {
   late Map<BackupTarget, _FakeEngine> engines;
   late BackupSettings settings;
   late bool wifi;
+  late bool mobile;
+  late List<String> extraTime;
   late List<BackupProgress?> progress;
 
   /// Accounts with data on the phone, and whether a cloud copy was kept.
@@ -172,6 +174,11 @@ void main() {
         analytics: analytics,
         settings: () async => settings,
         onWifi: () async => wifi,
+        onMobileData: () async => mobile,
+        extraTime: () async {
+          extraTime.add('asked');
+          return () => extraTime.add('given back');
+        },
         local: local,
         localOwners: () async => owners,
         hasCloudCopy: () async => hasCopy,
@@ -191,6 +198,8 @@ void main() {
     engines = {BackupTarget.icloud: _FakeEngine(), BackupTarget.drive: _FakeEngine()};
     settings = const BackupSettings(enabled: true, target: BackupTarget.drive);
     wifi = true;
+    mobile = false;
+    extraTime = [];
     progress = [];
     owners = {'u1', 'u2'};
     hasCopy = false;
@@ -220,6 +229,63 @@ void main() {
     expect(drive().runs, isEmpty);
     await svc.flush(manual: true);
     expect(drive().runs, hasLength(1));
+    svc.dispose();
+  });
+
+  test('on mobile data only: an automatic run says it waits for Wi-Fi', () async {
+    wifi = false;
+    mobile = true;
+    final svc = build();
+    await svc.flush();
+    expect((status.current.state, status.current.message), (SyncState.offline, BackupService.waitingForWifi));
+    svc.dispose();
+  });
+
+  test('offline: an automatic run does not claim to wait for Wi-Fi', () async {
+    wifi = false;
+    final svc = build();
+    await svc.flush();
+    expect(status.current.message, isNot(BackupService.waitingForWifi));
+    svc.dispose();
+  });
+
+  test('a waiting backup runs once mobile data is allowed', () async {
+    wifi = false;
+    mobile = true;
+    final svc = build();
+    await svc.flush();
+    settings = const BackupSettings(enabled: true, target: BackupTarget.drive, cellular: true);
+    await svc.runIfOwed();
+    expect(drive().runs, hasLength(1));
+    svc.dispose();
+  });
+
+  test('mobile data that is not allowed needs asking', () async {
+    mobile = true;
+    final svc = build();
+    expect(await svc.wouldUseMobileData(), isTrue);
+    svc.dispose();
+  });
+
+  test('mobile data that is allowed needs no asking', () async {
+    mobile = true;
+    settings = const BackupSettings(enabled: true, target: BackupTarget.drive, cellular: true);
+    final svc = build();
+    expect(await svc.wouldUseMobileData(), isFalse);
+    svc.dispose();
+  });
+
+  test('a run asks for extra time and gives it back', () async {
+    final svc = build();
+    await svc.flush();
+    expect(extraTime, ['asked', 'given back']);
+    svc.dispose();
+  });
+
+  test('a completed run owes nothing', () async {
+    final svc = build();
+    await svc.flush();
+    expect(await local.readToken(BackupService.owedStorageKey), isNull);
     svc.dispose();
   });
 

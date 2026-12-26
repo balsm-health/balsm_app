@@ -368,7 +368,7 @@ class _BackupOptions extends ConsumerWidget {
               icon: null,
               label: m.cellularTitle,
               sublabel: m.cellularSub(kWifiToken),
-              trailing: BackupSwitch(label: m.cellularTitle, value: prefs.cellular, onChanged: prefs.setCellular),
+              trailing: BackupSwitch(label: m.cellularTitle, value: prefs.cellular, onChanged: actions.setMobileData),
             ),
           ],
         ),

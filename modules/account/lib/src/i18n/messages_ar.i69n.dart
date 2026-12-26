@@ -136,6 +136,15 @@ class Messages_ar extends Messages {
   String stNeverBody(String target) => "انسخ الآن لإنشاء أول نسخة في $target.";
   String stStaleTitleFew(String n) => "لا نسخة احتياطية منذ $n أيام";
   String stStaleTitleMany(String n) => "لا نسخة احتياطية منذ $n يومًا";
+  String get wifiOnlyTitle => "في انتظار الواي فاي";
+  String get wifiOnlyBody =>
+      "ستبدأ النسخة التالية عند الاتصال بالواي فاي. يمكنك السماح بالنسخ عبر بيانات الهاتف.";
+  String get mobileAskTitle => "استخدام بيانات الهاتف؟";
+  String get mobileAskBody =>
+      "أنت غير متصل بالواي فاي. النسخ الآن يستخدم بيانات الهاتف، وقد تُحتسب رسوم.";
+  String get mobileAskOnce => "استخدمها هذه المرة";
+  String get mobileAskAlways => "اسمح ببيانات الهاتف دائمًا";
+  String get mobileAskWait => "انتظر الواي فاي";
   String get stOfflineTitle => "في انتظار الإنترنت";
   String get stOfflineBody =>
       "ستبدأ النسخة التالية عند الاتصال. لم يضع شيء من جهازك.";
@@ -661,6 +670,20 @@ class Messages_ar extends Messages {
         return stStaleTitleFew;
       case 'stStaleTitleMany':
         return stStaleTitleMany;
+      case 'wifiOnlyTitle':
+        return wifiOnlyTitle;
+      case 'wifiOnlyBody':
+        return wifiOnlyBody;
+      case 'mobileAskTitle':
+        return mobileAskTitle;
+      case 'mobileAskBody':
+        return mobileAskBody;
+      case 'mobileAskOnce':
+        return mobileAskOnce;
+      case 'mobileAskAlways':
+        return mobileAskAlways;
+      case 'mobileAskWait':
+        return mobileAskWait;
       case 'stOfflineTitle':
         return stOfflineTitle;
       case 'stOfflineBody':

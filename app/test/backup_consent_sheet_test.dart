@@ -59,6 +59,8 @@ void main() {
     when(() => service.passwordRequired()).thenAnswer((_) async => defaultTargetPlatform == TargetPlatform.android);
     when(() => service.setPassword(any())).thenAnswer((_) async {});
     when(() => service.connect(any())).thenAnswer((_) async => true);
+    when(() => service.wouldUseMobileData()).thenAnswer((_) async => false);
+    when(() => service.runIfOwed()).thenAnswer((_) async {});
     when(() => service.flush(manual: any(named: 'manual'))).thenAnswer((_) async {});
     when(() => service.isPaused()).thenAnswer((_) async => false);
     when(() => service.liftPause()).thenAnswer((_) async {});

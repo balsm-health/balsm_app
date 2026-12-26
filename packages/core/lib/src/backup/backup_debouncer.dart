@@ -11,9 +11,9 @@ final backupDebouncerProvider = Provider<BackupDebouncer>((ref) {
   return debouncer;
 });
 
-/// Publishes `backup_flush_requested` (consumed by `BackupService`) about an
-/// hour after the last data change, at once for critical events, and when the
-/// app goes to the background with a change not yet flushed.
+/// Publishes `backup_flush_requested` (consumed by `BackupService`) once for a
+/// batch of changes: 15 minutes after the first of them, or when the app goes
+/// to the background, whichever is sooner. An asked-for deletion goes at once.
 class BackupDebouncer with WidgetsBindingObserver {
   BackupDebouncer(this._bus) {
     WidgetsBinding.instance.addObserver(this);
@@ -27,9 +27,9 @@ class BackupDebouncer with WidgetsBindingObserver {
   /// A change happened since the last flush request.
   bool _pending = false;
 
-  static const _window = Duration(hours: 1);
+  static const _window = Duration(minutes: 15);
   static const _flushEvent = 'backup_flush_requested';
-  static const _criticalEvents = {'dose_taken', 'medication_added', 'deletion_requested'};
+  static const _criticalEvents = {'deletion_requested'};
 
   void _onEvent(AppEvent event) {
     // Our own request is not a data change; counting it re-armed the timer
@@ -39,8 +39,8 @@ class BackupDebouncer with WidgetsBindingObserver {
     if (_criticalEvents.contains(event.eventName)) {
       _flush();
     } else {
-      _debounce?.cancel();
-      _debounce = Timer(_window, _flush);
+      // From the first change, not the last: steady use cannot put it off.
+      _debounce ??= Timer(_window, _flush);
     }
   }
 
@@ -51,6 +51,7 @@ class BackupDebouncer with WidgetsBindingObserver {
 
   void _flush() {
     _debounce?.cancel();
+    _debounce = null;
     _pending = false;
     _bus.publish(_BackupFlushRequested());
   }
