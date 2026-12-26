@@ -71,3 +71,7 @@ app/integration_test/patrol/test_bundle.dart
 .env.*
 !.env.*.example
 !.env.example
+
+# Screenshots, recordings and logs of test runs: kept on the machine that ran
+# them (docs/agent-lessons.md). Written results stay in docs/qa/.
+/docs/qa/evidence/

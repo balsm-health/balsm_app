@@ -4,6 +4,7 @@ Design source: claude.ai canvas artifact `101891dd-3027-43a1-928e-4105c4c1e25d`,
 (board `backup-board.jsx`, screens `backup.jsx`, `storage.jsx`, shared rows `home-base-mc.jsx`).
 Design renders: `docs/qa/evidence/cloud-backup/design-ref/` (Android board, `?lang=en|ar&phone=android`, light).
 App captures: `docs/qa/evidence/cloud-backup/design-check/`.
+Both folders are local only, not in git: the design canvas above is the reference.
 
 The design is the source of truth for look, copy and motion. The repo is the source of truth for data and state.
 **Sample data is not a difference:** names (Layla, `layla.sample@gmail.com`), sizes (1.6 GB, 412 MB...), dates

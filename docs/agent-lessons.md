@@ -121,3 +121,10 @@ Format — one entry per lesson, newest first:
   takes a smaller build number back (App Store Connect per version; Play and AppGallery for the app). Before any run
   that uploads to a store with a new numbering, version or channel, say the build number it will carry and what
   each store already holds, and get the user's go. Staging builds never go to a store.
+
+- **Rule (2026-12-27):** about 720 screenshots and logs of cloud backup test runs were committed under
+  `docs/qa/evidence/` and pushed, which buried the pull request (77 MB, in a public repo). Never commit screenshots,
+  recordings or logs of a test run, nor renders of the design: they stay in the git-ignored `docs/qa/evidence/`.
+  Commit the test, its steps and a short written result, link the design, and put a few key images in the pull
+  request description. Golden images that a test compares against are the exception. When a push is unusually large,
+  stop and ask what is in it instead of finding a way to get it through.

@@ -5,6 +5,7 @@ Design: the "Cloud Backup" page of the Balsm App canvas (artifact 101891dd…, v
 `backup-board.jsx?v=5/7`). The only new frames are **7.10, 7.11, 7.12** (someone else's backup) plus a text variant
 of 7.1; everything else in sections 3, 6, 7, 8 and 9 is unchanged since the last re-sync. Design renders of the new
 frames: `docs/qa/evidence/cloud-backup/design-ref/{en,ar}-7.1{0,1,2}-*.png`.
+(The `evidence/` folder named here and below is local only, not in git; the design canvas is the reference.)
 
 Status: **matches** = already as designed; **changed** = restyled / re-flowed in this change; **added** = new here;
 **not built** = see the reason.

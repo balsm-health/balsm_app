@@ -54,7 +54,7 @@ app/.maestro/cloud_backup/run.sh reinstall    # uninstall + install + flag
 ```
 
 Evidence (screenshots from `takeScreenshot`, JUnit XML, and for row 00 the
-app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/`.
+app's logcat) goes to `docs/qa/evidence/cloud-backup/maestro/<flow>/` (git-ignored).
 
 ## Files
 
