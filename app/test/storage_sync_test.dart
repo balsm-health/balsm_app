@@ -104,10 +104,8 @@ void main() {
   });
 
   group('care team cloud sync, flagged on', () {
-    test('is on by default for an online account', () {
-      final s = synced();
-      expect(s.careCloudSync, isTrue);
-      expect(syncTargetsFor(DataCategory.care, s, const SyncStatus()), [StorageTarget.balsmCloud]);
+    test('an online account still sends the care team nowhere but its backup', () {
+      expect(syncTargetsFor(DataCategory.care, synced(), const SyncStatus()), isEmpty);
     });
 
     test('switched off, the care team is on the device alone', () async {

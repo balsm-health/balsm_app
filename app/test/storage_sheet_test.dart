@@ -392,7 +392,7 @@ void main() {
       expect(find.text(st(s).store_pending_here), findsOneWidget);
     });
 
-    test('paused: every category is on this device only, the care team keeps Balsm Cloud', () async {
+    test('paused: every category is on this device only, the care team too', () async {
       final s = stateWith(care: true);
       await s.backup.setTarget(BackupTarget.icloud);
       await s.backup.setEnabled(true);
@@ -400,7 +400,7 @@ void main() {
       for (final c in DataCategory.values.where((c) => c != DataCategory.care)) {
         expect(locSummary(st(s), syncTargetsFor(c, s, paused)), st(s).store_device_only_sum, reason: c.id);
       }
-      expect(syncTargetsFor(DataCategory.care, s, paused), [StorageTarget.balsmCloud]);
+      expect(syncTargetsFor(DataCategory.care, s, paused), isEmpty);
     });
 
     testWidgets('paused: Only on this phone, and the sheet says backups are paused', (tester) async {
@@ -432,7 +432,7 @@ void main() {
       for (final c in DataCategory.values.where((c) => c != DataCategory.care)) {
         expect(locSummary(st(s), syncTargetsFor(c, s, other)), st(s).store_device_only_sum, reason: c.id);
       }
-      expect(syncTargetsFor(DataCategory.care, s, other), [StorageTarget.balsmCloud]);
+      expect(syncTargetsFor(DataCategory.care, s, other), isEmpty);
       expect(syncedTo(BackupTarget.drive, s, other), isEmpty);
     });
 
@@ -499,11 +499,11 @@ void main() {
       expect(decided, SyncState.values.expand((s) => [(s, true), (s, false)]).toSet());
     });
 
-    test('signed out: the care team keeps its own place in Balsm Cloud', () async {
+    test('signed out: the care team is on this device only', () async {
       final s = stateWith(care: true);
       await s.backup.setTarget(BackupTarget.icloud);
       await s.backup.setEnabled(true);
-      expect(syncTargetsFor(DataCategory.care, s, _signedOut), [StorageTarget.balsmCloud]);
+      expect(syncTargetsFor(DataCategory.care, s, _signedOut), isEmpty);
     });
 
     for (final (lang, target) in [
@@ -948,17 +948,9 @@ void main() {
   });
 
   group('care team', () {
-    testWidgets('keeps its own Balsm Cloud switch, which toggles the mirror', (tester) async {
-      final s = stateWith(care: true);
-      await openSheet(tester, s);
-      expect(s.careCloudSync, isTrue);
-
-      expect(find.text(st(s).store_care_cloud_title), findsOneWidget);
-      await tester.tap(find.byType(PSwitch));
-      await frames(tester);
-
-      expect(s.careCloudSync, isFalse);
-      expect(find.text(st(s).store_care_cloud_off), findsOneWidget);
+    testWidgets('has no Balsm Cloud switch, even with the sync flags on', (tester) async {
+      await openSheet(tester, stateWith(care: true));
+      expect(find.byType(PSwitch), findsNothing);
     });
 
     testWidgets('a device-only account gets no switch', (tester) async {
@@ -967,13 +959,13 @@ void main() {
       expect(find.byType(PSwitch), findsNothing);
     });
 
-    test('the care team shows Balsm Cloud on top of the backup target', () async {
+    test('the care team goes to the backup target, and not to Balsm Cloud', () async {
       final s = stateWith(care: true);
       await s.backup.setTarget(BackupTarget.drive);
       await s.backup.setEnabled(true);
       expect(
         syncTargetsFor(DataCategory.care, s, const SyncStatus()),
-        [StorageTarget.gdrive, StorageTarget.balsmCloud],
+        [StorageTarget.gdrive],
       );
     });
   });

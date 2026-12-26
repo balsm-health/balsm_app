@@ -39,9 +39,13 @@ All off by default, so nothing syncs until someone turns it on.
 | `sync_medical` | Medical profile |
 | `sync_appts` | Appointments |
 
-A type syncs only when `sync` **and** its own flag are on. Only the care team
-has a sync engine today: turning on any other type's flag does nothing, and the
-app will not claim a cloud copy for it.
+**None of these does anything today.** Balsm Cloud is not open yet: every type,
+the care team included, stays on the device and in the patient's own iCloud or
+Google Drive backup (`DataCategorySync.hasSyncEngine` in `flags.dart`). The app
+shows Balsm Cloud as "Coming soon" whatever the flags say. The rest of this
+section describes the care team's engine for when it opens.
+
+A type syncs only when `sync` **and** its own flag are on. 
 
 With care-team sync on, the patient's own switch in Storage & sync still
 applies on top. With it off, that switch is hidden and the care team reads

@@ -105,8 +105,8 @@ void main() {
     return api.pulls;
   }
 
-  testWidgets('pulling the care team list down triggers a sync when the flags are on', (tester) async {
-    expect(await pullsAfterFling(tester, syncOn: true), greaterThan(0));
+  testWidgets('even with the sync flags on, pulling the care team list down reaches no server', (tester) async {
+    expect(await pullsAfterFling(tester, syncOn: true), 0);
   });
 
   testWidgets('with the sync flags off, pulling the list down reaches no server', (tester) async {

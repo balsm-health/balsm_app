@@ -142,10 +142,13 @@ abstract final class AppFlags {
 bool cloudBackupAllowed(FeatureFlags flags) => !kIsWeb && flags.isOn(AppFlags.cloudBackup);
 
 extension DataCategorySync on DataCategory {
-  /// Whether the app can sync this type at all. Only the care team has an
-  /// engine today (`CareTeamSyncService`); a flag turned on for any other type
-  /// changes nothing, and must never make a screen claim a cloud copy.
-  bool get hasSyncEngine => this == DataCategory.care;
+  /// Whether this type may be sent to Balsm Cloud at all. None is: Balsm Cloud
+  /// is not open yet, and every type, the care team included, is kept on the
+  /// device and in the patient's own iCloud or Google Drive backup. A flag
+  /// turned on changes nothing, and must never make a screen claim a copy
+  /// there. The care team's engine (`CareTeamSyncService`) stays, unused, for
+  /// when it opens.
+  bool get hasSyncEngine => false;
 }
 
 /// Whether [category] is being sent to Balsm Cloud in this build, on this
