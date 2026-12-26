@@ -316,7 +316,7 @@ class BackupSwitch extends StatelessWidget {
                   color: AppColors.white,
                   shape: BoxShape.circle,
                   // rgba(20,32,43,.28)
-                  boxShadow: [BoxShadow(color: Color(0x4714202B), blurRadius: 3, offset: Offset(0, 1))],
+                  boxShadow: [BoxShadow(color: AppColors.shadowStrong, blurRadius: 3, offset: Offset(0, 1))],
                 ),
               ),
             ),

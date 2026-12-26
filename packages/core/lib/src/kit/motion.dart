@@ -17,6 +17,9 @@ class Motion {
   /// One cycle of a looping placeholder: shimmer, indeterminate progress.
   static const loop = Duration(milliseconds: 1500);
 
+  /// The drawn tick when a restore finishes: disc, tick, then ring.
+  static const successMark = Duration(milliseconds: 1150);
+
   // ── Easing curves ──────────────────────────────────────────
   static const easeOut = Cubic(0.16, 1, 0.3, 1); // default — calm/spring-like
   static const easeInOut = Cubic(0.65, 0, 0.35, 1);

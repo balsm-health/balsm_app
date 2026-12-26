@@ -322,6 +322,12 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
+    testWidgets("Where it's stored: Back up now is in Arabic in the Arabic app", (tester) async {
+      await openWhere(tester, on: true, ar: true);
+      expect(find.text('نسخ احتياطي الآن'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     testWidgets("Where it's stored: no Back up now while backup is off", (tester) async {
       await openWhere(tester, on: false);
       expect(find.bySemanticsIdentifier('storage.in.backUpNow'), findsNothing);

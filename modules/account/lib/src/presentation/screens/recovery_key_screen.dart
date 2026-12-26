@@ -283,7 +283,7 @@ class _KeyBody extends StatelessWidget {
                         line.join(' - '),
                         textAlign: TextAlign.center,
                         style: Typo.mono().copyWith(
-                          fontSize: 19,
+                          fontSize: FontSizes.subhead,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.1,
                           height: 1.6,

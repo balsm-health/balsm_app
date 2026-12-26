@@ -4347,8 +4347,7 @@ class StorageStrings_ar extends StorageStrings {
   String get store_all_data => "كل بياناتك";
   String get store_all_applies => "ينطبق على كل الفئات";
   String get store_all_data_back => "كل البيانات";
-  String get store_intro =>
-      "تبقى يومياتك على هذا الجهاز. ويمكنك أيضًا نسخها احتياطيًا، مشفّرةً، إلى سحابتك الخاصة. ويمكن مزامنة فريق رعايتك مع سحابة بلسم كذلك.";
+  String get store_intro => "تبقى يومياتك على هذا الجهاز.";
   String get store_accounts => "حسابات السحابة";
   String get store_your_data => "بياناتك";
   String get store_this_device_sub => "محفوظة هنا دائمًا، وتعمل بلا إنترنت.";

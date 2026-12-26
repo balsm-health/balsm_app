@@ -3460,7 +3460,7 @@ class _LockAccountCard extends StatelessWidget {
               initials: accountInitials(restoredOwnerName(account)),
               color: AppColors.hueEmerald,
               size: 38,
-              fontSize: 14,
+              fontSize: FontSizes.description,
               ar: s.rtl,
             ),
             Expanded(
@@ -3484,7 +3484,7 @@ class _LockAccountCard extends StatelessWidget {
 /// The success mark's whole run, in ms: the design's own keyframes (`smIn
 /// .42s`, `smDraw .38s` after .2s, `smRing .9s` after .25s) end at 1.15 s.
 /// Used by this one mark only, so it is not a `Motion` token.
-const _kSuccessMarkMs = 1150;
+final int _kSuccessMarkMs = Motion.successMark.inMilliseconds;
 
 /// `.success-mark`: a 64 px mint circle whose check draws itself in, with a
 /// ring that pulses out once. Still (the check drawn) when the system asks
@@ -3497,7 +3497,7 @@ class RestoreSuccessMark extends StatefulWidget {
 }
 
 class _SuccessMarkState extends State<RestoreSuccessMark> with SingleTickerProviderStateMixin {
-  late final _t = AnimationController(vsync: this, duration: const Duration(milliseconds: _kSuccessMarkMs));
+  late final _t = AnimationController(vsync: this, duration: Motion.successMark);
   bool _started = false;
 
   @override

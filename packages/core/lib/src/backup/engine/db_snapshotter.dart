@@ -1,8 +1,9 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:sqlite3/sqlite3.dart' as sqlite;
+import 'package:sqlite3/common.dart' show CommonDatabase;
 
+import '../../db/database_connection_io.dart' if (dart.library.js_interop) '../../db/database_connection_web.dart';
 import '../../db/db_key.dart';
 
 /// Produces and consumes encrypted copies of the whole local database.
@@ -98,7 +99,7 @@ class DbSnapshotter {
   }
 
   /// Every table, or every table with a column named [column].
-  static List<String> _tablesWith(sqlite.Database db, String? column) => db
+  static List<String> _tablesWith(CommonDatabase db, String? column) => db
       .select(
         "SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'"
         '${column == null ? '' : ' AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) c WHERE c.name = ?)'}',
@@ -114,7 +115,7 @@ class DbSnapshotter {
   /// back straight after, inside the transaction: this is the uploaded copy,
   /// erasing a deleted account from it is a legal duty, and the phone's own
   /// database keeps its guard untouched.
-  static void _deleteWhere(sqlite.Database db, String table, String where, List<Object?> args, List<String> path) {
+  static void _deleteWhere(CommonDatabase db, String table, String where, List<Object?> args, List<String> path) {
     db
         .select(
           'SELECT m.name AS child, f."from" AS col, f."to" AS parent_col '
@@ -150,7 +151,7 @@ class DbSnapshotter {
   }
 
   /// The single-column primary key of [table]; `rowid` when there is none.
-  static String _primaryKey(sqlite.Database db, String table) {
+  static String _primaryKey(CommonDatabase db, String table) {
     final rows = db.select('SELECT name FROM pragma_table_info(?) WHERE pk = 1', [table]);
     return rows.isEmpty ? 'rowid' : rows.first.values.first! as String;
   }
@@ -230,17 +231,17 @@ class DbSnapshotter {
 
   Future<void> _detach() => _db.customStatement('DETACH DATABASE bk');
 
-  static int _userVersion(sqlite.Database db) => db.select('PRAGMA user_version').first.values.first! as int;
+  static int _userVersion(CommonDatabase db) => db.select('PRAGMA user_version').first.values.first! as int;
 
   /// Opens [snapshot] with its key and proves the key is right (a wrong key
   /// only surfaces on the first read).
-  static sqlite.Database _openSnapshot(File snapshot, String hex) {
+  static CommonDatabase _openSnapshot(File snapshot, String hex) {
     // A missing or page-less file would otherwise open as an empty database
     // and "restore" nothing over the user's data.
     // Default (create) mode on purpose: ATTACH inherits the main connection's
     // open flags, so read-only or no-create would stop it creating the target.
     if (!snapshot.existsSync() || snapshot.lengthSync() == 0) throw StateError('snapshot missing or empty');
-    final db = sqlite.sqlite3.open(snapshot.path);
+    final db = openRawDatabase(snapshot.path);
     try {
       db.execute("PRAGMA key = \"x'$hex'\"");
       if (db.select('SELECT count(*) FROM sqlite_master').first.values.first == 0) {

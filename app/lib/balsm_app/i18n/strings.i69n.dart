@@ -4102,8 +4102,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_all_data => "All your data";
   String get store_all_applies => "Applies to every category";
   String get store_all_data_back => "All data";
-  String get store_intro =>
-      "Your journal stays on this device. You can also back it up, encrypted, to your own cloud. Your care team can sync to Balsm Cloud too.";
+  String get store_intro => "Your journal stays on this device.";
   String get store_accounts => "Cloud accounts";
   String get store_your_data => "Your data";
   String get store_this_device_sub => "Always kept here. Works offline.";

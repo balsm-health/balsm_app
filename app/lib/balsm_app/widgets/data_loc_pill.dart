@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:account/account.dart' show BackupActions, accountMessagesOf, backupStatusLine;
+import 'package:account/account.dart' show BackupActions, accountMessagesOf, accountStrings, backupStatusLine;
 import 'package:core/core.dart' show BackupService, BackupTarget, SyncState, SyncStatus, syncStatusProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -133,14 +133,20 @@ class DataLocPill extends ConsumerWidget {
 
 /// One category's storage sheet (`storage.jsx` DataLocPill's modal), from the
 /// pill or a row of "What syncs, and where".
-void showCategoryStorage(BuildContext context, PatientAppState s, DataCategory category) => unawaited(
-      showAppSheet<void>(
-        context,
-        name: 'data_location',
-        textDirection: s.dir,
-        builder: (_) => _WhereSheet(s: s, category: category),
-      ),
-    );
+void showCategoryStorage(BuildContext context, PatientAppState s, DataCategory category) =>
+    unawaited(_openCategoryStorage(context, s, category));
+
+Future<void> _openCategoryStorage(BuildContext context, PatientAppState s, DataCategory category) async {
+  // Some of its words are the account module's; Arabic is a deferred library.
+  await accountStrings.loadFor(Locale(s.lang.value));
+  if (!context.mounted) return;
+  await showAppSheet<void>(
+    context,
+    name: 'data_location',
+    textDirection: s.dir,
+    builder: (_) => _WhereSheet(s: s, category: category),
+  );
+}
 
 /// One category's storage sheet, from a row of "What syncs, and where"
 /// (`storage.jsx` DataLocPill's modal).

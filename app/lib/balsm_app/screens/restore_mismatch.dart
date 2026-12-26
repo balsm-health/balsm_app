@@ -186,7 +186,7 @@ class RestoreWhoCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Avatar(initials: accountInitials(name), color: color, size: 42, fontSize: 15, ar: s.rtl),
+          Avatar(initials: accountInitials(name), color: color, size: 42, fontSize: FontSizes.bodyLg, ar: s.rtl),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

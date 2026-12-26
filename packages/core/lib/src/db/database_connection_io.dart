@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/common.dart' show CommonDatabase;
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import '../secure_storage/secure_storage_wrapper.dart';
 import 'db_file_guard_io.dart';
 import 'db_key.dart';
@@ -61,3 +63,6 @@ QueryExecutor openKeyedExecutor(String path, String keyHex) {
     },
   );
 }
+
+/// Opens a database file directly, outside drift (a backup's snapshot).
+CommonDatabase openRawDatabase(String path) => sqlite3.open(path);
