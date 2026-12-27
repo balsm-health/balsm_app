@@ -300,6 +300,24 @@ void main() {
       expect((await pair.a.sync(pair.drive)).state, OwnSyncState.synced);
     });
 
+    for (final onPurpose in [true, false]) {
+      test('an item added while it waits is synced after the answer (on purpose: $onPurpose)', () async {
+        await pair.a.sync(pair.drive);
+        await pair.a.addProvider('added');
+        await pair.a.sync(pair.drive);
+        await answer(onPurpose: onPurpose);
+        expect(await pair.b.values("SELECT id FROM care_provider WHERE id = 'added'"), ['added']);
+      });
+
+      test('an item edited while it waits is synced after the answer (on purpose: $onPurpose)', () async {
+        await pair.a.sync(pair.drive);
+        await pair.a.write("UPDATE care_provider SET phone = '7' WHERE id = 'c0'");
+        await pair.a.sync(pair.drive);
+        await answer(onPurpose: onPurpose);
+        expect(await pair.b.values("SELECT phone FROM care_provider WHERE id = 'c0'"), ['7']);
+      });
+    }
+
     test('a few deletions need no question', () async {
       final small = await SimPair.create();
       addTearDown(small.world.close);
@@ -309,6 +327,61 @@ void main() {
       await small.settle();
       expect(await countOn(small.b), 0);
     });
+  });
+
+  group('the deletion guard asks about both halves of check-ins', () {
+    late SimPair pair;
+    setUp(() async {
+      pair = await SimPair.create();
+      for (final n in Iterable<int>.generate(25)) {
+        await pair.a.addCheckIn('c$n', mood: 3, heartRate: 60);
+      }
+      await pair.settle();
+      await pair.a.write('DELETE FROM check_in');
+      await pair.a.sync(pair.drive);
+    });
+    tearDown(() => pair.world.close());
+
+    Future<void> answer(List<(String, bool)> answers) async {
+      for (final (kind, onPurpose) in answers) {
+        await pair.a.engine.answerPaused(kind: kind, profile: self, onPurpose: onPurpose);
+      }
+      await pair.settle();
+    }
+
+    const both = 'SELECT DISTINCT mood, heart_rate FROM check_in';
+    final answers = <String, (List<(String, bool)>, Map<String, Object?>)>{
+      'readings back, then check-ins deleted': (
+        [('vitals', false), ('checkins', true)],
+        {'mood': 0, 'heart_rate': 60},
+      ),
+      'check-ins deleted, then readings back': (
+        [('checkins', true), ('vitals', false)],
+        {'mood': 0, 'heart_rate': 60},
+      ),
+      'check-ins back, then readings deleted': (
+        [('checkins', false), ('vitals', true)],
+        {'mood': 3, 'heart_rate': null},
+      ),
+      'readings deleted, then check-ins back': (
+        [('vitals', true), ('checkins', false)],
+        {'mood': 3, 'heart_rate': null},
+      ),
+    };
+    for (final MapEntry(key: name, value: (given, left)) in answers.entries) {
+      test('$name: here', () async {
+        await answer(given);
+        expect(await pair.a.rows(both), [left]);
+      });
+      test('$name: on the other phone', () async {
+        await answer(given);
+        expect(await pair.b.rows(both), [left]);
+      });
+      test('$name: nothing is left waiting', () async {
+        await answer(given);
+        expect((await pair.a.sync(pair.drive)).state, OwnSyncState.synced);
+      });
+    }
   });
 
   group('three phones editing at random end the same', () {

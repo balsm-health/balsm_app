@@ -330,6 +330,54 @@ void main() {
       expect((await pair.b.sync(pair.drive)).state, OwnSyncState.copyGone);
     });
 
+    group('while the other phone is in the middle of a run', () {
+      Set<String> left() => pair.drive.objectsOf(pair.world.copies[pair.drive]!.setId).keys.toSet();
+      Future<void> delete() => pair.a.engine.deleteCopy(cloud: 'drive', store: pair.drive);
+
+      test('"delete the copy" takes what it writes while the objects are deleted', () async {
+        await pair.b.addProvider('y');
+        pair.drive.onCall = onceBefore('delete', () => pair.b.sync(pair.drive));
+        await delete();
+        expect(left(), isEmpty);
+      });
+
+      test('what it writes after "delete the copy" goes with its next run', () async {
+        await pair.b.addProvider('y');
+        pair.drive.onCall = onceBefore('put', delete);
+        await pair.b.sync(pair.drive);
+        await pair.b.sync(pair.drive);
+        expect(left(), isEmpty);
+      });
+
+      test('it then says the copy is gone', () async {
+        await pair.b.addProvider('y');
+        pair.drive.onCall = onceBefore('put', delete);
+        await pair.b.sync(pair.drive);
+        expect((await pair.b.sync(pair.drive)).state, OwnSyncState.copyGone);
+      });
+
+      test('it keeps its own data', () async {
+        await pair.b.addProvider('y');
+        pair.drive.onCall = onceBefore('put', delete);
+        await pair.b.sync(pair.drive);
+        await pair.b.sync(pair.drive);
+        expect((await pair.b.values('SELECT id FROM care_provider')).toSet(), {'x', 'y'});
+      });
+
+      test('an object it never read is left alone', () async {
+        await pair.a.addProvider('unread');
+        final before = left();
+        await pair.a.sync(pair.drive);
+        final unread = left().difference(before);
+        pair.drive.unreadable.addAll(unread);
+        await pair.b.sync(pair.drive);
+        final header = pair.drive.infosOf(pair.world.copies[pair.drive]!.setId).firstWhere((i) => i.tag == 'header');
+        await pair.drive.delete(pair.world.copies[pair.drive]!.setId, header.name);
+        await pair.b.sync(pair.drive);
+        expect(left(), unread);
+      });
+    });
+
     test('and never makes it again', () async {
       await pair.a.engine.deleteCopy(cloud: 'drive', store: pair.drive);
       await pair.b.addProvider('y');

@@ -5,9 +5,11 @@ import 'package:core/src/own_sync/crypto/sync_envelope.dart';
 import 'package:core/src/own_sync/crypto/sync_keys.dart';
 import 'package:core/src/own_sync/crypto/sync_set_header.dart';
 import 'package:core/src/own_sync/engine/sync_run_result.dart';
+import 'package:core/src/own_sync/model/sync_kind.dart';
 import 'package:core/src/own_sync/policy/sync_policy.dart';
 import 'package:core/src/own_sync/status/scope_status.dart';
 import 'package:core/src/own_sync/store/sync_store.dart';
+import 'package:core/src/own_sync/track/item_states.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'sim/sim_phones.dart';
@@ -80,11 +82,20 @@ void main() {
   });
 
   group('two phones write one bucket at once', () {
+    // Three items of one bucket.
+    final [shared, byA, byB] = Iterable<int>.generate(99)
+        .map((n) => 'c$n')
+        .where((id) => ItemStates.spread(id) % SyncKind.care.buckets == 0)
+        .take(3)
+        .toList();
+
     setUp(() async {
-      await a.addMedicine('m');
+      await a.addProvider(shared, phone: '1');
       await pair.settle();
-      await a.addProvider('x', phone: 'a');
-      await b.addProvider('x', phone: 'b');
+      await a.addProvider(byA);
+      await a.write("UPDATE care_provider SET phone = 'a' WHERE id = '$shared'");
+      await b.addProvider(byB);
+      await b.write("UPDATE care_provider SET notes = 'b' WHERE id = '$shared'");
       // B's whole run falls between A's reading and A's writing.
       pair.drive.onCall = onceBefore('put', () => b.sync(pair.drive));
       await a.sync(pair.drive);
@@ -92,12 +103,16 @@ void main() {
       await pair.settle();
     });
 
-    test('both phones agree', () async {
-      expect(
-        await a.values('SELECT phone FROM care_provider'),
-        await b.values('SELECT phone FROM care_provider'),
-      );
-    });
+    for (final (name, phone) in [('one', () => a), ('other', () => b)]) {
+      test('the $name phone has what both added', () async {
+        expect((await phone().values('SELECT id FROM care_provider')).toSet(), {shared, byA, byB});
+      });
+      test('the $name phone has what both changed', () async {
+        expect(await phone().rows("SELECT phone, notes FROM care_provider WHERE id = '$shared'"), [
+          {'phone': 'a', 'notes': 'b'},
+        ]);
+      });
+    }
 
     test('one object is left for each bucket', () async {
       final tags = pair.drive.infosOf(setId()).map((i) => i.tag).toList();
@@ -242,6 +257,94 @@ void main() {
     expect((await a.sync(pair.drive)).state, OwnSyncState.synced);
   });
 
+  group('a copy just made that is not listed yet', () {
+    late SimWorld world;
+    late SimPhone first;
+    late SimPhone second;
+    setUp(() async {
+      world = SimWorld();
+      first = await world.phone('first');
+      second = await world.phone('second');
+      await first.addProvider('x');
+      await first.start(world.drive);
+      world.drive.unlisted.addAll(world.drive.objectsOf(world.copies[world.drive]!.setId).keys);
+    });
+    tearDown(() => world.close());
+
+    test('is not taken for gone by the phone that made it', () async {
+      expect((await first.sync(world.drive)).state, OwnSyncState.synced);
+    });
+
+    test('is not taken for gone by a phone that joins', () async {
+      await first.sync(world.drive);
+      await second.join(world.drive);
+      expect((await second.sync(world.drive)).state, OwnSyncState.notSyncedYet);
+    });
+
+    test('arrives on a phone that joined once it is listed', () async {
+      await first.sync(world.drive);
+      await second.join(world.drive);
+      await second.sync(world.drive);
+      world.drive.unlisted.clear();
+      await second.sync(world.drive);
+      expect(await second.values('SELECT id FROM care_provider'), ['x']);
+    });
+  });
+
+  test('a copy whose first object cannot be read just now is not taken for gone', () async {
+    final c = await pair.world.phone('c');
+    await c.join(pair.drive);
+    pair.drive.unreadable.addAll(objects().keys);
+    expect((await c.sync(pair.drive)).state, OwnSyncState.notSyncedYet);
+  });
+
+  group('an object that is listed but cannot be read for a while', () {
+    late Set<String> written;
+    setUp(() async {
+      final before = objects().keys.toSet();
+      await a.addProvider('x');
+      await a.sync(pair.drive);
+      written = objects().keys.toSet().difference(before);
+      pair.drive.unreadable.addAll(written);
+      await b.sync(pair.drive);
+    });
+
+    test('is not called synced', () async {
+      expect((await b.sync(pair.drive)).state, OwnSyncState.notSyncedYet);
+    });
+
+    test('arrives once it can be read', () async {
+      pair.drive.unreadable.clear();
+      await b.sync(pair.drive);
+      expect(await b.values('SELECT id FROM care_provider'), ['x']);
+    });
+
+    test('is not removed by the phone that cannot read it', () async {
+      for (final n in Iterable<int>.generate(12)) {
+        await b.addProvider('c$n');
+      }
+      await b.sync(pair.drive);
+      expect(written.difference(objects().keys.toSet()), isEmpty);
+    });
+
+    test('is not waited for once it was removed', () async {
+      for (final name in written) {
+        await pair.drive.delete(setId(), name);
+      }
+      expect((await b.sync(pair.drive)).state, OwnSyncState.synced);
+    });
+  });
+
+  test('nothing is sent while the choices cannot be read', () async {
+    await b.addProvider('x', name: 'Findable Clinic');
+    final before = objects().keys.toSet();
+    await a.choose(pair.drive, (p, e) => e.all(p, SyncKind.care, isOn: false));
+    await a.sync(pair.drive);
+    pair.drive.unreadable.addAll(objects().keys.toSet().difference(before));
+    await b.sync(pair.drive);
+    expect(await pair.world.readable(pair.drive), isNot(contains('Findable')));
+  });
+
   group('the cloud refuses', () {
     final refusals = <OwnSyncState, SyncStoreException>{
       OwnSyncState.offline: const SyncOfflineException(),
@@ -272,6 +375,8 @@ void main() {
     late SyncRunResult result;
     late Set<String> before;
     setUp(() async {
+      await a.addAllergy('before');
+      await pair.settle();
       await a.addProvider('x', name: 'Findable Clinic');
       before = objects().keys.toSet();
       pair.drive.onCall = onceBefore('put', () => discardOwner(a.db, owner: a.user));
@@ -284,8 +389,12 @@ void main() {
     test('deletes nothing in the cloud', () => expect(before.difference(objects().keys.toSet()), isEmpty));
 
     test('deletes nothing on the other phone', () async {
-      await b.addAllergy('y');
       await b.sync(pair.drive);
+      expect(await b.values('SELECT id FROM allergy'), ['before']);
+    });
+
+    test('leaves the other phone syncing', () async {
+      await b.addAllergy('y');
       expect((await b.sync(pair.drive)).state, OwnSyncState.synced);
     });
   });

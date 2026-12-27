@@ -137,6 +137,30 @@ void main() {
     expect(live.read<int>('c'), 1);
   });
 
+  group("own-cloud sync's marks of changed items, when an owner is left out", () {
+    late sqlite.Database raw;
+    setUp(() async {
+      for (final statement in [
+        "INSERT INTO own_sync_account (user_id) VALUES ('kept')",
+        "INSERT INTO own_sync_version (user_id, kind, entity, item_id, profile, bucket, state, rev) VALUES ('kept', 'care', 'care_provider', 'deleted_kept', 'self', 1, '{}', 1)",
+        "INSERT INTO own_sync_version (user_id, kind, entity, item_id, profile, bucket, state, rev) VALUES ('gone', 'care', 'care_provider', 'deleted_gone', 'self', 1, '{}', 1)",
+        "INSERT INTO own_sync_dirty (tbl, item_id, at) VALUES ('care_provider', 'cp_kept', 5), ('care_provider', 'deleted_kept', 6)",
+        "INSERT INTO own_sync_dirty (tbl, item_id, at) VALUES ('care_provider', 'cp_gone', 5), ('care_provider', 'deleted_gone', 6)",
+      ]) {
+        await db.customStatement(statement);
+      }
+      raw = openSnapshot(await snapshotter().export(snapshotKey, excludeOwners: {'gone'}));
+    });
+
+    int? markedAt(String id) =>
+        raw.select('SELECT at FROM own_sync_dirty WHERE item_id = ?', [id]).firstOrNull?.values.first as int?;
+
+    test('keep the time of a change of the others', () => expect(markedAt('cp_kept'), 5));
+    test('keep the time of a deletion of the others', () => expect(markedAt('deleted_kept'), 6));
+    test("name no row of the left-out owner's", () => expect(markedAt('cp_gone'), isNull));
+    test("name nothing the left-out owner deleted", () => expect(markedAt('deleted_gone'), isNull));
+  });
+
   test('without exclusions the snapshot keeps every owner and the cache', () async {
     final kept = await baseline('kept');
     final raw = openSnapshot(await snapshotter().export(snapshotKey));

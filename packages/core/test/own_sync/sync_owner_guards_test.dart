@@ -1,6 +1,9 @@
 import 'package:core/core.dart';
+import 'package:core/src/own_sync/status/scope_status.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'sim/sim_phones.dart';
 
 /// Moving, merging or removing an account's rows is never a deletion or an
 /// edit by the patient, so sync must not hear of it as one.
@@ -75,6 +78,18 @@ void main() {
     expect(await values('SELECT user_id FROM own_sync_cloud'), ['to']);
   });
 
+  test('moving an account into one that syncs has everything compared', () async {
+    await syncs('to');
+    await rekeyOwner(db, from: 'from', to: 'to', dropOutbox: false);
+    expect(await values('SELECT full_scan FROM own_sync_account'), [1]);
+  });
+
+  test('moving an account that syncs into one with data has everything compared', () async {
+    await syncs('from');
+    await rekeyOwner(db, from: 'from', to: 'to', dropOutbox: false);
+    expect(await values('SELECT full_scan FROM own_sync_account'), [1]);
+  });
+
   test('merging two accounts that sync keeps the copy of the one that stays', () async {
     await syncs('from');
     await syncs('to');
@@ -113,6 +128,115 @@ void main() {
       await backup.customStatement("INSERT INTO own_sync_account (user_id) VALUES ('other')");
       await mergeDatabase(into: db, from: backup);
       expect(await values('SELECT user_id FROM own_sync_account'), isEmpty);
+    });
+  });
+
+  group('two phones after an account change on one of them', () {
+    late SimPair pair;
+    late SimPhone a;
+    late SimPhone b;
+
+    /// An account that never synced, on [a]'s phone, with a family member.
+    late SimPhone offline;
+    setUp(() async {
+      pair = await SimPair.create();
+      (a, b) = (pair.a, pair.b);
+      offline = await pair.world.accountOn(a, 'offline');
+      await a.addProvider('shared', phone: '1');
+      await a.addAllergy('kept');
+      await pair.settle();
+      await offline.addProvider('moved');
+      await offline.addMember('kid');
+      await offline.addProvider('of-kid', profile: 'kid');
+    });
+    tearDown(() => pair.world.close());
+
+    Future<void> include(String profile) => a.choose(pair.drive, (p, e) => e.member(p, profile, isOn: true));
+
+    final changes = <String, Future<void> Function()>{
+      'going online': () async {
+        await rekeyOwner(a.db, from: a.user, to: 'user-online', dropOutbox: false);
+        a.useAccount('user-online');
+      },
+      'another account moved in': () => rekeyOwner(a.db, from: offline.user, to: a.user, dropOutbox: false),
+      'merging, then carrying on': () async {
+        await mergeOwner(a.db, from: offline.user, to: a.user);
+        await a.engine.resume();
+      },
+      'adding the other account as a family profile': () =>
+          adoptOwnerAsDependent(a.db, from: offline.user, to: a.user, displayName: 'Invented'),
+    };
+    for (final MapEntry(key: name, value: change) in changes.entries) {
+      test('$name: the other phone loses nothing', () async {
+        await change();
+        await pair.settle();
+        expect(
+          [
+            await b.values("SELECT id FROM care_provider WHERE id = 'shared'"),
+            await b.values('SELECT id FROM allergy'),
+          ],
+          [
+            ['shared'],
+            ['kept'],
+          ],
+        );
+      });
+
+      test('$name: an edit here reaches the other phone', () async {
+        await change();
+        await a.write("UPDATE care_provider SET phone = '2' WHERE id = 'shared'");
+        await pair.settle();
+        expect(await b.values("SELECT phone FROM care_provider WHERE id = 'shared'"), ['2']);
+      });
+
+      test('$name: an edit there reaches this phone', () async {
+        await change();
+        await b.write("UPDATE care_provider SET phone = '2' WHERE id = 'shared'");
+        await pair.settle();
+        expect(await a.values("SELECT phone FROM care_provider WHERE id = 'shared'"), ['2']);
+      });
+
+      test('$name: ends synced', () async {
+        await change();
+        await pair.settle();
+        expect((await a.sync(pair.drive)).state, OwnSyncState.synced);
+      });
+    }
+
+    for (final name in changes.keys.skip(1)) {
+      test('$name: a family member that came with it syncs once chosen', () async {
+        await changes[name]!();
+        await a.sync(pair.drive);
+        await include('kid');
+        await pair.settle();
+        expect(await b.values("SELECT id FROM care_provider WHERE health_profile_id = 'kid'"), ['of-kid']);
+      });
+    }
+
+    test("merging: the other account's own data reaches the other phone", () async {
+      await changes['merging, then carrying on']!();
+      await pair.settle();
+      expect(await b.values("SELECT id FROM care_provider WHERE id = 'moved'"), ['moved']);
+    });
+
+    test('merging: nothing is sent before the patient carries on', () async {
+      await mergeOwner(a.db, from: offline.user, to: a.user);
+      await pair.settle();
+      expect(await b.values("SELECT id FROM care_provider WHERE id = 'moved'"), isEmpty);
+    });
+
+    test('adding as a family profile: the person syncs under their own profile once chosen', () async {
+      await changes['adding the other account as a family profile']!();
+      await include('self-offline');
+      await pair.settle();
+      expect(await b.values("SELECT health_profile_id FROM care_provider WHERE id = 'moved'"), ['self-offline']);
+    });
+
+    test('removing the account: the other phone loses nothing', () async {
+      await discardOwner(a.db, owner: a.user);
+      await a.sync(pair.drive);
+      await b.sync(pair.drive);
+      expect(await b.values('SELECT id FROM care_provider'), ['shared']);
     });
   });
 }
