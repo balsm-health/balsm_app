@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/desktop_menu.dart';
 import 'package:app/balsm_app/routes.dart';
@@ -21,6 +23,10 @@ Iterable<PlatformMenuItem> _leaves(Iterable<PlatformMenuItem> items) => items.ex
 /// The save dialog: keeps what it was handed and writes nowhere.
 class _SaveDialog extends FilePickerPlatform with MockPlatformInterfaceMixin {
   final saved = <({String name, Uint8List bytes})>[];
+  final _saves = StreamController<void>.broadcast();
+
+  /// Completes at the next save.
+  Future<void> get next => _saves.stream.first;
 
   @override
   Future<Uri?> saveFile({
@@ -35,6 +41,7 @@ class _SaveDialog extends FilePickerPlatform with MockPlatformInterfaceMixin {
     WebOptions webOptions = const WebOptions(),
   }) async {
     saved.add((name: fileName, bytes: bytes));
+    _saves.add(null);
     return null;
   }
 }
@@ -78,10 +85,12 @@ void main() {
     return dialog;
   }
 
-  // Rasterising and writing the file both need the real event loop.
-  Future<void> save(WidgetTester tester, Future<void> Function() press) => tester.runAsync(() async {
+  // Rasterising needs the real event loop, for as long as the machine takes.
+  Future<void> save(WidgetTester tester, _SaveDialog dialog, Future<void> Function() press) =>
+      tester.runAsync(() async {
+        final saved = dialog.next;
         await press();
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await saved.timeout(const Duration(seconds: 30));
       });
 
   testWidgets('phones render the app untouched', (tester) async {
@@ -119,7 +128,7 @@ void main() {
         expect(state.tab, tab);
       }
 
-      await save(tester, () async => item(nav.menu_screenshot).onSelected!());
+      await save(tester, dialog, () async => item(nav.menu_screenshot).onSelected!());
       expect(dialog.saved.single.bytes.take(4), [0x89, 0x50, 0x4E, 0x47]);
       expect(dialog.saved.single.name, matches(r'^balsm-[0-9T-]+\.png$'));
     },
@@ -170,7 +179,7 @@ void main() {
 
       await tester.tap(find.text(nav.menu_actions));
       await tester.pumpAndSettle();
-      await save(tester, () async {
+      await save(tester, dialog, () async {
         await tester.tap(find.text(nav.menu_screenshot));
         await tester.pump();
       });
@@ -181,7 +190,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
       await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await save(tester, () async => tester.sendKeyEvent(LogicalKeyboardKey.keyS));
+      await save(tester, dialog, () async => tester.sendKeyEvent(LogicalKeyboardKey.keyS));
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       expect(calls, ['checkIn']);
