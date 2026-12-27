@@ -164,6 +164,20 @@ void main() {
       expect(screen.sync.asked, ['same care for test-child']);
     });
 
+    testWidgets('it asks about an adult first', (tester) async {
+      final screen = await open(tester, syncing(careForAll), people: ['test-adult']);
+      await tapId(tester, 'ownSync.same');
+      await tapId(tester, 'ownSync.answer.agree');
+      expect(screen.sync.asked, ['agree test-adult false', 'same care for test-adult']);
+    });
+
+    testWidgets('and leaves them out without agreement', (tester) async {
+      final screen = await open(tester, syncing(careForAll), people: ['test-adult']);
+      await tapId(tester, 'ownSync.same');
+      await tapId(tester, 'ownSync.cancel');
+      expect(screen.sync.asked, isEmpty);
+    });
+
     testWidgets('it is not offered to someone who follows', (tester) async {
       await open(tester, syncing(careForAll), people: ['test-child']);
       expect(byId('ownSync.same'), findsNothing);

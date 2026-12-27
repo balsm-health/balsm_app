@@ -189,7 +189,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   Future<void> turnOn(StorageTarget cloud, {String? password}) => _working(cloud, (work, watch) async {
         await work.engine.agree(SyncPolicy.selfProfile);
         await _startCopy(work, cloud, password: password, watch: watch);
-        final people = await _peopleToAdd(work);
+        final people = await _mayTakePart(work);
         await work.engine.updatePolicy(cloud.id, (policy, edits) => policy.withPeople(edits, people));
       });
 
@@ -216,9 +216,10 @@ class OwnSyncController extends Notifier<OwnSync> {
     );
   }
 
-  /// The family members who may sync without being asked about, by their id
-  /// in the cloud.
-  Future<List<String>> _peopleToAdd(_Work work) async {
+  /// Whose data may sync, by their id in the cloud: everyone but the adults
+  /// whose agreement was not confirmed. Whatever a screen asks for, nobody
+  /// else is ever brought in.
+  Future<Set<String>> _mayTakePart(_Work work) async {
     final agreed = (await work.engine.agreements()).keys.toSet();
     final ids = await work.engine.profileIds();
     final allowed = await Future.wait(
@@ -226,7 +227,7 @@ class OwnSyncController extends Notifier<OwnSync> {
         (p) async => await mayOwnSync(work.db, p.key, agreed, now: work.ports.now()) ? p.value : null,
       ),
     );
-    return allowed.nonNulls.toList();
+    return allowed.nonNulls.toSet();
   }
 
   /// Joins [copy], after the patient said it is theirs and saw what will
@@ -263,7 +264,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       final setId = (await work.runner.copies())[cloud];
       await work.engine.stopHere(cloud.id);
       await _startCopy(work, cloud, password: password, watch: watch);
-      final people = await _peopleToAdd(work);
+      final people = await _mayTakePart(work);
       await work.engine.updatePolicy(
         cloud.id,
         (policy, edits) => former == null ? policy.withPeople(edits, people) : policy.like(former, edits),
@@ -341,17 +342,32 @@ class OwnSyncController extends Notifier<OwnSync> {
 
   /// Turns [kinds] on or off in each of [clouds], for [profiles] (ids in the
   /// cloud; empty means "All profiles"), and syncs.
-  Future<void> choose(Map<StorageTarget, bool> clouds, Iterable<SyncKind> kinds, {Set<String> profiles = const {}}) =>
-      _changeChoices(
-        clouds.keys,
-        (cloud, policy, edits) => policy.choosing(edits, kinds: kinds, profiles: profiles, isOn: clouds[cloud]!),
-      );
+  Future<void> choose(
+    Map<StorageTarget, bool> clouds,
+    Iterable<SyncKind> kinds, {
+    Set<String> profiles = const {},
+  }) async {
+    final mayTakePart = await _mayTakePart(_mustWork);
+    await _changeChoices(
+      clouds.keys,
+      (cloud, policy, edits) => policy.choosing(
+        edits,
+        kinds: kinds,
+        profiles: profiles,
+        mayTakePart: mayTakePart,
+        isOn: clouds[cloud]!,
+      ),
+    );
+  }
 
   /// "Use the same as all profiles", in every cloud.
-  Future<void> followAll(SyncKind kind, Set<String> profiles) => _changeChoices(
-        state.clouds.keys,
-        (_, policy, edits) => policy.followingAll(edits, kinds: [kind], profiles: profiles),
-      );
+  Future<void> followAll(Iterable<SyncKind> kinds, Set<String> profiles) async {
+    final mayTakePart = await _mayTakePart(_mustWork);
+    await _changeChoices(
+      state.clouds.keys,
+      (_, policy, edits) => policy.followingAll(edits, kinds: kinds, profiles: profiles, mayTakePart: mayTakePart),
+    );
+  }
 
   Future<void> addNewProfiles({required bool isOn}) => _changeChoices(
         state.clouds.keys,

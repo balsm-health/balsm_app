@@ -145,7 +145,8 @@ class RecordingSync extends OwnSyncController {
       _ask('choose ${clouds.values.single ? 'on' : 'off'} ${kinds.map((k) => k.name).join('+')} '
           'for ${profiles.isEmpty ? 'all' : profiles.join('+')}');
   @override
-  Future<void> followAll(SyncKind kind, Set<String> profiles) => _ask('same ${kind.name} for ${profiles.join('+')}');
+  Future<void> followAll(Iterable<SyncKind> kinds, Set<String> profiles) =>
+      _ask('same ${kinds.map((k) => k.name).join('+')} for ${profiles.join('+')}');
   @override
   Future<void> addNewProfiles({required bool isOn}) => _ask('new profiles $isOn');
   @override

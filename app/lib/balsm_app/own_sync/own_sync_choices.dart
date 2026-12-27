@@ -51,36 +51,39 @@ class OwnSyncChoices {
 /// The changes "Profiles and data" makes to one cloud's choices.
 extension OwnSyncEdits on SyncPolicy {
   /// [kinds] on or off, for [profiles] or, when that is empty, for everyone
-  /// who has no own choice.
+  /// who has no own choice. Nothing is turned on for someone who is not among
+  /// [mayTakePart], and turning a kind off brings nobody in.
   SyncPolicy choosing(
     PolicyEdits edits, {
     required Iterable<SyncKind> kinds,
     required Iterable<String> profiles,
+    required Set<String> mayTakePart,
     required bool isOn,
-  }) =>
-      profiles.isEmpty
-          ? kinds.fold(this, (all, kind) => edits.all(all, kind, isOn: isOn))
-          : profiles.fold(
-              this,
-              (all, profile) => kinds.fold(
-                all._takingPart(edits, profile),
-                (all, kind) => edits.own(all, profile, kind, isOn: isOn),
-              ),
-            );
+  }) {
+    if (profiles.isEmpty) return kinds.fold(this, (all, kind) => edits.all(all, kind, isOn: isOn));
+    return profiles.where((p) => isOn ? mayTakePart.contains(p) : takesPart(p)).fold(
+          this,
+          (all, profile) => kinds.fold(
+            all._takingPart(edits, profile),
+            (all, kind) => edits.own(all, profile, kind, isOn: isOn),
+          ),
+        );
+  }
 
-  /// "Use the same as all profiles".
+  /// "Use the same as all profiles", for those among [mayTakePart].
   SyncPolicy followingAll(
     PolicyEdits edits, {
     required Iterable<SyncKind> kinds,
     required Iterable<String> profiles,
+    required Set<String> mayTakePart,
   }) =>
-      profiles.fold(
-        this,
-        (all, profile) => kinds.fold(
-          all._takingPart(edits, profile),
-          (all, kind) => edits.same(all, profile, kind),
-        ),
-      );
+      profiles.where(mayTakePart.contains).fold(
+            this,
+            (all, profile) => kinds.fold(
+              all._takingPart(edits, profile),
+              (all, kind) => edits.same(all, profile, kind),
+            ),
+          );
 
   /// A profile that did not sync takes part from here on, but only with what
   /// is chosen for it: what everyone else syncs does not come along unasked.

@@ -117,6 +117,12 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     await _work((c) => c.choose(changes, _syncKinds, profiles: agreed.cloudIds));
   }
 
+  Future<void> _follow() async {
+    final agreed = await _askAdults();
+    if (!mounted || agreed.isEmpty) return;
+    await _work((c) => c.followAll(_syncKinds, agreed.cloudIds));
+  }
+
   /// Those of the people who may sync: an adult only once they agreed.
   Future<List<OwnSyncPerson>> _askAdults() async {
     final left = <OwnSyncPerson>{};
@@ -236,11 +242,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   variant: BtnVariant.ghost,
                   accent: s.accent,
                   ar: s.rtl,
-                  onTap: view.isBusy
-                      ? null
-                      : () => unawaited(
-                            _work((c) => Future.forEach(_syncKinds, (k) => c.followAll(k, _profiles))),
-                          ),
+                  onTap: view.isBusy ? null : () => unawaited(_follow()),
                 ),
               ),
             ],

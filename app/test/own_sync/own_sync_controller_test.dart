@@ -321,7 +321,7 @@ void main() {
 
     test('"Use the same as all profiles" ends it', () async {
       await a.controller.choose({drive: false}, [SyncKind.care], profiles: {'child'});
-      await a.controller.followAll(SyncKind.care, {'child'});
+      await a.controller.followAll([SyncKind.care], {'child'});
       expect(of({'child'}).isOwn(SyncKind.care), isFalse);
     });
 
@@ -330,8 +330,51 @@ void main() {
     });
 
     test('a first choice for someone brings only that kind', () async {
+      await a.controller.agreeFor('adult', follows: false);
       await a.controller.choose({drive: true}, [SyncKind.medical], profiles: {'adult'});
       expect(of({'adult'}).cloudsOf(SyncKind.care), isEmpty);
+    });
+
+    group('an adult who was never asked never takes part:', () {
+      Future<void> careFor(Set<String> profiles, {required bool isOn}) =>
+          a.controller.choose({drive: isOn}, [SyncKind.care], profiles: profiles);
+
+      test('by "Use the same as all profiles"', () async {
+        await a.controller.followAll([SyncKind.care], {'adult'});
+        expect(a.policy.takesPart('adult'), isFalse);
+      });
+
+      test('by turning a kind on for them', () async {
+        await careFor({'adult'}, isOn: true);
+        expect(a.policy.takesPart('adult'), isFalse);
+      });
+
+      test('by turning a kind on for a child and them', () async {
+        await careFor({'child', 'adult'}, isOn: true);
+        expect(a.policy.takesPart('adult'), isFalse);
+      });
+
+      test('by turning a kind off for them', () async {
+        await careFor({'adult'}, isOn: false);
+        expect(a.policy.takesPart('adult'), isFalse);
+      });
+
+      test('so a kind turned on for everyone later does not sync for them', () async {
+        await careFor({'child', 'adult'}, isOn: false);
+        await a.controller.choose({drive: true}, [SyncKind.medical]);
+        expect(a.policy.isOn('adult', SyncKind.medical), isFalse);
+      });
+
+      test('by "Add new profiles automatically"', () async {
+        await a.controller.addNewProfiles(isOn: false);
+        await a.controller.addNewProfiles(isOn: true);
+        expect(a.policy.takesPart('adult'), isFalse);
+      });
+    });
+
+    test('a choice for a child and an adult still counts for the child', () async {
+      await a.controller.choose({drive: false}, [SyncKind.care], profiles: {'child', 'adult'});
+      expect(a.policy.isOn('child', SyncKind.care), isFalse);
     });
 
     test('the switch for new profiles is kept', () async {
