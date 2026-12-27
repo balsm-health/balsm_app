@@ -1,0 +1,451 @@
+import 'package:collection/collection.dart';
+import 'package:drift/drift.dart';
+
+import '../clock/sync_stamp.dart';
+import '../crypto/sync_envelope.dart';
+import '../crypto/sync_exceptions.dart';
+import '../crypto/sync_keys.dart';
+import '../crypto/sync_set_header.dart';
+import '../merge/item_merge.dart';
+import '../merge/item_state.dart';
+import '../model/sync_kind.dart';
+import '../model/sync_table_map.dart';
+import '../policy/sync_policy.dart';
+import '../status/scope_status.dart';
+import '../store/sync_store.dart';
+import '../track/change_capture.dart';
+import '../track/cloud_ids.dart';
+import '../track/item_rows.dart';
+import '../track/item_states.dart';
+import 'cloud_objects.dart';
+import 'in_turn.dart';
+import 'sync_accounts.dart';
+import 'sync_apply.dart';
+import 'sync_body.dart';
+import 'sync_run_result.dart';
+
+/// One run against one cloud: read the choices, read what changed, merge,
+/// write back, tidy up. It may stop anywhere; the next run carries on.
+///
+/// Reading comes first and can fail without a trace: nothing is written to
+/// the phone or the cloud until everything to be merged has been opened.
+class SyncRun {
+  SyncRun({
+    required GeneratedDatabase db,
+    required String userId,
+    required this.cloud,
+    required SyncStore store,
+    required this.keys,
+    required this.now,
+    required this.kinds,
+    required this.mayAddProfile,
+  })  : _db = db,
+        _userId = userId,
+        _store = store,
+        _accounts = SyncAccounts(db, userId),
+        _states = ItemStates(db, userId),
+        _rows = ItemRows(db, userId),
+        _capture = ChangeCapture(db, userId);
+
+  final GeneratedDatabase _db;
+  final String _userId;
+  final String cloud;
+  final SyncStore _store;
+  final SyncKeys keys;
+  final DateTime Function() now;
+
+  /// The kinds that sync in this version of the app.
+  final Set<SyncKind> kinds;
+  final Future<bool> Function(String localProfile) mayAddProfile;
+  final SyncAccounts _accounts;
+  final ItemStates _states;
+  final ItemRows _rows;
+  final ChangeCapture _capture;
+
+  late final SyncEnvelope _envelope = SyncEnvelope(keys);
+  late CloudObjects _objects;
+  late ClockCorrection _correction;
+  late String _phone;
+
+  /// Set when something changed under the run: there is more to do.
+  bool _isBehind = false;
+
+  static const _policyBucket = 'policy';
+
+  Future<SyncRunResult> call() async {
+    final copy = await _accounts.copyIn(cloud);
+    if (copy == null) return const SyncRunResult(state: SyncState.off);
+    if (await _accounts.isPaused()) return _all(SyncState.pausedAccount, copy.policy);
+    try {
+      return await _run(copy);
+    } on SyncTooNewException {
+      return _all(SyncState.appTooOld, copy.policy);
+    } on SyncWrongKeyException {
+      return _all(SyncState.needsPassword, copy.policy);
+    } on SyncStoreException catch (e) {
+      return _all(
+        switch (e) {
+          SyncOfflineException() => SyncState.offline,
+          SyncSignedOutException() => SyncState.signedOut,
+          SyncStoreFullException() => SyncState.cloudFull,
+          SyncStoreFailedException() => SyncState.failed,
+        },
+        (await _accounts.copyIn(cloud))?.policy,
+      );
+    }
+  }
+
+  Future<SyncRunResult> _run(SyncedCopy copy) async {
+    _phone = await _accounts.phoneId();
+    final cloudTime = await _store.serverTime();
+    _correction = ClockCorrection.between(phone: now(), cloud: cloudTime);
+    _objects = CloudObjects(_db, _store, userId: _userId, cloud: cloud, setId: copy.setId);
+    // Read again: taking a new phone id forgets where the last look ended.
+    await _objects.refresh((await _accounts.copyIn(cloud))!.cursor, cloudTime: cloudTime);
+    if (!await _hasHeader()) return _all(SyncState.copyGone, copy.policy);
+
+    final before = copy.policy;
+    final policy = await _readPolicy();
+    if (policy == null) return _all(SyncState.notSyncedYet, before);
+    final scopes = policy.scopes.where((s) => _supports(s.kind)).toSet();
+    final tags = await _tagsOf(scopes);
+    final paused = await _capture.paused();
+    bool isPaused(SyncScope s) => paused.contains((kind: s.kind, profile: s.profile));
+    final toRead = tags.entries.where((t) => !isPaused(t.value.scope)).map((t) => t.key).toSet();
+    final (:opened, :damaged) = await _open(toRead);
+
+    await _writePolicy(policy);
+    final unknown = await _merge(opened);
+    final nowPaused = await _capture.paused();
+    await inTurn(
+      tags.entries.where((t) => !nowPaused.contains((kind: t.value.scope.kind, profile: t.value.scope.profile))),
+      (t) => _writeBucket(t.value.scope, t.value.index, t.key),
+    );
+    await _removeFormer(policy);
+
+    final stale = await _staleScopes(tags);
+    final states = scopes.where((s) => SyncKind.tryParse(s.kind)?.isChoice ?? true).map(
+          (s) => _status(
+            s,
+            nowPaused.contains((kind: s.kind, profile: s.profile))
+                ? SyncState.pausedDeletions
+                : damaged.any((o) => tags[o.tag]?.scope == s)
+                    ? SyncState.failed
+                    : _isBehind || stale.contains(s) || unknown.contains(s.profile)
+                        ? SyncState.notSyncedYet
+                        : SyncState.synced,
+          ),
+        );
+    final turnedOff = _turnedOffElsewhere(before, policy);
+    final all = [...states, ...turnedOff.map((s) => _status(s, SyncState.turnedOffElsewhere))];
+    final isDamaged = damaged.isNotEmpty;
+    final worst = isDamaged && !states.any((s) => s.state.index <= SyncState.failed.index)
+        ? SyncState.failed
+        : ScopeStatus.mostUrgent(states)?.state ?? SyncState.off;
+    return SyncRunResult(
+      state: worst,
+      scopes: all,
+      unknownProfiles: unknown.toList(),
+      syncedAt: worst == SyncState.synced ? _correction.apply(now()) : null,
+    );
+  }
+
+  bool _supports(String kind) => switch (SyncKind.tryParse(kind)) {
+        final known? => !known.isChoice || kinds.contains(known),
+        null => false,
+      };
+
+  /// Whether the copy is still there. Throws when [keys] do not open it.
+  Future<bool> _hasHeader() async {
+    final headers = await _objects.tagged(SyncSetHeader.tag);
+    if (headers.any((h) => h.isMerged)) return true;
+    final read = (await inTurn(headers, (h) async {
+      final bytes = await _objects.bytesOf(h);
+      return bytes == null ? null : (object: h, isOpened: await SyncSetHeader.decode(bytes).isOpenedBy(keys));
+    }))
+        .nonNulls
+        .toList();
+    final mine = read.where((h) => h.isOpened).firstOrNull;
+    if (read.isNotEmpty && mine == null) throw const SyncWrongKeyException();
+    if (mine != null) await _objects.markMerged(mine.object, content: '');
+    return mine != null;
+  }
+
+  // The choice list.
+
+  /// The cloud's choices and this phone's as one. Null when neither has any,
+  /// or the cloud's could not be read: without them nothing may be sent.
+  Future<SyncPolicy?> _readPolicy() async {
+    final tag = await keys.tagOf(_policyBucket);
+    final (:opened, :damaged) = await _open({tag});
+    if (damaged.isNotEmpty) throw const SyncStoreFailedException();
+    final read = opened.map((o) => (object: o.object, body: o.body, policy: SyncBody.policyFrom(o.body))).toList();
+    final ids = await CloudIds.load(_db, _userId);
+    final asked = await inTurn(
+      ids.profiles,
+      (p) async => (profile: ids.profileOut(p)!, isAllowed: await mayAddProfile(p)),
+    );
+    return _db.transaction(() async {
+      final mine = (await _accounts.copyIn(cloud))!.policy;
+      final merged = read.map((r) => r.policy).fold(mine, (a, b) => a?.merge(b) ?? b);
+      if (merged == null) return null;
+      final policy = merged.addsNewProfiles
+          ? asked.where((p) => p.isAllowed && !merged.members.containsKey(p.profile)).fold(
+                merged,
+                (all, p) => all.withMember(p.profile, isOn: true, at: _correction.apply(now()), phone: _phone),
+              )
+          : merged;
+      await _accounts.keepPolicy(cloud, policy);
+      await Future.forEach(
+        read,
+        (r) => _objects.markMerged(r.object, content: SyncBody.fingerprintOf(r.body)),
+      );
+      return policy;
+    });
+  }
+
+  Future<void> _writePolicy(SyncPolicy policy) async {
+    final tag = await keys.tagOf(_policyBucket);
+    final body = SyncBody.ofPolicy(policy);
+    await _objects.keepOnly(tag, content: SyncBody.fingerprintOf(body), revision: 0, seal: (n) => _seal(body, n, tag));
+  }
+
+  // Reading.
+
+  /// Opens every object under [tags] that is not merged yet. One another
+  /// phone replaced meanwhile is left for the next run; a damaged one is
+  /// reported and never removed.
+  Future<({List<_Opened> opened, List<KnownObject> damaged})> _open(Set<String> tags) async {
+    final waiting = (await _objects.all()).where((o) => !o.isMerged && tags.contains(o.tag));
+    final damaged = <KnownObject>[];
+    final opened = await inTurn(waiting, (object) async {
+      final bytes = await _objects.bytesOf(object);
+      if (bytes == null) {
+        _isBehind = true;
+        await _objects.forget(object.name);
+        return null;
+      }
+      try {
+        final body = await _envelope.open(bytes, setId: _objects.setId, name: object.name, tag: object.tag);
+        final items = body['i'] == null ? const <StoredItem>[] : SyncBody.itemsFrom(body, writtenAt: object.createdAt);
+        return _Opened(object, body, items);
+      } on SyncObjectException {
+        damaged.add(object);
+        return null;
+      }
+    });
+    return (opened: opened.nonNulls.toList(), damaged: damaged);
+  }
+
+  // Merging.
+
+  /// Takes in this phone's own changes, then the cloud's, in one transaction.
+  /// Gives the cloud's profiles that are not known here.
+  Future<Set<String>> _merge(List<_Opened> opened) => _db.transaction(() async {
+        final mustRetry = await _accounts.isFullScan();
+        await _look();
+        final incoming = opened.expand((o) => o.items).groupListsBy((i) => i.key);
+        final waiting = mustRetry || opened.isNotEmpty
+            ? (await _states.held()).where((s) => syncEntityNamed(s.entity) != null).map((s) => s.key)
+            : const <ItemKey>[];
+        final known = await _known({...incoming.keys, ...waiting});
+        final arrivals = {...incoming.keys, ...waiting}
+            .map((key) => _joined(key, incoming[key] ?? const [], known[key] ?? const {}))
+            .nonNulls
+            .toList();
+        final isJoined = await _accounts.isJoined(cloud);
+        final ids = await CloudIds.load(_db, _userId);
+        await SyncApply(
+          _db,
+          _userId,
+          now: now(),
+          addsProfiles: isJoined || ids.profiles.length <= 1,
+        ).run(arrivals);
+        await Future.forEach(
+          opened,
+          (o) => _objects.markMerged(o.object, content: SyncBody.fingerprintOf(o.body)),
+        );
+        final after = await CloudIds.load(_db, _userId);
+        final unknown = (await _states.held())
+            .map((s) => s.profile)
+            .where((p) => p.isNotEmpty && after.profileIn(p) == null)
+            .toSet();
+        if (!isJoined && unknown.isEmpty) await _accounts.setJoined(cloud);
+        return unknown;
+      });
+
+  /// The states of [keys] with their values, by item and kind.
+  Future<Map<ItemKey, Map<String, StoredItem>>> _known(Set<ItemKey> keys) async {
+    final byEntity = keys.groupListsBy((k) => k.entity);
+    final families = await inTurn(byEntity.entries, (e) async {
+      final stored = await _states.ofEntity(e.key, itemIds: e.value.map((k) => k.itemId));
+      return _withValues(e.key, stored);
+    });
+    return familiesOf(families.expand((f) => f));
+  }
+
+  Future<List<StoredItem>> _withValues(String entityName, List<StoredItem> stored) async {
+    final entity = syncEntityNamed(entityName);
+    if (entity == null) return stored;
+    final ids = await CloudIds.load(_db, _userId);
+    final rows = Map.fromEntries(
+      (await _rows.read(entity, ids, localIds: stored.map((s) => ids.itemIn(entity, s.itemId)).nonNulls))
+          .map((r) => MapEntry(r.itemId, r)),
+    );
+    return stored
+        .map(
+          (s) => StoredItem(
+            entity: s.entity,
+            itemId: s.itemId,
+            kind: s.kind,
+            profile: s.profile,
+            isHeld: s.isHeld,
+            needsReview: s.needsReview,
+            state: ItemStates.withRowValues(s.state, rows[s.itemId]).copyWith(
+              carried: rows[s.itemId]?.carried.isNotEmpty ?? false ? rows[s.itemId]!.carried : null,
+            ),
+          ),
+        )
+        .toList();
+  }
+
+  /// Null when the cloud says nothing new about an item that is in place.
+  Arrival? _joined(ItemKey key, List<StoredItem> incoming, Map<String, StoredItem> stored) {
+    final merge = ItemMerge(syncEntityNamed(key.entity));
+    final known = stored.map((kind, s) => MapEntry(kind, s.state));
+    final all = incoming.fold(
+      known,
+      (states, i) => {...states, i.kind: states[i.kind] == null ? i.state : merge.join(states[i.kind]!, i.state)},
+    );
+    final merged = merge.resolve(all);
+    if (incoming.isNotEmpty && _text(merged.states) == _text(known)) return null;
+    return Arrival(key: key, profile: [...stored.values, ...incoming].first.profile, merged: merged);
+  }
+
+  static String _text(Map<String, ItemState> states) =>
+      canonicalJson(states.map((k, s) => MapEntry(k, s.toJson(forCloud: true)..remove(ItemState.carriedKey))));
+
+  Future<void> _look() => _capture.run(now: now(), at: _correction.apply, phone: _phone);
+
+  // Writing.
+
+  Future<Map<String, _Bucket>> _tagsOf(Set<SyncScope> scopes) async => Map.fromEntries(
+        await inTurn(
+          scopes.expand((s) => Iterable.generate(s.buckets, (i) => _Bucket(s, i))),
+          (b) async => MapEntry(await keys.tagOf(b.scope.bucketName(b.index)), b),
+        ),
+      );
+
+  Future<void> _writeBucket(SyncScope scope, int index, String tag) async {
+    final tagged = await _objects.tagged(tag);
+    final revision = (await _states.revisions(
+      kind: scope.kind,
+      profile: scope.profile,
+      buckets: scope.buckets,
+    ))[index];
+    if (revision == null || CloudObjects.isUpToDate(tagged, revision)) return;
+    final (:items, revision: upTo) = await _db.transaction(() async {
+      await _look();
+      final stored = await _states.inBucket(
+        kind: scope.kind,
+        profile: scope.profile,
+        buckets: scope.buckets,
+        index: index,
+      );
+      final filled = await inTurn(
+        stored.groupListsBy((s) => s.entity).entries,
+        (e) => _withValues(e.key, e.value),
+      );
+      return (items: filled.expand((i) => i).toList(), revision: await _states.revision());
+    });
+    if (items.expand((i) => i.state.groups.values).expand((v) => v).any((v) => v.value == null)) {
+      // Never send an item with a part missing.
+      _isBehind = true;
+      return;
+    }
+    final body = SyncBody.ofBucket(scope, index, items);
+    await _objects.keepOnly(
+      tag,
+      content: SyncBody.fingerprintOf(body),
+      revision: upTo,
+      seal: (name) => _seal(body, name, tag),
+    );
+  }
+
+  Future<Uint8List> _seal(Map<String, Object?> body, String name, String tag) =>
+      _envelope.seal(body, setId: _objects.setId, name: name, tag: tag);
+
+  /// What was turned off is removed from the cloud, whoever wrote it.
+  Future<void> _removeFormer(SyncPolicy policy) async {
+    final former = await _tagsOf(policy.formerScopes);
+    await inTurn((await _objects.all()).where((o) => former.containsKey(o.tag)), _objects.remove);
+  }
+
+  /// Those with a change that is not in the cloud yet, one made during this
+  /// run included.
+  Future<Set<SyncScope>> _staleScopes(Map<String, _Bucket> tags) async {
+    await _db.transaction(_look);
+    final byTag = (await _objects.all()).groupListsBy((o) => o.tag);
+    final stale = await inTurn(tags.entries.groupListsBy((t) => t.value.scope).entries, (s) async {
+      final revisions = await _states.revisions(kind: s.key.kind, profile: s.key.profile, buckets: s.key.buckets);
+      return s.value.any((t) {
+        final revision = revisions[t.value.index];
+        return revision != null && !CloudObjects.isUpToDate(byTag[t.key] ?? const [], revision);
+      })
+          ? s.key
+          : null;
+    });
+    return stale.nonNulls.toSet();
+  }
+
+  // What to say.
+
+  static Iterable<SyncScope> _turnedOffElsewhere(SyncPolicy? before, SyncPolicy after) {
+    final on = after.scopes.map((s) => (s.kind, s.profile)).toSet();
+    return (before?.scopes ?? const <SyncScope>{})
+        .where((s) => !on.contains((s.kind, s.profile)) && (SyncKind.tryParse(s.kind)?.isChoice ?? false));
+  }
+
+  ScopeStatus _status(SyncScope s, SyncState state) =>
+      ScopeStatus(cloud: cloud, kind: s.kind, profile: s.profile, state: state);
+
+  /// The run could not finish: everything that syncs here is in [state].
+  Future<SyncRunResult> _all(SyncState state, SyncPolicy? policy) async => SyncRunResult(
+        state: state,
+        scopes: [
+          ...?policy?.scopes
+              .where((s) => _supports(s.kind) && (SyncKind.tryParse(s.kind)?.isChoice ?? false))
+              .map((s) => _status(s, state)),
+          ...await _waitingToBeRemoved(policy),
+        ],
+      );
+
+  Future<List<ScopeStatus>> _waitingToBeRemoved(SyncPolicy? policy) async {
+    if (policy == null) return const [];
+    final on = policy.scopes.map((s) => (s.kind, s.profile)).toSet();
+    final former = await _tagsOf(policy.formerScopes);
+    final present = await _accounts.tagsIn(cloud);
+    return former.entries
+        .where((t) => present.contains(t.key))
+        .map((t) => t.value.scope)
+        .where((s) => !on.contains((s.kind, s.profile)))
+        .toSet()
+        .map((s) => _status(s, SyncState.waitingToRemove))
+        .toList();
+  }
+}
+
+class _Opened {
+  const _Opened(this.object, this.body, this.items);
+
+  final KnownObject object;
+  final Map<String, Object?> body;
+  final List<StoredItem> items;
+}
+
+class _Bucket {
+  const _Bucket(this.scope, this.index);
+
+  final SyncScope scope;
+  final int index;
+}

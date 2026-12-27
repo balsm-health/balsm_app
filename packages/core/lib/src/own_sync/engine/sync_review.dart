@@ -1,0 +1,50 @@
+import 'package:meta/meta.dart';
+
+import '../clock/sync_stamp.dart';
+import '../merge/item_state.dart';
+import '../track/item_states.dart';
+
+/// "Changed on two phones": an item the patient has to decide about.
+/// Holds health data; never log one.
+@immutable
+class SyncReview {
+  const SyncReview({
+    required this.key,
+    required this.kind,
+    required this.profile,
+    required this.versions,
+    required this.deletedAt,
+  });
+
+  final ItemKey key;
+  final String kind;
+
+  /// The profile's id in the cloud.
+  final String profile;
+
+  /// The groups of fields with more than one version, oldest first.
+  final Map<String, List<ReviewVersion>> versions;
+
+  /// When it was deleted on one phone while the other edited it; null when it
+  /// was not.
+  final DateTime? deletedAt;
+
+  @override
+  String toString() => 'SyncReview(hidden)';
+}
+
+/// One version of a group of fields, and when it was made.
+@immutable
+class ReviewVersion {
+  const ReviewVersion({required this.stamp, required this.value, required this.isInUse});
+
+  final SyncStamp stamp;
+  final Values value;
+  final bool isInUse;
+
+  /// Null for what was there before sync was turned on.
+  DateTime? get changedAt => stamp.isStarting ? null : stamp.time;
+
+  @override
+  String toString() => 'ReviewVersion(hidden)';
+}

@@ -27,7 +27,7 @@ void main() {
     final columns = {...e.columns, ...e.localColumns, ...e.fileColumns};
     return {
       ...all,
-      e.table: {...?all[e.table], ...columns}
+      e.table: {...?all[e.table], ...columns},
     };
   });
   decided.entries.map((e) => (e.key, e.value)).forEach((entry) {
@@ -37,14 +37,14 @@ void main() {
     });
   });
 
-  children.forEach((child) {
+  for (final child in children) {
     test('every column of ${child.table} is decided, and exists', () async {
       expect(
         await names("SELECT name FROM pragma_table_info('${child.table}')"),
         {child.parentColumn, ...child.columns},
       );
     });
-  });
+  }
 
   test('every column of $kProvenanceTable is decided, and exists', () async {
     expect(

@@ -91,11 +91,13 @@ class SyncStamp implements Comparable<SyncStamp> {
 class ClockCorrection {
   const ClockCorrection._(this.offset);
 
-  /// Differences up to [tolerance] are left alone: the answer itself takes
-  /// time to arrive.
+  /// A phone behind by up to [tolerance] is left alone: the answer itself
+  /// takes time to arrive. One that is ahead is always corrected: a change
+  /// stamped later than the cloud's own time would be read as made earlier on
+  /// the other phone, and the two would disagree about which is newer.
   factory ClockCorrection.between({required DateTime phone, required DateTime cloud}) {
     final offset = cloud.difference(phone);
-    return offset.abs() > tolerance ? ClockCorrection._(offset) : none;
+    return offset.isNegative || offset > tolerance ? ClockCorrection._(offset) : none;
   }
 
   static const none = ClockCorrection._(Duration.zero);

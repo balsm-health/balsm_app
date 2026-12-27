@@ -61,7 +61,8 @@ const _tables = <String>[
     PRIMARY KEY (user_id, cloud_profile)
   )''',
   // What is known of each item (`ItemState`): stamps and fingerprints, and
-  // values only where the row does not hold them. `held` marks an item that
+  // values only where the row does not hold them. `content`: more than a mark
+  // that it is gone. `held` marks an item that
   // cannot be put in its place yet.
   '''
   CREATE TABLE IF NOT EXISTS own_sync_version (
@@ -73,6 +74,7 @@ const _tables = <String>[
     bucket INTEGER NOT NULL,
     state TEXT NOT NULL,
     rev INTEGER NOT NULL,
+    content INTEGER NOT NULL DEFAULT 0,
     held INTEGER NOT NULL DEFAULT 0,
     needs_review INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, kind, entity, item_id)

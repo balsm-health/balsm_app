@@ -1,0 +1,438 @@
+import 'dart:convert';
+
+import 'package:collection/collection.dart';
+import 'package:drift/drift.dart';
+import 'package:meta/meta.dart';
+
+import '../clock/sync_stamp.dart';
+import '../merge/item_merge.dart';
+import '../merge/item_state.dart';
+import '../model/sync_entity.dart';
+import '../model/sync_table_map.dart';
+import '../track/cloud_ids.dart';
+import '../track/item_rows.dart';
+import '../track/item_states.dart';
+import '../track/sync_schema.dart';
+import 'in_turn.dart';
+
+/// An item as merged, to be put into the app's tables.
+@immutable
+class Arrival {
+  const Arrival({required this.key, required this.profile, required this.merged});
+
+  final ItemKey key;
+  final String profile;
+  final MergedItem merged;
+}
+
+/// Puts merged items into the app's tables and remembers what was decided.
+/// An item that cannot be placed yet is kept and tried again later; it never
+/// stops the others.
+class SyncApply {
+  SyncApply(this._db, this._userId, {required this.now, required this.addsProfiles})
+      : _rows = ItemRows(_db, _userId),
+        _states = ItemStates(_db, _userId);
+
+  final GeneratedDatabase _db;
+  final String _userId;
+  final DateTime now;
+
+  /// Whether a family member this phone does not know may be added without
+  /// asking whether it is one it has.
+  final bool addsProfiles;
+  final ItemRows _rows;
+  final ItemStates _states;
+
+  /// Runs inside the caller's transaction.
+  Future<void> run(List<Arrival> arrivals) async {
+    if (arrivals.isEmpty) return;
+    final extras = await withoutSyncTracking(_db, () async {
+      final byEntity = arrivals.groupListsBy((a) => a.key.entity);
+      await Future.forEach(kSyncEntities.reversed, (e) => _remove(e, _where(byEntity[e.name], isDeleted: true)));
+      await Future.forEach(kSyncEntities, (e) => _place(e, _where(byEntity[e.name], isDeleted: false)));
+      // Items only a newer app version knows are kept and passed on.
+      await Future.forEach(
+        arrivals.where((a) => syncEntityNamed(a.key.entity) == null),
+        (a) => _states.keep(a.key, a.merged, profile: a.profile, live: null, isHeld: true),
+      );
+      return byEntity.containsKey('emergency_contact') ? await _extraPrimaryContacts() : const <String>[];
+    });
+    // An ordinary change of this phone's, so the others hear of it.
+    await Future.forEach(
+      extras,
+      (id) => _db.customStatement('UPDATE emergency_contact SET is_primary = 0 WHERE id = ?', [id]),
+    );
+  }
+
+  static List<Arrival> _where(List<Arrival>? arrivals, {required bool isDeleted}) =>
+      (arrivals ?? const []).where((a) => a.merged.isDeleted == isDeleted).toList();
+
+  // Removing.
+
+  Future<void> _remove(SyncEntity entity, List<Arrival> items) async {
+    if (items.isEmpty) return;
+    final ids = await CloudIds.load(_db, _userId);
+    final others = await _rows.othersOf(entity, items.map((a) => a.key.itemId));
+    await Future.forEach(items, (item) async {
+      final localId = ids.itemIn(entity, item.key.itemId);
+      final isRemoved =
+          localId == null || others.contains(localId) || await _tried(() => _removeRow(entity, localId, item));
+      await _states.keep(item.key, item.merged, profile: item.profile, live: null, isHeld: !isRemoved);
+    });
+  }
+
+  Future<void> _removeRow(SyncEntity entity, String localId, Arrival item) async {
+    switch (entity.removal) {
+      case RowRemoval.markDeletedAt:
+        await _db.customStatement(
+          'UPDATE ${entity.table} SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL',
+          [now.millisecondsSinceEpoch, localId],
+        );
+      case RowRemoval.clearColumns:
+        await _clearPart(entity, localId);
+      case RowRemoval.delete:
+        await _removeDependents(entity, localId, item.merged.states.values.map((s) => s.deleted).nonNulls.first);
+        await _db.customStatement('DELETE FROM ${entity.table} WHERE id = ?', [localId]);
+    }
+  }
+
+  /// Empties this item's part of a row two items share, and removes the row
+  /// when the other part is not there.
+  Future<void> _clearPart(SyncEntity entity, String localId) async {
+    final others = await inTurn(
+      kSyncEntities.where((e) => e.table == entity.table && e.name != entity.name),
+      (e) => _states.ofEntity(e.name, itemIds: [localId]),
+    );
+    if (!others.expand((s) => s).any((s) => s.state.hasContent)) {
+      return _db.customStatement('DELETE FROM ${entity.table} WHERE id = ?', [localId]);
+    }
+    final columns = entity.columns.where((c) => c != entity.dateColumn);
+    await _db.customStatement(
+      'UPDATE ${entity.table} SET ${columns.map((c) => '$c = ?').join(', ')} WHERE id = ?',
+      [...columns.map((c) => entity.insertDefaults[c]), localId],
+    );
+    await Future.forEach(
+      entity.groups.expand((g) => g.children),
+      (c) => _db.customStatement('DELETE FROM ${c.table} WHERE ${c.parentColumn} = ?', [localId]),
+    );
+  }
+
+  /// Items that cannot exist without the row being removed go with it, the
+  /// same way on every phone.
+  Future<void> _removeDependents(SyncEntity parent, String localId, RemovalMark mark) =>
+      Future.forEach(kSyncEntities.where((e) => e.parent?.table == parent.table), (e) async {
+        final ids = await _db.customSelect(
+          'SELECT id FROM ${e.table} WHERE ${e.parent!.column} = ?',
+          variables: [Variable.withString(localId)],
+        ).get();
+        final families = familiesOf(await _states.ofEntity(e.name, itemIds: ids.map((r) => r.read<String>('id'))));
+        await Future.forEach(
+          families.values.where((f) => f.values.any((s) => s.state.hasContent)),
+          (f) => _states.keep(
+            f.values.first.key,
+            _goneWith(e, f.map((kind, s) => MapEntry(kind, s.state)), mark),
+            profile: f.values.first.profile,
+            live: null,
+          ),
+        );
+      });
+
+  static MergedItem _goneWith(SyncEntity entity, Map<String, ItemState> states, RemovalMark parent) {
+    final seen = states.values.fold(SeenStamps.none, (seen, s) => seen.union(s.allSeen));
+    final last = [parent.stamp, ...states.values.expand((s) => s.groupStamps)].reduce((a, b) => a > b ? a : b);
+    return ItemMerge(entity).resolve(
+      states.map(
+        (kind, s) => MapEntry(kind, ItemState(groups: s.groups, deleted: RemovalMark(stamp: last.bumped, seen: seen))),
+      ),
+    );
+  }
+
+  // Placing.
+
+  Future<void> _place(SyncEntity entity, List<Arrival> items) async {
+    if (items.isEmpty) return;
+    var ids = await CloudIds.load(_db, _userId);
+    final placed = await inTurn(items, (a) async {
+      final parentMark = await _markOfMissingParent(entity, a);
+      if (parentMark != null) {
+        final gone = _goneWith(entity, a.merged.states, parentMark);
+        await _states.keep(a.key, gone, profile: a.profile, live: null);
+        return _Placed.gone;
+      }
+      final result = await _placeOne(entity, a, ids);
+      if (result == _Placed.asNewId) ids = await CloudIds.load(_db, _userId);
+      return result;
+    });
+    final live = Map.fromEntries(
+      (await _rows.read(
+        entity,
+        ids,
+        localIds: items.map((a) => ids.itemIn(entity, a.key.itemId)).nonNulls,
+      ))
+          .map((r) => MapEntry(r.itemId, r)),
+    );
+    await Future.forEach(items.indexed.where((i) => placed[i.$1] != _Placed.gone), (i) {
+      final (index, item) = i;
+      final row = placed[index] == _Placed.no ? null : live[item.key.itemId];
+      return _states.keep(
+        item.key,
+        item.merged,
+        profile: item.profile,
+        live: row,
+        isHeld: row == null || !_isWhole(entity, item, ids),
+      );
+    });
+  }
+
+  Future<_Placed> _placeOne(SyncEntity entity, Arrival item, CloudIds ids) async {
+    final isAccounts = entity.profileSql == null;
+    final profile = isAccounts ? null : ids.profileIn(item.profile);
+    final isNewProfile = entity.name == 'profile_card' && profile == null;
+    if (isNewProfile) {
+      return _isWelcome(item.profile, ids) && await _tried(() => _addProfile(entity, item, ids))
+          ? _Placed.asNewId
+          : _Placed.no;
+    }
+    if (!isAccounts && profile == null || item.merged.values.isEmpty) return _Placed.no;
+    final localId = ids.itemIn(entity, item.key.itemId);
+    if (localId == null) {
+      return await _tried(() => _addGroup(entity, item, ids)) ? _Placed.asNewId : _Placed.no;
+    }
+    if ((await _rows.othersOf(entity, [localId])).isNotEmpty) return _Placed.no;
+    return await _tried(() => _write(entity, item, ids, localId: localId, profile: profile)) ? _Placed.yes : _Placed.no;
+  }
+
+  bool _isWelcome(String cloudProfile, CloudIds ids) =>
+      cloudProfile != ids.profileOut(ids.self) && (addsProfiles || ids.isLinked(cloudProfile));
+
+  /// Whether everything the item points at is here.
+  static bool _isWhole(SyncEntity entity, Arrival item, CloudIds ids) {
+    final values = item.merged.values.values.fold(<String, Object?>{}, (all, v) => {...all, ...v});
+    final own = entity.refs.entries.every((r) => values[r.key] == null || ids.refIn(r.value, values[r.key]) != null);
+    final children = entity.groups.expand((g) => g.children).every(
+          (c) => c.refs.entries.every(
+            (r) => _list(values[c.table]).every((row) => ids.refIn(r.value, row[r.key]) != null),
+          ),
+        );
+    return own && children;
+  }
+
+  Future<void> _write(
+    SyncEntity entity,
+    Arrival item,
+    CloudIds ids, {
+    required String localId,
+    required String? profile,
+  }) async {
+    final target = _targetColumns(entity, item, ids);
+    final parent = entity.parent;
+    if (parent != null) await _ensureParent(entity, item, target[parent.column], profile);
+    final old = (await _db.customSelect(
+      'SELECT * FROM ${entity.table} WHERE id = ?',
+      variables: [Variable.withString(localId)],
+    ).get())
+        .firstOrNull
+        ?.data;
+    if (old == null) {
+      final local = localColumnsOf(entity.table);
+      await _insert(entity.table, {
+        ...entity.insertDefaults,
+        ...target,
+        'id': localId,
+        if (local.contains('user_id')) 'user_id': _userId,
+        if (local.contains('health_profile_id')) 'health_profile_id': profile,
+      });
+    } else {
+      final changed = {
+        ...target,
+        if (entity.removal == RowRemoval.markDeletedAt) 'deleted_at': null,
+      }.entries.where((c) => old[c.key] != c.value).toList();
+      if (changed.isNotEmpty) {
+        await _db.customStatement(
+          'UPDATE ${entity.table} SET ${changed.map((c) => '${c.key} = ?').join(', ')} WHERE id = ?',
+          [...changed.map((c) => c.value), localId],
+        );
+      }
+    }
+    await Future.forEach(entity.groups.where((g) => item.merged.values.containsKey(g.name)), (g) {
+      final value = item.merged.values[g.name]!;
+      return Future.forEach(g.children, (c) => _writeChildren(c, ids, localId, _list(value[c.table])));
+    });
+    await _writeAdded(entity, item, localId, profile);
+  }
+
+  static Map<String, Object?> _targetColumns(SyncEntity entity, Arrival item, CloudIds ids) => Map.fromEntries(
+        entity.groups.where((g) => item.merged.values.containsKey(g.name)).expand((g) {
+          final value = item.merged.values[g.name]!;
+          return g.columns.map(
+            (c) => MapEntry(
+              c,
+              switch (entity.refs[c]) {
+                final ref? => ids.refIn(ref, value[c]),
+                null => value[c],
+              },
+            ),
+          );
+        }),
+      );
+
+  Future<void> _writeChildren(SyncChild child, CloudIds ids, String localId, List<Values> rows) async {
+    final target = rows
+        .map(
+          (r) => Map.fromEntries(
+            child.columns.map((c) => MapEntry(c, child.refs[c] == null ? r[c] : ids.refIn(child.refs[c]!, r[c]))),
+          ),
+        )
+        .where((r) => child.refs.keys.every((c) => r[c] != null))
+        .toList();
+    final old = (await _db.customSelect(
+      'SELECT ${child.columns.join(', ')} FROM ${child.table} WHERE ${child.parentColumn} = ?',
+      variables: [Variable.withString(localId)],
+    ).get())
+        .map((r) => r.data);
+    if (const SetEquality<String>().equals(old.map(canonicalJson).toSet(), target.map(canonicalJson).toSet())) return;
+    await _db.customStatement('DELETE FROM ${child.table} WHERE ${child.parentColumn} = ?', [localId]);
+    await Future.forEach(target, (r) => _insert(child.table, {...r, child.parentColumn: localId}));
+  }
+
+  /// "Added by…" rows are only ever added to.
+  Future<void> _writeAdded(SyncEntity entity, Arrival item, String localId, String? profile) async {
+    final added = item.merged.states[item.merged.kind]?.added ?? const <String, Values>{};
+    if (added.isEmpty) return;
+    final here = (await _db.customSelect(
+      'SELECT id FROM $kProvenanceTable WHERE id IN (SELECT value FROM json_each(?))',
+      variables: [Variable.withString(jsonEncode(added.keys.toList()))],
+    ).get())
+        .map((r) => r.read<String>('id'))
+        .toSet();
+    await Future.forEach(
+      added.entries.where((a) => !here.contains(a.key)),
+      (a) => _insert(kProvenanceTable, {
+        ...Map.fromEntries(kProvenanceColumns.map((c) => MapEntry(c, a.value[c]))),
+        'id': a.key,
+        'health_profile_id': profile,
+        'entry_kind': entity.table,
+        'entry_id': localId,
+      }),
+    );
+  }
+
+  /// The parent's deletion mark, when it was deleted and is not here.
+  Future<RemovalMark?> _markOfMissingParent(SyncEntity entity, Arrival item) async {
+    final parent = entity.parent;
+    if (parent == null || entity.deletion == DeletionRule.never) return null;
+    final id = item.merged.values.values.map((v) => v[parent.column]).nonNulls.firstOrNull;
+    if (id is! String || await _exists(parent.table, id)) return null;
+    final states = await _states.ofEntity(
+      kSyncEntities.firstWhere((e) => e.table == parent.table).name,
+      itemIds: [id],
+    );
+    return states.where((s) => !s.state.hasContent).map((s) => s.state.deleted).nonNulls.firstOrNull;
+  }
+
+  /// Creates the least of a parent whose own kind does not sync here. Without
+  /// one the write fails, and the item waits for its parent.
+  Future<void> _ensureParent(SyncEntity entity, Arrival item, Object? id, String? profile) async {
+    final carried = item.merged.states[item.merged.kind]?.carried ?? const {};
+    if (carried.isEmpty || id is! String || await _exists(entity.parent!.table, id)) return;
+    await _insert(entity.parent!.table, {
+      ...Map.fromEntries(entity.carried.map((c) => MapEntry(c, carried[c]))),
+      'id': id,
+      'health_profile_id': profile,
+    });
+  }
+
+  Future<void> _addProfile(SyncEntity entity, Arrival item, CloudIds ids) async {
+    final wanted = ids.newProfileId(item.profile);
+    // Another account on this phone may hold a profile with that id.
+    final id = await _exists(entity.table, wanted) ? SyncStamp.newPhoneId() : wanted;
+    await _insert(entity.table, {
+      ..._targetColumns(entity, item, ids),
+      'id': id,
+      'user_id': _userId,
+      'is_self': 0,
+      'updated_at': '${now.millisecondsSinceEpoch}',
+    });
+    if (id == item.profile) return;
+    await _db.customStatement(
+      'INSERT OR REPLACE INTO own_sync_profile (user_id, cloud_profile, local_profile) VALUES (?, ?, ?)',
+      [_userId, item.profile, id],
+    );
+  }
+
+  Future<void> _addGroup(SyncEntity entity, Arrival item, CloudIds ids) => _insert(entity.table, {
+        ..._targetColumns(entity, item, ids),
+        'id': CloudIds.isSystemGroup(item.key.itemId) ? SyncStamp.newPhoneId() : item.key.itemId,
+        'user_id': _userId,
+      });
+
+  /// Primary contacts beyond the newest one of each profile.
+  Future<List<String>> _extraPrimaryContacts() async {
+    final primary = await _db.customSelect(
+      'SELECT id, health_profile_id FROM emergency_contact WHERE is_primary = 1 AND health_profile_id IN '
+      '(SELECT id FROM health_profile WHERE user_id = ?)',
+      variables: [Variable.withString(_userId)],
+    ).get();
+    final crowded = primary.groupListsBy((r) => r.read<String>('health_profile_id')).values.where((c) => c.length > 1);
+    final stamps = Map.fromEntries(
+      (await _states.ofEntity('emergency_contact', itemIds: crowded.expand((c) => c).map((r) => r.read<String>('id'))))
+          .where((s) => s.state.hasContent)
+          .map((s) => MapEntry(s.itemId, s.state.groups['is_primary']?.lastOrNull?.stamp)),
+    );
+    return crowded.expand((contacts) {
+      final newestFirst = contacts.map((r) => r.read<String>('id')).toList()
+        ..sort(
+          (a, b) => switch ((stamps[a], stamps[b])) {
+            (final x?, final y?) when x != y => y.compareTo(x),
+            _ => a.compareTo(b),
+          },
+        );
+      return newestFirst.skip(1);
+    }).toList();
+  }
+
+  // Small things.
+
+  Future<bool> _exists(String table, String id) async => (await _db.customSelect(
+        'SELECT 1 FROM $table WHERE id = ?',
+        variables: [Variable.withString(id)],
+      ).get())
+          .isNotEmpty;
+
+  /// Without the empty ones, so a column's own default applies.
+  Future<void> _insert(String table, Map<String, Object?> values) {
+    final given = values.entries.where((v) => v.value != null).toList();
+    return _db.customStatement(
+      'INSERT INTO $table (${given.map((v) => v.key).join(', ')}) VALUES (${given.map((_) => '?').join(', ')})',
+      given.map((v) => v.value).toList(),
+    );
+  }
+
+  /// Whether [write] was accepted. One the database refuses (a parent that is
+  /// not here, an append-only row) is undone whole, and the run goes on.
+  Future<bool> _tried(Future<void> Function() write) async {
+    await _db.customStatement('SAVEPOINT own_sync_item');
+    try {
+      await write();
+      await _db.customStatement('RELEASE own_sync_item');
+      return true;
+    } on Exception {
+      await _db.customStatement('ROLLBACK TO own_sync_item');
+      await _db.customStatement('RELEASE own_sync_item');
+      return false;
+    }
+  }
+
+  static List<Values> _list(Object? rows) => (rows as List<Object?>? ?? const []).cast<Values>();
+}
+
+enum _Placed {
+  yes,
+
+  /// Placed as a profile or group this phone did not have.
+  asNewId,
+  no,
+
+  /// Removed together with its parent.
+  gone,
+}

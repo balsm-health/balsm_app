@@ -1,0 +1,230 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:meta/meta.dart';
+
+import '../merge/item_merge.dart';
+import '../merge/item_state.dart';
+import '../model/sync_table_map.dart';
+import 'item_rows.dart';
+
+/// What is known of one item in one kind, as `own_sync_version` keeps it.
+@immutable
+class StoredItem {
+  const StoredItem({
+    required this.entity,
+    required this.itemId,
+    required this.kind,
+    required this.profile,
+    required this.state,
+    this.isHeld = false,
+    this.needsReview = false,
+  });
+
+  /// A `SyncEntity` name, or a newer app version's.
+  final String entity;
+  final String itemId;
+  final String kind;
+  final String profile;
+  final ItemState state;
+
+  /// It could not be put in its place, or not all of it.
+  final bool isHeld;
+  final bool needsReview;
+
+  ItemKey get key => (entity: entity, itemId: itemId);
+}
+
+typedef ItemKey = ({String entity, String itemId});
+
+/// Reads and writes `own_sync_version` for one account.
+class ItemStates {
+  const ItemStates(this._db, this._userId);
+
+  final GeneratedDatabase _db;
+  final String _userId;
+
+  /// Which share of its kind an item is in, before "modulo the number of
+  /// buckets": FNV-1a of its id, the same on every phone.
+  static int spread(String itemId) =>
+      utf8.encode(itemId).fold(0x811c9dc5, (h, b) => ((h ^ b) * 0x01000193) & 0x7fffffff);
+
+  Future<List<StoredItem>> ofEntity(String entity, {Iterable<String>? itemIds}) => itemIds != null && itemIds.isEmpty
+      ? Future.value(const [])
+      : _select('entity = ?${itemIds == null ? '' : ' AND item_id IN (SELECT value FROM json_each(?))'}', [
+          Variable.withString(entity),
+          if (itemIds != null) Variable.withString(jsonEncode(itemIds.toList())),
+        ]);
+
+  Future<List<StoredItem>> inBucket({
+    required String kind,
+    required String profile,
+    required int buckets,
+    required int index,
+  }) =>
+      _select('kind = ? AND profile = ? AND bucket % ? = ?', [
+        Variable.withString(kind),
+        Variable.withString(profile),
+        Variable.withInt(buckets),
+        Variable.withInt(index),
+      ]);
+
+  Future<List<StoredItem>> held() => _select('held = 1', const []);
+
+  Future<List<StoredItem>> toReview() => _select('needs_review = 1', const []);
+
+  Future<List<StoredItem>> _select(String where, List<Variable<Object>> variables) async => (await _db.customSelect(
+        'SELECT entity, item_id, kind, profile, state, held, needs_review FROM own_sync_version '
+        'WHERE user_id = ? AND $where',
+        variables: [Variable.withString(_userId), ...variables],
+      ).get())
+          .map(
+            (r) => StoredItem(
+              entity: r.read<String>('entity'),
+              itemId: r.read<String>('item_id'),
+              kind: r.read<String>('kind'),
+              profile: r.read<String>('profile'),
+              state: ItemState.fromJson(jsonDecode(r.read<String>('state'))),
+              isHeld: r.read<int>('held') == 1,
+              needsReview: r.read<int>('needs_review') == 1,
+            ),
+          )
+          .toList();
+
+  /// How many items there are in each kind of each profile.
+  Future<Map<({String kind, String profile}), int>> counts() async => Map.fromEntries(
+        (await _db.customSelect(
+          'SELECT kind, profile, COUNT(*) AS n FROM own_sync_version WHERE user_id = ? AND content = 1 '
+          'GROUP BY kind, profile',
+          variables: [Variable.withString(_userId)],
+        ).get())
+            .map((r) => MapEntry((kind: r.read<String>('kind'), profile: r.read<String>('profile')), r.read<int>('n'))),
+      );
+
+  /// The newest change in each bucket that holds anything.
+  Future<Map<int, int>> revisions({required String kind, required String profile, required int buckets}) async =>
+      Map.fromEntries(
+        (await _db.customSelect(
+          'SELECT bucket % ? AS b, MAX(rev) AS r FROM own_sync_version WHERE user_id = ? AND kind = ? AND profile = ? '
+          'GROUP BY b',
+          variables: [
+            Variable.withInt(buckets),
+            Variable.withString(_userId),
+            Variable.withString(kind),
+            Variable.withString(profile),
+          ],
+        ).get())
+            .map((r) => MapEntry(r.read<int>('b'), r.read<int>('r'))),
+      );
+
+  Future<int> revision() async => (await _db.customSelect(
+        'SELECT rev FROM own_sync_account WHERE user_id = ?',
+        variables: [Variable.withString(_userId)],
+      ).getSingle())
+          .read<int>('rev');
+
+  /// Keeps what was decided about an item. [live] is its row as it is now;
+  /// what the row holds is not kept twice. Writes nothing when nothing is
+  /// new.
+  Future<void> keep(
+    ItemKey key,
+    MergedItem merged, {
+    required String profile,
+    required ItemRow? live,
+    bool isHeld = false,
+  }) async {
+    final entity = syncEntityNamed(key.entity);
+    final merge = ItemMerge(entity);
+    final before = Map.fromEntries((await ofEntity(key.entity, itemIds: [key.itemId])).map((s) => MapEntry(s.kind, s)));
+    await Future.forEach(merged.states.entries, (e) async {
+      final isHere = e.key == merged.kind;
+      final next = StoredItem(
+        entity: key.entity,
+        itemId: key.itemId,
+        kind: e.key,
+        profile: profile,
+        state: withoutRowValues(e.value, merge, live),
+        isHeld: isHere && isHeld,
+        needsReview: isHere && merged.needsReview(entity),
+      );
+      final old = before[e.key];
+      final isSame = old != null && _text(old.state) == _text(next.state);
+      if (isSame && old.isHeld == next.isHeld && old.needsReview == next.needsReview) return;
+      await _write(next, isChange: !isSame);
+    });
+  }
+
+  static String _text(ItemState state) => jsonEncode(state.toJson(forCloud: false));
+
+  Future<void> _write(StoredItem item, {required bool isChange}) async {
+    if (isChange) {
+      await _db.customStatement('UPDATE own_sync_account SET rev = rev + 1 WHERE user_id = ?', [_userId]);
+    }
+    await _db.customStatement(
+      'INSERT INTO own_sync_version '
+      '(user_id, kind, entity, item_id, profile, bucket, state, content, held, needs_review, rev) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT rev FROM own_sync_account WHERE user_id = ?)) '
+      'ON CONFLICT (user_id, kind, entity, item_id) DO UPDATE SET profile = excluded.profile, '
+      'state = excluded.state, content = excluded.content, held = excluded.held, '
+      'needs_review = excluded.needs_review${isChange ? ', rev = excluded.rev' : ''}',
+      [
+        _userId,
+        item.kind,
+        item.entity,
+        item.itemId,
+        item.profile,
+        spread(item.itemId),
+        _text(item.state),
+        if (item.state.hasContent) 1 else 0,
+        if (item.isHeld) 1 else 0,
+        if (item.needsReview) 1 else 0,
+        _userId,
+      ],
+    );
+  }
+
+  /// As if it had never been seen here. Nothing is sent about it.
+  Future<void> forget(ItemKey key) => _db.customStatement(
+        'DELETE FROM own_sync_version WHERE user_id = ? AND entity = ? AND item_id = ?',
+        [_userId, key.entity, key.itemId],
+      );
+
+  /// [state] with the values its row holds filled in.
+  static ItemState withRowValues(ItemState state, ItemRow? live) => live == null
+      ? state
+      : state.copyWith(
+          groups: state.groups.map(
+            (name, versions) => MapEntry(
+              name,
+              versions.map((v) => v.value == null && v.hash != null ? v.withValue(live.values[name]) : v).toList(),
+            ),
+          ),
+        );
+
+  /// The reverse of [withRowValues]. A value the row could not hold in full
+  /// (a field only a newer app knows) stays.
+  static ItemState withoutRowValues(ItemState state, ItemMerge merge, ItemRow? live) => state.copyWith(
+        groups: state.groups.map((name, versions) {
+          final held = live?.values[name];
+          if (held == null) return MapEntry(name, versions.map((v) => v.withHash(null)).toList());
+          final hash = fingerprint(held);
+          final used = merge.inUse(name, versions);
+          return MapEntry(
+            name,
+            versions
+                .map(
+                  (v) => v.stamp != used.stamp
+                      ? v.withHash(null)
+                      : v.withHash(hash).withValue(fingerprint(v.value) == hash ? null : v.value),
+                )
+                .toList(),
+          );
+        }),
+      );
+}
+
+/// Items grouped by what they are, each with its state in every kind.
+Map<ItemKey, Map<String, StoredItem>> familiesOf(Iterable<StoredItem> items) => items.fold(
+      {},
+      (all, s) => all..putIfAbsent(s.key, () => {})[s.kind] = s,
+    );

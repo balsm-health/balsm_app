@@ -137,7 +137,10 @@ class ItemState {
   static const _deleted = 'd';
   static const _withdrawn = 'w';
   static const _added = 'a';
-  static const _carried = 'c';
+  static const String _carried = carriedKey;
+
+  /// Where [toJson] puts [carried].
+  static const carriedKey = 'c';
   static const Set<String> _known = {_groups, _deleted, _withdrawn, _added, _carried};
 
   /// The versions of each group: one, or several that did not know of each

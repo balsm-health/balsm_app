@@ -9,7 +9,7 @@ import '../../backup/keys/backup_keys.dart';
 /// random key, never the backup's: deleting a backup must not break sync.
 /// Never log or persist [master] in the clear.
 class SyncKeys {
-  const SyncKeys(this.master);
+  SyncKeys(this.master);
 
   factory SyncKeys.generate() => SyncKeys(BackupKeys.generate().master);
 
@@ -23,10 +23,12 @@ class SyncKeys {
   Future<String> tagOf(String bucket) async {
     final mac = await Hmac.sha256().calculateMac(
       utf8.encode(bucket),
-      secretKey: SecretKey(await _derive('balsm.sync.tag.v1')),
+      secretKey: SecretKey(await _tagKey),
     );
     return _hex(mac.bytes.take(16));
   }
+
+  late final Future<Uint8List> _tagKey = _derive('balsm.sync.tag.v1');
 
   /// Proves a key belongs to a synced copy without opening anything.
   Future<String> check() => _derive('balsm.sync.check.v1').then(_hex);

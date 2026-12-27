@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'sync_store.dart';
@@ -14,8 +15,8 @@ class MemorySyncStore implements SyncStore {
   final List<({String setId, String name, SyncObjectInfo? added})> _log = [];
 
   /// Called with every call's name, before and after it is done; throw to
-  /// fail it.
-  void Function(String call, {required bool done})? onCall;
+  /// fail it, or take time to let another phone in between.
+  FutureOr<void> Function(String call, {required bool done})? onCall;
 
   /// Objects written but not listed yet: a cloud whose listing lags.
   final Set<String> unlisted = {};
@@ -41,9 +42,9 @@ class MemorySyncStore implements SyncStore {
 
   Future<T> _call<T>(String name, T Function() body) async {
     calls++;
-    onCall?.call(name, done: false);
+    await onCall?.call(name, done: false);
     final result = body();
-    onCall?.call(name, done: true);
+    await onCall?.call(name, done: true);
     return result;
   }
 

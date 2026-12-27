@@ -1,5 +1,4 @@
 import 'package:core/core.dart';
-import 'package:core/src/own_sync/track/sync_schema.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -60,7 +59,7 @@ void main() {
   test('going online carries the synced copy over', () async {
     await syncs('from');
     await moves['going online']!();
-    expect(await values('SELECT set_id FROM own_sync_cloud WHERE user_id = \'new\''), ['s-from']);
+    expect(await values("SELECT set_id FROM own_sync_cloud WHERE user_id = 'new'"), ['s-from']);
   });
 
   test('going online does not pause sync', () async {

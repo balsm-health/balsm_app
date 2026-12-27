@@ -1,0 +1,174 @@
+import 'package:drift/drift.dart';
+import 'package:meta/meta.dart';
+
+import '../clock/sync_stamp.dart';
+import '../merge/item_state.dart';
+import '../store/sync_store.dart';
+import 'in_turn.dart';
+
+/// An object known to be in the cloud.
+@immutable
+class KnownObject {
+  const KnownObject({
+    required this.name,
+    required this.tag,
+    required this.createdAt,
+    required this.isMerged,
+    required this.content,
+    required this.revision,
+  });
+
+  final String name;
+  final String tag;
+  final DateTime createdAt;
+
+  /// Whether its content is in this phone's data.
+  final bool isMerged;
+
+  /// [fingerprint] of what it holds.
+  final String? content;
+
+  /// The newest change known to be in it.
+  final int revision;
+}
+
+/// The objects of one synced copy, as `own_sync_object` remembers them, and
+/// the writing of new ones.
+class CloudObjects {
+  const CloudObjects(this._db, this._store, {required String userId, required String cloud, required this.setId})
+      : _userId = userId,
+        _cloud = cloud;
+
+  final GeneratedDatabase _db;
+  final SyncStore _store;
+  final String _userId;
+  final String _cloud;
+  final String setId;
+
+  /// A new object may be missing from a full listing for a while.
+  static const _listingDelay = Duration(minutes: 10);
+
+  /// Asks the cloud what changed since the last time and remembers it.
+  Future<void> refresh(String? cursor, {required DateTime cloudTime}) async {
+    final changes = await _changesSince(cursor);
+    final known = await all();
+    final present = changes.present.map((o) => o.name).toSet();
+    final gone = {
+      ...changes.removed,
+      if (changes.isFull) ...known.where((o) => cloudTime.difference(o.createdAt) > _listingDelay).map((o) => o.name),
+    }.difference(present).intersection(known.map((o) => o.name).toSet());
+    final names = known.map((o) => o.name).toSet();
+    final added = changes.present.where((o) => !names.contains(o.name)).toList();
+    if (gone.isEmpty && added.isEmpty && cursor != null && !changes.isFull) return;
+    await _db.transaction(() async {
+      await Future.forEach(gone, forget);
+      await Future.forEach(added, (o) => _remember(o, isMerged: false, content: null, revision: -1));
+      await _db.customStatement(
+        'UPDATE own_sync_cloud SET cursor = ? WHERE user_id = ? AND cloud = ? AND cursor IS NOT ?',
+        [changes.cursor, _userId, _cloud, changes.cursor],
+      );
+    });
+  }
+
+  Future<SyncChanges> _changesSince(String? cursor) async {
+    try {
+      return await _store.changes(setId, cursor);
+    } on SyncCursorExpiredException {
+      return _store.changes(setId, null);
+    }
+  }
+
+  Future<List<KnownObject>> all() => _select('', const []);
+
+  Future<List<KnownObject>> tagged(String tag) => _select('AND tag = ?', [Variable.withString(tag)]);
+
+  Future<List<KnownObject>> _select(String where, List<Variable<Object>> variables) async => (await _db.customSelect(
+        'SELECT name, tag, created_at, merged, content, rev FROM own_sync_object '
+        'WHERE user_id = ? AND cloud = ? $where ORDER BY name',
+        variables: [Variable.withString(_userId), Variable.withString(_cloud), ...variables],
+      ).get())
+          .map(
+            (r) => KnownObject(
+              name: r.read<String>('name'),
+              tag: r.read<String>('tag'),
+              createdAt: DateTime.fromMillisecondsSinceEpoch(r.read<int>('created_at'), isUtc: true),
+              isMerged: r.read<bool>('merged'),
+              content: r.readNullable<String>('content'),
+              revision: r.read<int>('rev'),
+            ),
+          )
+          .toList();
+
+  Future<Uint8List?> bytesOf(KnownObject object) => _store.get(setId, object.name);
+
+  Future<void> markMerged(KnownObject object, {required String content}) => _db.customStatement(
+        'UPDATE own_sync_object SET merged = 1, content = ? WHERE user_id = ? AND cloud = ? AND name = ?',
+        [content, _userId, _cloud, object.name],
+      );
+
+  Future<void> forget(String name) => _db.customStatement(
+        'DELETE FROM own_sync_object WHERE user_id = ? AND cloud = ? AND name = ?',
+        [_userId, _cloud, name],
+      );
+
+  /// Whether the cloud holds [revision] of what [tag] names, in one object.
+  /// Objects that could not be read are left out of the count.
+  static bool isUpToDate(Iterable<KnownObject> tagged, int revision) {
+    final merged = tagged.where((o) => o.isMerged).toList();
+    return merged.length == 1 && merged.single.revision >= revision;
+  }
+
+  /// Makes [content] the one object under [tag]. An equal one that is there
+  /// is kept, the same one by every phone; otherwise a new one is written
+  /// first, and only then are those already merged removed.
+  Future<void> keepOnly(
+    String tag, {
+    required String content,
+    required int revision,
+    required Future<Uint8List> Function(String name) seal,
+  }) async {
+    final merged = (await tagged(tag)).where((o) => o.isMerged).toList();
+    final same = merged.where((o) => o.content == content).firstOrNull;
+    if (same == null) {
+      await put(tag, content: content, revision: revision, seal: seal);
+    } else if (same.revision < revision) {
+      await _db.customStatement(
+        'UPDATE own_sync_object SET rev = ? WHERE user_id = ? AND cloud = ? AND name = ?',
+        [revision, _userId, _cloud, same.name],
+      );
+    }
+    await inTurn(merged.where((o) => o.name != same?.name), remove);
+  }
+
+  Future<void> put(
+    String tag, {
+    required String content,
+    required int revision,
+    required Future<Uint8List> Function(String name) seal,
+  }) async {
+    final name = '${SyncStamp.newPhoneId()}${SyncStamp.newPhoneId()}';
+    final info = await _store.putNew(setId, name: name, tag: tag, bytes: await seal(name));
+    await _remember(info, isMerged: true, content: content, revision: revision);
+  }
+
+  Future<void> remove(KnownObject object) async {
+    await _store.delete(setId, object.name);
+    await forget(object.name);
+  }
+
+  Future<void> _remember(SyncObjectInfo o, {required bool isMerged, required String? content, required int revision}) =>
+      _db.customStatement(
+        'INSERT OR REPLACE INTO own_sync_object (user_id, cloud, name, tag, created_at, merged, content, rev) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          _userId,
+          _cloud,
+          o.name,
+          o.tag,
+          o.createdAt.millisecondsSinceEpoch,
+          if (isMerged) 1 else 0,
+          content,
+          revision,
+        ],
+      );
+}

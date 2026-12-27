@@ -1,0 +1,356 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart';
+
+import '../../backup/keys/recovery_key.dart';
+import '../clock/sync_stamp.dart';
+import '../crypto/sync_keys.dart';
+import '../crypto/sync_set_header.dart';
+import '../merge/item_merge.dart';
+import '../merge/item_state.dart';
+import '../model/sync_kind.dart';
+import '../model/sync_table_map.dart';
+import '../policy/sync_policy.dart';
+import '../status/scope_status.dart';
+import '../store/sync_store.dart';
+import '../track/change_capture.dart';
+import '../track/cloud_ids.dart';
+import '../track/item_rows.dart';
+import '../track/item_states.dart';
+import 'in_turn.dart';
+import 'sync_accounts.dart';
+import 'sync_apply.dart';
+import 'sync_review.dart';
+import 'sync_run.dart';
+import 'sync_run_result.dart';
+
+/// This phone already syncs with that cloud.
+class OwnSyncAlreadyOnException implements Exception {
+  const OwnSyncAlreadyOnException();
+}
+
+/// The family profile already syncs in another cloud under its own id, so it
+/// cannot also be taken for a different one.
+class OwnSyncProfileInUseException implements Exception {
+  const OwnSyncProfileInUseException();
+}
+
+/// Keeps the kinds of data one account chose the same on the patient's own
+/// phones, through their own iCloud or Google Drive.
+///
+/// Talks only to the [SyncStore] it is given. Nothing runs unless [allowed]
+/// says so (the `own_cloud_sync` flag, and cloud backup being possible here).
+class OwnSyncEngine {
+  OwnSyncEngine({
+    required GeneratedDatabase db,
+    required String userId,
+    required this.allowed,
+    DateTime Function()? now,
+    Future<bool> Function(String localProfile)? mayAddProfile,
+    Iterable<SyncKind>? kinds,
+  })  : _db = db,
+        _userId = userId,
+        _now = now ?? DateTime.now,
+        _mayAddProfile = mayAddProfile ?? _never,
+        _kinds = (kinds ?? SyncKind.choices).toSet(),
+        _accounts = SyncAccounts(db, userId),
+        _states = ItemStates(db, userId);
+
+  final GeneratedDatabase _db;
+  final String _userId;
+  final bool Function() allowed;
+  final DateTime Function() _now;
+
+  /// Whether "Add new profiles automatically" may include a profile: not an
+  /// adult whose agreement has not been confirmed.
+  final Future<bool> Function(String localProfile) _mayAddProfile;
+  final Set<SyncKind> _kinds;
+  final SyncAccounts _accounts;
+  final ItemStates _states;
+  Future<void> _last = Future.value();
+
+  static Future<bool> _never(String _) async => false;
+
+  /// One thing at a time.
+  Future<T> _alone<T>(Future<T> Function() body) {
+    final result = _last.then((_) => body());
+    _last = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  void _mustBeAllowed() => allowed() ? null : throw StateError('own-cloud sync is off');
+
+  // Setting up.
+
+  /// Makes a new, empty synced copy in [store]. Nothing syncs until the
+  /// patient chooses ([updatePolicy]). Keep the returned keys in the phone's
+  /// secure storage.
+  Future<({String setId, SyncKeys keys})> startNew({
+    required String cloud,
+    required SyncStore store,
+    required String ownerTag,
+    String? password,
+    RecoveryKey? recovery,
+  }) =>
+      _alone(() async {
+        _mustBeAllowed();
+        if (await _accounts.copyIn(cloud) != null) throw const OwnSyncAlreadyOnException();
+        final keys = SyncKeys.generate();
+        final setId = _newId();
+        final header = await SyncSetHeader.create(keys, ownerTag: ownerTag, password: password, recovery: recovery);
+        await store.putNew(setId, name: _newId(), tag: SyncSetHeader.tag, bytes: header.encode());
+        final policy = SyncPolicy.empty(baseScope: _newId())
+            .withMember(SyncPolicy.selfProfile, isOn: true, at: _now(), phone: await _accounts.phoneId());
+        await _accounts.use(cloud, setId: setId, policy: policy, isJoined: true);
+        return (setId: setId, keys: keys);
+      });
+
+  /// Uses a copy another phone made, after the patient said it is theirs.
+  Future<void> join({required String cloud, required String setId}) => _alone(() async {
+        _mustBeAllowed();
+        if (await _accounts.copyIn(cloud) != null) throw const OwnSyncAlreadyOnException();
+        await _accounts.use(cloud, setId: setId, policy: null, isJoined: false);
+      });
+
+  /// "Same person?": [cloudProfile] is [localProfile] here.
+  Future<void> linkProfile(String cloudProfile, String localProfile) => _alone(() async {
+        final copies = await _accounts.copies();
+        if (copies.any((c) => c.policy?.takesPart(localProfile) ?? false)) throw const OwnSyncProfileInUseException();
+        await _accounts.link(cloudProfile, localProfile);
+      });
+
+  /// "Same person?": none of those here; add [cloudProfile] to this phone.
+  Future<void> addProfile(String cloudProfile) => _alone(() => _accounts.link(cloudProfile, cloudProfile));
+
+  // Choices.
+
+  /// The choices in [cloud] as last known; null when they were never read.
+  Future<SyncPolicy?> policyOf(String cloud) async => (await _accounts.copyIn(cloud))?.policy;
+
+  /// Changes the choices in [cloud]. They reach the cloud, and what was turned
+  /// off leaves it, at the next [run].
+  Future<void> updatePolicy(String cloud, SyncPolicy Function(SyncPolicy policy, PolicyEdits edits) change) async {
+    final edits = PolicyEdits._(_now(), await _accounts.phoneId());
+    await _db.transaction(() async {
+      final policy = await policyOf(cloud);
+      if (policy == null) throw StateError('the choices were not read yet');
+      await _accounts.keepPolicy(cloud, change(policy, edits));
+    });
+  }
+
+  // Running.
+
+  /// Brings this phone and [store] up to date with each other. Every failure
+  /// of the cloud comes back as a state, never as an error.
+  ///
+  /// [keys] null: this phone has none yet and must ask for the password.
+  Future<SyncRunResult> run({required String cloud, required SyncStore store, required SyncKeys? keys}) =>
+      _alone(() async {
+        if (!allowed()) return const SyncRunResult(state: SyncState.off);
+        if (keys == null) return const SyncRunResult(state: SyncState.needsPassword);
+        return SyncRun(
+          db: _db,
+          userId: _userId,
+          cloud: cloud,
+          store: store,
+          keys: keys,
+          now: _now,
+          kinds: _kinds,
+          mayAddProfile: _mayAddProfile,
+        )();
+      });
+
+  /// Carries on after two accounts became one, once the patient has seen the
+  /// choices again.
+  Future<void> resume() => _alone(_accounts.resume);
+
+  // Ending. Allowed with the flag off: what is in a cloud can always be
+  // removed.
+
+  /// "Stop on this phone". The copy stays for the other phones.
+  Future<void> stopHere(String cloud) => _alone(() => _accounts.stopUsing(cloud));
+
+  /// "Delete the copy for all my phones". Another phone finds it gone and
+  /// never makes it again. Can be repeated when it was cut short.
+  Future<void> deleteCopy({required String cloud, required SyncStore store}) => _alone(() async {
+        final copy = await _accounts.copyIn(cloud);
+        if (copy == null) return;
+        final listed = (await store.changes(copy.setId, null)).present;
+        final headerFirst = [
+          ...listed.where((o) => o.tag == SyncSetHeader.tag),
+          ...listed.where((o) => o.tag != SyncSetHeader.tag),
+        ].map((o) => o.name).toList();
+        // A listing may lag behind; this phone's own memory fills it in.
+        final all = {...headerFirst, ...await _accounts.namesIn(cloud)};
+        await inTurn(all, (name) => store.delete(copy.setId, name));
+        await _accounts.stopUsing(cloud);
+      });
+
+  // "Were these deleted on purpose?"
+
+  /// Kinds that wait for an answer, with how many items are gone.
+  Future<List<({String kind, String profile, int missing})>> pausedDeletions() => _accounts.pausedKinds();
+
+  /// On purpose: the deletions are sent. Not: the items come back from the
+  /// cloud. Both happen at the next [run].
+  Future<void> answerPaused({required String kind, required String profile, required bool onPurpose}) => _alone(
+        () => _db.transaction(() async {
+          final scope = (kind: kind, profile: profile);
+          await (onPurpose ? _look(confirmed: {scope}) : _bringBack(scope));
+          await _accounts.unpause(kind: kind, profile: profile);
+        }),
+      );
+
+  Future<void> _look({Set<KindOfProfile> confirmed = const {}}) async => ChangeCapture(_db, _userId).run(
+        now: _now(),
+        at: (t) => t,
+        phone: await _accounts.phoneId(),
+        confirmed: confirmed,
+      );
+
+  /// Forgets the missing items, so what the cloud has of them is new here.
+  Future<void> _bringBack(KindOfProfile scope) async {
+    final ids = await CloudIds.load(_db, _userId);
+    final known = (await _states.inBucket(kind: scope.kind, profile: scope.profile, buckets: 1, index: 0))
+        .where((s) => s.state.hasContent && !s.isHeld);
+    await Future.forEach(kSyncEntities, (entity) async {
+      final mine = known.where((s) => s.entity == entity.name).toList();
+      final here = (await ItemRows(_db, _userId)
+              .read(entity, ids, localIds: mine.map((s) => ids.itemIn(entity, s.itemId)).nonNulls))
+          .map((r) => r.itemId)
+          .toSet();
+      final missing = mine.where((s) => !here.contains(s.itemId));
+      await Future.forEach(missing, (s) async {
+        await _states.forget(s.key);
+        await _db.customStatement(
+          'DELETE FROM own_sync_dirty WHERE tbl = ? AND item_id = ?',
+          [entity.table, ids.itemIn(entity, s.itemId) ?? s.itemId],
+        );
+      });
+    });
+    await ChangeCapture(_db, _userId).readAgain();
+  }
+
+  // "Changed on two phones"
+
+  Future<List<SyncReview>> reviews() async => (await inTurn(await _states.toReview(), _reviewOf)).nonNulls.toList();
+
+  Future<SyncReview?> _reviewOf(StoredItem item) async {
+    final entity = syncEntityNamed(item.entity);
+    if (entity == null) return null;
+    final state = ItemStates.withRowValues(item.state, await _rowOf(item));
+    final merge = ItemMerge(entity);
+    final several = state.groups.entries.where((g) => g.value.length > 1);
+    return SyncReview(
+      key: item.key,
+      kind: item.kind,
+      profile: item.profile,
+      versions: Map.fromEntries(
+        several.map((g) {
+          final used = merge.inUse(g.key, g.value);
+          return MapEntry(
+            g.key,
+            g.value
+                .map(
+                  (v) => ReviewVersion(stamp: v.stamp, value: v.value ?? const {}, isInUse: v.stamp == used.stamp),
+                )
+                .toList(),
+          );
+        }),
+      ),
+      deletedAt: state.deleted?.stamp.time,
+    );
+  }
+
+  Future<ItemRow?> _rowOf(StoredItem item) async {
+    final entity = syncEntityNamed(item.entity)!;
+    final ids = await CloudIds.load(_db, _userId);
+    final localId = ids.itemIn(entity, item.itemId);
+    return localId == null ? null : (await ItemRows(_db, _userId).read(entity, ids, localIds: [localId])).firstOrNull;
+  }
+
+  /// Uses the chosen version of each group in [use] on all phones. Groups
+  /// left out keep waiting.
+  Future<void> answerReview(SyncReview review, {required Map<String, ReviewVersion> use}) => _decide(
+        review,
+        (state, stamp) => state.copyWith(
+          groups: state.groups.map(
+            (name, versions) => MapEntry(
+              name,
+              use[name] == null ? versions : [_answer(state, name, stamp, use[name]!.value)],
+            ),
+          ),
+        ),
+      );
+
+  /// For an item deleted on one phone and edited on the other.
+  Future<void> answerDeletion(SyncReview review, {required bool keep}) => _decide(
+        review,
+        (state, stamp) => keep
+            ? state.copyWith(
+                groups: state.groups.map((name, versions) {
+                  final used = ItemMerge(syncEntityNamed(review.key.entity)).inUse(name, versions);
+                  return versions.length > 1
+                      ? MapEntry(name, versions)
+                      : MapEntry(name, [_answer(state, name, stamp, used.value ?? const {})]);
+                }),
+              )
+            : ItemState(groups: state.groups, deleted: RemovalMark(stamp: stamp, seen: state.allSeen)),
+      );
+
+  /// A version that has seen all the others, and a deletion if there was one.
+  static GroupVersion _answer(ItemState state, String group, SyncStamp stamp, Values value) => GroupVersion(
+        stamp: stamp,
+        value: value,
+        seen: state.groups[group]!.fold(
+          SeenStamps.of([if (state.deleted != null) state.deleted!.stamp]),
+          (seen, v) => seen.union(v.seen).including([v.stamp]),
+        ),
+      );
+
+  Future<void> _decide(SyncReview review, ItemState Function(ItemState state, SyncStamp stamp) decide) => _alone(
+        () => _db.transaction(() async {
+          // What the patient changed since goes first.
+          await _look();
+          final family = await _states.ofEntity(review.key.entity, itemIds: [review.key.itemId]);
+          final item = family.where((s) => s.state.hasContent).firstOrNull;
+          if (item == null) return;
+          final state = ItemStates.withRowValues(item.state, await _rowOf(item));
+          final stamp = SyncStamp.next(_now(), await _accounts.phoneId(), after: state.allSeen.stamps);
+          final merged = ItemMerge(syncEntityNamed(item.entity)).resolve({
+            ...Map.fromEntries(family.map((s) => MapEntry(s.kind, s.state))),
+            item.kind: decide(state, stamp),
+          });
+          await SyncApply(_db, _userId, now: _now(), addsProfiles: false)
+              .run([Arrival(key: item.key, profile: item.profile, merged: merged)]);
+        }),
+      );
+
+  static String _newId() => '${SyncStamp.newPhoneId()}${SyncStamp.newPhoneId()}';
+}
+
+/// The changes a patient can make to a choice list, all at one moment.
+class PolicyEdits {
+  const PolicyEdits._(this._at, this._phone);
+
+  final DateTime _at;
+  final String _phone;
+
+  /// "All profiles": [kind] on or off.
+  SyncPolicy all(SyncPolicy policy, SyncKind kind, {required bool isOn}) =>
+      policy.withDefault(kind, isOn: isOn, at: _at, phone: _phone, newId: OwnSyncEngine._newId);
+
+  /// A profile's own choice.
+  SyncPolicy own(SyncPolicy policy, String profile, SyncKind kind, {required bool isOn}) =>
+      policy.withOwn(profile, kind, isOn: isOn, at: _at, phone: _phone, newId: OwnSyncEngine._newId);
+
+  /// "Use the same as all profiles".
+  SyncPolicy same(SyncPolicy policy, String profile, SyncKind kind) =>
+      policy.withoutOwn(profile, kind, at: _at, phone: _phone);
+
+  SyncPolicy member(SyncPolicy policy, String profile, {required bool isOn}) =>
+      policy.withMember(profile, isOn: isOn, at: _at, phone: _phone);
+
+  SyncPolicy newProfiles(SyncPolicy policy, {required bool isOn}) =>
+      policy.withNewProfiles(isOn: isOn, at: _at, phone: _phone);
+}

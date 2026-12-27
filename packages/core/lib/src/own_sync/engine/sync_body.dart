@@ -1,0 +1,78 @@
+import 'package:meta/meta.dart';
+
+import '../crypto/sync_exceptions.dart';
+import '../merge/item_state.dart';
+import '../policy/sync_policy.dart';
+import '../track/item_states.dart';
+
+/// What an encrypted object holds once opened: the items of one bucket, or
+/// the choice list.
+@immutable
+class SyncBody {
+  const SyncBody._();
+
+  static const _format = 1;
+
+  static const Map<String, Object?> _header = {
+    'f': _format,
+    // The oldest format that may read and rewrite it.
+    'r': _format,
+  };
+
+  static Map<String, Object?> ofPolicy(SyncPolicy policy) => {..._header, 'policy': policy.toJson()};
+
+  static Map<String, Object?> ofBucket(SyncScope scope, int index, Iterable<StoredItem> items) => {
+        ..._header,
+        's': scope.id,
+        'k': scope.kind,
+        'p': scope.profile,
+        'b': index,
+        'i': Map.fromEntries(
+          items.map((i) => MapEntry('${i.entity}/${i.itemId}', _sent(i.state).toJson(forCloud: true))),
+        ),
+      };
+
+  /// An item that left this kind goes as a mark alone; a phone that does not
+  /// sync the kind it went to keeps its own copy.
+  static ItemState _sent(ItemState state) =>
+      state.withdrawn == null ? state : ItemState(deleted: state.deleted, withdrawn: state.withdrawn);
+
+  /// Throws [SyncTooNewException] for a format this app must not touch.
+  static SyncPolicy policyFrom(Map<String, Object?> body) => _reading(body, () {
+        return SyncPolicy.fromJson(body['policy']! as Map<String, Object?>);
+      });
+
+  /// Throws [SyncTooNewException] for a format this app must not touch.
+  static List<StoredItem> itemsFrom(Map<String, Object?> body, {required DateTime writtenAt}) => _reading(
+        body,
+        () => (body['i']! as Map<String, Object?>).entries.map((e) {
+          final slash = e.key.indexOf('/');
+          return StoredItem(
+            entity: e.key.substring(0, slash),
+            itemId: e.key.substring(slash + 1),
+            kind: body['k']! as String,
+            profile: body['p']! as String,
+            state: ItemState.fromJson(e.value).clampedTo(writtenAt),
+          );
+        }).toList(),
+      );
+
+  static T _reading<T>(Map<String, Object?> body, T Function() read) {
+    try {
+      if ((body['r']! as int) > _format) throw const SyncTooNewException();
+      return read();
+    } on SyncTooNewException {
+      rethrow;
+    } on Object {
+      throw const SyncObjectException();
+    }
+  }
+
+  /// Equal for bodies that mean the same. The least of a parent row that an
+  /// item carries is not a change of the item.
+  static String fingerprintOf(Map<String, Object?> body) => fingerprint({
+        ...body,
+        if (body['i'] case final Map<String, Object?> items)
+          'i': items.map((k, v) => MapEntry(k, {...v! as Map<String, Object?>}..remove(ItemState.carriedKey))),
+      });
+}
