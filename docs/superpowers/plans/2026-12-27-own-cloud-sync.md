@@ -125,6 +125,8 @@ What phase 1 decided or found, for the phases after it:
   for it, or a design for merging the two.
 - **A prenatal link to a baby this phone does not know** can be lost if the same item's babies are edited here before
   the baby's profile arrives.
+- **The first look at ten years of data** holds the database for about ten seconds, and joining for longer, because
+  each is one transaction. Phase 2 needs a progress screen for turning on and joining, or the work split into parts.
 - **Left for phase 2:** the flag's entry in `flags.dart` and `docs/feature-flags.md` (its constant is in core), leaving
   out deleted items from "add what's missing", and the reload event.
 

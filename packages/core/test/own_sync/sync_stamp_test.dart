@@ -80,8 +80,8 @@ void main() {
       expect(ClockCorrection.between(phone: noon, cloud: noon.subtract(const Duration(hours: 2))).apply(noon).hour, 10);
     });
 
-    test('five minutes or less is left alone', () {
-      expect(ClockCorrection.between(phone: noon, cloud: noon.add(const Duration(minutes: 5))).apply(noon), noon);
+    test('a phone a little off is corrected too', () {
+      expect(ClockCorrection.between(phone: noon, cloud: noon.add(const Duration(minutes: 4))).apply(noon).minute, 4);
     });
   });
 

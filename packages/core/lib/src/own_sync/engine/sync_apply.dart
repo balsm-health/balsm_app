@@ -152,6 +152,7 @@ class SyncApply {
   Future<void> _place(SyncEntity entity, List<Arrival> items) async {
     if (items.isEmpty) return;
     var ids = await CloudIds.load(_db, _userId);
+    final others = await _rows.othersOf(entity, items.map((a) => ids.itemIn(entity, a.key.itemId)).nonNulls);
     final placed = await inTurn(items, (a) async {
       final parentMark = await _markOfMissingParent(entity, a);
       if (parentMark != null) {
@@ -159,7 +160,7 @@ class SyncApply {
         await _states.keep(a.key, gone, profile: a.profile, live: null);
         return _Placed.gone;
       }
-      final result = await _placeOne(entity, a, ids);
+      final result = await _placeOne(entity, a, ids, others);
       if (result == _Placed.asNewId) ids = await CloudIds.load(_db, _userId);
       return result;
     });
@@ -184,7 +185,7 @@ class SyncApply {
     });
   }
 
-  Future<_Placed> _placeOne(SyncEntity entity, Arrival item, CloudIds ids) async {
+  Future<_Placed> _placeOne(SyncEntity entity, Arrival item, CloudIds ids, Set<String> others) async {
     final isAccounts = entity.profileSql == null;
     final profile = isAccounts ? null : ids.profileIn(item.profile);
     final isNewProfile = entity.name == 'profile_card' && profile == null;
@@ -198,7 +199,7 @@ class SyncApply {
     if (localId == null) {
       return await _tried(() => _addGroup(entity, item, ids)) ? _Placed.asNewId : _Placed.no;
     }
-    if ((await _rows.othersOf(entity, [localId])).isNotEmpty) return _Placed.no;
+    if (others.contains(localId)) return _Placed.no;
     return await _tried(() => _write(entity, item, ids, localId: localId, profile: profile)) ? _Placed.yes : _Placed.no;
   }
 

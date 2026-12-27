@@ -81,7 +81,10 @@ const _tables = <String>[
     needs_review INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, kind, entity, item_id)
   )''',
-  'CREATE INDEX IF NOT EXISTS idx_own_sync_version_scope ON own_sync_version(user_id, kind, profile)',
+  '''
+  CREATE INDEX IF NOT EXISTS idx_own_sync_version_scope
+    ON own_sync_version(user_id, kind, profile, bucket, rev)''',
+  'CREATE INDEX IF NOT EXISTS idx_own_sync_version_item ON own_sync_version(user_id, entity, item_id)',
   // The objects known to be in a cloud. `merged`: its content is in this
   // phone's data. `content` fingerprints that content; `rev` is the newest
   // change known to be in it.

@@ -59,14 +59,13 @@ class SimWorld {
   Future<void> close() => Future.forEach(_phones, (p) => p.db.close());
 
   /// Everything left in [store], opened, as text.
-  Future<String> readable(MemorySyncStore store) async =>
-      (await _opened(store)).map((o) => jsonEncode(o.$2)).join('\n');
+  Future<String> readable(MemorySyncStore store) async => (await opened(store)).map((o) => jsonEncode(o.$2)).join('\n');
 
   /// The object in [store] that holds [item] ("entity/id"), opened.
   Future<(SyncObjectInfo, Map<String, Object?>)> objectWith(MemorySyncStore store, String item) async =>
-      (await _opened(store)).firstWhere((o) => (o.$2['i'] as Map<String, Object?>?)?.containsKey(item) ?? false);
+      (await opened(store)).firstWhere((o) => (o.$2['i'] as Map<String, Object?>?)?.containsKey(item) ?? false);
 
-  Future<List<(SyncObjectInfo, Map<String, Object?>)>> _opened(MemorySyncStore store) {
+  Future<List<(SyncObjectInfo, Map<String, Object?>)>> opened(MemorySyncStore store) {
     final copy = copies[store]!;
     final envelope = SyncEnvelope(copy.keys);
     return Future.wait(

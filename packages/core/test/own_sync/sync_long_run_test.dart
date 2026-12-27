@@ -74,6 +74,7 @@ void main() {
   group('a wrong clock', () {
     final wrong = <String, Duration>{
       'two hours behind': const Duration(hours: -2),
+      'four minutes behind': const Duration(minutes: -4),
       'two hours ahead': const Duration(hours: 2),
       'four minutes ahead': const Duration(minutes: 4),
       'ten years ahead': const Duration(days: 3650),
@@ -103,6 +104,12 @@ void main() {
 
       test('$name: its later edit wins', () async => expect((await edits(['a', 'b'])).$2, ['b', 'b']));
       test('$name: its earlier edit loses', () async => expect((await edits(['b', 'a'])).$2, ['a', 'a']));
+      test('$name: its edit after seeing the other wins at once', () async {
+        final (pair, _) = await edits(['a']);
+        await pair.b.write("UPDATE care_provider SET phone = 'seen'");
+        await pair.settle();
+        expect(await pair.a.values('SELECT phone FROM care_provider'), ['seen']);
+      });
       test('$name: an edit after seeing its edit wins at once', () async {
         final (pair, _) = await edits(['b']);
         await pair.a.write("UPDATE care_provider SET phone = 'seen'");

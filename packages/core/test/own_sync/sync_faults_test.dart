@@ -105,6 +105,27 @@ void main() {
     });
   });
 
+  group('an object replaced while this phone was about to read it', () {
+    setUp(() async {
+      await a.addProvider('x', phone: '1');
+      await a.sync(pair.drive);
+      pair.drive.onCall = onceBefore('get', () async {
+        await a.write("UPDATE care_provider SET phone = '2'");
+        await a.sync(pair.drive);
+      });
+    });
+
+    test('is not called synced', () async {
+      expect((await b.sync(pair.drive)).state, OwnSyncState.notSyncedYet);
+    });
+
+    test('arrives with the next run', () async {
+      await b.sync(pair.drive);
+      await b.sync(pair.drive);
+      expect(await b.values('SELECT phone FROM care_provider'), ['2']);
+    });
+  });
+
   test('an object the cloud lists late arrives when it is listed', () async {
     await a.addProvider('x');
     final before = objects().keys.toSet();
@@ -115,6 +136,41 @@ void main() {
     pair.drive.unlisted.clear();
     await b.sync(pair.drive);
     expect(await b.values('SELECT id FROM care_provider'), ['x']);
+  });
+
+  test('a change that claims to be from the future counts as made when it was sent', () async {
+    await a.addProvider('x', phone: '1');
+    await a.sync(pair.drive);
+    await rewrite((body) {
+      final items = body['i']! as Map<String, Object?>;
+      final item = items['care_provider/x']! as Map<String, Object?>;
+      return {
+        ...body,
+        'i': {
+          ...items,
+          'care_provider/x': {
+            ...item,
+            'g': {
+              ...item['g']! as Map<String, Object?>,
+              'phone': [
+                {
+                  's': '${DateTime.utc(2100).millisecondsSinceEpoch}.0.ahead',
+                  'v': {'phone': 'future'},
+                },
+              ],
+            },
+          },
+        },
+      };
+    });
+    await pair.settle();
+    await b.write("UPDATE care_provider SET phone = 'b1'");
+    await b.sync(pair.drive);
+    await b.write("UPDATE care_provider SET phone = 'b2'");
+    await b.sync(pair.drive);
+    await a.write("UPDATE care_provider SET phone = 'last'");
+    await pair.settle();
+    expect(await b.values('SELECT phone FROM care_provider'), ['last']);
   });
 
   test('an expired cursor means reading all again, with the same result', () async {
@@ -143,6 +199,14 @@ void main() {
 
     test('is not removed by the phone that cannot read it', () async {
       final before = objects().keys.toSet();
+      await b.sync(pair.drive);
+      expect(before.difference(objects().keys.toSet()), isEmpty);
+    });
+
+    test('is not removed when its bucket is written', () async {
+      final before = objects().keys.toSet();
+      // Enough to reach every bucket of the kind.
+      await Future.forEach(Iterable<int>.generate(12), (n) => b.addProvider('c$n'));
       await b.sync(pair.drive);
       expect(before.difference(objects().keys.toSet()), isEmpty);
     });

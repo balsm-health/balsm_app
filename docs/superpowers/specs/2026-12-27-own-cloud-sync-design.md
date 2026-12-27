@@ -153,11 +153,11 @@ profile vanish in one look, nothing is sent: that kind pauses and asks, "Were th
 
 - Each change is stamped with a hybrid logical clock: time, counter, random phone id. A later change that has seen an
   earlier one always sorts after it, even if a phone's clock is wrong.
-- Both clouds return their own time (record or file dates). If the phone is off by more than five minutes, changes
-  waiting to be sent are corrected by that difference. A stamp that claims to be later than the cloud's own time for
-  that upload is treated as that time, so a phone set to 2030 cannot win forever.
-- A phone that is *ahead* is corrected however small the difference. A test showed why: a change stamped four minutes in
-  the future was read as earlier on the other phone, and an edit made there after seeing it lost.
+- Both clouds return their own time (record or file dates). Changes waiting to be sent are corrected by the difference
+  to the phone's clock, and so are choices and answers made between runs. A stamp that claims to be later than the
+  cloud's own time for that upload is treated as that time, so a phone set to 2030 cannot win forever.
+- **Changed while building.** Differences under five minutes were to be left alone. A test showed that a phone four
+  minutes ahead then wins against an edit made elsewhere after seeing its change, so every difference is corrected.
 
 ### Merging
 
@@ -232,7 +232,19 @@ In the encrypted database, and part of its backup. Nothing is written to them un
 A *bucket* is one share of one kind of one profile. Items are spread over buckets by a hash of their id: 32 for doses,
 16 for readings and check-ins, 4 for the rest. Logging one dose then rewrites a few kilobytes, not the history.
 
-@@MEASURE@@
+Measured in phase 1 with invented data for ten years (5 doses, one reading and one check-in a day: 25,555 items), as
+the encrypted size of one bucket, which is what one change uploads:
+
+| Kind | Buckets → size |
+|---|---|
+| Medicines and doses | 8 → 115 KB, 16 → 57 KB, **32 → 29 KB**, 64 → 13 KB |
+| Vitals | 4 → 37 KB, 8 → 18 KB, **16 → 9 KB**, 32 → 5 KB |
+| Check-ins | 4 → 37 KB, 8 → 18 KB, **16 → 9 KB**, 32 → 5 KB |
+
+The starting numbers stay: more buckets save little and add files to list and fetch when a phone joins. All ten years
+come to 1.2 MB in 68 objects. On a cloud container in debug mode, with a pretend cloud that answers at once: the first
+sync took about 10 seconds, a second phone joining about 16, a run with nothing to do or one new dose under half a
+second. Real phones and clouds are measured in phase 2.
 
 ```text
 sync/<set id>/<random name>      encrypted object
