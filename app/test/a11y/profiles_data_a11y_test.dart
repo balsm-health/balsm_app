@@ -8,12 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/app_fonts.dart';
 import '../support/profiles_data_harness.dart';
 
 /// "Profiles and data" as a screen reader and a low-vision user meet it: the
 /// row on Storage & sync and its sheet, backed up and with backup off, in
 /// English and Arabic. Test data is synthetic.
 void main() {
+  // Contrast is measured on the ink itself, the same on macOS and Linux, and
+  // Arabic does not fall back to a font of the machine (contrast_sweep_test).
+  setUpAll(loadSolidFonts);
+
   Future<void> expectAccessible(WidgetTester tester) async {
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

@@ -235,7 +235,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get targetBalsmCloud => "Balsm Cloud";
   String get secClouds => "Your clouds";
   String get cloudsHint =>
-      "Tap a cloud to see its backup, space and what syncs there, or to disconnect it.";
+      "Tap a cloud to see its backup, its space and what’s backed up there, or to disconnect it.";
   String get cloudBadge => "Backup";
   String get cloudRowBackup => "Backup";
   String get cloudSyncsOne => "Syncs 1 category";

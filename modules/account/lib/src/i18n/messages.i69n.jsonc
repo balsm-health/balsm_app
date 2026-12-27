@@ -188,7 +188,7 @@
   "pwSaveNew": "Save new password",
   "targetBalsmCloud": "Balsm Cloud",
   "secClouds": "Your clouds",
-  "cloudsHint": "Tap a cloud to see its backup, space and what syncs there, or to disconnect it.",
+  "cloudsHint": "Tap a cloud to see its backup, its space and what’s backed up there, or to disconnect it.",
   "cloudBadge": "Backup",
   "cloudRowBackup": "Backup",
   "cloudSyncsOne": "Syncs 1 category",

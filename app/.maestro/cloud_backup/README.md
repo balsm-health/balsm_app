@@ -107,7 +107,7 @@ exposes them to Maestro as `id:`), not by position:
   cloud holding the backup `backup.backUpNow`, `backup.cellular`,
   `backup.changePassword` / `backup.addPassword` / `backup.removePassword`,
   `backup.stop`, `backup.delete`; on another cloud `backup.move` ("Move your
-  backup here") or `backup.backUpHere` ("Back up to <cloud>"); "Syncing here"
+  backup here") or `backup.backUpHere` ("Back up to <cloud>"); "What's backed up here"
   rows `backup.syncing.<category>`; on every cloud `storage.profilesData`. Disconnect sheet: `backup.disconnectConfirm`,
   `backup.disconnectCancel`. Moving, the mobile-data switch, the password and
   Stop or delete are no longer on Storage & cloud itself.

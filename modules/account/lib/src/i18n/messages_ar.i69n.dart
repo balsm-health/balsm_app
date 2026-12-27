@@ -225,7 +225,7 @@ class Messages_ar extends Messages {
   String get targetBalsmCloud => "بلسم كلاود";
   String get secClouds => "السحابات";
   String get cloudsHint =>
-      "اضغط على سحابة لترى النسخة والمساحة وما يُزامَن، أو لفصلها.";
+      "اضغط على سحابة لترى النسخة والمساحة وما يُنسخ فيها، أو لفصلها.";
   String get cloudBadge => "النسخ الاحتياطي";
   String get cloudRowBackup => "النسخة";
   String get cloudSyncsOne => "مزامنة فئة واحدة";
