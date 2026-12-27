@@ -33,10 +33,23 @@ class SyncStoppedException implements Exception {
 /// parts, and between two of them the app draws, answers touches and uses
 /// the database.
 class SyncWatch {
-  const SyncWatch({this.onProgress, this.isStopped = _never});
+  const SyncWatch({this.onProgress, this.isStopped = _never, this.isEnded = _never});
 
   final ValueChanged<SyncProgress>? onProgress;
+
+  /// The patient said stop, or sync was switched off.
   final ValueGetter<bool> isStopped;
+
+  /// Signed out, or the database is being replaced: not even what is left to
+  /// do on the phone itself may go on.
+  final ValueGetter<bool> isEnded;
+
+  /// For work on the phone that sends nothing and has to be finished.
+  SyncWatch get untilEnded => SyncWatch(onProgress: onProgress, isEnded: isEnded);
+
+  /// The same, stopped as well when [isOff].
+  SyncWatch stoppedToo(ValueGetter<bool> isOff) =>
+      SyncWatch(onProgress: onProgress, isStopped: () => isStopped() || isOff(), isEnded: isEnded);
 
   static bool _never() => false;
 
@@ -45,7 +58,7 @@ class SyncWatch {
 
   /// Between two parts. Throws [SyncStoppedException] when stopped.
   Future<void> pause() async {
-    if (isStopped()) throw const SyncStoppedException();
+    if (isStopped() || isEnded()) throw const SyncStoppedException();
     // An event of its own, not a microtask: the app gets its turn.
     await Future<void>.delayed(Duration.zero);
   }

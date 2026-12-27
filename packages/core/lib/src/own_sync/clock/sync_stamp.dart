@@ -19,6 +19,14 @@ class SyncStamp implements Comparable<SyncStamp> {
       : counter = isEmpty ? 0 : 1,
         phone = '$_startMark$valueHash';
 
+  /// Like [SyncStamp.starting], for an item that was changed before anyone had
+  /// looked at it: this value may be the one that was here before, or the
+  /// change. It takes nobody's place and gives its own up only to someone who
+  /// saw it, so the patient is asked where another phone says otherwise.
+  const SyncStamp.unsure(this.ms, {required bool isEmpty, required String valueHash})
+      : counter = isEmpty ? 0 : 1,
+        phone = '$_unsureMark$valueHash';
+
   /// The stamp of an edit made at [at] on [phone] that has seen [after].
   factory SyncStamp.next(DateTime at, String phone, {Iterable<SyncStamp> after = const []}) {
     final now = at.millisecondsSinceEpoch;
@@ -46,12 +54,15 @@ class SyncStamp implements Comparable<SyncStamp> {
   static final longAgo = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
   static const _startMark = '~';
+  static const _unsureMark = '?';
 
   final int ms;
   final int counter;
   final String phone;
 
-  bool get isStarting => phone.startsWith(_startMark);
+  bool get isStarting => phone.startsWith(_startMark) || isUnsure;
+
+  bool get isUnsure => phone.startsWith(_unsureMark);
 
   DateTime get time => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
 

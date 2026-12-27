@@ -97,6 +97,19 @@ class ItemRows {
           .map((r) => r.read<String>('id'))
           .toSet();
 
+  /// Which of [localIds] have no row left, whoever's it was.
+  Future<Set<String>> goneOf(SyncEntity entity, Set<String> localIds) async => localIds.isEmpty
+      ? const {}
+      : localIds.difference(
+          (await _db.customSelect(
+            'SELECT t.id FROM ${entity.table} t WHERE t.id IN (SELECT value FROM json_each(?)) '
+            '${entity.removal == RowRemoval.markDeletedAt ? 'AND t.deleted_at IS NULL' : ''}',
+            variables: [_list(localIds)],
+          ).get())
+              .map((r) => r.read<String>('id'))
+              .toSet(),
+        );
+
   static String _isOwn(SyncEntity entity) => switch (entity.profileSql) {
         null => '(t.user_id = ?)',
         final profile => '($profile IN (SELECT id FROM health_profile WHERE user_id = ?))',

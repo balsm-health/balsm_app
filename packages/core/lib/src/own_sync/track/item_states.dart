@@ -156,7 +156,7 @@ class ItemStates {
         needsReview: isHere && merged.needsReview(entity),
       );
       final old = before[e.key];
-      final isSame = old != null && _text(old.state) == _text(next.state);
+      final isSame = old != null && old.profile == next.profile && _text(old.state) == _text(next.state);
       if (isSame && old.isHeld == next.isHeld && old.needsReview == next.needsReview) return;
       await _write(next, isChange: !isSame);
     });

@@ -93,8 +93,8 @@ class OwnSyncEngine {
   /// patient chooses ([updatePolicy]).
   ///
   /// [keep] puts the keys in the phone's secure storage, before anything here
-  /// relies on them; when it fails, nothing was turned on. Stopping through
-  /// [watch] leaves sync on, and the next [run] carries on.
+  /// relies on them; when it fails, nothing was turned on. Ended through
+  /// [watch], sync stays on, and the next [run] carries on.
   Future<({String setId, SyncKeys keys})> startNew({
     required String cloud,
     required SyncStore store,
@@ -176,23 +176,40 @@ class OwnSyncEngine {
 
   /// Records what is here as it is now, when sync has just been turned on:
   /// what the patient changes from here on can then be told from the rest.
-  /// Stopped half-way, the next [run] does what is left.
+  /// Cut short, the next [run] does what is left before anything else.
   Future<void> _firstLook(SyncWatch watch) async {
-    if (!await _accounts.isFullScan()) return;
-    final now = _now();
-    final at = await _toCloudTime(now);
-    final phone = await _accounts.phoneId();
-    final capture = ChangeCapture(_db, _userId);
     try {
-      await capture.prepare(now: now, at: at, phone: phone, watch: watch);
-      await _db.transaction(() async {
-        await capture.run(now: _now(), at: at, phone: phone, watch: watch);
-        await _accounts.comparedEverything();
-      });
+      if (await _lookAtEverything(watch)) await _accounts.comparedEverything();
     } on SyncStoppedException {
       // `full_scan` stays set.
     }
   }
+
+  /// Compares every item, when that is asked for. Local, so it works offline
+  /// and "Stop" does not hold it up: until it is done, what the patient
+  /// changes cannot be told from what was here before. `full_scan` stays set.
+  /// Gives whether it looked.
+  Future<bool> _lookAtEverything(SyncWatch watch) async {
+    // Taking a new phone id asks for a full look.
+    final phone = await _accounts.phoneId();
+    if (!await _accounts.isFullScan() || await _accounts.isPaused()) return false;
+    final at = await _toCloudTime(_now());
+    final capture = ChangeCapture(_db, _userId);
+    final local = watch.untilEnded;
+    await capture.prepare(now: _now, at: at, phone: phone, watch: local);
+    await _db.transaction(() => capture.run(now: _now(), at: at, phone: phone, watch: local));
+    return true;
+  }
+
+  /// The part of a [run] that needs no cloud, for when there can be none now.
+  Future<void> finishLook({SyncWatch watch = const SyncWatch()}) => _alone(() async {
+        if (!allowed() || (await _accounts.copies()).isEmpty) return;
+        try {
+          await _lookAtEverything(watch);
+        } on SyncStoppedException {
+          // The next run does what is left.
+        }
+      });
 
   /// Family members in the cloud that may be ones this phone has, with what
   /// their card says.
@@ -273,7 +290,15 @@ class OwnSyncEngine {
     SyncWatch watch = const SyncWatch(),
   }) =>
       _alone(() async {
-        if (!allowed()) return const SyncRunResult(state: OwnSyncState.off);
+        if (!allowed() || await _accounts.copyIn(cloud) == null) return const SyncRunResult(state: OwnSyncState.off);
+        final bool hasLooked;
+        try {
+          hasLooked = await _lookAtEverything(watch);
+        } on SyncStoppedException {
+          return const SyncRunResult(state: OwnSyncState.notSyncedYet);
+        } on Object catch (e) {
+          return SyncRunResult(state: OwnSyncState.failed, error: e.runtimeType);
+        }
         if (keys == null) return const SyncRunResult(state: OwnSyncState.needsPassword);
         return SyncRun(
           db: _db,
@@ -284,7 +309,8 @@ class OwnSyncEngine {
           now: _now,
           kinds: _kinds,
           mayAddProfile: _mayAddProfile,
-          watch: watch,
+          hasLooked: hasLooked,
+          watch: watch.stoppedToo(() => !allowed()),
         )();
       });
 

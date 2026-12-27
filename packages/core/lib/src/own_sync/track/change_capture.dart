@@ -40,11 +40,11 @@ class ChangeCapture {
   static const guardedCount = 20;
 
   /// The long part of a full look, ahead of it and in small transactions:
-  /// gives what was never looked at its starting version, the same one [run]
+  /// gives what was never looked at its first version, the same one [run]
   /// would give it. May stop anywhere and be repeated; [run] still has to
   /// follow, and then finds little to write.
   Future<void> prepare({
-    required DateTime now,
+    required DateTime Function() now,
     required DateTime Function(DateTime phoneTime) at,
     required String phone,
     required SyncWatch watch,
@@ -65,9 +65,10 @@ class ChangeCapture {
       await watch.report(SyncStep.looking, parts.take(index).map((p) => p.ids.length).sum, total);
       await _db.transaction(() async {
         final ids = await CloudIds.load(_db, _userId);
-        final marks = Map.fromEntries(part.ids.map((id) => MapEntry(id, _timeUnknown)));
+        final touched = (await _marks())[part.entity.table] ?? const {};
+        final marks = Map.fromEntries(part.ids.map((id) => MapEntry(id, touched[id] ?? _timeUnknown)));
         final look = await _look(part.entity, ids, marks, isFull: false);
-        await _keepChanges(look, now: now, at: at, phone: phone, isFull: true, paused: await paused());
+        await _keepChanges(look, now: now(), at: at, phone: phone, isFull: true, paused: await paused());
       });
     });
     if (total > 0) await watch.report(SyncStep.looking, total, total);
@@ -113,7 +114,46 @@ class ChangeCapture {
         );
       });
     });
+    if (isFull) await _keepUnseenDeletions(looks, marks, when: when, phone: phone);
     await _forgetMarks(looks, marks, paused_);
+  }
+
+  /// What was deleted before it was ever looked at: only the mark is left. It
+  /// counts as deleted then, so it does not come back from the cloud.
+  ///
+  /// More than [guardedCount] at once, or together with a whole profile, is
+  /// left alone and does come back: nobody can be asked about items this
+  /// phone knows nothing of.
+  Future<void> _keepUnseenDeletions(
+    List<_Look> looks,
+    Map<String, Map<String, int>> marks, {
+    required DateTime? Function(int? mark) when,
+    required String phone,
+  }) async {
+    final gone = Map.fromEntries(
+      await inTurn(marks.entries, (t) async {
+        final entity = kSyncEntities.where((e) => e.table == t.key).firstOrNull;
+        final touched = t.value.entries.where((m) => m.value != _timeUnknown).map((m) => m.key).toSet();
+        return MapEntry(t.key, entity == null ? const <String>{} : await _rows.goneOf(entity, touched));
+      }),
+    );
+    if (gone['health_profile']?.isNotEmpty ?? false) return;
+    final unseen = looks
+        .where((l) => l.entity.deletion != DeletionRule.never)
+        .expand((l) => (gone[l.entity.table] ?? const <String>{}).map((id) => (look: l, id: id)))
+        .where((d) => !d.look.families.containsKey(d.look.itemIdOf(d.id)))
+        .toList();
+    if (unseen.map((d) => d.id).toSet().length > guardedCount) return;
+    await Future.forEach(unseen, (d) {
+      final entity = d.look.entity;
+      final mark = RemovalMark(stamp: SyncStamp.next(when(marks[entity.table]![d.id])!, phone));
+      return _states.keep(
+        (entity: entity.name, itemId: d.look.itemIdOf(d.id)),
+        ItemMerge(entity).resolve({entity.kindOf(const {}).name: ItemState(deleted: mark)}),
+        profile: '',
+        live: null,
+      );
+    });
   }
 
   static DateTime? _when(int? mark, DateTime now, DateTime Function(DateTime phoneTime) at) =>
@@ -265,7 +305,8 @@ class ChangeCapture {
   ///
   /// [at] is null when nobody knows the time. While [isFull], rows may have
   /// arrived unrecorded, so an item seen for the first time is not taken for
-  /// one the patient just added.
+  /// one the patient just added: something in it was changed at [at], and
+  /// nobody can tell what ([SyncStamp.unsure]).
   ({MergedItem item, bool isBehind})? _changed(
     SyncEntity entity,
     ItemRow row,
@@ -287,7 +328,7 @@ class ChangeCapture {
             GroupVersion(stamp: SyncStamp.next(at, phone, after: everything.stamps), seen: everything, value: value),
           final at? when !isFull && !_isEmpty(value) =>
             GroupVersion(stamp: SyncStamp.next(at, phone, after: everything.stamps), value: value),
-          _ => _starting(value, row.date, now),
+          _ => _starting(value, row.date, now, isUnsure: at != null),
         };
     if (known == null) {
       final item = merge.resolve({
@@ -366,12 +407,15 @@ class ChangeCapture {
     return merge.inUse(group, next).stamp == stamp ? next : [having(versions)];
   }
 
-  /// The version of a value that was here before sync.
-  static GroupVersion _starting(Values value, int date, DateTime now) {
+  /// The version of a value that was here before sync, or that may have been.
+  static GroupVersion _starting(Values value, int date, DateTime now, {required bool isUnsure}) {
     final isEmpty = _isEmpty(value);
     final ms = isEmpty ? 0 : date.clamp(0, now.millisecondsSinceEpoch);
+    final hash = fingerprint(value);
     return GroupVersion(
-      stamp: SyncStamp.starting(ms, isEmpty: isEmpty, valueHash: fingerprint(value)),
+      stamp: isUnsure
+          ? SyncStamp.unsure(ms, isEmpty: isEmpty, valueHash: hash)
+          : SyncStamp.starting(ms, isEmpty: isEmpty, valueHash: hash),
       value: value,
     );
   }
@@ -467,4 +511,6 @@ class _Look {
       family.values.where((s) => s.state.hasContent).map((s) => (kind: s.kind, profile: s.profile)).firstOrNull;
 
   String localIdOf(String itemId) => ids?.itemIn(entity, itemId) ?? itemId;
+
+  String itemIdOf(String localId) => ids?.itemOut(entity, localId) ?? localId;
 }

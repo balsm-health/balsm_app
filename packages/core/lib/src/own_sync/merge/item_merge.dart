@@ -23,7 +23,9 @@ class MergedItem {
 
   /// Whether the patient has to choose (spec: "Changed on two phones").
   bool needsReview(SyncEntity? entity) => switch (states[kind]) {
-        final state? => state.deleted != null && entity?.deletion == DeletionRule.keepEdited ||
+        final state? =>
+          state.deleted != null &&
+                  (entity?.deletion == DeletionRule.keepEdited || state.groupStamps.any((s) => s.isUnsure)) ||
             state.groups.values.any((v) => v.map((g) => canonicalJson(g.value)).toSet().length > 1),
         null => false,
       };
@@ -113,9 +115,17 @@ class ItemMerge {
         hash: a.hash ?? b.hash,
       );
 
+  /// The newest one, and beside it those nobody knows the age of
+  /// ([SyncStamp.unsure]) until someone has seen them.
+  static List<GroupVersion> _newest(List<GroupVersion> versions) {
+    final unsure = versions.where((v) => v.stamp.isUnsure && !versions.any((o) => o.sees(v))).toList();
+    final dated = versions.where((v) => !v.stamp.isUnsure).toList();
+    return [if (dated.isNotEmpty) ..._newestDated(dated), ...unsure];
+  }
+
   /// The newest one, having seen what the others had. Two starting versions
   /// of the same date are both kept: nothing says which is right.
-  static List<GroupVersion> _newest(List<GroupVersion> versions) {
+  static List<GroupVersion> _newestDated(List<GroupVersion> versions) {
     final newest = versions.reduce((a, b) => a.stamp > b.stamp ? a : b);
     final ties = versions.where(
       (v) => newest.stamp.isStarting && v.stamp.ms == newest.stamp.ms && v.stamp.counter == newest.stamp.counter,
@@ -133,7 +143,8 @@ class ItemMerge {
   bool _survives(ItemState all, RemovalMark deleted) => switch (entity?.deletion ?? DeletionRule.laterActionWins) {
         DeletionRule.never => true,
         DeletionRule.keepEdited => all.groupStamps.any((s) => !deleted.seen.has(s)),
-        DeletionRule.laterActionWins => all.groupStamps.any((s) => s > deleted.stamp),
+        DeletionRule.laterActionWins =>
+          all.groupStamps.any((s) => s.isUnsure ? !deleted.seen.has(s) : s > deleted.stamp),
       };
 
   /// A deletion mark is forgotten once an edit has seen it: the patient has

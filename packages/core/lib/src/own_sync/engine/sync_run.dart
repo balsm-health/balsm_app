@@ -40,6 +40,7 @@ class SyncRun {
     required this.now,
     required this.kinds,
     required this.mayAddProfile,
+    required this.hasLooked,
     this.watch = const SyncWatch(),
   })  : _db = db,
         _userId = userId,
@@ -59,6 +60,9 @@ class SyncRun {
   /// The kinds that sync in this version of the app.
   final Set<SyncKind> kinds;
   final Future<bool> Function(String localProfile) mayAddProfile;
+
+  /// Every item was compared a moment ago.
+  final bool hasLooked;
   final SyncWatch watch;
   final SyncAccounts _accounts;
   final ItemStates _states;
@@ -309,7 +313,6 @@ class SyncRun {
   /// time, each part in one transaction. Gives the cloud's profiles that are
   /// not known here.
   Future<Set<String>> _merge(List<_Opened> opened) async {
-    await _capture.prepare(now: now(), at: _correction.apply, phone: _phone, watch: watch);
     final ids = await CloudIds.load(_db, _userId);
     final addsProfiles = await _accounts.isJoined(cloud) || ids.profiles.length <= 1;
     final parts = _partsOf(opened);
@@ -370,7 +373,7 @@ class SyncRun {
   }
 
   Future<void> _mergePart(List<_Opened> part, {required bool addsProfiles, required bool isFirst}) async {
-    await _look(isRepeated: !isFirst);
+    await _look(isRepeated: hasLooked || !isFirst);
     await _apply(part.expand((o) => o.items), addsProfiles: addsProfiles);
     await Future.forEach(
       part,
@@ -436,8 +439,12 @@ class SyncRun {
       (states, i) => {...states, i.kind: states[i.kind] == null ? i.state : merge.join(states[i.kind]!, i.state)},
     );
     final merged = merge.resolve(all);
-    if (incoming.isNotEmpty && _text(merged.states) == _text(known)) return null;
-    return Arrival(key: key, profile: [...stored.values, ...incoming].first.profile, merged: merged);
+    // A deletion noted before this phone knew the item does not say whose.
+    final profile =
+        [...stored.values, ...incoming].map((i) => i.profile).firstWhere((p) => p.isNotEmpty, orElse: () => '');
+    final isInPlace = stored.values.every((s) => s.profile == profile);
+    if (incoming.isNotEmpty && isInPlace && _text(merged.states) == _text(known)) return null;
+    return Arrival(key: key, profile: profile, merged: merged);
   }
 
   static String _text(Map<String, ItemState> states) =>
