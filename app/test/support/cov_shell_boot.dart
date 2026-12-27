@@ -52,6 +52,15 @@ const bootOther = UserId.value('u-other');
   });
   mock('dev.fluttercommunity.plus/connectivity', (_) => ['wifi']);
   mock('dev.fluttercommunity.plus/connectivity_status', (_) => null);
+  // The background-backup plugin has a real implementation on a Mac and none on
+  // Linux, so without this the same test passes in CI and fails here.
+  const scheduler = 'dev.flutter.pigeon.workmanager_platform_interface.WorkmanagerHostApi';
+  for (final call in const ['initialize', 'cancelByUniqueName']) {
+    final channel = '$scheduler.$call';
+    final done = const StandardMessageCodec().encodeMessage(const <Object?>[null]);
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler(channel, (_) async => done);
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMessageHandler(channel, null));
+  }
   mockShellPlugins(tester);
   SharedPreferences.setMockInitialValues(const {});
   return (dir, keys);

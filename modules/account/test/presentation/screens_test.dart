@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:account/account.dart';
-import 'package:account/src/i18n/strings.dart';
 import 'package:account/src/presentation/providers/account_setting_change.dart';
 import 'package:account/src/presentation/providers/handle_check.dart';
-import 'package:account/src/presentation/screens/backup_settings_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;

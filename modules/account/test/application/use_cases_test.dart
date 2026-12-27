@@ -1,5 +1,4 @@
 import 'package:account/account.dart';
-import 'package:account/src/i18n/strings.dart';
 import 'package:account/src/presentation/failure_text.dart';
 import 'package:balsm_api/balsm_api.dart';
 import 'package:core/core.dart';
