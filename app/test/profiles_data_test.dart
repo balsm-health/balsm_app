@@ -63,7 +63,7 @@ void main() {
         LucideIcons.flaskConical,
         LucideIcons.scanLine,
         LucideIcons.fileText,
-        LucideIcons.receipt,
+        LucideIcons.receiptText,
         LucideIcons.pill,
         LucideIcons.heartPulse,
         LucideIcons.clipboardCheck,
@@ -358,10 +358,36 @@ void main() {
 
     testWidgets('Done closes it', (tester) async {
       await open(tester);
-      await tester.ensureVisible(find.bySemanticsIdentifier('storage.profilesData.done'));
       await tester.tap(find.bySemanticsIdentifier('storage.profilesData.done'));
       await tester.pumpAndSettle();
       expect(find.byType(DataKindList), findsNothing);
+    });
+
+    testWidgets('Done is on screen on a small phone without scrolling', (tester) async {
+      await pumpProfilesData(
+        tester,
+        await backupState(),
+        const Scaffold(body: ProfilesDataSection()),
+        size: const Size(320, 640),
+      );
+      await openProfilesData(tester);
+      expect(find.bySemanticsIdentifier('storage.profilesData.done').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('the last kind scrolls clear of Done', (tester) async {
+      await pumpProfilesData(
+        tester,
+        await backupState(),
+        const Scaffold(body: ProfilesDataSection()),
+        size: const Size(320, 640),
+      );
+      await openProfilesData(tester);
+      await tester.ensureVisible(find.bySemanticsIdentifier('storage.category.appts'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.bySemanticsIdentifier('storage.category.appts')).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.bySemanticsIdentifier('storage.profilesData.done')).dy),
+      );
     });
 
     testWidgets('follows a pause while it is open', (tester) async {

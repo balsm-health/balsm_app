@@ -133,6 +133,18 @@ class _ProfilesDataSheet extends ConsumerWidget {
           s: s,
           icon: LucideIcons.users,
           title: st.pd_title,
+          footer: Semantics(
+            identifier: 'storage.profilesData.done',
+            container: true,
+            child: PButton(
+              st.pd_done,
+              large: true,
+              block: true,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: () => Navigator.pop(context),
+            ),
+          ),
           children: [
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 14),
@@ -143,19 +155,6 @@ class _ProfilesDataSheet extends ConsumerWidget {
             ),
             StorageEyebrow(s: s, text: st.pd_save_location),
             DataKindList(s: s),
-            const SizedBox(height: 16),
-            Semantics(
-              identifier: 'storage.profilesData.done',
-              container: true,
-              child: PButton(
-                st.pd_done,
-                large: true,
-                block: true,
-                accent: s.accent,
-                ar: s.rtl,
-                onTap: () => Navigator.pop(context),
-              ),
-            ),
           ],
         );
       },

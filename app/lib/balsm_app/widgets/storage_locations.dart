@@ -127,7 +127,8 @@ IconData categoryIcon(DataScope c) => switch (c) {
       DataCategory.labs => LucideIcons.flaskConical,
       DataCategory.scans => LucideIcons.scanLine,
       DataCategory.reports => LucideIcons.fileText,
-      DataCategory.rx => LucideIcons.receipt,
+      // The plain `receipt` glyph has a dollar sign on it.
+      DataCategory.rx => LucideIcons.receiptText,
       DataCategory.meds => LucideIcons.pill,
       DataCategory.checkins || DataGroup.symptoms => LucideIcons.clipboardCheck,
       DataCategory.vitals => LucideIcons.heartPulse,

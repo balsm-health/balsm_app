@@ -7,7 +7,8 @@ import '../tokens.dart';
 
 /// The storage sheets' own chrome, because [showAppSheet] supplies only the
 /// route: the grab handle, a glyph, the title and a close button
-/// over a rule, then [children] scrolling.
+/// over a rule, then [children] scrolling. A [footer] stays in view under
+/// them, so a long list never hides the way on.
 class StorageSheetChrome extends StatelessWidget {
   const StorageSheetChrome({
     required this.s,
@@ -15,11 +16,13 @@ class StorageSheetChrome extends StatelessWidget {
     required this.children,
     super.key,
     this.icon = LucideIcons.hardDrive,
+    this.footer,
   });
   final PatientAppState s;
   final String title;
   final IconData icon;
   final List<Widget> children;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -61,10 +64,22 @@ class StorageSheetChrome extends StatelessWidget {
               const Divider(height: 1, color: AppColors.ink100),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: EdgeInsetsDirectional.fromSTEB(20, 0, 20, sheetBottomInset(context, base: 32)),
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    20,
+                    0,
+                    20,
+                    footer == null ? sheetBottomInset(context, base: 32) : 16,
+                  ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
                 ),
               ),
+              if (footer case final footer?) ...[
+                const Divider(height: 1, color: AppColors.ink100),
+                Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(20, 12, 20, sheetBottomInset(context, base: 16)),
+                  child: footer,
+                ),
+              ],
             ],
           ),
         ),
