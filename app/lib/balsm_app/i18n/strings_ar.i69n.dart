@@ -52,6 +52,7 @@ class Strings_ar extends Strings {
   FamilyStrings_ar get family => FamilyStrings_ar(this);
   AttributionStrings_ar get attribution => AttributionStrings_ar(this);
   MaintenanceStrings_ar get maintenance => MaintenanceStrings_ar(this);
+  OwnSyncStrings_ar get own_sync => OwnSyncStrings_ar(this);
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -119,6 +120,8 @@ class Strings_ar extends Strings {
         return attribution;
       case 'maintenance':
         return maintenance;
+      case 'own_sync':
+        return own_sync;
       default:
         return super[key];
     }
@@ -7344,6 +7347,746 @@ class MaintenanceStrings_ar extends MaintenanceStrings {
         return data_safe;
       case 'fab_paused':
         return fab_paused;
+      default:
+        return super[key];
+    }
+  }
+}
+
+class OwnSyncStrings_ar extends OwnSyncStrings {
+  final Strings_ar _parent;
+  const OwnSyncStrings_ar(this._parent) : super(_parent);
+  String get sync_what => "ما يُنسخ ويُزامَن";
+  String get row_title => "الملفات والبيانات للنسخ والمزامنة";
+  String row_own(int n) =>
+      "${_plural(n, one: 'ملف واحد بمكان مزامنة خاص', two: 'ملفان بمكان مزامنة خاص', few: '$n ملفات بمكان مزامنة خاص', many: '$n ملفًا بمكان مزامنة خاص', other: '$n ملف بمكان مزامنة خاص')}";
+  String get row_meta =>
+      "النسخة تضم كل الملفات دائمًا. اختيار مكان المزامنة لكل نوع يكون للجميع أو لملفات بعينها.";
+  String get row_change => "يُغيَّر من «التخزين والمزامنة»";
+  String get intro =>
+      "نسختك الاحتياطية تضم دائمًا كل الملفات وكل بياناتها. ويمكن أن يُزامَن كل نوع أيضًا، للجميع أو لملفات بعينها.";
+  String get intro_no_backup =>
+      "النسخ الاحتياطي متوقف. ويمكن أن يُزامَن كل نوع، للجميع أو لملفات بعينها.";
+  String get sync_all => "مزامنة الكل";
+  String get for_whom => "لمن";
+  String get all_profiles => "كل الملفات";
+  String get you => "أنت";
+  String get own_choice => "خاص";
+  String get own_choice_a11y => "اختيار خاص";
+  String get mixed => "مختلف";
+  String get help_all =>
+      "كل الملفات تتبع هذا بكل بياناتها، إلا ما تغيّر منها. لتغيير ملف أو أكثر وحده، يكفي تحديده.";
+  String help_some(String names, Gender gender) => "ما ${_select(gender, {
+            'female': 'تغيّرينه',
+            'other': 'تغيّره'
+          })} هنا يخص $names فقط. الباقي يتبع «كل الملفات». ${_select(gender, {
+            'female': 'اختاري',
+            'other': 'اختر'
+          })} أكثر من ملف لتغييرهم معًا.";
+  String not_same(String names) => "ليس نفسه لـ $names";
+  String and(String first, String last) => "$first و$last";
+  String get comma => "، ";
+  String get new_title => "أضف الملفات الجديدة تلقائيًا";
+  String get new_on => "أي ملف يُضاف لاحقًا يتبع «كل الملفات»";
+  String get new_off =>
+      "الملفات التي تُضاف لاحقًا تدخل النسخة، ولا تُزامَن إلا باختيارك";
+  String get new_off_no_backup =>
+      "الملفات التي تُضاف لاحقًا تبقى على هذا الجهاز إلى أن يتغيّر اختيارك";
+  String get done => "تم";
+  String sum_both(String cloud) => "الجهاز · نسخة ومزامنة في $cloud";
+  String sum_apart(String backup, String sync) =>
+      "الجهاز · نسخة في $backup · مزامنة مع $sync";
+  String clouds(int n) =>
+      "${_plural(n, one: 'سحابة واحدة', two: 'سحابتين', few: '$n سحابات', many: '$n سحابة', other: '$n سحابة')}";
+  String get st_not_yet => "لم تتم المزامنة بعد";
+  String get st_syncing => "جارٍ المزامنة…";
+  String st_syncing_n(int n, int m) => "جارٍ المزامنة… ($n من $m)";
+  String st_synced(String when) => "تمت المزامنة $when";
+  String get st_synced_plain => "تمت المزامنة";
+  String get st_files => "تمت المزامنة. ما زالت الملفات تُرفع";
+  String get st_offline => "في انتظار الإنترنت";
+  String get st_wifi => "في انتظار الواي فاي";
+  String st_signed_out(String cloud) =>
+      "تم تسجيل الخروج من $cloud. المزامنة متوقفة";
+  String st_full(String cloud) => "مساحة $cloud ممتلئة. المزامنة متوقفة";
+  String get st_failed => "تعذّرت المزامنة. ستُعاد المحاولة";
+  String get st_password => "المزامنة تحتاج كلمة المرور";
+  String get st_too_old => "المزامنة تحتاج تحديث بلسم";
+  String get st_paused => "متوقفة مؤقتًا. راجع العناصر المحذوفة";
+  String get st_account => "متوقفة مؤقتًا. راجع اختياراتك";
+  String st_removing(String cloud) => "في انتظار الإزالة من $cloud";
+  String get st_elsewhere => "أُوقفت من هاتفك الآخر";
+  String get st_gone => "النسخة المتزامنة لم تعد موجودة";
+  String st_last(String when) => "آخر مزامنة $when";
+  String get ago_now => "الآن";
+  String ago_min(int n) => "قبل $n د";
+  String ago_hours(int n) =>
+      "${_plural(n, one: 'قبل ساعة', two: 'قبل ساعتين', few: 'قبل $n ساعات', many: 'قبل $n ساعة', other: 'قبل $n ساعة')}";
+  String ago_days(int n) =>
+      "${_plural(n, one: 'قبل يوم', two: 'قبل يومين', few: 'قبل $n أيام', many: 'قبل $n يومًا', other: 'قبل $n يوم')}";
+  String get kind_not_yet => "لا يمكن مزامنته بعد";
+  String get kind_not_yet_body =>
+      "لا يمكن مزامنة هذا النوع بعد. يبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
+  String get kind_nothing => "لا شيء للمزامنة بعد";
+  String get kind_files =>
+      "الملفات المرفقة بفريق الرعاية تبقى على هذا الجهاز حاليًا. أما الروابط فتُزامَن.";
+  String all_only(String kinds) =>
+      "المتاح للمزامنة حاليًا: $kinds. باقي الأنواع تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
+  String get ed_back => "كل البيانات";
+  String get ed_same => "مثل كل الملفات";
+  String get ed_own => "اختيار خاص";
+  String get ed_mixed => "مختلف بينهم";
+  String get ed_device => "نسخة دائمة، تعمل دون إنترنت";
+  String get ed_not_connected => "غير مربوط";
+  String get ed_connect => "ربط";
+  String ed_connect_a11y(String cloud) => "ربط $cloud";
+  String get ed_backup_here =>
+      "نسختك الاحتياطية هنا · ويمكن المزامنة هنا أيضًا";
+  String get ed_syncing => "تتم المزامنة";
+  String get ed_will => "ستتم المزامنة";
+  String get ed_will_go => "ستُزال من هنا";
+  String get ed_connected => "مربوط";
+  String get ed_some => "تتم المزامنة لبعضهم";
+  String get ed_iphone => "على آيفون فقط";
+  String get ed_later => "المزامنة مع آي كلاود قادمة لاحقًا";
+  String get ed_soon => "قريبًا";
+  String ed_remove(String cloud) =>
+      "ستُحذف النسخة من $cloud. تبقى على هذا الجهاز، وعلى أي هاتف آخر زامنها.";
+  String ed_changes(String kind, String names) =>
+      "هذا يغيّر «$kind» لـ $names.";
+  String get ed_differ => "اختياراتهم الحالية مختلفة، وستصبح واحدة.";
+  String get ed_save => "حفظ ومزامنة";
+  String get ed_sync_now => "مزامنة الآن";
+  String get ed_device_only => "الإبقاء على الجهاز فقط";
+  String get ed_syncing_btn => "جارٍ المزامنة…";
+  String ed_pick(Gender gender) =>
+      "${_select(gender, {'female': 'اختاري', 'other': 'اختر'})} سحابة أولًا";
+  String get ed_same_btn => "استخدم نفس اختيار كل الملفات";
+  String ed_backup_note(String cloud) =>
+      "نسختك الاحتياطية في $cloud منفصلة: تضم كل الملفات وكل بياناتها.";
+  String get ed_encrypted =>
+      "تُشفَّر بياناتك على هذا الهاتف قبل رفعها. ومكانها من اختيارك.";
+  String get ed_saved => "تم الحفظ";
+  String get pr_looking => "تجهيز بياناتك";
+  String get pr_reading => "قراءة النسخة المتزامنة";
+  String get pr_adding => "الإضافة إلى هذا الجهاز";
+  String get pr_sending => "الإرسال";
+  String pr_count(int n, int m) => "$n من $m";
+  String get pr_use => "يمكنك استخدام بلسم أثناء ذلك.";
+  String get pr_stop => "إيقاف";
+  String get pr_stop_a11y => "إيقاف المزامنة الآن";
+  String get pr_stopped => "توقفت المزامنة. ما تم محفوظ.";
+  String get pr_go_on => "متابعة";
+  String on_title(String cloud) => "المزامنة مع $cloud";
+  String on_looking(String cloud) => "جارٍ فحص $cloud…";
+  String get on_p1_t => "نفس البيانات على هواتفك";
+  String on_p1_b(String cloud) =>
+      "ما يقع عليه اختيارك يبقى نفسه على كل هاتف يستخدم $cloud الخاص بك.";
+  String get on_p2_t => "لا يفتحها أحد غيرك";
+  String get on_p2_b =>
+      "تُشفَّر على هذا الهاتف أولًا. لا يستطيع جوجل ولا بلسم قراءتها.";
+  String get on_p3_t => "لا شيء يُزامَن قبل اختيارك";
+  String get on_p3_b =>
+      "بعد ذلك يأتي اختيار أنواع البيانات والملفات. ومن وقتها، ما يُحذف هنا يُحذف من هواتفك الأخرى أيضًا.";
+  String on_agree(Gender gender) =>
+      "أوافق على حفظ البيانات التي أختارها، مشفّرة، في سحابتي الخاصة";
+  String on_agree_first(Gender gender) =>
+      "${_select(gender, {'female': 'وافقي', 'other': 'وافق'})} أولًا";
+  String get on_mobile => "استخدام بيانات الهاتف أيضًا";
+  String get on_mobile_sub => "عند الإيقاف: المزامنة على الواي فاي فقط";
+  String get on_pw_have => "كلمة المرور";
+  String get on_pw_have_b =>
+      "هي كلمة مرور نسختك الاحتياطية، وتفتح البيانات المتزامنة على هواتفك الأخرى.";
+  String get on_pw_first => "أدخل كلمة المرور أولًا";
+  String get on_pw_new =>
+      "الخطوة التالية هي اختيار كلمة مرور. تفتح بياناتك المتزامنة على هواتفك الأخرى، ونسختك الاحتياطية.";
+  String get on_pw_new_body =>
+      "تحتاجها هواتفك الأخرى لفتح بياناتك المتزامنة. وتفتح نسختك الاحتياطية أيضًا.";
+  String get on_btn => "تشغيل المزامنة";
+  String get on_others =>
+      "حساب بلسم آخر يستخدم المزامنة هنا أيضًا. ويبقى منفصلًا.";
+  String get on_rejoin =>
+      "كانت المزامنة تعمل هنا من قبل. ما تغيّر أو حُذف منذ ذلك الوقت سيُرسل إلى هواتفك الأخرى.";
+  String get jo_title => "المزامنة تعمل هنا بالفعل";
+  String jo_mine(String cloud, String when) =>
+      "في $cloud الخاص بك بيانات بلسم متزامنة، بدأت $when.";
+  String jo_maybe(String cloud, String when) =>
+      "في $cloud هذا بيانات بلسم متزامنة، بدأت $when. هل هي لك؟";
+  String get jo_yes => "نعم، هي لي";
+  String get jo_no => "لا، أريد مزامنة جديدة";
+  String get jo_pw =>
+      "المطلوب كلمة المرور التي اخترتها عند تشغيل المزامنة أو النسخ الاحتياطي على هاتفك الآخر.";
+  String get jo_pw_wrong => "كلمة المرور غير صحيحة. يمكنك المحاولة مرة أخرى.";
+  String get jo_pw_lost =>
+      "إن نسيتها: من الهاتف الذي ما زال يزامن، يمكن اختيار كلمة مرور جديدة من «التخزين والمزامنة» ثم السحابة.";
+  String get jo_open => "فتح";
+  String get jo_what => "ما سيحدث";
+  String jo_in(int n, String kind) =>
+      "$kind: ${_plural(n, one: 'عنصر واحد يصل إلى هذا الهاتف', two: 'عنصران يصلان إلى هذا الهاتف', few: '$n عناصر تصل إلى هذا الهاتف', many: '$n عنصرًا يصل إلى هذا الهاتف', other: '$n عنصر يصل إلى هذا الهاتف')}";
+  String jo_out(int n, String kind) =>
+      "$kind: ${_plural(n, one: 'عنصر واحد يذهب إلى هواتفك الأخرى', two: 'عنصران يذهبان إلى هواتفك الأخرى', few: '$n عناصر تذهب إلى هواتفك الأخرى', many: '$n عنصرًا يذهب إلى هواتفك الأخرى', other: '$n عنصر يذهب إلى هواتفك الأخرى')}";
+  String get jo_same => "كل شيء متطابق بالفعل هنا وهناك.";
+  String get jo_btn => "انضمام";
+  String get jo_too_new =>
+      "على هاتفك الآخر إصدار أحدث من بلسم. يلزم تحديث بلسم هنا أولًا.";
+  String er_denied(String cloud) =>
+      "يحتاج بلسم إلى مجلده المخفي في $cloud الخاص بك. لم يتغيّر شيء.";
+  String get er_offline => "لا يوجد اتصال بالإنترنت. لم يتغيّر شيء.";
+  String er_signed_out(String cloud) =>
+      "تم تسجيل الخروج من $cloud. يلزم الربط مرة أخرى.";
+  String er_full(String cloud) =>
+      "مساحة $cloud ممتلئة. يلزم توفير مساحة ثم المحاولة مرة أخرى.";
+  String er_failed(String cloud) => "لم يستجب $cloud. يمكنك المحاولة بعد قليل.";
+  String get er_busy => "هناك استعادة تعمل الآن. يمكنك المحاولة بعد انتهائها.";
+  String get er_retry => "محاولة أخرى";
+  String ad_title(String name) => "هل وافق صاحب ملف $name؟";
+  String ad_body(String name) =>
+      "ملف $name لشخص بالغ. المزامنة ترسل بياناته، مشفّرة، إلى سحابتك الخاصة وهواتفك الأخرى. يلزم سؤاله أولًا. يسألك بلسم هذا مرة واحدة.";
+  String get ad_yes => "نعم، وافق";
+  String get ad_no => "ليس الآن";
+  String ad_left_out(String name) =>
+      "ملف $name لشخص بالغ، فلا تتم مزامنته قبل تأكيدك أنه وافق.";
+  String get ad_ask => "تأكيد الموافقة…";
+  String ad_ask_a11y(String name) => "تأكيد موافقة $name";
+  String get cl_title => "المزامنة هنا";
+  String get cl_accounts => "المزامنة: حسابات السحابة";
+  String get cl_intro =>
+      "كل شيء محفوظ على هذا الجهاز. لك أن تختار ما يُزامَن، وإلى أي سحابة.";
+  String get cl_intro_device =>
+      "حسابك غير متصل، لذا يمكنك المزامنة مع آي كلاود أو جوجل درايف فقط.";
+  String get cl_connect_hint => "بعد ربط سحابة يمكن مزامنة أي فئة إليها.";
+  String cl_connected_n(int n) =>
+      "مربوط · ${_plural(n, one: 'فئة واحدة', two: 'فئتان', few: '$n فئات', many: '$n فئة', other: '$n فئة')}";
+  String get cl_connected_none => "مربوط · لا شيء بعد";
+  String get cl_disconnect => "فصل";
+  String cl_disconnect_a11y(String cloud) => "فصل المزامنة عن $cloud";
+  String cl_dis_title(String cloud) => "إيقاف المزامنة مع $cloud؟";
+  String get cl_dis_body =>
+      "تبقى بياناتك على هذا الجهاز في الحالتين. ولا تتأثر النسخة الاحتياطية هناك.";
+  String get cl_dis_here => "الإيقاف على هذا الهاتف";
+  String get cl_dis_here_b => "تبقى النسخة المتزامنة لهواتفك الأخرى.";
+  String get cl_dis_all => "حذف النسخة لكل هواتفي";
+  String cl_dis_all_b(String cloud) =>
+      "تتوقف المزامنة على كل هاتف، وتُحذف النسخة من $cloud. يحتفظ كل هاتف ببياناته.";
+  String get cl_cancel => "إلغاء";
+  String get cl_stopped => "توقفت المزامنة على هذا الهاتف";
+  String get cl_deleted => "حُذفت النسخة المتزامنة";
+  String get cl_delete => "حذف النسخة المتزامنة";
+  String get cl_flag_off =>
+      "المزامنة غير متاحة الآن، ولا يُرسل شيء. ما زالت نسختك المتزامنة في سحابتك.";
+  String get cl_password => "اختيار كلمة مرور جديدة";
+  String get cl_password_sub =>
+      "لبياناتك المتزامنة، ولنسختك الاحتياطية إن كانت تعمل";
+  String get cl_password_done => "حُفظت كلمة المرور الجديدة";
+  String get cl_new_key => "البدء من جديد بمفتاح جديد";
+  String get cl_new_key_sub => "إن ضاع هاتف أو سُرق";
+  String get cl_new_key_body =>
+      "ينشئ بلسم نسخة متزامنة جديدة ويحذف القديمة. لن يقرأ الهاتف الضائع أي جديد. وتحتاج هواتفك الأخرى إلى الانضمام مرة أخرى بكلمة المرور.";
+  String get cl_new_key_btn => "البدء من جديد";
+  String get at_open => "إدخال كلمة المرور";
+  String get at_open_title => "المزامنة تحتاج كلمة المرور";
+  String get at_gone_title => "النسخة المتزامنة لم تعد موجودة";
+  String at_gone_body(String cloud) =>
+      "حُذفت من هاتف آخر أو من $cloud. ما زالت بياناتك على هذا الجهاز. هل نبدأ بنسخة جديدة؟";
+  String get at_gone_btn => "البدء من جديد";
+  String get at_gone_stop => "إيقاف المزامنة هنا";
+  String get at_account_title => "أصبح الحسابان حسابًا واحدًا";
+  String get at_account_body =>
+      "المزامنة متوقفة مؤقتًا حتى لا يُرسل شيء دون علمك. بعد مراجعة ما يُزامَن أدناه، يمكنك المتابعة.";
+  String get at_account_btn => "متابعة المزامنة";
+  String get at_paused_title => "هل حُذفت هذه عن قصد؟";
+  String at_paused_body(int n, String kind, String who) =>
+      "${_plural(n, one: 'اختفى عنصر واحد', two: 'اختفى عنصران', few: 'اختفت $n عناصر', many: 'اختفى $n عنصرًا', other: 'اختفى $n عنصر')} من «$kind» ($who) على هذا الهاتف. لم يُحذف شيء في مكان آخر.";
+  String get at_paused_yes => "نعم، حذفها من كل مكان";
+  String get at_paused_no => "لا، إعادتها";
+  String get at_same_title => "هل هو الشخص نفسه؟";
+  String at_same_body(String name) =>
+      "في سحابتك ملف باسم $name. هل هو لشخص موجود على هذا الهاتف؟";
+  String get at_same_none => "لا، إضافته كملف جديد";
+  String at_same_pick(String name) => "نعم، $name";
+  String get at_same_in_use =>
+      "هذا الملف يُزامَن بالفعل كشخص آخر. يمكنك إضافته كملف جديد بدلًا من ذلك.";
+  String get rv_title => "تغيّر على هاتفين";
+  String rv_deleted(String name) =>
+      "«$name» حُذف من هاتف وتغيّر على هاتف آخر. احتفظ به بلسم.";
+  String rv_differs(String name) =>
+      "«$name» ليس نفسه على هواتفك. أيهما الصحيح؟";
+  String get rv_keep => "الاحتفاظ به";
+  String get rv_delete => "حذفه";
+  String get rv_in_use => "المستخدم الآن";
+  String get rv_before => "من قبل المزامنة";
+  String get rv_item => "عنصر";
+  String get rv_use => "استخدام هذا";
+  String del_also(String cloud) => "ويُحذف أيضًا من هواتفك الأخرى ومن $cloud.";
+  String rs_left_out(int n) =>
+      "${_plural(n, one: 'لم يُستعد عنصر واحد محذوف', two: 'لم يُستعد عنصران محذوفان', few: 'لم تُستعد $n عناصر محذوفة', many: 'لم يُستعد $n عنصرًا محذوفًا', other: 'لم يُستعد $n عنصر محذوف')}، لأن هذا النوع يُزامَن وقد حُذف.";
+  String rs_replace(String kinds) =>
+      "بالنسبة لما يُزامَن ($kinds)، تُعتمد الحالة الأحدث في سحابتك، ومعها ما حُذف. لاستعادة حالة أقدم لنوع ما، يلزم إيقاف مزامنته أولًا.";
+  String get rs_open => "فتح اختيارات المزامنة";
+  String get ac_go_online => "تبقى المزامنة كما هي.";
+  String get pv_intro_body =>
+      "تبقى بياناتك الصحية على جهازك، إلا إذا اخترت نسخها أو مزامنتها إلى سحابتك الخاصة. وعندها تُشفَّر أولًا.";
+  String get pv_collect_body =>
+      "تُحفظ سجلاتك الصحية على جهازك. وعند تشغيل النسخ أو المزامنة، تذهب نسخة مشفّرة إلى آي كلاود أو جوجل درايف الخاص بك. لا يستطيع بلسم قراءتها.";
+  String get consent_stays =>
+      "تبقى بيانات هذا الشخص على هاتفك. تدخل نسختك الاحتياطية إن كان النسخ يعمل، ولا تُزامَن إلا بموافقته.";
+  String get stays_local =>
+      "تبقى بيانات عائلتك على هذا الهاتف، وفي سحابتك الخاصة عند النسخ أو المزامنة.";
+  String get go_done_help =>
+      "تبقى بياناتك الصحية على هذا الجهاز، وفي سحابتك الخاصة عند النسخ أو المزامنة.";
+  String get go_help =>
+      "تبقى بياناتك على هذا الجهاز، وفي سحابتك الخاصة عند النسخ أو المزامنة.";
+  String get pf_secure =>
+      "تبقى بياناتك على هذا الجهاز، وفي سحابتك الخاصة عند النسخ أو المزامنة.";
+  String get care_add_note =>
+      "ما تضيفه يبقى على جهازك، وفي سحابتك الخاصة عند النسخ أو المزامنة.";
+  String get care_import_note =>
+      "ما تستورده يبقى على جهازك، وفي سحابتك الخاصة عند النسخ أو المزامنة.";
+  String get pv_deletion_body =>
+      "حذف حسابك يمحو بياناتك من نظامنا ومن هذا الجهاز، ويحذف النسخة المتزامنة من سحابتك.";
+  String get where_body =>
+      "تذهب نسختك الاحتياطية إلى مكان واحد في كل مرة. والمزامنة منفصلة عنها.";
+  String get store_whole_journal =>
+      "النسخ الاحتياطي ينسخ يومياتك كلها كملف واحد مشفّر. أما المزامنة فتُختار لكل نوع من البيانات.";
+  String get eco_share_text =>
+      "بلسم يحفظ سجلاتي الصحية على هاتفي، وفي سحابتي الخاصة إن اخترت ذلك.";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'sync_what':
+        return sync_what;
+      case 'row_title':
+        return row_title;
+      case 'row_own':
+        return row_own;
+      case 'row_meta':
+        return row_meta;
+      case 'row_change':
+        return row_change;
+      case 'intro':
+        return intro;
+      case 'intro_no_backup':
+        return intro_no_backup;
+      case 'sync_all':
+        return sync_all;
+      case 'for_whom':
+        return for_whom;
+      case 'all_profiles':
+        return all_profiles;
+      case 'you':
+        return you;
+      case 'own_choice':
+        return own_choice;
+      case 'own_choice_a11y':
+        return own_choice_a11y;
+      case 'mixed':
+        return mixed;
+      case 'help_all':
+        return help_all;
+      case 'help_some':
+        return help_some;
+      case 'not_same':
+        return not_same;
+      case 'and':
+        return and;
+      case 'comma':
+        return comma;
+      case 'new_title':
+        return new_title;
+      case 'new_on':
+        return new_on;
+      case 'new_off':
+        return new_off;
+      case 'new_off_no_backup':
+        return new_off_no_backup;
+      case 'done':
+        return done;
+      case 'sum_both':
+        return sum_both;
+      case 'sum_apart':
+        return sum_apart;
+      case 'clouds':
+        return clouds;
+      case 'st_not_yet':
+        return st_not_yet;
+      case 'st_syncing':
+        return st_syncing;
+      case 'st_syncing_n':
+        return st_syncing_n;
+      case 'st_synced':
+        return st_synced;
+      case 'st_synced_plain':
+        return st_synced_plain;
+      case 'st_files':
+        return st_files;
+      case 'st_offline':
+        return st_offline;
+      case 'st_wifi':
+        return st_wifi;
+      case 'st_signed_out':
+        return st_signed_out;
+      case 'st_full':
+        return st_full;
+      case 'st_failed':
+        return st_failed;
+      case 'st_password':
+        return st_password;
+      case 'st_too_old':
+        return st_too_old;
+      case 'st_paused':
+        return st_paused;
+      case 'st_account':
+        return st_account;
+      case 'st_removing':
+        return st_removing;
+      case 'st_elsewhere':
+        return st_elsewhere;
+      case 'st_gone':
+        return st_gone;
+      case 'st_last':
+        return st_last;
+      case 'ago_now':
+        return ago_now;
+      case 'ago_min':
+        return ago_min;
+      case 'ago_hours':
+        return ago_hours;
+      case 'ago_days':
+        return ago_days;
+      case 'kind_not_yet':
+        return kind_not_yet;
+      case 'kind_not_yet_body':
+        return kind_not_yet_body;
+      case 'kind_nothing':
+        return kind_nothing;
+      case 'kind_files':
+        return kind_files;
+      case 'all_only':
+        return all_only;
+      case 'ed_back':
+        return ed_back;
+      case 'ed_same':
+        return ed_same;
+      case 'ed_own':
+        return ed_own;
+      case 'ed_mixed':
+        return ed_mixed;
+      case 'ed_device':
+        return ed_device;
+      case 'ed_not_connected':
+        return ed_not_connected;
+      case 'ed_connect':
+        return ed_connect;
+      case 'ed_connect_a11y':
+        return ed_connect_a11y;
+      case 'ed_backup_here':
+        return ed_backup_here;
+      case 'ed_syncing':
+        return ed_syncing;
+      case 'ed_will':
+        return ed_will;
+      case 'ed_will_go':
+        return ed_will_go;
+      case 'ed_connected':
+        return ed_connected;
+      case 'ed_some':
+        return ed_some;
+      case 'ed_iphone':
+        return ed_iphone;
+      case 'ed_later':
+        return ed_later;
+      case 'ed_soon':
+        return ed_soon;
+      case 'ed_remove':
+        return ed_remove;
+      case 'ed_changes':
+        return ed_changes;
+      case 'ed_differ':
+        return ed_differ;
+      case 'ed_save':
+        return ed_save;
+      case 'ed_sync_now':
+        return ed_sync_now;
+      case 'ed_device_only':
+        return ed_device_only;
+      case 'ed_syncing_btn':
+        return ed_syncing_btn;
+      case 'ed_pick':
+        return ed_pick;
+      case 'ed_same_btn':
+        return ed_same_btn;
+      case 'ed_backup_note':
+        return ed_backup_note;
+      case 'ed_encrypted':
+        return ed_encrypted;
+      case 'ed_saved':
+        return ed_saved;
+      case 'pr_looking':
+        return pr_looking;
+      case 'pr_reading':
+        return pr_reading;
+      case 'pr_adding':
+        return pr_adding;
+      case 'pr_sending':
+        return pr_sending;
+      case 'pr_count':
+        return pr_count;
+      case 'pr_use':
+        return pr_use;
+      case 'pr_stop':
+        return pr_stop;
+      case 'pr_stop_a11y':
+        return pr_stop_a11y;
+      case 'pr_stopped':
+        return pr_stopped;
+      case 'pr_go_on':
+        return pr_go_on;
+      case 'on_title':
+        return on_title;
+      case 'on_looking':
+        return on_looking;
+      case 'on_p1_t':
+        return on_p1_t;
+      case 'on_p1_b':
+        return on_p1_b;
+      case 'on_p2_t':
+        return on_p2_t;
+      case 'on_p2_b':
+        return on_p2_b;
+      case 'on_p3_t':
+        return on_p3_t;
+      case 'on_p3_b':
+        return on_p3_b;
+      case 'on_agree':
+        return on_agree;
+      case 'on_agree_first':
+        return on_agree_first;
+      case 'on_mobile':
+        return on_mobile;
+      case 'on_mobile_sub':
+        return on_mobile_sub;
+      case 'on_pw_have':
+        return on_pw_have;
+      case 'on_pw_have_b':
+        return on_pw_have_b;
+      case 'on_pw_first':
+        return on_pw_first;
+      case 'on_pw_new':
+        return on_pw_new;
+      case 'on_pw_new_body':
+        return on_pw_new_body;
+      case 'on_btn':
+        return on_btn;
+      case 'on_others':
+        return on_others;
+      case 'on_rejoin':
+        return on_rejoin;
+      case 'jo_title':
+        return jo_title;
+      case 'jo_mine':
+        return jo_mine;
+      case 'jo_maybe':
+        return jo_maybe;
+      case 'jo_yes':
+        return jo_yes;
+      case 'jo_no':
+        return jo_no;
+      case 'jo_pw':
+        return jo_pw;
+      case 'jo_pw_wrong':
+        return jo_pw_wrong;
+      case 'jo_pw_lost':
+        return jo_pw_lost;
+      case 'jo_open':
+        return jo_open;
+      case 'jo_what':
+        return jo_what;
+      case 'jo_in':
+        return jo_in;
+      case 'jo_out':
+        return jo_out;
+      case 'jo_same':
+        return jo_same;
+      case 'jo_btn':
+        return jo_btn;
+      case 'jo_too_new':
+        return jo_too_new;
+      case 'er_denied':
+        return er_denied;
+      case 'er_offline':
+        return er_offline;
+      case 'er_signed_out':
+        return er_signed_out;
+      case 'er_full':
+        return er_full;
+      case 'er_failed':
+        return er_failed;
+      case 'er_busy':
+        return er_busy;
+      case 'er_retry':
+        return er_retry;
+      case 'ad_title':
+        return ad_title;
+      case 'ad_body':
+        return ad_body;
+      case 'ad_yes':
+        return ad_yes;
+      case 'ad_no':
+        return ad_no;
+      case 'ad_left_out':
+        return ad_left_out;
+      case 'ad_ask':
+        return ad_ask;
+      case 'ad_ask_a11y':
+        return ad_ask_a11y;
+      case 'cl_title':
+        return cl_title;
+      case 'cl_accounts':
+        return cl_accounts;
+      case 'cl_intro':
+        return cl_intro;
+      case 'cl_intro_device':
+        return cl_intro_device;
+      case 'cl_connect_hint':
+        return cl_connect_hint;
+      case 'cl_connected_n':
+        return cl_connected_n;
+      case 'cl_connected_none':
+        return cl_connected_none;
+      case 'cl_disconnect':
+        return cl_disconnect;
+      case 'cl_disconnect_a11y':
+        return cl_disconnect_a11y;
+      case 'cl_dis_title':
+        return cl_dis_title;
+      case 'cl_dis_body':
+        return cl_dis_body;
+      case 'cl_dis_here':
+        return cl_dis_here;
+      case 'cl_dis_here_b':
+        return cl_dis_here_b;
+      case 'cl_dis_all':
+        return cl_dis_all;
+      case 'cl_dis_all_b':
+        return cl_dis_all_b;
+      case 'cl_cancel':
+        return cl_cancel;
+      case 'cl_stopped':
+        return cl_stopped;
+      case 'cl_deleted':
+        return cl_deleted;
+      case 'cl_delete':
+        return cl_delete;
+      case 'cl_flag_off':
+        return cl_flag_off;
+      case 'cl_password':
+        return cl_password;
+      case 'cl_password_sub':
+        return cl_password_sub;
+      case 'cl_password_done':
+        return cl_password_done;
+      case 'cl_new_key':
+        return cl_new_key;
+      case 'cl_new_key_sub':
+        return cl_new_key_sub;
+      case 'cl_new_key_body':
+        return cl_new_key_body;
+      case 'cl_new_key_btn':
+        return cl_new_key_btn;
+      case 'at_open':
+        return at_open;
+      case 'at_open_title':
+        return at_open_title;
+      case 'at_gone_title':
+        return at_gone_title;
+      case 'at_gone_body':
+        return at_gone_body;
+      case 'at_gone_btn':
+        return at_gone_btn;
+      case 'at_gone_stop':
+        return at_gone_stop;
+      case 'at_account_title':
+        return at_account_title;
+      case 'at_account_body':
+        return at_account_body;
+      case 'at_account_btn':
+        return at_account_btn;
+      case 'at_paused_title':
+        return at_paused_title;
+      case 'at_paused_body':
+        return at_paused_body;
+      case 'at_paused_yes':
+        return at_paused_yes;
+      case 'at_paused_no':
+        return at_paused_no;
+      case 'at_same_title':
+        return at_same_title;
+      case 'at_same_body':
+        return at_same_body;
+      case 'at_same_none':
+        return at_same_none;
+      case 'at_same_pick':
+        return at_same_pick;
+      case 'at_same_in_use':
+        return at_same_in_use;
+      case 'rv_title':
+        return rv_title;
+      case 'rv_deleted':
+        return rv_deleted;
+      case 'rv_differs':
+        return rv_differs;
+      case 'rv_keep':
+        return rv_keep;
+      case 'rv_delete':
+        return rv_delete;
+      case 'rv_in_use':
+        return rv_in_use;
+      case 'rv_before':
+        return rv_before;
+      case 'rv_item':
+        return rv_item;
+      case 'rv_use':
+        return rv_use;
+      case 'del_also':
+        return del_also;
+      case 'rs_left_out':
+        return rs_left_out;
+      case 'rs_replace':
+        return rs_replace;
+      case 'rs_open':
+        return rs_open;
+      case 'ac_go_online':
+        return ac_go_online;
+      case 'pv_intro_body':
+        return pv_intro_body;
+      case 'pv_collect_body':
+        return pv_collect_body;
+      case 'consent_stays':
+        return consent_stays;
+      case 'stays_local':
+        return stays_local;
+      case 'go_done_help':
+        return go_done_help;
+      case 'go_help':
+        return go_help;
+      case 'pf_secure':
+        return pf_secure;
+      case 'care_add_note':
+        return care_add_note;
+      case 'care_import_note':
+        return care_import_note;
+      case 'pv_deletion_body':
+        return pv_deletion_body;
+      case 'where_body':
+        return where_body;
+      case 'store_whole_journal':
+        return store_whole_journal;
+      case 'eco_share_text':
+        return eco_share_text;
       default:
         return super[key];
     }

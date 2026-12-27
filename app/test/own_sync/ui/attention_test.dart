@@ -1,0 +1,181 @@
+import 'package:app/balsm_app/own_sync/own_sync.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_attention.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
+import 'package:core/own_sync.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/sync_reviews.dart';
+import '../support/sync_screen.dart';
+
+/// What waits for an answer, and the cloud's own part.
+void main() {
+  Future<SyncScreen> attention(WidgetTester tester, OwnSync sync) => SyncScreen.pump(
+        tester,
+        sync,
+        home: (s) => Scaffold(body: SingleChildScrollView(child: OwnSyncAttention(s: s))),
+      );
+
+  Future<SyncScreen> cloud(WidgetTester tester, OwnSync sync) => SyncScreen.pump(
+        tester,
+        sync,
+        home: (s) => Scaffold(body: SingleChildScrollView(child: OwnSyncCloudSection(s: s, cloud: drive))),
+      );
+
+  testWidgets('nothing is shown while all is well', (tester) async {
+    await attention(tester, syncing(careForAll));
+    expect(find.byType(Text), findsNothing);
+  });
+
+  testWidgets('a missing password can be entered', (tester) async {
+    await attention(tester, syncing(careForAll, state: OwnSyncState.needsPassword));
+    await tapId(tester, 'ownSync.card.password.open');
+    expect(byId('ownSync.password'), findsOneWidget);
+  });
+
+  testWidgets('signed out, access is asked for and sync goes on', (tester) async {
+    final screen = await attention(tester, syncing(careForAll, state: OwnSyncState.signedOut));
+    await tapId(tester, 'ownSync.card.signedOut.connect');
+    expect(screen.sync.asked, ['connect', 'sync now']);
+  });
+
+  testWidgets('a copy that is gone is not made again unasked', (tester) async {
+    await attention(tester, syncing(careForAll, state: OwnSyncState.copyGone));
+    await tapId(tester, 'ownSync.card.gone.again');
+    expect(byId('ownSync.answer.again'), findsOneWidget);
+  });
+
+  testWidgets('sync can be turned off when the copy is gone', (tester) async {
+    final screen = await attention(tester, syncing(careForAll, state: OwnSyncState.copyGone));
+    await tapId(tester, 'ownSync.card.gone.stop');
+    expect(screen.sync.asked, ['stop here']);
+  });
+
+  testWidgets('after two accounts became one, sync carries on when asked', (tester) async {
+    final screen = await attention(tester, syncing(careForAll, state: OwnSyncState.pausedAccount));
+    await tapId(tester, 'ownSync.card.account.carryOn');
+    expect(screen.sync.asked, ['carry on']);
+  });
+
+  group('"Were these deleted on purpose?"', () {
+    final paused = syncing(careForAll, paused: [(kind: 'care', profile: 'test-child', missing: 12)]);
+
+    testWidgets('says how many, of what and whose', (tester) async {
+      await attention(tester, paused);
+      expect(find.textContaining('12 items are gone from Care team (Testkid)'), findsOneWidget);
+    });
+
+    for (final (answer, asked) in [('bringBack', 'on purpose false'), ('delete', 'on purpose true')]) {
+      testWidgets('answer: $answer', (tester) async {
+        final screen = await attention(tester, paused);
+        await tapId(tester, 'ownSync.card.paused.care.test-child.$answer');
+        expect(screen.sync.asked, [asked]);
+      });
+    }
+  });
+
+  group('"Same person?"', () {
+    final unknown = syncing(
+      careForAll,
+      unknownProfiles: const [
+        UnknownProfile(id: 'cloud-x', card: {'display_name': 'Invented Person'}),
+      ],
+    );
+
+    testWidgets('can be someone on this phone', (tester) async {
+      final screen = await attention(tester, unknown);
+      await tapId(tester, 'ownSync.card.same.cloud-x.test-child');
+      expect(screen.sync.asked, ['same person cloud-x test-child']);
+    });
+
+    testWidgets('or someone new', (tester) async {
+      final screen = await attention(tester, unknown);
+      await tapId(tester, 'ownSync.card.same.cloud-x.new');
+      expect(screen.sync.asked, ['same person cloud-x null']);
+    });
+
+    testWidgets('a profile that already syncs as another person is refused in words', (tester) async {
+      final screen = await attention(tester, unknown);
+      screen.sync.fails = const OwnSyncProfileInUseException();
+      await tapId(tester, 'ownSync.card.same.cloud-x.test-child');
+      expect(find.textContaining('already syncs as another person'), findsOneWidget);
+    });
+  });
+
+  group('"Changed on two phones"', () {
+    testWidgets('something deleted on one and changed on the other can be kept', (tester) async {
+      final screen = await attention(tester, syncing(careForAll, reviews: [deletedReview]));
+      await tapId(tester, 'ownSync.card.review.x.keep');
+      expect(screen.sync.asked, ['keep true']);
+    });
+
+    testWidgets('or deleted', (tester) async {
+      final screen = await attention(tester, syncing(careForAll, reviews: [deletedReview]));
+      await tapId(tester, 'ownSync.card.review.x.delete');
+      expect(screen.sync.asked, ['keep false']);
+    });
+
+    testWidgets('of two versions the patient picks one', (tester) async {
+      final screen = await attention(tester, syncing(careForAll, reviews: [differingReview]));
+      await tapId(tester, 'ownSync.card.review.x.1');
+      expect(screen.sync.asked, ['use severe']);
+    });
+
+    testWidgets('the version in use is marked', (tester) async {
+      await attention(tester, syncing(careForAll, reviews: [differingReview]));
+      expect(find.textContaining('in use now'), findsOneWidget);
+    });
+  });
+
+  group("the cloud's part", () {
+    testWidgets('says how many kinds sync there', (tester) async {
+      await cloud(tester, syncing(careForAll));
+      expect(find.text('Connected · 1 category · Synced 5 min ago'), findsOneWidget);
+    });
+
+    testWidgets('says when nothing does yet', (tester) async {
+      await cloud(tester, syncing(emptyPolicy));
+      expect(find.text('Connected · nothing synced yet'), findsOneWidget);
+    });
+
+    for (final (answer, asked) in [('here', 'stop here'), ('everywhere', 'delete copy')]) {
+      testWidgets('Disconnect asks which is meant: $answer', (tester) async {
+        final screen = await cloud(tester, syncing(careForAll));
+        await tapId(tester, 'ownSync.disconnect');
+        await tapId(tester, 'ownSync.answer.$answer');
+        expect(screen.sync.asked, [asked]);
+      });
+    }
+
+    testWidgets('Disconnect can be cancelled', (tester) async {
+      final screen = await cloud(tester, syncing(careForAll));
+      await tapId(tester, 'ownSync.disconnect');
+      await tapId(tester, 'ownSync.cancel');
+      expect(screen.sync.asked, isEmpty);
+    });
+
+    testWidgets('with the flag off only the copy can be deleted', (tester) async {
+      await cloud(tester, syncing(careForAll, isAllowed: false));
+      expect(byId('ownSync.now'), findsNothing);
+    });
+
+    testWidgets('and it can', (tester) async {
+      final screen = await cloud(tester, syncing(careForAll, isAllowed: false));
+      await tapId(tester, 'ownSync.delete');
+      await tapId(tester, 'ownSync.answer.everywhere');
+      expect(screen.sync.asked, ['delete copy']);
+    });
+
+    testWidgets('with the flag off and no copy there is nothing', (tester) async {
+      await cloud(tester, const OwnSync(isReady: true));
+      expect(find.byType(Text), findsNothing);
+    });
+
+    testWidgets('what went wrong is said', (tester) async {
+      final screen = await cloud(tester, syncing(careForAll));
+      screen.sync.fails = const SyncOfflineException();
+      await tapId(tester, 'ownSync.now');
+      expect(find.text('No internet connection. Nothing was changed.'), findsOneWidget);
+    });
+  });
+}

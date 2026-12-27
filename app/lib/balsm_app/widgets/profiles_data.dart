@@ -9,6 +9,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/own_sync_choices.dart';
+import '../own_sync/own_sync_controller.dart';
+import '../own_sync/ui/own_sync_cloud_section.dart';
+import '../own_sync/ui/own_sync_data_sheet.dart';
+import '../own_sync/ui/own_sync_kind_list.dart';
+import '../own_sync/ui/own_sync_people.dart';
 import '../storage_target.dart';
 import 'backup_step.dart' show backupCloudName;
 import 'data_loc_pill.dart' show notBackedUpLine, showCategoryStorage;
@@ -58,21 +64,41 @@ class ProfilesDataSection extends ConsumerWidget {
     final st = s.strings.storage;
     final status = ref.watch(syncStatusProvider);
     final elsewhere = _onCloud && _cloud != s.backup.target && dataLocFor(s, status) != DataLoc.phone;
+    final t = s.strings.own_sync;
+    final sync = ref.watch(ownSyncProvider);
+    final withSync = sync.isAllowed;
+    final own = withSync
+        ? ref
+            .watch(ownSyncPeopleProvider)
+            .where((p) => !p.needsAgreement && OwnSyncChoices.hasOwn(sync, p.cloudId))
+            .length
+        : 0;
     final line = [
       profilesDataLine(s, status, ref.watch(profileCountProvider)),
       if (elsewhere) backupCloudName(s, s.backup.target),
+      if (own > 0) t.row_own(own),
+      if (withSync && _onCloud) t.row_change,
     ].join(' · ');
-    void open() => showProfilesAndData(context, s);
+    final title = withSync && !_onCloud ? t.row_title : st.pd_title;
+    void open() {
+      if (!withSync) return showProfilesAndData(context, s);
+      // On a cloud's page the row only reads: the choices are one step back.
+      final navigator = Navigator.of(context);
+      if (_onCloud) navigator.pop();
+      unawaited(showOwnSyncData(navigator.context, s));
+    }
+
+    final cloud = _cloud;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackupSectionHeader(icon: LucideIcons.layers, title: st.sync_what),
+        BackupSectionHeader(icon: LucideIcons.layers, title: withSync ? t.sync_what : st.sync_what),
         Semantics(
           identifier: 'storage.profilesData',
           container: true,
           button: true,
-          label: '${st.pd_title}, $line',
+          label: '$title, $line',
           onTap: open,
           excludeSemantics: true,
           child: Container(
@@ -86,13 +112,22 @@ class ProfilesDataSection extends ConsumerWidget {
               row: BackupRowData(
                 id: 'storage.profilesData',
                 icon: LucideIcons.users,
-                label: st.pd_title,
+                label: title,
                 sublabel: line,
                 onTap: open,
               ),
             ),
           ),
         ),
+        if (withSync && !_onCloud)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: 8),
+            child: Text(
+              s.backup.active ? t.row_meta : t.intro_no_backup,
+              style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5),
+            ),
+          ),
+        if (cloud != null) OwnSyncCloudSection(s: s, cloud: storageTargetFor(cloud)),
       ],
     );
   }
@@ -162,9 +197,9 @@ class _ProfilesDataSheet extends ConsumerWidget {
   }
 }
 
-/// Every kind of data, where it is kept, and its own sheet on tap. Read-only:
-/// the whole journal is backed up together, so there is nothing to choose per
-/// kind.
+/// Every kind of data, where it is kept, and its own sheet on tap. Read-only
+/// without own-cloud sync: the whole journal is backed up together, so there
+/// is nothing to choose per kind.
 class DataKindList extends ConsumerWidget {
   const DataKindList({required this.s, super.key});
   final PatientAppState s;
@@ -172,6 +207,9 @@ class DataKindList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncStatusProvider);
+    if (ref.watch(ownSyncProvider.select((v) => v.isAllowed))) {
+      return OwnSyncKindList(s: s, onOpen: (kind) => showCategoryStorage(context, s, kind));
+    }
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,

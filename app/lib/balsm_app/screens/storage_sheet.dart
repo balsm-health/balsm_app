@@ -11,6 +11,8 @@ import 'package:profile/profile.dart';
 import '../app_state.dart';
 import '../flags.dart';
 import '../kit.dart';
+import '../own_sync/own_sync_controller.dart';
+import '../own_sync/ui/own_sync_cloud_section.dart';
 import '../storage_target.dart';
 import '../widgets/badges.dart';
 import '../widgets/profiles_data.dart';
@@ -256,6 +258,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
           const SizedBox(height: 14),
           _CareCloudRow(s: s, ref: ref),
         ],
+        OwnSyncCloudSection(s: s, cloud: StorageTarget.gdrive, inSheet: true),
         StorageEyebrow(s: s, text: st.store_your_data),
         DataKindList(s: s),
         if (flagsOn) ...[
@@ -269,7 +272,11 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         ],
         const SizedBox(height: 14),
         Text(
-          careSwitch ? st.store_care_cloud_note : st.store_whole_journal,
+          switch (ref.watch(ownSyncProvider.select((v) => v.isAllowed))) {
+            _ when careSwitch => st.store_care_cloud_note,
+            true => s.strings.own_sync.store_whole_journal,
+            false => st.store_whole_journal,
+          },
           style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
         ),
         if (!careSwitch) ...[

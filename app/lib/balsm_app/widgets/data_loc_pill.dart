@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:account/account.dart' show BackupActions, accountMessagesOf, accountStrings, backupStatusLine;
-import 'package:core/core.dart' show BackupService, BackupTarget, SyncState, SyncStatus, syncStatusProvider;
+import 'package:core/core.dart'
+    show BackupService, BackupTarget, SyncState, SyncStatus, currentProfileIdProvider, syncStatusProvider;
+import 'package:core/own_sync.dart' show OwnSyncState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,12 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../i18n/strings.i69n.dart' show StorageStrings;
 import '../kit.dart';
+import '../own_sync/own_sync.dart';
+import '../own_sync/own_sync_choices.dart';
+import '../own_sync/own_sync_controller.dart';
+import '../own_sync/ui/own_sync_data_sheet.dart';
+import '../own_sync/ui/own_sync_people.dart';
+import '../own_sync/ui/own_sync_words.dart';
 import '../screens/storage_sheet.dart' show showStorageSync;
 import '../storage_target.dart';
 import '../tokens.dart';
@@ -60,7 +68,8 @@ class DataLocPill extends ConsumerWidget {
     final st = s.strings.storage;
     final status = ref.watch(syncStatusProvider);
     final loc = dataLocFor(s, status);
-    final (icon, label, color) = _look(st, loc, AccentScope.of(context).d);
+    final accent = AccentScope.of(context).d;
+    final (icon, label, color) = _synced(s, ref, accent) ?? _look(st, loc, accent);
 
     // `container:` keeps it a node of its own, the pill's size: without it the
     // button merged into the header row and covered the title and Back,
@@ -117,6 +126,23 @@ class DataLocPill extends ConsumerWidget {
     );
   }
 
+  /// While this kind syncs for the profile on screen: the cloud's name once
+  /// all is there, else what it waits for. Null when it does not sync.
+  (IconData, String, Color)? _synced(PatientAppState s, WidgetRef ref, Color accent) {
+    final sync = ref.watch(ownSyncProvider);
+    final kinds = category.kinds.where((k) => k.canOwnSync);
+    if (!sync.isAllowed || !sync.isOn || kinds.isEmpty) return null;
+    final active = ref.watch(currentProfileIdProvider)?.value;
+    final person = ref.watch(ownSyncPeopleProvider).where((p) => p.profile == active || p.isSelf && active == null);
+    final states = kinds.map((k) => sync.stateOf(k.syncKind, person.cloudIds));
+    final worst = states.reduce((a, b) => a.state.index <= b.state.index ? a : b);
+    return switch (worst) {
+      (state: OwnSyncState.off, cloud: _) => null,
+      (state: OwnSyncState.synced, :final cloud?) => (LucideIcons.cloud, s.cloudName(cloud), AppColors.hueMint600),
+      (:final state, :final cloud) => (LucideIcons.cloudUpload, s.syncStateLine(state, cloud: cloud)!, accent),
+    };
+  }
+
   static (IconData, String, Color) _look(StorageStrings st, DataLoc loc, Color accent) => switch (loc) {
         DataLoc.backed => (LucideIcons.cloud, st.loc_backed, AppColors.hueMint600),
         DataLoc.pending => (LucideIcons.cloudUpload, st.loc_pending, accent),
@@ -130,6 +156,17 @@ void showCategoryStorage(BuildContext context, PatientAppState s, DataScope cate
     unawaited(_openCategoryStorage(context, s, category));
 
 Future<void> _openCategoryStorage(BuildContext context, PatientAppState s, DataScope category) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final sync = container.read(ownSyncProvider);
+  if (sync.isAllowed) {
+    // The choice that holds for the profile on screen.
+    final active = container.read(currentProfileIdProvider)?.value;
+    final own = container
+        .read(ownSyncPeopleProvider)
+        .where((p) => p.profile == active && !p.needsAgreement)
+        .where((p) => category.kinds.any((k) => OwnSyncChoices(sync, profiles: {p.cloudId}).isOwn(k.syncKind)));
+    return showOwnSyncEditor(context, s, category, people: own.toList());
+  }
   // Some of its words are the account module's; Arabic is a deferred library.
   await accountStrings.loadFor(Locale(s.lang.value));
   if (!context.mounted) return;

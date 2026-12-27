@@ -49,6 +49,7 @@ class Strings implements i69n.I69nMessageBundle {
   FamilyStrings get family => FamilyStrings(this);
   AttributionStrings get attribution => AttributionStrings(this);
   MaintenanceStrings get maintenance => MaintenanceStrings(this);
+  OwnSyncStrings get own_sync => OwnSyncStrings(this);
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -116,6 +117,8 @@ class Strings implements i69n.I69nMessageBundle {
         return attribution;
       case 'maintenance':
         return maintenance;
+      case 'own_sync':
+        return own_sync;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -6983,6 +6986,739 @@ class MaintenanceStrings implements i69n.I69nMessageBundle {
         return data_safe;
       case 'fab_paused':
         return fab_paused;
+      default:
+        throw Exception('Message $key doesn\'t exist in $this');
+    }
+  }
+}
+
+class OwnSyncStrings implements i69n.I69nMessageBundle {
+  final Strings _parent;
+  const OwnSyncStrings(this._parent);
+  String get sync_what => "What’s backed up and synced";
+  String get row_title => "Profiles and data to back up and sync";
+  String row_own(int n) =>
+      "${_plural(n, one: '1 with its own sync', other: '$n with their own sync')}";
+  String get row_meta =>
+      "Your backup always has every profile. Choose where each kind syncs, for everyone or for chosen profiles.";
+  String get row_change => "change it in Storage & sync";
+  String get intro =>
+      "Your backup has every profile and all its data. Choose where each kind is also synced, for everyone or for the profiles you pick.";
+  String get intro_no_backup =>
+      "Backup is off. Choose where each kind is synced, for everyone or for the profiles you pick.";
+  String get sync_all => "Sync all";
+  String get for_whom => "For whom";
+  String get all_profiles => "All profiles";
+  String get you => "You";
+  String get own_choice => "Own choice";
+  String get own_choice_a11y => "own choice";
+  String get mixed => "Mixed";
+  String get help_all =>
+      "Every profile follows this, with all its data, unless you change one. Pick one or more profiles to change only theirs.";
+  String help_some(String names, Gender gender) =>
+      "Changes here are only for $names. Anything you don’t change follows All profiles. Pick more than one to change them together.";
+  String not_same(String names) => "Not the same for $names";
+  String and(String first, String last) => "$first and $last";
+  String get comma => ", ";
+  String get new_title => "Add new profiles automatically";
+  String get new_on => "Any profile you add later follows All profiles";
+  String get new_off =>
+      "Profiles you add later are backed up, but not synced until you choose";
+  String get new_off_no_backup =>
+      "Profiles you add later stay on this device until you choose";
+  String get done => "Done";
+  String sum_both(String cloud) => "Device · backup and sync in $cloud";
+  String sum_apart(String backup, String sync) =>
+      "Device · backup in $backup · syncs to $sync";
+  String clouds(int n) => "${_plural(n, one: '1 cloud', other: '$n clouds')}";
+  String get st_not_yet => "Not synced yet";
+  String get st_syncing => "Syncing…";
+  String st_syncing_n(int n, int m) => "Syncing… ($n of $m)";
+  String st_synced(String when) => "Synced $when";
+  String get st_synced_plain => "Synced";
+  String get st_files => "Synced. Files still uploading";
+  String get st_offline => "Waiting for the internet";
+  String get st_wifi => "Waiting for Wi-Fi";
+  String st_signed_out(String cloud) => "Signed out of $cloud. Not syncing";
+  String st_full(String cloud) => "$cloud is full. Not syncing";
+  String get st_failed => "Couldn’t sync. Trying again";
+  String get st_password => "Enter your password to sync";
+  String get st_too_old => "Update Balsm to keep syncing";
+  String get st_paused => "Paused. Check deleted items";
+  String get st_account => "Paused. Check your choices";
+  String st_removing(String cloud) => "Waiting to be removed from $cloud";
+  String get st_elsewhere => "Turned off on your other phone";
+  String get st_gone => "The synced copy is gone";
+  String st_last(String when) => "last synced $when";
+  String get ago_now => "just now";
+  String ago_min(int n) => "$n min ago";
+  String ago_hours(int n) =>
+      "${_plural(n, one: '1 hour ago', other: '$n hours ago')}";
+  String ago_days(int n) =>
+      "${_plural(n, one: '1 day ago', other: '$n days ago')}";
+  String get kind_not_yet => "Can’t sync yet";
+  String get kind_not_yet_body =>
+      "This kind can’t sync yet. It stays on this device, and in your backup when backup is on.";
+  String get kind_nothing => "Nothing to sync yet";
+  String get kind_files =>
+      "Files attached to your care team stay on this device for now. Links sync.";
+  String all_only(String kinds) =>
+      "Only these can sync for now: $kinds. The other kinds stay on this device, and in your backup when backup is on.";
+  String get ed_back => "All data";
+  String get ed_same => "same as all profiles";
+  String get ed_own => "own choice";
+  String get ed_mixed => "not the same for each";
+  String get ed_device => "Always kept here. Works offline.";
+  String get ed_not_connected => "Not connected";
+  String get ed_connect => "Connect";
+  String ed_connect_a11y(String cloud) => "Connect $cloud";
+  String get ed_backup_here => "Your backup is here · tick to sync too";
+  String get ed_syncing => "Syncing here";
+  String get ed_will => "Will sync";
+  String get ed_will_go => "Will be removed from here";
+  String get ed_connected => "Connected";
+  String get ed_some => "Synced for some of them";
+  String get ed_iphone => "Only on iPhone";
+  String get ed_later => "Sync to iCloud is coming later";
+  String get ed_soon => "Coming soon";
+  String ed_remove(String cloud) =>
+      "The copy in $cloud will be deleted. It stays on this device, and on any other phone that synced it.";
+  String ed_changes(String kind, String names) =>
+      "This changes $kind for $names.";
+  String get ed_differ =>
+      "Their current choices differ, and will become the same.";
+  String get ed_save => "Save & sync";
+  String get ed_sync_now => "Sync now";
+  String get ed_device_only => "Keep on this device only";
+  String get ed_syncing_btn => "Syncing…";
+  String ed_pick(Gender gender) => "Tick a cloud first";
+  String get ed_same_btn => "Use the same as all profiles";
+  String ed_backup_note(String cloud) =>
+      "Your backup in $cloud is separate: it includes every profile and all its data.";
+  String get ed_encrypted =>
+      "Encrypted on this phone before upload. You choose where it goes.";
+  String get ed_saved => "Saved";
+  String get pr_looking => "Getting your data ready";
+  String get pr_reading => "Reading the synced copy";
+  String get pr_adding => "Adding to this device";
+  String get pr_sending => "Sending";
+  String pr_count(int n, int m) => "$n of $m";
+  String get pr_use => "You can keep using Balsm while this runs.";
+  String get pr_stop => "Stop";
+  String get pr_stop_a11y => "Stop syncing for now";
+  String get pr_stopped => "Stopped. What was done is kept.";
+  String get pr_go_on => "Carry on";
+  String on_title(String cloud) => "Sync with $cloud";
+  String on_looking(String cloud) => "Checking $cloud…";
+  String get on_p1_t => "The same on your phones";
+  String on_p1_b(String cloud) =>
+      "What you choose is kept the same on every phone that uses your $cloud.";
+  String get on_p2_t => "Only you can open it";
+  String get on_p2_b =>
+      "It is encrypted on this phone first. Google and Balsm can’t read it.";
+  String get on_p3_t => "Nothing syncs until you choose";
+  String get on_p3_b =>
+      "After this, pick the kinds of data and the profiles. Deleting something then deletes it on your other phones too.";
+  String on_agree(Gender gender) =>
+      "I agree that the data I choose is kept, encrypted, in my own cloud";
+  String on_agree_first(Gender gender) => "Tick that you agree first";
+  String get on_mobile => "Also use mobile data";
+  String get on_mobile_sub => "Off: Balsm syncs on Wi-Fi only";
+  String get on_pw_have => "Your password";
+  String get on_pw_have_b =>
+      "Use the password of your backup. It opens the synced data on your other phones.";
+  String get on_pw_first => "Enter your password first";
+  String get on_pw_new =>
+      "Next, choose a password. It opens your synced data on your other phones, and your backup.";
+  String get on_pw_new_body =>
+      "Your other phones need it to open your synced data. It also opens your backup.";
+  String get on_btn => "Turn on sync";
+  String get on_others =>
+      "Another Balsm account syncs here too. It stays separate.";
+  String get on_rejoin =>
+      "Sync was on here before. What you changed or deleted since then will be sent to your other phones.";
+  String get jo_title => "You already sync here";
+  String jo_mine(String cloud, String when) =>
+      "Your $cloud has Balsm data that you sync, started $when.";
+  String jo_maybe(String cloud, String when) =>
+      "This $cloud has synced Balsm data, started $when. Is it yours?";
+  String get jo_yes => "Yes, it’s mine";
+  String get jo_no => "No, start my own";
+  String get jo_pw =>
+      "Enter the password you chose when you turned on sync or backup on your other phone.";
+  String get jo_pw_wrong => "That password isn’t right. Try again.";
+  String get jo_pw_lost =>
+      "Forgot it? On the phone that still syncs, open Storage & sync, then the cloud, and choose a new password.";
+  String get jo_open => "Open";
+  String get jo_what => "What will happen";
+  String jo_in(int n, String kind) =>
+      "$kind: ${_plural(n, one: '1 item comes to this phone', other: '$n items come to this phone')}";
+  String jo_out(int n, String kind) =>
+      "$kind: ${_plural(n, one: '1 item goes to your other phones', other: '$n items go to your other phones')}";
+  String get jo_same => "Everything is already the same here and there.";
+  String get jo_btn => "Join";
+  String get jo_too_new =>
+      "Your other phone has a newer Balsm. Update Balsm here first.";
+  String er_denied(String cloud) =>
+      "Balsm needs access to its own hidden folder in your $cloud. Nothing was changed.";
+  String get er_offline => "No internet connection. Nothing was changed.";
+  String er_signed_out(String cloud) =>
+      "You’re signed out of $cloud. Connect again.";
+  String er_full(String cloud) =>
+      "Your $cloud is full. Free some space, then try again.";
+  String er_failed(String cloud) =>
+      "$cloud didn’t answer. Try again in a moment.";
+  String get er_busy => "A restore is running. Try again when it has finished.";
+  String get er_retry => "Try again";
+  String ad_title(String name) => "Does $name agree?";
+  String ad_body(String name) =>
+      "$name is an adult. Syncing sends their data, encrypted, to your own cloud and to your other phones. Ask them first. Balsm asks you this once.";
+  String get ad_yes => "They agree";
+  String get ad_no => "Not now";
+  String ad_left_out(String name) =>
+      "$name is an adult, so they are not synced until you say that they agree.";
+  String get ad_ask => "They agree…";
+  String ad_ask_a11y(String name) => "Say that $name agrees";
+  String get cl_title => "Synced here";
+  String get cl_accounts => "Sync: cloud accounts";
+  String get cl_intro =>
+      "Everything is kept on this device. Choose what to sync, and to which cloud.";
+  String get cl_intro_device =>
+      "Your account is device-only, so you can sync to iCloud or Google Drive only.";
+  String get cl_connect_hint => "Connect a cloud to sync any category to it.";
+  String cl_connected_n(int n) =>
+      "Connected · ${_plural(n, one: '1 category', other: '$n categories')}";
+  String get cl_connected_none => "Connected · nothing synced yet";
+  String get cl_disconnect => "Disconnect";
+  String cl_disconnect_a11y(String cloud) => "Disconnect sync from $cloud";
+  String cl_dis_title(String cloud) => "Stop syncing with $cloud?";
+  String get cl_dis_body =>
+      "Your data stays on this device either way. A backup there is not touched.";
+  String get cl_dis_here => "Stop on this phone";
+  String get cl_dis_here_b => "The synced copy stays for your other phones.";
+  String get cl_dis_all => "Delete the copy for all my phones";
+  String cl_dis_all_b(String cloud) =>
+      "Syncing stops on every phone, and the copy in $cloud is deleted. Each phone keeps its data.";
+  String get cl_cancel => "Cancel";
+  String get cl_stopped => "Sync is off on this phone";
+  String get cl_deleted => "The synced copy was deleted";
+  String get cl_delete => "Delete the synced copy";
+  String get cl_flag_off =>
+      "Sync isn’t available right now, and nothing is being sent. Your synced copy is still in your cloud.";
+  String get cl_password => "Choose a new password";
+  String get cl_password_sub =>
+      "For your synced data, and your backup when it is on";
+  String get cl_password_done => "Your new password is saved";
+  String get cl_new_key => "Start again with a new key";
+  String get cl_new_key_sub => "If a phone was lost or stolen";
+  String get cl_new_key_body =>
+      "Balsm makes a new synced copy and deletes the old one. A lost phone can’t read anything new. Your other phones have to join again with the password.";
+  String get cl_new_key_btn => "Start again";
+  String get at_open => "Enter password";
+  String get at_open_title => "Enter your password to sync";
+  String get at_gone_title => "The synced copy is gone";
+  String at_gone_body(String cloud) =>
+      "It was deleted on another phone or in $cloud. Your data is still on this device. Start again with a new copy?";
+  String get at_gone_btn => "Start again";
+  String get at_gone_stop => "Turn sync off here";
+  String get at_account_title => "Two accounts became one";
+  String get at_account_body =>
+      "Sync is paused so that nothing is sent unasked. Check what syncs below, then carry on.";
+  String get at_account_btn => "Carry on syncing";
+  String get at_paused_title => "Were these deleted on purpose?";
+  String at_paused_body(int n, String kind, String who) =>
+      "${_plural(n, one: '1 item is', other: '$n items are')} gone from $kind ($who) on this phone. Nothing was deleted elsewhere.";
+  String get at_paused_yes => "Yes, delete them everywhere";
+  String get at_paused_no => "No, bring them back";
+  String get at_same_title => "Same person?";
+  String at_same_body(String name) =>
+      "Your cloud has $name. Is this someone you already have on this phone?";
+  String get at_same_none => "No, add as a new profile";
+  String at_same_pick(String name) => "Yes, $name";
+  String get at_same_in_use =>
+      "This profile already syncs as another person. Add it as a new profile instead.";
+  String get rv_title => "Changed on two phones";
+  String rv_deleted(String name) =>
+      "$name was deleted on one phone and changed on another. Balsm kept it.";
+  String rv_differs(String name) =>
+      "$name is not the same on your phones. Which one is right?";
+  String get rv_keep => "Keep it";
+  String get rv_delete => "Delete it";
+  String get rv_in_use => "in use now";
+  String get rv_before => "from before sync";
+  String get rv_item => "An item";
+  String get rv_use => "Use this one";
+  String del_also(String cloud) =>
+      "It also goes from your other phones and from $cloud.";
+  String rs_left_out(int n) =>
+      "${_plural(n, one: '1 deleted item was not brought back', other: '$n deleted items were not brought back')}, because you sync that kind and deleted it.";
+  String rs_replace(String kinds) =>
+      "For what you sync ($kinds), your cloud’s newer state wins, deletions too. To bring back an older state of a kind, turn its sync off first.";
+  String get rs_open => "Open sync choices";
+  String get ac_go_online => "Your sync stays as it is.";
+  String get pv_intro_body =>
+      "Your health data stays on your device, unless you choose to back it up or sync it to your own cloud. Then it is encrypted first.";
+  String get pv_collect_body =>
+      "Your health records are kept on your device. If you turn on backup or sync, an encrypted copy goes to your own iCloud or Google Drive. Balsm can’t read it.";
+  String get consent_stays =>
+      "Their data stays on your phone. It is backed up with yours if backup is on, and synced only if they agree.";
+  String get stays_local =>
+      "Your family’s data stays on this phone, and in your own cloud if you back up or sync.";
+  String get go_done_help =>
+      "Your health data stays on this device, and in your own cloud if you back up or sync.";
+  String get go_help =>
+      "Your data stays on this device, and in your own cloud if you back up or sync.";
+  String get pf_secure =>
+      "Your details stay on this device, and in your own cloud if you back up or sync.";
+  String get care_add_note =>
+      "What you add stays on your device, and in your own cloud if you back up or sync.";
+  String get care_import_note =>
+      "What you import stays on your device, and in your own cloud if you back up or sync.";
+  String get pv_deletion_body =>
+      "Deleting your account erases your data from our system and from this device, and deletes the synced copy in your cloud.";
+  String get where_body =>
+      "Your backup goes to one place at a time. Sync is separate.";
+  String get store_whole_journal =>
+      "Backup copies your whole journal as one encrypted file. Sync is chosen per kind of data.";
+  String get eco_share_text =>
+      "Balsm keeps my health records on my phone, and in my own cloud if I choose.";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'sync_what':
+        return sync_what;
+      case 'row_title':
+        return row_title;
+      case 'row_own':
+        return row_own;
+      case 'row_meta':
+        return row_meta;
+      case 'row_change':
+        return row_change;
+      case 'intro':
+        return intro;
+      case 'intro_no_backup':
+        return intro_no_backup;
+      case 'sync_all':
+        return sync_all;
+      case 'for_whom':
+        return for_whom;
+      case 'all_profiles':
+        return all_profiles;
+      case 'you':
+        return you;
+      case 'own_choice':
+        return own_choice;
+      case 'own_choice_a11y':
+        return own_choice_a11y;
+      case 'mixed':
+        return mixed;
+      case 'help_all':
+        return help_all;
+      case 'help_some':
+        return help_some;
+      case 'not_same':
+        return not_same;
+      case 'and':
+        return and;
+      case 'comma':
+        return comma;
+      case 'new_title':
+        return new_title;
+      case 'new_on':
+        return new_on;
+      case 'new_off':
+        return new_off;
+      case 'new_off_no_backup':
+        return new_off_no_backup;
+      case 'done':
+        return done;
+      case 'sum_both':
+        return sum_both;
+      case 'sum_apart':
+        return sum_apart;
+      case 'clouds':
+        return clouds;
+      case 'st_not_yet':
+        return st_not_yet;
+      case 'st_syncing':
+        return st_syncing;
+      case 'st_syncing_n':
+        return st_syncing_n;
+      case 'st_synced':
+        return st_synced;
+      case 'st_synced_plain':
+        return st_synced_plain;
+      case 'st_files':
+        return st_files;
+      case 'st_offline':
+        return st_offline;
+      case 'st_wifi':
+        return st_wifi;
+      case 'st_signed_out':
+        return st_signed_out;
+      case 'st_full':
+        return st_full;
+      case 'st_failed':
+        return st_failed;
+      case 'st_password':
+        return st_password;
+      case 'st_too_old':
+        return st_too_old;
+      case 'st_paused':
+        return st_paused;
+      case 'st_account':
+        return st_account;
+      case 'st_removing':
+        return st_removing;
+      case 'st_elsewhere':
+        return st_elsewhere;
+      case 'st_gone':
+        return st_gone;
+      case 'st_last':
+        return st_last;
+      case 'ago_now':
+        return ago_now;
+      case 'ago_min':
+        return ago_min;
+      case 'ago_hours':
+        return ago_hours;
+      case 'ago_days':
+        return ago_days;
+      case 'kind_not_yet':
+        return kind_not_yet;
+      case 'kind_not_yet_body':
+        return kind_not_yet_body;
+      case 'kind_nothing':
+        return kind_nothing;
+      case 'kind_files':
+        return kind_files;
+      case 'all_only':
+        return all_only;
+      case 'ed_back':
+        return ed_back;
+      case 'ed_same':
+        return ed_same;
+      case 'ed_own':
+        return ed_own;
+      case 'ed_mixed':
+        return ed_mixed;
+      case 'ed_device':
+        return ed_device;
+      case 'ed_not_connected':
+        return ed_not_connected;
+      case 'ed_connect':
+        return ed_connect;
+      case 'ed_connect_a11y':
+        return ed_connect_a11y;
+      case 'ed_backup_here':
+        return ed_backup_here;
+      case 'ed_syncing':
+        return ed_syncing;
+      case 'ed_will':
+        return ed_will;
+      case 'ed_will_go':
+        return ed_will_go;
+      case 'ed_connected':
+        return ed_connected;
+      case 'ed_some':
+        return ed_some;
+      case 'ed_iphone':
+        return ed_iphone;
+      case 'ed_later':
+        return ed_later;
+      case 'ed_soon':
+        return ed_soon;
+      case 'ed_remove':
+        return ed_remove;
+      case 'ed_changes':
+        return ed_changes;
+      case 'ed_differ':
+        return ed_differ;
+      case 'ed_save':
+        return ed_save;
+      case 'ed_sync_now':
+        return ed_sync_now;
+      case 'ed_device_only':
+        return ed_device_only;
+      case 'ed_syncing_btn':
+        return ed_syncing_btn;
+      case 'ed_pick':
+        return ed_pick;
+      case 'ed_same_btn':
+        return ed_same_btn;
+      case 'ed_backup_note':
+        return ed_backup_note;
+      case 'ed_encrypted':
+        return ed_encrypted;
+      case 'ed_saved':
+        return ed_saved;
+      case 'pr_looking':
+        return pr_looking;
+      case 'pr_reading':
+        return pr_reading;
+      case 'pr_adding':
+        return pr_adding;
+      case 'pr_sending':
+        return pr_sending;
+      case 'pr_count':
+        return pr_count;
+      case 'pr_use':
+        return pr_use;
+      case 'pr_stop':
+        return pr_stop;
+      case 'pr_stop_a11y':
+        return pr_stop_a11y;
+      case 'pr_stopped':
+        return pr_stopped;
+      case 'pr_go_on':
+        return pr_go_on;
+      case 'on_title':
+        return on_title;
+      case 'on_looking':
+        return on_looking;
+      case 'on_p1_t':
+        return on_p1_t;
+      case 'on_p1_b':
+        return on_p1_b;
+      case 'on_p2_t':
+        return on_p2_t;
+      case 'on_p2_b':
+        return on_p2_b;
+      case 'on_p3_t':
+        return on_p3_t;
+      case 'on_p3_b':
+        return on_p3_b;
+      case 'on_agree':
+        return on_agree;
+      case 'on_agree_first':
+        return on_agree_first;
+      case 'on_mobile':
+        return on_mobile;
+      case 'on_mobile_sub':
+        return on_mobile_sub;
+      case 'on_pw_have':
+        return on_pw_have;
+      case 'on_pw_have_b':
+        return on_pw_have_b;
+      case 'on_pw_first':
+        return on_pw_first;
+      case 'on_pw_new':
+        return on_pw_new;
+      case 'on_pw_new_body':
+        return on_pw_new_body;
+      case 'on_btn':
+        return on_btn;
+      case 'on_others':
+        return on_others;
+      case 'on_rejoin':
+        return on_rejoin;
+      case 'jo_title':
+        return jo_title;
+      case 'jo_mine':
+        return jo_mine;
+      case 'jo_maybe':
+        return jo_maybe;
+      case 'jo_yes':
+        return jo_yes;
+      case 'jo_no':
+        return jo_no;
+      case 'jo_pw':
+        return jo_pw;
+      case 'jo_pw_wrong':
+        return jo_pw_wrong;
+      case 'jo_pw_lost':
+        return jo_pw_lost;
+      case 'jo_open':
+        return jo_open;
+      case 'jo_what':
+        return jo_what;
+      case 'jo_in':
+        return jo_in;
+      case 'jo_out':
+        return jo_out;
+      case 'jo_same':
+        return jo_same;
+      case 'jo_btn':
+        return jo_btn;
+      case 'jo_too_new':
+        return jo_too_new;
+      case 'er_denied':
+        return er_denied;
+      case 'er_offline':
+        return er_offline;
+      case 'er_signed_out':
+        return er_signed_out;
+      case 'er_full':
+        return er_full;
+      case 'er_failed':
+        return er_failed;
+      case 'er_busy':
+        return er_busy;
+      case 'er_retry':
+        return er_retry;
+      case 'ad_title':
+        return ad_title;
+      case 'ad_body':
+        return ad_body;
+      case 'ad_yes':
+        return ad_yes;
+      case 'ad_no':
+        return ad_no;
+      case 'ad_left_out':
+        return ad_left_out;
+      case 'ad_ask':
+        return ad_ask;
+      case 'ad_ask_a11y':
+        return ad_ask_a11y;
+      case 'cl_title':
+        return cl_title;
+      case 'cl_accounts':
+        return cl_accounts;
+      case 'cl_intro':
+        return cl_intro;
+      case 'cl_intro_device':
+        return cl_intro_device;
+      case 'cl_connect_hint':
+        return cl_connect_hint;
+      case 'cl_connected_n':
+        return cl_connected_n;
+      case 'cl_connected_none':
+        return cl_connected_none;
+      case 'cl_disconnect':
+        return cl_disconnect;
+      case 'cl_disconnect_a11y':
+        return cl_disconnect_a11y;
+      case 'cl_dis_title':
+        return cl_dis_title;
+      case 'cl_dis_body':
+        return cl_dis_body;
+      case 'cl_dis_here':
+        return cl_dis_here;
+      case 'cl_dis_here_b':
+        return cl_dis_here_b;
+      case 'cl_dis_all':
+        return cl_dis_all;
+      case 'cl_dis_all_b':
+        return cl_dis_all_b;
+      case 'cl_cancel':
+        return cl_cancel;
+      case 'cl_stopped':
+        return cl_stopped;
+      case 'cl_deleted':
+        return cl_deleted;
+      case 'cl_delete':
+        return cl_delete;
+      case 'cl_flag_off':
+        return cl_flag_off;
+      case 'cl_password':
+        return cl_password;
+      case 'cl_password_sub':
+        return cl_password_sub;
+      case 'cl_password_done':
+        return cl_password_done;
+      case 'cl_new_key':
+        return cl_new_key;
+      case 'cl_new_key_sub':
+        return cl_new_key_sub;
+      case 'cl_new_key_body':
+        return cl_new_key_body;
+      case 'cl_new_key_btn':
+        return cl_new_key_btn;
+      case 'at_open':
+        return at_open;
+      case 'at_open_title':
+        return at_open_title;
+      case 'at_gone_title':
+        return at_gone_title;
+      case 'at_gone_body':
+        return at_gone_body;
+      case 'at_gone_btn':
+        return at_gone_btn;
+      case 'at_gone_stop':
+        return at_gone_stop;
+      case 'at_account_title':
+        return at_account_title;
+      case 'at_account_body':
+        return at_account_body;
+      case 'at_account_btn':
+        return at_account_btn;
+      case 'at_paused_title':
+        return at_paused_title;
+      case 'at_paused_body':
+        return at_paused_body;
+      case 'at_paused_yes':
+        return at_paused_yes;
+      case 'at_paused_no':
+        return at_paused_no;
+      case 'at_same_title':
+        return at_same_title;
+      case 'at_same_body':
+        return at_same_body;
+      case 'at_same_none':
+        return at_same_none;
+      case 'at_same_pick':
+        return at_same_pick;
+      case 'at_same_in_use':
+        return at_same_in_use;
+      case 'rv_title':
+        return rv_title;
+      case 'rv_deleted':
+        return rv_deleted;
+      case 'rv_differs':
+        return rv_differs;
+      case 'rv_keep':
+        return rv_keep;
+      case 'rv_delete':
+        return rv_delete;
+      case 'rv_in_use':
+        return rv_in_use;
+      case 'rv_before':
+        return rv_before;
+      case 'rv_item':
+        return rv_item;
+      case 'rv_use':
+        return rv_use;
+      case 'del_also':
+        return del_also;
+      case 'rs_left_out':
+        return rs_left_out;
+      case 'rs_replace':
+        return rs_replace;
+      case 'rs_open':
+        return rs_open;
+      case 'ac_go_online':
+        return ac_go_online;
+      case 'pv_intro_body':
+        return pv_intro_body;
+      case 'pv_collect_body':
+        return pv_collect_body;
+      case 'consent_stays':
+        return consent_stays;
+      case 'stays_local':
+        return stays_local;
+      case 'go_done_help':
+        return go_done_help;
+      case 'go_help':
+        return go_help;
+      case 'pf_secure':
+        return pf_secure;
+      case 'care_add_note':
+        return care_add_note;
+      case 'care_import_note':
+        return care_import_note;
+      case 'pv_deletion_body':
+        return pv_deletion_body;
+      case 'where_body':
+        return where_body;
+      case 'store_whole_journal':
+        return store_whole_journal;
+      case 'eco_share_text':
+        return eco_share_text;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

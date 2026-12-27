@@ -357,9 +357,11 @@ class OwnSyncController extends Notifier<OwnSync> {
       );
 
   /// The patient says that [profile], an adult they look after, agrees.
-  /// Recorded once, with the date; from then on they follow "All profiles".
-  Future<void> agreeFor(String profile) async {
+  /// Recorded once, with the date; with [follows] they follow "All profiles"
+  /// from then on, and without it a choice for them has to be made next.
+  Future<void> agreeFor(String profile, {bool follows = true}) async {
     await _mustWork.engine.agree(profile);
+    if (!follows) return refresh();
     final inCloud = state.profileIds[profile] ?? profile;
     await _changeChoices(state.clouds.keys, (_, policy, edits) => edits.member(policy, inCloud, isOn: true));
   }

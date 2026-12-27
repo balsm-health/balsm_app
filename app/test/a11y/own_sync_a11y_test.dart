@@ -1,0 +1,183 @@
+import 'package:app/balsm_app/app_state.dart';
+import 'package:app/balsm_app/own_sync/own_sync.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_attention.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_setup_sheet.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_unlock_sheet.dart';
+import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../own_sync/support/sync_reviews.dart';
+import '../own_sync/support/sync_screen.dart';
+import '../support/app_fonts.dart';
+
+/// Own-cloud sync as a screen reader and a low-vision user meet it, set up
+/// and before, in English and Arabic. Test data is invented.
+void main() {
+  setUpAll(loadSolidFonts);
+
+  Widget page(Widget child) => Scaffold(
+        backgroundColor: AppColors.cream50,
+        body: SingleChildScrollView(padding: const EdgeInsetsDirectional.all(20), child: child),
+      );
+  Widget sheet(void Function(BuildContext context) open) => Opener(open);
+
+  final own = careForAll.ownFor('test-child', SyncKind.care, isOn: false);
+  final everythingWaits = syncing(
+    careForAll,
+    state: OwnSyncState.needsPassword,
+    paused: [(kind: 'care', profile: 'test-child', missing: 12)],
+    reviews: [deletedReview, differingReview],
+    unknownProfiles: const [
+      UnknownProfile(id: 'cloud-x', card: {'display_name': 'Invented Person'}),
+    ],
+  );
+  final running = syncing(
+    careForAll,
+    runningIn: drive,
+    progress: const SyncProgress(step: SyncStep.sending, done: 200, total: 1000),
+  );
+
+  // What is opened, then what is tapped to get there.
+  final screens = <(String, OwnSync, Widget Function(PatientAppState s), List<String>)>[
+    ('the sheet, set up', syncing(own), (s) => sheet((c) => showOwnSyncData(c, s)), ['open']),
+    ('the sheet, not set up', notSetUp, (s) => sheet((c) => showOwnSyncData(c, s)), ['open']),
+    ('the sheet, running', running, (s) => sheet((c) => showOwnSyncData(c, s)), ['open']),
+    (
+      'the sheet, two people picked',
+      syncing(own),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'ownSync.for.test-self', 'ownSync.for.test-child'],
+    ),
+    (
+      'the editor for two people',
+      syncing(own),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'ownSync.for.test-self', 'ownSync.for.test-child', 'storage.category.care'],
+    ),
+    (
+      'the editor, turning off',
+      syncing(careForAll),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'storage.category.care', 'storage.in.gdrive'],
+    ),
+    (
+      'the editor, not set up',
+      notSetUp,
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'storage.category.care'],
+    ),
+    (
+      'the editor of a kind that cannot sync yet',
+      syncing(careForAll),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'storage.category.meds'],
+    ),
+    ('Sync all', syncing(careForAll), (s) => sheet((c) => showOwnSyncData(c, s)), ['open', 'ownSync.all']),
+    (
+      'asking about an adult',
+      syncing(careForAll),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'ownSync.agree.test-adult'],
+    ),
+    ('turning on', notSetUp, (s) => sheet((c) => showOwnSyncSetUp(c, s, drive)), ['open', 'ownSync.agree']),
+    ('the password', syncing(careForAll), (s) => sheet((c) => showOwnSyncUnlock(c, s, drive)), ['open']),
+    ('all that can wait for an answer', everythingWaits, (s) => page(OwnSyncAttention(s: s)), const []),
+    ('the cloud, set up', syncing(careForAll), (s) => page(OwnSyncCloudSection(s: s, cloud: drive)), const []),
+    ('the cloud, not set up', notSetUp, (s) => page(OwnSyncCloudSection(s: s, cloud: drive)), const []),
+    (
+      'disconnecting',
+      syncing(careForAll),
+      (s) => page(OwnSyncCloudSection(s: s, cloud: drive)),
+      ['ownSync.disconnect'],
+    ),
+  ];
+
+  for (final lang in [LanguageCode.en, LanguageCode.ar]) {
+    for (final (name, sync, home, taps) in screens) {
+      group('${lang.value}: $name', () {
+        Future<SemanticsHandle> pump(WidgetTester tester, {double textScale = 1, Size? size}) async {
+          final handle = tester.ensureSemantics();
+          await SyncScreen.pump(
+            tester,
+            sync,
+            home: home,
+            lang: lang,
+            textScale: textScale,
+            size: size ?? const Size(390, 2200),
+          );
+          await Future.forEach(taps, (id) => tapId(tester, id));
+          return handle;
+        }
+
+        for (final (what, guideline) in [
+          ('contrast', textContrastGuideline),
+          ('Android tap targets', androidTapTargetGuideline),
+          ('iOS tap targets', iOSTapTargetGuideline),
+          ('labelled tap targets', labeledTapTargetGuideline),
+        ]) {
+          testWidgets(what, (tester) async {
+            final handle = await pump(tester);
+            await expectLater(tester, meetsGuideline(guideline));
+            handle.dispose();
+          });
+        }
+
+        testWidgets('lays out at the largest text on a small phone', (tester) async {
+          final handle = await pump(tester, textScale: 2, size: const Size(320, 640));
+          expect(tester.takeException(), isNull);
+          handle.dispose();
+        });
+      });
+    }
+  }
+
+  group('what is promised to a screen reader', () {
+    testWidgets('the chips are a group called "For whom"', (tester) async {
+      final handle = tester.ensureSemantics();
+      await SyncScreen.pump(tester, syncing(careForAll), home: (s) => sheet((c) => showOwnSyncData(c, s)));
+      await tapId(tester, 'open');
+      expect(find.bySemanticsLabel('For whom'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('the new-profiles switch says what it does', (tester) async {
+      final handle = tester.ensureSemantics();
+      await SyncScreen.pump(tester, syncing(careForAll), home: (s) => sheet((c) => showOwnSyncData(c, s)));
+      await tapId(tester, 'open');
+      expect(
+        tester.getSemantics(byId('ownSync.newProfiles')),
+        isSemantics(
+          label: 'Add new profiles automatically. Any profile you add later follows All profiles',
+          hasToggledState: true,
+          isToggled: true,
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a question is a heading', (tester) async {
+      final handle = tester.ensureSemantics();
+      await SyncScreen.pump(tester, everythingWaits, home: (s) => page(OwnSyncAttention(s: s)));
+      expect(tester.getSemantics(byId('ownSync.card.password')), isSemantics(isHeader: true));
+      handle.dispose();
+    });
+
+    testWidgets('leaving someone mixed is said of the tick box', (tester) async {
+      final handle = tester.ensureSemantics();
+      await SyncScreen.pump(tester, syncing(own), home: (s) => sheet((c) => showOwnSyncData(c, s)));
+      await Future.forEach(
+        ['open', 'ownSync.for.test-self', 'ownSync.for.test-child', 'storage.category.care'],
+        (id) => tapId(tester, id),
+      );
+      expect(
+        tester.getSemantics(byId('storage.in.gdrive')),
+        isSemantics(label: 'Google Drive, Synced for some of them'),
+      );
+      handle.dispose();
+    });
+  });
+}

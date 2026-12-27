@@ -1,0 +1,143 @@
+import 'dart:async';
+
+import 'package:core/own_sync.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app_state.dart';
+import '../../storage_target.dart';
+import '../own_sync_controller.dart';
+import 'own_sync_attention_card.dart';
+import 'own_sync_people.dart';
+import 'own_sync_review_card.dart';
+import 'own_sync_unlock_sheet.dart';
+import 'own_sync_words.dart';
+
+/// Everything about sync that waits for the patient, each with its answers:
+/// the password, a copy that is gone, two accounts that became one, "Were
+/// these deleted on purpose?", "Same person?" and "Changed on two phones".
+/// Empty when nothing waits.
+class OwnSyncAttention extends ConsumerWidget {
+  const OwnSyncAttention({required this.s, super.key});
+  final PatientAppState s;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.watch(ownSyncProvider);
+    final t = s.strings.own_sync;
+    if (!sync.isAllowed) return const SizedBox.shrink();
+    final controller = ref.read(ownSyncProvider.notifier);
+    final people = ref.watch(ownSyncPeopleProvider);
+    String who(String cloudId) => people.where((p) => p.cloudId == cloudId).firstOrNull?.called(s) ?? t.all_profiles;
+    final stopped = sync.clouds.keys.map((c) => (cloud: c, state: sync.clouds[c]!.result?.state)).toList();
+    Iterable<StorageTarget> having(OwnSyncState state) => stopped.where((c) => c.state == state).map((c) => c.cloud);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...having(OwnSyncState.needsPassword).map(
+          (cloud) => OwnSyncAttentionCard(
+            s: s,
+            id: 'password',
+            title: t.at_open_title,
+            answers: [(id: 'open', label: t.at_open, onTap: () => showOwnSyncUnlock(context, s, cloud))],
+          ),
+        ),
+        ...having(OwnSyncState.signedOut).map(
+          (cloud) => OwnSyncAttentionCard(
+            s: s,
+            id: 'signedOut',
+            title: t.st_signed_out(s.cloudName(cloud)),
+            answers: [
+              (
+                id: 'connect',
+                label: t.ed_connect,
+                onTap: () async => await controller.connect(cloud) ? await controller.syncNow() : null,
+              ),
+            ],
+          ),
+        ),
+        ...having(OwnSyncState.copyGone).map(
+          (cloud) => OwnSyncAttentionCard(
+            s: s,
+            id: 'gone',
+            title: t.at_gone_title,
+            body: t.at_gone_body(s.cloudName(cloud)),
+            answers: [
+              (id: 'again', label: t.at_gone_btn, onTap: () => startOwnSyncAgain(context, ref, s, cloud)),
+              (id: 'stop', label: t.at_gone_stop, onTap: () => controller.stopHere(cloud)),
+            ],
+          ),
+        ),
+        if (having(OwnSyncState.pausedAccount).isNotEmpty)
+          OwnSyncAttentionCard(
+            s: s,
+            id: 'account',
+            title: t.at_account_title,
+            body: t.at_account_body,
+            answers: [(id: 'carryOn', label: t.at_account_btn, onTap: controller.carryOn)],
+          ),
+        ...sync.paused.map(
+          (p) => OwnSyncAttentionCard(
+            s: s,
+            id: 'paused.${p.kind}.${p.profile}',
+            title: t.at_paused_title,
+            body: t.at_paused_body(p.missing, _kindName(p.kind), who(p.profile)),
+            answers: [
+              (id: 'bringBack', label: t.at_paused_no, onTap: () => controller.answerPaused(p, onPurpose: false)),
+              (id: 'delete', label: t.at_paused_yes, onTap: () => controller.answerPaused(p, onPurpose: true)),
+            ],
+          ),
+        ),
+        ...sync.unknownProfiles.map((p) => _SamePerson(s: s, unknown: p, people: people)),
+        ...sync.reviews.map((r) => OwnSyncReviewCard(s: s, review: r)),
+      ],
+    );
+  }
+
+  String _kindName(String kind) =>
+      DataCategory.values.where((c) => c.name == kind).firstOrNull?.label(s.strings.storage) ??
+      s.strings.storage.store_all_data;
+}
+
+/// "Same person?" for a family member who came from the other phone.
+class _SamePerson extends ConsumerStatefulWidget {
+  const _SamePerson({required this.s, required this.unknown, required this.people});
+  final PatientAppState s;
+  final UnknownProfile unknown;
+  final List<OwnSyncPerson> people;
+
+  @override
+  ConsumerState<_SamePerson> createState() => _SamePersonState();
+}
+
+class _SamePersonState extends ConsumerState<_SamePerson> {
+  bool _isInUse = false;
+
+  Future<void> _answer(String? profile) async {
+    try {
+      await ref.read(ownSyncProvider.notifier).samePerson(widget.unknown.id, profile);
+    } on OwnSyncProfileInUseException {
+      if (mounted) setState(() => _isInUse = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.s.strings.own_sync;
+    return OwnSyncAttentionCard(
+      s: widget.s,
+      id: 'same.${widget.unknown.id}',
+      icon: LucideIcons.userRound,
+      title: t.at_same_title,
+      body: _isInUse ? t.at_same_in_use : t.at_same_body(widget.unknown.name),
+      answers: [
+        if (!_isInUse)
+          ...widget.people.where((p) => !p.isSelf).map(
+                (p) => (id: p.profile, label: t.at_same_pick(p.name), onTap: () => _answer(p.profile)),
+              ),
+        (id: 'new', label: t.at_same_none, onTap: () => _answer(null)),
+      ],
+    );
+  }
+}

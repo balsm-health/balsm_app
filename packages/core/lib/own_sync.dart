@@ -5,6 +5,7 @@
 /// "Sync" are about Balsm Cloud.
 library;
 
+export 'src/own_sync/clock/sync_stamp.dart';
 export 'src/own_sync/crypto/sync_exceptions.dart';
 export 'src/own_sync/crypto/sync_key_vault.dart';
 export 'src/own_sync/crypto/sync_keys.dart';

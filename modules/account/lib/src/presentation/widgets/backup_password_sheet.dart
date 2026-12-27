@@ -14,7 +14,8 @@ import 'backup_ui.dart';
 /// be written without one), only Cancel; without it ("Not now", the
 /// optional second lock of `BkProtect`), the backup stays locked with the
 /// phone's key alone. [change] words the sheet
-/// for replacing a password already set, and never offers the skip.
+/// for replacing a password already set, and never offers the skip. [body]
+/// says why it is asked for, when that is not the backup alone.
 ///
 /// [m] is the caller's copy, so the sheet speaks the language of the screen
 /// that opened it (the process locale is not reliable here).
@@ -29,6 +30,7 @@ Future<String?> showBackupPasswordSheet(
   required Messages m,
   bool change = false,
   Accent? accent,
+  String? body,
 }) =>
     showAppSheet<String>(
       context,
@@ -36,14 +38,15 @@ Future<String?> showBackupPasswordSheet(
       accent: accent,
       isDismissible: !required,
       enableDrag: !required,
-      builder: (_) => _BackupPasswordSheet(required: required, change: change, m: m),
+      builder: (_) => _BackupPasswordSheet(required: required, change: change, m: m, body: body),
     );
 
 class _BackupPasswordSheet extends StatefulWidget {
-  const _BackupPasswordSheet({required this.required, required this.change, required this.m});
+  const _BackupPasswordSheet({required this.required, required this.change, required this.m, this.body});
   final bool required;
   final bool change;
   final Messages m;
+  final String? body;
 
   @override
   State<_BackupPasswordSheet> createState() => _BackupPasswordSheetState();
@@ -71,12 +74,13 @@ class _BackupPasswordSheetState extends State<_BackupPasswordSheet> {
   Widget build(BuildContext context) {
     final m = widget.m;
     final skippable = !widget.required && !widget.change;
-    final body = widget.change
-        ? m.pwChangeBody
-        : widget.required
-            // iPhone: only when iCloud Keychain does not keep the key.
-            ? (defaultTargetPlatform == TargetPlatform.iOS ? m.passwordRequiredBodyIos : m.passwordRequiredBody)
-            : m.passwordOptionalBody;
+    final body = widget.body ??
+        (widget.change
+            ? m.pwChangeBody
+            : widget.required
+                // iPhone: only when iCloud Keychain does not keep the key.
+                ? (defaultTargetPlatform == TargetPlatform.iOS ? m.passwordRequiredBodyIos : m.passwordRequiredBody)
+                : m.passwordOptionalBody);
     // `BkHero`'s heading: the display face (Montserrat, Cairo in Arabic).
     final ar = Directionality.of(context) == TextDirection.rtl;
     return Material(
