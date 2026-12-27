@@ -1,0 +1,190 @@
+# Own-Cloud Sync (per kind, per profile) Implementation Plan
+
+> **For agentic workers:** do not start before the user has approved this plan and answered the decisions below. Then
+> use superpowers:subagent-driven-development or superpowers:executing-plans, one phase at a time. Steps use checkbox
+> (`- [ ]`) syntax. Test-first throughout.
+
+**Goal:** The patient chooses, per kind of data and per profile, which of their own clouds (iCloud, Google Drive) it
+syncs to, and two of their phones really stay the same.
+
+**Architecture:** Database triggers mark changed items; an engine in `packages/core` compares, stamps and merges them;
+encrypted, never-edited objects live in the patient's cloud behind one `SyncStore` interface (Drive, CloudKit, and an
+in-memory fake). Each cloud holds one encrypted choice list that every phone reads first.
+
+**Spec:** [`../specs/2026-12-27-own-cloud-sync-design.md`](../specs/2026-12-27-own-cloud-sync-design.md)
+
+Status: draft 2026-12-27, awaiting approval.
+
+## Decisions needed first
+
+Numbers match the summary given to the user. The recommendation is what will be built if approved.
+
+1. **Where the work goes.** Follow-up pull requests, one per phase, after #230 merges; this spec and plan stay in #230.
+2. **"Add new profiles automatically".** Concerns sync only; the backup always has every profile.
+3. **Turning a kind off** applies to all the patient's phones on that cloud. Disconnecting asks "this phone" or "all".
+4. **Medicines changed on two phones.** Use the newer plan and ask. An allergy or medicine deleted on one phone and
+   edited on the other is kept, and asked about.
+5. **Restoring an old backup** does not undo kinds that sync.
+6. **Password.** One for backup and sync; required for Google Drive and on Android, optional on iPhone with iCloud.
+7. **Data the design has no kind for.** Vaccinations and pregnancy under Conditions; growth under Vitals; pregnancy
+   scans and documents under Scans and Reports. Name, date of birth and relationship go with any synced profile.
+8. **Adult family members** sync only after a new, one-time confirmation that they agree.
+9. **Order and release.** Google Drive first, medicines last, and patients get it only after phase 6.
+10. **Privacy texts** need the privacy owner's approval, and the PDPL question an answer, before the flag goes on.
+
+## Global constraints
+
+- Flag `own_cloud_sync`, fallback off; effective only with `cloud_backup` on, never on web.
+- Health data leaves the phone only encrypted, only to the patient's own iCloud or Drive. Never to Balsm Cloud.
+- No health data, ids, kinds, profile counts or file names in logs or telemetry. Telemetry is limited to cloud, result
+  and error class.
+- Invented test data only. No screenshots or run logs in git. No real accounts, signing files or credentials.
+- Never touch `version:` or `CHANGELOG.md`; each pull request adds a `changelog.d/` note.
+- Modules never depend on each other; engine and table map live in core, screens in `app/`.
+- Text in i69n bundles, English and Arabic; accessibility ships with every screen (`CODING_STANDARDS.md` §15).
+- Before a phase is called done: `fvm flutter analyze` and `fvm flutter test` in every touched package, results
+  written in the pull request.
+- A kind that cannot sync yet says so. No control appears before it works.
+
+## Review focus
+
+1. Killed at any point: nothing lost, nothing half-applied.
+2. Two phones write the same bucket at once: both changes survive.
+3. A sign-out, account removal, merge or restore never becomes a deletion on the other phone.
+4. After a delete or a turn-off, the data is really gone from that cloud.
+5. "Synced" is never shown while something is waiting.
+
+## Phases at a glance
+
+Sizes are relative to each other, not dates. Every phase ships dark behind the flag and can be released on its own.
+
+| # | Phase | What it gives | Size | Main risk |
+|---|---|---|---|---|
+| 1 | Engine on a pretend cloud | Nothing visible; the merge rules proven with simulated phones | Large | Getting the rules wrong; cheapest to fix here |
+| 2 | First real sync | Google Drive; Care team, and Conditions, allergies and emergency card; every choice and state in the design | Large | A wrong deletion reaching another phone |
+| 3 | iCloud | The same on iPhone with iCloud; moving between clouds | Medium | Apple set-up; Production schema |
+| 4 | Vitals, and Check-ins | Daily readings on both phones | Medium | One row split between two kinds |
+| 5 | Lab tests, scans, reports, prescriptions | Files as well as data | Medium | Size, storage limits, mobile data |
+| 6 | Medicines and doses | The last kind with data | Medium | Patient safety: missed or repeated doses |
+| 7 | Comfort | Faster iPhone updates, joining by scanning a code | Small | New Apple permission |
+
+Phase 2 is the smallest useful one. Patients should get the feature after phase 6, so that "Sync all" means all;
+staging can use it from phase 2.
+
+---
+
+## Phase 1: engine on a pretend cloud
+
+New folder `packages/core/lib/src/own_sync/`.
+
+| File | Responsibility |
+|---|---|
+| `model/sync_kind.dart`, `model/sync_entity.dart` | The ten kinds; the map from tables to kinds, field groups, child rows and files |
+| `clock/hybrid_clock.dart` | Stamps, order, correction against cloud time |
+| `track/sync_schema.dart`, `track/change_capture.dart` | Tables and triggers; compare and stamp; deletion guard |
+| `merge/item_merge.dart` | Pure merge rules per kind; conflict records |
+| `crypto/sync_keys.dart`, `crypto/sync_envelope.dart` | Sync key, per-object keys, padding, tags; set header |
+| `store/sync_store.dart`, `store/memory_sync_store.dart` | `changes(cursor)`, `get`, `putNew`, `delete`, `serverTime`; the fake with fault switches |
+| `policy/sync_policy.dart` | Choice list: default, own choice, taking part, scope ids |
+| `engine/sync_engine.dart`, `engine/sync_apply.dart` | One run: choices, read, merge, apply, write, tidy, state |
+| `status/scope_status.dart` | The states in spec section 9 and the "most needs attention" rule |
+
+- [ ] Repeat the trigger check on the app's own SQLCipher (`INSERT OR REPLACE`, cascade, `ON CONFLICT`, `IGNORE`)
+- [ ] Table map, and a test that fails for any table that is neither mapped nor listed as never synced
+- [ ] Clock: order, wrong clocks, correction, a stamp from the future
+- [ ] New tables and triggers after `_ensurePainSitePk`; upgrade test from the previous version; nothing recorded while
+      sync is off
+- [ ] Capture: real changes only, soft and hard deletes, type change (withdrawn), first scan, scan after a gap
+- [ ] Suspend tracking in `owner_rekey.dart` helpers, `clear`/`clearAll` and restore; deletion guard
+- [ ] Merge: every row of the spec's table; random edits in random order converge
+- [ ] Envelope and keys: round trip, swapped or damaged object refused, nothing readable in names or tags
+- [ ] Choice list: default, own, reset, off wins a tie, new scope id, unknown profile means off
+- [ ] Engine with two and three simulated phones; a stop after every store call; two phones on one bucket
+- [ ] Deletion proof: decrypt all that remains and search for the item
+- [ ] Unknown fields and item types pass through; a format too new stops without writing
+- [ ] Measure bucket counts with invented data for ten years of use; record the numbers in the spec
+
+**Done when** the simulation suite passes and nothing in the app has changed for a patient.
+
+## Phase 2: first real sync
+
+Google Drive; `care` and `medical` (with vaccinations and the pregnancy row), profile card and groups. Care-team links
+sync; its attached files say "Files stay on this device for now" until phase 5.
+
+- [ ] `store/drive_sync_store.dart`: `changes.list`, remembered ids, back-off, quota and signed-out errors
+- [ ] `app/lib/balsm_app/own_sync/`: wiring, settings, triggers, separate lock, daily task, mobile-data rule
+- [ ] Flag in `flags.dart` and `docs/feature-flags.md`
+- [ ] Turn on: what it does, the one-time consent record, password (checks the backup's when there is one)
+- [ ] Join: found, "Is this yours?", unlock, "Same person?" for family members, what arrives and what is sent
+- [ ] "Profiles and data" sheet: profile chips, own choice and Mixed badges, new-profiles switch, Sync all
+- [ ] Kind editor as designed: Stored in, Connect, Save & sync, removal warning, use the same as all profiles
+- [ ] Adult family consent; adults left out until confirmed
+- [ ] Turn off, waiting to be removed, Disconnect with its two choices, "Delete the synced copy", new key
+- [ ] Sign-out, remove account, go online, merge, account deletion and its cancel, vanished copy
+- [ ] Restore: replace and add-what's-missing rules and texts; `kMergeSkippedTables`; new phone id
+- [ ] Review card "Changed on two phones"
+- [ ] Reload event for the profile, care team, vaccination and family screens
+- [ ] Every state on rows, pills and cloud pages; delete confirmations name the other phones and the cloud
+- [ ] Privacy texts drafted in English and Arabic for approval; shown only with the flag on
+- [ ] Accessibility tests; `docs/architecture.md`, a set-up page and a device test sheet
+
+**User needed:** two Android phones, then an iPhone and an Android phone, on one test Google account.
+
+## Phase 3: iCloud
+
+- [ ] `CloudKitSyncPlugin.swift`: zone, change tokens, atomic replace, bytes or asset, batch split, time, errors
+- [ ] `store/cloudkit_sync_store.dart`; the same store tests as Drive and the fake
+- [ ] Key through iCloud Keychain; Keychain off leads to the password page
+- [ ] Two clouds at once; relay through both; moving a kind (upload, check, then delete)
+- [ ] `docs/cloud-backup-setup.md`: schema steps and release checklist
+
+**User needed:** deploy `SyncObject` to Production; two iPhones on one test Apple Account. The Swift part needs a Mac
+to build and run.
+
+## Phase 4: vitals and check-ins
+
+- [ ] Check-in halves: each alone, both, arriving in either order, deleting with one half not synced
+- [ ] Growth entries under Vitals
+- [ ] Charts, home and history with a check-in that has no mood; reload events
+- [ ] Two readings at the same time both show
+
+## Phase 5: lab tests, scans, reports, prescriptions
+
+- [ ] File objects: upload before the item, download on arrival, resume, missing file, "still uploading" state
+- [ ] Large files without holding them whole in memory where the store allows; a clear message over the size limit
+- [ ] Wi-Fi rule, cloud full, sizes shown before turning on
+- [ ] Type change between kinds; check-in photos with Check-ins; pregnancy items by kind; care-team files
+- [ ] Deleting a record removes its file from the cloud; proof test
+
+## Phase 6: medicines and doses
+
+- [ ] Plan as one block; the review card for medicines, also shown on the medicines screen
+- [ ] Dose rules: taken once, both times in the history, taken beats skipped when unseen
+- [ ] Change the "latest wins" reading rule in `modules/medications/lib/src/presentation/providers.dart`, tested
+      without sync too
+- [ ] "Last synced…" warning before logging a dose; spoken to screen readers
+- [ ] A clinical reviewer reads the rules and the wording
+- [ ] Full device test sheet on all phone pairs
+
+**Then:** decide on the flag, with decision 10 settled.
+
+## Phase 7: comfort (optional)
+
+- [ ] iCloud silent push (needs the capability, profiles and background mode)
+- [ ] Join by scanning a short-lived code from the first phone
+- [ ] Appointments, when the app has a screen for them
+
+---
+
+## Pull request #230 or a follow-up
+
+**Recommendation: follow-up pull requests, starting after #230 merges.**
+
+- #230 already changes 321 files (about 51,000 lines, of which about 38,000 are app and package code) and has open
+  items of its own. Nobody can review sync properly on top.
+- Backup protects people from losing data and is close to done. Sync can damage data if it is wrong. They should not
+  wait for each other or be undone together.
+- Sync's first phase does not touch backup's code beyond the restore guard.
+
+If the user prefers #230: the phases, order and flag stay the same, each phase is its own group of commits, and #230
+should not merge between the start of phase 2 and its end. The cost is a later backup and a weaker review.

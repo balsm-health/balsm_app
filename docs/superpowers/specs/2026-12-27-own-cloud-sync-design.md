@@ -1,0 +1,475 @@
+# Sync to the patient's own iCloud / Google Drive, per kind and per profile — design
+
+Status: draft 2026-12-27, **awaiting the user's approval**. No app code is written yet.
+Repos: `balsm_app` only (no API changes).
+Plan: [`../plans/2026-12-27-own-cloud-sync.md`](../plans/2026-12-27-own-cloud-sync.md)
+Builds on: [`2026-12-06-cloud-backup-design.md`](2026-12-06-cloud-backup-design.md)
+Design source: `storage.jsx` (whole) and the changed parts of `backup.jsx` (`BkProfilesSheet`).
+
+## Intent
+
+A patient chooses, for each of ten kinds of data and for each profile, which of their own clouds that data syncs to,
+and it really happens: another phone of theirs shows the same data, and turning a kind off really removes it from that
+cloud.
+
+Decided already, not reopened here: Balsm Cloud stays grey and "Coming soon", and nothing is ever sent there. The
+targets are the patient's own iCloud and Google Drive.
+
+## 1. What sync promises
+
+In plain words, for the patient:
+
+> **Sync keeps the kinds you choose the same on all your phones.** Add a reading on one phone and it shows on the
+> other. Delete it on one and it goes from the other, and from the cloud.
+
+| | Backup | Sync |
+|---|---|---|
+| What for | Getting everything back after losing a phone | Using Balsm on more than one phone |
+| What it holds | Always every profile, all data, every file | Only the kinds and profiles you choose |
+| Older copies | Yes, about five weeks of history | No, only the current state |
+| A mistake (a wrong delete) | Can be undone from an older copy | Is copied to every phone |
+| Where | One cloud at a time | Any mix of your clouds |
+| How many phones | One phone writes each backup | All your phones read and write |
+
+What each case sees:
+
+- **Two phones, same person.** Each has a full copy and works without internet. Changes cross when both have been
+  online with Balsm open, or when the phone allows a background run. We say "when you open Balsm", never "instantly".
+- **A second phone joining.** It finds the synced data, asks whether it is yours, opens it with the key or password,
+  shows what will arrive and what this phone will add, then does it.
+- **One phone only.** Works, and the chosen kinds have an up-to-date copy that a next phone can join. It is not a
+  backup: no history, and only what was chosen. The screen keeps recommending backup.
+- **Two people, one patient** (both parents of a child): **not covered**. Sync is for one person's own phones. Family
+  links are the feature for that.
+
+### Limits stated to the patient
+
+Another phone may be behind. For medicines that is a safety matter: a phone that has not synced can show a dose as not
+taken when it was taken on the other phone. See [Doses](#doses).
+
+## 2. What the code has today
+
+Verified on `feat/cloud-backup` at `f0eb435`.
+
+| Fact | Where | Consequence |
+|---|---|---|
+| Rows are written by raw SQL in about ten data sources, several with `INSERT OR REPLACE`; there is no shared write path | modules' `infrastructure/drift/` | Track changes in the database itself, not in each module |
+| Most tables have no usable `updated_at`; many deletes are hard | `app_database.dart` | Sync keeps its own versions and deletion marks |
+| Vitals are nullable columns **on the check-in row** | `check_in` | One row belongs to two kinds; it must be split for sync |
+| Check-in photos are `health_record` rows with `source = 'check-in'` | `record_document.dart` | They belong to Check-ins, not to Scans or Reports |
+| `dose_events` and `entry_provenance` are append-only, by trigger | `app_database.dart` | Merge by union, never by update |
+| A medicine "delete" sets `end_date`; it is an edit | `drift_medications_data_source.dart` | No deletion to send; it syncs as an edit |
+| Each phone creates its own id for the account's self profile | `ensureSelfHealthProfile` | The same person has different ids on two phones; needs mapping |
+| Device-only accounts have a different account id on each phone | `docs/offline-account.md` | Joining needs a person to say "this is mine" |
+| `appointment` has a table but no screen and nothing writes it | the screen was removed | The Appointments kind has nothing to sync today |
+| Vaccinations, growth, pregnancy and family groups are in no kind | same file | Must be placed (section 3) |
+| Drive `put` looks a file up by name and overwrites it, with no concurrency check | `drive_backup_store.dart` | Fine for one writer, unsafe for two phones |
+| CloudKit backup records are in the default zone and found by query | `CloudKitBackupPlugin.swift` | The default zone has no change tokens; sync needs its own zone |
+| The care-team mirror sends to Balsm's server, is last-writer-wins on the phone's clock, and is switched off | `care_team_sync_service.dart` | Left alone. Its outbox and cursor tables are not reused: their meaning is "Balsm Cloud" |
+| `ConflictResolver` has a five-minute duplicate rule for doses and is not wired in | `concurrent_conflict_resolver.dart` | Superseded by [Doses](#doses); not used |
+
+SQLite's behaviour with these writes was checked on SQLite 3.55 with foreign keys on: `INSERT OR REPLACE` fires the
+insert trigger but not the delete trigger, does cascade to child rows, and fires their delete triggers;
+`INSERT OR IGNORE` on an existing row fires nothing. So a trigger must only mean "look at this item again", and the
+engine must compare the item's real state. The app bundles its own SQLCipher, so phase 1 repeats this check there.
+
+## 3. Data model: what each kind holds
+
+"Item" is the unit that syncs: one main row with its child rows.
+
+| Kind | Items | Files |
+|---|---|---|
+| `labs` | `health_record`, `type = lab`, not from a check-in | `file_path` |
+| `scans` | `health_record`, `type = scan`, not from a check-in; `pregnancy_item`, `kind = scan` | `file_path`, `attachment_ref` |
+| `reports` | `health_record`, `type = report`, not from a check-in; `pregnancy_item`, `kind = doc` | same |
+| `rx` | `prescription` | `attachment_path` |
+| `meds` | `medications`; `dose_events` | none |
+| `vitals` | the vitals half of `check_in`; `growth_entry`; `pregnancy_item`, `kind = measure` | none |
+| `checkins` | the other half of `check_in` (mood, pain, note) with `check_in_symptom` and `check_in_pain_region`; `health_record` with `source = check-in` | the photo |
+| `medical` | `allergy`; `chronic_condition`; `emergency_contact`; blood type, weight and height on `health_profile`; `vaccination_record`; `pregnancy` | none |
+| `care` | `care_provider` with `care_provider_file` | files; links as text |
+| `appts` | `appointment` (empty today) | none |
+
+`entry_provenance` ("added by…") travels inside the item it describes, so it is removed from the cloud with it.
+
+**Belongs to no kind, but travels as needed:**
+
+- **Profile card**: name, date of birth, sex, relationship, group, colour, open/closed, prenatal link. Sent for a
+  profile as soon as any of its kinds syncs to a cloud, because the other phone cannot show data without knowing whose
+  it is. The screen says so. Date of birth stays inside the encryption like everything else.
+- **Family groups** (`member_group`): sent when a family member's profile card is.
+- **The least a dependent item needs**: a pregnancy item takes its pregnancy's row; a half check-in takes only its id
+  and time.
+
+**Never synced:** `active_profile`, `disclosure_acceptance`, `cache_entry`, `map_pack_*`, `sync_outbox`, `sync_cursor`,
+sync's own tables, app settings and all keys. A test fails when a new table is in neither list, so every new table is a
+decision.
+
+### Rows shared between kinds
+
+- **Check-in.** Two halves with separate versions and separate places. If only Vitals arrives, the phone creates the
+  row with the existing "mood not reported" value (`_moodNotReported`); the rest is filled in if it arrives. A delete
+  clears only the halves whose kind syncs, and removes the row once nothing is left.
+- **A record whose type is changed** (lab to scan) leaves one kind and enters another. If the new kind does not sync to
+  that cloud, the item is removed from the cloud as *withdrawn*, not *deleted*: the other phone keeps its copy.
+- **Profile.** Name and personal details are the profile card; blood type, weight and height are `medical`.
+
+### Identity
+
+- Items use their existing random ids; the same item has the same id everywhere.
+- Profiles are translated at the edge: the cloud has its own profile id, and `own_sync_profile` maps it to the local
+  one. Local ids are never rewritten. Self maps to self. When both phones have family members, joining asks "Same
+  person?" for each one, and never guesses from a name.
+- Default groups map by `system_key`.
+- Account ids and file paths are never sent; the receiving phone fills in its own.
+- The same thing typed on both phones before joining has two ids and **shows twice**. Joining says so. Automatic
+  duplicate removal is left out: guessing wrong about a medicine is worse than a visible duplicate.
+
+## 4. Tracking changes, merging and conflicts
+
+### Tracking
+
+- Triggers on the tables above write `(item type, item id, time)` to `own_sync_dirty`, inside the patient's own write
+  and only while sync is on. Every writer is covered, now and later, with no change in the modules.
+- Before each run the engine reads each marked item, compares it field group by field group with the hash it last saw
+  (`own_sync_version`), and stamps only the groups that really changed. An item that was known and is gone gets a
+  deletion mark.
+- Turning sync on, and starting after a gap, runs the same comparison over everything. Triggers make it fast; the
+  comparison makes it right.
+- Data arriving from the cloud is written in one transaction with tracking suspended, so phones never echo each other.
+  A core event then tells screens to reload. Today's change streams are private to each module, so each module needs a
+  small listener.
+
+### Not every disappearance is a deletion
+
+`discardOwner`, `rekeyOwner`, `mergeOwner`, `adoptOwnerAsDependent`, `clear`, `clearAll`, a restore and a reinstall
+remove or move rows without the patient deleting anything. These paths suspend tracking and end or carry over that
+account's sync state explicitly. As a last guard, if more than 20 items **and** more than half of one kind of one
+profile vanish in one look, nothing is sent: that kind pauses and asks, "Were these deleted on purpose?"
+
+### Clocks
+
+- Each change is stamped with a hybrid logical clock: time, counter, random phone id. A later change that has seen an
+  earlier one always sorts after it, even if a phone's clock is wrong.
+- Both clouds return their own time (record or file dates). If the phone is off by more than five minutes, changes
+  waiting to be sent are corrected by that difference. A stamp that claims to be later than the cloud's own time for
+  that upload is treated as that time, so a phone set to 2030 cannot win forever.
+
+### Merging
+
+Every phone reaches the same result whatever the order of arrival. That also lets data relay: Android to Drive to
+iPhone to iCloud to another iPhone.
+
+| Data | Two phones, both offline | Result |
+|---|---|---|
+| Dose events, provenance | Both add | Both kept |
+| A reading or check-in | Both add | Both kept; they are two readings |
+| | Both edit the same one | Newer wins per half; the other is kept for review |
+| Records, prescriptions, care team, profile card | Edit different fields | Both edits kept |
+| | Edit the same field | Newer wins |
+| A medicine | Edit its notes on one, dose on the other | Both kept |
+| | Both change dose or schedule | Newer is used and **the patient is asked**. Name, dose, schedule, start and end move as one block, so half of each plan is never mixed |
+| Allergy, condition, emergency contact, medicine | Deleted on one, edited on the other | **Kept**, and the patient is asked. An extra allergy is safer than a missing one |
+| Anything else | Deleted on one, edited on the other | The later action wins |
+| Primary emergency contact | Two after merging | The newer stays primary |
+
+"The patient is asked" means a review card, "Changed on two phones", with both versions and the time of each. It stays
+until answered. The version not in use is kept in `own_sync_conflict`, on the phone only, until then.
+
+### Doses
+
+- The same slot marked **taken** on both phones counts once. The history shows both times, because it may be a real
+  double dose.
+- **Taken** on one and **skipped, missed or snoozed** on the other, when neither phone had seen the other's entry:
+  shown as taken, with "Recorded differently on your phones". Today's rule, the latest `recordedAt` for a slot wins,
+  could hide a taken dose, so the reading rule in `modules/medications` changes with this phase.
+- If medicines sync and this phone has not synced for over an hour, today's medicines show "Last synced 3 h ago. Doses
+  logged on your other phone may be missing", before a dose can be logged. It informs and never blocks logging.
+
+### Deletion that really removes
+
+- Cloud objects are never edited in place. A change writes a new object, then deletes the ones it replaces. Nothing we
+  store in Drive has older revisions, because no file is ever updated.
+- Deleting an item rewrites its object without the item and deletes the old object and any file, from whichever phone
+  deletes, even if the other phone wrote it. What remains is a deletion mark: a random id and a stamp, no health data,
+  encrypted like the rest.
+- Deletion marks are kept while that kind syncs there. They are tiny, and dropping them is what would let a phone that
+  was off for a year bring deleted data back.
+- Vaccinations, growth and pregnancy items are soft-deleted on the phone; in the cloud they are removed fully.
+- Two things we say plainly: **older backups still contain the item** until they age out (about five weeks), and Apple
+  and Google may keep internal copies for a time, which stay encrypted.
+
+## 5. How it is stored in the cloud
+
+### Objects
+
+A *bucket* is one share of one kind of one profile. Items are spread over buckets by a hash of their id: 32 for doses,
+16 for readings and check-ins, 4 for the rest (starting numbers, measured in phase 1). Logging one dose then rewrites a
+few kilobytes, not the history.
+
+```text
+sync/<set id>/<random name>      encrypted object
+  tag                            keyed hash naming its bucket, meaningless without the key
+```
+
+Two phones can write the same bucket at once, and neither cloud gives us a lock on Drive. So:
+
+1. A phone reads **all** current objects of a bucket, merges them with its own state and uploads the result under a new
+   random name.
+2. It deletes only the objects it merged.
+3. If another phone wrote meanwhile, both objects remain, and the next phone to look merges them.
+
+Nothing is lost if a run is cut short between steps 1 and 2; there is only an extra object to tidy.
+
+Files (scans, PDFs) are separate encrypted objects named by a keyed hash of item, field and content. A file goes up
+before the item that points to it. A phone that still holds the file re-uploads it if it is missing.
+
+### Turning off, moving, and different choices on two phones
+
+**The choice belongs to the cloud, not to the phone.** Each cloud holds one encrypted choice list: a default per kind
+("All profiles"), a profile's own choice where it has one, and which profiles take part. Every phone using that cloud
+reads the list first and only then sends data. This matches the design's "one choice for the whole account".
+
+| Action | What happens |
+|---|---|
+| Turn a kind on | The list changes, data uploads, and the other phones fetch it on their next sync |
+| Turn a kind off | The list changes first, then that data is deleted from that cloud. Every phone keeps its own copy and stops syncing it there |
+| Change made offline | Shown as "Waiting to be removed" until the cloud confirms |
+| Move from one cloud to another | Upload to the new one, check it is complete, then delete from the old. If the first part fails, nothing is removed |
+| Different choices made on two phones | The later change wins per kind and profile; if equal, "off" wins |
+| A phone was offline when it was turned off | It reads the list first, sees "off", and does not send |
+| Turned off and on again | A new random scope id is used, so leftovers from before are recognised and deleted |
+| iPhone and Android with different clouds | Each shows the clouds it can use. An Android phone has no iCloud; it neither shows nor changes iCloud's list |
+
+**"All profiles", own choice, Mixed.** As in the design. An own choice replaces the default for that kind; "Use the
+same as all profiles" removes it. "Mixed" is worked out from the selected profiles and never stored. "Sync all" applies
+to every kind that can sync. A profile that is not in the list is **not** synced: the safe default when phones
+disagree.
+
+**Disconnect.** The design says the copy is deleted. With another phone still using it, that would stop the other phone
+as well, so the sheet asks: "Stop on this phone" or "Delete the copy for all my phones". With one phone it is the
+design's text. A backup in the same cloud is not touched.
+
+### Encryption and keys
+
+- Everything is encrypted on the phone before upload: AES-256-GCM, with a separate key per object derived from the sync
+  key. The set id, object name and tag are authenticated, so objects cannot be swapped.
+- **Its own key.** Sync gets a random 256-bit key, not the backup's. Backup keys belong to one phone's backup and are
+  removed with it; sharing one key would let deleting a backup break sync. The code is reused (`BackupKeys`,
+  `WrappedKey`, `RecoveryKey`, `CloudKeyStore`) with new labels and entry names.
+- **How a second phone gets the key:**
+
+| Second phone | Key comes from |
+|---|---|
+| iPhone, iCloud or Drive | iCloud Keychain, silently; otherwise the password |
+| Android, Drive | The password. Block Store hands keys to a phone being set up from a Google backup; we do not count on it between two phones in use |
+| Any, password forgotten | The recovery key, or adding a password on the phone that still works |
+| Later (phase 7) | Scan a code shown on the first phone |
+
+- **Password:** required when Drive is used or on Android; optional on iPhone with iCloud, where we recommend it. One
+  password for backup and sync. The app never stores it, so turning sync on asks for the existing one and checks it.
+- **Everything lost** (all phones, password, recovery key): the synced copy cannot be opened by anyone. While one phone
+  works, nothing is lost: "Start sync again with a new key" makes a new set and deletes the old one.
+- **Lost or stolen phone:** it already holds the data and the key. The patient removes it from their Apple or Google
+  account; "Start sync again with a new key" stops it reading anything new.
+- **What the provider can still see:** that Balsm stores data, how many objects, their rough sizes and when they
+  change. Sizes are padded. No names, kinds, profiles or phone models appear in file names or record fields.
+
+### CloudKit
+
+- New custom zone `BalsmSync` with one record type `SyncObject`: `tag` (string), `data` (bytes, for small objects) and
+  `asset` (for large ones). The backup's zone and record type are untouched.
+- Changes are fetched with the zone's change token. An expired token means a full re-read, which is safe because
+  merging is repeatable. No query indexes are needed.
+- Upload-and-replace is one atomic operation. Apple documents 1 MB per record without assets, and `limitExceeded` when
+  a batch is too large; we stay at 700 KB per record and split batches on that error.
+- `SyncObject` **must be deployed to Production** in the CloudKit Console before any TestFlight or store build.
+- Later: silent push through a zone subscription. This needs the Push Notifications capability, new provisioning
+  profiles and the `remote-notification` background mode; the app has none today.
+
+### Google Drive
+
+- Same scope as backup (`drive.appdata`); no new consent screen. Files sit in the hidden app folder under `sync/`. The
+  backup store lists by its own `backup/` prefix, so the two do not see each other's files.
+- Changes come from `changes.list` with `spaces=appDataFolder`. Drive has no push without a server of ours, and we are
+  not adding one, so phones check when opened.
+- A new store class: the backup's looks each file up by name on every write, which costs a listing each time. Sync
+  remembers file ids.
+- **A limit on growth.** Google's published quota is 1,000,000 units a minute for the whole project and 325,000 per
+  user, with `changes.list` at 100 units. That is about 10,000 checks a minute for **all** Balsm users together, so
+  checks are at most every two minutes while Balsm is open, spread randomly, with back-off. The figures come from
+  Google's documentation through search results (the pages cannot be opened from this environment); the numbers for our
+  own project must be read in the Google Cloud console. Google also describes billing above an allowance; check it
+  before a wide rollout.
+
+## 6. Accounts, profiles and consent
+
+| Case | What happens |
+|---|---|
+| Online account, two phones | Recognised by the owner tag already used by backup; still asks before joining |
+| Device-only account | Joins only by the person confirming and opening it with the key or password. Same clouds as an online account |
+| Device-only account goes online | The set stays and its owner tag is updated |
+| Merging into an existing account | Sync pauses; choices are shown again before anything is sent |
+| Sign-out | Sync stops. Data on the phone is handled as today. The cloud copy stays. The key stays in the phone's keychain, tied to that account |
+| "Remove this account from this phone" | Sync ends on this phone first. The cloud copy stays unless the patient also chooses to delete it |
+| Account deletion | The synced copy is deleted from every cloud this phone can reach, through the same port as backup. What cannot be reached stays owed and is retried, and the screen says what is left. If deletion is cancelled, sync stays off until turned on again |
+| The synced copy has vanished (deleted elsewhere or in Google's settings) | Never recreated silently. "The synced copy is gone. Start again?" |
+| Someone else's data in the same cloud | Each account has its own set. Another account's set is never opened, merged or deleted. Shown only as "Another Balsm account syncs here" |
+| Closing a family profile | A change to its card: closed on every phone, data kept, still synced until turned off |
+| Removing a profile | The app has no such action today, only closing. If one is added, it removes the profile's data from the cloud and must say it also goes from the other phones |
+
+**Managed family profiles.** A caregiver's choices send family members' data to the caregiver's own cloud. For
+children that is the guardian's decision. For adults the app records consent today under the words "Their data stays on
+your phone and isn't sent anywhere", which would be untrue. So an adult's profile is **not** included by "All profiles"
+until the caregiver confirms, once per adult, that the person agrees to syncing. Someone linked through family links
+with their own account is never synced.
+
+## 7. With backup and restore
+
+Backup is unchanged: whole phone, every profile, one cloud. Sync may use the same cloud, another one, or both.
+
+| Case | Rule |
+|---|---|
+| Restore an old backup ("Replace") while syncing | For kinds that sync, **the cloud's newer state wins**, including deletions: the old copy fills in everything else. The restored phone gets a new phone id and re-reads everything. The confirmation says so |
+| Undoing a mistake with an old backup | For a synced kind, turn sync off for it first; the confirmation offers this |
+| "Add what's missing" | Items deleted while syncing are left out and counted ("4 deleted items were not brought back"). For kinds that do not sync, it works as today |
+| Restore on a second phone, then sync | Allowed: ids match, so the two copies merge |
+| Backup on two phones that sync | Each phone has its own backup. A phone that joins is not offered a restore of the first phone's backup, because that takes the backup over |
+| Backup or restore during a sync run | Separate lock for sync; a restore waits for both locks |
+| Sync's tables inside a backup | Included, with no keys. A restore resets phone id and cursors before anything is sent |
+
+`kMergeSkippedTables` gains sync's tables. The database file changes when sync keeps its records, and backup uses the
+file's date to decide whether to run, so sync writes nothing when nothing changed.
+
+## 8. When it runs
+
+- On opening or returning to Balsm; about 30 seconds after a change; on leaving the app (with the extra time backup
+  already asks iOS for); on reconnecting; "Sync now"; and as part of the existing daily background task.
+- Mobile data follows the existing "use mobile data" choice. When it is off and there is no Wi-Fi, the state says
+  "Waiting for Wi-Fi". Turning sync on asks this once. "Sync now" always runs.
+- iOS runs nothing after a force-quit, and Android may delay background work. No promise is made about background speed.
+- Not on low battery in the background. Retries back off.
+
+**Two app versions.** Items carry a format version. An older app keeps fields and item types it does not know and
+passes them on unchanged. If a change cannot be handled that way, the older app stops with "Update Balsm to keep
+syncing" and writes nothing. Data on the phone is never affected.
+
+## 9. Honest states
+
+Kept per cloud, kind and profile. "Synced" is shown only when a full read **and** write finished and nothing is
+waiting.
+
+| State | English (Arabic is written and reviewed with the phase) |
+|---|---|
+| Off | This device only |
+| Chosen, never finished | Not synced yet |
+| Running | Syncing… (n of m files) |
+| Done | Synced 5 min ago |
+| Items done, files not | Synced. 3 files still uploading |
+| Offline | Waiting for the internet · last synced … |
+| Mobile data not allowed | Waiting for Wi-Fi · last synced … |
+| Signed out of the cloud | Signed out of iCloud. Not syncing |
+| Cloud full | iCloud is full. Not syncing |
+| Failed | Couldn't sync. Trying again · last synced … |
+| Needs the password | Enter your password to sync |
+| Other phone is newer | Update Balsm to keep syncing |
+| Paused by the deletion guard | Paused. Check deleted items |
+| Being removed | Waiting to be removed from Google Drive |
+| Turned off on another phone | Turned off on your other phone |
+| Copy gone | The synced copy is gone |
+
+A row covering several profiles or clouds shows the state that most needs attention, and names it. The state is in
+words, never only an icon or a colour. Storage pills on other screens use the active profile's real state.
+
+## 10. The design: where the app will differ, and why
+
+| Design | App | Why |
+|---|---|---|
+| "Your backup always has every profile", but with "Add new profiles automatically" off, new profiles "stay on this phone only" | The switch is about **sync only**. Off: "Profiles you add later are backed up, but not synced until you choose." With backup off, "Profiles you add later stay on this phone until you choose" | Both sentences cannot be true. A backup that leaves out a child added last week is the worse failure |
+| Sync editor: the backup "includes this kind for the profiles you choose" | "includes every profile and all its data" | Same contradiction |
+| "Any profile you add later joins the backup … and follows All profiles" | "Any profile you add later follows All profiles" | It is in the backup either way |
+| Turning a kind off: "It stays on this device" | Adds "and your other phones" when there are any | It affects them |
+| Disconnect deletes the copy | Asks first when another phone uses it | Section 5 |
+| iCloud shown on every phone | Greyed on Android: "Only on iPhone" | There is no iCloud there |
+| Balsm Cloud can be connected | Grey, "Coming soon" | Decided |
+| Appointments can sync | Row kept: "Nothing to sync yet" | No screen writes appointments |
+| Sample delays and "Done" | Real progress and real results | Rule: no fake control |
+
+Everything else in `StorageSyncBody`, `KindLocList`, `CategorySyncBody` and `BkProfilesSheet` is matched as drawn.
+
+## 11. Flag, upgrade path, tests
+
+**Flag.** `own_cloud_sync`, off by default, and only effective with `cloud_backup` on and not on the web. The existing
+`sync` and `sync_*` flags mean Balsm Cloud and stay unused. The kinds that can sync are a list in code that grows by
+phase. With the flag turned off later: nothing syncs, nothing is deleted, and "Delete the synced copy" stays reachable.
+
+**Upgrade.** Only new tables and triggers, created after the existing column patches
+(`_ensurePainSitePk` rebuilds a table and would drop its triggers). Nothing is tracked until sync is turned on.
+Existing items get a starting version; if two phones restored from one backup differ, the item's own date decides where
+it has one, otherwise the difference goes to review. `schemaVersion` handling follows `CODING_STANDARDS.md` §16, with a
+test that upgrades from the previous version. An older app opening the newer database ignores the new tables.
+
+**Tests.**
+
+- *Merge rules:* every row of the section 4 table, plus random edits in random order giving the same result on all
+  phones.
+- *Two-phone simulation:* two or three real databases with an in-memory cloud and controlled clocks: offline edits,
+  joining, relaying through a third phone, wrong clocks, different choices, off and on again, a phone away for a year.
+- *Failure injection:* a stop after every single cloud call; cloud full; signed out half-way; late listings; two
+  phones writing one bucket; expired change token; damaged objects; a cloud that vanished.
+- *Deletion:* after a delete or a turn-off, decrypt everything left in the fake cloud and prove the item is not there.
+- *Secrecy:* names, tags and record fields contain no id, kind, name or date; logs and telemetry contain none.
+- *Guards:* sign-out, remove account, go online, merge, and every kind of restore send no deletions.
+- *Screens:* the four accessibility guidelines, roles and states, empty and full, large text, English and Arabic.
+- *Versions:* an older format passes newer fields through unchanged.
+
+**Needs the user, on real devices and accounts:**
+
+- Two iPhones on one Apple Account; one with iCloud Keychain off.
+- Two Android phones, and an iPhone with an Android phone, on one Google account.
+- Apple: deploy `SyncObject` to Production; later, the push capability and new profiles.
+- Google: check the project's quota and billing page. No new scope.
+- Test accounts only, with invented data.
+
+## 12. Privacy texts that would become untrue
+
+In English and Arabic. Texts marked † are already inaccurate once cloud backup is on.
+
+| Text | Where |
+|---|---|
+| † "Your health data stays on your device." / "Your health records stay locked on your device." | first consent (`pv_intro_body`, `pv_collect_body`) |
+| † "Your health profile, medications, and dose history stay on this device." | disclosure module |
+| † "Their data stays on your phone and isn't sent anywhere." | adult family consent (`consent_stays`) |
+| † "Your family's data stays on this phone." | family picker (`stays_local`) |
+| † "Your health data stays on this device." | going online (`go_done_help`; `go_help` says "Your data") |
+| † "Your details stay on this device." / "What you add stays on your device." | profile set-up, care team (`pf_secure`, `care_add_note`) |
+| "It'll be removed from this device" and similar | deleting prescriptions, records, vaccinations, growth, contacts: must add "and your other phones and your cloud" when synced |
+| "Deleting your account erases your data from our system and from this device." | `pv_deletion_body`: add the synced copy |
+| "one place at a time", "a cloud is on or off for everything, not per category" | `where_body` (backup only), `store_whole_journal` |
+| "Saved locally. Will sync when you reconnect." | `saved_local`: true only for a kind that syncs |
+| "your data stays on your phone" | the share text (`eco_share_text`) |
+
+Also: the website's privacy policy, App Store privacy labels, the Play Data safety form, and the "PHI stays on the
+device" paragraphs in `docs/architecture.md` and `CLAUDE.md`. The disclosure is versioned; changing its meaning should
+raise the version so people accept it again. The open legal question from the backup spec (Egypt's PDPL and encrypted
+data in a foreign cloud) applies here too, and more strongly, because sync covers other people's profiles.
+
+Turning sync on records its own consent with a date; agreeing to backup is not agreement to sync.
+
+## 13. Left out on purpose
+
+- Sharing with another person, live collaboration, web and desktop.
+- Choosing per phone what to receive.
+- Automatic duplicate removal.
+- History of synced data (that is backup).
+- Syncing app settings and medicine reminders.
+- Any server of ours in the path.
+
+## 14. Known risks
+
+1. **Wrong merge of a medicine.** Mitigated by moving the plan as one block, asking, and shipping medicines last.
+2. **A bug that deletes on every phone.** Mitigated by the deletion guard, guarded wipe paths, and advising backup.
+3. **A stale phone and a repeated dose.** Mitigated by the warning; it cannot be removed without instant sync.
+4. **Shared Drive quota** as users grow (section 5).
+5. **A provider hiding or replaying old objects.** A phone never goes back on what it already knows, but a brand-new
+   phone cannot detect it. Accepted.
