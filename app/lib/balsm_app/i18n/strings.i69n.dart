@@ -4091,12 +4091,14 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_manage => "Manage storage";
   String get storage => "Storage & cloud";
   String get cat_records => "Medical records";
+  String get cat_labs => "Lab tests";
+  String get cat_scans => "Scans and X-rays";
+  String get cat_reports => "Reports and visit notes";
   String get cat_rx => "Prescriptions";
-  String get cat_meds => "Medications";
-  String get cat_checkins => "Daily check-ins";
-  String get cat_symptoms => "Symptoms";
-  String get cat_vitals => "Vitals";
-  String get cat_medical => "Conditions & allergies";
+  String get cat_meds => "Medicines and doses";
+  String get cat_vitals => "Vitals and readings";
+  String get cat_checkins => "Check-ins and symptoms";
+  String get cat_medical => "Conditions, allergies and emergency card";
   String get cat_care => "Care team";
   String get cat_appts => "Appointments";
   String get store_all_data => "All your data";
@@ -4119,6 +4121,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_device => "Device";
   String get store_device_only_sum => "This device only";
   String store_device_plus(String target) => "Device + $target";
+  String store_device_backup_in(String target) => "Device · backup in $target";
   String store_device_plus_n(int n) =>
       "Device + ${_plural(n, one: '1 cloud', other: '$n clouds')}";
   String store_places(int n) =>
@@ -4185,7 +4188,19 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get ov_legend_other => "Other files in Drive";
   String ov_legend_free(String size) => "Free · $size";
   String get ov_from_google => "Space numbers come straight from Google.";
-  String get sync_what => "What syncs, and where";
+  String get sync_what => "What’s backed up and synced";
+  String get pd_title => "Profiles and data";
+  String get pd_intro => "Your backup has every profile and all its data.";
+  String get pd_intro_next =>
+      "The next backup will have every profile and all its data.";
+  String get pd_save_location => "Save location";
+  String get pd_done => "Done";
+  String pd_row_backed(int n) =>
+      "${_plural(n, one: 'Your profile is backed up', other: 'All $n profiles backed up')}";
+  String pd_row_next(int n) =>
+      "${_plural(n, one: 'Your profile goes in the next backup', other: 'All $n profiles go in the next backup')}";
+  String pd_row_device(int n) =>
+      "${_plural(n, one: 'Your profile is only on this device', other: 'All $n profiles are only on this device')}";
   String get loc_backed => "Backed up";
   String get loc_pending => "In the next backup";
   String get loc_phone => "Only on this device";
@@ -4222,16 +4237,20 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return storage;
       case 'cat_records':
         return cat_records;
+      case 'cat_labs':
+        return cat_labs;
+      case 'cat_scans':
+        return cat_scans;
+      case 'cat_reports':
+        return cat_reports;
       case 'cat_rx':
         return cat_rx;
       case 'cat_meds':
         return cat_meds;
-      case 'cat_checkins':
-        return cat_checkins;
-      case 'cat_symptoms':
-        return cat_symptoms;
       case 'cat_vitals':
         return cat_vitals;
+      case 'cat_checkins':
+        return cat_checkins;
       case 'cat_medical':
         return cat_medical;
       case 'cat_care':
@@ -4276,6 +4295,8 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_device_only_sum;
       case 'store_device_plus':
         return store_device_plus;
+      case 'store_device_backup_in':
+        return store_device_backup_in;
       case 'store_device_plus_n':
         return store_device_plus_n;
       case 'store_places':
@@ -4384,6 +4405,22 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return ov_from_google;
       case 'sync_what':
         return sync_what;
+      case 'pd_title':
+        return pd_title;
+      case 'pd_intro':
+        return pd_intro;
+      case 'pd_intro_next':
+        return pd_intro_next;
+      case 'pd_save_location':
+        return pd_save_location;
+      case 'pd_done':
+        return pd_done;
+      case 'pd_row_backed':
+        return pd_row_backed;
+      case 'pd_row_next':
+        return pd_row_next;
+      case 'pd_row_device':
+        return pd_row_device;
       case 'loc_backed':
         return loc_backed;
       case 'loc_pending':

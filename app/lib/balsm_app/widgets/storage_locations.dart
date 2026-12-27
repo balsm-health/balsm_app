@@ -41,12 +41,39 @@ bool backupReachesCloud(PatientAppState s, SyncStatus status) =>
 bool backupStopsHere(SyncStatus status) =>
     status.state == SyncState.paused || status.state == SyncState.ownedElsewhere || BackupService.signedOut(status);
 
+/// Where a screen's data is kept (`backup.jsx` bkLocState): in the backup,
+/// waiting for the next one, or only on this phone.
+enum DataLoc { backed, pending, phone }
+
+/// What is true now, for the whole journal (it is backed up together, so
+/// every category reads the same): only on this device while backup is off or
+/// stops here ([backupStopsHere]: paused, taken over by another device, or
+/// signed out; no backup will run from here, so "in the next backup" would be
+/// false);
+/// backed up while the last backup is current or a run is in flight; else
+/// waiting for the next backup (never backed up, overdue, or a backup that
+/// needs the user).
+DataLoc dataLocFor(PatientAppState s, SyncStatus status) {
+  if (!s.backup.active || backupStopsHere(status)) return DataLoc.phone;
+  final current = status.state == SyncState.syncing ||
+      ((status.state == SyncState.synced || status.state == SyncState.idle) &&
+          status.lastSyncedAt != null &&
+          !status.stale);
+  return current ? DataLoc.backed : DataLoc.pending;
+}
+
+/// Whether a finished, current backup of this device is in the cloud, so a
+/// screen may say "backup in iCloud". The very first run is [DataLoc.backed]
+/// while it is in flight, but nothing is there yet.
+bool hasCurrentBackup(PatientAppState s, SyncStatus status) =>
+    status.lastSyncedAt != null && dataLocFor(s, status) == DataLoc.backed;
+
 /// Where a category's data is: the active backup target while backup reaches
 /// it ([backupReachesCloud]; the same for every category: the whole journal
 /// goes together), plus Balsm Cloud for the care team while its mirror is on.
 /// A list because the pill, the summary line and the stacked icons all read
 /// from it.
-List<StorageTarget> syncTargetsFor(DataCategory category, PatientAppState s, SyncStatus status) => [
+List<StorageTarget> syncTargetsFor(DataScope category, PatientAppState s, SyncStatus status) => [
       if (backupReachesCloud(s, status)) storageTargetFor(s.backup.target),
       if (category == DataCategory.care && careSyncsToCloud(s)) StorageTarget.balsmCloud,
     ];
@@ -83,17 +110,31 @@ String locSummary(StorageStrings s, List<StorageTarget> targets) => switch (targ
       _ => s.store_device_plus_n(targets.length),
     };
 
+/// The summary line of a kind of data: "Device · backup in iCloud" while a
+/// current backup is there ([hasCurrentBackup]), else [locSummary].
+String locationSummary(DataScope category, PatientAppState s, SyncStatus status) {
+  final st = s.strings.storage;
+  final targets = syncTargetsFor(category, s, status);
+  return switch (targets) {
+    [final only] when only.toBackupTarget() != null && hasCurrentBackup(s, status) =>
+      st.store_device_backup_in(only.label(st)),
+    _ => locSummary(st, targets),
+  };
+}
+
 /// Glyph per data category, matching `DATA_CATS`.
-IconData categoryIcon(DataCategory c) => switch (c) {
-      DataCategory.records => LucideIcons.folder,
-      DataCategory.rx => LucideIcons.fileText,
+IconData categoryIcon(DataScope c) => switch (c) {
+      DataCategory.labs => LucideIcons.flaskConical,
+      DataCategory.scans => LucideIcons.scanLine,
+      DataCategory.reports => LucideIcons.fileText,
+      DataCategory.rx => LucideIcons.receipt,
       DataCategory.meds => LucideIcons.pill,
-      DataCategory.checkins => LucideIcons.clipboardCheck,
-      DataCategory.symptoms => LucideIcons.activity,
+      DataCategory.checkins || DataGroup.symptoms => LucideIcons.clipboardCheck,
       DataCategory.vitals => LucideIcons.heartPulse,
       DataCategory.medical => LucideIcons.clipboardList,
       DataCategory.care => LucideIcons.users,
       DataCategory.appts => LucideIcons.calendar,
+      DataGroup.records => LucideIcons.folder,
     };
 
 /// Overlapping location glyphs: the device, then each cloud the category syncs

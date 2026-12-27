@@ -44,6 +44,7 @@ import '../../balsm_app/shell.dart';
 import '../../balsm_app/storage_target.dart';
 import '../../balsm_app/vault/bind_file_store.dart';
 import '../../balsm_app/widgets/lost_data_screen.dart';
+import '../../balsm_app/widgets/profiles_data.dart' show ProfilesDataSection;
 import '../../balsm_app/widgets/storage_locations.dart' show balsmCloudSyncAvailable, syncedTo;
 import '../../balsm_app/widgets/storage_overview.dart' show StorageCloudSpace, StorageSyncSection;
 import 'install_source.dart';
@@ -298,13 +299,14 @@ Future<void> bootstrap({
       featureFlagsProvider.overrideWithValue(flags),
       backupPrefsProvider.overrideWith((ref) => state.backup),
       // Profile › Storage & sync (the account module's screen) shows the
-      // app's storage overview and what syncs where in its storage slot.
+      // app's "Profiles and data" row and storage overview in its storage slot.
       backupStorageSectionProvider.overrideWithValue((_) => const StorageSyncSection()),
-      // Each cloud's own screen there: its space ("In <cloud>"), what syncs
-      // to it, and "Back up to <cloud>" through the one-time ask.
+      // Each cloud's own screen there: its space ("In <cloud>"), the
+      // "Profiles and data" row, what syncs to it, and "Back up to <cloud>" through the one-time ask.
       backupCloudSlotsProvider.overrideWithValue(
         BackupCloudSlots(
           space: (_, __) => const StorageCloudSpace(),
+          profilesData: (_, target) => ProfilesDataSection.onCloud(target),
           syncing: (context, ref, target) => syncedTo(target, AppScope.of(context), ref.watch(syncStatusProvider)),
           startBackup: startBackupConsent,
           balsmCloudSync: (context) => balsmCloudSyncAvailable(AppScope.of(context)),

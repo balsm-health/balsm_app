@@ -253,7 +253,7 @@ class Messages_ar extends Messages {
   String get secSyncingHere => "ما يُزامَن هنا";
   String get syncingRow => "يُزامَن";
   String get syncingNone =>
-      "لا يُزامَن شيء هنا بعد. راجع «ما يُزامَن وإلى أين» في التخزين والسحابة.";
+      "لا يُزامَن شيء هنا بعد. راجع «ما يُنسخ ويُزامَن» في التخزين والسحابة.";
   String disconnectTitle(String target) => "فصل $target؟";
   String disconnectLineBackup(String target) =>
       "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقًا.";

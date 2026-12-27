@@ -19,15 +19,20 @@ abstract final class AppFlags {
     description: 'Master switch. Off stops every type below.',
   );
 
+  static const _syncRecords = FeatureFlag('sync_records', fallback: false, label: 'Sync: records');
+
   /// One switch per kind of data, so sync can be opened — and closed again —
   /// a type at a time. A type syncs only with [sync] on as well, and only if
   /// the app has a sync engine for it ([DataCategorySync.hasSyncEngine]).
   static const _syncTypes = <DataCategory, FeatureFlag>{
-    DataCategory.records: FeatureFlag('sync_records', fallback: false, label: 'Sync: records'),
+    // Lab tests, scans and reports share the key that has always meant
+    // medical records.
+    DataCategory.labs: _syncRecords,
+    DataCategory.scans: _syncRecords,
+    DataCategory.reports: _syncRecords,
     DataCategory.rx: FeatureFlag('sync_rx', fallback: false, label: 'Sync: prescriptions'),
     DataCategory.meds: FeatureFlag('sync_meds', fallback: false, label: 'Sync: medications'),
     DataCategory.checkins: FeatureFlag('sync_checkins', fallback: false, label: 'Sync: check-ins'),
-    DataCategory.symptoms: FeatureFlag('sync_symptoms', fallback: false, label: 'Sync: symptoms'),
     DataCategory.vitals: FeatureFlag('sync_vitals', fallback: false, label: 'Sync: vitals'),
     DataCategory.medical: FeatureFlag('sync_medical', fallback: false, label: 'Sync: medical profile'),
     DataCategory.care: FeatureFlag('sync_care', fallback: false, label: 'Sync: care team'),
@@ -124,7 +129,8 @@ abstract final class AppFlags {
 
   static final all = <FeatureFlag>[
     sync,
-    ..._syncTypes.values,
+    // A set: labs, scans and reports share one flag.
+    ...{..._syncTypes.values},
     betaBanner,
     motherChild,
     familyLink,

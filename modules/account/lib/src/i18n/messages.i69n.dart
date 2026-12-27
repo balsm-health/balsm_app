@@ -263,7 +263,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get secSyncingHere => "Syncing here";
   String get syncingRow => "Syncing";
   String get syncingNone =>
-      "Nothing syncs here yet. See “What syncs, and where” in Storage & cloud.";
+      "Nothing syncs here yet. See “What’s backed up and synced” in Storage & cloud.";
   String disconnectTitle(String target) => "Disconnect $target?";
   String disconnectLineBackup(String target) =>
       "Backup stops. Your last backup stays in $target, and you can still restore it or delete it later.";

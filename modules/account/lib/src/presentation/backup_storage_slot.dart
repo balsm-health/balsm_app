@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// Extension point of the "Storage & sync" screen (`BackupSettingsScreen`):
 /// the storage section the design puts between "Your clouds" and "Restore"
-/// (`backup.jsx` BkStorageOverview part="phone": space on this phone by
-/// category; `storage.jsx` StorageSyncBody hideAccounts: what syncs where). Those widgets live in the app, which this module cannot
-/// import, so the app supplies them here.
+/// ("What's backed up and synced", then `backup.jsx` BkStorageOverview
+/// part="phone": space on this phone by category). Those widgets live in the
+/// app, which this module cannot import, so the app supplies them here.
 ///
 /// Null (the default) draws nothing. The app overrides it in its root
 /// `ProviderScope`:
@@ -30,7 +30,14 @@ typedef BackupSyncedCategory = ({String id, IconData icon, String label});
 /// that only the app can draw, and the app's way to start a backup. Each is
 /// optional: what is missing is left out.
 class BackupCloudSlots {
-  const BackupCloudSlots({this.space, this.syncing, this.startBackup, this.balsmCloudSync, this.restoreVersion});
+  const BackupCloudSlots({
+    this.space,
+    this.profilesData,
+    this.syncing,
+    this.startBackup,
+    this.balsmCloudSync,
+    this.restoreVersion,
+  });
 
   /// Backup history's "Restore the copy from `<date>`?" Continue (`BkHistory`
   /// → `BkRestoreOnto`): the app's restore flow for this phone's own backup
@@ -43,6 +50,12 @@ class BackupCloudSlots {
   /// part="cloud"`): the backup's size and, for Google Drive, its real quota.
   /// It brings its own section header.
   final Widget Function(BuildContext context, BackupTarget target)? space;
+
+  /// "Profiles and data": what the backup holds, on every cloud's screen,
+  /// whether or not that cloud holds the backup. `target` is the screen's
+  /// cloud, null for Balsm Cloud, so the row can name the cloud the backup is
+  /// really in. It brings its own section header.
+  final Widget Function(BuildContext context, BackupTarget? target)? profilesData;
 
   /// The kinds of data that really sync to `target` now (`BkCloudSync`):
   /// none while backups are paused. `ref` lets it watch the backup's status,

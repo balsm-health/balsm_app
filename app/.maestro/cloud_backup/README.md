@@ -98,7 +98,8 @@ The flows tap the backup screens by their Semantics identifiers (Flutter
 exposes them to Maestro as `id:`), not by position:
 
 - Storage & cloud: `backup.status`, `backup.backUpNow`, `backup.keptRestore`,
-  `restore.open`, `storage.category.<id>`, and the "Your clouds" rows
+  `restore.open`, `storage.profilesData` (its sheet: `storage.category.<id>`
+  and `storage.profilesData.done`), and the "Your clouds" rows
   `backup.cloud.<icloud|gdrive|balsm-cloud>`, each opening that cloud's screen
   (Back with Maestro's `back`); the sheet's clouds `storage.connect.<target>` /
   `storage.disconnect`.
@@ -107,7 +108,7 @@ exposes them to Maestro as `id:`), not by position:
   `backup.changePassword` / `backup.addPassword` / `backup.removePassword`,
   `backup.stop`, `backup.delete`; on another cloud `backup.move` ("Move your
   backup here") or `backup.backUpHere` ("Back up to <cloud>"); "Syncing here"
-  rows `backup.syncing.<category>`. Disconnect sheet: `backup.disconnectConfirm`,
+  rows `backup.syncing.<category>`; on every cloud `storage.profilesData`. Disconnect sheet: `backup.disconnectConfirm`,
   `backup.disconnectCancel`. Moving, the mobile-data switch, the password and
   Stop or delete are no longer on Storage & cloud itself.
 - Restore errors: `restore.update` (Update Balsm, a newer backup),

@@ -1195,6 +1195,27 @@ void main() {
     });
   });
 
+  group('Profiles and data', () {
+    for (final (prefs, cloud, name) in [
+      (_Prefs(), BackupCloud.drive, 'the cloud that holds the backup'),
+      (_Prefs(target: BackupTarget.icloud), BackupCloud.drive, 'a cloud that does not'),
+      (_Prefs(enabled: false), BackupCloud.drive, 'a cloud while backup is off'),
+      (_Prefs(), BackupCloud.balsmCloud, 'Balsm Cloud'),
+    ]) {
+      testWidgets("the app's row is on $name, told which cloud it is", (tester) async {
+        await pump(
+          tester,
+          prefs,
+          platform: TargetPlatform.iOS,
+          slots: BackupCloudSlots(profilesData: (_, target) => Text('profiles and data: ${target?.name}')),
+          cloud: cloud,
+        );
+        expect(find.text('profiles and data: ${cloud.target?.name}'), findsOneWidget);
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+  });
+
   group('a cloud without the backup', () {
     testWidgets("backup off: Back up to it starts the app's ask with this cloud picked", (tester) async {
       BackupTarget? started;

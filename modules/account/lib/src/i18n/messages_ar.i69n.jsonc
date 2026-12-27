@@ -213,7 +213,7 @@
   "balsmSoonNote": "النسخ إلى بلسم كلاود قريبًا، مقفل بالطريقة نفسها.",
   "secSyncingHere": "ما يُزامَن هنا",
   "syncingRow": "يُزامَن",
-  "syncingNone": "لا يُزامَن شيء هنا بعد. راجع «ما يُزامَن وإلى أين» في التخزين والسحابة.",
+  "syncingNone": "لا يُزامَن شيء هنا بعد. راجع «ما يُنسخ ويُزامَن» في التخزين والسحابة.",
   "disconnectTitle(String target)": "فصل $target؟",
   "disconnectLineBackup(String target)": "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقًا.",
   "disconnectLineNothing(String target)": "يتوقف النسخ. لم يُنسخ شيء من هذا الجهاز إلى $target.",

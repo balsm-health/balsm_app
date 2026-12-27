@@ -13,7 +13,9 @@ import '../flags.dart';
 import '../kit.dart';
 import '../storage_target.dart';
 import '../widgets/badges.dart';
+import '../widgets/profiles_data.dart';
 import '../widgets/storage_overview.dart';
+import '../widgets/storage_sheet_parts.dart';
 import 'backup_host.dart';
 
 /// Storage & sync as a sheet (design: `storage.jsx` StorageSyncSheet, the
@@ -207,7 +209,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         ),
         StorageOverview(s: s, inSheet: true),
         if (flagsOn) ...[
-          _Eyebrow(s: s, text: st.store_accounts),
+          StorageEyebrow(s: s, text: st.store_accounts),
           _AccountsCard(
             rows: StorageTarget.picker.where(_visible).map((t) {
               final active = t == connected;
@@ -254,7 +256,8 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
           const SizedBox(height: 14),
           _CareCloudRow(s: s, ref: ref),
         ],
-        StorageSyncList(s: s, inSheet: true),
+        StorageEyebrow(s: s, text: st.store_your_data),
+        DataKindList(s: s),
         if (flagsOn) ...[
           const SizedBox(height: 4),
           _LinkRow(
@@ -305,25 +308,6 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
     final target = backupTargetName(_m, s.backup.target);
     return backupStatusText(_m, status, targetName: target, progress: progress);
   }
-}
-
-/// The sheet's section eyebrow ("CLOUD ACCOUNTS").
-class _Eyebrow extends StatelessWidget {
-  const _Eyebrow({required this.s, required this.text});
-  final PatientAppState s;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
-        child: Semantics(
-          header: true,
-          child: Text(
-            s.rtl ? text : text.toUpperCase(),
-            style: Typo.eyebrow(ContrastPalette.of(context).textTertiary, ar: s.rtl),
-          ),
-        ),
-      );
 }
 
 /// The bordered list the cloud rows sit in.

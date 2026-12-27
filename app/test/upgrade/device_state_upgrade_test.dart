@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:app/balsm_app/auth/boot_session.dart';
+import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/prefs.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:auth/auth.dart';
@@ -115,6 +116,41 @@ void main() {
       }
     });
   }
+
+  group('kinds of data an older version stored', () {
+    // Before lab tests, scans and reports were split, "records" and
+    // "symptoms" were kinds of their own, each with a sync flag whose last
+    // answer is remembered on the device.
+    Future<FeatureFlags> updated() async {
+      SharedPreferences.setMockInitialValues({
+        'balsm.flags.values': jsonEncode({'sync_records': true, 'sync_symptoms': true}),
+        'balsm.flags.overrides': jsonEncode({'sync_symptoms': true}),
+      });
+      final flags = FeatureFlags(
+        flags: AppFlags.all,
+        store: SharedPrefsKVDataSource(await SharedPreferences.getInstance()),
+        allowOverrides: true,
+      );
+      await flags.load();
+      return flags;
+    }
+
+    test('a remembered sync_records answer applies to labs, scans and reports', () async {
+      final flags = await updated();
+      expect(DataGroup.records.kinds.map((c) => flags.isOn(AppFlags.syncFor(c))), everyElement(isTrue));
+    });
+
+    test('a remembered sync_symptoms answer is ignored', () async {
+      final flags = await updated();
+      expect(flags.isOn(AppFlags.syncFor(DataCategory.checkins)), isFalse);
+    });
+
+    test('the flags still refresh', () async => expect((await updated()).refresh(), completes));
+
+    test('the stored keys still resolve', () {
+      expect(['records', 'symptoms'].map(DataScope.tryFromId), DataGroup.values);
+    });
+  });
 
   group('persisted key names', () {
     /// Keys a shipped version kept data under that today's code no longer

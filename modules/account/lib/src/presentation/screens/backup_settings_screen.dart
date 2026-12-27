@@ -22,8 +22,8 @@ import 'backup_cloud_screen.dart';
 /// lock" while the phone's key does not sync on an iPhone ([BackupKeyCard]),
 /// "Your clouds" (one row
 /// per cloud, each opening its own [BackupCloudScreen]), the app's storage
-/// section ([backupStorageSectionProvider]: space on this phone and what
-/// syncs where) and restoring.
+/// section ([backupStorageSectionProvider]: what is backed up and the space
+/// on this phone) and restoring.
 ///
 /// Where the backup is saved, moving it, when it runs, its password, its
 /// space in the cloud and stopping or deleting it are on the cloud's own

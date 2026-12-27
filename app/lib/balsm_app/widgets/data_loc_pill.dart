@@ -15,27 +15,7 @@ import '../tokens.dart';
 import 'backup_step.dart' show backupCloudName, backupWhen;
 import 'badges.dart' show StorageIcon;
 import 'storage_locations.dart';
-
-/// Where a screen's data is kept (`backup.jsx` bkLocState): in the backup,
-/// waiting for the next one, or only on this phone.
-enum DataLoc { backed, pending, phone }
-
-/// What is true now, for the whole journal (it is backed up together, so
-/// every category reads the same): only on this device while backup is off or
-/// stops here ([backupStopsHere]: paused, taken over by another device, or
-/// signed out; no backup will run from here, so "in the next backup" would be
-/// false);
-/// backed up while the last backup is current or a run is in flight; else
-/// waiting for the next backup (never backed up, overdue, or a backup that
-/// needs the user).
-DataLoc dataLocFor(PatientAppState s, SyncStatus status) {
-  if (!s.backup.active || backupStopsHere(status)) return DataLoc.phone;
-  final current = status.state == SyncState.syncing ||
-      ((status.state == SyncState.synced || status.state == SyncState.idle) &&
-          status.lastSyncedAt != null &&
-          !status.stale);
-  return current ? DataLoc.backed : DataLoc.pending;
-}
+import 'storage_sheet_parts.dart';
 
 /// Why nothing here is being backed up while signed out of the backup's cloud,
 /// and, when an earlier backup was made, that it stays in the account; null
@@ -48,6 +28,19 @@ String? signedOutLine(PatientAppState s, SyncStatus status) {
   return at == null ? st.loc_signedout_sub(cloud) : st.loc_signedout_kept_sub(cloud, backupWhen(s, at));
 }
 
+/// Why nothing of this device's is being backed up: off, paused, held by
+/// another device, or signed out of the cloud. Null while it is backed up or
+/// will be in the next backup.
+String? notBackedUpLine(PatientAppState s, SyncStatus status) {
+  if (dataLocFor(s, status) != DataLoc.phone) return null;
+  final st = s.strings.storage;
+  return switch (status.state) {
+    SyncState.paused when s.backup.active => st.loc_paused_sub,
+    SyncState.ownedElsewhere when s.backup.active => st.loc_other_sub,
+    _ => signedOutLine(s, status) ?? st.loc_off_sub,
+  };
+}
+
 /// Header pill saying where this screen's data is kept (`backup.jsx`
 /// BkLocPill, board 8.1): "Backed up", "In the next backup" or "Only on this
 /// phone", with its icon; tapped, it explains ([showCategoryStorage]).
@@ -57,7 +50,7 @@ String? signedOutLine(PatientAppState s, SyncStatus status) {
 /// label.
 class DataLocPill extends ConsumerWidget {
   const DataLocPill({required this.category, super.key, this.compact = false});
-  final DataCategory category;
+  final DataScope category;
   final bool compact;
 
   @override
@@ -132,11 +125,11 @@ class DataLocPill extends ConsumerWidget {
 }
 
 /// One category's storage sheet (`storage.jsx` DataLocPill's modal), from the
-/// pill or a row of "What syncs, and where".
-void showCategoryStorage(BuildContext context, PatientAppState s, DataCategory category) =>
+/// pill or a row of the list of kinds (`DataKindList`).
+void showCategoryStorage(BuildContext context, PatientAppState s, DataScope category) =>
     unawaited(_openCategoryStorage(context, s, category));
 
-Future<void> _openCategoryStorage(BuildContext context, PatientAppState s, DataCategory category) async {
+Future<void> _openCategoryStorage(BuildContext context, PatientAppState s, DataScope category) async {
   // Some of its words are the account module's; Arabic is a deferred library.
   await accountStrings.loadFor(Locale(s.lang.value));
   if (!context.mounted) return;
@@ -148,75 +141,17 @@ Future<void> _openCategoryStorage(BuildContext context, PatientAppState s, DataC
   );
 }
 
-/// One category's storage sheet, from a row of "What syncs, and where"
-/// (`storage.jsx` DataLocPill's modal).
+/// The sheet of [showCategoryStorage].
 class _WhereSheet extends StatelessWidget {
   const _WhereSheet({required this.s, required this.category});
   final PatientAppState s;
-  final DataCategory category;
+  final DataScope category;
 
   @override
-  Widget build(BuildContext context) => _SheetChrome(
+  Widget build(BuildContext context) => StorageSheetChrome(
         s: s,
         title: s.strings.storage.store_where,
         children: [CategorySyncBody(s: s, category: category)],
-      );
-}
-
-/// The storage sheets' own chrome, because [showAppSheet] supplies only the
-/// route: the grab handle, a hard-drive glyph, the title and a close button
-/// over a rule, then [children] scrolling.
-class _SheetChrome extends StatelessWidget {
-  const _SheetChrome({required this.s, required this.title, required this.children});
-  final PatientAppState s;
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: AppColors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 10),
-              const SheetGrab(),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 16, 12),
-                child: Row(
-                  children: [
-                    Icon(LucideIcons.hardDrive, size: 19, color: ContrastPalette.of(context).textTertiary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    RoundBtn(
-                      icon: LucideIcons.x,
-                      semanticLabel: s.strings.common.a11y_close,
-                      ghost: true,
-                      iconSize: 17,
-                      onTap: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1, color: AppColors.ink100),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: EdgeInsetsDirectional.fromSTEB(20, 0, 20, sheetBottomInset(context, base: 32)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-                ),
-              ),
-            ],
-          ),
-        ),
       );
 }
 
@@ -229,7 +164,7 @@ class _SheetChrome extends StatelessWidget {
 class CategorySyncBody extends ConsumerWidget {
   const CategorySyncBody({required this.s, required this.category, super.key});
   final PatientAppState s;
-  final DataCategory category;
+  final DataScope category;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -240,20 +175,14 @@ class CategorySyncBody extends ConsumerWidget {
   Widget _body(BuildContext context, WidgetRef ref, SyncStatus status) {
     final st = s.strings.storage;
     final ar = s.rtl;
-    final targets = syncTargetsFor(category, s, status);
     final loc = dataLocFor(s, status);
     final at = status.lastSyncedAt;
     // Why nothing is being backed up; null while the rows say it all.
-    final stopped = switch (status.state) {
-      _ when loc != DataLoc.phone => null,
-      SyncState.paused when s.backup.active => st.loc_paused_sub,
-      SyncState.ownedElsewhere when s.backup.active => st.loc_other_sub,
-      _ => signedOutLine(s, status) ?? st.loc_off_sub,
-    };
+    final stopped = notBackedUpLine(s, status);
     // Shown in the sheet: a snack bar would sit behind it.
     final note = stopped ??
         backupStatusLine(accountMessagesOf(s.lang.value), status, targetName: backupCloudName(s, s.backup.target));
-    final summary = locSummary(st, targets);
+    final summary = locationSummary(category, s, status);
     final clouds = StorageTarget.picker
         .where((t) => t == StorageTarget.balsmCloud || (t.toBackupTarget() != null && t.isAvailable(s.flags)));
     return Column(

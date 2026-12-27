@@ -17,12 +17,25 @@ appId: app.balsm.health
 - assertVisible: ".*Health data.*"
 - assertNotVisible: "In Google Drive"
 - takeScreenshot: 23-space-on-phone
+# "Profiles and data" sits above the space on this device; its sheet lists
+# every kind of data.
 - scrollUntilVisible:
-    element: "What syncs, and where"
+    element:
+      id: "storage.profilesData"
+    direction: UP
+- tapOn:
+    id: "storage.profilesData"
+- extendedWaitUntil:
+    visible:
+      id: "storage.category.labs"
+    timeout: 5000
+- takeScreenshot: 23-profiles-data
+- scrollUntilVisible:
+    element:
+      id: "storage.profilesData.done"
     direction: DOWN
-- assertVisible:
-    id: "storage.category.records"
-- takeScreenshot: 23-what-syncs
+- tapOn:
+    id: "storage.profilesData.done"
 # Google Drive's own screen.
 - scrollUntilVisible:
     element:

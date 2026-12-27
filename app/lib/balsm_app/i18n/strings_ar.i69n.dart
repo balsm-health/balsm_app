@@ -4336,12 +4336,14 @@ class StorageStrings_ar extends StorageStrings {
   String get store_manage => "إدارة التخزين";
   String get storage => "التخزين والسحابة";
   String get cat_records => "السجلات الطبية";
-  String get cat_rx => "الوصفات";
-  String get cat_meds => "الأدوية";
-  String get cat_checkins => "المتابعة اليومية";
-  String get cat_symptoms => "الأعراض";
-  String get cat_vitals => "العلامات الحيوية";
-  String get cat_medical => "الحالات والحساسية";
+  String get cat_labs => "التحاليل";
+  String get cat_scans => "الأشعة";
+  String get cat_reports => "التقارير وملاحظات الزيارات";
+  String get cat_rx => "الروشتات";
+  String get cat_meds => "الأدوية وسجل الجرعات";
+  String get cat_vitals => "المؤشرات والقياسات";
+  String get cat_checkins => "المتابعة اليومية والأعراض";
+  String get cat_medical => "الحالات والحساسية وكارت الطوارئ";
   String get cat_care => "فريق الرعاية";
   String get cat_appts => "المواعيد";
   String get store_all_data => "كل بياناتك";
@@ -4363,6 +4365,7 @@ class StorageStrings_ar extends StorageStrings {
   String get store_device => "الجهاز";
   String get store_device_only_sum => "على هذا الجهاز فقط";
   String store_device_plus(String target) => "الجهاز و$target";
+  String store_device_backup_in(String target) => "الجهاز · نسخة في $target";
   String store_device_plus_n(int n) =>
       "الجهاز + ${_plural(n, one: 'سحابة واحدة', two: 'سحابتان', few: '$n سحابات', many: '$n سحابة', other: '$n سحابة')}";
   String store_places(int n) =>
@@ -4430,7 +4433,18 @@ class StorageStrings_ar extends StorageStrings {
   String get ov_legend_other => "ملفات أخرى في Drive";
   String ov_legend_free(String size) => "متاح · $size";
   String get ov_from_google => "أرقام المساحة من Google مباشرة.";
-  String get sync_what => "ما يُزامَن وإلى أين";
+  String get sync_what => "ما يُنسخ ويُزامَن";
+  String get pd_title => "الملفات والبيانات";
+  String get pd_intro => "نسختك الاحتياطية تضم دائماً كل الملفات وكل بياناتها.";
+  String get pd_intro_next => "ستضم النسخة التالية كل الملفات وكل بياناتها.";
+  String get pd_save_location => "مكان الحفظ";
+  String get pd_done => "تم";
+  String pd_row_backed(int n) =>
+      "${_plural(n, one: 'ملفك في النسخة', two: 'الملفان في النسخة', few: 'كل الملفات ($n) في النسخة', many: 'كل الملفات ($n) في النسخة', other: 'كل الملفات ($n) في النسخة')}";
+  String pd_row_next(int n) =>
+      "${_plural(n, one: 'ملفك في النسخة التالية', two: 'الملفان في النسخة التالية', few: 'كل الملفات ($n) في النسخة التالية', many: 'كل الملفات ($n) في النسخة التالية', other: 'كل الملفات ($n) في النسخة التالية')}";
+  String pd_row_device(int n) =>
+      "${_plural(n, one: 'ملفك على هذا الجهاز فقط', two: 'الملفان على هذا الجهاز فقط', few: 'كل الملفات ($n) على هذا الجهاز فقط', many: 'كل الملفات ($n) على هذا الجهاز فقط', other: 'كل الملفات ($n) على هذا الجهاز فقط')}";
   String get loc_backed => "محفوظ ومنسوخ";
   String get loc_pending => "في النسخة التالية";
   String get loc_phone => "على هذا الجهاز فقط";
@@ -4467,16 +4481,20 @@ class StorageStrings_ar extends StorageStrings {
         return storage;
       case 'cat_records':
         return cat_records;
+      case 'cat_labs':
+        return cat_labs;
+      case 'cat_scans':
+        return cat_scans;
+      case 'cat_reports':
+        return cat_reports;
       case 'cat_rx':
         return cat_rx;
       case 'cat_meds':
         return cat_meds;
-      case 'cat_checkins':
-        return cat_checkins;
-      case 'cat_symptoms':
-        return cat_symptoms;
       case 'cat_vitals':
         return cat_vitals;
+      case 'cat_checkins':
+        return cat_checkins;
       case 'cat_medical':
         return cat_medical;
       case 'cat_care':
@@ -4521,6 +4539,8 @@ class StorageStrings_ar extends StorageStrings {
         return store_device_only_sum;
       case 'store_device_plus':
         return store_device_plus;
+      case 'store_device_backup_in':
+        return store_device_backup_in;
       case 'store_device_plus_n':
         return store_device_plus_n;
       case 'store_places':
@@ -4629,6 +4649,22 @@ class StorageStrings_ar extends StorageStrings {
         return ov_from_google;
       case 'sync_what':
         return sync_what;
+      case 'pd_title':
+        return pd_title;
+      case 'pd_intro':
+        return pd_intro;
+      case 'pd_intro_next':
+        return pd_intro_next;
+      case 'pd_save_location':
+        return pd_save_location;
+      case 'pd_done':
+        return pd_done;
+      case 'pd_row_backed':
+        return pd_row_backed;
+      case 'pd_row_next':
+        return pd_row_next;
+      case 'pd_row_device':
+        return pd_row_device;
       case 'loc_backed':
         return loc_backed;
       case 'loc_pending':

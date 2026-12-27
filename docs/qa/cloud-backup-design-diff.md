@@ -146,3 +146,15 @@ that shows them counts.
 - `restore-replace` (D50)
 - `restore-choose-backup` multi-backup list (D44)
 - `backup-password-sheet` (empty state; nearest design 1.4)
+
+## 2026-12-27: "Profiles and data"
+
+The hub's "What syncs, and where" list is now one row, "Profiles and data", above "Space on this device"; its sheet
+holds the list, with ten kinds of data (lab tests, scans and reports listed separately; symptoms with the check-ins).
+D12 and D28 above describe the earlier list. Differences from the design, on purpose:
+
+- No choice of clouds per kind or per profile, no "Sync all" and no "Add new profiles automatically": the backup is one
+  copy of everything, in one cloud.
+- A cloud's row leaves out "change it in Storage & sync" (there is nothing to change). While the backup is in another
+  cloud, the row names that cloud, so it does not read as a copy in this one.
+- Backup off, paused, held by another device, or not finished yet: the row and the sheet say that instead of "backed up".

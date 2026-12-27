@@ -30,14 +30,17 @@ All off by default, so nothing syncs until someone turns it on.
 |---|---|
 | `sync` | Master switch. Off stops every type below. |
 | `sync_care` | Care team |
-| `sync_records` | Health records |
+| `sync_records` | Medical records: lab tests, scans and reports |
 | `sync_rx` | Prescriptions |
-| `sync_meds` | Medications |
-| `sync_checkins` | Check-ins |
-| `sync_symptoms` | Symptoms |
-| `sync_vitals` | Vitals |
-| `sync_medical` | Medical profile |
+| `sync_meds` | Medicines and doses |
+| `sync_checkins` | Check-ins and symptoms |
+| `sync_vitals` | Vitals and readings |
+| `sync_medical` | Conditions, allergies and emergency card |
 | `sync_appts` | Appointments |
+
+`sync_symptoms` is obsolete: symptoms are logged with the check-ins, so they are
+one kind of data now and `sync_checkins` covers both. The app no longer reads
+the key; a value left in a flag tool or on a device is ignored.
 
 **None of these does anything today.** Balsm Cloud is not open yet: every type,
 the care team included, stays on the device and in the patient's own iCloud or

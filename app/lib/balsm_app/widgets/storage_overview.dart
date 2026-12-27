@@ -6,11 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../i18n/strings.i69n.dart';
-import '../kit.dart';
-import '../storage_target.dart';
 import 'backup_step.dart' show backupCloudName, backupWhen;
-import 'data_loc_pill.dart' show showCategoryStorage;
-import 'storage_locations.dart';
+import 'profiles_data.dart';
+import 'storage_sheet_parts.dart';
 
 /// "12.4 MB": KB under a megabyte, MB under a gigabyte, else GB, one decimal
 /// (1024-based), in Western digits in both languages (as the design and the
@@ -77,9 +75,9 @@ final FutureProvider<BackupFootprint> backupFootprintProvider = FutureProvider.a
 });
 
 /// The storage part of Profile › Storage & sync, filled into the account
-/// module's slot (`backupStorageSectionProvider`): space on this phone, then
-/// what syncs where (`backup.jsx` BkSettings: BkStorageOverview part="phone"
-/// + `storage.jsx` StorageSyncBody embedded hideAccounts).
+/// module's slot (`backupStorageSectionProvider`): what is backed up
+/// ([ProfilesDataSection]), then space on this phone (`backup.jsx`
+/// BkStorageOverview part="phone").
 ///
 /// The cloud's own part ("In `<cloud>`") is on that cloud's screen
 /// ([StorageCloudSpace]), and the clouds themselves are the screen's "Your
@@ -93,8 +91,8 @@ class StorageSyncSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const ProfilesDataSection(),
         StorageOverview(s: s, part: StoragePart.phone),
-        StorageSyncList(s: s),
       ],
     );
   }
@@ -202,16 +200,7 @@ class _Head extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!inSheet) return BackupSectionHeader(icon: icon, title: title);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(0, 18, 0, 10),
-      child: Semantics(
-        header: true,
-        child: Text(
-          s.rtl ? title : title.toUpperCase(),
-          style: Typo.eyebrow(AppColors.textTertiary, ar: s.rtl),
-        ),
-      ),
-    );
+    return StorageEyebrow(s: s, text: title);
   }
 }
 
@@ -469,94 +458,4 @@ class _Legend extends StatelessWidget {
           Flexible(child: Text(text, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary))),
         ],
       );
-}
-
-/// "What syncs, and where" (`storage.jsx` StorageSyncBody's category list):
-/// every kind of data, where it is kept, and its own sheet on tap. Read-only:
-/// the whole journal is backed up together, so there is nothing to choose per
-/// category (no per-category sync, "Sync all" or sync times).
-class StorageSyncList extends ConsumerWidget {
-  const StorageSyncList({required this.s, super.key, this.inSheet = false});
-
-  final PatientAppState s;
-  final bool inSheet;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final st = s.strings.storage;
-    // Paused, the backup cloud holds nothing of this phone's (see
-    // backupReachesCloud).
-    final status = ref.watch(syncStatusProvider);
-    final ar = s.rtl;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Head(
-          s: s,
-          inSheet: inSheet,
-          icon: LucideIcons.refreshCw,
-          title: inSheet ? st.store_your_data : st.sync_what,
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: DataCategory.values.indexed.map((e) {
-              final c = e.$2;
-              final targets = syncTargetsFor(c, s, status);
-              final summary = locSummary(st, targets);
-              return Semantics(
-                identifier: 'storage.category.${c.id}',
-                container: true,
-                button: true,
-                label: '${c.label(st)}, $summary',
-                onTap: () => showCategoryStorage(context, s, c),
-                excludeSemantics: true,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => showCategoryStorage(context, s, c),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 58),
-                      padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 14, 9),
-                      decoration: BoxDecoration(
-                        border: e.$1 == 0 ? null : const Border(top: BorderSide(color: AppColors.ink100)),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(categoryIcon(c), size: 18, color: AppColors.textTertiary),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  c.label(st),
-                                  style: Typo.bodySm(ar: ar)
-                                      .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                                ),
-                                Text(summary, style: Typo.meta(ar: ar)),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          LocIcons(targets: targets),
-                          const SizedBox(width: 6),
-                          Chevron(rtl: ar),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-      ],
-    );
-  }
 }

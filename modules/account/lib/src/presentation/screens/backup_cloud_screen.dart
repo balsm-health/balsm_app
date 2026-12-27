@@ -40,7 +40,8 @@ Future<void> openBackupCloud(BuildContext context, BackupCloud cloud) => Navigat
 /// * for Balsm Cloud: only that backing up there is coming soon. It has no
 ///   backup and nothing here claims it holds or syncs anything.
 ///
-/// Then "Syncing here": the kinds of data that really sync to it now
+/// Then "Profiles and data" ([BackupCloudSlots.profilesData]) and "Syncing
+/// here": the kinds of data that really sync to it now
 /// ([BackupCloudSlots.syncing]).
 ///
 /// A cloud is connected while it holds the backup: the backup is the only
@@ -109,6 +110,7 @@ class BackupCloudScreen extends ConsumerWidget {
                     _StopSection(m: m, prefs: prefs),
                   ] else
                     _NotBackup(m: m, cloud: cloud, prefs: prefs, onBringHere: () => unawaited(bringHere())),
+                  if (slots.profilesData case final data?) Builder(builder: (context) => data(context, target)),
                   if (target != null)
                     if (slots.syncing case final syncing?) _SyncingHere(m: m, items: syncing(context, ref, target)),
                 ],

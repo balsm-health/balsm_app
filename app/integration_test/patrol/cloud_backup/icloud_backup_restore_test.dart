@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../demo/demo_kit.dart' show scrollTo, scrollToAndTap;
+import '../demo/demo_kit.dart' show scrollToAndTap;
 import 'cloud_backup_kit.dart';
 
 /// The whole iCloud cycle against real iCloud, on a simulator signed in to a
@@ -42,12 +42,14 @@ void main() {
     await waitFor(tester, byId('backup.history'));
     await goBack(tester, c);
 
-    await scrollTo(tester, byId('storage.category.meds'));
+    // The kinds of data are in the "Profiles and data" sheet.
+    await scrollToAndTap(tester, byId('storage.profilesData'));
+    await waitFor(tester, byId('storage.category.meds'));
     final st = c.app.storage;
     expect(
       find.descendant(
         of: byId('storage.category.meds'),
-        matching: find.text(st.store_device_plus(st.store_icloud)),
+        matching: find.text(st.store_device_backup_in(st.store_icloud)),
       ),
       findsOneWidget,
     );
@@ -62,6 +64,8 @@ void main() {
     await tester.tapAt(const Offset(20, 60));
     // Can be tapped again only once the sheet is gone.
     await waitFor(tester, byId('storage.category.meds'));
+    await tester.tapAt(const Offset(20, 60));
+    await waitFor(tester, byId('storage.profilesData'));
 
     await clearICloudBackup($);
   });

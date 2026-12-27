@@ -7,6 +7,7 @@ import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:app/balsm_app/widgets/backup_step.dart' show backupCloudName, backupWhen;
 import 'package:app/balsm_app/widgets/data_loc_pill.dart';
+import 'package:app/balsm_app/widgets/profiles_data.dart';
 import 'package:app/balsm_app/widgets/storage_locations.dart';
 import 'package:app/balsm_app/widgets/storage_overview.dart';
 import 'package:core/core.dart';
@@ -233,7 +234,7 @@ void main() {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.drive);
       await s.backup.setEnabled(true);
-      for (final c in [DataCategory.meds, DataCategory.records]) {
+      for (final c in const <DataScope>[DataCategory.meds, DataGroup.records]) {
         expect(
           locSummary(st(s), syncTargetsFor(c, s, const SyncStatus())),
           st(s).store_device_plus(st(s).store_gdrive),
@@ -256,7 +257,7 @@ void main() {
       final c = await pumpApp(
         tester,
         s,
-        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.records))),
+        const Scaffold(body: Center(child: DataLocPill(category: DataGroup.records))),
       );
       final at = DateTime.now();
       c.read(syncStatusProvider.notifier).set(SyncState.synced, lastSyncedAt: at);
@@ -384,7 +385,7 @@ void main() {
       await pumpApp(
         tester,
         s,
-        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.records))),
+        const Scaffold(body: Center(child: DataLocPill(category: DataGroup.records))),
       );
       expect(find.text(st(s).loc_pending), findsOneWidget);
       await tester.tap(find.byType(DataLocPill));
@@ -482,7 +483,7 @@ void main() {
     });
 
     // One decision for every state, with and without an earlier backup: which
-    // places "What syncs, and where" names, and what the pill says.
+    // places "The list of kinds" names, and what the pill says.
     for (final (name, status, inCloud, loc) in _placesByState) {
       test('$name: the cloud is named: $inCloud; the pill: ${loc.name}', () async {
         final s = stateWith();
@@ -526,11 +527,11 @@ void main() {
         const pill = Scaffold(body: Center(child: DataLocPill(category: DataCategory.meds)));
         final list = Builder(
           builder: (context) => Scaffold(
-            body: SingleChildScrollView(child: StorageSyncList(s: AppScope.of(context))),
+            body: SingleChildScrollView(child: DataKindList(s: AppScope.of(context))),
           ),
         );
 
-        testWidgets('What syncs, and where names no cloud for any category', (tester) async {
+        testWidgets('The list of kinds names no cloud for any category', (tester) async {
           final (s, _) = await open(tester, _signedOut, list);
           expect(find.text(st(s).store_device_only_sum), findsNWidgets(DataCategory.values.length));
           expect(find.text(st(s).store_device_plus(backupCloudName(s, target))), findsNothing);
@@ -570,7 +571,7 @@ void main() {
       await pumpApp(
         tester,
         s,
-        const Scaffold(body: Center(child: DataLocPill(category: DataCategory.records))),
+        const Scaffold(body: Center(child: DataLocPill(category: DataGroup.records))),
       );
       expect(find.text(st(s).loc_phone), findsOneWidget);
       await tester.tap(find.byType(DataLocPill));
@@ -591,7 +592,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets("a row of What syncs, and where still opens that category's sheet", (tester) async {
+    testWidgets("a row of The list of kinds still opens that category's sheet", (tester) async {
       final s = stateWith();
       await s.backup.setTarget(BackupTarget.drive);
       await s.backup.setEnabled(true);
@@ -1015,7 +1016,9 @@ void main() {
       expect(find.text(t.usage_scans), findsNothing, reason: 'zero-byte rows are hidden');
       expect(find.text(t.usage_other), findsNothing);
       final photos = tester.getTopLeft(find.text(t.usage_checkin)).dy;
-      final labs = tester.getTopLeft(find.text(t.usage_lab)).dy;
+      // "Lab tests" is a kind of data in the list below too.
+      final labRow = find.descendant(of: find.byType(StorageOverview), matching: find.text(t.usage_lab));
+      final labs = tester.getTopLeft(labRow).dy;
       final health = tester.getTopLeft(find.text(t.usage_health)).dy;
       expect(photos, lessThan(labs));
       expect(labs, lessThan(health));
@@ -1142,7 +1145,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('What syncs, and where: every category, and its own sheet on tap', (tester) async {
+    testWidgets('The list of kinds: every category, and its own sheet on tap', (tester) async {
       final s = stateWith();
       await backedUp(s, BackupTarget.drive);
       final c = await openSheet(tester, s);
@@ -1168,7 +1171,7 @@ void main() {
       expect(find.text(st(s).store_backed_here), findsNothing);
     });
 
-    testWidgets('paused: What syncs, and where claims no cloud for any category', (tester) async {
+    testWidgets('paused: The list of kinds claims no cloud for any category', (tester) async {
       final s = stateWith();
       await backedUp(s, BackupTarget.drive);
       final c = await openSheet(tester, s);
@@ -1197,7 +1200,8 @@ void main() {
       expect(syncedTo(BackupTarget.drive, s, const SyncStatus(state: SyncState.paused)), isEmpty);
     });
 
-    testWidgets('fills the Storage & sync screen slot with the phone part and the category list', (tester) async {
+    testWidgets('fills the Storage & sync screen slot with the Profiles and data row and the phone part',
+        (tester) async {
       usage = measured({UsageCategory.scans: mb});
       backupBytes = 2 * mb;
       final s = stateWith();
@@ -1207,6 +1211,8 @@ void main() {
       final t = st(s);
       expect(find.text(t.ov_phone), findsOneWidget, reason: 'a settings section header, not an eyebrow');
       expect(find.text(t.sync_what), findsOneWidget);
+      expect(find.bySemanticsIdentifier('storage.profilesData'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('storage.category.meds'), findsNothing, reason: 'the kinds are in the sheet');
       expect(find.text(t.ov_in(t.store_gdrive)), findsNothing, reason: "the cloud's part is on its own screen");
       expect(find.text(t.ov_backup_caption), findsNothing);
       expect(find.bySemanticsIdentifier('storage.connect.gdrive'), findsNothing, reason: 'clouds are rows there');

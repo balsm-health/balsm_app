@@ -92,13 +92,13 @@ env:
     timeout: 10000
 - takeScreenshot: 12-storage-sync-ar
 - scrollUntilVisible:
+    element: "ما يُنسخ ويُزامَن"
+    direction: DOWN
+- takeScreenshot: 12-what-syncs-ar
+- scrollUntilVisible:
     element: "المساحة على هذا الجهاز"
     direction: DOWN
 - takeScreenshot: 12-space-ar
-- scrollUntilVisible:
-    element: "ما يُزامَن وإلى أين"
-    direction: DOWN
-- takeScreenshot: 12-what-syncs-ar
 # Restore flow, first screen only (no restore is carried out).
 - scrollUntilVisible:
     element:
