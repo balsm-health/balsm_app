@@ -32,7 +32,7 @@ Future<int> rekeyOwner(
 }) async {
   if (from == to) return 0;
   return withoutSyncTracking(db, () async {
-    if (await hasOwnSync(db, owner: to)) await endOwnSync(db, owner: from);
+    await keepOneOwnSync(db, from: from, to: to);
     final changed = await _rekeyRows(db, from: from, to: to, dropOutbox: dropOutbox);
     // Neither account's sync knows the other's rows, and none was recorded.
     await rescanOwnSync(db, owner: to);
@@ -56,7 +56,7 @@ Future<int> rekeyOwner(
 Future<int> mergeOwner(GeneratedDatabase db, {required String from, required String to}) async {
   if (from == to) return 0;
   return withoutSyncTracking(db, () async {
-    if (await hasOwnSync(db, owner: to)) await endOwnSync(db, owner: from);
+    await keepOneOwnSync(db, from: from, to: to);
     var changed = 0;
     final owned = await ownedTables(db);
     if (owned.contains('health_profile')) {

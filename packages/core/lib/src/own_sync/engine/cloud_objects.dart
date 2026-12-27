@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:meta/meta.dart';
 
 import '../clock/sync_stamp.dart';
+import '../crypto/sync_set_header.dart';
 import '../merge/item_state.dart';
 import '../store/sync_store.dart';
 import 'in_turn.dart';
@@ -32,6 +33,20 @@ class KnownObject {
   final int revision;
 }
 
+/// How long a cloud may take to list what was written.
+const listingDelay = Duration(minutes: 10);
+
+/// What a listing said of the copy's header, as far as it was known.
+enum ListedHeader {
+  asBefore,
+
+  /// Not in a full listing. It may well be there.
+  leftOut,
+
+  /// Named as removed.
+  removed,
+}
+
 /// The objects of one synced copy, as `own_sync_object` remembers them, and
 /// the writing of new ones.
 class CloudObjects {
@@ -45,21 +60,36 @@ class CloudObjects {
   final String _cloud;
   final String setId;
 
-  /// A new object may be missing from a full listing for a while.
-  static const _listingDelay = Duration(minutes: 10);
-
   /// Asks the cloud what changed since the last time and remembers it.
-  Future<void> refresh(String? cursor, {required DateTime cloudTime}) async {
+  ///
+  /// A full listing that leaves an object out does not prove it is gone, so
+  /// the cloud is asked for it. The copy's header is never forgotten that
+  /// way: the caller decides about it.
+  Future<ListedHeader> refresh(String? cursor, {required DateTime cloudTime}) async {
     final changes = await _changesSince(cursor);
     final known = await all();
     final present = changes.present.map((o) => o.name).toSet();
-    final gone = {
-      ...changes.removed,
-      if (changes.isFull) ...known.where((o) => cloudTime.difference(o.createdAt) > _listingDelay).map((o) => o.name),
-    }.difference(present).intersection(known.map((o) => o.name).toSet());
     final names = known.map((o) => o.name).toSet();
+    final removed = changes.removed.toSet().difference(present).intersection(names);
+    final leftOut = changes.isFull
+        ? known
+            .where((o) => !present.contains(o.name) && !removed.contains(o.name))
+            .where((o) => cloudTime.difference(o.createdAt) > listingDelay)
+            .toList()
+        : const <KnownObject>[];
+    final absent = await inTurn(
+      leftOut.where((o) => o.tag != SyncSetHeader.tag),
+      (o) async => await bytesOf(o) == null ? o.name : null,
+    );
+    final gone = {...removed, ...absent.nonNulls};
+    final headers = known.where((o) => o.tag == SyncSetHeader.tag);
+    final listed = headers.any((h) => removed.contains(h.name))
+        ? ListedHeader.removed
+        : headers.any(leftOut.contains)
+            ? ListedHeader.leftOut
+            : ListedHeader.asBefore;
     final added = changes.present.where((o) => !names.contains(o.name)).toList();
-    if (gone.isEmpty && added.isEmpty && cursor != null && !changes.isFull) return;
+    if (gone.isEmpty && added.isEmpty && cursor != null && !changes.isFull) return listed;
     await _db.transaction(() async {
       await Future.forEach(gone, forget);
       await Future.forEach(added, (o) => _remember(o, isMerged: false, content: null, revision: -1));
@@ -68,6 +98,7 @@ class CloudObjects {
         [changes.cursor, _userId, _cloud, changes.cursor],
       );
     });
+    return listed;
   }
 
   Future<SyncChanges> _changesSince(String? cursor) async {

@@ -112,6 +112,7 @@ class OwnSyncEngine {
         await _db.transaction(() async {
           await _use(cloud, setId: setId, policy: policy, isJoined: true);
           await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: setId).rememberHeader(made);
+          await _accounts.setSeen(cloud, header: made.name);
           await _accounts.keepClock(clock);
         });
         return (setId: setId, keys: keys);
@@ -202,6 +203,10 @@ class OwnSyncEngine {
 
   // Ending. Allowed with the flag off: what is in a cloud can always be
   // removed.
+
+  /// Whether sync was stopped on this phone after it had been on: what was
+  /// changed or deleted here since then is sent when it joins again.
+  Future<bool> hasStopped() => _accounts.hasStopped();
 
   /// "Stop on this phone". The copy stays for the other phones.
   Future<void> stopHere(String cloud) => _alone(() => _accounts.stopUsing(cloud));

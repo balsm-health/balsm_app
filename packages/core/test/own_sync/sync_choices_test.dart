@@ -308,10 +308,10 @@ void main() {
       expect(await pair.a.values('SELECT id FROM care_provider'), ['x']);
     });
 
-    test('nothing is recorded any more once stopped', () async {
+    test('what changes once stopped is recorded on this phone, for joining again', () async {
       await pair.a.engine.stopHere('drive');
       await pair.a.addProvider('y');
-      expect(await pair.a.values('SELECT item_id FROM own_sync_dirty'), isEmpty);
+      expect(await pair.a.values('SELECT item_id FROM own_sync_dirty'), ['y']);
     });
 
     test('"delete the copy" leaves nothing in the cloud', () async {

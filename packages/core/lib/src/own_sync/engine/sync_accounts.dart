@@ -15,6 +15,9 @@ class SyncedCopy {
     required this.policy,
     required this.cursor,
     required this.wasSeen,
+    this.header,
+    this.missingSince,
+    this.isGone = false,
   });
 
   final String cloud;
@@ -27,6 +30,15 @@ class SyncedCopy {
   /// Whether this phone made it or has read it: one that is not there then
   /// is gone, and not merely not listed yet.
   final bool wasSeen;
+
+  /// The name of its first object, once known.
+  final String? header;
+
+  /// Since when the cloud was asked for [header] in vain, by its own clock.
+  final DateTime? missingSince;
+
+  /// Whether it is proven to have been deleted.
+  final bool isGone;
 }
 
 /// What one account's sync is set to on this phone.
@@ -39,7 +51,8 @@ class SyncAccounts {
   Variable<String> get _user => Variable.withString(_userId);
 
   Future<List<SyncedCopy>> copies() async => (await _db.customSelect(
-        'SELECT cloud, set_id, policy, cursor, seen_copy FROM own_sync_cloud WHERE user_id = ? ORDER BY cloud',
+        'SELECT cloud, set_id, policy, cursor, seen_copy, header, missing_since, gone FROM own_sync_cloud '
+        'WHERE user_id = ? ORDER BY cloud',
         variables: [_user],
       ).get())
           .map(
@@ -52,6 +65,12 @@ class SyncAccounts {
               },
               cursor: r.readNullable<String>('cursor'),
               wasSeen: r.read<bool>('seen_copy'),
+              header: r.readNullable<String>('header'),
+              missingSince: switch (r.readNullable<int>('missing_since')) {
+                final ms? => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+                null => null,
+              },
+              isGone: r.read<bool>('gone'),
             ),
           )
           .toList();
@@ -63,6 +82,8 @@ class SyncAccounts {
   Future<void> use(String cloud, {required String setId, required SyncPolicy? policy, required bool isJoined}) =>
       _db.transaction(() async {
         await _db.customStatement('INSERT OR IGNORE INTO own_sync_account (user_id) VALUES (?)', [_userId]);
+        // Starting again after a stop: the choices are being shown now.
+        if ((await copies()).isEmpty) await resume();
         // Left by a run that a sign-out cut short.
         await _db.customStatement(
           'DELETE FROM own_sync_object WHERE user_id = ? AND cloud = ?',
@@ -75,18 +96,21 @@ class SyncAccounts {
       });
 
   /// Forgets a copy on this phone; the last one ends sync here.
+  ///
+  /// What is known of the items stays, and changes go on being recorded, on
+  /// this phone only: joining again can then tell what the patient changed in
+  /// between, and when, from what the other phones changed.
   Future<void> stopUsing(String cloud) => _db.transaction(() async {
         await Future.forEach(
           const ['own_sync_cloud', 'own_sync_object'],
           (t) => _db.customStatement('DELETE FROM $t WHERE user_id = ? AND cloud = ?', [_userId, cloud]),
         );
         if ((await copies()).isNotEmpty) return;
-        await Future.forEach(
-          const ['own_sync_account', 'own_sync_profile', 'own_sync_version', 'own_sync_paused'],
-          (t) => _db.customStatement('DELETE FROM $t WHERE user_id = ?', [_userId]),
-        );
-        await _db.customStatement('DELETE FROM own_sync_dirty WHERE NOT EXISTS (SELECT 1 FROM own_sync_account)');
+        await _db.customStatement('DELETE FROM own_sync_paused WHERE user_id = ?', [_userId]);
       });
+
+  /// Whether sync was stopped here and what was known then is still kept.
+  Future<bool> hasStopped() async => await _flag('1') && (await copies()).isEmpty;
 
   Future<void> keepPolicy(String cloud, SyncPolicy policy) => _db.customStatement(
         'UPDATE own_sync_cloud SET policy = ? WHERE user_id = ? AND cloud = ? AND policy <> ?',
@@ -103,7 +127,7 @@ class SyncAccounts {
         if (known != null) return known.read<String>('phone_id');
         final id = SyncStamp.newPhoneId();
         await _db.customStatement('INSERT INTO own_sync_installation (phone_id) VALUES (?)', [id]);
-        await _db.customStatement('UPDATE own_sync_cloud SET cursor = NULL');
+        await _db.customStatement('UPDATE own_sync_cloud SET cursor = NULL, missing_since = NULL, gone = 0');
         await _db.customStatement('UPDATE own_sync_account SET full_scan = 1');
         return id;
       });
@@ -158,8 +182,20 @@ class SyncAccounts {
   Future<void> comparedEverything() =>
       _db.customStatement('UPDATE own_sync_account SET full_scan = 0 WHERE user_id = ?', [_userId]);
 
-  Future<void> setSeen(String cloud) => _db.customStatement(
-        'UPDATE own_sync_cloud SET seen_copy = 1 WHERE user_id = ? AND cloud = ? AND seen_copy = 0',
+  /// The copy is there, and [header] is the name of its first object.
+  Future<void> setSeen(String cloud, {required String header}) => _db.customStatement(
+        'UPDATE own_sync_cloud SET seen_copy = 1, header = ?, missing_since = NULL, gone = 0 '
+        'WHERE user_id = ? AND cloud = ? AND (seen_copy = 0 OR header IS NOT ? OR missing_since IS NOT NULL OR gone = 1)',
+        [header, _userId, cloud, header],
+      );
+
+  Future<void> setMissing(String cloud, {required DateTime since}) => _db.customStatement(
+        'UPDATE own_sync_cloud SET missing_since = ? WHERE user_id = ? AND cloud = ?',
+        [since.millisecondsSinceEpoch, _userId, cloud],
+      );
+
+  Future<void> setGone(String cloud) => _db.customStatement(
+        'UPDATE own_sync_cloud SET gone = 1 WHERE user_id = ? AND cloud = ? AND gone = 0',
         [_userId, cloud],
       );
 

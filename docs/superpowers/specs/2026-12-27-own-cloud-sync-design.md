@@ -167,6 +167,22 @@ it has read the other phone's, the patient is still asked.
 Not exact, on purpose: the mark is per row and keeps only the last time. Two fields of one item edited an hour apart,
 with no look in between, both get the later time.
 
+### Joining again after a stop
+
+Stopping on a phone ("Stop on this phone", "Delete the copy for all my phones", a copy that vanished) does not make it
+forget. What sync knew of each item stays in the phone's own encrypted database, and the triggers go on marking what is
+touched. Nothing is sent. When the phone joins again, or starts a new copy, it compares everything:
+
+- **An edit made while stopped has its own time.** It wins over an earlier edit on another phone and loses to a later
+  one, exactly as if the phone had only been offline. Before this, such an edit was dated by the item's creation and
+  was lost without a word.
+- **An item deleted while stopped is deleted on the other phones too**, under the rules for deletions, and the deletion
+  guard asks first when there are many. The joining screen says so before it happens.
+- **What was not touched** keeps the date it had, and undoes nothing.
+
+Signing out or removing the account ends this memory together with the data. The working default is "recognise"; the
+other way is to ask about each difference. **Open: decision 11 in the plan.**
+
 ### Not every disappearance is a deletion
 
 `discardOwner`, `rekeyOwner`, `mergeOwner`, `adoptOwnerAsDependent`, `clear`, `clearAll`, a restore and a reinstall
@@ -245,7 +261,7 @@ In the encrypted database, and part of its backup. Nothing is written to them un
 |---|---|
 | `own_sync_installation` | This installation's random id. Emptied by a restore, which makes the next run take a new one and read everything again |
 | `own_sync_account` | Which accounts sync, whether one is paused, whether everything must be compared |
-| `own_sync_cloud` | The synced copy used in each cloud, whether it was ever found there, its choice list, and how far it was read |
+| `own_sync_cloud` | The synced copy used in each cloud, whether it was ever found there, its choice list, how far it was read, the name of its header and since when that is missing |
 | `own_sync_profile` | Which profile here is which in the cloud, where the ids differ |
 | `own_sync_version` | Stamps and hashes of each item; values only where the item's own row does not hold them |
 | `own_sync_object` | The objects known to be in the cloud. Emptied by a restore |
@@ -292,7 +308,14 @@ Nothing is lost if a run is cut short between steps 1 and 2; there is only an ex
 
 **An object that is listed but cannot be read just now** is not gone. The phone keeps it as unread, tries again at each
 run, does not say "Synced" and does not delete it, until a listing says it was removed. If it is the choice list,
-nothing is sent. Every store must keep these two apart; `test/own_sync/store/sync_store_contract.dart` in
+nothing is sent. **A listing that leaves an object out** does not prove it is gone either: full listings lag and can be incomplete. For
+each object it knew, the phone asks the cloud directly, and forgets it only when the cloud has none. For the copy's
+first object (its header) one such answer is not enough: the copy counts as deleted only when a listing of changes names
+the header as removed, or when the cloud has none in two runs at least ten minutes apart. Until then the state is "Not
+synced yet" and nothing is deleted. A header that is replaced (a new password) stays beside the new one for at least ten
+minutes, so its removal is never read as the end of the copy.
+
+Every store must keep these apart; `test/own_sync/store/sync_store_contract.dart` in
 `packages/core` holds the promises each store is tested against.
 
 Files (scans, PDFs) are separate encrypted objects named by a keyed hash of item, field and content. A file goes up
@@ -412,7 +435,7 @@ Backup is unchanged: whole phone, every profile, one cloud. Sync may use the sam
 |---|---|
 | Restore an old backup ("Replace") while syncing | For kinds that sync, **the cloud's newer state wins**, including deletions: the old copy fills in everything else. The restored phone gets a new phone id and re-reads everything. The confirmation says so |
 | Undoing a mistake with an old backup | For a synced kind, turn sync off for it first; the confirmation offers this |
-| "Add what's missing" | Items deleted while syncing are left out and counted ("4 deleted items were not brought back"). For kinds that do not sync, it works as today |
+| "Add what's missing" | Items deleted while syncing are left out and counted ("4 deleted items were not brought back"), so the phones keep agreeing. For kinds that do not sync, it works as today, and what came back counts as added again if the kind syncs later |
 | Restore on a second phone, then sync | Allowed: ids match, so the two copies merge |
 | Backup on two phones that sync | Each phone has its own backup. A phone that joins is not offered a restore of the first phone's backup, because that takes the backup over |
 | Backup or restore during a sync run | Separate lock for sync; a restore waits for both locks |

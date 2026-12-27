@@ -114,9 +114,13 @@ class RestoreStep extends RestoreProgress {
 }
 
 class RestoreDone extends RestoreProgress {
-  const RestoreDone(this.accounts);
+  const RestoreDone(this.accounts, {this.leftOut = 0});
 
   final List<ManifestAccount> accounts;
+
+  /// Items not brought back because they were deleted while syncing
+  /// ([RestoreEngine.merge] only).
+  final int leftOut;
 }
 
 /// The backup was written by a newer app (higher DB schema version).
@@ -418,6 +422,7 @@ class RestoreEngine {
     await work.create(recursive: true);
     final staging = File(_join(work.path, 'merge.db'));
     final stagingKey = generateDbKeyHex();
+    var leftOut = 0;
     GeneratedDatabase? staged;
     try {
       final g = await _stageFirstUsable(
@@ -451,7 +456,7 @@ class RestoreEngine {
         yield RestoreStep('files', (i + 1) / missing.length);
       }
 
-      await mergeDatabase(into: liveDb(), from: staged);
+      leftOut = (await mergeDatabase(into: liveDb(), from: staged)).leftOut;
       yield const RestoreStep('database', 1);
     } finally {
       await staged?.close();
@@ -464,7 +469,7 @@ class RestoreEngine {
     } on Object {
       // Leftover downloads only cost space.
     }
-    yield RestoreDone(manifest.accounts);
+    yield RestoreDone(manifest.accounts, leftOut: leftOut);
   }
 
   /// The generations to try: the one asked for only, else every one this

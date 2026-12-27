@@ -23,7 +23,7 @@ Numbers match the summary given to the user.
 **Settled:** decision 1, against the recommendation. The work stays on `feat/cloud-backup` and in #230; there are no
 follow-up pull requests.
 
-**Open:** decisions 2 to 10. The user has not confirmed them one by one. Each is built as written here as a working
+**Open:** decisions 2 to 11. The user has not confirmed them one by one. Each is built as written here as a working
 default, and kept easy to change.
 
 1. **Where the work goes.** Settled: everything stays on `feat/cloud-backup` in #230.
@@ -38,6 +38,9 @@ default, and kept easy to change.
 8. **Adult family members** sync only after a new, one-time confirmation that they agree.
 9. **Order and release.** Google Drive first, medicines last, and patients get it only after phase 6.
 10. **Privacy texts** need the privacy owner's approval, and the PDPL question an answer, before the flag goes on.
+
+11. **What was changed while sync was stopped on a phone** is recognised when it joins again: edits and deletions keep
+    their own time and are sent (spec section 4, "Joining again after a stop"). The other way is to ask about each.
 
 ## Global constraints
 
@@ -153,6 +156,14 @@ What phase 1 decided or found, for the phases after it:
   out deleted items from "add what's missing", and the reload event.
 
 **Done when** the simulation suite passes and nothing in the app has changed for a patient.
+
+### What a second review found, fixed at the start of phase 2
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| One incomplete full listing made a phone delete the synced copy | Leftovers are removed only on proof that the header was deleted | `sync_missing_header_test.dart` |
+| Edits made while sync was stopped were lost when joining again | They keep their own time (decision 11) | `sync_rejoin_test.dart` |
+| "Add what's missing" brought a deleted item back on one phone only | Left out and counted; for kinds that do not sync, added again | `sync_add_missing_test.dart` |
 
 ## Phase 2: first real sync
 

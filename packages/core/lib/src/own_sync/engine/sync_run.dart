@@ -107,8 +107,8 @@ class SyncRun {
     await _accounts.keepClock(_correction);
     _objects = CloudObjects(_db, _store, userId: _userId, cloud: cloud, setId: copy.setId);
     // Read again: taking a new phone id forgets where the last look ended.
-    await _objects.refresh((await _accounts.copyIn(cloud))!.cursor, cloudTime: cloudTime);
-    switch (await _findHeader(wasSeen: copy.wasSeen)) {
+    final listed = await _objects.refresh((await _accounts.copyIn(cloud))!.cursor, cloudTime: cloudTime);
+    switch (await _findHeader((await _accounts.copyIn(cloud))!, listed, cloudTime: cloudTime)) {
       case _Header.opened:
         break;
       case _Header.notYet:
@@ -170,10 +170,12 @@ class SyncRun {
       };
 
   /// Whether the copy is still there. Throws when [keys] do not open it.
-  Future<_Header> _findHeader({required bool wasSeen}) async {
+  Future<_Header> _findHeader(SyncedCopy copy, ListedHeader listed, {required DateTime cloudTime}) async {
     final headers = await _objects.tagged(SyncSetHeader.tag);
-    if (headers.any((h) => h.isMerged)) return _Header.opened;
-    if (headers.isEmpty) return wasSeen ? _Header.gone : _Header.notYet;
+    // One that was replaced is named as removed while the new one is there.
+    final isSure = listed != ListedHeader.leftOut && copy.missingSince == null;
+    if (isSure && headers.any((h) => h.isMerged)) return _Header.opened;
+    if (headers.every((h) => h.isMerged)) return _missingHeader(copy, listed, cloudTime: cloudTime);
     final read = (await inTurn(headers, (h) async {
       final bytes = await _objects.bytesOf(h);
       return bytes == null ? null : (object: h, isOpened: await SyncSetHeader.decode(bytes).isOpenedBy(keys));
@@ -185,8 +187,32 @@ class SyncRun {
     // Listed, but it cannot be read just now.
     if (mine == null) return _Header.notYet;
     await _objects.markMerged(mine.object, content: '');
-    await _accounts.setSeen(cloud);
+    await _accounts.setSeen(cloud, header: mine.object.name);
     return _Header.opened;
+  }
+
+  /// No listing shows the header. It is gone only when a listing named it as
+  /// removed, or when the cloud has none twice, in runs far enough apart for
+  /// one that lags to have caught up. Until then nothing is deleted.
+  Future<_Header> _missingHeader(SyncedCopy copy, ListedHeader listed, {required DateTime cloudTime}) async {
+    if (!copy.wasSeen) return _Header.notYet;
+    if (listed == ListedHeader.removed || copy.isGone) {
+      await _accounts.setGone(cloud);
+      return _Header.gone;
+    }
+    final name = copy.header;
+    if (name == null) return _Header.notYet;
+    final bytes = await _store.get(copy.setId, name);
+    if (bytes != null) {
+      if (!await SyncSetHeader.decode(bytes).isOpenedBy(keys)) throw const SyncWrongKeyException();
+      await _accounts.setSeen(cloud, header: name);
+      return _Header.opened;
+    }
+    final since = copy.missingSince;
+    if (since == null) await _accounts.setMissing(cloud, since: cloudTime);
+    if (since == null || cloudTime.difference(since) < listingDelay) return _Header.notYet;
+    await _accounts.setGone(cloud);
+    return _Header.gone;
   }
 
   /// The copy was deleted for all phones, maybe while this one was writing to

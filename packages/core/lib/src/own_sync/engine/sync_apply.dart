@@ -102,11 +102,12 @@ class SyncApply {
   /// Empties this item's part of a row two items share, and removes the row
   /// when the other part is not there.
   Future<void> _clearPart(SyncEntity entity, String localId) async {
+    final ids = await CloudIds.load(_db, _userId);
     final others = await inTurn(
       kSyncEntities.where((e) => e.table == entity.table && e.name != entity.name),
-      (e) => _states.ofEntity(e.name, itemIds: [localId]),
+      (e) => _rows.read(e, ids, localIds: [localId]),
     );
-    if (!others.expand((s) => s).any((s) => s.state.hasContent)) {
+    if (others.every((rows) => rows.isEmpty)) {
       return _db.customStatement('DELETE FROM ${entity.table} WHERE id = ?', [localId]);
     }
     final columns = entity.columns.where((c) => c != entity.dateColumn);

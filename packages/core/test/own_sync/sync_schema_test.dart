@@ -136,6 +136,16 @@ void main() {
     expect(await withoutSyncTracking(db, () async => 7), 7);
   });
 
+  test('a database from an earlier build gets the columns added since', () async {
+    await Future.forEach(
+      ['header', 'missing_since', 'gone'].map((c) => 'ALTER TABLE own_sync_cloud DROP COLUMN $c'),
+      db.customStatement,
+    );
+    await ensureSyncSchema(db);
+    final columns = await db.customSelect('PRAGMA table_info(own_sync_cloud)').get();
+    expect(columns.map((c) => c.read<String>('name')), containsAll(['header', 'missing_since', 'gone']));
+  });
+
   test('a changed trigger is put in place when the app opens', () async {
     const name = 'own_sync_allergy_insert';
     await db.customStatement('DROP TRIGGER $name');

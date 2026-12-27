@@ -43,6 +43,8 @@ const _tables = <String>[
   // A synced copy this phone uses. `policy` is the choice list as last known;
   // `seen_copy` is set once the copy has been read, so one that vanished is
   // told from a new one; `joined` once the patient has said whose it is.
+  // `header` is the name of its first object; `missing_since`, when the cloud
+  // was first asked for it in vain; `gone`, that it was deleted.
   '''
   CREATE TABLE IF NOT EXISTS own_sync_cloud (
     user_id TEXT NOT NULL,
@@ -52,6 +54,9 @@ const _tables = <String>[
     cursor TEXT,
     seen_copy INTEGER NOT NULL DEFAULT 0,
     joined INTEGER NOT NULL DEFAULT 0,
+    header TEXT,
+    missing_since INTEGER,
+    gone INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, cloud)
   )''',
   // Which profile here is which in the cloud, where the ids differ.
@@ -121,6 +126,13 @@ const _tables = <String>[
   'CREATE TABLE IF NOT EXISTS own_sync_suspended (id INTEGER PRIMARY KEY AUTOINCREMENT)',
 ];
 
+/// Columns added to a table after a build had already made it.
+const List<({String table, String column, String type})> _addedColumns = [
+  (table: 'own_sync_cloud', column: 'header', type: 'TEXT'),
+  (table: 'own_sync_cloud', column: 'missing_since', type: 'INTEGER'),
+  (table: 'own_sync_cloud', column: 'gone', type: 'INTEGER NOT NULL DEFAULT 0'),
+];
+
 const _tracking = 'EXISTS (SELECT 1 FROM own_sync_account) AND NOT EXISTS (SELECT 1 FROM own_sync_suspended)';
 
 /// Unix time in milliseconds.
@@ -157,6 +169,9 @@ Iterable<MapEntry<String, String>> _watching(String table, {required String? ite
 /// writes nothing when all is in place.
 Future<void> ensureSyncSchema(GeneratedDatabase db) async {
   await Future.forEach(_tables, db.customStatement);
+  for (final (:table, :column, :type) in _addedColumns) {
+    if (!await _hasColumn(db, table, column)) await db.customStatement('ALTER TABLE $table ADD COLUMN $column $type');
+  }
   final existing = Map.fromEntries(
     (await db
             .customSelect("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'own_sync_%'")
@@ -213,14 +228,19 @@ Future<void> rescanAllOwnSync(GeneratedDatabase db) async {
   await db.customStatement('UPDATE own_sync_account SET full_scan = 1');
 }
 
-/// Whether account [owner] syncs on this phone.
-Future<bool> hasOwnSync(GeneratedDatabase db, {required String owner}) async =>
-    await _has(db, 'own_sync_account') &&
-    (await db.customSelect(
-      'SELECT 1 FROM own_sync_account WHERE user_id = ?',
-      variables: [Variable.withString(owner)],
-    ).get())
-        .isNotEmpty;
+/// Before account [from]'s rows move into [to]: leaves the sync records of
+/// one of them. [to]'s stay, unless only [from] syncs now and [to] stopped.
+Future<void> keepOneOwnSync(GeneratedDatabase db, {required String from, required String to}) async {
+  if (!await _has(db, 'own_sync_account')) return;
+  Future<bool> isIn(String table, String owner) async => (await db.customSelect(
+        'SELECT 1 FROM $table WHERE user_id = ?',
+        variables: [Variable.withString(owner)],
+      ).get())
+          .isNotEmpty;
+  if (!await isIn('own_sync_account', to)) return;
+  final fromTakesOver = await isIn('own_sync_cloud', from) && !await isIn('own_sync_cloud', to);
+  await endOwnSync(db, owner: fromTakesOver ? to : from);
+}
 
 const _ownedTables = [
   'own_sync_account',
@@ -233,6 +253,15 @@ const _ownedTables = [
 
 Future<List<String>> _ownedSyncTables(GeneratedDatabase db) async =>
     await _has(db, 'own_sync_account') ? _ownedTables : const [];
+
+/// Whether [db] has sync's tables: a backup being prepared may not.
+Future<bool> hasSyncTables(GeneratedDatabase db) => _has(db, 'own_sync_account');
+
+Future<bool> _hasColumn(GeneratedDatabase db, String table, String column) async => (await db.customSelect(
+      'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
+      variables: [Variable.withString(table), Variable.withString(column)],
+    ).get())
+        .isNotEmpty;
 
 Future<bool> _has(GeneratedDatabase db, String table) async => (await db.customSelect(
       "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",

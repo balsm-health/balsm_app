@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../db/owner_rekey.dart';
+import '../../own_sync/engine/restored_items.dart';
 import '../../own_sync/track/sync_schema.dart';
 
 /// Whose rows a merge restore ("Add what's missing") brings in, and as whose.
@@ -118,9 +119,12 @@ Future<void> prepareForMerge(
 /// has (same primary key, or same value in another unique column) is left as
 /// [into] has it. Only the columns both tables have are copied; tables only
 /// one side has, and [skip], are left out. Append-only guards (dose events,
-/// provenance) are never touched: nothing is updated or deleted. Returns how
-/// many rows were added.
-Future<int> mergeDatabase({
+/// provenance) are never touched: nothing is updated or deleted.
+///
+/// Returns how many rows were added, and how many items were left out because
+/// they were deleted while syncing to the patient's own cloud
+/// ([settleRestoredItems]).
+Future<({int added, int leftOut})> mergeDatabase({
   required GeneratedDatabase into,
   required GeneratedDatabase from,
   Set<String> skip = kMergeSkippedTables,
@@ -140,6 +144,7 @@ Future<int> mergeDatabase({
   return withoutSyncTracking(into, () async {
     // Checked once, at commit: rows arrive table by table.
     await into.customStatement('PRAGMA defer_foreign_keys = ON');
+    await noteDeletionsBeforeRestore(into, now: DateTime.now());
     var added = 0;
     for (final step in plan) {
       final sql = 'INSERT OR IGNORE INTO "${step.table}" (${step.columns.map((c) => '"$c"').join(', ')}) '
@@ -152,8 +157,7 @@ Future<int> mergeDatabase({
         );
       }
     }
-    if (added > 0) await rescanAllOwnSync(into);
-    return added;
+    return (added: added, leftOut: added == 0 ? 0 : await settleRestoredItems(into, now: DateTime.now()));
   });
 }
 

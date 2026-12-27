@@ -48,7 +48,7 @@ void main() {
 
   Future<int> mergeOwn(String user) async {
     await prepareForMerge(backup, live: phone, into: MergeOwnAccount(user));
-    return mergeDatabase(into: phone, from: backup);
+    return (await mergeDatabase(into: phone, from: backup)).added;
   }
 
   group('own account', () {
@@ -142,7 +142,7 @@ void main() {
       await medicine(backup, 'm1', 'u1', 'p1');
       await dose(backup, 'd1', 'm1');
       expect(await mergeOwn('u1'), 2);
-      expect(await mergeDatabase(into: phone, from: backup), 0);
+      expect((await mergeDatabase(into: phone, from: backup)).added, 0);
     });
 
     test('sync state, caches and the profile selection are never merged', () async {
