@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:meta/meta.dart';
 
-import '../clock/sync_stamp.dart';
 import '../crypto/sync_set_header.dart';
 import '../merge/item_state.dart';
 import '../store/sync_store.dart';
@@ -178,7 +177,7 @@ class CloudObjects {
     required int revision,
     required Future<Uint8List> Function(String name) seal,
   }) async {
-    final name = '${SyncStamp.newPhoneId()}${SyncStamp.newPhoneId()}';
+    final name = await _store.newName();
     final info = await _store.putNew(setId, name: name, tag: tag, bytes: await seal(name));
     await _remember(info, isMerged: true, content: content, revision: revision);
   }

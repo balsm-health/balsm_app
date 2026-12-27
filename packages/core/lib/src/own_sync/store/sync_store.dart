@@ -21,26 +21,47 @@ class SyncChanges {
 
   /// Objects added since the cursor, or every object when [isFull].
   final List<SyncObjectInfo> present;
+
+  /// May also name objects that were never part of this copy: a cloud does
+  /// not say what a removed object was.
   final List<String> removed;
   final String cursor;
 
-  /// Whether this lists everything, so an object not in it is gone.
+  /// Whether this lists everything. An object not in it may still be there:
+  /// a listing can lag, or be incomplete.
   final bool isFull;
+}
+
+/// A synced copy found in the cloud, by its first object.
+@immutable
+class FoundHeader {
+  const FoundHeader({required this.setId, required this.object, required this.bytes});
+
+  final String setId;
+  final SyncObjectInfo object;
+  final Uint8List bytes;
 }
 
 /// The patient's cloud, as sync needs it. Objects are never edited in place:
 /// a change is a new object, then the old one is deleted. No implementation
 /// may talk to a server of ours.
 abstract interface class SyncStore {
+  /// The first object of every synced copy in this cloud.
+  Future<List<FoundHeader>> headers();
+
+  /// A name for a new object, never used before. The cloud chooses it, so
+  /// that what it later says of the object can be told without a lookup.
+  Future<String> newName();
+
   /// Every change since [cursor], all pages. A null cursor lists everything.
   /// Throws [SyncCursorExpiredException] when the cursor is too old.
   Future<SyncChanges> changes(String setId, String? cursor);
 
-  /// Null when the cloud cannot give the object now. That does not mean it is
-  /// gone: only [changes] says that.
+  /// Null when the cloud cannot give the object now. Once does not mean it is
+  /// gone.
   Future<Uint8List?> get(String setId, String name);
 
-  /// [name] is new and random. Returns what the cloud stored it as.
+  /// [name] is from [newName]. Returns what the cloud stored it as.
   Future<SyncObjectInfo> putNew(String setId, {required String name, required String tag, required Uint8List bytes});
 
   /// A missing object is not an error.

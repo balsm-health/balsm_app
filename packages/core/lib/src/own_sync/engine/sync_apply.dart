@@ -16,6 +16,7 @@ import '../track/item_rows.dart';
 import '../track/item_states.dart';
 import '../track/sync_schema.dart';
 import 'in_turn.dart';
+import 'sync_watch.dart';
 
 /// An item as merged, to be put into the app's tables.
 @immutable
@@ -31,8 +32,9 @@ class Arrival {
 /// An item that cannot be placed yet is kept and tried again later; it never
 /// stops the others.
 class SyncApply {
-  SyncApply(this._db, this._userId, {required this.now, required this.addsProfiles})
-      : _rows = ItemRows(_db, _userId),
+  SyncApply(this._db, this._userId, {required this.now, required this.addsProfiles, SyncWatch? watch})
+      : _watch = watch,
+        _rows = ItemRows(_db, _userId),
         _states = ItemStates(_db, _userId);
 
   final GeneratedDatabase _db;
@@ -42,6 +44,7 @@ class SyncApply {
   /// Whether a family member this phone does not know may be added without
   /// asking whether it is one it has.
   final bool addsProfiles;
+  final SyncWatch? _watch;
   final ItemRows _rows;
   final ItemStates _states;
 
@@ -157,7 +160,9 @@ class SyncApply {
     if (items.isEmpty) return;
     var ids = await CloudIds.load(_db, _userId);
     final others = await _rows.othersOf(entity, items.map((a) => ids.itemIn(entity, a.key.itemId)).nonNulls);
-    final placed = await inTurn(items, (a) async {
+    final placed = await inTurn(items.indexed, (i) async {
+      final (index, a) = i;
+      if (index % SyncWatch.itemsAtOnce == SyncWatch.itemsAtOnce - 1) await _watch?.pause();
       final parentMark = await _markOfMissingParent(entity, a);
       if (parentMark != null) {
         final gone = _goneWith(entity, a.merged.states, parentMark);
@@ -176,8 +181,9 @@ class SyncApply {
       ))
           .map((r) => MapEntry(r.itemId, r)),
     );
-    await Future.forEach(items.indexed.where((i) => placed[i.$1] != _Placed.gone), (i) {
+    await Future.forEach(items.indexed.where((i) => placed[i.$1] != _Placed.gone), (i) async {
       final (index, item) = i;
+      if (index % SyncWatch.itemsAtOnce == SyncWatch.itemsAtOnce - 1) await _watch?.pause();
       final row = placed[index] == _Placed.no ? null : live[item.key.itemId];
       return _states.keep(
         item.key,

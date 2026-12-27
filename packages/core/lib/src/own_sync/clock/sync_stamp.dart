@@ -78,9 +78,14 @@ class SyncStamp implements Comparable<SyncStamp> {
 
   String encode() => '$ms.$counter.$phone';
 
-  static String newPhoneId([Random? random]) {
+  static String newPhoneId([Random? random]) => _randomHex(8, random);
+
+  /// A random name for a synced copy, a scope or an object.
+  static String newObjectName() => _randomHex(16);
+
+  static String _randomHex(int bytes, [Random? random]) {
     final rng = random ?? Random.secure();
-    return List.generate(8, (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    return List.generate(bytes, (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   }
 
   @override

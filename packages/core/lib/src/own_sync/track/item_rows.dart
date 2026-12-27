@@ -77,6 +77,15 @@ class ItemRows {
         .toList();
   }
 
+  /// The ids here of the account's items of [entity].
+  Future<List<String>> idsOf(SyncEntity entity) async => (await _db.customSelect(
+        'SELECT t.id FROM ${entity.table} t WHERE ${_isOwn(entity)} '
+        '${entity.removal == RowRemoval.markDeletedAt ? 'AND t.deleted_at IS NULL ' : ''}ORDER BY t.rowid',
+        variables: [Variable.withString(_userId)],
+      ).get())
+          .map((r) => r.read<String>('id'))
+          .toList();
+
   /// Which of [localIds] have a row that is not this account's.
   Future<Set<String>> othersOf(SyncEntity entity, Iterable<String> localIds) async => localIds.isEmpty
       ? const {}

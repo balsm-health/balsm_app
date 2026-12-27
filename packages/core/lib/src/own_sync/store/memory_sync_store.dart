@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../clock/sync_stamp.dart';
+import '../crypto/sync_set_header.dart';
 import 'sync_store.dart';
 
 /// A pretend cloud, for tests and for building sync before a real one is
@@ -50,6 +52,18 @@ class MemorySyncStore implements SyncStore {
     await onCall?.call(name, done: true);
     return result;
   }
+
+  @override
+  Future<List<FoundHeader>> headers() => _call(
+        'headers',
+        () => _sets.entries
+            .expand((s) => s.value.values.map((o) => FoundHeader(setId: s.key, object: o.info, bytes: o.bytes)))
+            .where((h) => h.object.tag == SyncSetHeader.tag && !unlisted.contains(h.object.name))
+            .toList(),
+      );
+
+  @override
+  Future<String> newName() async => SyncStamp.newObjectName();
 
   @override
   Future<SyncChanges> changes(String setId, String? cursor) => _call('changes', () {

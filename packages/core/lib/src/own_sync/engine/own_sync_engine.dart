@@ -26,6 +26,7 @@ import 'sync_apply.dart';
 import 'sync_review.dart';
 import 'sync_run.dart';
 import 'sync_run_result.dart';
+import 'sync_watch.dart';
 
 /// This phone already syncs with that cloud.
 class OwnSyncAlreadyOnException implements Exception {
@@ -86,14 +87,19 @@ class OwnSyncEngine {
   // Setting up.
 
   /// Makes a new, empty synced copy in [store]. Nothing syncs until the
-  /// patient chooses ([updatePolicy]). Keep the returned keys in the phone's
-  /// secure storage.
+  /// patient chooses ([updatePolicy]).
+  ///
+  /// [keep] puts the keys in the phone's secure storage, before anything here
+  /// relies on them; when it fails, nothing was turned on. Stopping through
+  /// [watch] leaves sync on, and the next [run] carries on.
   Future<({String setId, SyncKeys keys})> startNew({
     required String cloud,
     required SyncStore store,
     required String ownerTag,
     String? password,
     RecoveryKey? recovery,
+    Future<void> Function(String setId, SyncKeys keys)? keep,
+    SyncWatch watch = const SyncWatch(),
   }) =>
       _alone(() async {
         _mustBeAllowed();
@@ -101,7 +107,14 @@ class OwnSyncEngine {
         final keys = SyncKeys.generate();
         final setId = _newId();
         final header = await SyncSetHeader.create(keys, ownerTag: ownerTag, password: password, recovery: recovery);
-        final made = await store.putNew(setId, name: _newId(), tag: SyncSetHeader.tag, bytes: header.encode());
+        final made =
+            await store.putNew(setId, name: await store.newName(), tag: SyncSetHeader.tag, bytes: header.encode());
+        try {
+          await keep?.call(setId, keys);
+        } on Object {
+          await store.delete(setId, made.name);
+          rethrow;
+        }
         final policy = SyncPolicy.empty(baseScope: _newId()).withMember(
           SyncPolicy.selfProfile,
           isOn: true,
@@ -110,29 +123,42 @@ class OwnSyncEngine {
         );
         final clock = ClockCorrection.between(phone: _now(), cloud: await store.serverTime());
         await _db.transaction(() async {
-          await _use(cloud, setId: setId, policy: policy, isJoined: true);
+          await _accounts.use(cloud, setId: setId, policy: policy, isJoined: true);
           await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: setId).rememberHeader(made);
           await _accounts.setSeen(cloud, header: made.name);
           await _accounts.keepClock(clock);
         });
+        await _firstLook(watch);
         return (setId: setId, keys: keys);
       });
 
   /// Uses a copy another phone made, after the patient said it is theirs.
-  Future<void> join({required String cloud, required String setId}) => _alone(() async {
+  Future<void> join({required String cloud, required String setId, SyncWatch watch = const SyncWatch()}) =>
+      _alone(() async {
         _mustBeAllowed();
         if (await _accounts.copyIn(cloud) != null) throw const OwnSyncAlreadyOnException();
-        await _db.transaction(() => _use(cloud, setId: setId, policy: null, isJoined: false));
+        await _accounts.use(cloud, setId: setId, policy: null, isJoined: false);
+        await _firstLook(watch);
       });
 
-  /// Uses a copy, and when it is the first records what is here as it is now:
+  /// Records what is here as it is now, when sync has just been turned on:
   /// what the patient changes from here on can then be told from the rest.
-  Future<void> _use(String cloud, {required String setId, required SyncPolicy? policy, required bool isJoined}) async {
-    final isFirst = (await _accounts.copies()).isEmpty;
-    await _accounts.use(cloud, setId: setId, policy: policy, isJoined: isJoined);
-    if (!isFirst) return;
-    await _look();
-    await _accounts.comparedEverything();
+  /// Stopped half-way, the next [run] does what is left.
+  Future<void> _firstLook(SyncWatch watch) async {
+    if (!await _accounts.isFullScan()) return;
+    final now = _now();
+    final at = await _toCloudTime(now);
+    final phone = await _accounts.phoneId();
+    final capture = ChangeCapture(_db, _userId);
+    try {
+      await capture.prepare(now: now, at: at, phone: phone, watch: watch);
+      await _db.transaction(() async {
+        await capture.run(now: _now(), at: at, phone: phone, watch: watch);
+        await _accounts.comparedEverything();
+      });
+    } on SyncStoppedException {
+      // `full_scan` stays set.
+    }
   }
 
   /// "Same person?": [cloudProfile] is [localProfile] here.
@@ -181,7 +207,12 @@ class OwnSyncEngine {
   /// of the cloud comes back as a state, never as an error.
   ///
   /// [keys] null: this phone has none yet and must ask for the password.
-  Future<SyncRunResult> run({required String cloud, required SyncStore store, required SyncKeys? keys}) =>
+  Future<SyncRunResult> run({
+    required String cloud,
+    required SyncStore store,
+    required SyncKeys? keys,
+    SyncWatch watch = const SyncWatch(),
+  }) =>
       _alone(() async {
         if (!allowed()) return const SyncRunResult(state: OwnSyncState.off);
         if (keys == null) return const SyncRunResult(state: OwnSyncState.needsPassword);
@@ -194,6 +225,7 @@ class OwnSyncEngine {
           now: _now,
           kinds: _kinds,
           mayAddProfile: _mayAddProfile,
+          watch: watch,
         )();
       });
 
@@ -248,13 +280,18 @@ class OwnSyncEngine {
 
   Future<void> _look({Set<KindOfProfile> confirmed = const {}}) async {
     final now = _now();
-    final offset = (await _accounts.cloudTime(now)).difference(now);
     await ChangeCapture(_db, _userId).run(
       now: now,
-      at: (t) => t.add(offset),
+      at: await _toCloudTime(now),
       phone: await _accounts.phoneId(),
       confirmed: confirmed,
     );
+  }
+
+  Future<DateTime Function(DateTime phoneTime)> _toCloudTime(DateTime now) async {
+    final offset = (await _accounts.cloudTime(now)).difference(now);
+    DateTime toCloud(DateTime t) => t.add(offset);
+    return toCloud;
   }
 
   /// Forgets the missing items, so what the cloud has of them is new here.
@@ -391,7 +428,7 @@ class OwnSyncEngine {
         }),
       );
 
-  static String _newId() => '${SyncStamp.newPhoneId()}${SyncStamp.newPhoneId()}';
+  static String _newId() => SyncStamp.newObjectName();
 }
 
 /// The changes a patient can make to a choice list, all at one moment.

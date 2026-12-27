@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../google_sign_in_gate.dart';
 import '../storage_usage.dart';
 import 'backup_store.dart';
+import 'drive_errors.dart';
 
 /// [BackupStore] in the user's private Google Drive `appDataFolder`. The path
 /// is the Drive file name, verbatim.
@@ -89,7 +90,7 @@ class DriveBackupStore implements BackupStore {
         );
       }
     } on drive.DetailedApiRequestError catch (e) {
-      if (_isQuota(e)) throw const BackupStoreQuotaException();
+      if (e.isStorageFull) throw const BackupStoreQuotaException();
       rethrow;
     }
   }
@@ -139,7 +140,7 @@ class DriveBackupStore implements BackupStore {
       await api.files.delete(id);
     } on drive.DetailedApiRequestError catch (e) {
       if (e.status == 404) return;
-      if (!_isRateLimited(e) || attempt >= _deleteAttempts) rethrow;
+      if (!e.isRateLimited || attempt >= _deleteAttempts) rethrow;
       await _delay(_firstBackoff * (1 << (attempt - 1)));
       return _deleteId(api, id, attempt + 1);
     }
@@ -189,13 +190,6 @@ class DriveBackupStore implements BackupStore {
   }
 
   static String _escape(String s) => s.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
-
-  static bool _isQuota(drive.DetailedApiRequestError e) =>
-      e.status == 403 && e.errors.any((x) => x.reason == 'storageQuotaExceeded');
-
-  static bool _isRateLimited(drive.DetailedApiRequestError e) =>
-      e.status == 429 ||
-      (e.status == 403 && e.errors.any((x) => x.reason == 'rateLimitExceeded' || x.reason == 'userRateLimitExceeded'));
 }
 
 /// The store's client and how many calls are using it; closed once released

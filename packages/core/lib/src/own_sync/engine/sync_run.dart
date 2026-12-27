@@ -23,6 +23,7 @@ import 'sync_accounts.dart';
 import 'sync_apply.dart';
 import 'sync_body.dart';
 import 'sync_run_result.dart';
+import 'sync_watch.dart';
 
 /// One run against one cloud: read the choices, read what changed, merge,
 /// write back, tidy up. It may stop anywhere; the next run carries on.
@@ -39,6 +40,7 @@ class SyncRun {
     required this.now,
     required this.kinds,
     required this.mayAddProfile,
+    this.watch = const SyncWatch(),
   })  : _db = db,
         _userId = userId,
         _store = store,
@@ -57,6 +59,7 @@ class SyncRun {
   /// The kinds that sync in this version of the app.
   final Set<SyncKind> kinds;
   final Future<bool> Function(String localProfile) mayAddProfile;
+  final SyncWatch watch;
   final SyncAccounts _accounts;
   final ItemStates _states;
   final ItemRows _rows;
@@ -78,6 +81,8 @@ class SyncRun {
     if (await _accounts.isPaused()) return _all(OwnSyncState.pausedAccount, copy.policy);
     try {
       return await _run(copy);
+    } on SyncStoppedException {
+      return _all(OwnSyncState.notSyncedYet, (await _accounts.copyIn(cloud))?.policy);
     } on SyncTooNewException {
       return _all(OwnSyncState.appTooOld, copy.policy);
     } on SyncWrongKeyException {
@@ -131,10 +136,14 @@ class SyncRun {
     await _writePolicy(policy);
     final unknown = await _merge(opened);
     final nowPaused = await _capture.paused();
-    await inTurn(
-      tags.entries.where((t) => !nowPaused.contains((kind: t.value.scope.kind, profile: t.value.scope.profile))),
-      (t) => _writeBucket(t.value.scope, t.value.index, t.key),
-    );
+    final mine = tags.entries
+        .where((t) => !nowPaused.contains((kind: t.value.scope.kind, profile: t.value.scope.profile)))
+        .toList();
+    await inTurn(mine.indexed, (t) async {
+      final (index, MapEntry(key: tag, value: bucket)) = t;
+      await watch.report(SyncStep.sending, index, mine.length);
+      await _writeBucket(bucket.scope, bucket.index, tag);
+    });
     await _removeFormer(policy);
 
     final stale = await _staleScopes(tags);
@@ -271,10 +280,12 @@ class SyncRun {
   /// unmerged, and is tried again, until a listing says it was removed. A
   /// damaged one is reported and never removed.
   Future<({List<_Opened> opened, List<KnownObject> damaged, List<KnownObject> unread})> _open(Set<String> tags) async {
-    final waiting = (await _objects.all()).where((o) => !o.isMerged && tags.contains(o.tag));
+    final waiting = (await _objects.all()).where((o) => !o.isMerged && tags.contains(o.tag)).toList();
     final damaged = <KnownObject>[];
     final unread = <KnownObject>[];
-    final opened = await inTurn(waiting, (object) async {
+    final opened = await inTurn(waiting.indexed, (o) async {
+      final (index, object) = o;
+      await watch.report(SyncStep.reading, index, waiting.length);
       final bytes = await _objects.bytesOf(object);
       if (bytes == null) {
         unread.add(object);
@@ -294,41 +305,92 @@ class SyncRun {
 
   // Merging.
 
-  /// Takes in this phone's own changes, then the cloud's, in one transaction.
-  /// Gives the cloud's profiles that are not known here.
-  Future<Set<String>> _merge(List<_Opened> opened) => _db.transaction(() async {
-        await _look();
-        final mustRetry = await _accounts.isFullScan();
-        final incoming = opened.expand((o) => o.items).groupListsBy((i) => i.key);
-        final waiting = mustRetry || opened.isNotEmpty
-            ? (await _states.held()).where((s) => syncEntityNamed(s.entity) != null).map((s) => s.key)
-            : const <ItemKey>[];
-        final known = await _known({...incoming.keys, ...waiting});
-        final arrivals = {...incoming.keys, ...waiting}
-            .map((key) => _joined(key, incoming[key] ?? const [], known[key] ?? const {}))
-            .nonNulls
-            .toList();
-        final isJoined = await _accounts.isJoined(cloud);
-        final ids = await CloudIds.load(_db, _userId);
-        await SyncApply(
-          _db,
-          _userId,
-          now: now(),
-          addsProfiles: isJoined || ids.profiles.length <= 1,
-        ).run(arrivals);
-        await Future.forEach(
-          opened,
-          (o) => _objects.markMerged(o.object, content: SyncBody.fingerprintOf(o.body)),
+  /// Takes in this phone's own changes, then the cloud's, a few objects at a
+  /// time, each part in one transaction. Gives the cloud's profiles that are
+  /// not known here.
+  Future<Set<String>> _merge(List<_Opened> opened) async {
+    await _capture.prepare(now: now(), at: _correction.apply, phone: _phone, watch: watch);
+    final ids = await CloudIds.load(_db, _userId);
+    final addsProfiles = await _accounts.isJoined(cloud) || ids.profiles.length <= 1;
+    final parts = _partsOf(opened);
+    final total = opened.map((o) => o.items.length).sum;
+    await inTurn(parts.indexed, (p) async {
+      final (index, part) = p;
+      if (total > 0) {
+        await watch.report(
+          SyncStep.adding,
+          parts.take(index).expand((p) => p).map((o) => o.items.length).sum,
+          total,
         );
-        final after = await CloudIds.load(_db, _userId);
-        final unknown = (await _states.held())
-            .map((s) => s.profile)
-            .where((p) => p.isNotEmpty && after.profileIn(p) == null)
-            .toSet();
-        if (!isJoined && unknown.isEmpty) await _accounts.setJoined(cloud);
-        if (mustRetry) await _accounts.comparedEverything();
-        return unknown;
-      });
+      }
+      return _db.transaction(() => _mergePart(part, addsProfiles: addsProfiles, isFirst: index == 0));
+    });
+    final mustRetry = await _accounts.isFullScan();
+    if (mustRetry || opened.isNotEmpty) await _retryHeld(addsProfiles: addsProfiles);
+    return _db.transaction(() async {
+      final after = await CloudIds.load(_db, _userId);
+      final unknown =
+          (await _states.held()).map((s) => s.profile).where((p) => p.isNotEmpty && after.profileIn(p) == null).toSet();
+      if (!await _accounts.isJoined(cloud) && unknown.isEmpty) await _accounts.setJoined(cloud);
+      if (mustRetry) await _accounts.comparedEverything();
+      return unknown;
+    });
+  }
+
+  /// What waited for something else: that may have come with any of the parts.
+  /// In the order that puts what others hang on first.
+  Future<void> _retryHeld({required bool addsProfiles}) async {
+    final order = Map.fromEntries(kSyncEntities.indexed.map((e) => MapEntry(e.$2.name, e.$1)));
+    final waiting = (await _states.held())
+        .where((s) => order.containsKey(s.entity))
+        .map((s) => s.key)
+        .toSet()
+        .sorted((a, b) => order[a.entity]!.compareTo(order[b.entity]!));
+    await inTurn(waiting.slices(SyncWatch.itemsAtOnce), (keys) async {
+      await watch.pause();
+      await _db.transaction(() => _apply(const [], keys: keys, addsProfiles: addsProfiles));
+    });
+  }
+
+  /// Whose data it is comes first and in one part: whether a family member is
+  /// new is decided once. There is always one part, for this phone's changes.
+  static List<List<_Opened>> _partsOf(List<_Opened> opened) {
+    final people = opened.where((o) => o.isAboutPeople).toList();
+    final parts = [people];
+    var items = SyncWatch.itemsAtOnce;
+    for (final object in opened.whereNot((o) => o.isAboutPeople)) {
+      if (items >= SyncWatch.itemsAtOnce) {
+        parts.add([]);
+        items = 0;
+      }
+      parts.last.add(object);
+      items += object.items.length;
+    }
+    return parts;
+  }
+
+  Future<void> _mergePart(List<_Opened> part, {required bool addsProfiles, required bool isFirst}) async {
+    await _look(isRepeated: !isFirst);
+    await _apply(part.expand((o) => o.items), addsProfiles: addsProfiles);
+    await Future.forEach(
+      part,
+      (o) => _objects.markMerged(o.object, content: SyncBody.fingerprintOf(o.body)),
+    );
+  }
+
+  /// Joins [items], and what is known of [keys], with this phone's data.
+  Future<void> _apply(
+    Iterable<StoredItem> items, {
+    required bool addsProfiles,
+    Iterable<ItemKey> keys = const [],
+  }) async {
+    final incoming = items.groupListsBy((i) => i.key);
+    final all = {...incoming.keys, ...keys};
+    final known = await _known(all);
+    final arrivals =
+        all.map((key) => _joined(key, incoming[key] ?? const [], known[key] ?? const {})).nonNulls.toList();
+    await SyncApply(_db, _userId, now: now(), addsProfiles: addsProfiles, watch: watch).run(arrivals);
+  }
 
   /// The states of [keys] with their values, by item and kind.
   Future<Map<ItemKey, Map<String, StoredItem>>> _known(Set<ItemKey> keys) async {
@@ -381,7 +443,8 @@ class SyncRun {
   static String _text(Map<String, ItemState> states) =>
       canonicalJson(states.map((k, s) => MapEntry(k, s.toJson(forCloud: true)..remove(ItemState.carriedKey))));
 
-  Future<void> _look() => _capture.run(now: now(), at: _correction.apply, phone: _phone);
+  Future<void> _look({bool isRepeated = false}) =>
+      _capture.run(now: now(), at: _correction.apply, phone: _phone, watch: watch, isRepeated: isRepeated);
 
   // Writing.
 
@@ -443,6 +506,7 @@ class SyncRun {
     await _db.transaction(_look);
     final byTag = (await _objects.all()).groupListsBy((o) => o.tag);
     final stale = await inTurn(tags.entries.groupListsBy((t) => t.value.scope).entries, (s) async {
+      await watch.pause();
       final revisions = await _states.revisions(kind: s.key.kind, profile: s.key.profile, buckets: s.key.buckets);
       return s.value.any((t) {
         final revision = revisions[t.value.index];
@@ -509,6 +573,9 @@ class _Opened {
   final KnownObject object;
   final Map<String, Object?> body;
   final List<StoredItem> items;
+
+  /// A profile's card or the family groups.
+  bool get isAboutPeople => const ['card', 'groups'].contains(body['k']);
 }
 
 class _Bucket {

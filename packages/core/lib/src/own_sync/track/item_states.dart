@@ -56,6 +56,14 @@ class ItemStates {
           if (itemIds != null) Variable.withString(jsonEncode(itemIds.toList())),
         ]);
 
+  /// The ids of the items of [entity] that are known.
+  Future<Set<String>> knownIds(String entity) async => (await _db.customSelect(
+        'SELECT DISTINCT item_id FROM own_sync_version WHERE user_id = ? AND entity = ?',
+        variables: [Variable.withString(_userId), Variable.withString(entity)],
+      ).get())
+          .map((r) => r.read<String>('item_id'))
+          .toSet();
+
   Future<List<StoredItem>> inBucket({
     required String kind,
     required String profile,

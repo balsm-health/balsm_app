@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../clock/sync_stamp.dart';
 import '../engine/in_turn.dart';
+import '../engine/sync_watch.dart';
 import '../merge/item_merge.dart';
 import '../merge/item_state.dart';
 import '../model/sync_entity.dart';
@@ -38,41 +39,108 @@ class ChangeCapture {
   /// of a profile, gone in one look is asked about before it is sent.
   static const guardedCount = 20;
 
+  /// The long part of a full look, ahead of it and in small transactions:
+  /// gives what was never looked at its starting version, the same one [run]
+  /// would give it. May stop anywhere and be repeated; [run] still has to
+  /// follow, and then finds little to write.
+  Future<void> prepare({
+    required DateTime now,
+    required DateTime Function(DateTime phoneTime) at,
+    required String phone,
+    required SyncWatch watch,
+  }) async {
+    if (!await _isFull()) return;
+    final before = await CloudIds.load(_db, _userId);
+    final unseen = await inTurn(kSyncEntities, (entity) async {
+      final known = await _states.knownIds(entity.name);
+      final ids = await _rows.idsOf(entity);
+      return ids.where((id) => !known.contains(before.itemOut(entity, id) ?? id)).slices(SyncWatch.itemsAtOnce).map(
+            (part) => (entity: entity, ids: part),
+          );
+    });
+    final parts = unseen.expand((p) => p).toList();
+    final total = parts.map((p) => p.ids.length).sum;
+    await Future.forEach(parts.indexed, (p) async {
+      final (index, part) = p;
+      await watch.report(SyncStep.looking, parts.take(index).map((p) => p.ids.length).sum, total);
+      await _db.transaction(() async {
+        final ids = await CloudIds.load(_db, _userId);
+        final marks = Map.fromEntries(part.ids.map((id) => MapEntry(id, _timeUnknown)));
+        final look = await _look(part.entity, ids, marks, isFull: false);
+        await _keepChanges(look, now: now, at: at, phone: phone, isFull: true, paused: await paused());
+      });
+    });
+    if (total > 0) await watch.report(SyncStep.looking, total, total);
+  }
+
   /// Must run inside a transaction with whatever relies on the result. The
   /// account's `full_scan` stays set: clear it once what is held was tried
   /// again too.
   ///
   /// [at] turns this phone's time into the cloud's. Deletions in [confirmed]
-  /// were made on purpose.
+  /// were made on purpose. [isRepeated]: everything was compared a moment ago,
+  /// by the same work, so only what is marked needs a look.
   Future<void> run({
     required DateTime now,
     required DateTime Function(DateTime phoneTime) at,
     required String phone,
     Set<KindOfProfile> confirmed = const {},
+    SyncWatch watch = const SyncWatch(),
+    bool isRepeated = false,
   }) async {
-    final isFull = await _isFull();
+    final isFull = !isRepeated && await _isFull();
     final marks = await _marks();
     if (!isFull && marks.isEmpty) return;
     final ids = await CloudIds.load(_db, _userId);
-    final looks = await inTurn(
-      kSyncEntities,
-      (e) => _look(e, ids, marks[e.table] ?? const {}, isFull: isFull),
-    );
+    final looks = await inTurn(kSyncEntities, (e) async {
+      if (isFull) await watch.pause();
+      return _look(e, ids, marks[e.table] ?? const {}, isFull: isFull);
+    });
     final before = await paused();
     final paused_ = {...before.difference(confirmed), ...await _guard(looks, confirmed)};
-    DateTime? when(int? mark) => mark == null || mark == _timeUnknown
-        ? null
-        : at(mark > now.millisecondsSinceEpoch ? now : DateTime.fromMillisecondsSinceEpoch(mark));
+    DateTime? when(int? mark) => _when(mark, now, at);
     await Future.forEach(looks, (look) async {
       await Future.forEach(look.forgotten, _forget);
-      await Future.forEach(look.present, (row) async {
-        if (paused_.contains(look.scopeOf(row))) return;
+      await _keepChanges(look, now: now, at: at, phone: phone, isFull: isFull, paused: paused_, watch: watch);
+      await Future.forEach(look.gone, (family) async {
+        if (paused_.contains(_Look.scopeOfFamily(family))) return;
+        final item = family.values.first;
+        await _states.keep(
+          item.key,
+          _deleted(look.entity, family, at: when(look.marks[look.localIdOf(item.itemId)]), phone: phone),
+          profile: item.profile,
+          live: null,
+        );
+      });
+    });
+    await _forgetMarks(looks, marks, paused_);
+  }
+
+  static DateTime? _when(int? mark, DateTime now, DateTime Function(DateTime phoneTime) at) =>
+      mark == null || mark == _timeUnknown
+          ? null
+          : at(mark > now.millisecondsSinceEpoch ? now : DateTime.fromMillisecondsSinceEpoch(mark));
+
+  /// Remembers what the rows of [look] say that is new.
+  Future<void> _keepChanges(
+    _Look look, {
+    required DateTime now,
+    required DateTime Function(DateTime phoneTime) at,
+    required String phone,
+    required bool isFull,
+    required Set<KindOfProfile> paused,
+    SyncWatch? watch,
+  }) =>
+      Future.forEach(look.present.indexed, (r) async {
+        final (index, row) = r;
+        if (index % SyncWatch.itemsAtOnce == SyncWatch.itemsAtOnce - 1) await watch?.pause();
+        if (paused.contains(look.scopeOf(row))) return;
         final family = look.families[row.itemId] ?? const {};
         final change = _changed(
           look.entity,
           row,
           family,
-          at: when(look.marks[row.localId]),
+          at: _when(look.marks[row.localId], now, at),
           now: at(now),
           phone: phone,
           isFull: isFull,
@@ -88,19 +156,6 @@ class ChangeCapture {
         // The row is written when everything is compared.
         if (change.isBehind) await _compareAll();
       });
-      await Future.forEach(look.gone, (family) async {
-        if (paused_.contains(_Look.scopeOfFamily(family))) return;
-        final item = family.values.first;
-        await _states.keep(
-          item.key,
-          _deleted(look.entity, family, at: when(look.marks[look.localIdOf(item.itemId)]), phone: phone),
-          profile: item.profile,
-          live: null,
-        );
-      });
-    });
-    await _forgetMarks(looks, marks, paused_);
-  }
 
   /// In place of a time in `own_sync_dirty`: look at the item, but nobody
   /// knows when it changed.
