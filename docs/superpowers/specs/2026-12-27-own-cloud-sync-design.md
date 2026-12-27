@@ -72,7 +72,8 @@ Verified on `feat/cloud-backup` at `f0eb435`.
 SQLite's behaviour with these writes was checked on SQLite 3.55 with foreign keys on: `INSERT OR REPLACE` fires the
 insert trigger but not the delete trigger, does cascade to child rows, and fires their delete triggers;
 `INSERT OR IGNORE` on an existing row fires nothing. So a trigger must only mean "look at this item again", and the
-engine must compare the item's real state. The app bundles its own SQLCipher, so phase 1 repeats this check there.
+engine must compare the item's real state. The app bundles its own SQLCipher; the same check there (SQLite 3.55, cipher
+4.22) gives the same results and is now a test, `app/test/own_sync/sync_triggers_sqlcipher_test.dart`.
 
 ## 3. Data model: what each kind holds
 
@@ -155,6 +156,8 @@ profile vanish in one look, nothing is sent: that kind pauses and asks, "Were th
 - Both clouds return their own time (record or file dates). If the phone is off by more than five minutes, changes
   waiting to be sent are corrected by that difference. A stamp that claims to be later than the cloud's own time for
   that upload is treated as that time, so a phone set to 2030 cannot win forever.
+- A phone that is *ahead* is corrected however small the difference. A test showed why: a change stamped four minutes in
+  the future was read as earlier on the other phone, and an edit made there after seeing it lost.
 
 ### Merging
 
@@ -175,7 +178,14 @@ iPhone to iCloud to another iPhone.
 | Primary emergency contact | Two after merging | The newer stays primary |
 
 "The patient is asked" means a review card, "Changed on two phones", with both versions and the time of each. It stays
-until answered. The version not in use is kept in `own_sync_conflict`, on the phone only, until then.
+until answered.
+
+**Changed while building.** The first design kept the version not in use on the phone only, in `own_sync_conflict`. Then
+only the phone that saw both could ask, and an answer given elsewhere could not reach it. So all versions that did not
+know of each other travel inside the item, encrypted like the rest, until an answer that has seen them all replaces them.
+Any of the patient's phones can ask, and one answer ends the question on all. There is no `own_sync_conflict` table;
+`own_sync_version.needs_review` marks the items. An ordinary edit of a waiting item keeps the question open, unless the
+edit would lose to the other version.
 
 ### Doses
 
@@ -200,13 +210,29 @@ until answered. The version not in use is kept in `own_sync_conflict`, on the ph
 - Two things we say plainly: **older backups still contain the item** until they age out (about five weeks), and Apple
   and Google may keep internal copies for a time, which stay encrypted.
 
+### Sync's own tables
+
+In the encrypted database, and part of its backup. Nothing is written to them until sync is turned on.
+
+| Table | Holds |
+|---|---|
+| `own_sync_installation` | This installation's random id. Emptied by a restore, which makes the next run take a new one and read everything again |
+| `own_sync_account` | Which accounts sync, whether one is paused, whether everything must be compared |
+| `own_sync_cloud` | The synced copy used in each cloud, its choice list, and how far it was read |
+| `own_sync_profile` | Which profile here is which in the cloud, where the ids differ |
+| `own_sync_version` | Stamps and hashes of each item; values only where the item's own row does not hold them |
+| `own_sync_object` | The objects known to be in the cloud. Emptied by a restore |
+| `own_sync_paused` | Kinds waiting for "Were these deleted on purpose?" |
+| `own_sync_dirty`, `own_sync_suspended` | The triggers' marks; whether tracking is suspended |
+
 ## 5. How it is stored in the cloud
 
 ### Objects
 
 A *bucket* is one share of one kind of one profile. Items are spread over buckets by a hash of their id: 32 for doses,
-16 for readings and check-ins, 4 for the rest (starting numbers, measured in phase 1). Logging one dose then rewrites a
-few kilobytes, not the history.
+16 for readings and check-ins, 4 for the rest. Logging one dose then rewrites a few kilobytes, not the history.
+
+@@MEASURE@@
 
 ```text
 sync/<set id>/<random name>      encrypted object

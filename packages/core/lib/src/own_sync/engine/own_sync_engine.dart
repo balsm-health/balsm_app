@@ -99,9 +99,14 @@ class OwnSyncEngine {
         final setId = _newId();
         final header = await SyncSetHeader.create(keys, ownerTag: ownerTag, password: password, recovery: recovery);
         await store.putNew(setId, name: _newId(), tag: SyncSetHeader.tag, bytes: header.encode());
-        final policy = SyncPolicy.empty(baseScope: _newId())
-            .withMember(SyncPolicy.selfProfile, isOn: true, at: _now(), phone: await _accounts.phoneId());
+        final policy = SyncPolicy.empty(baseScope: _newId()).withMember(
+          SyncPolicy.selfProfile,
+          isOn: true,
+          at: await store.serverTime(),
+          phone: await _accounts.phoneId(),
+        );
         await _accounts.use(cloud, setId: setId, policy: policy, isJoined: true);
+        await _accounts.keepClock(ClockCorrection.between(phone: _now(), cloud: await store.serverTime()));
         return (setId: setId, keys: keys);
       });
 
@@ -130,7 +135,7 @@ class OwnSyncEngine {
   /// Changes the choices in [cloud]. They reach the cloud, and what was turned
   /// off leaves it, at the next [run].
   Future<void> updatePolicy(String cloud, SyncPolicy Function(SyncPolicy policy, PolicyEdits edits) change) async {
-    final edits = PolicyEdits._(_now(), await _accounts.phoneId());
+    final edits = PolicyEdits._(await _accounts.cloudTime(_now()), await _accounts.phoneId());
     await _db.transaction(() async {
       final policy = await policyOf(cloud);
       if (policy == null) throw StateError('the choices were not read yet');
@@ -146,8 +151,8 @@ class OwnSyncEngine {
   /// [keys] null: this phone has none yet and must ask for the password.
   Future<SyncRunResult> run({required String cloud, required SyncStore store, required SyncKeys? keys}) =>
       _alone(() async {
-        if (!allowed()) return const SyncRunResult(state: SyncState.off);
-        if (keys == null) return const SyncRunResult(state: SyncState.needsPassword);
+        if (!allowed()) return const SyncRunResult(state: OwnSyncState.off);
+        if (keys == null) return const SyncRunResult(state: OwnSyncState.needsPassword);
         return SyncRun(
           db: _db,
           userId: _userId,
@@ -201,12 +206,16 @@ class OwnSyncEngine {
         }),
       );
 
-  Future<void> _look({Set<KindOfProfile> confirmed = const {}}) async => ChangeCapture(_db, _userId).run(
-        now: _now(),
-        at: (t) => t,
-        phone: await _accounts.phoneId(),
-        confirmed: confirmed,
-      );
+  Future<void> _look({Set<KindOfProfile> confirmed = const {}}) async {
+    final now = _now();
+    final offset = (await _accounts.cloudTime(now)).difference(now);
+    await ChangeCapture(_db, _userId).run(
+      now: now,
+      at: (t) => t.add(offset),
+      phone: await _accounts.phoneId(),
+      confirmed: confirmed,
+    );
+  }
 
   /// Forgets the missing items, so what the cloud has of them is new here.
   Future<void> _bringBack(KindOfProfile scope) async {
@@ -316,7 +325,8 @@ class OwnSyncEngine {
           final item = family.where((s) => s.state.hasContent).firstOrNull;
           if (item == null) return;
           final state = ItemStates.withRowValues(item.state, await _rowOf(item));
-          final stamp = SyncStamp.next(_now(), await _accounts.phoneId(), after: state.allSeen.stamps);
+          final stamp =
+              SyncStamp.next(await _accounts.cloudTime(_now()), await _accounts.phoneId(), after: state.allSeen.stamps);
           final merged = ItemMerge(syncEntityNamed(item.entity)).resolve({
             ...Map.fromEntries(family.map((s) => MapEntry(s.kind, s.state))),
             item.kind: decide(state, stamp),

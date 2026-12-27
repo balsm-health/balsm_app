@@ -74,24 +74,29 @@ class SyncRun {
 
   Future<SyncRunResult> call() async {
     final copy = await _accounts.copyIn(cloud);
-    if (copy == null) return const SyncRunResult(state: SyncState.off);
-    if (await _accounts.isPaused()) return _all(SyncState.pausedAccount, copy.policy);
+    if (copy == null) return const SyncRunResult(state: OwnSyncState.off);
+    if (await _accounts.isPaused()) return _all(OwnSyncState.pausedAccount, copy.policy);
     try {
       return await _run(copy);
     } on SyncTooNewException {
-      return _all(SyncState.appTooOld, copy.policy);
+      return _all(OwnSyncState.appTooOld, copy.policy);
     } on SyncWrongKeyException {
-      return _all(SyncState.needsPassword, copy.policy);
+      return _all(OwnSyncState.needsPassword, copy.policy);
     } on SyncStoreException catch (e) {
       return _all(
         switch (e) {
-          SyncOfflineException() => SyncState.offline,
-          SyncSignedOutException() => SyncState.signedOut,
-          SyncStoreFullException() => SyncState.cloudFull,
-          SyncStoreFailedException() => SyncState.failed,
+          SyncOfflineException() => OwnSyncState.offline,
+          SyncSignedOutException() => OwnSyncState.signedOut,
+          SyncStoreFullException() => OwnSyncState.cloudFull,
+          SyncStoreFailedException() => OwnSyncState.failed,
         },
         (await _accounts.copyIn(cloud))?.policy,
       );
+    } on Object catch (e) {
+      final left = await _accounts.copyIn(cloud);
+      // Signed out, or sync was ended, while the run was under way.
+      if (left == null) return const SyncRunResult(state: OwnSyncState.off);
+      return _all(OwnSyncState.failed, left.policy, error: e.runtimeType);
     }
   }
 
@@ -99,14 +104,15 @@ class SyncRun {
     _phone = await _accounts.phoneId();
     final cloudTime = await _store.serverTime();
     _correction = ClockCorrection.between(phone: now(), cloud: cloudTime);
+    await _accounts.keepClock(_correction);
     _objects = CloudObjects(_db, _store, userId: _userId, cloud: cloud, setId: copy.setId);
     // Read again: taking a new phone id forgets where the last look ended.
     await _objects.refresh((await _accounts.copyIn(cloud))!.cursor, cloudTime: cloudTime);
-    if (!await _hasHeader()) return _all(SyncState.copyGone, copy.policy);
+    if (!await _hasHeader()) return _all(OwnSyncState.copyGone, copy.policy);
 
     final before = copy.policy;
     final policy = await _readPolicy();
-    if (policy == null) return _all(SyncState.notSyncedYet, before);
+    if (policy == null) return _all(OwnSyncState.notSyncedYet, before);
     final scopes = policy.scopes.where((s) => _supports(s.kind)).toSet();
     final tags = await _tagsOf(scopes);
     final paused = await _capture.paused();
@@ -128,25 +134,25 @@ class SyncRun {
           (s) => _status(
             s,
             nowPaused.contains((kind: s.kind, profile: s.profile))
-                ? SyncState.pausedDeletions
+                ? OwnSyncState.pausedDeletions
                 : damaged.any((o) => tags[o.tag]?.scope == s)
-                    ? SyncState.failed
+                    ? OwnSyncState.failed
                     : _isBehind || stale.contains(s) || unknown.contains(s.profile)
-                        ? SyncState.notSyncedYet
-                        : SyncState.synced,
+                        ? OwnSyncState.notSyncedYet
+                        : OwnSyncState.synced,
           ),
         );
     final turnedOff = _turnedOffElsewhere(before, policy);
-    final all = [...states, ...turnedOff.map((s) => _status(s, SyncState.turnedOffElsewhere))];
+    final all = [...states, ...turnedOff.map((s) => _status(s, OwnSyncState.turnedOffElsewhere))];
     final isDamaged = damaged.isNotEmpty;
-    final worst = isDamaged && !states.any((s) => s.state.index <= SyncState.failed.index)
-        ? SyncState.failed
-        : ScopeStatus.mostUrgent(states)?.state ?? SyncState.off;
+    final worst = isDamaged && !states.any((s) => s.state.index <= OwnSyncState.failed.index)
+        ? OwnSyncState.failed
+        : ScopeStatus.mostUrgent(states)?.state ?? OwnSyncState.off;
     return SyncRunResult(
       state: worst,
       scopes: all,
       unknownProfiles: unknown.toList(),
-      syncedAt: worst == SyncState.synced ? _correction.apply(now()) : null,
+      syncedAt: worst == OwnSyncState.synced ? _correction.apply(now()) : null,
     );
   }
 
@@ -406,12 +412,13 @@ class SyncRun {
         .where((s) => !on.contains((s.kind, s.profile)) && (SyncKind.tryParse(s.kind)?.isChoice ?? false));
   }
 
-  ScopeStatus _status(SyncScope s, SyncState state) =>
+  ScopeStatus _status(SyncScope s, OwnSyncState state) =>
       ScopeStatus(cloud: cloud, kind: s.kind, profile: s.profile, state: state);
 
   /// The run could not finish: everything that syncs here is in [state].
-  Future<SyncRunResult> _all(SyncState state, SyncPolicy? policy) async => SyncRunResult(
+  Future<SyncRunResult> _all(OwnSyncState state, SyncPolicy? policy, {Type? error}) async => SyncRunResult(
         state: state,
+        error: error,
         scopes: [
           ...?policy?.scopes
               .where((s) => _supports(s.kind) && (SyncKind.tryParse(s.kind)?.isChoice ?? false))
@@ -430,7 +437,7 @@ class SyncRun {
         .map((t) => t.value.scope)
         .where((s) => !on.contains((s.kind, s.profile)))
         .toSet()
-        .map((s) => _status(s, SyncState.waitingToRemove))
+        .map((s) => _status(s, OwnSyncState.waitingToRemove))
         .toList();
   }
 }

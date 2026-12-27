@@ -322,6 +322,27 @@ void main() {
     expect(await pair.world.readable(pair.drive), isNot(contains('invented.example')));
   });
 
+  group('a link added while the other phone deletes the care provider', () {
+    late OwnSyncState last;
+    setUp(() async {
+      await a.addProvider('x');
+      await pair.settle();
+      await b.write('DELETE FROM care_provider');
+      await a.write(
+        'INSERT INTO care_provider_file (id, care_provider_id, path, kind, created_at) '
+        "VALUES ('l', 'x', 'https://invented.example', 'link', 1)",
+      );
+      await b.sync(pair.drive);
+      last = (await a.sync(pair.drive)).state;
+    });
+
+    test('goes from the cloud with it', () async {
+      expect(await pair.world.readable(pair.drive), isNot(contains('invented.example')));
+    });
+
+    test('leaves nothing waiting', () => expect(last, OwnSyncState.synced));
+  });
+
   test("a care provider's attached file is not sent, nor removed where it is", () async {
     await a.addProvider('x');
     await a.write(
@@ -358,11 +379,11 @@ void main() {
   });
 
   group('what a run says', () {
-    test('synced, when all is done', () async => expect((await a.sync(pair.drive)).state, SyncState.synced));
+    test('synced, when all is done', () async => expect((await a.sync(pair.drive)).state, OwnSyncState.synced));
 
     test('off with the flag off', () async {
       a.flag = false;
-      expect((await a.sync(pair.drive)).state, SyncState.off);
+      expect((await a.sync(pair.drive)).state, OwnSyncState.off);
     });
 
     test('with the flag off the cloud is not even asked', () async {

@@ -5,10 +5,16 @@ import '../status/scope_status.dart';
 /// How a run ended. Holds no health data and is safe to log.
 @immutable
 class SyncRunResult {
-  const SyncRunResult({required this.state, this.scopes = const [], this.unknownProfiles = const [], this.syncedAt});
+  const SyncRunResult({
+    required this.state,
+    this.scopes = const [],
+    this.unknownProfiles = const [],
+    this.syncedAt,
+    this.error,
+  });
 
   /// What most needs attention.
-  final SyncState state;
+  final OwnSyncState state;
 
   /// Each kind of each profile that syncs in this cloud, and those another
   /// phone turned off.
@@ -22,6 +28,10 @@ class SyncRunResult {
   /// By the cloud's clock; null unless all is synced.
   final DateTime? syncedAt;
 
+  /// The kind of an unexpected error, for the logs. Never its message: a
+  /// database error quotes the values it was given.
+  final Type? error;
+
   @override
-  String toString() => 'SyncRunResult(${state.name})';
+  String toString() => 'SyncRunResult(${state.name}${error == null ? '' : ', $error'})';
 }

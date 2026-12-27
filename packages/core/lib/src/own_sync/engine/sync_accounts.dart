@@ -51,6 +51,11 @@ class SyncAccounts {
   Future<void> use(String cloud, {required String setId, required SyncPolicy? policy, required bool isJoined}) =>
       _db.transaction(() async {
         await _db.customStatement('INSERT OR IGNORE INTO own_sync_account (user_id) VALUES (?)', [_userId]);
+        // Left by a run that a sign-out cut short.
+        await _db.customStatement(
+          'DELETE FROM own_sync_object WHERE user_id = ? AND cloud = ?',
+          [_userId, cloud],
+        );
         await _db.customStatement(
           'INSERT INTO own_sync_cloud (user_id, cloud, set_id, policy, joined) VALUES (?, ?, ?, ?, ?)',
           [_userId, cloud, setId, _text(policy), if (isJoined) 1 else 0],
@@ -90,6 +95,36 @@ class SyncAccounts {
         await _db.customStatement('UPDATE own_sync_account SET full_scan = 1');
         return id;
       });
+
+  /// Remembers how far this phone's clock is off, for what is decided between
+  /// runs. The cloud's answer takes a varying moment to arrive, which is not
+  /// worth a write.
+  Future<void> keepClock(ClockCorrection correction) => _db.customStatement(
+        'UPDATE own_sync_account SET clock_offset = ? WHERE user_id = ? AND ABS(clock_offset - ?) > ?',
+        [
+          correction.offset.inMilliseconds,
+          _userId,
+          correction.offset.inMilliseconds,
+          _clockJitter.inMilliseconds,
+        ],
+      );
+
+  static const _clockJitter = Duration(seconds: 30);
+
+  /// [phoneTime] by the cloud's clock, as far as it is known. A little early
+  /// rather than late: a time later than the cloud's own reads differently on
+  /// the other phones.
+  Future<DateTime> cloudTime(DateTime phoneTime) async {
+    final offset = (await _db.customSelect(
+      'SELECT clock_offset FROM own_sync_account WHERE user_id = ?',
+      variables: [_user],
+    ).get())
+        .firstOrNull
+        ?.read<int>('clock_offset');
+    return phoneTime
+        .add(Duration(milliseconds: offset ?? 0))
+        .subtract((offset ?? 0) < 0 ? _clockJitter : Duration.zero);
+  }
 
   Future<bool> isPaused() => _flag('paused IS NOT NULL');
 

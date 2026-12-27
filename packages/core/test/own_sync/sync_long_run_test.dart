@@ -112,6 +112,36 @@ void main() {
     });
   });
 
+  group('decisions made on a phone ten years ahead', () {
+    late SimPair pair;
+    setUp(() async => pair = await SimPair.create(clockB: const Duration(days: 3650)));
+    tearDown(() => pair.world.close());
+
+    test('an answered question does not beat a later edit', () async {
+      await pair.a.addMedicine('m');
+      await pair.settle();
+      await pair.a.write("UPDATE medications SET dose_amount = '2'");
+      await pair.b.write("UPDATE medications SET dose_amount = '3'");
+      await pair.settle();
+      final review = (await pair.b.engine.reviews()).single;
+      await pair.b.engine.answerReview(review, use: {'plan': review.versions['plan']!.first});
+      await pair.settle();
+      await pair.a.write("UPDATE medications SET dose_amount = '4'");
+      await pair.settle();
+      expect(await pair.b.values('SELECT dose_amount FROM medications'), ['4']);
+    });
+
+    test('a choice made there does not beat a later one the other phone makes offline', () async {
+      await pair.b.choose(pair.drive, (p, e) => e.all(p, SyncKind.care, isOn: false));
+      pair.world.pass(const Duration(minutes: 5));
+      await pair.a.choose(pair.drive, (p, e) => e.own(p, self, SyncKind.care, isOn: true));
+      await pair.a.choose(pair.drive, (p, e) => e.all(p, SyncKind.care, isOn: false));
+      await pair.a.choose(pair.drive, (p, e) => e.all(p, SyncKind.care, isOn: true));
+      await pair.settle();
+      expect((await pair.b.engine.policyOf('drive'))!.defaults['care']!.isOn, isTrue);
+    });
+  });
+
   group('a phone away for a year', () {
     late SimPair pair;
     setUp(() async {
@@ -231,11 +261,11 @@ void main() {
       expect(await countOn(pair.b), 30);
     });
 
-    test('says so', () async => expect((await pair.a.sync(pair.drive)).state, SyncState.pausedDeletions));
+    test('says so', () async => expect((await pair.a.sync(pair.drive)).state, OwnSyncState.pausedDeletions));
 
     test('stays until answered', () async {
       await pair.settle();
-      expect((await pair.a.sync(pair.drive)).state, SyncState.pausedDeletions);
+      expect((await pair.a.sync(pair.drive)).state, OwnSyncState.pausedDeletions);
     });
 
     test('counts what is gone', () async {
@@ -260,7 +290,7 @@ void main() {
 
     test('is done after the answer', () async {
       await answer(onPurpose: false);
-      expect((await pair.a.sync(pair.drive)).state, SyncState.synced);
+      expect((await pair.a.sync(pair.drive)).state, OwnSyncState.synced);
     });
 
     test('a few deletions need no question', () async {
@@ -275,7 +305,7 @@ void main() {
   });
 
   group('three phones editing at random end the same', () {
-    for (final seed in Iterable<int>.generate(6)) {
+    void endsTheSame(int seed) {
       test('seed $seed', () async {
         final random = Random(seed);
         final world = SimWorld();
@@ -330,5 +360,7 @@ void main() {
         expect([await all(phones[1]), await all(phones[2])], [first, first]);
       });
     }
+
+    Iterable<int>.generate(6).forEach(endsTheSame);
   });
 }

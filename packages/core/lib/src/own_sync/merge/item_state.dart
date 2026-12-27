@@ -88,7 +88,7 @@ class GroupVersion {
       GroupVersion(stamp: stamp.clampedTo(ceiling), seen: seen.clampedTo(ceiling), value: value, hash: hash);
 }
 
-/// "This item is gone": deleted by the patient, or [withdrawn] from a kind
+/// "This item is gone": deleted by the patient, or withdrawn from a kind
 /// (the other phone keeps its copy). A random id and stamps, no health data.
 @immutable
 class RemovalMark {

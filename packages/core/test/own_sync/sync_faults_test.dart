@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 
+import 'package:core/core.dart' show discardOwner;
 import 'package:core/src/own_sync/crypto/sync_envelope.dart';
 import 'package:core/src/own_sync/crypto/sync_keys.dart';
 import 'package:core/src/own_sync/crypto/sync_set_header.dart';
+import 'package:core/src/own_sync/engine/sync_run_result.dart';
 import 'package:core/src/own_sync/policy/sync_policy.dart';
 import 'package:core/src/own_sync/status/scope_status.dart';
 import 'package:core/src/own_sync/store/sync_store.dart';
@@ -62,13 +64,8 @@ void main() {
         await a.sync(pair.drive);
         pair.drive.onCall = null;
         await pair.settle();
-        expect([
-          await all(a),
-          await all(b)
-        ], [
-          ['2-n', 'd1', 'd2'],
-          ['2-n', 'd1', 'd2'],
-        ]);
+        const everything = ['2-n', 'd1', 'd2'];
+        expect([await all(a), await all(b)], [everything, everything]);
       });
     });
 
@@ -137,7 +134,7 @@ void main() {
       pair.drive.overwrite(setId(), info.name, Uint8List.fromList([1, ...List.filled(100, 7)]));
     });
 
-    test('is said, not hidden', () async => expect((await b.sync(pair.drive)).state, SyncState.failed));
+    test('is said, not hidden', () async => expect((await b.sync(pair.drive)).state, OwnSyncState.failed));
 
     test('does not stop the others', () async {
       await b.sync(pair.drive);
@@ -165,28 +162,28 @@ void main() {
     await a.sync(pair.drive);
     final list = pair.drive.infosOf(setId()).firstWhere((i) => i.tag == tag);
     pair.drive.overwrite(setId(), list.name, Uint8List.fromList([1, ...List.filled(100, 7)]));
-    expect((await b.sync(pair.drive)).state, SyncState.failed);
+    expect((await b.sync(pair.drive)).state, OwnSyncState.failed);
   });
 
   test('a copy deleted in the cloud is gone, not made again', () async {
     await a.addProvider('x');
     pair.drive.vanish(setId());
-    expect([(await a.sync(pair.drive)).state, objects().length], [SyncState.copyGone, 0]);
+    expect([(await a.sync(pair.drive)).state, objects().length], [OwnSyncState.copyGone, 0]);
   });
 
   test('a copy that never listed all it wrote is not taken for gone at once', () async {
     pair.drive
       ..unlisted.addAll(objects().keys)
       ..expiredBefore = 1 << 30;
-    expect((await a.sync(pair.drive)).state, SyncState.synced);
+    expect((await a.sync(pair.drive)).state, OwnSyncState.synced);
   });
 
   group('the cloud refuses', () {
-    final refusals = <SyncState, SyncStoreException>{
-      SyncState.offline: const SyncOfflineException(),
-      SyncState.signedOut: const SyncSignedOutException(),
-      SyncState.cloudFull: const SyncStoreFullException(),
-      SyncState.failed: const SyncStoreFailedException(),
+    final refusals = <OwnSyncState, SyncStoreException>{
+      OwnSyncState.offline: const SyncOfflineException(),
+      OwnSyncState.signedOut: const SyncSignedOutException(),
+      OwnSyncState.cloudFull: const SyncStoreFullException(),
+      OwnSyncState.failed: const SyncStoreFailedException(),
     };
     refusals.entries.map((e) => (e.key, e.value)).forEach((refusal) {
       final (state, error) = refusal;
@@ -207,15 +204,48 @@ void main() {
     });
   });
 
+  group('signing out while a run is under way', () {
+    late SyncRunResult result;
+    late Set<String> before;
+    setUp(() async {
+      await a.addProvider('x', name: 'Findable Clinic');
+      before = objects().keys.toSet();
+      pair.drive.onCall = onceBefore('put', () => discardOwner(a.db, owner: a.user));
+      result = await a.sync(pair.drive);
+      pair.drive.onCall = null;
+    });
+
+    test('ends it', () => expect(result.state, OwnSyncState.off));
+
+    test('deletes nothing in the cloud', () => expect(before.difference(objects().keys.toSet()), isEmpty));
+
+    test('deletes nothing on the other phone', () async {
+      await b.addAllergy('y');
+      await b.sync(pair.drive);
+      expect((await b.sync(pair.drive)).state, OwnSyncState.synced);
+    });
+  });
+
+  group('an error nobody expected', () {
+    Future<SyncRunResult> run() {
+      pair.drive.onCall = (_, {required done}) => throw StateError('Findable Detail');
+      return a.sync(pair.drive);
+    }
+
+    test('is a failed run', () async => expect((await run()).state, OwnSyncState.failed));
+    test('says what kind it was', () async => expect((await run()).error, StateError));
+    test('never repeats its message', () async => expect('${await run()}', isNot(contains('Findable'))));
+  });
+
   test('a key that does not open the copy asks for the password', () async {
     final c = await pair.world.phone('c');
     await c.join(pair.drive);
     final result = await c.engine.run(cloud: 'drive', store: pair.drive, keys: SyncKeys.generate());
-    expect(result.state, SyncState.needsPassword);
+    expect(result.state, OwnSyncState.needsPassword);
   });
 
   test('no key asks for the password', () async {
-    expect((await a.engine.run(cloud: 'drive', store: pair.drive, keys: null)).state, SyncState.needsPassword);
+    expect((await a.engine.run(cloud: 'drive', store: pair.drive, keys: null)).state, OwnSyncState.needsPassword);
   });
 
   group('a newer app version', () {
@@ -234,7 +264,7 @@ void main() {
 
     test('wrote a format this one must not touch: update asked for', () async {
       await rewrite((body) => {...body, 'r': 99});
-      expect((await b.sync(pair.drive)).state, SyncState.appTooOld);
+      expect((await b.sync(pair.drive)).state, OwnSyncState.appTooOld);
     });
 
     test('wrote a format this one must not touch: nothing written', () async {
@@ -332,7 +362,7 @@ void main() {
           },
         ),
       );
-      expect((await b.sync(pair.drive)).state, SyncState.synced);
+      expect((await b.sync(pair.drive)).state, OwnSyncState.synced);
     });
   });
 

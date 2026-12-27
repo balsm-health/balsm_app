@@ -51,7 +51,7 @@ class MergeAsSeparateProfile extends MergeInto {
 /// installation (and `sync_outbox`'s ids are AUTOINCREMENT numbers, which
 /// would collide meaninglessly), the profile selection is the phone's own,
 /// and offline map packs are never in a backup's files.
-const kMergeSkippedTables = {
+const kMergeSkippedTables = <String>{
   'sync_outbox',
   'sync_cursor',
   'cache_entry',

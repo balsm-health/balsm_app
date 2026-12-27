@@ -12,7 +12,7 @@ in-memory fake). Each cloud holds one encrypted choice list that every phone rea
 
 **Spec:** [`../specs/2026-12-27-own-cloud-sync-design.md`](../specs/2026-12-27-own-cloud-sync-design.md)
 
-Status: go-ahead 2026-12-27; phase 1 in progress. The user's words: "Everything in the design: profile chips, Sync all,
+Status: go-ahead 2026-12-27; phase 1 done, phase 2 waits for the user's word. The user's words: "Everything in the design: profile chips, Sync all,
 Own choice, Mixed, Use the same as all profiles and the new-profiles switch. (Balsm cloud still will be gray)". Nothing
 in the design may be dropped, and nothing is ever sent to Balsm Cloud.
 
@@ -87,7 +87,7 @@ New folder `packages/core/lib/src/own_sync/`.
 | File | Responsibility |
 |---|---|
 | `model/sync_kind.dart`, `model/sync_entity.dart` | The ten kinds; the map from tables to kinds, field groups, child rows and files |
-| `clock/hybrid_clock.dart` | Stamps, order, correction against cloud time |
+| `clock/sync_stamp.dart` | Stamps, order, correction against cloud time |
 | `track/sync_schema.dart`, `track/change_capture.dart` | Tables and triggers; compare and stamp; deletion guard |
 | `merge/item_merge.dart` | Pure merge rules per kind; conflict records |
 | `crypto/sync_keys.dart`, `crypto/sync_envelope.dart` | Sync key, per-object keys, padding, tags; set header |
@@ -96,20 +96,37 @@ New folder `packages/core/lib/src/own_sync/`.
 | `engine/sync_engine.dart`, `engine/sync_apply.dart` | One run: choices, read, merge, apply, write, tidy, state |
 | `status/scope_status.dart` | The states in spec section 9 and the "most needs attention" rule |
 
-- [ ] Repeat the trigger check on the app's own SQLCipher (`INSERT OR REPLACE`, cascade, `ON CONFLICT`, `IGNORE`)
-- [ ] Table map, and a test that fails for any table that is neither mapped nor listed as never synced
-- [ ] Clock: order, wrong clocks, correction, a stamp from the future
-- [ ] New tables and triggers after `_ensurePainSitePk`; upgrade test from the previous version; nothing recorded while
+- [x] Repeat the trigger check on the app's own SQLCipher (`INSERT OR REPLACE`, cascade, `ON CONFLICT`, `IGNORE`)
+- [x] Table map, and a test that fails for any table that is neither mapped nor listed as never synced
+- [x] Clock: order, wrong clocks, correction, a stamp from the future
+- [x] New tables and triggers after `_ensurePainSitePk`; upgrade test from the previous version; nothing recorded while
       sync is off
-- [ ] Capture: real changes only, soft and hard deletes, type change (withdrawn), first scan, scan after a gap
-- [ ] Suspend tracking in `owner_rekey.dart` helpers, `clear`/`clearAll` and restore; deletion guard
-- [ ] Merge: every row of the spec's table; random edits in random order converge
-- [ ] Envelope and keys: round trip, swapped or damaged object refused, nothing readable in names or tags
-- [ ] Choice list: default, own, reset, off wins a tie, new scope id, unknown profile means off
-- [ ] Engine with two and three simulated phones; a stop after every store call; two phones on one bucket
-- [ ] Deletion proof: decrypt all that remains and search for the item
-- [ ] Unknown fields and item types pass through; a format too new stops without writing
-- [ ] Measure bucket counts with invented data for ten years of use; record the numbers in the spec
+- [x] Capture: real changes only, soft and hard deletes, type change (withdrawn), first scan, scan after a gap
+- [x] Suspend tracking in `owner_rekey.dart` helpers and restore; deletion guard. `clear`/`clearAll` moved to phase 2
+      (below)
+- [x] Merge: every row of the spec's table; random edits in random order converge
+- [x] Envelope and keys: round trip, swapped or damaged object refused, nothing readable in names or tags
+- [x] Choice list: default, own, reset, off wins a tie, new scope id, unknown profile means off
+- [x] Engine with two and three simulated phones; a stop after every store call; two phones on one bucket
+- [x] Deletion proof: decrypt all that remains and search for the item
+- [x] Unknown fields and item types pass through; a format too new stops without writing
+- [x] Measure bucket counts with invented data for ten years of use; record the numbers in the spec
+
+What phase 1 decided or found, for the phases after it:
+
+- **Files.** The engine is `engine/own_sync_engine.dart` (what the app calls), `sync_run.dart`, `sync_apply.dart`,
+  `cloud_objects.dart` and `sync_accounts.dart`; the clock is `clock/sync_stamp.dart`. The app imports
+  `package:core/own_sync.dart`, not `core.dart`.
+- **Versions waiting for an answer travel inside the item**, so there is no `own_sync_conflict` table (spec section 4).
+- **`clear`/`clearAll`** in the modules' data sources have no callers in the app. If one is ever called, wrap it in
+  `withoutSyncTracking`; until then the deletion guard is what protects the other phones. Do it in phase 2.
+- **"Same person?" has one limit.** A family profile that already syncs in one cloud under its own id cannot be linked
+  to a different one in a second cloud. `linkProfile` refuses with `OwnSyncProfileInUseException`; phase 2 needs a text
+  for it, or a design for merging the two.
+- **A prenatal link to a baby this phone does not know** can be lost if the same item's babies are edited here before
+  the baby's profile arrives.
+- **Left for phase 2:** the flag's entry in `flags.dart` and `docs/feature-flags.md` (its constant is in core), leaving
+  out deleted items from "add what's missing", and the reload event.
 
 **Done when** the simulation suite passes and nothing in the app has changed for a patient.
 

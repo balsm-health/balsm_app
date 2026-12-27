@@ -111,7 +111,8 @@ class CloudObjects {
         [_userId, _cloud, name],
       );
 
-  /// Whether the cloud holds [revision] of what [tag] names, in one object.
+  /// Whether the cloud holds [revision] of a bucket in one object, from the
+  /// objects under its tag.
   /// Objects that could not be read are left out of the count.
   static bool isUpToDate(Iterable<KnownObject> tagged, int revision) {
     final merged = tagged.where((o) => o.isMerged).toList();

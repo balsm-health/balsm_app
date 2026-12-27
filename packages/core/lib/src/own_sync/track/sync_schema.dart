@@ -30,13 +30,15 @@ const _tables = <String>[
   'CREATE TABLE IF NOT EXISTS own_sync_installation (phone_id TEXT PRIMARY KEY)',
   // An account that syncs. No row, no tracking. `rev` counts changes of item
   // state; `full_scan` asks for every item to be compared, not only the
-  // recorded ones; `paused` says why nothing may be sent.
+  // recorded ones; `paused` says why nothing may be sent; `clock_offset` is
+  // how many milliseconds this phone was behind the cloud's clock.
   '''
   CREATE TABLE IF NOT EXISTS own_sync_account (
     user_id TEXT PRIMARY KEY,
     paused TEXT,
     full_scan INTEGER NOT NULL DEFAULT 1,
-    rev INTEGER NOT NULL DEFAULT 0
+    rev INTEGER NOT NULL DEFAULT 0,
+    clock_offset INTEGER NOT NULL DEFAULT 0
   )''',
   // A synced copy this phone uses. `policy` is the choice list as last known;
   // `seen_copy` is set once the copy has been read, so one that vanished is

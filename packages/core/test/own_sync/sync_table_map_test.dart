@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/src/own_sync/model/sync_entity.dart';
 import 'package:core/src/own_sync/model/sync_kind.dart';
 import 'package:core/src/own_sync/model/sync_table_map.dart';
 import 'package:core/src/own_sync/track/sync_schema.dart';
@@ -37,14 +38,13 @@ void main() {
     });
   });
 
-  for (final child in children) {
-    test('every column of ${child.table} is decided, and exists', () async {
-      expect(
-        await names("SELECT name FROM pragma_table_info('${child.table}')"),
-        {child.parentColumn, ...child.columns},
-      );
-    });
-  }
+  void isDecided(SyncChild child) => test('every column of ${child.table} is decided, and exists', () async {
+        expect(
+          await names("SELECT name FROM pragma_table_info('${child.table}')"),
+          {child.parentColumn, ...child.columns},
+        );
+      });
+  children.forEach(isDecided);
 
   test('every column of $kProvenanceTable is decided, and exists', () async {
     expect(

@@ -116,7 +116,7 @@ void main() {
 
   test('tracking is back after a failure', () async {
     await turnOn();
-    await expectLater(withoutSyncTracking(db, () => throw StateError('invented')), throwsStateError);
+    await expectLater(withoutSyncTracking<void>(db, () => throw StateError('invented')), throwsStateError);
     await allergy('b');
     expect(await dirty(), {'allergy/b'});
   });

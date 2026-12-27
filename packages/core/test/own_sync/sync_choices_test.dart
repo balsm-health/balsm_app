@@ -57,7 +57,7 @@ void main() {
       await pair.a.sync(pair.drive);
       final result = await pair.b.sync(pair.drive);
       expect(
-        result.scopes.where((s) => s.state == SyncState.turnedOffElsewhere).map((s) => (s.kind, s.profile)),
+        result.scopes.where((s) => s.state == OwnSyncState.turnedOffElsewhere).map((s) => (s.kind, s.profile)),
         [('care', self)],
       );
     });
@@ -65,7 +65,7 @@ void main() {
     test('says it is waiting to be removed while the cloud cannot be reached', () async {
       pair.drive.onCall = failing('delete');
       final result = await pair.a.sync(pair.drive);
-      expect(result.scopes.where((s) => s.kind == 'care').map((s) => s.state), [SyncState.waitingToRemove]);
+      expect(result.scopes.where((s) => s.kind == 'care').map((s) => s.state), [OwnSyncState.waitingToRemove]);
     });
 
     test('and on again uses a new place, and both phones have all of it', () async {
@@ -243,7 +243,7 @@ void main() {
     });
 
     test('is not called synced until answered', () async {
-      expect((await b.sync(world.drive)).state, SyncState.notSyncedYet);
+      expect((await b.sync(world.drive)).state, OwnSyncState.notSyncedYet);
     });
 
     test('adds nobody before the answer', () async {
@@ -279,7 +279,7 @@ void main() {
     test('is synced once answered', () async {
       await b.sync(world.drive);
       await b.engine.addProfile('kid-a');
-      expect((await b.sync(world.drive)).state, SyncState.synced);
+      expect((await b.sync(world.drive)).state, OwnSyncState.synced);
     });
 
     test('one that already syncs elsewhere cannot be taken for another', () async {
@@ -300,7 +300,7 @@ void main() {
 
     test('"stop on this phone" leaves the copy for the other', () async {
       await pair.a.engine.stopHere('drive');
-      expect((await pair.b.sync(pair.drive)).state, SyncState.synced);
+      expect((await pair.b.sync(pair.drive)).state, OwnSyncState.synced);
     });
 
     test('"stop on this phone" keeps the data here', () async {
@@ -327,7 +327,7 @@ void main() {
 
     test('the other phone then says the copy is gone', () async {
       await pair.a.engine.deleteCopy(cloud: 'drive', store: pair.drive);
-      expect((await pair.b.sync(pair.drive)).state, SyncState.copyGone);
+      expect((await pair.b.sync(pair.drive)).state, OwnSyncState.copyGone);
     });
 
     test('and never makes it again', () async {
@@ -335,6 +335,33 @@ void main() {
       await pair.b.addProvider('y');
       await pair.b.sync(pair.drive);
       expect(pair.drive.objectsOf(pair.world.copies[pair.drive]!.setId), isEmpty);
+    });
+  });
+
+  group('two accounts that sync on one phone', () {
+    late SimWorld world;
+    late SimPhone first;
+    late SimPhone second;
+    setUp(() async {
+      world = SimWorld();
+      first = await world.phone('first');
+      second = await world.accountOn(first, 'second');
+      await first.start(world.drive);
+      await second.start(world.icloud);
+      await first.sync(world.drive);
+      await second.sync(world.icloud);
+      await second.addProvider('x', name: 'Findable Clinic');
+      await first.sync(world.drive);
+      await second.sync(world.icloud);
+    });
+    tearDown(() => world.close());
+
+    test("one's run does not lose the other's change", () async {
+      expect(await world.readable(world.icloud), contains('Findable'));
+    });
+
+    test("one's data never goes to the other's cloud", () async {
+      expect(await world.readable(world.drive), isNot(contains('Findable')));
     });
   });
 

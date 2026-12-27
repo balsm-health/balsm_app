@@ -227,7 +227,7 @@ class RestoreEngine {
   /// Sync state belongs to the old installation; the restored device starts
   /// with an empty outbox and cursor. Own-cloud sync keeps what it knew of
   /// each item, so newer data in the cloud wins over the old copy.
-  static const _syncTables = ['sync_outbox', 'sync_cursor', ...kSyncTablesOfInstallation];
+  static const List<String> _syncTables = ['sync_outbox', 'sync_cursor', ...kSyncTablesOfInstallation];
 
   /// The SQLite side files that travel with the database file. A side file
   /// is only ever valid next to the main file it was moved aside with.

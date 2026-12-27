@@ -3,7 +3,7 @@ import 'package:meta/meta.dart';
 /// What one kind of one profile is doing in one cloud, from the state that
 /// most needs the patient's attention to the least (spec section 9). The
 /// order is what [ScopeStatus.mostUrgent] picks by.
-enum SyncState {
+enum OwnSyncState {
   needsPassword,
   appTooOld,
   copyGone,
@@ -31,7 +31,7 @@ class ScopeStatus {
   final String cloud;
   final String kind;
   final String profile;
-  final SyncState state;
+  final OwnSyncState state;
 
   /// The one a row covering several profiles or clouds shows, and names.
   /// "Synced" only when all that sync are, and "off" only when none does.

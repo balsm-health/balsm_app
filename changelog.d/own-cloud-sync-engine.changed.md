@@ -1,0 +1,1 @@
+Groundwork for syncing the kinds of data you choose between your own phones through your own iCloud or Google Drive: the part that finds, merges and encrypts changes is in place and tested against a pretend cloud. It is switched off, connected to nothing, and changes nothing you see. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

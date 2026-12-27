@@ -42,12 +42,19 @@ class SimWorld {
   Future<SimPhone> phone(String name, {Duration clock = Duration.zero}) async {
     final phone = SimPhone._(this, name, AppDatabase(NativeDatabase.memory()), clock);
     _phones.add(phone);
+    return _withSelf(phone);
+  }
+
+  Future<SimPhone> _withSelf(SimPhone phone) async {
     await phone.db.customStatement(
       'INSERT INTO health_profile (id, user_id, is_self, updated_at) VALUES (?, ?, 1, ?)',
-      ['self-$name', phone.user, '1577836800000'],
+      ['self-${phone.name}', phone.user, '1577836800000'],
     );
     return phone;
   }
+
+  /// A second account on [other]'s phone.
+  Future<SimPhone> accountOn(SimPhone other, String name) => _withSelf(SimPhone._(this, name, other.db, other.clock));
 
   Future<void> close() => Future.forEach(_phones, (p) => p.db.close());
 
