@@ -442,7 +442,8 @@ In English and Arabic. Texts marked † are already inaccurate once cloud backup
 | † "Their data stays on your phone and isn't sent anywhere." | adult family consent (`consent_stays`) |
 | † "Your family's data stays on this phone." | family picker (`stays_local`) |
 | † "Your health data stays on this device." | going online (`go_done_help`; `go_help` says "Your data") |
-| † "Your details stay on this device." / "What you add stays on your device." | profile set-up, care team (`pf_secure`, `care_add_note`) |
+| † "Your details stay on this device." / "What you add stays on your device." | profile set-up, care team (`pf_secure`, `care_add_note`, `care_add_help`) |
+| † "We save care-team records to your Balsm account" | contact import (`care_import_note`): wrong already, nothing is saved there |
 | "It'll be removed from this device" and similar | deleting prescriptions, records, vaccinations, growth, contacts: must add "and your other phones and your cloud" when synced |
 | "Deleting your account erases your data from our system and from this device." | `pv_deletion_body`: add the synced copy |
 | "one place at a time", "a cloud is on or off for everything, not per category" | `where_body` (backup only), `store_whole_journal` |
