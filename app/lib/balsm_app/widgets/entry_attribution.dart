@@ -76,25 +76,34 @@ class EntryAttributionChip extends ConsumerWidget {
       onTap: () => showEntryHistorySheet(context, history),
       child: Pressable(
         onTap: () => showEntryHistorySheet(context, history),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 24),
-          padding: const EdgeInsetsDirectional.fromSTEB(6, 2, 8, 2),
-          decoration: BoxDecoration(color: AppColors.hueBlue50, borderRadius: BorderRadius.circular(AppRadii.pill)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 13, color: AppColors.hueBlue),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      Typo.meta(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: AppColors.hueBlue, height: 1.3),
-                ),
+        // The drawn pill keeps its size inside a 48-high target.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget, minWidth: BalsmWindow.touchTarget),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 24),
+              padding: const EdgeInsetsDirectional.fromSTEB(6, 2, 8, 2),
+              decoration: BoxDecoration(color: AppColors.hueBlue50, borderRadius: BorderRadius.circular(AppRadii.pill)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 13, color: AppColors.hueBlue),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Typo.meta(ar: s.rtl)
+                          .copyWith(fontWeight: FontWeight.w600, color: AppColors.hueBlue, height: 1.3),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

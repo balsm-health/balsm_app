@@ -19,7 +19,7 @@ class BalsmAvatar extends StatelessWidget {
   /// Derive initials from "First Last" name.
   static String initialsFrom(String displayName) {
     final parts = displayName.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return '';
+    if (parts.first.isEmpty) return '';
     if (parts.length == 1) return parts[0].substring(0, 1).toUpperCase();
     return (parts.first[0] + parts.last[0]).toUpperCase();
   }
@@ -40,7 +40,8 @@ class BalsmAvatar extends StatelessWidget {
           fontFamily: 'Montserrat',
           fontWeight: FontWeight.w700,
           fontSize: size * 0.36,
-          color: AppColors.white,
+          // Measured: white on the default aqua is 2.4:1.
+          color: ColorContrast.onFill(backgroundColor),
           height: 1,
         ),
       ),

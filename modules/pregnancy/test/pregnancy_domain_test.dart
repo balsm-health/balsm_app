@@ -78,11 +78,11 @@ void main() {
     });
 
     test('refuses a due date more than a term ahead or long past', () {
-      Pregnancy.start(id: preg, motherId: mother, dueDate: today.add(const Duration(days: 280)), now: today).value;
+      Pregnancy.start(id: preg, motherId: mother, dueDate: DateTime(2026, 11, 3 + 280), now: today).value;
       final far =
-          Pregnancy.start(id: preg, motherId: mother, dueDate: today.add(const Duration(days: 281)), now: today);
+          Pregnancy.start(id: preg, motherId: mother, dueDate: DateTime(2026, 11, 3 + 281), now: today);
       final past =
-          Pregnancy.start(id: preg, motherId: mother, dueDate: today.subtract(const Duration(days: 43)), now: today);
+          Pregnancy.start(id: preg, motherId: mother, dueDate: DateTime(2026, 11, 3 - 43), now: today);
 
       expect(far.error.message, 'dueDateTooFar');
       expect(past.error.message, 'dueDatePassed');

@@ -86,12 +86,16 @@ class DeepLinkInbox {
     );
   }
 
-  factory DeepLinkInbox.instance() {
-    final links = AppLinks();
-    return _instance ??= DeepLinkInbox._(links.uriLinkStream, links.getInitialLink());
-  }
+  factory DeepLinkInbox.instance() =>
+      _instance ??= DeepLinkInbox._(AppLinks().uriLinkStream, AppLinks().getInitialLink());
 
   static DeepLinkInbox? _instance;
+
+  /// Replaces the process-wide inbox, so a test can deliver links to the handler.
+  @visibleForTesting
+  // A named test seam reads better than a setter.
+  // ignore: use_setters_to_change_properties
+  static void useForTest(DeepLinkInbox? inbox) => _instance = inbox;
 
   final _queue = <Uri>[];
   void Function(Uri)? _sink;

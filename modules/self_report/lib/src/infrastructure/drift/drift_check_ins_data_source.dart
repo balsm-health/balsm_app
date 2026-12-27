@@ -96,20 +96,14 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
   Stream<CheckIn?> watch(CheckInId key, {HealthProfileId? scope}) {
     final p = _resolve(scope);
     if (p == null) return Stream.value(null);
-    return Stream<CheckIn?>.multi((emitter) async {
-      emitter.add(await find(key, scope: p));
-      unawaited(emitter.addStream(_changes.stream.asyncMap((_) => find(key, scope: p))));
-    });
+    return liveRead(_changes.stream, () => find(key, scope: p));
   }
 
   @override
   Stream<List<CheckIn>> watchAll({HealthProfileId? scope}) {
     final p = _resolve(scope);
     if (p == null) return Stream.value(const []);
-    return Stream<List<CheckIn>>.multi((emitter) async {
-      emitter.add(await findAll(scope: p));
-      unawaited(emitter.addStream(_changes.stream.asyncMap((_) => findAll(scope: p))));
-    });
+    return liveRead(_changes.stream, () => findAll(scope: p));
   }
 
   // ── Writes ───────────────────────────────────────────────────────────────

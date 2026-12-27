@@ -46,8 +46,10 @@ class RecordDoseOutcomeUseCase {
       snoozeUntil: snoozeUntil,
     );
 
+    // Built before the insert so a refused outcome throws first: the history is append-only.
+    final published = _eventFor(event);
     await dao.insertDoseEvent(event);
-    bus.publish(_eventFor(event));
+    bus.publish(published);
     return event;
   }
 

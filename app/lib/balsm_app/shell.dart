@@ -81,15 +81,23 @@ const _scrollToEnd = Duration(milliseconds: 280);
 @visibleForTesting
 final boundDebugExtensions = <String>{};
 
+/// The handlers bound by [registerExtensionOnce], so tests can call them.
+@visibleForTesting
+final debugExtensionHandlers = <String, developer.ServiceExtensionHandler>{};
+
 /// Registers [name] once per isolate; a repeat bind is a no-op.
 @visibleForTesting
 void registerExtensionOnce(String name, developer.ServiceExtensionHandler handler) {
   if (!boundDebugExtensions.add(name)) return;
+  debugExtensionHandlers[name] = handler;
   developer.registerExtension(name, handler);
 }
 
 class PatientApp extends ConsumerStatefulWidget {
-  const PatientApp({required this.navObservers, super.key});
+  const PatientApp({required this.navObservers, super.key, this.now = DateTime.now});
+
+  /// The wall clock "today" is read from; tests move it past midnight.
+  final DateTime Function() now;
 
   /// Logs a `screen_view` analytics action on each navigation.
   final List<NavigatorObserver> navObservers;
@@ -118,14 +126,14 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
   /// The day the app last drew "today" for, and the timer that fires at the
   /// next local midnight. Left open overnight, Home kept yesterday's finished
   /// check-in and the pregnancy screen yesterday's days-to-go.
-  DateTime _day = _dayOf(DateTime.now());
+  late DateTime _day;
   Timer? _midnight;
 
   static DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
   void _armMidnight() {
     _midnight?.cancel();
-    final now = DateTime.now();
+    final now = widget.now();
     final next = DateTime(now.year, now.month, now.day + 1);
     // A second past midnight, so the rebuild lands on the new day.
     _midnight = Timer(next.difference(now) + const Duration(seconds: 1), _checkDay);
@@ -134,7 +142,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
   /// Rebuilds once when the calendar day moved on (timer, or a resume after a
   /// night in the background where timers do not run).
   void _checkDay() {
-    final today = _dayOf(DateTime.now());
+    final today = _dayOf(widget.now());
     if (today != _day) {
       _day = today;
       state.dayChanged();
@@ -189,6 +197,7 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
     // the foreground. Sign-in / profile-switch is handled by the listen in
     // build(); pull-to-refresh by the care-team screen itself.
     WidgetsBinding.instance.addObserver(this);
+    _day = _dayOf(widget.now());
     _armMidnight();
     // Family links have no push: pull them on sign-in (and on a cold start
     // that is already signed in) and on every resume — see below.
@@ -382,7 +391,10 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
       // the rest of the run. `on`: true / false, or absent to clear the
       // override. Takes effect only where overrides are allowed (dev/staging).
       final flag = state.flags.flags.where((f) => f.key == params['key']).firstOrNull;
-      if (flag == null) return developer.ServiceExtensionResponse.error(1, 'unknown flag ${params['key']}');
+      if (flag == null) {
+        const code = developer.ServiceExtensionResponse.invalidParams;
+        return developer.ServiceExtensionResponse.error(code, 'unknown flag ${params['key']}');
+      }
       await state.flags.setOverride(flag, switch (params['on']) { 'true' => true, 'false' => false, _ => null });
       await Future<void>.delayed(const Duration(milliseconds: 300));
       return developer.ServiceExtensionResponse.result(jsonEncode({'ok': true, 'on': state.flags.isOn(flag)}));
@@ -406,7 +418,8 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
       // context belongs to may have been torn down while we waited.
       final next = _navKey.currentContext;
       if (next == null || !next.mounted) {
-        return developer.ServiceExtensionResponse.error(1, 'no navigator');
+        const code = developer.ServiceExtensionResponse.extensionError;
+        return developer.ServiceExtensionResponse.error(code, 'no navigator');
       }
       switch (screen) {
         case 'personal':
@@ -442,8 +455,14 @@ class _PatientAppState extends ConsumerState<PatientApp> with WidgetsBindingObse
         case 'baby':
           // The first baby of the account holder's active pregnancy.
           final preg = ref.read(activePregnancyOfProvider(null));
-          final babies =
-              preg == null ? const <PregnancyBaby>[] : await ref.read(pregnancyBabiesProvider(preg.id).future);
+          var babies = const <PregnancyBaby>[];
+          if (preg != null) {
+            // Listened while awaited: a stream provider nobody watches is
+            // paused, and its future would never complete.
+            final watch = ref.listenManual(pregnancyBabiesProvider(preg.id).future, (_, __) {});
+            babies = await watch.read();
+            watch.close();
+          }
           final baby = babies.where((b) => b.isActive).firstOrNull;
           if (baby != null && next.mounted) unawaited(openBaby(next, baby.id));
       }
@@ -1178,29 +1197,35 @@ class _NavBrand extends StatelessWidget {
         children: [
           SvgPicture.asset(Assets.brand_icon, width: 44, height: 44),
           const SizedBox(width: 12),
-          Text.rich(
-            TextSpan(
-              children: [
+          // Shrinks rather than overflowing the sidebar at large text.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
                 TextSpan(
-                  text: 'Balsm',
-                  style: Typo.heading().copyWith(
-                    fontSize: FontSizes.headline,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.wordmark,
-                    letterSpacing: -0.22,
-                  ),
+                  children: [
+                    TextSpan(
+                      text: 'Balsm',
+                      style: Typo.heading().copyWith(
+                        fontSize: FontSizes.headline,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.wordmark,
+                        letterSpacing: -0.22,
+                      ),
+                    ),
+                    TextSpan(
+                      text: '.health',
+                      style: Typo.heading().copyWith(
+                        fontSize: FontSizes.subheadSm,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.wordmarkTld,
+                      ),
+                    ),
+                  ],
                 ),
-                TextSpan(
-                  text: '.health',
-                  style: Typo.heading().copyWith(
-                    fontSize: FontSizes.subheadSm,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.wordmarkTld,
-                  ),
-                ),
-              ],
+                textDirection: TextDirection.ltr,
+              ),
             ),
-            textDirection: TextDirection.ltr,
           ),
         ],
       ),
@@ -1211,7 +1236,7 @@ class _NavBrand extends StatelessWidget {
 /// One nav tab off the phone bar. Rail: `.tabbar .tab { padding: 10px 4px 8px;
 /// border-radius: var(--radius-md); gap: 4px; min-height: 60px }` with the
 /// label clamped to two lines and `.tab.active { background: accent-50 }`.
-/// Sidebar: a 44px row, `padding: 0 12px; gap: 12px`, 20px glyph, `pt-sm`
+/// Sidebar: a 48px row (the design's 44 is under Android's touch target), `padding: 0 12px; gap: 12px`, 20px glyph, `pt-sm`
 /// label at 500 in fg2 — active in accent-600 at 600.
 class _RailItem extends StatelessWidget {
   const _RailItem({required this.id, required this.icon, required this.label, this.wide = false});
@@ -1275,7 +1300,7 @@ class _RailItem extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => s.setTab(id),
         child: Container(
-          constraints: BoxConstraints(minHeight: wide ? 44 : 60),
+          constraints: BoxConstraints(minHeight: wide ? 48 : 60),
           padding:
               wide ? const EdgeInsets.symmetric(horizontal: 12) : const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 8),
           alignment: wide ? AlignmentDirectional.centerStart : Alignment.center,

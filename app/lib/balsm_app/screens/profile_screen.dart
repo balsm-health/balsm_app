@@ -369,6 +369,8 @@ void _pushGovernance(BuildContext context, Widget screen, {required String name}
 /// Sessions has a single route whose ONLY navigation is `context.pop()`, so the
 /// one-shot exit observer suffices. Deletion drives a multi-screen declarative
 /// flow (`goNamed` + `go('/')`); it uses the richer [_pushDeletionRouted] host.
+// Unreachable until Sessions returns to Profile.
+// coverage:ignore-start
 // ignore: unused_element -- Sessions is hidden from Profile for now; kept for its return.
 void _pushSessionsRouted(BuildContext context) {
   final s = AppScope.of(context);
@@ -432,6 +434,7 @@ class _ScopedShellExitObserver extends NavigatorObserver {
     onExit();
   }
 }
+// coverage:ignore-end
 
 /// Pushes the real deletion flow (request → confirm → cancelled) hosted in a
 /// scoped [GoRouter], so its declarative navigation resolves without the

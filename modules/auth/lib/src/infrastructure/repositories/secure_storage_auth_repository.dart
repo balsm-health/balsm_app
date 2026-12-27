@@ -26,15 +26,8 @@ class SecureStorageAuthRepository implements ReadAuthRepository {
   final EventBus _bus;
 
   @override
-  Stream<AuthSession> watchSession() async* {
-    // Emit the current state immediately.
-    yield await _readCurrentSession();
-
-    // Re-read and re-emit whenever any auth event fires.
-    await for (final _ in _bus.events) {
-      yield await _readCurrentSession();
-    }
-  }
+  // Re-read whenever any auth event fires.
+  Stream<AuthSession> watchSession() => liveRead(_bus.events, _readCurrentSession);
 
   Future<AuthSession> _readCurrentSession() async {
     final accessToken = await _storage.readToken(_kAccessToken);

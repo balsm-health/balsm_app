@@ -156,5 +156,7 @@
   // Screen reader: the dimmed area around a sheet, which closes it (Flutter
   // reads "Scrim" otherwise).
   "sheet_scrim": "إغلاق النافذة",
-  "step_of(int current, int total)": "الخطوة $current من $total"
+  "step_of(int current, int total)": "الخطوة $current من $total",
+  // Screen reader: one box of a one-time code.
+  "otp_digit(int current, int total)": "الرقم $current من $total"
 }

@@ -12,9 +12,7 @@ import 'backup_key_derivation.dart';
 /// ```
 /// The salt is non-secret and travels with the blob so the key can be
 /// re-derived from the user's recovery secret on any device.
-class BackupCodec {
-  BackupCodec._();
-
+abstract final class BackupCodec {
   static const _magic = [0x42, 0x4C, 0x53, 0x4D]; // "BLSM"
   static const _version = 1;
   static final _algo = AesGcm.with256bits();

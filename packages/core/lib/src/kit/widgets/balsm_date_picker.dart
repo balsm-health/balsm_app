@@ -271,7 +271,7 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                                       style: TextStyle(
                                         fontSize: FontSizes.bodySm,
                                         fontWeight: FontWeight.w600,
-                                        color: y == _y ? AppColors.white : AppColors.textPrimary,
+                                        color: y == _y ? ColorContrast.onFill(widget.accent) : AppColors.textPrimary,
                                       ),
                                     ),
                                   ),
@@ -343,7 +343,7 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                                           color: disabled
                                               ? AppColors.ink200
                                               : active
-                                                  ? AppColors.white
+                                                  ? ColorContrast.onFill(widget.accent)
                                                   : AppColors.textPrimary,
                                         ),
                                       ),
@@ -379,10 +379,11 @@ class _BalsmDatePickerSheetState extends State<_BalsmDatePickerSheet> {
                       ),
                       child: Text(
                         widget.confirmLabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: FontSizes.body,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.white,
+                          // Measured: white on the default blue is 3.7:1.
+                          color: ColorContrast.onFill(widget.accent),
                         ),
                       ),
                     ),

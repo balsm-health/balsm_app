@@ -1,65 +1,13 @@
-import 'dart:async';
-
 import 'package:core/core.dart';
 import 'package:drift/native.dart';
 import 'package:family/family.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_members.dart';
+
 /// `member_group` persistence and the family use cases. The member profiles
 /// themselves live behind [FamilyMembersPort] (bound to the profile module in
 /// the app); here an in-memory fake stands in for it. Synthetic data only.
-class _FakeMembers implements FamilyMembersPort {
-  final members = <FamilyMember>[];
-  final calls = <String>[];
-  final _changes = StreamController<List<FamilyMember>>.broadcast();
-
-  @override
-  Stream<List<FamilyMember>> watchMembers() => _changes.stream;
-
-  @override
-  Future<List<FamilyMember>> listMembers() async => List.of(members);
-
-  @override
-  Future<AppResult<FamilyMember>> createMember(
-    MemberDraft draft, {
-    required MemberGroupId? groupId,
-    required MemberTone tone,
-    required DateTime now,
-  }) async {
-    final m = FamilyMember(
-      id: HealthProfileId.value('hp-${members.length}'),
-      kind: ProfileKind.dependent,
-      displayName: draft.displayName.trim(),
-      dateOfBirth: draft.dateOfBirth,
-      sex: draft.sex,
-      relationship: draft.relationship,
-      groupId: groupId,
-      tone: tone,
-    );
-    members.add(m);
-    return AppResult.success(m);
-  }
-
-  @override
-  Future<AppResult<FamilyMember>> updateMember(
-    HealthProfileId id,
-    MemberDraft draft, {
-    required MemberGroupId? groupId,
-    required DateTime now,
-  }) async {
-    calls.add('update ${id.value} ${groupId?.value}');
-    return AppResult.success(members.firstWhere((m) => m.id == id));
-  }
-
-  @override
-  Future<AppResult<void>> closeMember(HealthProfileId id, {required DateTime now}) async {
-    final i = members.indexWhere((m) => m.id == id);
-    if (i < 0) return AppResult.failure(const NotFoundFailure());
-    members.removeAt(i);
-    return AppResult.success(null);
-  }
-}
-
 void main() {
   const user = UserId.value('u-family');
   const other = UserId.value('u-other');
@@ -136,11 +84,11 @@ void main() {
   });
 
   group('SaveFamilyMemberUseCase', () {
-    late _FakeMembers members;
+    late FakeMembers members;
     late SaveFamilyMemberUseCase save;
 
     setUp(() {
-      members = _FakeMembers();
+      members = FakeMembers();
       save = SaveFamilyMemberUseCase(members: members, groups: groups);
     });
 
@@ -180,7 +128,7 @@ void main() {
 
   group('CloseFamilyMemberUseCase', () {
     test('refreshes the active profile only when a member was closed', () async {
-      final members = _FakeMembers();
+      final members = FakeMembers();
       var refreshed = 0;
       final close = CloseFamilyMemberUseCase(members: members, refreshActive: () => refreshed++);
       final added =

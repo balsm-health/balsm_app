@@ -35,6 +35,7 @@ class ListActiveSessionsUseCase {
       );
 
   AppFailure _failureFor(ApiException e) {
+    if (e.isOffline) return const OfflineFailure();
     if (e.fromEnvelope) {
       return ValidationFailure(e.serverMessage ?? 'Unable to load sessions.');
     }

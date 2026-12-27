@@ -67,12 +67,15 @@ class PublicEmergencyResolveScreen extends ConsumerWidget {
   String _readFragmentKey() {
     final override = keyOverride;
     if (override != null && override.isNotEmpty) return override;
+    // kIsWeb is false in VM tests, so this branch cannot run there.
+    // coverage:ignore-start
     // Web: parse `k=` out of the URL fragment.
     if (kIsWeb) {
       final fragment = Uri.base.fragment; // e.g. "k=ABC123"
       final part = fragment.split('&').where((p) => p.startsWith('k=')).firstOrNull;
       if (part != null) return part.substring(2);
     }
+    // coverage:ignore-end
     return '';
   }
 
@@ -156,31 +159,27 @@ class _ResolvedView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text(
-          m.profileHeading,
-          style: const TextStyle(fontSize: FontSizes.headline, fontWeight: FontWeight.w800),
+        Semantics(
+          header: true,
+          child: Text(
+            m.profileHeading,
+            style: const TextStyle(fontSize: FontSizes.headline, fontWeight: FontWeight.w800),
+          ),
         ),
         const SizedBox(height: 24),
         if (payload.name case final name? when payload.name!.isNotEmpty) ...[
-          _Label(m.fieldName),
-          const SizedBox(height: 6),
-          Text(
-            name,
+          _Field(
+            label: m.fieldName,
+            value: name,
             style: const TextStyle(fontSize: _nameFontSize, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
           ),
           const SizedBox(height: 24),
         ],
         if (payload.dateOfBirth case final dateOfBirth?) ...[
-          _Label(m.fieldDateOfBirth),
-          const SizedBox(height: 6),
-          Text(dateOfBirth, style: const TextStyle(fontSize: FontSizes.subhead, color: AppColors.textPrimary)),
+          _Field(label: m.fieldDateOfBirth, value: dateOfBirth),
           const SizedBox(height: 24),
         ],
-        if (payload.gender case final gender?) ...[
-          _Label(m.fieldGender),
-          const SizedBox(height: 6),
-          Text(gender, style: const TextStyle(fontSize: FontSizes.subhead, color: AppColors.textPrimary)),
-        ],
+        if (payload.gender case final gender?) _Field(label: m.fieldGender, value: gender),
       ],
     );
   }
@@ -224,18 +223,35 @@ class _LegacyView extends ConsumerWidget {
   }
 }
 
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
+/// A label and its value, read by a screen reader as one node.
+class _Field extends StatelessWidget {
+  const _Field({
+    required this.label,
+    required this.value,
+    this.style = const TextStyle(fontSize: FontSizes.subhead, color: AppColors.textPrimary),
+  });
+
+  final String label;
+  final String value;
+  final TextStyle style;
 
   @override
-  Widget build(BuildContext context) => Text(
-        text,
-        style: TextStyle(
-          fontSize: FontSizes.bodySm,
-          fontWeight: FontWeight.w700,
-          color: ContrastPalette.of(context).textTertiary,
-          letterSpacing: 0.4,
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: FontSizes.bodySm,
+                fontWeight: FontWeight.w700,
+                color: ContrastPalette.of(context).textTertiary,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(value, style: style),
+          ],
         ),
       );
 }

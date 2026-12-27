@@ -27,6 +27,8 @@ class BackupDebouncer with WidgetsBindingObserver {
   static const _criticalEvents = {'dose_taken', 'medication_added', 'deletion_requested'};
 
   void _onEvent(AppEvent event) {
+    // Our own request comes back on the bus; it must not schedule another.
+    if (event is _BackupFlushRequested) return;
     if (_criticalEvents.contains(event.eventName)) {
       _flush();
     } else {

@@ -6,9 +6,7 @@ import 'dart:math';
 /// 30 significant chars × 5 bits ≈ 150 bits of entropy. Grouped for legibility:
 /// `J8H2-K4MN-...`. The code is the only secret that can decrypt the backup;
 /// Balsm never sees it.
-class RecoveryCode {
-  RecoveryCode._();
-
+abstract final class RecoveryCode {
   // Crockford base32 (no I, L, O, U to avoid ambiguity).
   static const _alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
   static const _groups = 6;

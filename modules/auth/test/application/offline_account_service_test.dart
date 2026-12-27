@@ -197,4 +197,40 @@ void main() {
     expect(await h.verify('correct-horse', enc), isTrue);
     expect(await h.verify('correct-hors3', enc), isFalse);
   });
+
+  test('the pending-merge flag is set and cleared', () async {
+    await svc.setPendingMerge(true);
+    expect(await svc.pendingMerge(), isTrue);
+
+    await svc.setPendingMerge(false);
+    expect(await svc.pendingMerge(), isFalse);
+  });
+
+  test('pending credentials exist only while the plain password does', () async {
+    expect(await svc.pendingCredentials(), isNull);
+    await svc.create(email: 'a@b.co', password: 'correct-horse');
+    expect(await svc.pendingCredentials(), (email: 'a@b.co', password: 'correct-horse'));
+
+    await svc.clearPlainPassword();
+    expect(await svc.pendingCredentials(), isNull);
+  });
+
+  test('without an injected clock a lock is measured against the real time', () async {
+    final real = OfflineAccountService(storage: storage, hasher: _PlainHasher(), eventBus: bus);
+    storage.m['balsm.offline.lockout'] = jsonEncode({'failures': 5, 'until': '2999-01-01T00:00:00.000Z'});
+
+    expect((await real.lockout())?.until, DateTime.utc(2999));
+  });
+
+  test('any one orphaned key from a crashed create is enough to clean up', () async {
+    for (final key in ['pw_hash', 'pw_plain', 'lockout']) {
+      storage.m
+        ..['balsm.offline.$key'] = 'x'
+        ..['balsm.user_id'] = 'orphan';
+
+      await svc.discardIncompleteCreate();
+
+      expect(storage.m, isEmpty, reason: key);
+    }
+  });
 }

@@ -21,13 +21,17 @@ Future<void> showRecoveryCodeDialog(BuildContext context, String code) {
         children: [
           Text(m.backup_save_body),
           const SizedBox(height: 16),
-          SelectableText(
-            code,
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: FontSizes.subhead,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1,
+          // SelectionArea, not SelectableText: the code stays selectable
+          // without becoming a 26dp-tall tap target (Copy is the button).
+          SelectionArea(
+            child: Text(
+              code,
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: FontSizes.subhead,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1,
+              ),
             ),
           ),
         ],
@@ -73,37 +77,42 @@ Future<bool> showRestoreDialog(BuildContext context, RestoreService restore) asy
             }
           }
 
-          return AlertDialog(
-            title: Text(m.restore_title),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(m.restore_body),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(
-                    labelText: m.restore_code_label,
-                    hintText: 'XXXXX-XXXXX-…',
-                    errorText: error,
-                    border: const OutlineInputBorder(),
+          // While restoring, neither back nor a tap outside may close the
+          // dialog: the result would be lost and setState would hit a dead one.
+          return PopScope(
+            canPop: !busy,
+            child: AlertDialog(
+              title: Text(m.restore_title),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(m.restore_body),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      labelText: m.restore_code_label,
+                      hintText: 'XXXXX-XXXXX-…',
+                      errorText: error,
+                      border: const OutlineInputBorder(),
+                    ),
+                    style: const TextStyle(fontFamily: 'monospace'),
                   ),
-                  style: const TextStyle(fontFamily: 'monospace'),
+                ],
+              ),
+              actions: [
+                TextButton(onPressed: busy ? null : () => Navigator.pop(ctx, false), child: Text(m.common.skip)),
+                FilledButton(
+                  onPressed: busy ? null : doRestore,
+                  child: busy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Text(m.restore_action),
                 ),
               ],
             ),
-            actions: [
-              TextButton(onPressed: busy ? null : () => Navigator.pop(ctx, false), child: Text(m.common.skip)),
-              FilledButton(
-                onPressed: busy ? null : doRestore,
-                child: busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(m.restore_action),
-              ),
-            ],
           );
         },
       );

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -45,7 +44,12 @@ class DesktopMenuScope extends StatelessWidget {
   final DesktopMenuActions actions;
   final Widget child;
 
-  static bool get _isDesktop => !kIsWeb && (Platform.isMacOS || Platform.isWindows || Platform.isLinux);
+  // defaultTargetPlatform, not dart:io, so tests can render every desktop's menu.
+  static bool get _isDesktop =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux);
 
   // Menu order. Trends/records/rx have no bottom-nav string of their own —
   // the menu is where they become first-class on desktop, so they get menu
@@ -91,7 +95,7 @@ class DesktopMenuScope extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!_isDesktop) return child;
     final s = state;
-    final meta = Platform.isMacOS;
+    final meta = defaultTargetPlatform == TargetPlatform.macOS;
     // Patient actions and section navigation only exist inside the signed-in
     // shell — on the auth flow they would push screens whose providers need a
     // session. Diagnostics (screenshot / logs / dev config) stay: they are
@@ -118,7 +122,7 @@ class DesktopMenuScope extends StatelessWidget {
     final logsKey = SingleActivator(LogicalKeyboardKey.keyL, meta: meta, control: !meta, shift: true);
     final devKey = SingleActivator(LogicalKeyboardKey.keyD, meta: meta, control: !meta, shift: true);
 
-    if (Platform.isMacOS) {
+    if (meta) {
       return PlatformMenuBar(
         menus: [
           PlatformMenu(

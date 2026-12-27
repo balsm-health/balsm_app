@@ -93,7 +93,10 @@ class _FeedbackSheetState extends ConsumerState<_FeedbackSheet> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(f.fb_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                  child: Semantics(
+                    header: true,
+                    child: Text(f.fb_title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
+                  ),
                 ),
                 RoundBtn(
                   icon: LucideIcons.x,
@@ -304,10 +307,10 @@ class _RateMark extends StatelessWidget {
           onTap: onTap,
           scale: 0.94,
           child: SizedBox(
-            width: 46,
-            height: 46,
+            width: BalsmWindow.touchTarget,
+            height: BalsmWindow.touchTarget,
             child: Padding(
-              padding: const EdgeInsets.all(2),
+              padding: const EdgeInsets.all(3),
               child: lit
                   ? const BalsmFlower(size: 42)
                   : const ColorFiltered(
@@ -332,25 +335,38 @@ class _TopicChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: Motion.base,
-        curve: Motion.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-        decoration: BoxDecoration(
-          color: selected ? s.accent.bg : AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(
-            color: selected ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
-            width: ContrastPalette.of(context).outline(1.5),
-          ),
-        ),
-        child: Text(
-          label,
-          style: Typo.bodySm(ar: s.rtl).copyWith(
-            fontWeight: FontWeight.w600,
-            color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+    // The drawn pill keeps its size inside a 48-high target.
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+          child: Center(
+            widthFactor: 1,
+            child: AnimatedContainer(
+              duration: Motion.base,
+              curve: Motion.easeOut,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              decoration: BoxDecoration(
+                color: selected ? s.accent.bg : AppColors.white,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                border: Border.all(
+                  color:
+                      selected ? ContrastPalette.of(context).accent(s.accent).main : ContrastPalette.of(context).border,
+                  width: ContrastPalette.of(context).outline(1.5),
+                ),
+              ),
+              child: Text(
+                label,
+                style: Typo.bodySm(ar: s.rtl).copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: selected ? s.accent.d : ContrastPalette.of(context).textSecondary,
+                ),
+              ),
+            ),
           ),
         ),
       ),

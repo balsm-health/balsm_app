@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
     // load() also reads the log-encryption key from the keychain, which has no
     // plugin in a unit test. Flags live in plain prefs; this just lets load()
@@ -16,6 +16,8 @@ void main() {
       const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
       (call) async => call.method == 'read' ? null : <String, String>{},
     );
+    // The store is a singleton: reload it so no test sees another's flags.
+    await DevConfigStore.instance.load();
   });
 
   test('the map zoom-floor flag is offered in Dev Config', () {

@@ -19,6 +19,7 @@ class Messages implements i69n.I69nMessageBundle {
       "Your health data is locked and kept in your own cloud. Only your recovery code can unlock it. Balsm can never read it or get it back. Keep your code safe.";
   String get backingUp => "Backing up…";
   String get backupComplete => "Backup complete";
+  String get backupFailed => "Backup did not finish. Try again.";
   String get noBackupYet => "No backup yet. Tap \"Back up now\".";
   String get rotateTitle => "Change recovery code?";
   String get rotateBody =>
@@ -33,6 +34,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get iUnderstand => "I understand";
   String get loadError => "Couldn't load your account. Try again.";
   String get noAccount => "No account.";
+  String get selected => "Selected";
   String get countryWarning => "To change country, sign in again.";
   String get languageIntro => "Choose your preferred language.";
   String get handleFormatHint =>
@@ -80,6 +82,8 @@ class Messages implements i69n.I69nMessageBundle {
         return backingUp;
       case 'backupComplete':
         return backupComplete;
+      case 'backupFailed':
+        return backupFailed;
       case 'noBackupYet':
         return noBackupYet;
       case 'rotateTitle':
@@ -102,6 +106,8 @@ class Messages implements i69n.I69nMessageBundle {
         return loadError;
       case 'noAccount':
         return noAccount;
+      case 'selected':
+        return selected;
       case 'countryWarning':
         return countryWarning;
       case 'languageIntro':

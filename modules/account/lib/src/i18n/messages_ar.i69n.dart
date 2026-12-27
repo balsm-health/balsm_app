@@ -20,6 +20,7 @@ class Messages_ar extends Messages {
       "بياناتك الصحية مقفلة ومحفوظة في حسابك السحابي. لا يفتحها إلا رمز الاسترداد، ولا يستطيع بلسم قراءتها أو استرجاعها أبدًا. احفظ رمزك في مكان آمن.";
   String get backingUp => "جارٍ النسخ الاحتياطي…";
   String get backupComplete => "اكتمل النسخ الاحتياطي";
+  String get backupFailed => "لم يكتمل النسخ الاحتياطي. حاول مرة أخرى.";
   String get noBackupYet =>
       "لا توجد نسخة احتياطية بعد. اضغط \"نسخ احتياطي الآن\".";
   String get rotateTitle => "تغيير رمز الاسترداد؟";
@@ -35,6 +36,7 @@ class Messages_ar extends Messages {
   String get iUnderstand => "فهمت";
   String get loadError => "تعذّر تحميل حسابك. حاول مرة أخرى.";
   String get noAccount => "لا يوجد حساب.";
+  String get selected => "محدد";
   String get countryWarning => "لتغيير الدولة، أعد تسجيل الدخول.";
   String get languageIntro => "اختر لغتك المفضلة.";
   String get handleFormatHint =>
@@ -81,6 +83,8 @@ class Messages_ar extends Messages {
         return backingUp;
       case 'backupComplete':
         return backupComplete;
+      case 'backupFailed':
+        return backupFailed;
       case 'noBackupYet':
         return noBackupYet;
       case 'rotateTitle':
@@ -103,6 +107,8 @@ class Messages_ar extends Messages {
         return loadError;
       case 'noAccount':
         return noAccount;
+      case 'selected':
+        return selected;
       case 'countryWarning':
         return countryWarning;
       case 'languageIntro':

@@ -46,7 +46,8 @@ final todayDosesProvider = FutureProvider<List<TodayDose>>((ref) async {
 
   final now = DateTime.now();
   final dayStart = DateTime(now.year, now.month, now.day);
-  final dayEnd = dayStart.add(const Duration(days: 1));
+  // Calendar arithmetic, not Durations: a DST day is not 24 hours long.
+  final dayEnd = DateTime(now.year, now.month, now.day + 1);
 
   final doses = <TodayDose>[];
   for (final med in meds) {
@@ -89,9 +90,8 @@ final weekAdherenceProvider = FutureProvider<WeekAdherence>((ref) async {
   final meds = await dao.findAll(scope: profileId);
 
   final now = DateTime.now();
-  final todayStart = DateTime(now.year, now.month, now.day);
-  final rangeStart = todayStart.subtract(const Duration(days: 6));
-  final rangeEnd = todayStart.add(const Duration(days: 1));
+  final rangeStart = DateTime(now.year, now.month, now.day - 6);
+  final rangeEnd = DateTime(now.year, now.month, now.day + 1);
 
   var scheduled = 0;
   var taken = 0;

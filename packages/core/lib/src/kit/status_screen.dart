@@ -204,25 +204,25 @@ class _HealthView extends StatelessWidget {
     switch (health.level) {
       case ServiceStatusLevel.operational:
         return (
-          fg: AppColors.success,
+          fg: AppColors.onSuccessBackground,
           bg: AppColors.successBackground,
           icon: Icons.check_circle_outline,
         );
       case ServiceStatusLevel.degraded:
         return (
-          fg: AppColors.warning,
+          fg: AppColors.onWarningBackground,
           bg: AppColors.warningBackground,
           icon: Icons.error_outline,
         );
       case ServiceStatusLevel.down:
         return (
-          fg: AppColors.danger,
+          fg: AppColors.onDangerBackground,
           bg: AppColors.dangerBackground,
           icon: Icons.cancel_outlined,
         );
       case ServiceStatusLevel.unknown:
         return (
-          fg: AppColors.ink500,
+          fg: AppColors.ink600,
           bg: AppColors.ink50,
           icon: Icons.help_outline,
         );
@@ -328,7 +328,7 @@ class _IncidentTile extends StatelessWidget {
               style: const TextStyle(
                 fontSize: FontSizes.meta,
                 fontWeight: FontWeight.w600,
-                color: AppColors.warning,
+                color: AppColors.onWarningBackground,
               ),
             ),
           ],
@@ -435,17 +435,17 @@ class _SupportFooter extends StatelessWidget {
             onTap: _emailSupport,
             borderRadius: BorderRadius.circular(AppRadii.md),
             child: Padding(
-              // 12 + 24 + 12: a 48 target (CODING_STANDARDS §15).
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              // 14 + 20 or more + 14: a 48 target (CODING_STANDARDS §15).
+              padding: const EdgeInsets.symmetric(vertical: 14),
               child: Row(
                 children: [
-                  Icon(Icons.mail_outline, size: 20, color: ContrastPalette.of(context).ink(AppColors.hueBlue)),
+                  Icon(Icons.mail_outline, size: 20, color: ContrastPalette.of(context).ink(AppColors.hueBlue600)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       StatusScreen.supportEmail,
                       style: TextStyle(
-                        color: ContrastPalette.of(context).ink(AppColors.hueBlue),
+                        color: ContrastPalette.of(context).ink(AppColors.hueBlue600),
                         fontSize: FontSizes.bodyLg,
                         fontWeight: FontWeight.w500,
                       ),
