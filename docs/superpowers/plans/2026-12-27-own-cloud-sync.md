@@ -1,8 +1,7 @@
 # Own-Cloud Sync (per kind, per profile) Implementation Plan
 
-> **For agentic workers:** do not start before the user has approved this plan and answered the decisions below. Then
-> use superpowers:subagent-driven-development or superpowers:executing-plans, one phase at a time. Steps use checkbox
-> (`- [ ]`) syntax. Test-first throughout.
+> **For agentic workers:** the user gave the go-ahead for the whole design on 2026-12-27. Work one phase at a time and
+> stop after each one until told to go on. Steps use checkbox (`- [ ]`) syntax. Test-first throughout.
 
 **Goal:** The patient chooses, per kind of data and per profile, which of their own clouds (iCloud, Google Drive) it
 syncs to, and two of their phones really stay the same.
@@ -13,13 +12,21 @@ in-memory fake). Each cloud holds one encrypted choice list that every phone rea
 
 **Spec:** [`../specs/2026-12-27-own-cloud-sync-design.md`](../specs/2026-12-27-own-cloud-sync-design.md)
 
-Status: draft 2026-12-27, awaiting approval.
+Status: go-ahead 2026-12-27; phase 1 in progress. The user's words: "Everything in the design: profile chips, Sync all,
+Own choice, Mixed, Use the same as all profiles and the new-profiles switch. (Balsm cloud still will be gray)". Nothing
+in the design may be dropped, and nothing is ever sent to Balsm Cloud.
 
-## Decisions needed first
+## Decisions
 
-Numbers match the summary given to the user. The recommendation is what will be built if approved.
+Numbers match the summary given to the user.
 
-1. **Where the work goes.** Follow-up pull requests, one per phase, after #230 merges; this spec and plan stay in #230.
+**Settled:** decision 1, against the recommendation. The work stays on `feat/cloud-backup` and in #230; there are no
+follow-up pull requests.
+
+**Open:** decisions 2 to 10. The user has not confirmed them one by one. Each is built as written here as a working
+default, and kept easy to change.
+
+1. **Where the work goes.** Settled: everything stays on `feat/cloud-backup` in #230.
 2. **"Add new profiles automatically".** Concerns sync only; the backup always has every profile.
 3. **Turning a kind off** applies to all the patient's phones on that cloud. Disconnecting asks "this phone" or "all".
 4. **Medicines changed on two phones.** Use the newer plan and ask. An allergy or medicine deleted on one phone and
@@ -176,15 +183,11 @@ to build and run.
 
 ---
 
-## Pull request #230 or a follow-up
+## Pull request #230
 
-**Recommendation: follow-up pull requests, starting after #230 merges.**
+The recommendation was follow-up pull requests after #230 merges. **The user did not approve it: the work stays on
+`feat/cloud-backup` in #230.** What follows from that:
 
-- #230 already changes 321 files (about 51,000 lines, of which about 38,000 are app and package code) and has open
-  items of its own. Nobody can review sync properly on top.
-- Backup protects people from losing data and is close to done. Sync can damage data if it is wrong. They should not
-  wait for each other or be undone together.
-- Sync's first phase does not touch backup's code beyond the restore guard.
-
-If the user prefers #230: the phases, order and flag stay the same, each phase is its own group of commits, and #230
-should not merge between the start of phase 2 and its end. The cost is a later backup and a weaker review.
+- The phases, their order and the flag stay the same. Each phase is its own group of small commits.
+- #230 should not merge between the start of phase 2 and its end.
+- The known cost is a later backup and a larger review. #230 already changed 321 files before sync began.

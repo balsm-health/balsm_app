@@ -1,6 +1,7 @@
 # Sync to the patient's own iCloud / Google Drive, per kind and per profile — design
 
-Status: draft 2026-12-27, **awaiting the user's approval**. No app code is written yet.
+Status: go-ahead for the whole design 2026-12-27. Phase 1 (the engine, on a pretend cloud) is being built; decisions 2
+to 10 in the plan are working defaults the user has not confirmed one by one.
 Repos: `balsm_app` only (no API changes).
 Plan: [`../plans/2026-12-27-own-cloud-sync.md`](../plans/2026-12-27-own-cloud-sync.md)
 Builds on: [`2026-12-06-cloud-backup-design.md`](2026-12-06-cloud-backup-design.md)
