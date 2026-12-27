@@ -36,6 +36,9 @@ import workmanager_apple
     if let registrar = registry.registrar(forPlugin: "BalsmCloudKitBackup") {
       CloudKitBackupPlugin.register(messenger: registrar.messenger())
     }
+    if let registrar = registry.registrar(forPlugin: "BalsmCloudKitSync") {
+      CloudKitSyncPlugin.register(messenger: registrar.messenger())
+    }
     if let registrar = registry.registrar(forPlugin: "BalsmDisk") {
       registerDisk(messenger: registrar.messenger())
     }

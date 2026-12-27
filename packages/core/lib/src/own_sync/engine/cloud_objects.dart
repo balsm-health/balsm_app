@@ -175,15 +175,41 @@ class CloudObjects {
   }) async {
     final merged = (await tagged(tag)).where((o) => o.isMerged).toList();
     final same = merged.where((o) => o.content == content).firstOrNull;
-    if (same == null) {
-      await put(tag, content: content, revision: revision, seal: seal);
-    } else if (same.revision < revision) {
+    if (same == null) return _replace(merged, tag, content: content, revision: revision, seal: seal);
+    if (same.revision < revision) {
       await _db.customStatement(
         'UPDATE own_sync_object SET rev = ? WHERE user_id = ? AND cloud = ? AND name = ?',
         [revision, _userId, _cloud, same.name],
       );
     }
-    await inTurn(merged.where((o) => o.name != same?.name), remove);
+    await inTurn(merged.where((o) => o.name != same.name), remove);
+  }
+
+  Future<void> _replace(
+    List<KnownObject> merged,
+    String tag, {
+    required String content,
+    required int revision,
+    required Future<Uint8List> Function(String name) seal,
+  }) async {
+    final store = _store;
+    if (store is! ReplacingSyncStore || merged.isEmpty) {
+      await put(tag, content: content, revision: revision, seal: seal);
+      await inTurn(merged, remove);
+      return;
+    }
+    final name = await store.newName();
+    final info = await store.replace(
+      setId,
+      name: name,
+      tag: tag,
+      bytes: await seal(name),
+      removing: merged.map((o) => o.name).toList(),
+    );
+    await _db.transaction(() async {
+      await _remember(info, isMerged: true, content: content, revision: revision);
+      await Future.forEach(merged, (o) => forget(o.name));
+    });
   }
 
   Future<void> put(

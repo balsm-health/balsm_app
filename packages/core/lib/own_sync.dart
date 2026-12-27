@@ -22,6 +22,7 @@ export 'src/own_sync/model/sync_kind.dart';
 export 'src/own_sync/own_cloud_sync_flag.dart';
 export 'src/own_sync/policy/sync_policy.dart';
 export 'src/own_sync/status/scope_status.dart';
+export 'src/own_sync/store/cloudkit_sync_store.dart';
 export 'src/own_sync/store/drive_sync_store.dart';
 export 'src/own_sync/store/memory_sync_store.dart';
 export 'src/own_sync/store/sync_store.dart';

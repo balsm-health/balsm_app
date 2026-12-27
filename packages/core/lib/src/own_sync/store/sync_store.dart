@@ -75,6 +75,18 @@ abstract interface class SyncStore {
   Future<String> accountId();
 }
 
+/// A cloud that can store an object and remove those it replaces in one step:
+/// no phone ever sees both, or neither.
+abstract interface class ReplacingSyncStore implements SyncStore {
+  Future<SyncObjectInfo> replace(
+    String setId, {
+    required String name,
+    required String tag,
+    required Uint8List bytes,
+    required List<String> removing,
+  });
+}
+
 class SyncCursorExpiredException implements Exception {
   const SyncCursorExpiredException();
 }

@@ -39,4 +39,14 @@ class SyncRunResult {
 
   @override
   String toString() => 'SyncRunResult(${state.name}${error == null ? '' : ', $error'})';
+
+  /// The same, when an earlier run of the same round brought something.
+  SyncRunResult withNews() => SyncRunResult(
+        state: state,
+        scopes: scopes,
+        unknownProfiles: unknownProfiles,
+        hasNews: true,
+        syncedAt: syncedAt,
+        error: error,
+      );
 }

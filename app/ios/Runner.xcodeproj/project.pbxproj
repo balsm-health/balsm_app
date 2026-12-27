@@ -22,6 +22,7 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		B5A1F0022E9A000000A1F002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B5A1F0012E9A000000A1F001 /* PrivacyInfo.xcprivacy */; };
 		C10DB0001ED2DC5600515810 /* CloudKitBackupPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10DB0002ED2DC5600515810 /* CloudKitBackupPlugin.swift */; };
+		C10DB0003ED2DC5600515810 /* CloudKitSyncPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10DB0004ED2DC5600515810 /* CloudKitSyncPlugin.swift */; };
 		CC0A61E4CF4D061A052E0013 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 1E4B9A992AF97AF8CB84594C /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
@@ -104,6 +105,7 @@
 		BAF16F404CE15A7CCE372B7F /* RunnerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RunnerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BBD7B8F64540AACD68E2D65A /* Pods-Runner.debug-dev.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug-dev.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug-dev.xcconfig"; sourceTree = "<group>"; };
 		C10DB0002ED2DC5600515810 /* CloudKitBackupPlugin.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CloudKitBackupPlugin.swift; sourceTree = "<group>"; };
+		C10DB0004ED2DC5600515810 /* CloudKitSyncPlugin.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CloudKitSyncPlugin.swift; sourceTree = "<group>"; };
 		C18AD3333967A10F350B84E9 /* Pods-RunnerTests.debug-balsm.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug-balsm.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug-balsm.xcconfig"; sourceTree = "<group>"; };
 		C5B5FD9920EA76EA1F90D17B /* Pods-RunnerTests.debug-prod.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug-prod.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug-prod.xcconfig"; sourceTree = "<group>"; };
 		DB024E5F94945EDF55FFA0AC /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
@@ -197,6 +199,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				C10DB0002ED2DC5600515810 /* CloudKitBackupPlugin.swift */,
+				C10DB0004ED2DC5600515810 /* CloudKitSyncPlugin.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				1E4B9A992AF97AF8CB84594C /* InfoPlist.strings */,
@@ -559,6 +562,7 @@
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				C10DB0001ED2DC5600515810 /* CloudKitBackupPlugin.swift in Sources */,
+				C10DB0003ED2DC5600515810 /* CloudKitSyncPlugin.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 			);

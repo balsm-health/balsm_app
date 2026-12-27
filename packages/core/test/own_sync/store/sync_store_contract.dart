@@ -70,6 +70,7 @@ void syncStoreContract(String name, SyncStoreHarness Function() create) {
     });
 
     test('a cursor says it does not list everything', () async {
+      await put();
       expect((await store.changes('s', await cursor())).isFull, isFalse);
     });
 
