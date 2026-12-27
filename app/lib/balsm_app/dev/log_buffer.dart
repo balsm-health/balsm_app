@@ -16,18 +16,13 @@ import '../tokens.dart';
 /// Riverpod handle on the process-wide buffer. The singleton stays: install()
 /// must hook debugPrint before the first frame, earlier than any provider
 /// scope exists — the provider is how widgets subscribe to it.
-final logBufferProvider = ChangeNotifierProvider<LogBuffer>((ref) => LogBuffer.instance);
+// disposeNotifier: false, because no scope owns the buffer: the hooked
+// debugPrint keeps writing to it after a scope goes away.
+final logBufferProvider = ChangeNotifierProvider<LogBuffer>((ref) => LogBuffer.instance, disposeNotifier: false);
 
 class LogBuffer extends ChangeNotifier {
   LogBuffer._();
   static final instance = LogBuffer._();
-
-  // One per process: a provider scope going away must not dispose it, or the
-  // hooked debugPrint would throw on its next line.
-  @override
-  // The buffer is process-wide: disposing it would break the debugPrint hook.
-  // ignore: must_call_super
-  void dispose() {}
 
   static const _cap = 500;
   final List<(DateTime, String)> _lines = [];

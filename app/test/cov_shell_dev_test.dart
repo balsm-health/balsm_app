@@ -45,6 +45,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    test('the buffer outlives the provider scope that read it', () {
+      ProviderContainer(retry: noProviderRetry)
+        ..read(logBufferProvider)
+        ..dispose();
+
+      expect(() => buffer.add('after the scope'), returnsNormally);
+    });
+
     testWidgets('empty, it says so and meets the guidelines', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester);
