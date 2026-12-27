@@ -107,8 +107,11 @@ class SimPhone {
 
   /// How far this phone's clock is off.
   final Duration clock;
-  final String user;
+
+  /// The account signed in here; [useAccount] changes it.
+  String user;
   bool flag = true;
+  int _restores = 0;
   bool mayAddProfiles = false;
 
   DateTime get now => world.now.add(clock);
@@ -122,6 +125,12 @@ class SimPhone {
         now: () => now,
         mayAddProfile: (_) async => mayAddProfiles,
       );
+
+  /// Another account id is signed in, as after going online.
+  void useAccount(String id) {
+    user = id;
+    engine = _engine();
+  }
 
   /// Writes as the patient does, one second after the last thing that
   /// happened, and gives what the triggers recorded this phone's own time.
@@ -169,10 +178,11 @@ class SimPhone {
     return file;
   }
 
-  /// Replaces this phone's data with [backup]'s, as a restore does.
+  /// Replaces this phone's data with [backup]'s, as a restore does. The
+  /// backup can be restored again.
   Future<void> restore(File backup) async {
     await db.close();
-    db = AppDatabase(NativeDatabase(backup));
+    db = AppDatabase(NativeDatabase(backup.copySync('${backup.path}.${_restores++}')));
     await Future.forEach(kSyncTablesOfInstallation, (t) => db.customStatement('DELETE FROM $t'));
     engine = _engine();
   }

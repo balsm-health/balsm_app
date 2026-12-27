@@ -207,6 +207,12 @@ Future<void> rescanOwnSync(GeneratedDatabase db, {required String owner}) async 
   await db.customStatement('UPDATE own_sync_account SET full_scan = 1 WHERE user_id = ?', [owner]);
 }
 
+/// The same for every account that syncs here.
+Future<void> rescanAllOwnSync(GeneratedDatabase db) async {
+  if (!await _has(db, 'own_sync_account')) return;
+  await db.customStatement('UPDATE own_sync_account SET full_scan = 1');
+}
+
 /// Whether account [owner] syncs on this phone.
 Future<bool> hasOwnSync(GeneratedDatabase db, {required String owner}) async =>
     await _has(db, 'own_sync_account') &&

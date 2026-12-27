@@ -9,6 +9,8 @@ import '../merge/item_merge.dart';
 import '../merge/item_state.dart';
 import '../model/sync_entity.dart';
 import '../model/sync_table_map.dart';
+import '../policy/sync_policy.dart';
+import '../track/change_capture.dart';
 import '../track/cloud_ids.dart';
 import '../track/item_rows.dart';
 import '../track/item_states.dart';
@@ -57,11 +59,12 @@ class SyncApply {
       );
       return byEntity.containsKey('emergency_contact') ? await _extraPrimaryContacts() : const <String>[];
     });
-    // An ordinary change of this phone's, so the others hear of it.
+    // A change of this phone's, so the others hear of it.
     await Future.forEach(
       extras,
       (id) => _db.customStatement('UPDATE emergency_contact SET is_primary = 0 WHERE id = ?', [id]),
     );
+    if (extras.isNotEmpty) await ChangeCapture.markAsOurs(_db, 'emergency_contact', extras);
   }
 
   static List<Arrival> _where(List<Arrival>? arrivals, {required bool isDeleted}) =>
@@ -204,7 +207,7 @@ class SyncApply {
   }
 
   bool _isWelcome(String cloudProfile, CloudIds ids) =>
-      cloudProfile != ids.profileOut(ids.self) && (addsProfiles || ids.isLinked(cloudProfile));
+      cloudProfile != SyncPolicy.selfProfile && (addsProfiles || ids.isLinked(cloudProfile));
 
   /// Whether everything the item points at is here.
   static bool _isWhole(SyncEntity entity, Arrival item, CloudIds ids) {

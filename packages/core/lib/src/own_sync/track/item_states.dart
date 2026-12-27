@@ -189,6 +189,21 @@ class ItemStates {
         [_userId, key.entity, key.itemId],
       );
 
+  /// Everything known under profile [from] belongs to [to], and counts as new
+  /// there: its place in a cloud is another one.
+  Future<void> moveProfile({required String from, required String to}) async {
+    await _db.customStatement('UPDATE own_sync_account SET rev = rev + 1 WHERE user_id = ?', [_userId]);
+    await _db.customStatement(
+      'UPDATE own_sync_version SET profile = ?, rev = (SELECT rev FROM own_sync_account WHERE user_id = ?) '
+      'WHERE user_id = ? AND profile = ?',
+      [to, _userId, _userId, from],
+    );
+    await _db.customStatement(
+      'UPDATE OR REPLACE own_sync_paused SET profile = ? WHERE user_id = ? AND profile = ?',
+      [to, _userId, from],
+    );
+  }
+
   /// [state] with the values its row holds filled in.
   static ItemState withRowValues(ItemState state, ItemRow? live) => live == null
       ? state

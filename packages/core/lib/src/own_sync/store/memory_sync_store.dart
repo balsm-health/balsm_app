@@ -21,6 +21,9 @@ class MemorySyncStore implements SyncStore {
   /// Objects written but not listed yet: a cloud whose listing lags.
   final Set<String> unlisted = {};
 
+  /// Objects listed but not readable just now.
+  final Set<String> unreadable = {};
+
   /// Cursors made before this many changes are refused as expired.
   int expiredBefore = 0;
 
@@ -65,7 +68,8 @@ class MemorySyncStore implements SyncStore {
       });
 
   @override
-  Future<Uint8List?> get(String setId, String name) => _call('get', () => _sets[setId]?[name]?.bytes);
+  Future<Uint8List?> get(String setId, String name) =>
+      _call('get', () => unreadable.contains(name) ? null : _sets[setId]?[name]?.bytes);
 
   @override
   Future<SyncObjectInfo> putNew(

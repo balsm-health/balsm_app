@@ -19,6 +19,11 @@ typedef KindOfProfile = ({String kind, String profile});
 /// Finds what the patient changed since the last look, by comparing, and
 /// stamps only that. The triggers' marks say where to look and when it
 /// happened; they never say what.
+///
+/// A value this phone never compared before is not a change made now: it
+/// becomes a starting version and is joined with what is known of the item. A
+/// difference no mark tells the time of counts as made just after what it
+/// replaces.
 class ChangeCapture {
   ChangeCapture(this._db, this._userId)
       : _rows = ItemRows(_db, _userId),
@@ -33,7 +38,9 @@ class ChangeCapture {
   /// of a profile, gone in one look is asked about before it is sent.
   static const guardedCount = 20;
 
-  /// Must run inside a transaction with whatever relies on the result.
+  /// Must run inside a transaction with whatever relies on the result. The
+  /// account's `full_scan` stays set: clear it once what is held was tried
+  /// again too.
   ///
   /// [at] turns this phone's time into the cloud's. Deletions in [confirmed]
   /// were made on purpose.
@@ -53,32 +60,36 @@ class ChangeCapture {
     );
     final before = await paused();
     final paused_ = {...before.difference(confirmed), ...await _guard(looks, confirmed)};
-    DateTime when(int? mark) =>
-        at(mark == null || mark > now.millisecondsSinceEpoch ? now : DateTime.fromMillisecondsSinceEpoch(mark));
+    DateTime? when(int? mark) => mark == null || mark == _timeUnknown
+        ? null
+        : at(mark > now.millisecondsSinceEpoch ? now : DateTime.fromMillisecondsSinceEpoch(mark));
     await Future.forEach(looks, (look) async {
       await Future.forEach(look.forgotten, _forget);
       await Future.forEach(look.present, (row) async {
+        if (paused_.contains(look.scopeOf(row))) return;
         final family = look.families[row.itemId] ?? const {};
-        if (paused_.contains(_scopeOf(family) ?? (kind: row.kind.name, profile: row.profile))) return;
         final change = _changed(
           look.entity,
           row,
           family,
           at: when(look.marks[row.localId]),
+          now: at(now),
           phone: phone,
-          isMarked: look.marks.containsKey(row.localId),
+          isFull: isFull,
         );
         if (change == null) return;
         await _states.keep(
           (entity: look.entity.name, itemId: row.itemId),
-          change,
+          change.item,
           profile: row.profile,
           live: row,
-          isHeld: family.values.any((s) => s.isHeld),
+          isHeld: change.isBehind || family.values.any((s) => s.isHeld),
         );
+        // The row is written when everything is compared.
+        if (change.isBehind) await _compareAll();
       });
       await Future.forEach(look.gone, (family) async {
-        if (paused_.contains(_scopeOf(family))) return;
+        if (paused_.contains(_Look.scopeOfFamily(family))) return;
         final item = family.values.first;
         await _states.keep(
           item.key,
@@ -88,11 +99,22 @@ class ChangeCapture {
         );
       });
     });
-    await _forgetMarks(looks, marks, paused_, now);
-    if (isFull) {
-      await _db.customStatement('UPDATE own_sync_account SET full_scan = 0 WHERE user_id = ?', [_userId]);
-    }
+    await _forgetMarks(looks, marks, paused_);
   }
+
+  /// In place of a time in `own_sync_dirty`: look at the item, but nobody
+  /// knows when it changed.
+  static const _timeUnknown = 0;
+
+  /// Records that these rows of [table] were changed by the app and not by
+  /// the patient: the other phones hear of it, and it beats no edit.
+  static Future<void> markAsOurs(GeneratedDatabase db, String table, Iterable<String> ids) => db.customStatement(
+        'UPDATE own_sync_dirty SET at = $_timeUnknown WHERE tbl = ? AND item_id IN (SELECT value FROM json_each(?))',
+        [table, jsonEncode(ids.toList())],
+      );
+
+  Future<void> _compareAll() =>
+      _db.customStatement('UPDATE own_sync_account SET full_scan = 1 WHERE user_id = ?', [_userId]);
 
   /// The kinds waiting for "Were these deleted on purpose?".
   Future<Set<KindOfProfile>> paused() async => (await _db.customSelect(
@@ -153,13 +175,11 @@ class ChangeCapture {
     );
   }
 
-  static KindOfProfile? _scopeOf(Map<String, StoredItem> family) =>
-      family.values.where((s) => s.state.hasContent).map((s) => (kind: s.kind, profile: s.profile)).firstOrNull;
-
   /// Pauses each kind of a profile that lost too much at once, and gives them.
   Future<Set<KindOfProfile>> _guard(List<_Look> looks, Set<KindOfProfile> confirmed) async {
-    final missing =
-        looks.expand((l) => l.gone.map((f) => (look: l, family: f))).groupListsBy((m) => _scopeOf(m.family)!);
+    final missing = looks
+        .expand((l) => l.gone.map((f) => (look: l, family: f)))
+        .groupListsBy((m) => _Look.scopeOfFamily(m.family)!);
     if (missing.values.every((m) => m.length <= guardedCount)) return const {};
     final counts = await _states.counts();
     final tooMany = missing.entries.where(
@@ -185,48 +205,79 @@ class ChangeCapture {
   Future<void> readAgain() =>
       _db.customStatement('UPDATE own_sync_object SET merged = 0 WHERE user_id = ? AND merged = 1', [_userId]);
 
-  MergedItem? _changed(
+  /// What the row says that is not known yet; null when that is nothing.
+  /// `isBehind`: the row is not what is to be used, and has to be written.
+  ///
+  /// [at] is null when nobody knows the time. While [isFull], rows may have
+  /// arrived unrecorded, so an item seen for the first time is not taken for
+  /// one the patient just added.
+  ({MergedItem item, bool isBehind})? _changed(
     SyncEntity entity,
     ItemRow row,
     Map<String, StoredItem> family, {
-    required DateTime at,
+    required DateTime? at,
+    required DateTime now,
     required String phone,
-    required bool isMarked,
+    required bool isFull,
   }) {
     final merge = ItemMerge(entity);
     final states = family.map((kind, s) => MapEntry(kind, ItemStates.withRowValues(s.state, row)));
     final known = states.entries.where((s) => s.value.hasContent).firstOrNull;
     final everything = states.values.fold(SeenStamps.none, (seen, s) => seen.union(s.allSeen));
-    final stamp = SyncStamp.next(at, phone, after: everything.stamps);
+    final isAgain = known == null && everything.stamps.isNotEmpty;
+    // Deleted before, and here though the patient did not add it again.
+    if (isAgain && at == null) return null;
+    GroupVersion first(Values value) => switch (at) {
+          final at? when isAgain =>
+            GroupVersion(stamp: SyncStamp.next(at, phone, after: everything.stamps), seen: everything, value: value),
+          final at? when !isFull && !_isEmpty(value) =>
+            GroupVersion(stamp: SyncStamp.next(at, phone, after: everything.stamps), value: value),
+          _ => _starting(value, row.date, now),
+        };
     if (known == null) {
-      final isNew = everything.stamps.isEmpty && !isMarked;
-      return merge.resolve({
+      final item = merge.resolve({
         ...states,
         row.kind.name: ItemState(
-          groups: row.values.map(
-            (name, value) => MapEntry(name, [
-              if (isNew) _starting(value, row.date, at) else GroupVersion(stamp: stamp, seen: everything, value: value),
-            ]),
-          ),
+          groups: row.values.map((name, value) => MapEntry(name, [first(value)])),
           deleted: states[row.kind.name]?.deleted,
           added: row.added,
           carried: row.carried,
         ),
       });
+      return (item: item, isBehind: false);
     }
+    bool isCompared(String group) => _inUse(merge, known.value, group)?.hash != null;
     final edited = row.values.entries
-        .where((g) => _inUse(merge, known.value, g.key)?.hash != fingerprint(g.value))
-        .map((g) => MapEntry(g.key, _edited(merge, g.key, known.value.groups[g.key] ?? const [], g.value, stamp)));
+        .where((g) => isCompared(g.key) && _inUse(merge, known.value, g.key)?.hash != fingerprint(g.value))
+        .map((g) {
+      final versions = known.value.groups[g.key] ?? const <GroupVersion>[];
+      final stamp = at == null
+          ? SyncStamp.justAfter(versions.map((v) => v.stamp), phone)
+          : SyncStamp.next(at, phone, after: everything.stamps);
+      return MapEntry(g.key, _edited(merge, g.key, versions, g.value, stamp));
+    });
+    final firsts = Map.fromEntries(
+      row.values.entries.whereNot((g) => isCompared(g.key)).map((g) => MapEntry(g.key, [first(g.value)])),
+    );
     final added = {...row.added, ...known.value.added};
-    if (edited.isEmpty && added.length == known.value.added.length && row.kind.name == known.key) return null;
-    return merge.resolve({
+    if (edited.isEmpty && firsts.isEmpty && added.length == known.value.added.length && row.kind.name == known.key) {
+      return null;
+    }
+    final item = merge.resolve({
       ...states,
-      known.key: known.value.copyWith(
-        groups: {...known.value.groups, ...Map.fromEntries(edited)},
-        added: added,
-        carried: row.carried,
+      known.key: merge.join(
+        known.value.copyWith(
+          groups: {...known.value.groups, ...Map.fromEntries(edited)},
+          added: added,
+          carried: row.carried,
+        ),
+        ItemState(groups: firsts),
       ),
     });
+    return (
+      item: item,
+      isBehind: firsts.keys.any((g) => fingerprint(item.values[g]) != fingerprint(row.values[g])),
+    );
   }
 
   static GroupVersion? _inUse(ItemMerge merge, ItemState state, String group) {
@@ -235,8 +286,9 @@ class ChangeCapture {
         (versions.isEmpty ? null : merge.inUse(group, versions));
   }
 
-  /// [value] in place of the version the patient saw. Others that wait for an
-  /// answer keep waiting, unless this edit would lose to them unseen.
+  /// [value] in place of the version the patient saw, and of others that say
+  /// the same. The rest, waiting for an answer, keep waiting, unless this edit
+  /// would lose to them unseen.
   static List<GroupVersion> _edited(
     ItemMerge merge,
     String group,
@@ -252,15 +304,16 @@ class ChangeCapture {
           seen: seen.fold(SeenStamps.none, (all, v) => all.union(v.seen).including([v.stamp])),
           value: {...unknown, ...value},
         );
-    final waiting = versions.where((v) => v.stamp != seenOne?.stamp).toList();
-    final mine = having([if (seenOne != null) seenOne]);
+    bool isSeen(GroupVersion v) => v.stamp == seenOne?.stamp || fingerprint(v.value) == seenOne?.hash;
+    final waiting = versions.whereNot(isSeen).toList();
+    final mine = having(versions.where(isSeen));
     final next = [...waiting, mine];
     return merge.inUse(group, next).stamp == stamp ? next : [having(versions)];
   }
 
   /// The version of a value that was here before sync.
   static GroupVersion _starting(Values value, int date, DateTime now) {
-    final isEmpty = value.values.every((v) => v == null || v is List && v.isEmpty);
+    final isEmpty = _isEmpty(value);
     final ms = isEmpty ? 0 : date.clamp(0, now.millisecondsSinceEpoch);
     return GroupVersion(
       stamp: SyncStamp.starting(ms, isEmpty: isEmpty, valueHash: fingerprint(value)),
@@ -268,40 +321,40 @@ class ChangeCapture {
     );
   }
 
+  /// Never filled in, as far as the value alone tells.
+  static bool _isEmpty(Values value) => value.values.every((v) => v == null || v is List && v.isEmpty);
+
   static MergedItem _deleted(
     SyncEntity entity,
     Map<String, StoredItem> family, {
-    required DateTime at,
+    required DateTime? at,
     required String phone,
   }) {
     final states = family.map((kind, s) => MapEntry(kind, s.state));
     final seen = states.values.fold(SeenStamps.none, (seen, s) => seen.union(s.allSeen));
-    final mark = RemovalMark(stamp: SyncStamp.next(at, phone, after: seen.stamps), seen: seen);
+    final stamp = at == null ? SyncStamp.justAfter(seen.stamps, phone) : SyncStamp.next(at, phone, after: seen.stamps);
+    final mark = RemovalMark(stamp: stamp, seen: seen);
     return ItemMerge(entity).resolve({
       ...states,
       states.keys.first: ItemMerge(entity).join(states.values.first, ItemState(deleted: mark)),
     });
   }
 
-  /// Clears the marks that were looked at. Those of a paused kind stay, and
-  /// each of its missing items gets one, so it is looked at again. A mark
-  /// that may belong to another account that syncs here is left to it.
-  Future<void> _forgetMarks(
-    List<_Look> looks,
-    Map<String, Map<String, int>> marks,
-    Set<KindOfProfile> paused,
-    DateTime now,
-  ) async {
+  /// Clears the marks that were looked at. Whatever a pause left out, new
+  /// items included, keeps its mark or gets one, so it is looked at again. A
+  /// mark that may belong to another account that syncs here is left to it.
+  Future<void> _forgetMarks(List<_Look> looks, Map<String, Map<String, int>> marks, Set<KindOfProfile> paused) async {
     final waiting = looks.expand(
-      (l) => [...l.gone, ...l.present.map((r) => l.families[r.itemId]).nonNulls]
-          .where((f) => paused.contains(_scopeOf(f)))
-          .map((f) => (table: l.entity.table, id: l.localIdOf(f.values.first.itemId))),
+      (l) => [
+        ...l.gone.where((f) => paused.contains(_Look.scopeOfFamily(f))).map((f) => l.localIdOf(f.values.first.itemId)),
+        ...l.present.where((r) => paused.contains(l.scopeOf(r))).map((r) => r.localId),
+      ].map((id) => (table: l.entity.table, id: id)),
     );
     await Future.forEach(
       waiting,
       (w) => _db.customStatement(
         'INSERT OR IGNORE INTO own_sync_dirty (tbl, item_id, at) VALUES (?, ?, ?)',
-        [w.table, w.id, now.millisecondsSinceEpoch],
+        [w.table, w.id, _timeUnknown],
       ),
     );
     final isAlone = (await _db.customSelect('SELECT 1 FROM own_sync_account').get()).length == 1;
@@ -350,6 +403,13 @@ class _Look {
   final Map<String, Map<String, StoredItem>> families;
   final List<Map<String, StoredItem>> forgotten;
   final List<Map<String, StoredItem>> gone;
+
+  /// The kind and profile [row] is known under, or else belongs to.
+  KindOfProfile scopeOf(ItemRow row) =>
+      scopeOfFamily(families[row.itemId] ?? const {}) ?? (kind: row.kind.name, profile: row.profile);
+
+  static KindOfProfile? scopeOfFamily(Map<String, StoredItem> family) =>
+      family.values.where((s) => s.state.hasContent).map((s) => (kind: s.kind, profile: s.profile)).firstOrNull;
 
   String localIdOf(String itemId) => ids?.itemIn(entity, itemId) ?? itemId;
 }

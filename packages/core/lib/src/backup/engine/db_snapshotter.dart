@@ -30,8 +30,9 @@ class DbSnapshotter {
   /// Every row of the accounts in [excludeOwners] (accounts whose deletion
   /// is pending) is then erased from the snapshot only: rows in any table
   /// with a `user_id`, rows keyed to one of their health profiles, and every
-  /// row reached from those through a foreign key. Caches and sync state
-  /// (which may name them) are emptied too. The snapshot is then rebuilt
+  /// row reached from those through a foreign key. Caches and Balsm Cloud's
+  /// sync state (which may name them) are emptied too, and own-cloud sync's
+  /// marks of changed items lose those of the erased rows. The snapshot is then rebuilt
   /// (`secure_delete` + `VACUUM`) so no freed page keeps an erased row. The
   /// live database is untouched.
   Future<File> export(Uint8List snapshotKey, {Set<String> excludeOwners = const {}}) async {
@@ -67,7 +68,7 @@ class DbSnapshotter {
   /// Tables emptied whole in a snapshot that leaves accounts out: they have
   /// no owner column but may hold the left-out accounts' data (cached
   /// account summaries, queued sync payloads). Restore never needs them.
-  static const _clearedWhenExcluding = ['cache_entry', 'sync_outbox', 'sync_cursor', 'own_sync_dirty'];
+  static const _clearedWhenExcluding = ['cache_entry', 'sync_outbox', 'sync_cursor'];
 
   static void _eraseOwners(File snapshot, String hex, Set<String> owners) {
     final db = _openSnapshot(snapshot, hex);
@@ -87,6 +88,7 @@ class DbSnapshotter {
         owned.forEach(deleting('user_id IN ($marks)'));
         final present = _tablesWith(db, null).toSet();
         _clearedWhenExcluding.where(present.contains).map((t) => 'DELETE FROM "$t"').forEach(db.execute);
+        if (present.containsAll(const ['own_sync_dirty', 'own_sync_version'])) _dropMarksOfNobody(db, present);
         db.execute('COMMIT');
       } on Object {
         db.execute('ROLLBACK');
@@ -95,6 +97,21 @@ class DbSnapshotter {
       db.execute('VACUUM');
     } finally {
       db.dispose();
+    }
+  }
+
+  /// Marks name no account. Once the left-out accounts' rows are erased, those
+  /// that match no row and nothing the other accounts' sync knows are dropped.
+  /// The rest must stay: without its mark a change has no time, and after a
+  /// restore could not be told from a newer one.
+  static void _dropMarksOfNobody(CommonDatabase db, Set<String> present) {
+    final marked = db.select('SELECT DISTINCT tbl FROM own_sync_dirty').map((r) => r.values.first! as String).toList();
+    for (final table in marked) {
+      final hasRow = present.contains(table) ? 'item_id IN (SELECT id FROM "$table") OR ' : '';
+      db.execute(
+        'DELETE FROM own_sync_dirty WHERE tbl = ? AND NOT ($hasRow item_id IN (SELECT item_id FROM own_sync_version))',
+        [table],
+      );
     }
   }
 

@@ -22,7 +22,8 @@ Future<List<String>> ownedTables(GeneratedDatabase db) => tablesWithColumn(db, '
 ///
 /// Discovers tables by column (see [ownedTables]). One transaction: a crash
 /// leaves either every row on [from] or every row on [to]. Own-cloud sync
-/// goes with the account; if [to] already syncs, [to]'s is kept.
+/// goes with the account; if [to] already syncs, [to]'s is kept. Everything
+/// is compared at the next run.
 Future<int> rekeyOwner(
   GeneratedDatabase db, {
   required String from,
@@ -32,7 +33,10 @@ Future<int> rekeyOwner(
   if (from == to) return 0;
   return withoutSyncTracking(db, () async {
     if (await hasOwnSync(db, owner: to)) await endOwnSync(db, owner: from);
-    return _rekeyRows(db, from: from, to: to, dropOutbox: dropOutbox);
+    final changed = await _rekeyRows(db, from: from, to: to, dropOutbox: dropOutbox);
+    // Neither account's sync knows the other's rows, and none was recorded.
+    await rescanOwnSync(db, owner: to);
+    return changed;
   });
 }
 

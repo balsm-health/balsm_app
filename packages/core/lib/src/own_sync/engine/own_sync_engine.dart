@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
@@ -17,7 +18,9 @@ import '../track/change_capture.dart';
 import '../track/cloud_ids.dart';
 import '../track/item_rows.dart';
 import '../track/item_states.dart';
+import 'cloud_objects.dart';
 import 'in_turn.dart';
+import 'profile_link.dart';
 import 'sync_accounts.dart';
 import 'sync_apply.dart';
 import 'sync_review.dart';
@@ -98,15 +101,19 @@ class OwnSyncEngine {
         final keys = SyncKeys.generate();
         final setId = _newId();
         final header = await SyncSetHeader.create(keys, ownerTag: ownerTag, password: password, recovery: recovery);
-        await store.putNew(setId, name: _newId(), tag: SyncSetHeader.tag, bytes: header.encode());
+        final made = await store.putNew(setId, name: _newId(), tag: SyncSetHeader.tag, bytes: header.encode());
         final policy = SyncPolicy.empty(baseScope: _newId()).withMember(
           SyncPolicy.selfProfile,
           isOn: true,
           at: await store.serverTime(),
           phone: await _accounts.phoneId(),
         );
-        await _accounts.use(cloud, setId: setId, policy: policy, isJoined: true);
-        await _accounts.keepClock(ClockCorrection.between(phone: _now(), cloud: await store.serverTime()));
+        final clock = ClockCorrection.between(phone: _now(), cloud: await store.serverTime());
+        await _db.transaction(() async {
+          await _use(cloud, setId: setId, policy: policy, isJoined: true);
+          await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: setId).rememberHeader(made);
+          await _accounts.keepClock(clock);
+        });
         return (setId: setId, keys: keys);
       });
 
@@ -114,18 +121,42 @@ class OwnSyncEngine {
   Future<void> join({required String cloud, required String setId}) => _alone(() async {
         _mustBeAllowed();
         if (await _accounts.copyIn(cloud) != null) throw const OwnSyncAlreadyOnException();
-        await _accounts.use(cloud, setId: setId, policy: null, isJoined: false);
+        await _db.transaction(() => _use(cloud, setId: setId, policy: null, isJoined: false));
       });
+
+  /// Uses a copy, and when it is the first records what is here as it is now:
+  /// what the patient changes from here on can then be told from the rest.
+  Future<void> _use(String cloud, {required String setId, required SyncPolicy? policy, required bool isJoined}) async {
+    final isFirst = (await _accounts.copies()).isEmpty;
+    await _accounts.use(cloud, setId: setId, policy: policy, isJoined: isJoined);
+    if (!isFirst) return;
+    await _look();
+    await _accounts.comparedEverything();
+  }
 
   /// "Same person?": [cloudProfile] is [localProfile] here.
-  Future<void> linkProfile(String cloudProfile, String localProfile) => _alone(() async {
-        final copies = await _accounts.copies();
-        if (copies.any((c) => c.policy?.takesPart(localProfile) ?? false)) throw const OwnSyncProfileInUseException();
-        await _accounts.link(cloudProfile, localProfile);
-      });
+  Future<void> linkProfile(String cloudProfile, String localProfile) => _alone(
+        () => _db.transaction(() async {
+          final inCloud = (await CloudIds.load(_db, _userId)).profileOut(localProfile) ?? localProfile;
+          final copies = await _accounts.copies();
+          if (inCloud != cloudProfile && copies.any((c) => c.policy?.takesPart(inCloud) ?? false)) {
+            throw const OwnSyncProfileInUseException();
+          }
+          await _link(cloudProfile, localProfile);
+        }),
+      );
 
   /// "Same person?": none of those here; add [cloudProfile] to this phone.
-  Future<void> addProfile(String cloudProfile) => _alone(() => _accounts.link(cloudProfile, cloudProfile));
+  Future<void> addProfile(String cloudProfile) => _alone(
+        () => _db.transaction(() => _link(cloudProfile, cloudProfile)),
+      );
+
+  Future<void> _link(String cloudProfile, String localProfile) async {
+    // What the patient changed since goes first, with its own time.
+    await _look();
+    await ProfileLink(_db, _userId)(cloudProfile: cloudProfile, localProfile: localProfile);
+    await _accounts.compareEverything();
+  }
 
   // Choices.
 
@@ -188,6 +219,10 @@ class OwnSyncEngine {
         // A listing may lag behind; this phone's own memory fills it in.
         final all = {...headerFirst, ...await _accounts.namesIn(cloud)};
         await inTurn(all, (name) => store.delete(copy.setId, name));
+        // Written by another phone meanwhile. What one writes later still, it
+        // removes itself when it finds the copy gone.
+        final late = (await store.changes(copy.setId, null)).present.map((o) => o.name).toSet().difference(all);
+        await inTurn(late, (name) => store.delete(copy.setId, name));
         await _accounts.stopUsing(cloud);
       });
 
@@ -232,8 +267,16 @@ class OwnSyncEngine {
       await Future.forEach(missing, (s) async {
         await _states.forget(s.key);
         await _db.customStatement(
-          'DELETE FROM own_sync_dirty WHERE tbl = ? AND item_id = ?',
-          [entity.table, ids.itemIn(entity, s.itemId) ?? s.itemId],
+          // The other half of a check-in may still wait for its own answer.
+          'DELETE FROM own_sync_dirty WHERE tbl = ? AND item_id = ? AND NOT EXISTS (SELECT 1 FROM own_sync_version '
+          'WHERE user_id = ? AND item_id = ? AND content = 1 AND entity IN (SELECT value FROM json_each(?)))',
+          [
+            entity.table,
+            ids.itemIn(entity, s.itemId) ?? s.itemId,
+            _userId,
+            s.itemId,
+            jsonEncode(kSyncEntities.where((e) => e.table == entity.table).map((e) => e.name).toList()),
+          ],
         );
       });
     });
@@ -297,14 +340,21 @@ class OwnSyncEngine {
         review,
         (state, stamp) => keep
             ? state.copyWith(
-                groups: state.groups.map((name, versions) {
-                  final used = ItemMerge(syncEntityNamed(review.key.entity)).inUse(name, versions);
-                  return versions.length > 1
-                      ? MapEntry(name, versions)
-                      : MapEntry(name, [_answer(state, name, stamp, used.value ?? const {})]);
-                }),
+                // Its values were not changed by the answer: they have now seen
+                // the deletion, and keep their own time.
+                groups: state.groups.map(
+                  (name, versions) =>
+                      MapEntry(name, versions.length > 1 ? versions : [_knowing(versions.single, state)]),
+                ),
               )
             : ItemState(groups: state.groups, deleted: RemovalMark(stamp: stamp, seen: state.allSeen)),
+      );
+
+  static GroupVersion _knowing(GroupVersion version, ItemState state) => GroupVersion(
+        stamp: version.stamp,
+        value: version.value,
+        hash: version.hash,
+        seen: version.seen.including([if (state.deleted case final deleted?) deleted.stamp]),
       );
 
   /// A version that has seen all the others, and a deletion if there was one.

@@ -136,7 +136,8 @@ Future<int> mergeDatabase({
     final rows = await from.customSelect('SELECT ${columns.map((c) => '"$c"').join(', ')} FROM "$t"').get();
     plan.add((table: t, columns: columns, rows: rows.map((r) => r.data).toList()));
   }
-  return into.transaction(() async {
+  // Old values, not changes the patient makes now.
+  return withoutSyncTracking(into, () async {
     // Checked once, at commit: rows arrive table by table.
     await into.customStatement('PRAGMA defer_foreign_keys = ON');
     var added = 0;
@@ -151,6 +152,7 @@ Future<int> mergeDatabase({
         );
       }
     }
+    if (added > 0) await rescanAllOwnSync(into);
     return added;
   });
 }

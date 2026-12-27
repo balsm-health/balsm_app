@@ -152,6 +152,10 @@ class CloudObjects {
     await _remember(info, isMerged: true, content: content, revision: revision);
   }
 
+  /// Remembers the header this phone wrote, so a listing that lags does not
+  /// make the copy look gone.
+  Future<void> rememberHeader(SyncObjectInfo header) => _remember(header, isMerged: true, content: '', revision: 0);
+
   Future<void> remove(KnownObject object) async {
     await _store.delete(setId, object.name);
     await forget(object.name);

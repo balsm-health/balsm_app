@@ -26,6 +26,10 @@ class SyncStamp implements Comparable<SyncStamp> {
     return last == null || now > last.ms ? SyncStamp(now, 0, phone) : SyncStamp(last.ms, last.counter + 1, phone);
   }
 
+  /// The stamp of a change nobody knows the time of: just after what it
+  /// replaces ([after]) and no later, so it never beats an edit made since.
+  factory SyncStamp.justAfter(Iterable<SyncStamp> after, String phone) => SyncStamp.next(longAgo, phone, after: after);
+
   /// Reads [encode]'s form. Throws [FormatException] on anything else.
   factory SyncStamp.parse(String text) {
     final parts = text.split('.');
@@ -36,6 +40,10 @@ class SyncStamp implements Comparable<SyncStamp> {
     }
     return SyncStamp(ms, counter, parts[2]);
   }
+
+  /// The time of what the app decides by itself: any choice the patient made
+  /// is later.
+  static final longAgo = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
   static const _startMark = '~';
 

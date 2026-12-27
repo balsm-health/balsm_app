@@ -9,7 +9,13 @@ import '../policy/sync_policy.dart';
 /// A synced copy this phone uses.
 @immutable
 class SyncedCopy {
-  const SyncedCopy({required this.cloud, required this.setId, required this.policy, required this.cursor});
+  const SyncedCopy({
+    required this.cloud,
+    required this.setId,
+    required this.policy,
+    required this.cursor,
+    required this.wasSeen,
+  });
 
   final String cloud;
   final String setId;
@@ -17,6 +23,10 @@ class SyncedCopy {
   /// The choice list as last known; null until it has been read.
   final SyncPolicy? policy;
   final String? cursor;
+
+  /// Whether this phone made it or has read it: one that is not there then
+  /// is gone, and not merely not listed yet.
+  final bool wasSeen;
 }
 
 /// What one account's sync is set to on this phone.
@@ -29,7 +39,7 @@ class SyncAccounts {
   Variable<String> get _user => Variable.withString(_userId);
 
   Future<List<SyncedCopy>> copies() async => (await _db.customSelect(
-        'SELECT cloud, set_id, policy, cursor FROM own_sync_cloud WHERE user_id = ? ORDER BY cloud',
+        'SELECT cloud, set_id, policy, cursor, seen_copy FROM own_sync_cloud WHERE user_id = ? ORDER BY cloud',
         variables: [_user],
       ).get())
           .map(
@@ -41,13 +51,15 @@ class SyncAccounts {
                 final text => SyncPolicy.fromJson(jsonDecode(text) as Map<String, Object?>),
               },
               cursor: r.readNullable<String>('cursor'),
+              wasSeen: r.read<bool>('seen_copy'),
             ),
           )
           .toList();
 
   Future<SyncedCopy?> copyIn(String cloud) async => (await copies()).where((c) => c.cloud == cloud).firstOrNull;
 
-  /// Starts using a copy. From here on, changes are recorded.
+  /// Starts using a copy. From here on, changes are recorded. [isJoined] when
+  /// it was made here: there is nobody in it to ask about, and it was seen.
   Future<void> use(String cloud, {required String setId, required SyncPolicy? policy, required bool isJoined}) =>
       _db.transaction(() async {
         await _db.customStatement('INSERT OR IGNORE INTO own_sync_account (user_id) VALUES (?)', [_userId]);
@@ -57,8 +69,8 @@ class SyncAccounts {
           [_userId, cloud],
         );
         await _db.customStatement(
-          'INSERT INTO own_sync_cloud (user_id, cloud, set_id, policy, joined) VALUES (?, ?, ?, ?, ?)',
-          [_userId, cloud, setId, _text(policy), if (isJoined) 1 else 0],
+          'INSERT INTO own_sync_cloud (user_id, cloud, set_id, policy, joined, seen_copy) VALUES (?, ?, ?, ?, ?, ?)',
+          [_userId, cloud, setId, _text(policy), if (isJoined) 1 else 0, if (isJoined) 1 else 0],
         );
       });
 
@@ -143,6 +155,14 @@ class SyncAccounts {
   Future<void> compareEverything() =>
       _db.customStatement('UPDATE own_sync_account SET full_scan = 1 WHERE user_id = ?', [_userId]);
 
+  Future<void> comparedEverything() =>
+      _db.customStatement('UPDATE own_sync_account SET full_scan = 0 WHERE user_id = ?', [_userId]);
+
+  Future<void> setSeen(String cloud) => _db.customStatement(
+        'UPDATE own_sync_cloud SET seen_copy = 1 WHERE user_id = ? AND cloud = ? AND seen_copy = 0',
+        [_userId, cloud],
+      );
+
   /// Whether the patient has said which family profiles are the same.
   Future<bool> isJoined(String cloud) async => (await _db.customSelect(
         'SELECT 1 FROM own_sync_cloud WHERE user_id = ? AND cloud = ? AND joined = 1',
@@ -167,22 +187,6 @@ class SyncAccounts {
       ).get())
           .map((r) => r.read<String>('v'))
           .toSet();
-
-  /// Says which profile here is [cloudProfile].
-  Future<void> link(String cloudProfile, String localProfile) => _db.transaction(() async {
-        await _db.customStatement(
-          'INSERT OR REPLACE INTO own_sync_profile (user_id, cloud_profile, local_profile) VALUES (?, ?, ?)',
-          [_userId, cloudProfile, localProfile],
-        );
-        if (cloudProfile == localProfile) return compareEverything();
-        // Known until now under this phone's own id; it is compared again
-        // under the shared one.
-        await _db.customStatement(
-          'DELETE FROM own_sync_version WHERE user_id = ? AND profile = ?',
-          [_userId, localProfile],
-        );
-        await compareEverything();
-      });
 
   Future<void> unpause({required String kind, required String profile}) => _db.customStatement(
         'DELETE FROM own_sync_paused WHERE user_id = ? AND kind = ? AND profile = ?',

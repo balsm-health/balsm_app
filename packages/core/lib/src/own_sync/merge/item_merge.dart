@@ -128,11 +128,7 @@ class ItemMerge {
 
   static bool _replaces(GroupVersion newer, GroupVersion older) =>
       newer.stamp != older.stamp &&
-      (newer.sees(older) ||
-          newer.stamp.phone == older.stamp.phone && newer.stamp > older.stamp ||
-          // An edit made while sync was on beats a starting version it
-          // replaced, whichever phone's copy that was.
-          older.stamp.isStarting && !newer.stamp.isStarting);
+      (newer.sees(older) || newer.stamp.phone == older.stamp.phone && newer.stamp > older.stamp);
 
   bool _survives(ItemState all, RemovalMark deleted) => switch (entity?.deletion ?? DeletionRule.laterActionWins) {
         DeletionRule.never => true,

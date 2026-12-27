@@ -108,7 +108,15 @@ class SyncRun {
     _objects = CloudObjects(_db, _store, userId: _userId, cloud: cloud, setId: copy.setId);
     // Read again: taking a new phone id forgets where the last look ended.
     await _objects.refresh((await _accounts.copyIn(cloud))!.cursor, cloudTime: cloudTime);
-    if (!await _hasHeader()) return _all(OwnSyncState.copyGone, copy.policy);
+    switch (await _findHeader(wasSeen: copy.wasSeen)) {
+      case _Header.opened:
+        break;
+      case _Header.notYet:
+        return _all(OwnSyncState.notSyncedYet, copy.policy);
+      case _Header.gone:
+        await _removeLeftovers();
+        return _all(OwnSyncState.copyGone, copy.policy);
+    }
 
     final before = copy.policy;
     final policy = await _readPolicy();
@@ -118,7 +126,7 @@ class SyncRun {
     final paused = await _capture.paused();
     bool isPaused(SyncScope s) => paused.contains((kind: s.kind, profile: s.profile));
     final toRead = tags.entries.where((t) => !isPaused(t.value.scope)).map((t) => t.key).toSet();
-    final (:opened, :damaged) = await _open(toRead);
+    final (:opened, :damaged, :unread) = await _open(toRead);
 
     await _writePolicy(policy);
     final unknown = await _merge(opened);
@@ -137,7 +145,7 @@ class SyncRun {
                 ? OwnSyncState.pausedDeletions
                 : damaged.any((o) => tags[o.tag]?.scope == s)
                     ? OwnSyncState.failed
-                    : _isBehind || stale.contains(s) || unknown.contains(s.profile)
+                    : _isBehind || unread.isNotEmpty || stale.contains(s) || unknown.contains(s.profile)
                         ? OwnSyncState.notSyncedYet
                         : OwnSyncState.synced,
           ),
@@ -162,9 +170,10 @@ class SyncRun {
       };
 
   /// Whether the copy is still there. Throws when [keys] do not open it.
-  Future<bool> _hasHeader() async {
+  Future<_Header> _findHeader({required bool wasSeen}) async {
     final headers = await _objects.tagged(SyncSetHeader.tag);
-    if (headers.any((h) => h.isMerged)) return true;
+    if (headers.any((h) => h.isMerged)) return _Header.opened;
+    if (headers.isEmpty) return wasSeen ? _Header.gone : _Header.notYet;
     final read = (await inTurn(headers, (h) async {
       final bytes = await _objects.bytesOf(h);
       return bytes == null ? null : (object: h, isOpened: await SyncSetHeader.decode(bytes).isOpenedBy(keys));
@@ -173,18 +182,30 @@ class SyncRun {
         .toList();
     final mine = read.where((h) => h.isOpened).firstOrNull;
     if (read.isNotEmpty && mine == null) throw const SyncWrongKeyException();
-    if (mine != null) await _objects.markMerged(mine.object, content: '');
-    return mine != null;
+    // Listed, but it cannot be read just now.
+    if (mine == null) return _Header.notYet;
+    await _objects.markMerged(mine.object, content: '');
+    await _accounts.setSeen(cloud);
+    return _Header.opened;
+  }
+
+  /// The copy was deleted for all phones, maybe while this one was writing to
+  /// it: what is still there of what this phone wrote or has read goes too.
+  /// Anything it never read is left alone.
+  Future<void> _removeLeftovers() async {
+    await inTurn((await _objects.all()).where((o) => o.isMerged), _objects.remove);
   }
 
   // The choice list.
 
   /// The cloud's choices and this phone's as one. Null when neither has any,
-  /// or the cloud's could not be read: without them nothing may be sent.
+  /// or part of the cloud's cannot be read just now: without them nothing may
+  /// be sent.
   Future<SyncPolicy?> _readPolicy() async {
     final tag = await keys.tagOf(_policyBucket);
-    final (:opened, :damaged) = await _open({tag});
+    final (:opened, :damaged, :unread) = await _open({tag});
     if (damaged.isNotEmpty) throw const SyncStoreFailedException();
+    if (unread.isNotEmpty) return null;
     final read = opened.map((o) => (object: o.object, body: o.body, policy: SyncBody.policyFrom(o.body))).toList();
     final ids = await CloudIds.load(_db, _userId);
     final asked = await inTurn(
@@ -198,7 +219,8 @@ class SyncRun {
       final policy = merged.addsNewProfiles
           ? asked.where((p) => p.isAllowed && !merged.members.containsKey(p.profile)).fold(
                 merged,
-                (all, p) => all.withMember(p.profile, isOn: true, at: _correction.apply(now()), phone: _phone),
+                // The app's doing: it never undoes a choice made elsewhere.
+                (all, p) => all.withMember(p.profile, isOn: true, at: SyncStamp.longAgo, phone: _phone),
               )
           : merged;
       await _accounts.keepPolicy(cloud, policy);
@@ -218,17 +240,18 @@ class SyncRun {
 
   // Reading.
 
-  /// Opens every object under [tags] that is not merged yet. One another
-  /// phone replaced meanwhile is left for the next run; a damaged one is
-  /// reported and never removed.
-  Future<({List<_Opened> opened, List<KnownObject> damaged})> _open(Set<String> tags) async {
+  /// Opens every object under [tags] that is not merged yet. One that cannot
+  /// be read is replaced by another phone, or not ready: it stays known and
+  /// unmerged, and is tried again, until a listing says it was removed. A
+  /// damaged one is reported and never removed.
+  Future<({List<_Opened> opened, List<KnownObject> damaged, List<KnownObject> unread})> _open(Set<String> tags) async {
     final waiting = (await _objects.all()).where((o) => !o.isMerged && tags.contains(o.tag));
     final damaged = <KnownObject>[];
+    final unread = <KnownObject>[];
     final opened = await inTurn(waiting, (object) async {
       final bytes = await _objects.bytesOf(object);
       if (bytes == null) {
-        _isBehind = true;
-        await _objects.forget(object.name);
+        unread.add(object);
         return null;
       }
       try {
@@ -240,7 +263,7 @@ class SyncRun {
         return null;
       }
     });
-    return (opened: opened.nonNulls.toList(), damaged: damaged);
+    return (opened: opened.nonNulls.toList(), damaged: damaged, unread: unread);
   }
 
   // Merging.
@@ -248,8 +271,8 @@ class SyncRun {
   /// Takes in this phone's own changes, then the cloud's, in one transaction.
   /// Gives the cloud's profiles that are not known here.
   Future<Set<String>> _merge(List<_Opened> opened) => _db.transaction(() async {
-        final mustRetry = await _accounts.isFullScan();
         await _look();
+        final mustRetry = await _accounts.isFullScan();
         final incoming = opened.expand((o) => o.items).groupListsBy((i) => i.key);
         final waiting = mustRetry || opened.isNotEmpty
             ? (await _states.held()).where((s) => syncEntityNamed(s.entity) != null).map((s) => s.key)
@@ -277,6 +300,7 @@ class SyncRun {
             .where((p) => p.isNotEmpty && after.profileIn(p) == null)
             .toSet();
         if (!isJoined && unknown.isEmpty) await _accounts.setJoined(cloud);
+        if (mustRetry) await _accounts.comparedEverything();
         return unknown;
       });
 
@@ -440,6 +464,17 @@ class SyncRun {
         .map((s) => _status(s, OwnSyncState.waitingToRemove))
         .toList();
   }
+}
+
+/// What was found of the copy's header.
+enum _Header {
+  opened,
+
+  /// Not listed, or not readable, though it may well be there.
+  notYet,
+
+  /// Deleted: it was there before.
+  gone,
 }
 
 class _Opened {
