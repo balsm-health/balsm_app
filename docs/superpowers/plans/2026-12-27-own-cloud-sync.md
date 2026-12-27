@@ -12,7 +12,8 @@ in-memory fake). Each cloud holds one encrypted choice list that every phone rea
 
 **Spec:** [`../specs/2026-12-27-own-cloud-sync-design.md`](../specs/2026-12-27-own-cloud-sync-design.md)
 
-Status: go-ahead 2026-12-27; phase 1 done, phase 2 waits for the user's word. The user's words: "Everything in the design: profile chips, Sync all,
+Status: go-ahead 2026-12-27; phases 1 and 2 built; phase 2 waits for the test on two real phones. Phase 3 waits for
+the user's word. The user's words: "Everything in the design: profile chips, Sync all,
 Own choice, Mixed, Use the same as all profiles and the new-profiles switch. (Balsm cloud still will be gray)". Nothing
 in the design may be dropped, and nothing is ever sent to Balsm Cloud.
 
@@ -170,23 +171,32 @@ What phase 1 decided or found, for the phases after it:
 Google Drive; `care` and `medical` (with vaccinations and the pregnancy row), profile card and groups. Care-team links
 sync; its attached files say "Files stay on this device for now" until phase 5.
 
-- [ ] `store/drive_sync_store.dart`: `changes.list`, remembered ids, back-off, quota and signed-out errors; passes
+- [x] `store/drive_sync_store.dart`: `changes.list`, remembered ids, back-off, quota and signed-out errors; passes
       `sync_store_contract.dart`
-- [ ] `app/lib/balsm_app/own_sync/`: wiring, settings, triggers, separate lock, daily task, mobile-data rule
-- [ ] Flag in `flags.dart` and `docs/feature-flags.md`
-- [ ] Turn on: what it does, the one-time consent record, password (checks the backup's when there is one)
-- [ ] Join: found, "Is this yours?", unlock, "Same person?" for family members, what arrives and what is sent
-- [ ] "Profiles and data" sheet: profile chips, own choice and Mixed badges, new-profiles switch, Sync all
-- [ ] Kind editor as designed: Stored in, Connect, Save & sync, removal warning, use the same as all profiles
-- [ ] Adult family consent; adults left out until confirmed
-- [ ] Turn off, waiting to be removed, Disconnect with its two choices, "Delete the synced copy", new key
-- [ ] Sign-out, remove account, go online, merge, account deletion and its cancel, vanished copy
-- [ ] Restore: replace and add-what's-missing rules and texts; `kMergeSkippedTables`; new phone id
-- [ ] Review card "Changed on two phones"
-- [ ] Reload event for the profile, care team, vaccination and family screens
-- [ ] Every state on rows, pills and cloud pages; delete confirmations name the other phones and the cloud
-- [ ] Privacy texts drafted in English and Arabic for approval; shown only with the flag on
-- [ ] Accessibility tests; `docs/architecture.md`, a set-up page and a device test sheet
+- [x] `app/lib/balsm_app/own_sync/`: wiring, settings, triggers, separate lock, daily task, mobile-data rule
+- [x] Flag in `flags.dart` and `docs/feature-flags.md`
+- [x] Turn on: what it does, the one-time consent record, password (checks the backup's when there is one)
+- [x] Join: found, "Is this yours?", unlock, "Same person?" for family members, what arrives and what is sent
+- [x] "Profiles and data" sheet: profile chips, own choice and Mixed badges, new-profiles switch, Sync all
+- [x] Kind editor as designed: Stored in, Connect, Save & sync, removal warning, use the same as all profiles
+- [x] Adult family consent; adults left out until confirmed
+- [x] Turn off, waiting to be removed, Disconnect with its two choices, "Delete the synced copy", new key
+- [x] Sign-out, remove account, go online, merge, account deletion and its cancel, vanished copy
+- [x] Restore: replace and add-what's-missing rules and texts; `kMergeSkippedTables`; new phone id
+- [x] Review card "Changed on two phones"
+- [x] Reload event for the profile, care team, vaccination and family screens
+- [x] Every state on rows, pills and cloud pages; delete confirmations name the other phones and the cloud
+- [x] Privacy texts drafted in English and Arabic for approval; shown only with the flag on
+- [x] Accessibility tests; `docs/architecture.md`, a set-up page and a device test sheet
+
+**Notes from building it**
+
+- The new-profiles switch is shown once sync is on: before that it could change nothing.
+- "Sign-out … account deletion": what could not be deleted yet is said in Storage & sync, not on the deletion screen.
+- The recovery key can open a synced copy in the engine, but no screen offers it. A phone that still works can set a new
+  password.
+- Restoring needs no change to the backup. The privacy texts are drafts; the disclosure's version was not raised.
+- Not proved yet: two real phones and a real Google account ([test sheet](../../qa/own-cloud-sync-test-sheet.md)).
 
 **User needed:** two Android phones, then an iPhone and an Android phone, on one test Google account.
 

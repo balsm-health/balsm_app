@@ -1,7 +1,7 @@
 # Sync to the patient's own iCloud / Google Drive, per kind and per profile — design
 
-Status: go-ahead for the whole design 2026-12-27. Phase 1 (the engine, on a pretend cloud) is being built; decisions 2
-to 10 in the plan are working defaults the user has not confirmed one by one.
+Status: go-ahead for the whole design 2026-12-27. Phases 1 (the engine) and 2 (Google Drive and the screens) are built; decisions 2
+to 11 in the plan are working defaults the user has not confirmed one by one.
 Repos: `balsm_app` only (no API changes).
 Plan: [`../plans/2026-12-27-own-cloud-sync.md`](../plans/2026-12-27-own-cloud-sync.md)
 Builds on: [`2026-12-06-cloud-backup-design.md`](2026-12-06-cloud-backup-design.md)
@@ -265,6 +265,7 @@ In the encrypted database, and part of its backup. Nothing is written to them un
 | `own_sync_profile` | Which profile here is which in the cloud, where the ids differ |
 | `own_sync_version` | Stamps and hashes of each item; values only where the item's own row does not hold them |
 | `own_sync_object` | The objects known to be in the cloud. Emptied by a restore |
+| `own_sync_agreed` | Who agreed to syncing (the patient; each adult), and when |
 | `own_sync_paused` | Kinds waiting for "Were these deleted on purpose?" |
 | `own_sync_dirty`, `own_sync_suspended` | The triggers' marks (time 0: touched, time unknown); whether tracking is suspended |
 
@@ -290,7 +291,16 @@ the encrypted size of one bucket, which is what one change uploads:
 The starting numbers stay: more buckets save little and add files to list and fetch when a phone joins. All ten years
 come to 1.2 MB in 68 objects. On a cloud container in debug mode, with a pretend cloud that answers at once: the first
 sync took about 10 seconds, a second phone joining about 16, a run with nothing to do or one new dose under half a
-second. Real phones and clouds are measured in phase 2.
+second. Real phones and clouds are still to be measured.
+
+After phase 2's work on speed, on the same machine: turning on 6.6 s (the longest time the app does not answer 0.33 s),
+the first sync 1.4 s, joining 14.6 s (longest 0.17 s), a run with nothing to do 0.26 s.
+
+**Progress, stop, carry on.** Setting up works in small steps and says what it does and how many items are done. The
+app stays usable. "Stop" ends it after the current step: what is done stays, the copy stays on, and "Carry on" or the
+next run goes on from there. The same holds when the app is killed. One limit: an edit made after turning on, but
+before the first look has reached that item and only if set-up was stopped in between, is dated like a value that was
+there before.
 
 ```text
 sync/<set id>/<random name>      encrypted object
@@ -372,6 +382,11 @@ deleted in the cloud's own settings.
   password for backup and sync. The app never stores it, so turning sync on asks for the existing one and checks it.
 - **Everything lost** (all phones, password, recovery key): the synced copy cannot be opened by anyone. While one phone
   works, nothing is lost: "Start sync again with a new key" makes a new set and deletes the old one.
+- **Where the phone keeps it:** in its secure storage, one entry per copy, apart from the backup's. A copy that is
+  still to be deleted, and a new password still to be written to it, are remembered there too and tried again, also
+  after the account has left the phone.
+- **One at a time:** sync has its own lock file (`own_sync/run.lock`), so the app and the background task never run
+  together, and a restore takes both locks.
 - **Lost or stolen phone:** it already holds the data and the key. The patient removes it from their Apple or Google
   account; "Start sync again with a new key" stops it reading anything new.
 - **What the provider can still see:** that Balsm stores data, how many objects, their rough sizes and when they
@@ -395,6 +410,11 @@ deleted in the cloud's own settings.
   backup store lists by its own `backup/` prefix, so the two do not see each other's files.
 - Changes come from `changes.list` with `spaces=appDataFolder`. Drive has no push without a server of ours, and we are
   not adding one, so phones check when opened.
+- Verified in Google's own API description (discovery document, revision 20261215): `changes.list`,
+  `changes.getStartPageToken` and `files.list/create/get/delete/generateIds` accept `drive.appdata`; a removed file is
+  reported by its id only; page tokens do not expire; ids can be asked for in advance, so a repeated upload cannot make
+  two files. How quickly a listing shows a new file is not stated there, so nothing relies on it: beside the change
+  list, every phone lists the whole copy again once an hour.
 - A new store class: the backup's looks each file up by name on every write, which costs a listing each time. Sync
   remembers file ids.
 - **A limit on growth.** Google's published quota is 1,000,000 units a minute for the whole project and 325,000 per

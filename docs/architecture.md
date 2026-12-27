@@ -7,7 +7,9 @@ README (frontmatter: `context / plane / features`).
 
 ## The one diagram that matters
 
-PHI stays on the device. Everything else follows from that.
+PHI stays on the device. Everything else follows from that. The one way out is
+the patient's own choice: encrypted on the phone first, into their own iCloud or
+Google Drive (backup, and own-cloud sync behind a flag). Never to Balsm.
 
 ```mermaid
 flowchart TB
@@ -109,6 +111,28 @@ Three tiers, all on-device:
 Raw-SQL DAO convention for new tables; new tables never join
 the backup table list without an explicit ruling (backup scope is a
 decision, not a default).
+
+## Own-cloud sync
+
+Behind `own_cloud_sync` (off). Keeps the kinds of data a patient chooses the
+same on their own phones, through their own Google Drive.
+
+- **Tracking**: database triggers mark touched items, so modules do nothing.
+  Code that removes or moves rows without the patient deleting anything wraps
+  itself in `withoutSyncTracking`.
+- **Engine**: `packages/core/lib/src/own_sync/` (`package:core/own_sync.dart`),
+  pure of UI: compare, stamp, merge, encrypt, and one `SyncStore` per cloud. A
+  new store passes `test/own_sync/store/sync_store_contract.dart`.
+- **New tables**: every table is either in `kSyncEntities` or listed as never
+  synced; a test fails until it is in one of them.
+- **App**: `app/lib/balsm_app/own_sync/` holds the controller, triggers,
+  background run and screens (`ui/`).
+- **Reload**: what arrives is written outside the modules' data sources, so
+  the engine bumps `dataRevisionProvider`; data sources watch it.
+
+Design: [spec](superpowers/specs/2026-12-27-own-cloud-sync-design.md) ·
+set-up: [own-cloud-sync-setup.md](own-cloud-sync-setup.md) · on two phones:
+[qa/own-cloud-sync-test-sheet.md](qa/own-cloud-sync-test-sheet.md).
 
 ## Feature flags
 
