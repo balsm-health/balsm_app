@@ -144,15 +144,33 @@ class OwnSync {
   /// How [kind] stands for [profiles] (ids in the cloud; empty means
   /// everyone), and in which cloud.
   ({OwnSyncState state, StorageTarget? cloud}) stateOf(SyncKind kind, [Set<String> profiles = const {}]) =>
-      _worst((k, p) => k == kind.name && (profiles.isEmpty || profiles.contains(p)), clouds.keys);
+      profiles.isEmpty
+          ? _worstOfAll((k) => k == kind.name, clouds.keys)
+          : _worst((k, p) => k == kind.name && profiles.contains(p), clouds.keys);
 
   /// How [cloud] stands as a whole. What stops everything there counts even
   /// while nothing is chosen.
   OwnSyncState cloudState(StorageTarget cloud) {
-    final chosen = _worst((_, __) => true, [cloud]).state;
+    final chosen = _worstOfAll((_) => true, [cloud]).state;
     final said = clouds[cloud]?.result?.state;
-    return said != null && said.index <= OwnSyncState.failed.index ? OwnSyncCloud.mostUrgent([chosen, said]) : chosen;
+    return said != null && said != OwnSyncState.needsAgreement && said.index <= OwnSyncState.failed.index
+        ? OwnSyncCloud.mostUrgent([chosen, said])
+        : chosen;
   }
+
+  /// How everyone's data stands. Who still has to agree is said of them
+  /// alone, and does not hide how the others stand.
+  ({OwnSyncState state, StorageTarget? cloud}) _worstOfAll(
+    bool Function(String kind) isMine,
+    Iterable<StorageTarget> among,
+  ) {
+    final others = _worst((k, p) => isMine(k) && !_isWaiting(p), among);
+    return others.state == OwnSyncState.off ? _worst((k, _) => isMine(k), among) : others;
+  }
+
+  bool _isWaiting(String profile) => clouds.values
+      .expand((c) => c.result?.scopes ?? const <ScopeStatus>[])
+      .any((s) => s.profile == profile && s.state == OwnSyncState.needsAgreement);
 
   ({OwnSyncState state, StorageTarget? cloud}) _worst(
     bool Function(String kind, String profile) isMine,

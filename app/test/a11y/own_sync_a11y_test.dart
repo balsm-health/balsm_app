@@ -5,6 +5,7 @@ import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_setup_sheet.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_unlock_sheet.dart';
+import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,6 +87,26 @@ void main() {
     ('turning on', notSetUp, (s) => sheet((c) => showOwnSyncSetUp(c, s, drive)), ['open', 'ownSync.agree']),
     ('the password', syncing(careForAll), (s) => sheet((c) => showOwnSyncUnlock(c, s, drive)), ['open']),
     ('all that can wait for an answer', everythingWaits, (s) => page(OwnSyncAttention(s: s)), const []),
+    (
+      'the wrong account',
+      syncing(careForAll, state: OwnSyncState.otherAccount),
+      (s) => page(OwnSyncAttention(s: s)),
+      const [],
+    ),
+    (
+      'someone who became an adult',
+      syncing(careForAll, waiting: 'test-child'),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'ownSync.for.test-adult'],
+    ),
+    (
+      'a change that is not saved',
+      syncing(careForAll),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'storage.category.care', 'storage.in.gdrive', 'ownSync.back'],
+    ),
+    ('Storage & cloud, set up', syncing(careForAll), (s) => sheet(showStorageSync), ['open']),
+    ('Storage & cloud, not set up', notSetUp, (s) => sheet(showStorageSync), ['open']),
     ('the cloud, set up', syncing(careForAll), (s) => page(OwnSyncCloudSection(s: s, cloud: drive)), const []),
     ('the cloud, not set up', notSetUp, (s) => page(OwnSyncCloudSection(s: s, cloud: drive)), const []),
     (
@@ -151,10 +172,21 @@ void main() {
       expect(
         tester.getSemantics(byId('ownSync.newProfiles')),
         isSemantics(
-          label: 'Add new profiles automatically. Any profile you add later follows All profiles',
+          label: 'Add new profiles automatically. '
+              'Profiles you add later follow All profiles. Adults have to agree first',
           hasToggledState: true,
           isToggled: true,
         ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('someone on this phone can be picked with a button', (tester) async {
+      final handle = tester.ensureSemantics();
+      await SyncScreen.pump(tester, everythingWaits, home: (s) => page(OwnSyncAttention(s: s)));
+      expect(
+        tester.getSemantics(byId('ownSync.card.same.cloud-x.test-child')),
+        isSemantics(label: 'Yes, Testkid', isButton: true, hasTapAction: true),
       );
       handle.dispose();
     });
@@ -175,7 +207,7 @@ void main() {
       );
       expect(
         tester.getSemantics(byId('storage.in.gdrive')),
-        isSemantics(label: 'Google Drive, Synced for some of them'),
+        isSemantics(label: 'Google Drive, Synced for some of these profiles'),
       );
       handle.dispose();
     });

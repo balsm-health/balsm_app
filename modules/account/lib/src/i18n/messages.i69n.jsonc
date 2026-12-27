@@ -213,6 +213,7 @@
   "backUpToSub": "A locked copy of everything on this device",
   "balsmSoonNote": "Backing up to Balsm Cloud is coming soon, locked the same way.",
   "secSyncingHere": "What’s backed up here",
+  "secSyncedHere": "What’s backed up and synced here",
   "syncingRow": "Included in your backup",
   "syncingNone": "Nothing is backed up here yet. See “What’s backed up” in Storage & cloud.",
   "disconnectTitle(String target)": "Disconnect $target?",

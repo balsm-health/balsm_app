@@ -23,6 +23,7 @@ class OwnSyncAttentionCard extends StatefulWidget {
     this.body,
     this.icon = LucideIcons.circleAlert,
     this.notes = const {},
+    this.picks = const [],
   });
 
   final PatientAppState s;
@@ -34,6 +35,9 @@ class OwnSyncAttentionCard extends StatefulWidget {
   /// Lines above answers, by their id.
   final Map<String, String> notes;
   final List<OwnSyncCardAnswer> answers;
+
+  /// Answers there can be many of, as a list that scrolls above the others.
+  final List<OwnSyncCardAnswer> picks;
 
   @override
   State<OwnSyncAttentionCard> createState() => _OwnSyncAttentionCardState();
@@ -97,6 +101,13 @@ class _OwnSyncAttentionCardState extends State<OwnSyncAttentionCard> {
                 padding: const EdgeInsetsDirectional.only(top: 6),
                 child: LiveMessage(message: error, child: Text(error, style: ink.copyWith(color: AppColors.danger))),
               ),
+            if (widget.picks.isNotEmpty)
+              _Picks(
+                s: s,
+                id: 'ownSync.card.${widget.id}',
+                picks: widget.picks,
+                onPick: _view.value.running == null ? (p) => unawaited(_answer(p)) : null,
+              ),
             ...widget.answers.map(
               (a) => Padding(
                 padding: const EdgeInsetsDirectional.only(top: 10),
@@ -130,4 +141,58 @@ class _OwnSyncAttentionCardState extends State<OwnSyncAttentionCard> {
       ),
     );
   }
+}
+
+class _Picks extends StatelessWidget {
+  const _Picks({required this.s, required this.id, required this.picks, required this.onPick});
+  final PatientAppState s;
+  final String id;
+  final List<OwnSyncCardAnswer> picks;
+  final ValueChanged<OwnSyncCardAnswer>? onPick;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        identifier: '$id.people',
+        container: true,
+        explicitChildNodes: true,
+        child: Container(
+          margin: const EdgeInsetsDirectional.only(top: 10),
+          constraints: const BoxConstraints(maxHeight: 240),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: picks
+                  .map(
+                    (p) => Semantics(
+                      identifier: '$id.${p.id}',
+                      container: true,
+                      button: true,
+                      enabled: onPick != null,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: onPick == null ? null : () => onPick!(p),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: BalsmWindow.touchTarget),
+                            padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 10),
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              p.label,
+                              style: Typo.bodySm(ar: s.rtl).copyWith(fontWeight: FontWeight.w600, color: s.accent.d),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        ),
+      );
 }

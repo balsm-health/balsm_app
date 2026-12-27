@@ -140,13 +140,38 @@ void main() {
       expect(screen.sync.asked, ['new profiles false']);
     });
 
-    testWidgets('the switch is not there before anything can sync', (tester) async {
+    testWidgets('the switch is there before anything syncs', (tester) async {
       await open(tester, notSetUp);
-      expect(byId('ownSync.newProfiles'), findsNothing);
+      expect(byId('ownSync.newProfiles'), findsOneWidget);
+    });
+
+    testWidgets('and keeps the choice', (tester) async {
+      final screen = await open(tester, notSetUp);
+      await tapId(tester, 'ownSync.newProfiles');
+      expect(screen.sync.asked, ['new profiles false']);
+    });
+
+    testWidgets('it says that adults have to agree', (tester) async {
+      await open(tester, syncing(careForAll));
+      expect(find.text('Profiles you add later follow All profiles. Adults have to agree first'), findsOneWidget);
     });
   });
 
   group('an adult', () {
+    testWidgets('who was not asked is not said to have chosen', (tester) async {
+      await open(tester, syncing(careForAll));
+      await tapId(tester, 'ownSync.for.test-adult');
+      expect(labelOf(tester, 'storage.category.care'), startsWith('Care team, Waiting for their agreement, '));
+    });
+
+    testWidgets('can agree above the list of kinds', (tester) async {
+      await open(tester, syncing(careForAll));
+      expect(
+        tester.getTopLeft(byId('ownSync.agree.test-adult')).dy,
+        lessThan(tester.getTopLeft(byId('storage.category.care')).dy),
+      );
+    });
+
     testWidgets('is said to be left out', (tester) async {
       await open(tester, syncing(careForAll));
       expect(find.textContaining('Testelder is an adult'), findsOneWidget);
@@ -167,13 +192,102 @@ void main() {
     });
   });
 
-  testWidgets('"Sync all" opens all kinds, and says which can sync', (tester) async {
-    await open(tester, syncing(careForAll));
-    await tapId(tester, 'ownSync.all');
-    expect(
-      find.textContaining('Only these can sync for now: Conditions, allergies and emergency card, Care team.'),
-      findsOneWidget,
-    );
+  group('when only one child syncs', () {
+    final sync = syncing(emptyPolicy.ownFor('test-child', SyncKind.care, isOn: true));
+
+    testWidgets('"All profiles" says who', (tester) async {
+      await open(tester, sync);
+      expect(labelOf(tester, 'storage.category.care'), endsWith(' · Only Testkid: Synced 5 min ago'));
+    });
+
+    testWidgets('and so does the editor', (tester) async {
+      await open(tester, sync);
+      await tapId(tester, 'storage.category.care');
+      expect(find.textContaining('Only Testkid: Synced 5 min ago'), findsOneWidget);
+    });
+  });
+
+  testWidgets('one person waiting to agree does not hide how the others stand', (tester) async {
+    await open(tester, syncing(careForAll, waiting: 'test-child'));
+    expect(labelOf(tester, 'storage.category.care'), endsWith('Synced 5 min ago'));
+  });
+
+  group('"Sync all"', () {
+    Future<void> openAll(WidgetTester tester, OwnSync sync, [List<String> people = const []]) async {
+      await open(tester, sync);
+      await Future.forEach(people, (p) => tapId(tester, 'ownSync.for.$p'));
+      await tapId(tester, 'ownSync.all');
+    }
+
+    testWidgets('says which kinds it is about', (tester) async {
+      await openAll(tester, syncing(careForAll));
+      expect(
+        find.textContaining('Applies to Conditions, allergies and emergency card, Care team'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('and not that it is about every category', (tester) async {
+      await openAll(tester, syncing(careForAll));
+      expect(find.textContaining('Applies to every category'), findsNothing);
+    });
+
+    testWidgets('says that some kinds sync, not some people', (tester) async {
+      await openAll(tester, syncing(careForAll));
+      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Some kinds sync here');
+    });
+
+    testWidgets('says which kind is synced', (tester) async {
+      await openAll(tester, syncing(careForAll));
+      expect(find.textContaining('Only Care team: Synced 5 min ago'), findsOneWidget);
+    });
+
+    testWidgets('a chosen profile can go back to All profiles', (tester) async {
+      await openAll(tester, syncing(careForAll.ownFor('test-child', SyncKind.care, isOn: false)), ['test-child']);
+      expect(byId('ownSync.same'), findsOneWidget);
+    });
+  });
+
+  group('a change that is not saved', () {
+    Future<SyncScreen> changed(WidgetTester tester) async {
+      final screen = await open(tester, syncing(careForAll));
+      await tapId(tester, 'storage.category.care');
+      await tapId(tester, 'storage.in.gdrive');
+      await tapId(tester, 'ownSync.back');
+      return screen;
+    }
+
+    testWidgets('Back asks about it', (tester) async {
+      await changed(tester);
+      expect(find.text('Save your change?'), findsOneWidget);
+    });
+
+    testWidgets('it can be saved', (tester) async {
+      final screen = await changed(tester);
+      await tapId(tester, 'ownSync.answer.save');
+      expect(screen.sync.asked, ['choose off care for all']);
+    });
+
+    testWidgets('or dropped', (tester) async {
+      await changed(tester);
+      await tapId(tester, 'ownSync.answer.drop');
+      expect(byId('ownSync.for.all'), findsOneWidget);
+    });
+
+    testWidgets('or gone back to', (tester) async {
+      await changed(tester);
+      await tapId(tester, 'ownSync.cancel');
+      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Will be removed from here');
+    });
+
+    testWidgets("the phone's own Back asks too", (tester) async {
+      await open(tester, syncing(careForAll));
+      await tapId(tester, 'storage.category.care');
+      await tapId(tester, 'storage.in.gdrive');
+      await tester.binding.handlePopRoute();
+      await SyncScreen.settle(tester);
+      expect(find.text('Save your change?'), findsOneWidget);
+    });
   });
 
   testWidgets('a kind opens its editor in the same sheet, and Back returns', (tester) async {

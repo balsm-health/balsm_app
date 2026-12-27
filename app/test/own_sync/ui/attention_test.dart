@@ -1,7 +1,10 @@
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_attention.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
+import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
+import 'package:family/family.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +40,19 @@ void main() {
     final screen = await attention(tester, syncing(careForAll, state: OwnSyncState.signedOut));
     await tapId(tester, 'ownSync.card.signedOut.connect');
     expect(screen.sync.asked, ['connect', 'sync now']);
+  });
+
+  group('in another account of the cloud', () {
+    testWidgets('it says that nothing is sent or deleted', (tester) async {
+      await attention(tester, syncing(careForAll, state: OwnSyncState.otherAccount));
+      expect(find.textContaining('Nothing is sent or deleted until you switch back.'), findsOneWidget);
+    });
+
+    testWidgets('the account can be chosen again', (tester) async {
+      final screen = await attention(tester, syncing(careForAll, state: OwnSyncState.otherAccount));
+      await tapId(tester, 'ownSync.card.otherAccount.choose');
+      expect(screen.sync.asked, ['choose account', 'sync now']);
+    });
   });
 
   testWidgets('a copy that is gone is not made again unasked', (tester) async {
@@ -94,6 +110,42 @@ void main() {
       expect(screen.sync.asked, ['same person cloud-x null']);
     });
 
+    group('with twenty profiles', () {
+      final many = List.generate(
+        20,
+        (i) => FamilyMember(
+          id: HealthProfileId.value('many-$i'),
+          kind: ProfileKind.dependent,
+          displayName: 'Testnamewithaverylongfirstpartindeedsoitwraps$i Sample',
+          dateOfBirth: DateTime(DateTime.now().year - 5),
+        ),
+      );
+      Future<void> show(WidgetTester tester) => SyncScreen.pump(
+            tester,
+            unknown,
+            others: many,
+            home: (s) => Scaffold(body: SingleChildScrollView(child: OwnSyncAttention(s: s))),
+          );
+
+      testWidgets('they are a list that scrolls', (tester) async {
+        await show(tester);
+        expect(tester.getSize(byId('ownSync.card.same.cloud-x.people')).height, lessThanOrEqualTo(260));
+      });
+
+      testWidgets('a long name wraps', (tester) async {
+        await show(tester);
+        expect(
+          tester.renderObject<RenderParagraph>(find.textContaining('soitwraps0', findRichText: true)).didExceedMaxLines,
+          isFalse,
+        );
+      });
+
+      testWidgets('and takes more than one line', (tester) async {
+        await show(tester);
+        expect(tester.getSize(byId('ownSync.card.same.cloud-x.many-0')).height, greaterThan(48));
+      });
+    });
+
     testWidgets('a profile that already syncs as another person is refused in words', (tester) async {
       final screen = await attention(tester, unknown);
       screen.sync.fails = const OwnSyncProfileInUseException();
@@ -129,6 +181,26 @@ void main() {
     testWidgets('and what it is about is named', (tester) async {
       await attention(tester, syncing(careForAll, reviews: [differingReview]));
       expect(find.textContaining('Severity:'), findsOneWidget);
+    });
+
+    testWidgets('whose it is is said', (tester) async {
+      await attention(tester, syncing(careForAll, reviews: [birthReview]));
+      expect(find.textContaining('Testkid’s details'), findsOneWidget);
+    });
+
+    testWidgets("the patient's own item says so", (tester) async {
+      await attention(tester, syncing(careForAll, reviews: [differingReview]));
+      expect(find.textContaining('(You)'), findsOneWidget);
+    });
+
+    testWidgets('an item without a name says of what kind it is', (tester) async {
+      await attention(tester, syncing(careForAll, reviews: [differingReview]));
+      expect(find.textContaining('An item in Conditions, allergies and emergency card'), findsOneWidget);
+    });
+
+    testWidgets('a date of birth is a day, without a time', (tester) async {
+      await attention(tester, syncing(careForAll, reviews: [birthReview]));
+      expect(find.text('Feb 3, 2020'), findsOneWidget);
     });
 
     testWidgets('the version in use is marked', (tester) async {
@@ -179,6 +251,25 @@ void main() {
     testWidgets('with the flag off and no copy there is nothing', (tester) async {
       await cloud(tester, const OwnSync(isReady: true));
       expect(find.byType(Text), findsNothing);
+    });
+
+    for (final (answer, message) in [
+      ('here', 'Sync is off on this phone'),
+      ('everywhere', 'The synced copy was deleted'),
+    ]) {
+      testWidgets('and says that it is done: $answer', (tester) async {
+        await cloud(tester, syncing(careForAll));
+        await tapId(tester, 'ownSync.disconnect');
+        await tapId(tester, 'ownSync.answer.$answer');
+        expect(find.text(message), findsOneWidget);
+      });
+    }
+
+    testWidgets('no message is put on the page below', (tester) async {
+      final screen = await cloud(tester, syncing(careForAll));
+      screen.sync.fails = const SyncOfflineException();
+      await tapId(tester, 'ownSync.now');
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('what went wrong is said', (tester) async {

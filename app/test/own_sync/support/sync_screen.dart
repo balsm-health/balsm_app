@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/own_sync/own_sync.dart';
@@ -49,7 +51,7 @@ extension TestPolicy on SyncPolicy {
 SyncPolicy get careForAll => emptyPolicy.all(SyncKind.care);
 
 /// Sync that is on in Google Drive with [policy]; the last run ended with
-/// [state] for all of it.
+/// [state] for all of it, except that [waiting]'s agreement is waited for.
 OwnSync syncing(
   SyncPolicy policy, {
   OwnSyncState state = OwnSyncState.synced,
@@ -60,6 +62,7 @@ OwnSync syncing(
   SyncProgress? progress,
   bool isStopped = false,
   bool hasStopped = false,
+  String? waiting,
   List<({String kind, String profile, int missing})> paused = const [],
   List<SyncReview> reviews = const [],
   List<UnknownProfile> unknownProfiles = const [],
@@ -73,9 +76,16 @@ OwnSync syncing(
           policy: policy,
           syncedAt: syncedAt ?? DateTime.now().subtract(const Duration(minutes: 5, seconds: 1)),
           result: SyncRunResult(
-            state: state,
+            state: waiting == null ? state : OwnSyncState.needsAgreement,
             scopes: policy.scopes
-                .map((s) => ScopeStatus(cloud: drive.id, kind: s.kind, profile: s.profile, state: state))
+                .map(
+                  (s) => ScopeStatus(
+                    cloud: drive.id,
+                    kind: s.kind,
+                    profile: s.profile,
+                    state: s.profile == waiting ? OwnSyncState.needsAgreement : state,
+                  ),
+                )
                 .toList(),
           ),
         ),
@@ -107,6 +117,9 @@ class RecordingSync extends OwnSyncController {
   OwnSyncFound found = (copy: null, isMine: false, hasOthers: false);
   JoinPreview? whatHappens;
 
+  /// Holds up what is asked until it is completed.
+  Completer<void>? holds;
+
   /// Thrown by the next thing asked.
   Exception? fails;
 
@@ -115,6 +128,7 @@ class RecordingSync extends OwnSyncController {
 
   Future<void> _ask(String what) async {
     asked.add(what);
+    await holds?.future;
     if (fails case final fails?) throw fails;
   }
 
@@ -166,6 +180,8 @@ class RecordingSync extends OwnSyncController {
   @override
   Future<void> stopHere(StorageTarget cloud) => _ask('stop here');
   @override
+  Future<void> startAgain(StorageTarget cloud, {String? password}) => _ask('start again');
+  @override
   Future<void> deleteCopy(StorageTarget cloud) => _ask('delete copy');
 }
 
@@ -183,6 +199,7 @@ class SyncScreen {
     BackupTarget? backup = BackupTarget.drive,
     bool hasPassword = true,
     bool hasFamily = true,
+    List<FamilyMember> others = const [],
     double textScale = 1,
     Size size = const Size(390, 1500),
     void Function(RecordingSync sync)? prepare,
@@ -209,6 +226,7 @@ class SyncScreen {
         familyMembersProvider.overrideWith(
           (_) => Stream.value([
             if (hasFamily) ...[testChild, testAdult],
+            ...others,
           ]),
         ),
         storageUsageProvider.overrideWith((_) async => const StorageUsage({})),

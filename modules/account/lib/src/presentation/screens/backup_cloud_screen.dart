@@ -60,6 +60,7 @@ class BackupCloudScreen extends ConsumerWidget {
     final slots = ref.watch(backupCloudSlotsProvider);
     final target = cloud.target;
     final holds = target != null && prefs.enabled && prefs.target == target;
+    final synced = target == null ? null : slots.syncLine?.call(context, ref, target, hasBackup: false);
     final signedOut = holds && ref.watch(syncStatusProvider.select(BackupService.signedOut));
 
     /// Connect, "Move your backup here" and "Back up to <cloud>": moves the
@@ -92,6 +93,7 @@ class BackupCloudScreen extends ConsumerWidget {
                   _CloudHead(
                     m: m,
                     cloud: cloud,
+                    synced: synced,
                     link: switch (holds) {
                       true when signedOut => _CloudLink.signedOut,
                       true => _CloudLink.connected,
@@ -112,7 +114,13 @@ class BackupCloudScreen extends ConsumerWidget {
                     _NotBackup(m: m, cloud: cloud, prefs: prefs, onBringHere: () => unawaited(bringHere())),
                   if (slots.profilesData case final data?) Builder(builder: (context) => data(context, target)),
                   if (target != null)
-                    if (slots.syncing case final syncing?) _SyncingHere(m: m, items: syncing(context, ref, target)),
+                    if (slots.syncing case final syncing?)
+                      _SyncingHere(
+                        m: m,
+                        items: syncing(context, ref, target),
+                        syncs: synced != null,
+                        lineOf: (id) => slots.syncedKindLine?.call(context, ref, target, id),
+                      ),
                 ],
               ),
             ),
@@ -188,6 +196,7 @@ class _CloudHead extends StatelessWidget {
     required this.m,
     required this.cloud,
     required this.link,
+    required this.synced,
     required this.onConnect,
     required this.onDisconnect,
   });
@@ -195,6 +204,10 @@ class _CloudHead extends StatelessWidget {
   final Messages m;
   final BackupCloud cloud;
   final _CloudLink link;
+
+  /// What syncs there; null when nothing can. Such a cloud is connected, also
+  /// without the backup, which the rows below offer to bring.
+  final String? synced;
   final VoidCallback onConnect;
   final VoidCallback onDisconnect;
 
@@ -208,7 +221,7 @@ class _CloudHead extends StatelessWidget {
         Expanded(
           child: Text(
             switch (link) {
-              _CloudLink.none => m.cloudNotConnected,
+              _CloudLink.none => synced ?? m.cloudNotConnected,
               _CloudLink.connected => m.cloudConnected,
               _CloudLink.signedOut => m.cloudSignedOut,
             },
@@ -221,27 +234,30 @@ class _CloudHead extends StatelessWidget {
         ),
       ],
     );
-    // Beside the name as designed; under it at large text, where there is no
-    // room for both.
-    final large = BalsmWindow.isLargeText(context);
+    // Beside the name as designed; under it at large text and for a longer
+    // label, where there is no room for both.
+    final large = BalsmWindow.isLargeText(context) || (linked && synced != null);
     final action = cloud.target == null
         ? BackupBadge(text: m.comingSoon, muted: true)
-        : Semantics(
-            identifier: linked ? 'backup.cloudDisconnect' : 'backup.cloudConnect',
-            container: true,
-            child: PButton(
-              switch (link) {
-                _CloudLink.none => m.cloudConnect,
-                _CloudLink.connected => m.cloudDisconnect,
-                _CloudLink.signedOut => m.cloudTurnOff,
-              },
-              size: BtnSize.md,
-              block: large,
-              variant: linked ? BtnVariant.secondary : BtnVariant.soft,
-              color: linked ? AppColors.danger : null,
-              onTap: linked ? onDisconnect : onConnect,
-            ),
-          );
+        : !linked && synced != null
+            ? null
+            : Semantics(
+                identifier: linked ? 'backup.cloudDisconnect' : 'backup.cloudConnect',
+                container: true,
+                child: PButton(
+                  switch (link) {
+                    _CloudLink.none => m.cloudConnect,
+                    // Sync has its own way out, below.
+                    _CloudLink.connected => synced == null ? m.cloudDisconnect : m.stopConfirm,
+                    _CloudLink.signedOut => m.cloudTurnOff,
+                  },
+                  size: BtnSize.md,
+                  block: large,
+                  variant: linked ? BtnVariant.secondary : BtnVariant.soft,
+                  color: linked ? AppColors.danger : null,
+                  onTap: linked ? onDisconnect : onConnect,
+                ),
+              );
     return Container(
       padding: const EdgeInsetsDirectional.all(16),
       decoration: BoxDecoration(
@@ -250,8 +266,15 @@ class _CloudHead extends StatelessWidget {
         border: Border.all(color: AppColors.border),
       ),
       child: large
-          ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [name, action])
-          : Row(spacing: 8, children: [Expanded(child: name), action]),
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [name, if (action != null) action],
+            )
+          : Row(
+              spacing: 8,
+              children: [Expanded(child: name), if (action != null) action],
+            ),
     );
   }
 }
@@ -419,18 +442,22 @@ class _StopSection extends ConsumerWidget {
 }
 
 /// `BkCloudSync`: what syncs to this cloud now, each "Syncing", or a note
-/// when nothing does.
+/// when nothing does. With sync, how each kind stands instead.
 class _SyncingHere extends StatelessWidget {
-  const _SyncingHere({required this.m, required this.items});
+  const _SyncingHere({required this.m, required this.items, required this.syncs, required this.lineOf});
 
   final Messages m;
   final List<BackupSyncedCategory> items;
+  final bool syncs;
+
+  /// How a kind stands when it is there for more than the backup.
+  final String? Function(String id) lineOf;
 
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          BackupSectionHeader(icon: LucideIcons.refreshCw, title: m.secSyncingHere),
+          BackupSectionHeader(icon: LucideIcons.refreshCw, title: syncs ? m.secSyncedHere : m.secSyncingHere),
           if (items.isEmpty)
             BackupNote(body: m.syncingNone)
           else
@@ -441,7 +468,7 @@ class _SyncingHere extends StatelessWidget {
                       id: 'backup.syncing.${c.id}',
                       icon: c.icon,
                       label: c.label,
-                      sublabel: m.syncingRow,
+                      sublabel: lineOf(c.id) ?? m.syncingRow,
                     ),
                   )
                   .toList(),

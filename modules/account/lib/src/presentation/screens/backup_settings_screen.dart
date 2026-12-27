@@ -198,7 +198,8 @@ class _CloudList extends ConsumerWidget {
     final status = ref.watch(syncStatusProvider);
     final progress = ref.watch(backupProgressProvider);
     final space = ref.watch(backupSpaceProvider).value;
-    final balsmSync = ref.watch(backupCloudSlotsProvider).balsmCloudSync;
+    final slots = ref.watch(backupCloudSlotsProvider);
+    final balsmSync = slots.balsmCloudSync;
     final view = backupStatusView(
       m,
       enabled: prefs.enabled,
@@ -214,6 +215,7 @@ class _CloudList extends ConsumerWidget {
       final target = c.target;
       final holds = target != null && prefs.enabled && prefs.target == target;
       final at = status.lastSyncedAt;
+      final synced = target == null ? null : slots.syncLine?.call(context, ref, target, hasBackup: holds);
       final parts = [
         if (holds && view.kind == 'ok')
           [
@@ -223,6 +225,7 @@ class _CloudList extends ConsumerWidget {
           ].where((p) => p.isNotEmpty).join(' · ')
         else if (holds)
           view.title,
+        if (synced != null) synced,
       ];
       final fallback = switch (c) {
         _ when holds => m.cloudConnected,

@@ -262,6 +262,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get balsmSoonNote =>
       "Backing up to Balsm Cloud is coming soon, locked the same way.";
   String get secSyncingHere => "What’s backed up here";
+  String get secSyncedHere => "What’s backed up and synced here";
   String get syncingRow => "Included in your backup";
   String get syncingNone =>
       "Nothing is backed up here yet. See “What’s backed up” in Storage & cloud.";
@@ -874,6 +875,8 @@ class Messages implements i69n.I69nMessageBundle {
         return balsmSoonNote;
       case 'secSyncingHere':
         return secSyncingHere;
+      case 'secSyncedHere':
+        return secSyncedHere;
       case 'syncingRow':
         return syncingRow;
       case 'syncingNone':

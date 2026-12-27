@@ -7014,14 +7014,15 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get own_choice_a11y => "own choice";
   String get mixed => "Mixed";
   String get help_all =>
-      "Every profile follows this, with all its data, unless you change one. Pick one or more profiles to change only theirs.";
+      "Every profile without its own choice follows this. Pick one or more profiles to change only theirs.";
   String help_some(String names, Gender gender) =>
       "Changes here are only for $names. Anything you don’t change follows All profiles. Pick more than one to change them together.";
   String not_same(String names) => "Not the same for $names";
   String and(String first, String last) => "$first and $last";
   String get comma => ", ";
   String get new_title => "Add new profiles automatically";
-  String get new_on => "Any profile you add later follows All profiles";
+  String get new_on =>
+      "Profiles you add later follow All profiles. Adults have to agree first";
   String get new_off =>
       "Profiles you add later are backed up, but not synced until you choose";
   String get new_off_no_backup =>
@@ -7049,6 +7050,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get st_paused => "Paused. Check deleted items";
   String get st_account => "Paused. Check your choices";
   String get st_agreement => "Waiting for their agreement";
+  String st_only(String names, String state) => "Only $names: $state";
+  String st_only_n(int n, String state) => "Only $n profiles: $state";
   String st_removing(String cloud) => "Waiting to be removed from $cloud";
   String get st_elsewhere => "Turned off on your other phone";
   String get st_gone => "The synced copy is gone";
@@ -7065,8 +7068,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get kind_nothing => "Nothing to sync yet";
   String get kind_files =>
       "Files attached to your care team stay on this device for now. Links sync.";
-  String all_only(String kinds) =>
-      "Only these can sync for now: $kinds. The other kinds stay on this device, and in your backup when backup is on.";
+  String get all_only =>
+      "The other kinds can’t sync yet. They stay on this device, and in your backup when backup is on.";
   String get ed_back => "All data";
   String get ed_same => "same as all profiles";
   String get ed_own => "own choice";
@@ -7080,7 +7083,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_will => "Will sync";
   String get ed_will_go => "Will be removed from here";
   String get ed_connected => "Connected";
-  String get ed_some => "Synced for some of them";
+  String get ed_some_people => "Synced for some of these profiles";
+  String get ed_some_kinds => "Some kinds sync here";
   String get ed_iphone => "Only on iPhone";
   String get ed_later => "Sync to iCloud is coming later";
   String get ed_soon => "Coming soon";
@@ -7101,6 +7105,11 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_encrypted =>
       "Encrypted on this phone before upload. You choose where it goes.";
   String get ed_saved => "Saved";
+  String ed_applies(String kinds) => "Applies to $kinds";
+  String get ed_leave_title => "Save your change?";
+  String get ed_leave_body =>
+      "You changed where this syncs, and it is not saved yet.";
+  String get ed_leave_drop => "Don’t save";
   String get pr_looking => "Getting your data ready";
   String get pr_reading => "Reading the synced copy";
   String get pr_adding => "Adding to this device";
@@ -7136,16 +7145,17 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get on_pw_new_body =>
       "Your other phones need it to open your synced data. It also opens your backup.";
   String get on_btn => "Turn on sync";
+  String get on_wait => "Keep this open until it is done.";
   String get on_others =>
       "Another Balsm account syncs here too. It stays separate.";
   String get on_rejoin =>
       "Sync was on here before. What you changed or deleted since then will be sent to your other phones.";
   String get jo_title => "You already sync here";
+  String get jo_title_maybe => "Synced data was found";
   String jo_mine(String cloud, String when) =>
       "Your $cloud has Balsm data that you sync, started $when.";
   String jo_maybe(String cloud, String when) =>
       "This $cloud has synced Balsm data, started $when. Is it yours?";
-  String get jo_yes => "Yes, it’s mine";
   String get jo_no => "No, start my own";
   String get jo_pw =>
       "Enter the password you chose when you turned on sync or backup on your other phone.";
@@ -7159,6 +7169,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String jo_out(int n, String kind) =>
       "$kind: ${_plural(n, one: '1 item goes to your other phones', other: '$n items go to your other phones')}";
   String get jo_same => "Everything is already the same here and there.";
+  String get jo_unread =>
+      "Balsm could not read what your other phone chose. It may still be sending. Try again in a moment.";
   String get jo_btn => "Join";
   String get jo_too_new =>
       "Your other phone has a newer Balsm. Update Balsm here first.";
@@ -7189,12 +7201,14 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get cl_intro =>
       "Everything is kept on this device. Choose what to sync, and to which cloud.";
   String get cl_intro_device =>
-      "Your account is device-only, so you can sync to iCloud or Google Drive only.";
-  String get cl_connect_hint => "Connect a cloud to sync any category to it.";
+      "Your account is device-only, so you can sync only to a cloud of your own.";
+  String get cl_connect_hint => "Connect a cloud to sync to it.";
   String cl_connected_n(int n) =>
       "Connected · ${_plural(n, one: '1 category', other: '$n categories')}";
   String get cl_connected_none => "Connected · nothing synced yet";
-  String get cl_disconnect => "Disconnect";
+  String cl_syncs_n(int n) =>
+      "syncs ${_plural(n, one: '1 category', other: '$n categories')}";
+  String cl_both(String backup, String sync) => "Backup: $backup\nSync: $sync";
   String cl_disconnect_a11y(String cloud) => "Disconnect sync from $cloud";
   String cl_dis_title(String cloud) => "Stop syncing with $cloud?";
   String get cl_dis_body =>
@@ -7254,7 +7268,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get rv_delete => "Delete it";
   String get rv_in_use => "in use now";
   String get rv_before => "from before sync";
-  String get rv_item => "An item";
+  String rv_item_in(String kind) => "An item in $kind";
+  String rv_details(String name) => "$name’s details";
+  String get rv_details_own => "Your details";
+  String rv_whose(String item, String who) => "$item ($who)";
   String get rv_yes => "Yes";
   String get rv_no => "No";
   String get rv_empty => "Empty";
@@ -7399,6 +7416,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return st_account;
       case 'st_agreement':
         return st_agreement;
+      case 'st_only':
+        return st_only;
+      case 'st_only_n':
+        return st_only_n;
       case 'st_removing':
         return st_removing;
       case 'st_elsewhere':
@@ -7451,8 +7472,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_will_go;
       case 'ed_connected':
         return ed_connected;
-      case 'ed_some':
-        return ed_some;
+      case 'ed_some_people':
+        return ed_some_people;
+      case 'ed_some_kinds':
+        return ed_some_kinds;
       case 'ed_iphone':
         return ed_iphone;
       case 'ed_later':
@@ -7483,6 +7506,14 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_encrypted;
       case 'ed_saved':
         return ed_saved;
+      case 'ed_applies':
+        return ed_applies;
+      case 'ed_leave_title':
+        return ed_leave_title;
+      case 'ed_leave_body':
+        return ed_leave_body;
+      case 'ed_leave_drop':
+        return ed_leave_drop;
       case 'pr_looking':
         return pr_looking;
       case 'pr_reading':
@@ -7539,18 +7570,20 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return on_pw_new_body;
       case 'on_btn':
         return on_btn;
+      case 'on_wait':
+        return on_wait;
       case 'on_others':
         return on_others;
       case 'on_rejoin':
         return on_rejoin;
       case 'jo_title':
         return jo_title;
+      case 'jo_title_maybe':
+        return jo_title_maybe;
       case 'jo_mine':
         return jo_mine;
       case 'jo_maybe':
         return jo_maybe;
-      case 'jo_yes':
-        return jo_yes;
       case 'jo_no':
         return jo_no;
       case 'jo_pw':
@@ -7569,6 +7602,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return jo_out;
       case 'jo_same':
         return jo_same;
+      case 'jo_unread':
+        return jo_unread;
       case 'jo_btn':
         return jo_btn;
       case 'jo_too_new':
@@ -7617,8 +7652,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return cl_connected_n;
       case 'cl_connected_none':
         return cl_connected_none;
-      case 'cl_disconnect':
-        return cl_disconnect;
+      case 'cl_syncs_n':
+        return cl_syncs_n;
+      case 'cl_both':
+        return cl_both;
       case 'cl_disconnect_a11y':
         return cl_disconnect_a11y;
       case 'cl_dis_title':
@@ -7711,8 +7748,14 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return rv_in_use;
       case 'rv_before':
         return rv_before;
-      case 'rv_item':
-        return rv_item;
+      case 'rv_item_in':
+        return rv_item_in;
+      case 'rv_details':
+        return rv_details;
+      case 'rv_details_own':
+        return rv_details_own;
+      case 'rv_whose':
+        return rv_whose;
       case 'rv_yes':
         return rv_yes;
       case 'rv_no':

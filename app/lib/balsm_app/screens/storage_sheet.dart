@@ -11,9 +11,15 @@ import 'package:profile/profile.dart';
 import '../app_state.dart';
 import '../flags.dart';
 import '../kit.dart';
+import '../own_sync/own_sync.dart';
 import '../own_sync/own_sync_controller.dart';
+import '../own_sync/ui/own_sync_attention.dart';
 import '../own_sync/ui/own_sync_cloud_section.dart';
+import '../own_sync/ui/own_sync_data_sheet.dart';
+import '../own_sync/ui/own_sync_progress_card.dart';
+import '../own_sync/ui/own_sync_text_button.dart';
 import '../own_sync/ui/own_sync_texts.dart';
+import '../own_sync/ui/own_sync_words.dart';
 import '../storage_target.dart';
 import '../widgets/badges.dart';
 import '../widgets/profiles_data.dart';
@@ -198,6 +204,8 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
     final prefs = s.backup;
     final flagsOn = prefs.featureOn;
     final connected = prefs.active ? storageTargetFor(prefs.target) : null;
+    final sync = ref.watch(ownSyncProvider);
+    final clouds = StorageTarget.picker.where(_visible);
     final careSwitch = cloudSyncOn(DataCategory.care, s.flags) && s.accountMode == AccountMode.online;
 
     return Column(
@@ -213,21 +221,34 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         StorageOverview(s: s, inSheet: true),
         if (flagsOn) ...[
           StorageEyebrow(s: s, text: st.store_accounts),
-          _AccountsCard(
-            rows: StorageTarget.picker.where(_visible).map((t) {
-              final active = t == connected;
-              return _AccountRow(
-                s: s,
-                target: t,
-                active: active,
-                available: t.isAvailable(s.flags),
-                subtitle: _subtitle(t, active, status, progress),
-                warn: active && _needsAttention(status),
-                onConnect: () => unawaited(_connect(t)),
-                onDisconnect: () => unawaited(_disconnect()),
-              );
-            }).toList(),
-          ),
+          if (!sync.isAllowed)
+            _AccountsCard(rows: clouds.map((t) => _account(t, connected, status, progress)).toList())
+          else ...[
+            Text(
+              s.accountMode == AccountMode.deviceOnly
+                  ? s.strings.own_sync.cl_intro_device
+                  : s.strings.own_sync.cl_intro,
+              style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
+            ),
+            OwnSyncAttention(s: s),
+            OwnSyncProgressCard(s: s),
+            ...clouds.map(
+              (t) => Padding(
+                padding: const EdgeInsetsDirectional.only(top: 10),
+                child: OwnSyncCloudSection(
+                  s: s,
+                  cloud: t,
+                  account: _account(t, connected, status, progress),
+                  accountRows: _backupRows(t, connected),
+                ),
+              ),
+            ),
+            if (!sync.isOn)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 8),
+                child: Text(s.strings.own_sync.cl_connect_hint, style: Typo.metaOf(context, ar: ar)),
+              ),
+          ],
         ],
         if (prefs.active && status.state == SyncState.ownedElsewhere)
           Padding(
@@ -259,8 +280,23 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
           const SizedBox(height: 14),
           _CareCloudRow(s: s, ref: ref),
         ],
-        OwnSyncCloudSection(s: s, cloud: StorageTarget.gdrive, inSheet: true),
-        StorageEyebrow(s: s, text: st.store_your_data),
+        // Switched off, what was synced before can still be deleted.
+        if (!sync.isAllowed || !flagsOn) ...kOwnSyncClouds.map((t) => OwnSyncCloudSection(s: s, cloud: t)),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            StorageEyebrow(s: s, text: st.store_your_data),
+            if (sync.isAllowed)
+              OwnSyncTextButton(
+                s: s,
+                id: 'ownSync.all',
+                label: s.strings.own_sync.sync_all,
+                icon: LucideIcons.refreshCw,
+                onTap: () => unawaited(showOwnSyncEditor(context, s, null)),
+              ),
+          ],
+        ),
         DataKindList(s: s),
         if (flagsOn) ...[
           const SizedBox(height: 4),
@@ -273,10 +309,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         ],
         const SizedBox(height: 14),
         Text(
-          switch (ref.watch(ownSyncProvider.select((v) => v.isAllowed))) {
-            _ when careSwitch => st.store_care_cloud_note,
-            _ => s.journalBackupText,
-          },
+          careSwitch ? st.store_care_cloud_note : s.journalBackupText,
           style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
         ),
         if (!careSwitch) ...[
@@ -290,6 +323,46 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
       ],
     );
   }
+
+  /// A cloud's own row. One that syncs is connected, with a backup or not;
+  /// what else can be done with it is then in rows under it.
+  Widget _account(StorageTarget t, StorageTarget? connected, SyncStatus status, BackupProgress? progress) {
+    final hasBackup = t == connected;
+    final syncs = _syncsWith(t);
+    return _AccountRow(
+      s: s,
+      target: t,
+      active: hasBackup || syncs,
+      available: t.isAvailable(s.flags),
+      subtitle: _subtitle(t, hasBackup, status, progress),
+      warn: hasBackup && _needsAttention(status),
+      onConnect: syncs ? null : () => unawaited(_connect(t)),
+      onDisconnect: syncs ? null : () => unawaited(_disconnect()),
+    );
+  }
+
+  bool _syncsWith(StorageTarget t) {
+    final sync = ref.watch(ownSyncProvider);
+    return sync.isAllowed && sync.clouds.containsKey(t);
+  }
+
+  List<BackupRowData> _backupRows(StorageTarget t, StorageTarget? connected) => [
+        if (_syncsWith(t))
+          if (t == connected)
+            BackupRowData(
+              id: 'storage.disconnect',
+              icon: LucideIcons.circlePause,
+              label: _m.stopConfirm,
+              onTap: () => unawaited(_disconnect()),
+            )
+          else
+            BackupRowData(
+              id: 'storage.connect.${t.id}',
+              icon: LucideIcons.cloudUpload,
+              label: _m.backUpTo(t.label(s.strings.storage)),
+              onTap: () => unawaited(_connect(t)),
+            ),
+      ];
 
   /// The clouds: iCloud is an iPhone thing; the device is not a cloud account.
   bool _visible(StorageTarget t) =>
@@ -311,9 +384,17 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
   String _subtitle(StorageTarget t, bool active, SyncStatus status, BackupProgress? progress) {
     final st = s.strings.storage;
     if (!t.isAvailable(s.flags)) return st.store_available_soon;
-    if (!active) return st.store_not_connected;
+    final sync = ref.watch(ownSyncProvider);
+    final synced = sync.isAllowed && sync.clouds.containsKey(t)
+        ? [
+            s.cloudSyncLine(sync, t, hasBackup: false),
+            s.syncStateLine(sync.cloudState(t), cloud: t, syncedAt: sync.clouds[t]?.syncedAt),
+          ].nonNulls.join(' · ')
+        : null;
+    if (!active) return synced ?? st.store_not_connected;
     final target = backupTargetName(_m, s.backup.target);
-    return backupStatusText(_m, status, targetName: target, progress: progress);
+    final backup = backupStatusText(_m, status, targetName: target, progress: progress);
+    return synced == null ? backup : s.strings.own_sync.cl_both(backup, synced);
   }
 }
 
@@ -365,14 +446,35 @@ class _AccountRow extends StatelessWidget {
   final bool available;
   final String subtitle;
   final bool warn;
-  final VoidCallback onConnect;
-  final VoidCallback onDisconnect;
+
+  /// Null where rows under this one offer it instead.
+  final VoidCallback? onConnect;
+  final VoidCallback? onDisconnect;
 
   @override
   Widget build(BuildContext context) {
     final st = s.strings.storage;
     final cfg = storageCfg(target);
     final comingSoon = !available;
+    final button = switch ((onDisconnect, onConnect)) {
+      (final onTap?, _) when active => _RowButton(
+          s: s,
+          id: 'storage.disconnect',
+          label: st.store_disconnect,
+          variant: BtnVariant.ghost,
+          onTap: onTap,
+        ),
+      (_, final onTap?) when !active && available => _RowButton(
+          s: s,
+          id: 'storage.connect.${target.id}',
+          label: st.store_connect,
+          variant: BtnVariant.secondary,
+          onTap: onTap,
+        ),
+      _ => null,
+    };
+    // At large text there is no room beside the name.
+    final isLarge = BalsmWindow.isLargeText(context);
     // Only the mark is dimmed for a cloud that cannot connect yet: faded text
     // fell below the 4.5:1 floor against the sheet.
     return ConstrainedBox(
@@ -397,58 +499,49 @@ class _AccountRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: MergeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          target.label(st),
-                          style: Typo.bodySm(ar: s.rtl)
-                              .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              target.label(st),
+                              style: Typo.bodySm(ar: s.rtl)
+                                  .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                            ),
+                            if (comingSoon) Pill(st.store_coming_soon, dot: false, small: true, ar: s.rtl),
+                          ],
                         ),
-                        if (comingSoon) Pill(st.store_coming_soon, dot: false, small: true, ar: s.rtl),
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(top: 1),
+                          child: Text(
+                            subtitle,
+                            style: Typo.meta(ar: s.rtl).copyWith(
+                              color: warn
+                                  ? AppColors.danger
+                                  : active
+                                      ? cfg.color
+                                      : ContrastPalette.of(context).textTertiary,
+                              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(top: 1),
-                      child: Text(
-                        subtitle,
-                        style: Typo.meta(ar: s.rtl).copyWith(
-                          color: warn
-                              ? AppColors.danger
-                              : active
-                                  ? cfg.color
-                                  : ContrastPalette.of(context).textTertiary,
-                          fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  if (button != null && isLarge)
+                    Padding(padding: const EdgeInsetsDirectional.only(top: 8), child: button),
+                ],
               ),
             ),
-            const SizedBox(width: 8),
-            if (active)
-              _RowButton(
-                s: s,
-                id: 'storage.disconnect',
-                label: st.store_disconnect,
-                variant: BtnVariant.ghost,
-                onTap: onDisconnect,
-              )
-            else if (available)
-              _RowButton(
-                s: s,
-                id: 'storage.connect.${target.id}',
-                label: st.store_connect,
-                variant: BtnVariant.secondary,
-                onTap: onConnect,
-              ),
+            if (button != null && !isLarge) Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: button),
           ],
         ),
       ),

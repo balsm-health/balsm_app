@@ -12,6 +12,8 @@ import 'own_sync_words.dart';
 extension OwnSyncDeletion on WidgetRef {
   String? alsoDeletedBySync(PatientAppState s, SyncKind kind, HealthProfileId? profile) {
     final sync = watch(ownSyncProvider);
+    // Switched off, nothing reaches the other phones.
+    if (!sync.isAllowed) return null;
     final cloudId = sync.profileIds[profile?.value];
     // Without a profile it is the patient's own.
     final people = {cloudId ?? (profile == null ? SyncPolicy.selfProfile : profile.value)};

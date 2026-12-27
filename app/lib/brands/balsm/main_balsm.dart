@@ -33,10 +33,12 @@ import '../../balsm_app/deletion_reauth.dart';
 import '../../balsm_app/family/profile_family_members.dart';
 import '../../balsm_app/family/profile_own_emergency_card.dart';
 import '../../balsm_app/flags.dart';
+import '../../balsm_app/own_sync/own_sync_choices.dart';
 import '../../balsm_app/own_sync/own_sync_controller.dart';
 import '../../balsm_app/own_sync/own_sync_ports.dart';
 import '../../balsm_app/own_sync/own_sync_triggers.dart';
 import '../../balsm_app/own_sync/own_sync_wiring.dart';
+import '../../balsm_app/own_sync/ui/own_sync_words.dart';
 import '../../balsm_app/prefs.dart';
 import '../../balsm_app/pregnancy/api_pregnancy_guidance.dart';
 import '../../balsm_app/pregnancy/profile_pregnancy_babies.dart';
@@ -311,7 +313,19 @@ Future<void> bootstrap({
         BackupCloudSlots(
           space: (_, __) => const StorageCloudSpace(),
           profilesData: (_, target) => ProfilesDataSection.onCloud(target),
-          syncing: (context, ref, target) => syncedTo(target, AppScope.of(context), ref.watch(syncStatusProvider)),
+          syncing: (context, ref, target) => syncedTo(
+            target,
+            AppScope.of(context),
+            ref.watch(syncStatusProvider),
+            alsoSynced: ref.watch(ownSyncProvider).kindsIn(storageTargetFor(target)),
+          ),
+          syncLine: (context, ref, target, {required hasBackup}) => AppScope.of(context).cloudSyncLine(
+            ref.watch(ownSyncProvider),
+            storageTargetFor(target),
+            hasBackup: hasBackup,
+          ),
+          syncedKindLine: (context, ref, target, id) =>
+              AppScope.of(context).syncedKindLine(ref, storageTargetFor(target), id),
           startBackup: startBackupConsent,
           balsmCloudSync: (context) => balsmCloudSyncAvailable(AppScope.of(context)),
           // Backup history: an older copy of this phone's own backup.

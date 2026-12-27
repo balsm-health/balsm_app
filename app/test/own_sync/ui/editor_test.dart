@@ -183,6 +183,22 @@ void main() {
       expect(byId('ownSync.same'), findsNothing);
     });
 
+    group('when the people differ', () {
+      final mixed = syncing(careForAll.ownFor('test-child', SyncKind.care, isOn: false));
+      const both = ['test-self', 'test-child'];
+
+      testWidgets('it is something to save', (tester) async {
+        await open(tester, mixed, people: both);
+        expect(find.text('Save & sync'), findsOneWidget);
+      });
+
+      testWidgets('saving makes them the same', (tester) async {
+        final screen = await open(tester, mixed, people: both);
+        await save(tester);
+        expect(screen.sync.asked, ['choose on care for self+test-child']);
+      });
+    });
+
     testWidgets('people who differ are said to become the same', (tester) async {
       await open(
         tester,
@@ -224,6 +240,11 @@ void main() {
     testWidgets('it says what it does and how far it is', (tester) async {
       await open(tester, running);
       expect(find.text('200 of 1000'), findsOneWidget);
+    });
+
+    testWidgets('what Stop stops is spoken', (tester) async {
+      await open(tester, running);
+      expect(labelOf(tester, 'ownSync.stop'), 'Stop syncing for now');
     });
 
     testWidgets('it can be stopped', (tester) async {

@@ -1,0 +1,1 @@
+Sync between your own phones, still switched off for now: an adult never syncs before they agree, changes made while set-up was stopped are not lost, it notices when another Google account is in use, and it says more clearly what syncs, for whom, and what went wrong. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

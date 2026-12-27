@@ -7375,7 +7375,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get own_choice_a11y => "اختيار خاص";
   String get mixed => "مختلف";
   String get help_all =>
-      "كل الملفات تتبع هذا بكل بياناتها، إلا ما تغيّر منها. لتغيير ملف أو أكثر وحده، يكفي تحديده.";
+      "كل ملف بلا اختيار خاص يتبع هذا. لتغيير ملف أو أكثر وحده، يكفي تحديده.";
   String help_some(String names, Gender gender) => "ما ${_select(gender, {
             'female': 'تغيّرينه',
             'other': 'تغيّره'
@@ -7387,7 +7387,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String and(String first, String last) => "$first و$last";
   String get comma => "، ";
   String get new_title => "أضف الملفات الجديدة تلقائيًا";
-  String get new_on => "أي ملف يُضاف لاحقًا يتبع «كل الملفات»";
+  String get new_on =>
+      "الملفات التي تُضاف لاحقًا تتبع «كل الملفات». ويلزم أن يوافق البالغ أولًا";
   String get new_off =>
       "الملفات التي تُضاف لاحقًا تدخل النسخة، ولا تُزامَن إلا باختيارك";
   String get new_off_no_backup =>
@@ -7417,6 +7418,9 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get st_paused => "متوقفة مؤقتًا. راجع العناصر المحذوفة";
   String get st_account => "متوقفة مؤقتًا. راجع اختياراتك";
   String get st_agreement => "في انتظار الموافقة";
+  String st_only(String names, String state) => "$names فقط: $state";
+  String st_only_n(int n, String state) =>
+      "${_plural(n, one: 'ملف واحد فقط', two: 'ملفان فقط', few: '$n ملفات فقط', many: '$n ملفًا فقط', other: '$n ملف فقط')}: $state";
   String st_removing(String cloud) => "في انتظار الإزالة من $cloud";
   String get st_elsewhere => "أُوقفت من هاتفك الآخر";
   String get st_gone => "النسخة المتزامنة لم تعد موجودة";
@@ -7433,8 +7437,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get kind_nothing => "لا شيء للمزامنة بعد";
   String get kind_files =>
       "الملفات المرفقة بفريق الرعاية تبقى على هذا الجهاز حاليًا. أما الروابط فتُزامَن.";
-  String all_only(String kinds) =>
-      "المتاح للمزامنة حاليًا: $kinds. باقي الأنواع تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
+  String get all_only =>
+      "باقي الأنواع لا يمكن مزامنتها بعد. تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
   String get ed_back => "كل البيانات";
   String get ed_same => "مثل كل الملفات";
   String get ed_own => "اختيار خاص";
@@ -7449,7 +7453,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ed_will => "ستتم المزامنة";
   String get ed_will_go => "ستُزال من هنا";
   String get ed_connected => "مربوط";
-  String get ed_some => "تتم المزامنة لبعضهم";
+  String get ed_some_people => "تتم المزامنة لبعض هذه الملفات";
+  String get ed_some_kinds => "تتم مزامنة بعض الأنواع هنا";
   String get ed_iphone => "على آيفون فقط";
   String get ed_later => "المزامنة مع آي كلاود قادمة لاحقًا";
   String get ed_soon => "قريبًا";
@@ -7470,6 +7475,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ed_encrypted =>
       "تُشفَّر بياناتك على هذا الهاتف قبل رفعها. ومكانها من اختيارك.";
   String get ed_saved => "تم الحفظ";
+  String ed_applies(String kinds) => "ينطبق على: $kinds";
+  String get ed_leave_title => "هل تريد حفظ التغيير؟";
+  String get ed_leave_body => "تغيّر مكان المزامنة ولم يُحفظ بعد.";
+  String get ed_leave_drop => "عدم الحفظ";
   String get pr_looking => "تجهيز بياناتك";
   String get pr_reading => "قراءة النسخة المتزامنة";
   String get pr_adding => "الإضافة إلى هذا الجهاز";
@@ -7506,16 +7515,17 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get on_pw_new_body =>
       "تحتاجها هواتفك الأخرى لفتح بياناتك المتزامنة. وتفتح نسختك الاحتياطية أيضًا.";
   String get on_btn => "تشغيل المزامنة";
+  String get on_wait => "أبقِ هذه الشاشة مفتوحة حتى ينتهي ذلك.";
   String get on_others =>
       "حساب بلسم آخر يستخدم المزامنة هنا أيضًا. ويبقى منفصلًا.";
   String get on_rejoin =>
       "كانت المزامنة تعمل هنا من قبل. ما تغيّر أو حُذف منذ ذلك الوقت سيُرسل إلى هواتفك الأخرى.";
   String get jo_title => "المزامنة تعمل هنا بالفعل";
+  String get jo_title_maybe => "وُجدت بيانات متزامنة";
   String jo_mine(String cloud, String when) =>
       "في $cloud الخاص بك بيانات بلسم متزامنة، بدأت $when.";
   String jo_maybe(String cloud, String when) =>
       "في $cloud هذا بيانات بلسم متزامنة، بدأت $when. هل هي لك؟";
-  String get jo_yes => "نعم، هي لي";
   String get jo_no => "لا، أريد مزامنة جديدة";
   String get jo_pw =>
       "المطلوب كلمة المرور التي اخترتها عند تشغيل المزامنة أو النسخ الاحتياطي على هاتفك الآخر.";
@@ -7529,6 +7539,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String jo_out(int n, String kind) =>
       "$kind: ${_plural(n, one: 'عنصر واحد يذهب إلى هواتفك الأخرى', two: 'عنصران يذهبان إلى هواتفك الأخرى', few: '$n عناصر تذهب إلى هواتفك الأخرى', many: '$n عنصرًا يذهب إلى هواتفك الأخرى', other: '$n عنصر يذهب إلى هواتفك الأخرى')}";
   String get jo_same => "كل شيء متطابق بالفعل هنا وهناك.";
+  String get jo_unread =>
+      "تعذّرت قراءة اختيارات هاتفك الآخر. ربما ما زال يُرسل. يمكنك المحاولة بعد قليل.";
   String get jo_btn => "انضمام";
   String get jo_too_new =>
       "على هاتفك الآخر إصدار أحدث من بلسم. يلزم تحديث بلسم هنا أولًا.";
@@ -7558,12 +7570,15 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get cl_intro =>
       "كل شيء محفوظ على هذا الجهاز. لك أن تختار ما يُزامَن، وإلى أي سحابة.";
   String get cl_intro_device =>
-      "حسابك غير متصل، لذا يمكنك المزامنة مع آي كلاود أو جوجل درايف فقط.";
-  String get cl_connect_hint => "بعد ربط سحابة يمكن مزامنة أي فئة إليها.";
+      "حسابك غير متصل، لذا يمكنك المزامنة مع سحابتك الخاصة فقط.";
+  String get cl_connect_hint => "اربط سحابة للمزامنة معها.";
   String cl_connected_n(int n) =>
       "مربوط · ${_plural(n, one: 'فئة واحدة', two: 'فئتان', few: '$n فئات', many: '$n فئة', other: '$n فئة')}";
   String get cl_connected_none => "مربوط · لا شيء بعد";
-  String get cl_disconnect => "فصل";
+  String cl_syncs_n(int n) =>
+      "مزامنة ${_plural(n, one: 'فئة واحدة', two: 'فئتين', few: '$n فئات', many: '$n فئة', other: '$n فئة')}";
+  String cl_both(String backup, String sync) =>
+      "النسخ: $backup\nالمزامنة: $sync";
   String cl_disconnect_a11y(String cloud) => "فصل المزامنة عن $cloud";
   String cl_dis_title(String cloud) => "إيقاف المزامنة مع $cloud؟";
   String get cl_dis_body =>
@@ -7623,7 +7638,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get rv_delete => "حذفه";
   String get rv_in_use => "المستخدم الآن";
   String get rv_before => "من قبل المزامنة";
-  String get rv_item => "عنصر";
+  String rv_item_in(String kind) => "عنصر في «$kind»";
+  String rv_details(String name) => "بيانات $name";
+  String get rv_details_own => "بياناتك";
+  String rv_whose(String item, String who) => "$item ($who)";
   String get rv_yes => "نعم";
   String get rv_no => "لا";
   String get rv_empty => "فارغ";
@@ -7779,6 +7797,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return st_account;
       case 'st_agreement':
         return st_agreement;
+      case 'st_only':
+        return st_only;
+      case 'st_only_n':
+        return st_only_n;
       case 'st_removing':
         return st_removing;
       case 'st_elsewhere':
@@ -7831,8 +7853,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_will_go;
       case 'ed_connected':
         return ed_connected;
-      case 'ed_some':
-        return ed_some;
+      case 'ed_some_people':
+        return ed_some_people;
+      case 'ed_some_kinds':
+        return ed_some_kinds;
       case 'ed_iphone':
         return ed_iphone;
       case 'ed_later':
@@ -7863,6 +7887,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_encrypted;
       case 'ed_saved':
         return ed_saved;
+      case 'ed_applies':
+        return ed_applies;
+      case 'ed_leave_title':
+        return ed_leave_title;
+      case 'ed_leave_body':
+        return ed_leave_body;
+      case 'ed_leave_drop':
+        return ed_leave_drop;
       case 'pr_looking':
         return pr_looking;
       case 'pr_reading':
@@ -7919,18 +7951,20 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return on_pw_new_body;
       case 'on_btn':
         return on_btn;
+      case 'on_wait':
+        return on_wait;
       case 'on_others':
         return on_others;
       case 'on_rejoin':
         return on_rejoin;
       case 'jo_title':
         return jo_title;
+      case 'jo_title_maybe':
+        return jo_title_maybe;
       case 'jo_mine':
         return jo_mine;
       case 'jo_maybe':
         return jo_maybe;
-      case 'jo_yes':
-        return jo_yes;
       case 'jo_no':
         return jo_no;
       case 'jo_pw':
@@ -7949,6 +7983,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return jo_out;
       case 'jo_same':
         return jo_same;
+      case 'jo_unread':
+        return jo_unread;
       case 'jo_btn':
         return jo_btn;
       case 'jo_too_new':
@@ -7997,8 +8033,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return cl_connected_n;
       case 'cl_connected_none':
         return cl_connected_none;
-      case 'cl_disconnect':
-        return cl_disconnect;
+      case 'cl_syncs_n':
+        return cl_syncs_n;
+      case 'cl_both':
+        return cl_both;
       case 'cl_disconnect_a11y':
         return cl_disconnect_a11y;
       case 'cl_dis_title':
@@ -8091,8 +8129,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return rv_in_use;
       case 'rv_before':
         return rv_before;
-      case 'rv_item':
-        return rv_item;
+      case 'rv_item_in':
+        return rv_item_in;
+      case 'rv_details':
+        return rv_details;
+      case 'rv_details_own':
+        return rv_details_own;
+      case 'rv_whose':
+        return rv_whose;
       case 'rv_yes':
         return rv_yes;
       case 'rv_no':

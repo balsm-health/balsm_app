@@ -32,14 +32,19 @@ Future<bool> askAgreement(
 
 /// The adults who are left out until they agree, each with a way to say so.
 class OwnSyncLeftOut extends ConsumerWidget {
-  const OwnSyncLeftOut({required this.s, super.key});
+  const OwnSyncLeftOut({required this.s, super.key, this.picked = const []});
   final PatientAppState s;
+
+  /// Whom the screen is about; nobody means everyone.
+  final List<OwnSyncPerson> picked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = s.strings.own_sync;
     final isOn = ref.watch(ownSyncProvider.select((v) => v.isOn));
-    final left = isOn ? ref.watch(ownSyncPeopleProvider).where((p) => p.needsAgreement) : const <OwnSyncPerson>[];
+    final left = isOn
+        ? (picked.isEmpty ? ref.watch(ownSyncPeopleProvider) : picked).where((p) => p.needsAgreement)
+        : const <OwnSyncPerson>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: left

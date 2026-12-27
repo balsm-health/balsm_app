@@ -18,6 +18,7 @@ import 'own_sync_kind_list.dart';
 import 'own_sync_people.dart';
 import 'own_sync_profile_chips.dart';
 import 'own_sync_progress_card.dart';
+import 'own_sync_text_button.dart';
 
 /// "Profiles and data" with sync: for whom, where each kind is, and what
 /// happens to profiles added later (`backup.jsx` BkProfilesSheet). A kind's
@@ -30,16 +31,18 @@ Future<void> showOwnSyncData(BuildContext context, PatientAppState s) async {
     name: 'profiles_data',
     textDirection: s.dir,
     accent: s.accent,
+    // Dragged away, a change that is not saved would be dropped unasked.
+    enableDrag: false,
     builder: (_) => _DataSheet(s: s),
   );
 }
 
 /// The editor of one kind in a sheet of its own, from a pill or the storage
-/// sheet. For [people] when their own choice is what the pill shows.
+/// sheet; without a [scope], "Sync all". For [people] when their own choice is what the pill shows.
 Future<void> showOwnSyncEditor(
   BuildContext context,
   PatientAppState s,
-  DataScope scope, {
+  DataScope? scope, {
   List<OwnSyncPerson> people = const [],
 }) async {
   await accountStrings.loadFor(Locale(s.lang.value));
@@ -49,6 +52,7 @@ Future<void> showOwnSyncEditor(
     name: 'data_location',
     textDirection: s.dir,
     accent: s.accent,
+    enableDrag: false,
     builder: (_) => StorageSheetChrome(
       s: s,
       title: s.strings.storage.store_where,
@@ -91,89 +95,82 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
         final open = view.open;
         // A linked or removed profile may have another id by now.
         final people = everyone.where((p) => view.picked.contains(p.cloudId)).toList();
-        return PopScope(
-          canPop: open == null,
-          onPopInvokedWithResult: (didPop, _) => didPop ? null : _show(null),
-          child: StorageSheetChrome(
-            key: ValueKey(open),
-            s: s,
-            icon: LucideIcons.users,
-            title: s.strings.storage.pd_title,
-            footer: open != null
-                ? null
-                : Semantics(
-                    identifier: 'storage.profilesData.done',
-                    container: true,
-                    child: PButton(
-                      t.done,
-                      large: true,
-                      block: true,
-                      accent: s.accent,
-                      ar: s.rtl,
-                      onTap: () => Navigator.pop(context),
+        return StorageSheetChrome(
+          key: ValueKey(open),
+          closeResult: open == null ? null : OwnSyncEditor.closesSheet,
+          s: s,
+          icon: LucideIcons.users,
+          title: s.strings.storage.pd_title,
+          footer: open != null
+              ? null
+              : Semantics(
+                  identifier: 'storage.profilesData.done',
+                  container: true,
+                  child: PButton(
+                    t.done,
+                    large: true,
+                    block: true,
+                    accent: s.accent,
+                    ar: s.rtl,
+                    onTap: () => Navigator.pop(context),
+                  ),
+                ),
+          children: open != null
+              ? [
+                  const SizedBox(height: 6),
+                  OwnSyncEditor(s: s, scope: open.scope, people: people, onBack: () => _show(null)),
+                ]
+              : [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 14),
+                    child: Text(
+                      s.backup.active ? t.intro : t.intro_no_backup,
+                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
                     ),
                   ),
-            children: open != null
-                ? [
-                    const SizedBox(height: 6),
-                    OwnSyncEditor(s: s, scope: open.scope, people: people, onBack: () => _show(null)),
-                  ]
-                : [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(top: 14),
-                      child: Text(
-                        s.backup.active ? t.intro : t.intro_no_backup,
-                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
+                  OwnSyncAttention(s: s),
+                  OwnSyncProgressCard(s: s),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      StorageEyebrow(s: s, text: s.strings.storage.pd_save_location),
+                      OwnSyncTextButton(
+                        s: s,
+                        id: 'ownSync.all',
+                        label: t.sync_all,
+                        icon: LucideIcons.refreshCw,
+                        onTap: () => _show((scope: null)),
                       ),
+                    ],
+                  ),
+                  OwnSyncProfileChips(
+                    s: s,
+                    picked: view.picked,
+                    onChanged: _pick,
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
+                    child: Text(
+                      people.isEmpty ? t.help_all : t.help_some(people.names(s), s.gender),
+                      style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
                     ),
-                    OwnSyncAttention(s: s),
-                    OwnSyncProgressCard(s: s),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        StorageEyebrow(s: s, text: s.strings.storage.pd_save_location),
-                        Semantics(
-                          identifier: 'ownSync.all',
-                          container: true,
-                          child: IntrinsicWidth(
-                            child: PButton(
-                              t.sync_all,
-                              icon: LucideIcons.refreshCw,
-                              variant: BtnVariant.ghost,
-                              accent: s.accent,
-                              ar: s.rtl,
-                              onTap: () => _show((scope: null)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    OwnSyncProfileChips(
-                      s: s,
-                      picked: view.picked,
-                      onChanged: _pick,
-                    ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
-                      child: Text(
-                        people.isEmpty ? t.help_all : t.help_some(people.names(s), s.gender),
-                        style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
-                      ),
-                    ),
-                    OwnSyncKindList(s: s, people: people, onOpen: (kind) => _show((scope: kind))),
-                    OwnSyncLeftOut(s: s),
-                    _NewProfiles(s: s),
+                  ),
+                  if (everyone.any((p) => p.needsAgreement)) ...[
+                    OwnSyncLeftOut(s: s, picked: people),
+                    const SizedBox(height: 12),
                   ],
-          ),
+                  OwnSyncKindList(s: s, people: people, onOpen: (kind) => _show((scope: kind))),
+                  _NewProfiles(s: s),
+                ],
         );
       },
     );
   }
 }
 
-/// "Add new profiles automatically": about sync only, so it is here once
-/// something can sync.
+/// "Add new profiles automatically". Before sync is set up the choice is kept
+/// for then.
 class _NewProfiles extends ConsumerWidget {
   const _NewProfiles({required this.s});
   final PatientAppState s;
@@ -181,7 +178,6 @@ class _NewProfiles extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(ownSyncProvider);
-    if (!sync.clouds.values.any((c) => c.policy != null)) return const SizedBox.shrink();
     final t = s.strings.own_sync;
     final isOn = OwnSyncChoices(sync).addsNewProfiles;
     final hint = isOn ? t.new_on : (s.backup.active ? t.new_off : t.new_off_no_backup);

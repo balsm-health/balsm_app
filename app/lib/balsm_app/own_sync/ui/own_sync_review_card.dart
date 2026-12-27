@@ -7,8 +7,10 @@ import 'package:profile/profile.dart' show AllergySeverity, CareProviderType;
 
 import '../../app_state.dart';
 import '../../screens/care_team_screen.dart' show careTypeLabel;
+import '../../storage_target.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_attention_card.dart';
+import 'own_sync_people.dart';
 import 'own_sync_words.dart';
 
 /// What an item is called on this phone, for the questions about it.
@@ -27,6 +29,9 @@ final _itemNameProvider =
 /// The tables whose rows have a name, among the kinds that sync.
 const _named = {'allergy', 'chronic_condition', 'emergency_contact', 'care_provider'};
 
+/// What is about the person as a whole: it has no name of its own.
+const _details = {'profile_card', 'profile_medical'};
+
 /// "Changed on two phones": deleted on one and changed on the other, or two
 /// versions of which nothing says which is right.
 class OwnSyncReviewCard extends ConsumerWidget {
@@ -38,7 +43,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = s.strings.own_sync;
     final controller = ref.read(ownSyncProvider.notifier);
-    final name = ref.watch(_itemNameProvider(review.key)).value ?? t.rv_item;
+    final name = _nameOf(ref.watch(_itemNameProvider(review.key)).value, ref.watch(ownSyncPeopleProvider));
     final id = 'review.${review.key.itemId}';
     if (review.deletedAt != null) {
       return OwnSyncAttentionCard(
@@ -72,6 +77,18 @@ class OwnSyncReviewCard extends ConsumerWidget {
           .toList(),
       notes: {for (final (i, v) in versions.indexed) '$i': _whenOf(v)},
     );
+  }
+
+  /// "Penicillin (Testkid)", "Testkid’s details".
+  String _nameOf(String? name, List<OwnSyncPerson> people) {
+    final t = s.strings.own_sync;
+    final person = people.where((p) => p.cloudId == review.profile).firstOrNull;
+    if (_details.contains(review.key.entity)) {
+      return person == null || person.isSelf ? t.rv_details_own : t.rv_details(person.called(s));
+    }
+    final kind = DataCategory.values.where((k) => k.name == review.kind).firstOrNull ?? DataCategory.medical;
+    final item = name ?? t.rv_item_in(kind.label(s.strings.storage));
+    return person == null ? item : t.rv_whose(item, person.isSelf ? t.you : person.called(s));
   }
 
   String? _fieldOf(String group) => s.strings.own_sync.rv_fields[group] as String?;

@@ -17,12 +17,17 @@ class StorageSheetChrome extends StatelessWidget {
     super.key,
     this.icon = LucideIcons.hardDrive,
     this.footer,
+    this.closeResult,
   });
   final PatientAppState s;
   final String title;
   final IconData icon;
   final List<Widget> children;
   final Widget? footer;
+
+  /// What the close button closes the sheet with. A sheet that must not be
+  /// left just now (`PopScope`) is told of it.
+  final Object? closeResult;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -56,7 +61,7 @@ class StorageSheetChrome extends StatelessWidget {
                       semanticLabel: s.strings.common.a11y_close,
                       ghost: true,
                       iconSize: 17,
-                      onTap: () => Navigator.pop(context),
+                      onTap: () => Navigator.maybePop(context, closeResult),
                     ),
                   ],
                 ),

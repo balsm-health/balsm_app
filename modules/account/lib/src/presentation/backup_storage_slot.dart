@@ -37,6 +37,8 @@ class BackupCloudSlots {
     this.startBackup,
     this.balsmCloudSync,
     this.restoreVersion,
+    this.syncLine,
+    this.syncedKindLine,
   });
 
   /// Backup history's "Restore the copy from `<date>`?" Continue (`BkHistory`
@@ -71,6 +73,14 @@ class BackupCloudSlots {
   /// team's mirror), for its row's "Backup coming soon · sync available".
   /// Without it the row says only that backup is coming soon.
   final bool Function(BuildContext context)? balsmCloudSync;
+
+  /// What syncs with `target` ("Connected · 2 categories"), for its row and
+  /// its page; `hasBackup`: beside the backup's own line. Null when the phone
+  /// does not sync there.
+  final String? Function(BuildContext context, WidgetRef ref, BackupTarget target, {required bool hasBackup})? syncLine;
+
+  /// How the kind of data `id` syncs to `target`; null when it does not.
+  final String? Function(BuildContext context, WidgetRef ref, BackupTarget target, String id)? syncedKindLine;
 }
 
 /// The app fills this in its root `ProviderScope`; the default draws none of

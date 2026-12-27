@@ -29,6 +29,18 @@ class OwnSyncChoices {
     return _isDefault(policy, kind) ? SyncSelection.on : SyncSelection.off;
   }
 
+  /// The only profiles for which any of [kinds] syncs, when "All profiles" is
+  /// picked and has none of them on. Empty otherwise.
+  Set<String> onlyFor(Iterable<SyncKind> kinds) {
+    final isForAll = _policies.values.any((policy) => kinds.any((kind) => _isDefault(policy, kind)));
+    if (profiles.isNotEmpty || isForAll) return const {};
+    return _policies.values
+        .expand((policy) => policy.scopes)
+        .where((scope) => kinds.any((kind) => kind.name == scope.kind))
+        .map((scope) => scope.profile)
+        .toSet();
+  }
+
   /// The clouds [kind] syncs to for every one of them.
   Set<StorageTarget> cloudsOf(SyncKind kind) =>
       _policies.keys.where((cloud) => inCloud(cloud, kind) == SyncSelection.on).toSet();
@@ -49,6 +61,16 @@ class OwnSyncChoices {
   /// sync is set up.
   bool get addsNewProfiles =>
       _policies.isEmpty ? sync.addsNewProfiles : _policies.values.every((policy) => policy.addsNewProfiles);
+}
+
+extension OwnSyncUse on OwnSync {
+  /// The kinds of which [cloud] has, or is still losing, anything.
+  Set<DataCategory> kindsIn(StorageTarget cloud) => !isAllowed
+      ? const {}
+      : DataCategory.values.where((k) => k.canOwnSync).where((k) => _uses(clouds[cloud], k.syncKind)).toSet();
+
+  static bool _uses(OwnSyncCloud? cloud, SyncKind kind) =>
+      cloud != null && cloud.stateOf((k, _) => k == kind.name, isRunning: false, hasChanges: false) != OwnSyncState.off;
 }
 
 /// The changes "Profiles and data" makes to one cloud's choices.

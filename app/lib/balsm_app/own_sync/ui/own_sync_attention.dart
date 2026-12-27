@@ -29,7 +29,6 @@ class OwnSyncAttention extends ConsumerWidget {
     if (!sync.isAllowed) return const SizedBox.shrink();
     final controller = ref.read(ownSyncProvider.notifier);
     final people = ref.watch(ownSyncPeopleProvider);
-    String who(String cloudId) => people.where((p) => p.cloudId == cloudId).firstOrNull?.called(s) ?? t.all_profiles;
     final stopped = sync.clouds.keys.map((c) => (cloud: c, state: sync.clouds[c]!.result?.state)).toList();
     Iterable<StorageTarget> having(OwnSyncState state) => stopped.where((c) => c.state == state).map((c) => c.cloud);
     return Column(
@@ -98,7 +97,7 @@ class OwnSyncAttention extends ConsumerWidget {
             s: s,
             id: 'paused.${p.kind}.${p.profile}',
             title: t.at_paused_title,
-            body: t.at_paused_body(p.missing, _kindName(p.kind), who(p.profile)),
+            body: t.at_paused_body(p.missing, _kindName(p.kind), people.called(s, p.profile) ?? t.all_profiles),
             answers: [
               (id: 'bringBack', label: t.at_paused_no, onTap: () => controller.answerPaused(p, onPurpose: false)),
               (id: 'delete', label: t.at_paused_yes, onTap: () => controller.answerPaused(p, onPurpose: true)),
@@ -155,11 +154,13 @@ class _SamePersonState extends ConsumerState<_SamePerson> {
         icon: LucideIcons.userRound,
         title: t.at_same_title,
         body: isInUse ? t.at_same_in_use : t.at_same_body(widget.unknown.name),
+        picks: isInUse
+            ? const []
+            : widget.people
+                .where((p) => !p.isSelf)
+                .map((p) => (id: p.profile, label: t.at_same_pick(p.name), onTap: () => _answer(p.profile)))
+                .toList(),
         answers: [
-          if (!isInUse)
-            ...widget.people.where((p) => !p.isSelf).map(
-                  (p) => (id: p.profile, label: t.at_same_pick(p.name), onTap: () => _answer(p.profile)),
-                ),
           (id: 'new', label: t.at_same_none, onTap: () => _answer(null)),
         ],
       ),

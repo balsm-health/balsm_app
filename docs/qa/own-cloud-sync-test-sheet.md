@@ -25,7 +25,7 @@ now**, first on the phone that changed something, then on the other.
 | 13 | A: add an adult | Says the adult is not synced until you say they agree. Say so; they appear on B | |
 | 14 | A: pick the child's chip → Care team → untick → Save | "Own choice" on the child, B stops too, both keep their data | |
 | 15 | A: pick You and the child | "Mixed" on Care team. "Use the same as all profiles" ends it | |
-| 16 | A: "Sync all" | Says that only two kinds can sync for now | |
+| 16 | A: "Sync all", from Profiles and data and from Storage & cloud | Names the two kinds it applies to, and says the others can't sync yet | |
 | 17 | A: turn mobile data off for sync, leave Wi-Fi, change something | "Waiting for Wi-Fi". It syncs back on Wi-Fi | |
 | 18 | A: with many items, turn on again and tap Stop; close Balsm; open it; Carry on | It goes on. Nothing is missing or doubled | |
 | 19 | B: Disconnect → Stop on this phone | A goes on syncing. B keeps its data | |
@@ -35,7 +35,10 @@ now**, first on the phone that changed something, then on the other.
 | 23 | A: restore an old backup, "Add what's missing" | Says how many deleted items were not brought back | |
 | 24 | A: Disconnect → Delete the copy for all my phones | B says the copy is gone. Both keep their data | |
 | 25 | Repeat 1 to 8 with an iPhone as B | The same; iCloud says "Sync to iCloud is coming later" | |
-| 26 | TalkBack and VoiceOver on Profiles and data, in English and Arabic | Every chip, tick and switch says what it is and its state | |
+| 26 | A: sign out of the Google account on the phone and use another one; Sync now | "Another Google Drive account is in use". Nothing appears in the other account. Choose the first one again: it syncs | |
+| 27 | A: during set-up tap Stop, edit an allergy, go offline, kill Balsm, open it, go online | The edit reaches B, or both versions are asked about. It is never lost silently | |
+| 28 | A: tick a cloud, then use Back, and the X | "Save your change?" both times | |
+| 29 | TalkBack and VoiceOver on Profiles and data, in English and Arabic | Every chip, tick and switch says what it is and its state | |
 
 Write down for each phone: model, version, and how long steps 3 and 7 took. Report anything that is not as expected with
 its number.

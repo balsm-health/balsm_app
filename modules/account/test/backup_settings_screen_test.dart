@@ -1088,6 +1088,50 @@ void main() {
       expect(find.text(m().cloudNotConnected), findsOneWidget);
     });
 
+    group('with sync', () {
+      final slots = BackupCloudSlots(
+        syncing: (_, __, ___) => [(id: 'care', icon: Icons.people, label: 'Care')],
+        syncLine: (_, __, ___, {required hasBackup}) => hasBackup ? 'syncs one' : 'Connected, syncs one',
+        syncedKindLine: (_, __, ___, id) => 'synced $id',
+      );
+
+      testWidgets('a cloud that only syncs is not called unconnected', (tester) async {
+        await pump(tester, _Prefs(enabled: false), slots: slots);
+        expect(find.text('Connected, syncs one'), findsOneWidget);
+      });
+
+      testWidgets('the backup cloud also says what syncs', (tester) async {
+        await pump(tester, _Prefs(), slots: slots);
+        expect(find.textContaining('syncs one'), findsOneWidget);
+      });
+
+      testWidgets('its page says that it is connected', (tester) async {
+        await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
+        expect(find.text('Connected, syncs one'), findsOneWidget);
+      });
+
+      testWidgets('and offers no second Connect', (tester) async {
+        await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
+        expect(find.bySemanticsIdentifier('backup.cloudConnect'), findsNothing);
+      });
+
+      testWidgets('its list says how a kind stands', (tester) async {
+        await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
+        expect(find.text('synced care'), findsOneWidget);
+      });
+
+      testWidgets('ending the backup is not called disconnecting', (tester) async {
+        await pump(tester, _Prefs(), slots: slots, cloud: BackupCloud.drive);
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('backup.cloudDisconnect'),
+            matching: find.text(m().stopConfirm),
+          ),
+          findsOneWidget,
+        );
+      });
+    });
+
     testWidgets('the backup cloud in trouble shows the status title in danger', (tester) async {
       final container = await pump(tester, _Prefs());
       container.read(syncStatusProvider.notifier).set(SyncState.quotaFull);

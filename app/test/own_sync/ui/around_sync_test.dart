@@ -39,6 +39,11 @@ void main() {
       expect(find.text(also), findsOneWidget);
     });
 
+    testWidgets('not while sync is switched off for everyone', (tester) async {
+      await pump(tester, syncing(careForAll, isAllowed: false), SyncKind.care, selfId);
+      expect(find.textContaining('your other phones'), findsNothing);
+    });
+
     testWidgets('not for a kind that does not sync', (tester) async {
       await pump(tester, syncing(careForAll), SyncKind.medical, selfId);
       expect(find.text('nothing'), findsOneWidget);

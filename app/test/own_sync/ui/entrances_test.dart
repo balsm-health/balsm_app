@@ -71,10 +71,45 @@ void main() {
     });
   });
 
-  testWidgets('the storage sheet has it under the accounts', (tester) async {
-    await SyncScreen.pump(tester, own, home: (_) => const Opener(showStorageSync));
-    await tapId(tester, 'open');
-    expect(byId('ownSync.disconnect'), findsOneWidget);
+  group('the storage sheet', () {
+    Future<SyncScreen> open(WidgetTester tester, OwnSync sync, {BackupTarget? backup = BackupTarget.drive}) async {
+      final screen = await SyncScreen.pump(tester, sync, backup: backup, home: (_) => const Opener(showStorageSync));
+      await tapId(tester, 'open');
+      return screen;
+    }
+
+    testWidgets('has it with the accounts', (tester) async {
+      await open(tester, own);
+      expect(byId('ownSync.disconnect'), findsOneWidget);
+    });
+
+    testWidgets('one card is true for backup and sync', (tester) async {
+      await open(tester, own);
+      expect(find.textContaining('Sync: Connected · 1 category · Synced 5 min ago'), findsOneWidget);
+    });
+
+    testWidgets('a cloud that only syncs is not called unconnected', (tester) async {
+      await open(tester, own, backup: null);
+      expect(find.text('Connected · 1 category · Synced 5 min ago'), findsOneWidget);
+    });
+
+    testWidgets('backing up there is still offered', (tester) async {
+      await open(tester, own, backup: null);
+      expect(find.text('Back up to Google Drive'), findsOneWidget);
+    });
+
+    testWidgets('has "Sync all" beside "Your data"', (tester) async {
+      await open(tester, own);
+      await tapId(tester, 'ownSync.all');
+      expect(find.textContaining('Applies to Conditions'), findsOneWidget);
+    });
+
+    testWidgets('says inside the sheet what went wrong', (tester) async {
+      final screen = await open(tester, own);
+      screen.sync.fails = const SyncOfflineException();
+      await tapId(tester, 'ownSync.now');
+      expect(find.text('No internet connection. Nothing was changed.').hitTestable(), findsOneWidget);
+    });
   });
 
   group('the pill on a screen', () {

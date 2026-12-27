@@ -298,9 +298,10 @@ the first sync 1.4 s, joining 14.6 s (longest 0.17 s), a run with nothing to do 
 
 **Progress, stop, carry on.** Setting up works in small steps and says what it does and how many items are done. The
 app stays usable. "Stop" ends it after the current step: what is done stays, the copy stays on, and "Carry on" or the
-next run goes on from there. The same holds when the app is killed. One limit: an edit made after turning on, but
-before the first look has reached that item and only if set-up was stopped in between, is dated like a value that was
-there before.
+next run goes on from there. The first look at the data is local, so a run finishes it before it sends anything. The
+same holds when the app is killed. One limit: an edit made after turning on, but
+before the first look has reached that item, has a known time but not a known content. Both versions are then kept and
+the person is asked; one deleted in that time counts as deleted then.
 
 ```text
 sync/<set id>/<random name>      encrypted object
@@ -437,6 +438,8 @@ deleted in the cloud's own settings.
 | Account deletion | The synced copy is deleted from every cloud this phone can reach, through the same port as backup. What cannot be reached stays owed and is retried, and the screen says what is left. If deletion is cancelled, sync stays off until turned on again |
 | The synced copy has vanished (deleted elsewhere or in Google's settings) | Never recreated silently. "The synced copy is gone. Start again?" Said only by a phone that has found the copy before; one that joined and has not found it yet says "Not synced yet", because a listing can lag |
 | "Same person?" for a family member | The two are joined like two phones' data: what only one has is kept, blanks remove nothing, and what this phone changed since keeps its own time |
+| Another Google account or Apple Account is in use | Each copy remembers the account it is in, by an opaque id from the provider. Another one is a state of its own: nothing is sent, read or deleted, and a deletion that is still owed waits for the right account |
+| A child becomes an adult | Sending for them pauses and their agreement is asked for; nothing is deleted. **Open: decision 12 in the plan** |
 | Someone else's data in the same cloud | Each account has its own set. Another account's set is never opened, merged or deleted. Shown only as "Another Balsm account syncs here" |
 | Closing a family profile | A change to its card: closed on every phone, data kept, still synced until turned off |
 | Removing a profile | The app has no such action today, only closing. If one is added, it removes the profile's data from the cloud and must say it also goes from the other phones |
@@ -469,7 +472,8 @@ file's date to decide whether to run, so sync writes nothing when nothing change
 - On opening or returning to Balsm; about 30 seconds after a change; on leaving the app (with the extra time backup
   already asks iOS for); on reconnecting; "Sync now"; and as part of the existing daily background task.
 - Mobile data follows the existing "use mobile data" choice. When it is off and there is no Wi-Fi, the state says
-  "Waiting for Wi-Fi". Turning sync on asks this once. "Sync now" always runs.
+  "Waiting for Wi-Fi". Turning sync on asks this once. "Sync now" always runs; everything else
+  follows the choice.
 - iOS runs nothing after a force-quit, and Android may delay background work. No promise is made about background speed.
 - Not on low battery in the background. Retries back off.
 
@@ -492,6 +496,8 @@ waiting.
 | Offline | Waiting for the internet · last synced … |
 | Mobile data not allowed | Waiting for Wi-Fi · last synced … |
 | Signed out of the cloud | Signed out of iCloud. Not syncing |
+| Another cloud account is in use | Another iCloud account is in use. Not syncing |
+| Someone has to agree first | Waiting for their agreement |
 | Cloud full | iCloud is full. Not syncing |
 | Failed | Couldn't sync. Trying again · last synced … |
 | Needs the password | Enter your password to sync |

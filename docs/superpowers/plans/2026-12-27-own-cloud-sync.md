@@ -1,7 +1,8 @@
 # Own-Cloud Sync (per kind, per profile) Implementation Plan
 
-> **For agentic workers:** the user gave the go-ahead for the whole design on 2026-12-27. Work one phase at a time and
-> stop after each one until told to go on. Steps use checkbox (`- [ ]`) syntax. Test-first throughout.
+> **For agentic workers:** the user gave the go-ahead for the whole design on 2026-12-27, and then for all phases without
+> being asked again. It does not settle the open decisions, turn the flag on for patients, approve the privacy texts, or
+> cover signing files and the Apple console. Steps use checkbox (`- [ ]`) syntax. Test-first throughout.
 
 **Goal:** The patient chooses, per kind of data and per profile, which of their own clouds (iCloud, Google Drive) it
 syncs to, and two of their phones really stay the same.
@@ -12,8 +13,8 @@ in-memory fake). Each cloud holds one encrypted choice list that every phone rea
 
 **Spec:** [`../specs/2026-12-27-own-cloud-sync-design.md`](../specs/2026-12-27-own-cloud-sync-design.md)
 
-Status: go-ahead 2026-12-27; phases 1 and 2 built; phase 2 waits for the test on two real phones. Phase 3 waits for
-the user's word. The user's words: "Everything in the design: profile chips, Sync all,
+Status: go-ahead 2026-12-27; phases 1 and 2 built and reviewed; both wait for the test on two real phones. "Continue
+implementing all phases without my permission" (the user, 2026-12-27), so phase 3 no longer waits. The user's words: "Everything in the design: profile chips, Sync all,
 Own choice, Mixed, Use the same as all profiles and the new-profiles switch. (Balsm cloud still will be gray)". Nothing
 in the design may be dropped, and nothing is ever sent to Balsm Cloud.
 
@@ -24,7 +25,7 @@ Numbers match the summary given to the user.
 **Settled:** decision 1, against the recommendation. The work stays on `feat/cloud-backup` and in #230; there are no
 follow-up pull requests.
 
-**Open:** decisions 2 to 11. The user has not confirmed them one by one. Each is built as written here as a working
+**Open:** decisions 2 to 13. The user has not confirmed them one by one. Each is built as written here as a working
 default, and kept easy to change.
 
 1. **Where the work goes.** Settled: everything stays on `feat/cloud-backup` in #230.
@@ -42,6 +43,11 @@ default, and kept easy to change.
 
 11. **What was changed while sync was stopped on a phone** is recognised when it joins again: edits and deletions keep
     their own time and are sent (spec section 4, "Joining again after a stop"). The other way is to ask about each.
+12. **A child who becomes an adult** while syncing: sending stops for them and their agreement is asked for. Nothing is
+    deleted, in the cloud or on a phone. The other ways: go on until they say no, or remove their data from the cloud.
+13. **A copy made before the cloud account was remembered** (test builds only) is taken to belong to the account in use
+    once it is found there. If it is not found there the app says that another account is in use, never that the copy
+    is gone.
 
 ## Global constraints
 
@@ -191,12 +197,41 @@ sync; its attached files say "Files stay on this device for now" until phase 5.
 
 **Notes from building it**
 
-- The new-profiles switch is shown once sync is on: before that it could change nothing.
+- The new-profiles switch is always shown, as designed. What is chosen before sync is set up is kept, and set-up uses it.
 - "Sign-out … account deletion": what could not be deleted yet is said in Storage & sync, not on the deletion screen.
 - The recovery key can open a synced copy in the engine, but no screen offers it. A phone that still works can set a new
   password.
 - Restoring needs no change to the backup. The privacy texts are drafts; the disclosure's version was not raised.
 - Not proved yet: two real phones and a real Google account ([test sheet](../../qa/own-cloud-sync-test-sheet.md)).
+
+### What a review of phase 2 found
+
+Each was fixed with a test that fails without the fix.
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| An adult could sync without agreeing, by "Use the same as all profiles" or by turning a kind off for them | Whoever may not sync never takes part, whatever the screen asks for | `own_sync_controller_test.dart`, `sync_choices_test.dart` |
+| Edits made after "Stop", or after the app was killed during set-up, lost to older ones | The first look at the data is local and is finished before anything is sent. An item it had not reached is kept in both versions, and asked about | `test/own_sync/` in core |
+| Nothing checked which cloud account was in use | The account is kept with the copy and with each owed deletion. Another account: nothing is sent or deleted, and the app says so | `sync_store_contract.dart`, `own_sync_controller_test.dart` |
+| Deleting the account did not wait for a run under way | The deletion is recorded, the run stopped, the lock taken, then the copy deleted | `own_sync_controller_test.dart` |
+| A state that needs an answer made a full run every 30 seconds | After any run that did not end in "Synced", the normal interval | `own_sync_triggers_test.dart` |
+| Choosing, joining, unlocking and carrying on ignored "use mobile data" | Only "Sync now" is exempt | `own_sync_controller_test.dart` |
+| Turning the flag off let a run finish; "Start again" offline lost track of the old copy | The run stops; the new copy is made first, and the old one is owed | `own_sync_controller_test.dart` |
+| Messages under the sheet, one child's sync shown as everyone's, two cards for one cloud, a silent close, and other wording | Said where they can be seen, and of whom | `app/test/own_sync/ui/`, `app/test/a11y/own_sync_a11y_test.dart` |
+
+### For a native Arabic reviewer
+
+Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_ar.i69n.jsonc`.
+
+| Text | Question |
+|---|---|
+| "حسابك غير متصل" | For "device-only account": does it sound like a lost connection? |
+| "استخدم نفس اختيار كل الملفات" | Is it natural as a button, and is the imperative right beside texts that avoid it? |
+| "خاص" | As the badge for "Own choice": is it read as "private"? |
+| "وحده" | Used when several profiles are picked too |
+| "أنت و" | Joined to a name in Latin letters ("أنت وSara") |
+| "هل وافق صاحب ملف X؟" | "The owner of X's profile" for "Did X agree?" |
+| "X فقط: تمت المزامنة…", "بيانات X" | New: who syncs, and whose details differ |
 
 **User needed:** two Android phones, then an iPhone and an Android phone, on one test Google account.
 

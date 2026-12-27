@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_setup_sheet.dart';
 import 'package:core/core.dart';
@@ -122,7 +124,8 @@ void main() {
   group('joining', () {
     void Function(RecordingSync) copy({bool isMine = true, bool isReadable = true}) => (sync) => sync
       ..found = (
-        copy: FoundCopy(setId: 'set', account: 'account', madeAt: DateTime(2026, 3), header: isReadable ? header : null),
+        copy:
+            FoundCopy(setId: 'set', account: 'account', madeAt: DateTime(2026, 3), header: isReadable ? header : null),
         isMine: isMine,
         hasOthers: false,
       )
@@ -146,6 +149,54 @@ void main() {
     testWidgets("the patient's own copy is recognised", (tester) async {
       await open(tester, prepare: copy());
       expect(find.textContaining('has Balsm data that you sync'), findsOneWidget);
+    });
+
+    testWidgets('one that may not be theirs is not called theirs', (tester) async {
+      await open(tester, prepare: copy(isMine: false));
+      expect(find.text('Synced data was found'), findsOneWidget);
+    });
+
+    testWidgets('the day it was started has no time', (tester) async {
+      await open(tester, prepare: copy());
+      expect(find.textContaining('started Mar 1, 2026.'), findsOneWidget);
+    });
+
+    group('when what is there cannot be read', () {
+      void unread(RecordingSync sync) {
+        copy()(sync);
+        sync.whatHappens = null;
+      }
+
+      testWidgets('it says so', (tester) async {
+        await open(tester, prepare: unread);
+        await unlock(tester, 'invented-password');
+        expect(find.textContaining('Balsm could not read what your other phone chose.'), findsOneWidget);
+      });
+
+      testWidgets('it cannot be joined', (tester) async {
+        await open(tester, prepare: unread);
+        await unlock(tester, 'invented-password');
+        expect(byId('ownSync.join'), findsNothing);
+      });
+
+      testWidgets('it can be tried again', (tester) async {
+        final screen = await open(tester, prepare: unread);
+        await unlock(tester, 'invented-password');
+        copy()(screen.sync);
+        await tapId(tester, 'ownSync.retry');
+        expect(find.text('Care team: 3 items come to this phone'), findsOneWidget);
+      });
+    });
+
+    testWidgets('while it joins the sheet stays open', (tester) async {
+      final screen = await open(tester, prepare: copy());
+      await unlock(tester, 'invented-password');
+      await tapId(tester, 'ownSync.agree');
+      screen.sync.holds = Completer();
+      await tapId(tester, 'ownSync.join');
+      await tester.binding.handlePopRoute();
+      await SyncScreen.settle(tester);
+      expect(find.text('Keep this open until it is done.'), findsOneWidget);
     });
 
     testWidgets('one that may be theirs is asked about', (tester) async {

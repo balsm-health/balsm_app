@@ -80,6 +80,10 @@ class OwnSyncProgressCard extends ConsumerWidget {
           Semantics(
             identifier: running == null ? 'ownSync.carryOn' : 'ownSync.stop',
             container: true,
+            button: true,
+            label: running == null ? t.pr_go_on : t.pr_stop_a11y,
+            onTap: running == null ? () => unawaited(controller.syncNow()) : controller.stop,
+            excludeSemantics: true,
             child: PButton(
               running == null ? t.pr_go_on : t.pr_stop,
               variant: BtnVariant.secondary,

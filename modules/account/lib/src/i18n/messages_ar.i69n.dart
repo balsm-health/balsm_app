@@ -252,6 +252,7 @@ class Messages_ar extends Messages {
   String get balsmSoonNote =>
       "النسخ إلى بلسم كلاود قريبًا، مقفل بالطريقة نفسها.";
   String get secSyncingHere => "ما يُنسخ هنا";
+  String get secSyncedHere => "ما يُنسخ ويُزامَن هنا";
   String get syncingRow => "ضمن نسختك الاحتياطية";
   String get syncingNone =>
       "لا يُنسخ شيء هنا بعد. راجع «ما يُنسخ احتياطيًا» في التخزين والسحابة.";
@@ -853,6 +854,8 @@ class Messages_ar extends Messages {
         return balsmSoonNote;
       case 'secSyncingHere':
         return secSyncingHere;
+      case 'secSyncedHere':
+        return secSyncedHere;
       case 'syncingRow':
         return syncingRow;
       case 'syncingNone':

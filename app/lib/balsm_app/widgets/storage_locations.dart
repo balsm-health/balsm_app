@@ -81,11 +81,17 @@ List<StorageTarget> syncTargetsFor(DataScope category, PatientAppState s, SyncSt
 /// The kinds of data that sync to the backup cloud [target] now, for that
 /// cloud's "What's backed up here" and its row in "Your clouds" (the account module's
 /// `BackupCloudSlots.syncing`). Every kind while it holds the backup (the
-/// whole journal goes together), none otherwise ([backupReachesCloud]).
-List<BackupSyncedCategory> syncedTo(BackupTarget target, PatientAppState s, SyncStatus status) {
+/// whole journal goes together), none otherwise ([backupReachesCloud]), and
+/// [alsoSynced]: what own-cloud sync keeps there.
+List<BackupSyncedCategory> syncedTo(
+  BackupTarget target,
+  PatientAppState s,
+  SyncStatus status, {
+  Set<DataCategory> alsoSynced = const {},
+}) {
   final cloud = storageTargetFor(target);
   return DataCategory.values
-      .where((c) => syncTargetsFor(c, s, status).contains(cloud))
+      .where((c) => alsoSynced.contains(c) || syncTargetsFor(c, s, status).contains(cloud))
       .map((c) => (id: c.id, icon: categoryIcon(c), label: c.label(s.strings.storage)))
       .toList();
 }

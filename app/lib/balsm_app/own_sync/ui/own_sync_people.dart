@@ -60,6 +60,9 @@ final ownSyncPeopleProvider = Provider<List<OwnSyncPerson>>((ref) {
 extension OwnSyncPeople on Iterable<OwnSyncPerson> {
   Set<String> get cloudIds => map((p) => p.cloudId).toSet();
 
+  /// What to call the profile [cloudId]; null for one this phone does not have.
+  String? called(PatientAppState s, String cloudId) => where((p) => p.cloudId == cloudId).firstOrNull?.called(s);
+
   /// "A, B and C".
   String names(PatientAppState s) {
     final t = s.strings.own_sync;

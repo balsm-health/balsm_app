@@ -25,6 +25,8 @@ class OwnSyncKindList extends ConsumerWidget {
     final backup = ref.watch(syncStatusProvider);
     final choices = OwnSyncChoices(ref.watch(ownSyncProvider), profiles: people.cloudIds);
     final names = people.names(s);
+    final everyone = ref.watch(ownSyncPeopleProvider);
+    final isWaiting = people.any((p) => p.needsAgreement) && choices.sync.isOn;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -38,9 +40,10 @@ class OwnSyncKindList extends ConsumerWidget {
               (kind) => _KindRow(
                 s: s,
                 kind: kind,
-                line: s.kindLine(kind, backup, choices, names: names),
+                line: s.kindLine(kind, backup, choices, names: names, everyone: everyone),
                 badge: switch (null) {
                   _ when !kind.canOwnSync => null,
+                  _ when isWaiting => _Badge.waiting,
                   _ when choices.isMixed(kind.syncKind) => _Badge.mixed,
                   _ when choices.isOwn(kind.syncKind) => _Badge.own,
                   _ => null,
@@ -58,7 +61,7 @@ class OwnSyncKindList extends ConsumerWidget {
   }
 }
 
-enum _Badge { own, mixed }
+enum _Badge { own, mixed, waiting }
 
 class _KindRow extends StatelessWidget {
   const _KindRow({
@@ -83,6 +86,7 @@ class _KindRow extends StatelessWidget {
     final badgeText = switch (badge) {
       _Badge.own => t.own_choice,
       _Badge.mixed => t.mixed,
+      _Badge.waiting => t.st_agreement,
       null => null,
     };
     return Semantics(
@@ -120,7 +124,7 @@ class _KindRow extends StatelessWidget {
                             style: Typo.bodySm(ar: s.rtl)
                                 .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                           ),
-                          if (badgeText != null) _BadgePill(s: s, text: badgeText, isMixed: badge == _Badge.mixed),
+                          if (badgeText != null) _BadgePill(s: s, text: badgeText, isMixed: badge != _Badge.own),
                         ],
                       ),
                       Text(line, style: Typo.metaOf(context, ar: s.rtl)),

@@ -1,13 +1,16 @@
-import 'package:account/account.dart' show accountMessagesOf, formatBackupDate;
+import 'package:account/account.dart' show accountMessagesOf, formatBackupDay;
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app_state.dart';
 import '../../storage_target.dart';
 import '../../widgets/storage_locations.dart';
 import '../own_sync.dart';
 import '../own_sync_choices.dart';
+import '../own_sync_controller.dart';
 import '../own_sync_runner.dart';
+import 'own_sync_people.dart';
 
 /// Own-cloud sync in words: where a kind is, how it stands, what went wrong.
 extension OwnSyncWords on PatientAppState {
@@ -25,8 +28,8 @@ extension OwnSyncWords on PatientAppState {
     };
   }
 
-  /// The day of [at], for a copy found in a cloud.
-  String syncDay(DateTime at) => formatBackupDate(accountMessagesOf(lang.value), at);
+  /// The day of [at] with its year: "May 3, 2026".
+  String syncDay(DateTime at) => formatBackupDay(accountMessagesOf(lang.value), at, now: DateTime(0));
 
   /// How something stands, naming [cloud]; null when it is not synced.
   String? syncStateLine(
@@ -61,12 +64,30 @@ extension OwnSyncWords on PatientAppState {
     };
   }
 
-  /// How [kinds] stand for [profiles] (ids in the cloud; empty: everyone).
-  String? kindStateLine(OwnSync sync, Iterable<DataCategory> kinds, [Set<String> profiles = const {}]) {
-    final all = kinds.map((k) => sync.stateOf(k.syncKind, profiles));
+  /// How [kinds] stand for the people [choices] is about. When only some of
+  /// it syncs, it says which kinds, or which of [everyone].
+  String? kindStateLine(
+    OwnSyncChoices choices,
+    Iterable<DataCategory> kinds, {
+    required Iterable<OwnSyncPerson> everyone,
+  }) {
+    final t = strings.own_sync;
+    final sync = choices.sync;
+    final all = kinds
+        .map((k) => (kind: k, now: sync.stateOf(k.syncKind, choices.profiles)))
+        .where((k) => k.now.state != OwnSyncState.off);
     if (all.isEmpty) return null;
-    final worst = all.reduce((a, b) => a.state.index <= b.state.index ? a : b);
-    return syncStateLine(worst.state, cloud: worst.cloud, syncedAt: sync.clouds[worst.cloud]?.syncedAt);
+    final worst = all.map((k) => k.now).reduce((a, b) => a.state.index <= b.state.index ? a : b);
+    final line = syncStateLine(worst.state, cloud: worst.cloud, syncedAt: sync.clouds[worst.cloud]?.syncedAt)!;
+    if (all.length < kinds.length) {
+      return t.st_only(all.map((k) => k.kind.label(strings.storage)).join(t.comma), line);
+    }
+    final only = choices.onlyFor(all.map((k) => k.kind.syncKind));
+    if (only.isEmpty) return line;
+    final names = everyone.where((p) => only.contains(p.cloudId));
+    return names.length == only.length && names.length < 3
+        ? t.st_only(names.names(this), line)
+        : t.st_only_n(only.length, line);
   }
 
   /// Where data that syncs to [clouds] is: "Device · backup and sync in
@@ -85,11 +106,17 @@ extension OwnSyncWords on PatientAppState {
   }
 
   /// The line under a kind in the list, for the people [choices] is about.
-  String kindLine(DataCategory kind, SyncStatus backup, OwnSyncChoices choices, {required String names}) {
+  String kindLine(
+    DataCategory kind,
+    SyncStatus backup,
+    OwnSyncChoices choices, {
+    required String names,
+    required Iterable<OwnSyncPerson> everyone,
+  }) {
     final t = strings.own_sync;
     if (kind == DataCategory.appts) return '${locationSummary(kind, this, backup)} · ${t.kind_nothing}';
     if (!kind.canOwnSync) return '${locationSummary(kind, this, backup)} · ${t.kind_not_yet}';
-    final state = kindStateLine(choices.sync, [kind], choices.profiles);
+    final state = kindStateLine(choices, [kind], everyone: everyone);
     return [
       if (choices.isMixed(kind.syncKind))
         t.not_same(names)
@@ -97,6 +124,26 @@ extension OwnSyncWords on PatientAppState {
         placesLine(kind, backup, choices.cloudsOf(kind.syncKind)),
       if (state != null) state,
     ].join(' · ');
+  }
+
+  /// What syncs with [cloud]; null when sync is not on there.
+  String? cloudSyncLine(OwnSync sync, StorageTarget cloud, {required bool hasBackup}) {
+    if (!sync.isAllowed || !sync.clouds.containsKey(cloud)) return null;
+    final t = strings.own_sync;
+    final kinds = sync.kindsIn(cloud).length;
+    if (kinds == 0) return hasBackup ? null : t.cl_connected_none;
+    return hasBackup ? t.cl_syncs_n(kinds) : t.cl_connected_n(kinds);
+  }
+
+  /// How the kind of data [id] stands in [cloud], on the cloud's own page, with the backup
+  /// when that is there too; null when it does not sync there.
+  String? syncedKindLine(WidgetRef ref, StorageTarget cloud, String id) {
+    final sync = ref.watch(ownSyncProvider);
+    final kind = sync.kindsIn(cloud).where((k) => k.id == id).firstOrNull;
+    if (kind == null) return null;
+    final state = kindStateLine(OwnSyncChoices(sync), [kind], everyone: ref.watch(ownSyncPeopleProvider));
+    final hasBackup = syncTargetsFor(kind, this, ref.watch(syncStatusProvider)).contains(cloud);
+    return [if (hasBackup) accountMessagesOf(lang.value).syncingRow, state].nonNulls.join(' · ');
   }
 
   /// The kinds of which anything syncs, by name.

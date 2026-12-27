@@ -213,6 +213,7 @@
   "backUpToSub": "نسخة مقفلة من كل شيء على هذا الجهاز",
   "balsmSoonNote": "النسخ إلى بلسم كلاود قريبًا، مقفل بالطريقة نفسها.",
   "secSyncingHere": "ما يُنسخ هنا",
+  "secSyncedHere": "ما يُنسخ ويُزامَن هنا",
   "syncingRow": "ضمن نسختك الاحتياطية",
   "syncingNone": "لا يُنسخ شيء هنا بعد. راجع «ما يُنسخ احتياطيًا» في التخزين والسحابة.",
   "disconnectTitle(String target)": "فصل $target؟",
