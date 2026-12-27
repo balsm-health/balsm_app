@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 
+import '../own_sync/track/sync_schema.dart';
+
 /// Every table that has a column named [column], discovered from the schema
 /// rather than a hard-coded list, so a module that adds such a table later is
 /// covered without touching the helpers below.
@@ -19,7 +21,8 @@ Future<List<String>> ownedTables(GeneratedDatabase db) => tablesWithColumn(db, '
 /// Moves every locally-owned row from account [from] to account [to].
 ///
 /// Discovers tables by column (see [ownedTables]). One transaction: a crash
-/// leaves either every row on [from] or every row on [to].
+/// leaves either every row on [from] or every row on [to]. Own-cloud sync
+/// goes with the account; if [to] already syncs, [to]'s is kept.
 Future<int> rekeyOwner(
   GeneratedDatabase db, {
   required String from,
@@ -27,7 +30,10 @@ Future<int> rekeyOwner(
   required bool dropOutbox,
 }) async {
   if (from == to) return 0;
-  return db.transaction(() => _rekeyRows(db, from: from, to: to, dropOutbox: dropOutbox));
+  return withoutSyncTracking(db, () async {
+    if (await hasOwnSync(db, owner: to)) await endOwnSync(db, owner: from);
+    return _rekeyRows(db, from: from, to: to, dropOutbox: dropOutbox);
+  });
 }
 
 /// Merges the offline account [from] into the existing account [to], which
@@ -42,9 +48,11 @@ Future<int> rekeyOwner(
 /// demoting [from]'s primary emergency contact if [to] already has one. Then every
 /// `user_id` row moves, dropping [from]'s outbox rows. All in one
 /// transaction; a second run finds nothing owned by [from] and does nothing.
+/// Own-cloud sync pauses until the patient has seen its choices again.
 Future<int> mergeOwner(GeneratedDatabase db, {required String from, required String to}) async {
   if (from == to) return 0;
-  return db.transaction(() async {
+  return withoutSyncTracking(db, () async {
+    if (await hasOwnSync(db, owner: to)) await endOwnSync(db, owner: from);
     var changed = 0;
     final owned = await ownedTables(db);
     if (owned.contains('health_profile')) {
@@ -106,7 +114,9 @@ Future<int> mergeOwner(GeneratedDatabase db, {required String from, required Str
         }
       }
     }
-    return changed + await _rekeyRows(db, from: from, to: to, dropOutbox: true);
+    changed += await _rekeyRows(db, from: from, to: to, dropOutbox: true);
+    await pauseOwnSync(db, owner: to);
+    return changed;
   });
 }
 
@@ -124,7 +134,10 @@ Future<int> adoptOwnerAsDependent(
   required String displayName,
 }) async {
   if (from == to) return 0;
-  return db.transaction(() async {
+  return withoutSyncTracking(db, () async {
+    // The person's id in the synced copy was "self"; it is someone else now.
+    await endOwnSync(db, owner: from);
+    await rescanOwnSync(db, owner: to);
     var changed = 0;
     final owned = await ownedTables(db);
     final vars = [Variable.withString(from)];
@@ -176,9 +189,10 @@ Future<Set<String>> _columnsOf(GeneratedDatabase db, String table) async {
 /// row, every row keyed to one of its health profiles, and — following
 /// foreign keys down — every row that depends on those (e.g. dose events
 /// under a medication), children before parents so a non-cascading foreign
-/// key never blocks the delete. One transaction; idempotent.
+/// key never blocks the delete. One transaction; idempotent. Own-cloud sync
+/// ends for [owner] on this phone; the copy in the cloud is not touched.
 Future<int> discardOwner(GeneratedDatabase db, {required String owner}) async {
-  return db.transaction(() async {
+  return withoutSyncTracking(db, () async {
     var changed = 0;
     final owned = await ownedTables(db);
     final vars = [Variable.withString(owner)];

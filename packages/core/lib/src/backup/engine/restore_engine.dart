@@ -8,6 +8,7 @@ import 'package:sqlite3/common.dart' show SqliteException;
 import '../../data_source/file_store.dart';
 import '../../db/db_key.dart';
 import '../../domain/value_objects/user_id.dart';
+import '../../own_sync/track/sync_schema.dart';
 import '../../secure_storage/secure_storage_wrapper.dart';
 import '../backup_exceptions.dart';
 import '../keys/backup_key_vault.dart';
@@ -224,8 +225,9 @@ class RestoreEngine {
         _installId = installId;
 
   /// Sync state belongs to the old installation; the restored device starts
-  /// with an empty outbox and cursor.
-  static const _syncTables = ['sync_outbox', 'sync_cursor'];
+  /// with an empty outbox and cursor. Own-cloud sync keeps what it knew of
+  /// each item, so newer data in the cloud wins over the old copy.
+  static const _syncTables = ['sync_outbox', 'sync_cursor', ...kSyncTablesOfInstallation];
 
   /// The SQLite side files that travel with the database file. A side file
   /// is only ever valid next to the main file it was moved aside with.

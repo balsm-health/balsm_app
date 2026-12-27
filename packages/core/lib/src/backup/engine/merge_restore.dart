@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../db/owner_rekey.dart';
+import '../../own_sync/track/sync_schema.dart';
 
 /// Whose rows a merge restore ("Add what's missing") brings in, and as whose.
 sealed class MergeInto {
@@ -57,6 +58,7 @@ const kMergeSkippedTables = {
   'active_profile',
   'map_pack_download',
   'map_pack_name',
+  ...kSyncTables,
 };
 
 /// Readies [staged] (a backup snapshot opened as the app's database, already

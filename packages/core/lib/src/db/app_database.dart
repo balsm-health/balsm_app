@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/value_objects/health_profile_id.dart';
 import '../domain/value_objects/user_id.dart';
+import '../own_sync/track/sync_schema.dart';
 // Conditional executor: SQLCipher (dart:ffi) on device, encrypted WASM SQLite on web.
 import 'database_connection_io.dart' if (dart.library.js_interop) 'database_connection_web.dart';
 
@@ -84,6 +85,8 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             'CREATE INDEX IF NOT EXISTS idx_health_profile_user ON health_profile(user_id, is_self)',
           );
+          // After every patch above: rebuilding a table drops its triggers.
+          await ensureSyncSchema(this);
           await runProfileAnchorBackfill();
         },
       );

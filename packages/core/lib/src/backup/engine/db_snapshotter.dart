@@ -67,7 +67,7 @@ class DbSnapshotter {
   /// Tables emptied whole in a snapshot that leaves accounts out: they have
   /// no owner column but may hold the left-out accounts' data (cached
   /// account summaries, queued sync payloads). Restore never needs them.
-  static const _clearedWhenExcluding = ['cache_entry', 'sync_outbox', 'sync_cursor'];
+  static const _clearedWhenExcluding = ['cache_entry', 'sync_outbox', 'sync_cursor', 'own_sync_dirty'];
 
   static void _eraseOwners(File snapshot, String hex, Set<String> owners) {
     final db = _openSnapshot(snapshot, hex);

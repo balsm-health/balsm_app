@@ -90,5 +90,4 @@ void main() {
   });
 }
 
-void _refuses(String text) =>
-    test('refuses "$text"', () => expect(() => SyncStamp.parse(text), throwsFormatException));
+void _refuses(String text) => test('refuses "$text"', () => expect(() => SyncStamp.parse(text), throwsFormatException));

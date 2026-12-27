@@ -379,8 +379,7 @@ void _converges((String, String) of) {
     });
   }
 
-  Set<String> contents(List<_Copy> phones) =>
-      phones.map((p) => canonicalJson(p.state.toJson(forCloud: true))).toSet();
+  Set<String> contents(List<_Copy> phones) => phones.map((p) => canonicalJson(p.state.toJson(forCloud: true))).toSet();
 
   test(entity, () {
     final endings = List.generate(300, (seed) {

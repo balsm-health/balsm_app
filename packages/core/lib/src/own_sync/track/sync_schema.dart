@@ -1,0 +1,228 @@
+import 'package:drift/drift.dart';
+
+import '../model/sync_table_map.dart';
+
+/// Sync's own tables, in the encrypted database with the rows they describe.
+///
+/// Rows with a `user_id` go with their account like every other table's
+/// (`owner_rekey.dart`): moved when the account goes online, dropped when it
+/// is discarded. No column is called `health_profile_id` on purpose, so an
+/// account merge never rewrites one.
+const kSyncTables = {
+  'own_sync_installation',
+  'own_sync_account',
+  'own_sync_cloud',
+  'own_sync_profile',
+  'own_sync_version',
+  'own_sync_object',
+  'own_sync_paused',
+  'own_sync_dirty',
+  'own_sync_suspended',
+};
+
+/// The tables a restore empties: what they say is about the phone the backup
+/// was made on. With no `own_sync_installation` row the next run takes a new
+/// phone id and reads the cloud again from the start.
+const kSyncTablesOfInstallation = ['own_sync_installation', 'own_sync_object', 'own_sync_suspended'];
+
+const _tables = <String>[
+  // One row: the random id this installation signs its changes with.
+  'CREATE TABLE IF NOT EXISTS own_sync_installation (phone_id TEXT PRIMARY KEY)',
+  // An account that syncs. No row, no tracking. `rev` counts changes of item
+  // state; `full_scan` asks for every item to be compared, not only the
+  // recorded ones; `paused` says why nothing may be sent.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_account (
+    user_id TEXT PRIMARY KEY,
+    paused TEXT,
+    full_scan INTEGER NOT NULL DEFAULT 1,
+    rev INTEGER NOT NULL DEFAULT 0
+  )''',
+  // A synced copy this phone uses. `policy` is the choice list as last known;
+  // `seen_copy` is set once the copy has been read, so one that vanished is
+  // told from a new one; `joined` once the patient has said whose it is.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_cloud (
+    user_id TEXT NOT NULL,
+    cloud TEXT NOT NULL,
+    set_id TEXT NOT NULL,
+    policy TEXT NOT NULL,
+    cursor TEXT,
+    seen_copy INTEGER NOT NULL DEFAULT 0,
+    joined INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, cloud)
+  )''',
+  // Which profile here is which in the cloud, where the ids differ.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_profile (
+    user_id TEXT NOT NULL,
+    cloud_profile TEXT NOT NULL,
+    local_profile TEXT NOT NULL,
+    PRIMARY KEY (user_id, cloud_profile)
+  )''',
+  // What is known of each item (`ItemState`): stamps and fingerprints, and
+  // values only where the row does not hold them. `held` marks an item that
+  // cannot be put in its place yet.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_version (
+    user_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    profile TEXT NOT NULL,
+    bucket INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    rev INTEGER NOT NULL,
+    held INTEGER NOT NULL DEFAULT 0,
+    needs_review INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, kind, entity, item_id)
+  )''',
+  'CREATE INDEX IF NOT EXISTS idx_own_sync_version_scope ON own_sync_version(user_id, kind, profile)',
+  // The objects known to be in a cloud. `merged`: its content is in this
+  // phone's data. `content` fingerprints that content; `rev` is the newest
+  // change known to be in it.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_object (
+    user_id TEXT NOT NULL,
+    cloud TEXT NOT NULL,
+    name TEXT NOT NULL,
+    tag TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    merged INTEGER NOT NULL DEFAULT 0,
+    content TEXT,
+    rev INTEGER NOT NULL DEFAULT -1,
+    PRIMARY KEY (user_id, cloud, name)
+  )''',
+  // A kind of a profile that waits for "Were these deleted on purpose?".
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_paused (
+    user_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    profile TEXT NOT NULL,
+    missing INTEGER NOT NULL,
+    PRIMARY KEY (user_id, kind, profile)
+  )''',
+  // Written by the triggers: "look at this item again".
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_dirty (
+    tbl TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (tbl, item_id)
+  )''',
+  // A row while tracking is suspended.
+  'CREATE TABLE IF NOT EXISTS own_sync_suspended (id INTEGER PRIMARY KEY AUTOINCREMENT)',
+];
+
+const _tracking = 'EXISTS (SELECT 1 FROM own_sync_account) AND NOT EXISTS (SELECT 1 FROM own_sync_suspended)';
+
+/// Unix time in milliseconds.
+const _now = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
+
+/// The triggers, by name. Each only says "look at this item again": what
+/// really changed is worked out by comparing (`ChangeCapture`), because
+/// `INSERT OR REPLACE` fires an insert and never a delete.
+final Map<String, String> _triggers = Map.fromEntries([
+  ...kSyncEntities.map((e) => e.table).toSet().expand((t) => _watching(t, item: "'$t'", idColumn: 'id')),
+  ...kSyncEntities
+      .expand((e) => e.groups.expand((g) => g.children).map((c) => (parent: e.table, child: c)))
+      .expand((c) => _watching(c.child.table, item: "'${c.parent}'", idColumn: c.child.parentColumn)),
+  ..._watching(kProvenanceTable, item: null, idColumn: 'entry_id'),
+]);
+
+Iterable<MapEntry<String, String>> _watching(String table, {required String? item, required String idColumn}) =>
+    const [('INSERT', 'NEW'), ('UPDATE', 'NEW'), ('DELETE', 'OLD')].map((event) {
+      final (verb, row) = event;
+      final name = 'own_sync_${table}_${verb.toLowerCase()}';
+      final of = item ?? '$row.entry_kind';
+      // Delete, then insert: the conflict clause of the statement that fired
+      // the trigger would replace one written here.
+      return MapEntry(
+        name,
+        'CREATE TRIGGER $name AFTER $verb ON $table WHEN $_tracking BEGIN '
+        'DELETE FROM own_sync_dirty WHERE tbl = $of AND item_id = $row.$idColumn; '
+        'INSERT INTO own_sync_dirty (tbl, item_id, at) VALUES ($of, $row.$idColumn, $_now); END',
+      );
+    });
+
+/// Creates sync's tables and triggers. Runs on every open, after the column
+/// patches (one of them rebuilds a table, which drops its triggers), and
+/// writes nothing when all is in place.
+Future<void> ensureSyncSchema(GeneratedDatabase db) async {
+  await Future.forEach(_tables, db.customStatement);
+  final existing = Map.fromEntries(
+    (await db
+            .customSelect("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'own_sync_%'")
+            .get())
+        .map((r) => MapEntry(r.read<String>('name'), r.read<String>('sql'))),
+  );
+  final stale = existing.keys.where((name) => existing[name] != _triggers[name]);
+  await Future.forEach(stale.map((name) => 'DROP TRIGGER $name'), db.customStatement);
+  final missing = _triggers.entries.where((t) => existing[t.key] != t.value).map((t) => t.value);
+  await Future.forEach(missing, db.customStatement);
+}
+
+/// Runs [body] in one transaction with nothing recorded as the patient's own
+/// change: for data arriving from the cloud, and for moving or removing an
+/// account's rows. The other phones never hear of it.
+///
+/// Works on a database without sync's tables (a backup being prepared).
+Future<T> withoutSyncTracking<T>(GeneratedDatabase db, Future<T> Function() body) => db.transaction(() async {
+      if (!await _has(db, 'own_sync_suspended')) return body();
+      await db.customStatement('INSERT INTO own_sync_suspended DEFAULT VALUES');
+      final result = await body();
+      await db.customStatement(
+        'DELETE FROM own_sync_suspended WHERE id = (SELECT MAX(id) FROM own_sync_suspended)',
+      );
+      return result;
+    });
+
+/// Forgets everything sync knows of account [owner] on this phone. Nothing
+/// in a cloud changes, and nothing is sent.
+Future<void> endOwnSync(GeneratedDatabase db, {required String owner}) => _ownedSyncTables(db).then(
+      (tables) => Future.forEach(tables, (t) => db.customStatement('DELETE FROM $t WHERE user_id = ?', [owner])),
+    );
+
+/// Stops account [owner] from sending until the patient has seen the choices
+/// again; everything is compared afresh then.
+Future<void> pauseOwnSync(GeneratedDatabase db, {required String owner}) async {
+  if (!await _has(db, 'own_sync_account')) return;
+  await db.customStatement(
+    "UPDATE own_sync_account SET paused = 'account', full_scan = 1 WHERE user_id = ?",
+    [owner],
+  );
+}
+
+/// Has every item of account [owner] compared at the next run, for rows that
+/// changed while tracking was suspended.
+Future<void> rescanOwnSync(GeneratedDatabase db, {required String owner}) async {
+  if (!await _has(db, 'own_sync_account')) return;
+  await db.customStatement('UPDATE own_sync_account SET full_scan = 1 WHERE user_id = ?', [owner]);
+}
+
+/// Whether account [owner] syncs on this phone.
+Future<bool> hasOwnSync(GeneratedDatabase db, {required String owner}) async =>
+    await _has(db, 'own_sync_account') &&
+    (await db.customSelect(
+      'SELECT 1 FROM own_sync_account WHERE user_id = ?',
+      variables: [Variable.withString(owner)],
+    ).get())
+        .isNotEmpty;
+
+const _ownedTables = [
+  'own_sync_account',
+  'own_sync_cloud',
+  'own_sync_profile',
+  'own_sync_version',
+  'own_sync_object',
+  'own_sync_paused',
+];
+
+Future<List<String>> _ownedSyncTables(GeneratedDatabase db) async =>
+    await _has(db, 'own_sync_account') ? _ownedTables : const [];
+
+Future<bool> _has(GeneratedDatabase db, String table) async => (await db.customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(table)],
+    ).get())
+        .isNotEmpty;
