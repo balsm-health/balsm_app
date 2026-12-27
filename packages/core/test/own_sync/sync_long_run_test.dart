@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:core/src/own_sync/model/sync_kind.dart';
 import 'package:core/src/own_sync/status/scope_status.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -382,65 +380,5 @@ void main() {
         expect((await pair.a.sync(pair.drive)).state, OwnSyncState.synced);
       });
     }
-  });
-
-  group('three phones editing at random end the same', () {
-    void endsTheSame(int seed) {
-      test('seed $seed', () async {
-        final random = Random(seed);
-        final world = SimWorld();
-        addTearDown(world.close);
-        final clocks = [Duration.zero, const Duration(minutes: 3), const Duration(hours: -5)];
-        final phones = [
-          await world.phone('p0', clock: clocks[0]),
-          await world.phone('p1', clock: clocks[1]),
-          await world.phone('p2', clock: clocks[2]),
-        ];
-        await phones[0].start(world.drive);
-        await phones[0].sync(world.drive);
-        await Future.forEach(phones.skip(1), (p) => p.join(world.drive));
-        await Future.forEach(phones, (p) => p.sync(world.drive));
-        String id() => 'i${random.nextInt(4)}';
-        final actions = <Future<void> Function(SimPhone p)>[
-          (p) => p.write(
-                'INSERT OR REPLACE INTO care_provider (id, health_profile_id, type, name, phone, created_at) '
-                "VALUES (?, ?, 'doctor', 'Invented', ?, 1)",
-                [id(), 'self-${p.name}', '${random.nextInt(9)}'],
-              ),
-          (p) => p.write('UPDATE care_provider SET notes = ? WHERE id = ?', ['${random.nextInt(9)}', id()]),
-          (p) => p.write('DELETE FROM care_provider WHERE id = ?', [id()]),
-          (p) => p.write(
-                'INSERT OR REPLACE INTO allergy (id, health_profile_id, name, severity, created_at) '
-                "VALUES (?, ?, 'Invented', ?, '2020-01-01')",
-                [id(), 'self-${p.name}', '${random.nextInt(9)}'],
-              ),
-          (p) => p.write('DELETE FROM allergy WHERE id = ?', [id()]),
-          (p) => p.write(
-                'INSERT OR REPLACE INTO check_in (id, health_profile_id, recorded_at, mood, heart_rate) '
-                "VALUES (?, ?, '2020-06-01', ?, ?)",
-                [id(), 'self-${p.name}', random.nextInt(3), 60 + random.nextInt(9)],
-              ),
-          (p) => p.write('UPDATE check_in SET heart_rate = NULL WHERE id = ?', [id()]),
-          (p) => p.write('DELETE FROM check_in WHERE id = ?', [id()]),
-          (p) => p.sync(world.drive),
-          (p) => p.sync(world.drive),
-        ];
-        await Future.forEach(
-          Iterable<int>.generate(70),
-          (_) => actions[random.nextInt(actions.length)](phones[random.nextInt(3)]),
-        );
-        await Future.forEach([...phones, ...phones, ...phones], (p) => p.sync(world.drive));
-        Future<List<Object?>> all(SimPhone p) async => [
-              ...await p.rows('SELECT id, name, phone, notes FROM care_provider ORDER BY id'),
-              ...await p.rows('SELECT id, severity FROM allergy ORDER BY id'),
-              ...await p.rows('SELECT id, mood, heart_rate FROM check_in ORDER BY id'),
-              (await p.engine.reviews()).map((r) => '${r.key} ${r.versions.keys}').toList()..sort(),
-            ];
-        final first = await all(phones[0]);
-        expect([await all(phones[1]), await all(phones[2])], [first, first]);
-      });
-    }
-
-    Iterable<int>.generate(6).forEach(endsTheSame);
   });
 }

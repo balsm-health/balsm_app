@@ -213,6 +213,18 @@ void main() {
       });
     }
 
+    test('another account moved in: what names no person reaches the other phone', () async {
+      await a.write(
+        "INSERT INTO appointment (id, user_id, clinician, specialty, location, kind, starts_at, created_at) VALUES "
+        "('moved', 'user-offline', 'Invented', '', '', 'visit', '2020-07-01', '2020-01-01')",
+      );
+      // A run of this account's in between takes no notice of the other's rows.
+      await pair.settle();
+      await changes['another account moved in']!();
+      await pair.settle();
+      expect(await b.values('SELECT id FROM appointment'), ['moved']);
+    });
+
     test("merging: the other account's own data reaches the other phone", () async {
       await changes['merging, then carrying on']!();
       await pair.settle();

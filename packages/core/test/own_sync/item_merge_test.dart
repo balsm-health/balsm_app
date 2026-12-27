@@ -37,6 +37,26 @@ class _Copy {
         ),
       );
 
+  /// What was already on a phone when it began to sync.
+  _Copy starting(int minute, Map<String, Values> groups) => _Copy(
+        entity,
+        kind,
+        ItemState(
+          groups: groups.map(
+            (name, value) => MapEntry(name, [
+              GroupVersion(
+                stamp: SyncStamp.starting(
+                  _at(minute, 'x').ms,
+                  isEmpty: value.values.every((v) => v == null),
+                  valueHash: '${value.values}',
+                ),
+                value: value,
+              ),
+            ]),
+          ),
+        ),
+      );
+
   _Copy delete(String phone, int minute) => _Copy(
         entity,
         kind,
@@ -355,12 +375,16 @@ void _converges((String, String) of) {
   _Copy exchanged(_Copy mine, _Copy other) => _Copy(entity, kind, mine.withOther(other).states[kind]!);
   List<_Copy> replaced(List<_Copy> phones, int at, _Copy copy) => [...phones.take(at), copy, ...phones.skip(at + 1)];
 
-  List<_Copy> afterEdits(Random random) {
-    final start = _Copy(entity, kind).edit('a', 0, {
-      'plan': {'dose_amount': '0', 'end_date': null},
-      'phone': {'phone': '0'},
-    });
-    return List.generate(14, (i) => i).fold([start, start, start], (phones, step) {
+  // Each phone had its own values, or none, before it synced.
+  _Copy before(Random random) => _Copy(entity, kind).starting(random.nextInt(2), {
+        'plan': {'dose_amount': '${random.nextInt(2)}', 'end_date': null},
+        'phone': {
+          'phone': [null, '1', '2'][random.nextInt(3)]
+        },
+      });
+
+  List<_Copy> afterEdits(Random random, List<_Copy> starts) {
+    return List.generate(14, (i) => i).fold(starts, (phones, step) {
       final at = random.nextInt(3);
       final phone = ['a', 'b', 'c'][at];
       final minute = random.nextInt(20);
@@ -381,17 +405,24 @@ void _converges((String, String) of) {
 
   Set<String> contents(List<_Copy> phones) => phones.map((p) => canonicalJson(p.state.toJson(forCloud: true))).toSet();
 
-  test(entity, () {
-    final endings = List.generate(300, (seed) {
-      final random = Random(seed);
-      final settled = List.generate(4, (_) => _pairs.toList()..shuffle(random)).expand((round) => round).fold(
-            afterEdits(random),
-            (phones, pair) => replaced(phones, pair.$1, exchanged(phones[pair.$1], phones[pair.$2])),
-          );
-      return contents(settled).length;
-    });
-    expect(endings, everyElement(1));
+  void endTheSame(String name, List<_Copy> Function(Random random) starts) => test('$entity, $name', () {
+        final endings = List.generate(300, (seed) {
+          final random = Random(seed);
+          final settled = List.generate(4, (_) => _pairs.toList()..shuffle(random)).expand((round) => round).fold(
+                afterEdits(random, starts(random)),
+                (phones, pair) => replaced(phones, pair.$1, exchanged(phones[pair.$1], phones[pair.$2])),
+              );
+          return contents(settled).length;
+        });
+        expect(endings, everyElement(1));
+      });
+
+  final same = _Copy(entity, kind).edit('a', 0, {
+    'plan': {'dose_amount': '0', 'end_date': null},
+    'phone': {'phone': '0'},
   });
+  endTheSame('from the same item', (_) => [same, same, same]);
+  endTheSame('from what each had before syncing', (random) => List.generate(3, (_) => before(random)));
 }
 
 const _pairs = [(0, 1), (0, 2), (1, 0), (1, 2), (2, 0), (2, 1)];
