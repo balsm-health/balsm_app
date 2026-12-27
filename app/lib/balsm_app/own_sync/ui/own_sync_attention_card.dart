@@ -40,91 +40,93 @@ class OwnSyncAttentionCard extends StatefulWidget {
 }
 
 class _OwnSyncAttentionCardState extends State<OwnSyncAttentionCard> {
-  String? _running;
-  String? _error;
+  /// The answer being carried out, and what went wrong with the last one.
+  final _view = ValueNotifier<({String? running, String? error})>((running: null, error: null));
+
+  @override
+  void dispose() {
+    _view.dispose();
+    super.dispose();
+  }
 
   Future<void> _answer(OwnSyncCardAnswer answer) async {
-    setState(() {
-      _running = answer.id;
-      _error = null;
-    });
+    _view.value = (running: answer.id, error: null);
     String? error;
     try {
       await answer.onTap();
     } on Object catch (e) {
       error = widget.s.cloudError(e, kOwnSyncClouds.first);
     }
-    if (!mounted) return;
-    setState(() {
-      _running = null;
-      _error = error;
-    });
+    if (mounted) _view.value = (running: null, error: error);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = widget.s;
     final ink = Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.onWarningBackground, height: 1.5);
-    return Container(
-      margin: const EdgeInsetsDirectional.only(top: 14),
-      padding: const EdgeInsetsDirectional.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.warningBackground,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(child: Icon(widget.icon, size: 18, color: AppColors.onWarningBackground)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Semantics(
-                  identifier: 'ownSync.card.${widget.id}',
-                  header: true,
-                  child: Text(widget.title, style: ink.copyWith(fontWeight: FontWeight.w700)),
+    return ListenableBuilder(
+      listenable: _view,
+      builder: (context, _) => Container(
+        margin: const EdgeInsetsDirectional.only(top: 14),
+        padding: const EdgeInsetsDirectional.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.warningBackground,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(child: Icon(widget.icon, size: 18, color: AppColors.onWarningBackground)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Semantics(
+                    identifier: 'ownSync.card.${widget.id}',
+                    header: true,
+                    child: Text(widget.title, style: ink.copyWith(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+            if (widget.body case final body?)
+              Padding(padding: const EdgeInsetsDirectional.only(top: 6), child: Text(body, style: ink)),
+            if (_view.value.error case final error?)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 6),
+                child: LiveMessage(message: error, child: Text(error, style: ink.copyWith(color: AppColors.danger))),
+              ),
+            ...widget.answers.map(
+              (a) => Padding(
+                padding: const EdgeInsetsDirectional.only(top: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.notes[a.id] case final note?)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(bottom: 4),
+                        child: Text(note, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.onWarningBackground)),
+                      ),
+                    Semantics(
+                      identifier: 'ownSync.card.${widget.id}.${a.id}',
+                      container: true,
+                      child: PButton(
+                        a.label,
+                        block: true,
+                        variant: BtnVariant.secondary,
+                        accent: s.accent,
+                        ar: s.rtl,
+                        loading: _view.value.running == a.id,
+                        onTap: _view.value.running == null ? () => unawaited(_answer(a)) : null,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-          if (widget.body case final body?)
-            Padding(padding: const EdgeInsetsDirectional.only(top: 6), child: Text(body, style: ink)),
-          if (_error case final error?)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(top: 6),
-              child: LiveMessage(message: error, child: Text(error, style: ink.copyWith(color: AppColors.danger))),
             ),
-          ...widget.answers.map(
-            (a) => Padding(
-              padding: const EdgeInsetsDirectional.only(top: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.notes[a.id] case final note?)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(bottom: 4),
-                      child: Text(note, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.onWarningBackground)),
-                    ),
-                  Semantics(
-                    identifier: 'ownSync.card.${widget.id}.${a.id}',
-                    container: true,
-                    child: PButton(
-                      a.label,
-                      block: true,
-                      variant: BtnVariant.secondary,
-                      accent: s.accent,
-                      ar: s.rtl,
-                      loading: _running == a.id,
-                      onTap: _running == null ? () => unawaited(_answer(a)) : null,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

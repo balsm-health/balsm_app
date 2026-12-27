@@ -77,6 +77,18 @@ class _Working extends _Step {
   const _Working();
 }
 
+/// What the sheet shows. Not compared: typing a password shows it again.
+class _View {
+  const _View(this.step, {this.agrees = false, this.isBusy = false, this.error});
+  final _Step step;
+  final bool agrees;
+  final bool isBusy;
+  final String? error;
+
+  _View copyWith({_Step? step, bool? agrees, bool isBusy = false, String? error}) =>
+      _View(step ?? this.step, agrees: agrees ?? this.agrees, isBusy: isBusy, error: error);
+}
+
 class _SetUpSheet extends ConsumerStatefulWidget {
   const _SetUpSheet({required this.s, required this.cloud});
   final PatientAppState s;
@@ -87,10 +99,7 @@ class _SetUpSheet extends ConsumerStatefulWidget {
 }
 
 class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
-  _Step _step = const _Looking();
-  bool _agrees = false;
-  bool _isBusy = false;
-  String? _error;
+  final ValueNotifier<_View> _view = ValueNotifier(const _View(_Looking()));
   late final _password = TextEditingController()..addListener(_typed);
 
   PatientAppState get s => widget.s;
@@ -109,27 +118,25 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
   @override
   void dispose() {
     _password.dispose();
+    _view.dispose();
     super.dispose();
   }
 
-  void _typed() => setState(() => _error = null);
+  void _typed() => _view.value = _view.value.copyWith();
 
   void _show(_Step step) {
-    if (!mounted) return;
-    setState(() {
-      _step = step;
-      _error = null;
-      _isBusy = false;
-    });
+    if (mounted) _view.value = _view.value.copyWith(step: step);
   }
 
   void _say(String error) {
-    if (!mounted) return;
-    setState(() {
-      _error = error;
-      _isBusy = false;
-    });
+    if (mounted) _view.value = _view.value.copyWith(error: error);
   }
+
+  void _setBusy({required bool isBusy}) {
+    if (mounted) _view.value = _view.value.copyWith(isBusy: isBusy);
+  }
+
+  void _agree(bool agrees) => _view.value = _view.value.copyWith(agrees: agrees);
 
   Future<void> _look() async {
     _show(const _Looking());
@@ -151,7 +158,7 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
       _show(_Join(found, keys, await _controller.preview(_cloud, found.copy!, keys)));
 
   Future<void> _open(OwnSyncFound found) async {
-    setState(() => _isBusy = true);
+    _setBusy(isBusy: true);
     try {
       await _preview(found, await found.copy!.header!.openWithPassword(_password.text));
     } on SyncWrongKeyException {
@@ -176,13 +183,13 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
       accent: s.accent,
       body: s.strings.own_sync.on_pw_new_body,
     );
-    if (chosen == null && mounted) setState(() => _isBusy = false);
+    if (chosen == null) _setBusy(isBusy: false);
     return chosen;
   }
 
   Future<void> _turnOn() async {
-    setState(() => _isBusy = true);
-    final before = _step;
+    _setBusy(isBusy: true);
+    final before = _view.value.step;
     // The backup's service, when its password is the one chosen here.
     final toLock = s.backup.active && !_hasPassword ? ref.read(backupServiceProvider) : null;
     try {
@@ -216,86 +223,89 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
   Widget build(BuildContext context) {
     final t = s.strings.own_sync;
     final hasStopped = ref.watch(ownSyncProvider.select((v) => v.hasStopped));
-    return Padding(
-      padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: StorageSheetChrome(
-        s: s,
-        icon: LucideIcons.refreshCw,
-        title: switch (_step) {
-          _Open() || _Join() => t.jo_title,
-          _ => t.on_title(s.cloudName(_cloud)),
-        },
-        footer: switch (_step) {
-          _TurnOn() => _Action(
-              s: s,
-              id: 'turnOn',
-              label: t.on_btn,
-              isBusy: _isBusy,
-              blocked: !_agrees
-                  ? t.on_agree_first(s.gender)
-                  : (_hasPassword && _password.text.isEmpty ? t.on_pw_first : null),
-              onTap: () => unawaited(_turnOn()),
-            ),
-          final _Open step => _Action(
-              s: s,
-              id: 'open',
-              label: t.jo_open,
-              isBusy: _isBusy,
-              blocked: _password.text.isEmpty ? t.on_pw_first : null,
-              onTap: () => unawaited(_open(step.found)),
-            ),
-          final _Join step => _Action(
-              s: s,
-              id: 'join',
-              label: t.jo_btn,
-              blocked: _agrees ? null : t.on_agree_first(s.gender),
-              onTap: () => unawaited(_join(step)),
-            ),
-          _Failed() => _Action(s: s, id: 'retry', label: t.er_retry, onTap: () => unawaited(_look())),
-          _Looking() || _Working() => null,
-        },
-        children: [
-          ...switch (_step) {
-            _Looking() => [_Waiting(s: s, text: t.on_looking(s.cloudName(_cloud)))],
-            _Working() => [OwnSyncProgressCard(s: s)],
-            _Failed(:final message) => [_Line(s: s, text: message, isSpoken: true)],
-            _TurnOn(:final hasOthers) => [
-                _Point(s: s, icon: LucideIcons.smartphone, title: t.on_p1_t, text: t.on_p1_b(s.cloudName(_cloud))),
-                _Point(s: s, icon: LucideIcons.lock, title: t.on_p2_t, text: t.on_p2_b),
-                _Point(s: s, icon: LucideIcons.listChecks, title: t.on_p3_t, text: t.on_p3_b),
-                if (hasOthers) _Line(s: s, text: t.on_others),
-                if (hasStopped) _Line(s: s, text: t.on_rejoin),
-                _Line(s: s, text: _hasPassword ? t.on_pw_have_b : t.on_pw_new),
-                if (_hasPassword) _PasswordField(s: s, controller: _password),
-                _MobileData(s: s),
-                _Agreement(s: s, value: _agrees, onChanged: (v) => setState(() => _agrees = v)),
-              ],
-            _Open(:final found) => [
-                _Line(s: s, text: _whose(found)),
-                _Line(s: s, text: t.jo_pw),
-                _PasswordField(s: s, controller: _password),
-                _Line(s: s, text: t.jo_pw_lost),
-                if (!found.isMine) _NotMine(s: s, onTap: () => _show(const _TurnOn(hasOthers: true))),
-              ],
-            final _Join step => [
-                _Line(s: s, text: _whose(step.found)),
-                StorageEyebrow(s: s, text: t.jo_what),
-                ..._previewLines(step.preview).map((l) => _Line(s: s, text: l, icon: LucideIcons.arrowDownUp)),
-                if (hasStopped) _Line(s: s, text: t.on_rejoin),
-                _MobileData(s: s),
-                _Agreement(s: s, value: _agrees, onChanged: (v) => setState(() => _agrees = v)),
-                if (!step.found.isMine) _NotMine(s: s, onTap: () => _show(const _TurnOn(hasOthers: true))),
-              ],
+    return ValueListenableBuilder(
+      valueListenable: _view,
+      builder: (context, view, _) => Padding(
+        padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: StorageSheetChrome(
+          s: s,
+          icon: LucideIcons.refreshCw,
+          title: switch (view.step) {
+            _Open() || _Join() => t.jo_title,
+            _ => t.on_title(s.cloudName(_cloud)),
           },
-          if (_error case final error?)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(top: 12),
-              child: LiveMessage(
-                message: error,
-                child: Text(error, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.danger)),
+          footer: switch (view.step) {
+            _TurnOn() => _Action(
+                s: s,
+                id: 'turnOn',
+                label: t.on_btn,
+                isBusy: view.isBusy,
+                blocked: !view.agrees
+                    ? t.on_agree_first(s.gender)
+                    : (_hasPassword && _password.text.isEmpty ? t.on_pw_first : null),
+                onTap: () => unawaited(_turnOn()),
               ),
-            ),
-        ],
+            final _Open step => _Action(
+                s: s,
+                id: 'open',
+                label: t.jo_open,
+                isBusy: view.isBusy,
+                blocked: _password.text.isEmpty ? t.on_pw_first : null,
+                onTap: () => unawaited(_open(step.found)),
+              ),
+            final _Join step => _Action(
+                s: s,
+                id: 'join',
+                label: t.jo_btn,
+                blocked: view.agrees ? null : t.on_agree_first(s.gender),
+                onTap: () => unawaited(_join(step)),
+              ),
+            _Failed() => _Action(s: s, id: 'retry', label: t.er_retry, onTap: () => unawaited(_look())),
+            _Looking() || _Working() => null,
+          },
+          children: [
+            ...switch (view.step) {
+              _Looking() => [_Waiting(s: s, text: t.on_looking(s.cloudName(_cloud)))],
+              _Working() => [OwnSyncProgressCard(s: s)],
+              _Failed(:final message) => [_Line(s: s, text: message, isSpoken: true)],
+              _TurnOn(:final hasOthers) => [
+                  _Point(s: s, icon: LucideIcons.smartphone, title: t.on_p1_t, text: t.on_p1_b(s.cloudName(_cloud))),
+                  _Point(s: s, icon: LucideIcons.lock, title: t.on_p2_t, text: t.on_p2_b),
+                  _Point(s: s, icon: LucideIcons.listChecks, title: t.on_p3_t, text: t.on_p3_b),
+                  if (hasOthers) _Line(s: s, text: t.on_others),
+                  if (hasStopped) _Line(s: s, text: t.on_rejoin),
+                  _Line(s: s, text: _hasPassword ? t.on_pw_have_b : t.on_pw_new),
+                  if (_hasPassword) _PasswordField(s: s, controller: _password),
+                  _MobileData(s: s),
+                  _Agreement(s: s, value: view.agrees, onChanged: _agree),
+                ],
+              _Open(:final found) => [
+                  _Line(s: s, text: _whose(found)),
+                  _Line(s: s, text: t.jo_pw),
+                  _PasswordField(s: s, controller: _password),
+                  _Line(s: s, text: t.jo_pw_lost),
+                  if (!found.isMine) _NotMine(s: s, onTap: () => _show(const _TurnOn(hasOthers: true))),
+                ],
+              final _Join step => [
+                  _Line(s: s, text: _whose(step.found)),
+                  StorageEyebrow(s: s, text: t.jo_what),
+                  ..._previewLines(step.preview).map((l) => _Line(s: s, text: l, icon: LucideIcons.arrowDownUp)),
+                  if (hasStopped) _Line(s: s, text: t.on_rejoin),
+                  _MobileData(s: s),
+                  _Agreement(s: s, value: view.agrees, onChanged: _agree),
+                  if (!step.found.isMine) _NotMine(s: s, onTap: () => _show(const _TurnOn(hasOthers: true))),
+                ],
+            },
+            if (view.error case final error?)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 12),
+                child: LiveMessage(
+                  message: error,
+                  child: Text(error, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.danger)),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

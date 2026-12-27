@@ -43,12 +43,18 @@ class OwnSyncEditor extends ConsumerStatefulWidget {
   ConsumerState<OwnSyncEditor> createState() => _OwnSyncEditorState();
 }
 
-class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
+class _View {
+  const _View({this.draft = const {}, this.isBusy = false, this.isSaved = false, this.error});
+
   /// What was ticked or unticked and not saved yet.
-  final Map<StorageTarget, bool> _draft = {};
-  bool _isBusy = false;
-  bool _isSaved = false;
-  String? _error;
+  final Map<StorageTarget, bool> draft;
+  final bool isBusy;
+  final bool isSaved;
+  final String? error;
+}
+
+class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
+  final ValueNotifier<_View> _view = ValueNotifier(const _View());
 
   PatientAppState get s => widget.s;
   DataScope? get _scope => widget.scope;
@@ -67,28 +73,29 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     return all.length == 1 && all.single != SyncSelection.mixed ? all.single == SyncSelection.on : null;
   }
 
+  @override
+  void dispose() {
+    _view.dispose();
+    super.dispose();
+  }
+
   void _tick(OwnSyncChoices choices, StorageTarget cloud) {
     final saved = _saved(choices, cloud);
-    final next = !(_draft[cloud] ?? saved ?? false);
-    setState(() {
-      _isSaved = false;
-      _error = null;
-      next == saved ? _draft.remove(cloud) : _draft[cloud] = next;
-    });
+    final draft = _view.value.draft;
+    final next = !(draft[cloud] ?? saved ?? false);
+    _view.value = _View(draft: next == saved ? (Map.of(draft)..remove(cloud)) : {...draft, cloud: next});
   }
 
   Future<void> _connect(StorageTarget cloud) async {
     final result = await showOwnSyncSetUp(context, s, cloud);
     if (!mounted) return;
     // A copy that was joined comes with its choices.
-    if (result == OwnSyncSetUp.turnedOn) setState(() => _draft[cloud] = true);
+    if (result == OwnSyncSetUp.turnedOn) _view.value = _View(draft: {..._view.value.draft, cloud: true});
   }
 
   Future<void> _work(Future<void> Function(OwnSyncController controller) body) async {
-    setState(() {
-      _isBusy = true;
-      _error = null;
-    });
+    final draft = _view.value.draft;
+    _view.value = _View(draft: draft, isBusy: true);
     final cloud = ref.read(ownSyncProvider).clouds.keys.firstOrNull ?? StorageTarget.gdrive;
     String? error;
     try {
@@ -97,23 +104,17 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
       error = s.cloudError(e, cloud);
     }
     if (!mounted) return;
-    setState(() {
-      _isBusy = false;
-      _isSaved = error == null;
-      _error = error;
-    });
+    // Saved, nothing is left to save.
+    _view.value = _View(draft: error == null ? const {} : draft, isSaved: error == null, error: error);
     final line = error ?? s.kindStateLine(ref.read(ownSyncProvider), _kinds, _profiles) ?? s.strings.own_sync.ed_saved;
     ScreenReader.announce(context, line);
   }
 
   Future<void> _save() async {
-    final agreed = _draft.values.any((on) => on) ? await _askAdults() : _people;
+    final changes = _view.value.draft;
+    final agreed = changes.values.any((on) => on) ? await _askAdults() : _people;
     if (!mounted || (_people.isNotEmpty && agreed.isEmpty)) return;
-    final changes = Map.of(_draft);
-    await _work((c) async {
-      await c.choose(changes, _syncKinds, profiles: agreed.cloudIds);
-      _draft.clear();
-    });
+    await _work((c) => c.choose(changes, _syncKinds, profiles: agreed.cloudIds));
   }
 
   /// Those of the people who may sync: an adult only once they agreed.
@@ -132,128 +133,131 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final t = s.strings.own_sync;
     final sync = ref.watch(ownSyncProvider);
     final backup = ref.watch(syncStatusProvider);
-    final choices = OwnSyncChoices(sync, profiles: _profiles);
-    final names = _people.names(s);
-    final scope = _scope;
-    final chosen = sync.clouds.keys.where((c) => _draft[c] ?? _saved(choices, c) ?? true).toSet();
-    final leaving = _draft.entries.where((d) => !d.value).map((d) => d.key);
-    final isMixed = _syncKinds.any(choices.isMixed);
-    final isOwn = _syncKinds.any(choices.isOwn);
-    final canSync = _kinds.isNotEmpty;
-    final how = isMixed ? t.ed_mixed : (isOwn ? t.ed_own : t.ed_same);
-    final places = {if (canSync) ...sync.clouds.keys.where((c) => _saved(choices, c) ?? false)};
-    final state = s.kindStateLine(sync, _kinds, _profiles);
-    final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.onBack case final onBack?) _Back(s: s, onTap: onBack),
-        const SizedBox(height: 12),
-        _Header(
-          s: s,
-          icon: scope == null ? LucideIcons.layers : categoryIcon(scope),
-          title: label,
-          line: [
-            if (scope == null) s.strings.storage.store_all_applies,
-            if (_people.isNotEmpty) names,
-            if (_people.isNotEmpty && canSync) how,
-            if (scope != null && !isMixed) s.placesLine(scope, backup, places),
-            if (state != null) state,
-          ].join(' · '),
-        ),
-        if (!canSync) _Note(s: s, text: scope == DataCategory.appts ? t.kind_nothing : t.kind_not_yet_body),
-        if (scope == null) _Note(s: s, text: t.all_only(_kinds.map((k) => k.label(s.strings.storage)).join(t.comma))),
-        if (scope == DataCategory.care) _Note(s: s, text: t.kind_files),
-        if (canSync) OwnSyncAttention(s: s),
-        StorageEyebrow(s: s, text: s.strings.storage.store_stored_in),
-        Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: Column(
-              children: [
-                OwnSyncPlaceRow(s: s, place: StorageTarget.local, status: t.ed_device),
-                ..._clouds.map((c) => (cloud: c, place: _placeOf(c, sync, choices))).map(
-                      (p) => OwnSyncPlaceRow(
-                        s: s,
-                        place: p.cloud,
-                        status: p.place.status,
-                        tick: p.place.tick ?? OwnSyncTick.none,
-                        isAvailable: p.place.tick != null,
-                        onTick: p.place.onTick,
-                        onConnect: p.place.onConnect,
-                      ),
-                    ),
-              ],
+    return ValueListenableBuilder(
+      valueListenable: _view,
+      builder: (context, view, _) {
+        final choices = OwnSyncChoices(sync, profiles: _profiles);
+        final names = _people.names(s);
+        final scope = _scope;
+        final chosen = sync.clouds.keys.where((c) => view.draft[c] ?? _saved(choices, c) ?? true).toSet();
+        final leaving = view.draft.entries.where((d) => !d.value).map((d) => d.key);
+        final isMixed = _syncKinds.any(choices.isMixed);
+        final isOwn = _syncKinds.any(choices.isOwn);
+        final canSync = _kinds.isNotEmpty;
+        final how = isMixed ? t.ed_mixed : (isOwn ? t.ed_own : t.ed_same);
+        final places = {if (canSync) ...sync.clouds.keys.where((c) => _saved(choices, c) ?? false)};
+        final state = s.kindStateLine(sync, _kinds, _profiles);
+        final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.onBack case final onBack?) _Back(s: s, onTap: onBack),
+            const SizedBox(height: 12),
+            _Header(
+              s: s,
+              icon: scope == null ? LucideIcons.layers : categoryIcon(scope),
+              title: label,
+              line: [
+                if (scope == null) s.strings.storage.store_all_applies,
+                if (_people.isNotEmpty) names,
+                if (_people.isNotEmpty && canSync) how,
+                if (scope != null && !isMixed) s.placesLine(scope, backup, places),
+                if (state != null) state,
+              ].join(' · '),
             ),
-          ),
-        ),
-        if (_people.length > 1 && canSync)
-          _Note(
-            s: s,
-            icon: LucideIcons.users,
-            text: [t.ed_changes(label, names), if (isMixed) t.ed_differ].join(' '),
-          ),
-        ...leaving.map(
-          (c) => _Note(s: s, icon: LucideIcons.cloudOff, isDanger: true, text: t.ed_remove(s.cloudName(c))),
-        ),
-        OwnSyncProgressCard(s: s),
-        if (_error case final error?)
-          _Note(s: s, icon: LucideIcons.circleAlert, isDanger: true, isSpoken: true, text: error),
-        if (canSync) ...[
-          const SizedBox(height: 16),
-          _MainButton(
-            s: s,
-            isBusy: _isBusy || sync.runningIn != null,
-            isChanged: _draft.isNotEmpty,
-            isSaved: _isSaved &&
-                _syncKinds.every((k) => sync.stateOf(k, _profiles).state.index >= OwnSyncState.synced.index),
-            hasChosen: chosen.isNotEmpty,
-            isAllowed: sync.isAllowed,
-            onSave: () => unawaited(_save()),
-            onSync: () => unawaited(_work((c) => c.syncNow())),
-            onDone: _leave,
-          ),
-        ],
-        if (scope != null && isOwn && canSync) ...[
-          const SizedBox(height: 8),
-          Semantics(
-            identifier: 'ownSync.same',
-            container: true,
-            child: PButton(
-              t.ed_same_btn,
-              block: true,
-              variant: BtnVariant.ghost,
-              accent: s.accent,
-              ar: s.rtl,
-              onTap: _isBusy
-                  ? null
-                  : () => unawaited(
-                        _work((c) async {
-                          await Future.forEach(_syncKinds, (k) => c.followAll(k, _profiles));
-                          _draft.clear();
-                        }),
-                      ),
+            if (!canSync) _Note(s: s, text: scope == DataCategory.appts ? t.kind_nothing : t.kind_not_yet_body),
+            if (scope == null)
+              _Note(s: s, text: t.all_only(_kinds.map((k) => k.label(s.strings.storage)).join(t.comma))),
+            if (scope == DataCategory.care) _Note(s: s, text: t.kind_files),
+            if (canSync) OwnSyncAttention(s: s),
+            StorageEyebrow(s: s, text: s.strings.storage.store_stored_in),
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadii.lg),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: Column(
+                  children: [
+                    OwnSyncPlaceRow(s: s, place: StorageTarget.local, status: t.ed_device),
+                    ..._clouds.map((c) => (cloud: c, place: _placeOf(c, sync, choices, view))).map(
+                          (p) => OwnSyncPlaceRow(
+                            s: s,
+                            place: p.cloud,
+                            status: p.place.status,
+                            tick: p.place.tick ?? OwnSyncTick.none,
+                            isAvailable: p.place.tick != null,
+                            onTick: p.place.onTick,
+                            onConnect: p.place.onConnect,
+                          ),
+                        ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
-        if (s.backup.active) _Note(s: s, text: t.ed_backup_note(s.cloudName(storageTargetFor(s.backup.target)))),
-        const SizedBox(height: 12),
-        Text(
-          t.ed_encrypted,
-          textAlign: TextAlign.center,
-          style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary),
-        ),
-      ],
+            if (_people.length > 1 && canSync)
+              _Note(
+                s: s,
+                icon: LucideIcons.users,
+                text: [t.ed_changes(label, names), if (isMixed) t.ed_differ].join(' '),
+              ),
+            ...leaving.map(
+              (c) => _Note(s: s, icon: LucideIcons.cloudOff, isDanger: true, text: t.ed_remove(s.cloudName(c))),
+            ),
+            OwnSyncProgressCard(s: s),
+            if (view.error case final error?)
+              _Note(s: s, icon: LucideIcons.circleAlert, isDanger: true, isSpoken: true, text: error),
+            if (canSync) ...[
+              const SizedBox(height: 16),
+              _MainButton(
+                s: s,
+                isBusy: view.isBusy || sync.runningIn != null,
+                isChanged: view.draft.isNotEmpty,
+                isSaved: view.isSaved &&
+                    _syncKinds.every((k) => sync.stateOf(k, _profiles).state.index >= OwnSyncState.synced.index),
+                hasChosen: chosen.isNotEmpty,
+                isAllowed: sync.isAllowed,
+                onSave: () => unawaited(_save()),
+                onSync: () => unawaited(_work((c) => c.syncNow())),
+                onDone: _leave,
+              ),
+            ],
+            if (scope != null && isOwn && canSync) ...[
+              const SizedBox(height: 8),
+              Semantics(
+                identifier: 'ownSync.same',
+                container: true,
+                child: PButton(
+                  t.ed_same_btn,
+                  block: true,
+                  variant: BtnVariant.ghost,
+                  accent: s.accent,
+                  ar: s.rtl,
+                  onTap: view.isBusy
+                      ? null
+                      : () => unawaited(
+                            _work((c) => Future.forEach(_syncKinds, (k) => c.followAll(k, _profiles))),
+                          ),
+                ),
+              ),
+            ],
+            if (s.backup.active) _Note(s: s, text: t.ed_backup_note(s.cloudName(storageTargetFor(s.backup.target)))),
+            const SizedBox(height: 12),
+            Text(
+              t.ed_encrypted,
+              textAlign: TextAlign.center,
+              style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary),
+            ),
+          ],
+        );
+      },
     );
   }
 
-  _Place _placeOf(StorageTarget cloud, OwnSync sync, OwnSyncChoices choices) {
+  _Place _placeOf(StorageTarget cloud, OwnSync sync, OwnSyncChoices choices, _View view) {
     final t = s.strings.own_sync;
     final hasBackup = s.backup.active && storageTargetFor(s.backup.target) == cloud;
     _Place grey(String status) => (status: status, tick: null, onTick: null, onConnect: null);
@@ -262,7 +266,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
       return grey(defaultTargetPlatform == TargetPlatform.iOS ? t.ed_later : t.ed_iphone);
     }
     if (_kinds.isEmpty) return grey(t.kind_not_yet);
-    final isBusy = _isBusy || sync.runningIn != null || !sync.isAllowed;
+    final isBusy = view.isBusy || sync.runningIn != null || !sync.isAllowed;
     if (!sync.clouds.containsKey(cloud)) {
       final connect = isBusy ? null : () => unawaited(_connect(cloud));
       return hasBackup
@@ -270,7 +274,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
           : (status: t.ed_not_connected, tick: OwnSyncTick.none, onTick: null, onConnect: connect);
     }
     final saved = _saved(choices, cloud);
-    final draft = _draft[cloud];
+    final draft = view.draft[cloud];
     return (
       status: switch ((draft, saved)) {
         (true, _) => t.ed_will,

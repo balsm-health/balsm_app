@@ -66,91 +66,108 @@ class _DataSheet extends ConsumerStatefulWidget {
 }
 
 class _DataSheetState extends ConsumerState<_DataSheet> {
-  Set<String> _picked = const {};
+  /// The people picked, by their id in the cloud, and the editor that is
+  /// open; its scope is null for "Sync all".
+  final _view = ValueNotifier<({Set<String> picked, ({DataScope? scope})? open})>((picked: const {}, open: null));
 
-  /// The editor that is open; its scope is null for "Sync all".
-  ({DataScope? scope})? _open;
+  @override
+  void dispose() {
+    _view.dispose();
+    super.dispose();
+  }
 
-  void _show(({DataScope? scope})? open) => setState(() => _open = open);
+  void _pick(Set<String> picked) => _view.value = (picked: picked, open: null);
+
+  void _show(({DataScope? scope})? open) => _view.value = (picked: _view.value.picked, open: open);
 
   @override
   Widget build(BuildContext context) {
     final s = widget.s;
     final t = s.strings.own_sync;
-    // A linked or removed profile may have another id by now.
-    final people = ref.watch(ownSyncPeopleProvider).where((p) => _picked.contains(p.cloudId)).toList();
-    final open = _open;
-    return PopScope(
-      canPop: open == null,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : _show(null),
-      child: StorageSheetChrome(
-        key: ValueKey(open),
-        s: s,
-        icon: LucideIcons.users,
-        title: s.strings.storage.pd_title,
-        footer: open != null
-            ? null
-            : Semantics(
-                identifier: 'storage.profilesData.done',
-                container: true,
-                child: PButton(
-                  t.done,
-                  large: true,
-                  block: true,
-                  accent: s.accent,
-                  ar: s.rtl,
-                  onTap: () => Navigator.pop(context),
-                ),
-              ),
-        children: open != null
-            ? [
-                const SizedBox(height: 6),
-                OwnSyncEditor(s: s, scope: open.scope, people: people, onBack: () => _show(null)),
-              ]
-            : [
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(top: 14),
-                  child: Text(
-                    s.backup.active ? t.intro : t.intro_no_backup,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
+    final everyone = ref.watch(ownSyncPeopleProvider);
+    return ValueListenableBuilder(
+      valueListenable: _view,
+      builder: (context, view, _) {
+        final open = view.open;
+        // A linked or removed profile may have another id by now.
+        final people = everyone.where((p) => view.picked.contains(p.cloudId)).toList();
+        return PopScope(
+          canPop: open == null,
+          onPopInvokedWithResult: (didPop, _) => didPop ? null : _show(null),
+          child: StorageSheetChrome(
+            key: ValueKey(open),
+            s: s,
+            icon: LucideIcons.users,
+            title: s.strings.storage.pd_title,
+            footer: open != null
+                ? null
+                : Semantics(
+                    identifier: 'storage.profilesData.done',
+                    container: true,
+                    child: PButton(
+                      t.done,
+                      large: true,
+                      block: true,
+                      accent: s.accent,
+                      ar: s.rtl,
+                      onTap: () => Navigator.pop(context),
+                    ),
                   ),
-                ),
-                OwnSyncAttention(s: s),
-                OwnSyncProgressCard(s: s),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    StorageEyebrow(s: s, text: s.strings.storage.pd_save_location),
-                    Semantics(
-                      identifier: 'ownSync.all',
-                      container: true,
-                      child: IntrinsicWidth(
-                        child: PButton(
-                          t.sync_all,
-                          icon: LucideIcons.refreshCw,
-                          variant: BtnVariant.ghost,
-                          accent: s.accent,
-                          ar: s.rtl,
-                          onTap: () => _show((scope: null)),
-                        ),
+            children: open != null
+                ? [
+                    const SizedBox(height: 6),
+                    OwnSyncEditor(s: s, scope: open.scope, people: people, onBack: () => _show(null)),
+                  ]
+                : [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 14),
+                      child: Text(
+                        s.backup.active ? t.intro : t.intro_no_backup,
+                        style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
                       ),
                     ),
+                    OwnSyncAttention(s: s),
+                    OwnSyncProgressCard(s: s),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StorageEyebrow(s: s, text: s.strings.storage.pd_save_location),
+                        Semantics(
+                          identifier: 'ownSync.all',
+                          container: true,
+                          child: IntrinsicWidth(
+                            child: PButton(
+                              t.sync_all,
+                              icon: LucideIcons.refreshCw,
+                              variant: BtnVariant.ghost,
+                              accent: s.accent,
+                              ar: s.rtl,
+                              onTap: () => _show((scope: null)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    OwnSyncProfileChips(
+                      s: s,
+                      picked: view.picked,
+                      onChanged: _pick,
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
+                      child: Text(
+                        people.isEmpty ? t.help_all : t.help_some(people.names(s), s.gender),
+                        style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
+                      ),
+                    ),
+                    OwnSyncKindList(s: s, people: people, onOpen: (kind) => _show((scope: kind))),
+                    OwnSyncLeftOut(s: s),
+                    _NewProfiles(s: s),
                   ],
-                ),
-                OwnSyncProfileChips(s: s, picked: _picked, onChanged: (p) => setState(() => _picked = p)),
-                Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
-                  child: Text(
-                    people.isEmpty ? t.help_all : t.help_some(people.names(s), s.gender),
-                    style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
-                  ),
-                ),
-                OwnSyncKindList(s: s, people: people, onOpen: (kind) => _show((scope: kind))),
-                OwnSyncLeftOut(s: s),
-                _NewProfiles(s: s),
-              ],
-      ),
+          ),
+        );
+      },
     );
   }
 }

@@ -83,24 +83,21 @@ class _UnlockSheet extends ConsumerStatefulWidget {
 
 class _UnlockSheetState extends ConsumerState<_UnlockSheet> {
   final _password = TextEditingController();
-  bool _isBusy = false;
-  String? _error;
+  final _view = ValueNotifier<({bool isBusy, String? error})>((isBusy: false, error: null));
 
   PatientAppState get s => widget.s;
 
   @override
   void dispose() {
     _password.dispose();
+    _view.dispose();
     super.dispose();
   }
 
   Future<void> _open() async {
     final t = s.strings.own_sync;
     final controller = ref.read(ownSyncProvider.notifier);
-    setState(() {
-      _isBusy = true;
-      _error = null;
-    });
+    _view.value = (isBusy: true, error: null);
     String? error;
     try {
       final header = (await controller.copyInUse(widget.cloud))?.header;
@@ -113,65 +110,64 @@ class _UnlockSheetState extends ConsumerState<_UnlockSheet> {
     } on Object catch (e) {
       error = s.cloudError(e, widget.cloud);
     }
-    if (!mounted) return;
-    setState(() {
-      _isBusy = false;
-      _error = error;
-    });
+    if (mounted) _view.value = (isBusy: false, error: error);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = s.strings.own_sync;
     final m = accountMessagesOf(s.lang.value);
-    return Padding(
-      padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: StorageSheetChrome(
-        s: s,
-        icon: LucideIcons.keyRound,
-        title: t.at_open_title,
-        footer: ListenableBuilder(
-          listenable: _password,
-          builder: (_, __) => Semantics(
-            identifier: 'ownSync.open',
-            container: true,
-            child: PButton(
-              t.jo_open,
-              large: true,
-              block: true,
-              accent: s.accent,
-              ar: s.rtl,
-              loading: _isBusy,
-              blockedReason: t.on_pw_first,
-              onTap: _password.text.isEmpty ? null : () => unawaited(_open()),
-            ),
-          ),
-        ),
-        children: [
-          const SizedBox(height: 14),
-          Text(t.jo_pw, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5)),
-          const SizedBox(height: 14),
-          Semantics(
-            identifier: 'ownSync.password',
-            container: true,
-            child: BackupPasswordField(
-              label: t.on_pw_have,
-              controller: _password,
-              showLabel: m.pwShow,
-              hideLabel: m.pwHide,
-            ),
-          ),
-          if (_error case final error?)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(top: 10),
-              child: LiveMessage(
-                message: error,
-                child: Text(error, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.danger)),
+    return ListenableBuilder(
+      listenable: _view,
+      builder: (context, _) => Padding(
+        padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: StorageSheetChrome(
+          s: s,
+          icon: LucideIcons.keyRound,
+          title: t.at_open_title,
+          footer: ListenableBuilder(
+            listenable: _password,
+            builder: (_, __) => Semantics(
+              identifier: 'ownSync.open',
+              container: true,
+              child: PButton(
+                t.jo_open,
+                large: true,
+                block: true,
+                accent: s.accent,
+                ar: s.rtl,
+                loading: _view.value.isBusy,
+                blockedReason: t.on_pw_first,
+                onTap: _password.text.isEmpty ? null : () => unawaited(_open()),
               ),
             ),
-          const SizedBox(height: 12),
-          Text(t.jo_pw_lost, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5)),
-        ],
+          ),
+          children: [
+            const SizedBox(height: 14),
+            Text(t.jo_pw, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5)),
+            const SizedBox(height: 14),
+            Semantics(
+              identifier: 'ownSync.password',
+              container: true,
+              child: BackupPasswordField(
+                label: t.on_pw_have,
+                controller: _password,
+                showLabel: m.pwShow,
+                hideLabel: m.pwHide,
+              ),
+            ),
+            if (_view.value.error case final error?)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 10),
+                child: LiveMessage(
+                  message: error,
+                  child: Text(error, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.danger)),
+                ),
+              ),
+            const SizedBox(height: 12),
+            Text(t.jo_pw_lost, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5)),
+          ],
+        ),
       ),
     );
   }

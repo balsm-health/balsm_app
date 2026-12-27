@@ -112,32 +112,41 @@ class _SamePerson extends ConsumerStatefulWidget {
 }
 
 class _SamePersonState extends ConsumerState<_SamePerson> {
-  bool _isInUse = false;
+  final ValueNotifier<bool> _isInUse = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _isInUse.dispose();
+    super.dispose();
+  }
 
   Future<void> _answer(String? profile) async {
     try {
       await ref.read(ownSyncProvider.notifier).samePerson(widget.unknown.id, profile);
     } on OwnSyncProfileInUseException {
-      if (mounted) setState(() => _isInUse = true);
+      if (mounted) _isInUse.value = true;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = widget.s.strings.own_sync;
-    return OwnSyncAttentionCard(
-      s: widget.s,
-      id: 'same.${widget.unknown.id}',
-      icon: LucideIcons.userRound,
-      title: t.at_same_title,
-      body: _isInUse ? t.at_same_in_use : t.at_same_body(widget.unknown.name),
-      answers: [
-        if (!_isInUse)
-          ...widget.people.where((p) => !p.isSelf).map(
-                (p) => (id: p.profile, label: t.at_same_pick(p.name), onTap: () => _answer(p.profile)),
-              ),
-        (id: 'new', label: t.at_same_none, onTap: () => _answer(null)),
-      ],
+    return ValueListenableBuilder(
+      valueListenable: _isInUse,
+      builder: (_, isInUse, __) => OwnSyncAttentionCard(
+        s: widget.s,
+        id: 'same.${widget.unknown.id}',
+        icon: LucideIcons.userRound,
+        title: t.at_same_title,
+        body: isInUse ? t.at_same_in_use : t.at_same_body(widget.unknown.name),
+        answers: [
+          if (!isInUse)
+            ...widget.people.where((p) => !p.isSelf).map(
+                  (p) => (id: p.profile, label: t.at_same_pick(p.name), onTap: () => _answer(p.profile)),
+                ),
+          (id: 'new', label: t.at_same_none, onTap: () => _answer(null)),
+        ],
+      ),
     );
   }
 }
