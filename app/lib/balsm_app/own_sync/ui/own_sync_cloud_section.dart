@@ -83,7 +83,7 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
               ),
             ),
     );
-    if (!kOwnSyncClouds.contains(cloud) || !sync.isReady || !(sync.isAllowed || isOn || isOwed)) {
+    if (!ownSyncClouds.contains(cloud) || !sync.isReady || !(sync.isAllowed || isOn || isOwed)) {
       return account == null ? message : BackupRowCard(header: account, rows: widget.accountRows);
     }
     final t = s.strings.own_sync;

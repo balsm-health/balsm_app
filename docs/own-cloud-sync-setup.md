@@ -5,7 +5,7 @@ What has to be true before `own_cloud_sync` can be turned on for anyone. The des
 
 ## Google
 
-Nothing new. Sync uses the project, client ids and `drive.appdata` scope that backup uses; follow
+Sync needs nothing new. It uses the project, client ids and `drive.appdata` scope that backup uses; follow
 [cloud-backup-setup.md](cloud-backup-setup.md) first. No new consent screen and no new scope.
 
 Check in the Google Cloud console before patients get it (Google's pages could not be read while this was built):
@@ -13,6 +13,35 @@ Check in the Google Cloud console before patients get it (Google's pages could n
 - **Quotas** of the Drive API for our project, per minute and per user. All Balsm patients share the project's quota.
   The app checks at most every two minutes while it is open.
 - **Billing**: whether use above an allowance is charged.
+
+## iCloud
+
+Sync uses the backup's container, `iCloud.app.balsm.health`, and the same capability and entitlement
+([cloud-backup-setup.md, section 2](cloud-backup-setup.md#2-cloudkit-iphone)). No new capability, profile or background
+mode.
+
+It has one record type of its own, `SyncObject`, in two zones the app makes by itself: `BalsmSync` for the objects and
+`BalsmSyncClock` for one record that tells the time in iCloud. Nothing of the backup is touched.
+
+**Development.** In the [CloudKit Console](https://icloud.developer.apple.com), open the container, then
+**Development → Schema → Record Types**. `SyncObject` appears after the first sync from a debug build. The first small
+sync makes only `tag` and `data`; add what is missing by hand, exactly so:
+
+| Field | Type |
+|---|---|
+| `tag` | String |
+| `data` | Bytes |
+| `asset` | Asset |
+
+No index is needed: sync reads changes, it never queries. Remove an index the console added by itself to `tag`, if any.
+
+**Production.** Check that all three fields are there, then **Deploy Schema Changes… → Production**. TestFlight and
+App Store builds use Production. Without this step they cannot sync at all; with only two of the fields they fail on
+the first large item. A field in Production can never be removed or given another type.
+
+**What the patient's iCloud Keychain does.** The key of the copy is also kept in iCloud Keychain, so another iPhone may
+open it without a password. iOS does not tell an app whether Keychain is on. So the app never says that it is, and
+advises a password.
 
 ## Turning it on
 
@@ -31,9 +60,14 @@ Care team (without its attached files) and Conditions, allergies and emergency c
 pregnancy itself. The other kinds say "Can't sync yet". The list is `kOwnSyncKinds` in
 `app/lib/balsm_app/own_sync/own_sync.dart`.
 
+On an iPhone to iCloud, Google Drive or both; on Android to Google Drive.
+
 ## Before the flag goes on
 
-- The [test sheet](qa/own-cloud-sync-test-sheet.md) passed on two Android phones, and on an iPhone with an Android phone.
-- The privacy texts (`own_sync_texts.dart`) approved in English and Arabic, and the disclosure's version raised so that
-  people accept it again.
-- Outside the app: the website's privacy policy, App Store privacy labels, the Play Data safety form.
+- [ ] The [test sheet](qa/own-cloud-sync-test-sheet.md) passed on two Android phones, on an iPhone with an Android
+      phone, and its iCloud part on two iPhones.
+- [ ] `SyncObject` with its three fields deployed to **Production**, and the iCloud part of the test sheet repeated with
+      a **TestFlight** build, which is the first one that uses Production.
+- [ ] The privacy texts (`own_sync_texts.dart`) approved in English and Arabic, and the disclosure's version raised so that
+      people accept it again.
+- [ ] Outside the app: the website's privacy policy, App Store privacy labels, the Play Data safety form.

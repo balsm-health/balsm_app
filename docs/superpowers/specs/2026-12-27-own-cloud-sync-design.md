@@ -343,7 +343,7 @@ reads the list first and only then sends data. This matches the design's "one ch
 | Turn a kind on | The list changes, data uploads, and the other phones fetch it on their next sync |
 | Turn a kind off | The list changes first, then that data is deleted from that cloud. Every phone keeps its own copy and stops syncing it there |
 | Change made offline | Shown as "Waiting to be removed" until the cloud confirms |
-| Move from one cloud to another | Upload to the new one, check it is complete, then delete from the old. If the first part fails, nothing is removed |
+| Move from one cloud to another | Upload to the new one, check it is complete, then delete from the old. If the first part fails, nothing is removed. Until then the old cloud says "Will be removed once it is all in iCloud". The note of it survives closing the app |
 | Different choices made on two phones | The later change wins per kind and profile; if equal, "off" wins |
 | A phone was offline when it was turned off | It reads the list first, sees "off", and does not send |
 | Turned off and on again | A new random scope id is used, so leftovers from before are recognised and deleted |
@@ -399,8 +399,12 @@ deleted in the cloud's own settings.
   `asset` (for large ones). The backup's zone and record type are untouched.
 - Changes are fetched with the zone's change token. An expired token means a full re-read, which is safe because
   merging is repeatable. No query indexes are needed.
+- The time in iCloud is learned by saving one record with a random value in a second zone, `BalsmSyncClock`: in the
+  first zone it would show up as a change, and would make the zone again after the patient deleted it.
 - Upload-and-replace is one atomic operation. Apple documents 1 MB per record without assets, and `limitExceeded` when
   a batch is too large; we stay at 700 KB per record and split batches on that error.
+- The account is the user record's id, which is of this container only. It is compared before every run and every
+  deletion, and an answer that arrives after the account changed is thrown away.
 - `SyncObject` **must be deployed to Production** in the CloudKit Console before any TestFlight or store build.
 - Later: silent push through a zone subscription. This needs the Push Notifications capability, new provisioning
   profiles and the `remote-notification` background mode; the app has none today.
@@ -519,6 +523,7 @@ words, never only an icon or a colour. Storage pills on other screens use the ac
 | "Any profile you add later joins the backup … and follows All profiles" | "Any profile you add later follows All profiles" | It is in the backup either way |
 | Turning a kind off: "It stays on this device" | Adds "and your other phones" when there are any | It affects them |
 | Disconnect deletes the copy | Asks first when another phone uses it | Section 5 |
+| One tick moves a kind from one cloud to the other | The former cloud keeps it until the new one has everything, and says so | Nothing may be lost on the way |
 | iCloud shown on every phone | Greyed on Android: "Only on iPhone" | There is no iCloud there |
 | Balsm Cloud can be connected | Grey, "Coming soon" | Decided |
 | Appointments can sync | Row kept: "Nothing to sync yet" | No screen writes appointments |

@@ -78,6 +78,16 @@ void main() {
       return screen;
     }
 
+    testWidgets('on an iPhone sync can be turned on in each cloud', variant: onIPhone, (tester) async {
+      await open(tester, notSetUp, backup: null);
+      expect(byId('ownSync.connect'), findsNWidgets(2));
+    });
+
+    testWidgets('on Android only in Google Drive', (tester) async {
+      await open(tester, notSetUp, backup: null);
+      expect(byId('ownSync.connect'), findsOneWidget);
+    });
+
     testWidgets('has it with the accounts', (tester) async {
       await open(tester, own);
       expect(byId('ownSync.disconnect'), findsOneWidget);

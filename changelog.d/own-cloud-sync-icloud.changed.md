@@ -1,0 +1,1 @@
+Sync between your own phones, still switched off for now: on an iPhone it can use your own iCloud as well as Google Drive, or both. Data that you move from one to the other is taken off the first only once it is all in the second. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

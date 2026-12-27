@@ -5,7 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
-import '../own_sync.dart';
+import '../../storage_target.dart';
 import 'own_sync_words.dart';
 
 typedef OwnSyncCardAnswer = ({String id, String label, Future<Object?> Function() onTap});
@@ -20,6 +20,7 @@ class OwnSyncAttentionCard extends StatefulWidget {
     required this.title,
     required this.answers,
     super.key,
+    this.cloud,
     this.body,
     this.icon = LucideIcons.circleAlert,
     this.notes = const {},
@@ -28,6 +29,9 @@ class OwnSyncAttentionCard extends StatefulWidget {
 
   final PatientAppState s;
   final String id;
+
+  /// The cloud it is about, when it is about one.
+  final StorageTarget? cloud;
   final IconData icon;
   final String title;
   final String? body;
@@ -59,7 +63,7 @@ class _OwnSyncAttentionCardState extends State<OwnSyncAttentionCard> {
     try {
       await answer.onTap();
     } on Object catch (e) {
-      error = widget.s.cloudError(e, kOwnSyncClouds.first);
+      error = widget.s.cloudError(e, widget.cloud);
     }
     if (mounted) _view.value = (running: null, error: error);
   }

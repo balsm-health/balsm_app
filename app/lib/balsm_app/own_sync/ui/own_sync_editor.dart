@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,15 +107,15 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     if (result == OwnSyncSetUp.turnedOn) _view.value = _View(draft: {..._view.value.draft, cloud: true});
   }
 
-  Future<void> _work(Future<void> Function(OwnSyncController controller) body) async {
+  Future<void> _work(Future<void> Function(OwnSyncController controller) body, {StorageTarget? cloud}) async {
     final draft = _view.value.draft;
     _view.value = _View(draft: draft, isBusy: true);
-    final cloud = ref.read(ownSyncProvider).clouds.keys.firstOrNull ?? StorageTarget.gdrive;
+    final clouds = ref.read(ownSyncProvider).clouds.keys;
     String? error;
     try {
       await body(ref.read(ownSyncProvider.notifier));
     } on Object catch (e) {
-      error = s.cloudError(e, cloud);
+      error = s.cloudError(e, cloud ?? (clouds.length == 1 ? clouds.single : null));
     }
     if (!mounted) return;
     // Saved, nothing is left to save.
@@ -131,7 +130,10 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final changes = _changes(OwnSyncChoices(ref.read(ownSyncProvider), profiles: _profiles), _view.value.draft);
     final agreed = changes.values.any((on) => on) ? await _askAdults() : _people;
     if (!mounted || (_people.isNotEmpty && agreed.isEmpty)) return;
-    await _work((c) => c.choose(changes, _syncKinds, profiles: agreed.cloudIds));
+    await _work(
+      (c) => c.choose(changes, _syncKinds, profiles: agreed.cloudIds),
+      cloud: changes.length == 1 ? changes.keys.single : null,
+    );
   }
 
   Future<void> _follow() async {
@@ -188,6 +190,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
         final scope = _scope;
         final chosen = sync.clouds.keys.where((c) => view.draft[c] ?? _saved(choices, c) ?? true).toSet();
         final leaving = view.draft.entries.where((d) => !d.value).map((d) => d.key);
+        final next = _changes(choices, view.draft).entries.where((d) => d.value).map((d) => d.key).firstOrNull;
         final isMixed = _syncKinds.any(choices.isMixed);
         final isOwn = _syncKinds.any(choices.isOwn);
         final canSync = _kinds.isNotEmpty;
@@ -276,7 +279,13 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   ].join(' '),
                 ),
               ...leaving.map(
-                (c) => _Note(s: s, icon: LucideIcons.cloudOff, isDanger: true, text: t.ed_remove(s.cloudName(c))),
+                (c) => _Note(
+                  s: s,
+                  icon: LucideIcons.cloudOff,
+                  isDanger: true,
+                  text:
+                      next == null ? t.ed_remove(s.cloudName(c)) : t.ed_remove_after(s.cloudName(c), s.cloudName(next)),
+                ),
               ),
               OwnSyncProgressCard(s: s),
               if (view.error case final error?)
@@ -330,9 +339,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final hasBackup = s.backup.active && storageTargetFor(s.backup.target) == cloud;
     _Place grey(String status) => (status: status, tick: null, onTick: null, onConnect: null);
     if (cloud == StorageTarget.balsmCloud) return grey(t.ed_soon);
-    if (!kOwnSyncClouds.contains(cloud)) {
-      return grey(defaultTargetPlatform == TargetPlatform.iOS ? t.ed_later : t.ed_iphone);
-    }
+    if (!ownSyncClouds.contains(cloud)) return grey(t.ed_iphone);
     if (_kinds.isEmpty) return grey(t.kind_not_yet);
     final isBusy = view.isBusy || sync.runningIn != null || !sync.isAllowed;
     if (!sync.clouds.containsKey(cloud)) {
@@ -343,10 +350,12 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     }
     final saved = _saved(choices, cloud);
     final draft = view.draft[cloud];
+    final next = _syncKinds.map((k) => choices.movingTo(cloud, k)).nonNulls.firstOrNull;
     return (
       status: switch ((draft, saved)) {
         (true, _) => t.ed_will,
         (false, _) => t.ed_will_go,
+        (null, _) when next != null => t.ed_moving(s.cloudName(next)),
         (null, true) => t.ed_syncing,
         (null, null) => _syncKinds.any(choices.isMixed) ? t.ed_some_people : t.ed_some_kinds,
         (null, false) => hasBackup ? t.ed_backup_here : t.ed_connected,

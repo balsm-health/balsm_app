@@ -63,6 +63,12 @@ bytes (`app/ios/Runner/CloudKitBackupPlugin.swift`).
    App Store builds fail every list call even though debug builds work, because
    they read the Production environment.
 
+### Own-cloud sync (flag `own_cloud_sync`)
+
+Sync uses the same container, but its own zones and record type, `SyncObject`. The steps, for Development and
+Production, are in [own-cloud-sync-setup.md](own-cloud-sync-setup.md#icloud). Backup's record type, index and zone
+stay as they are.
+
 ## 3. Android Block Store
 
 The backup master key is kept with Block Store
@@ -123,6 +129,8 @@ console steps are described in sections 1-5 above.
       iCloud (CloudKit) capability ([section 2](#2-cloudkit-iphone)).
 - [ ] CloudKit Console: `BackupObject.path` has **Queryable** and **Sortable**
       indexes, then the schema is deployed to **Production**.
+- [ ] Only for `own_cloud_sync`: `SyncObject` is deployed to **Production** as well
+      ([own-cloud-sync-setup.md](own-cloud-sync-setup.md#icloud)). It does not hold up backup.
 - [ ] iCloud entitlement is only in `Runner.entitlements` (personal-team builds
       have no iCloud) and present in the dev, staging and prod provisioning
       profiles.

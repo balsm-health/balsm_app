@@ -12,8 +12,13 @@ import 'support/sync_screen.dart';
 void main() {
   /// The runs in the first [time] after opening, while something always waits
   /// to be sent and every run ends in [state].
-  Future<int> runsIn(WidgetTester tester, Duration time, {required OwnSyncState state}) async {
-    final sync = _Busy(syncing(careForAll, state: state));
+  Future<int> runsIn(
+    WidgetTester tester,
+    Duration time, {
+    required OwnSyncState state,
+    SyncPolicy? inICloud,
+  }) async {
+    final sync = _Busy(syncing(careForAll, state: state, inICloud: inICloud));
     final container = ProviderContainer(
       retry: noProviderRetry,
       overrides: [
@@ -51,6 +56,17 @@ void main() {
 
   testWidgets('one that waits for an answer is tried again later', (tester) async {
     expect(await runsIn(tester, const Duration(minutes: 5), state: OwnSyncState.pausedDeletions), 3);
+  });
+
+  testWidgets('a cloud out of reach is tried less and less often', (tester) async {
+    expect(await runsIn(tester, const Duration(minutes: 5), state: OwnSyncState.signedOut), 2);
+  });
+
+  testWidgets('but the other cloud does not wait for it', (tester) async {
+    expect(
+      await runsIn(tester, const Duration(minutes: 5), state: OwnSyncState.signedOut, inICloud: careForAll),
+      3,
+    );
   });
 }
 

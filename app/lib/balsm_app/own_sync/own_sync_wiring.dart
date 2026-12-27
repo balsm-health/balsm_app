@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../backup/backup_wiring.dart';
 import '../prefs.dart';
 import '../storage_target.dart';
+import 'own_sync.dart';
 import 'own_sync_ports.dart';
 
 /// [OwnSyncPorts] over the patient's real clouds and this phone's storage.
@@ -30,14 +31,22 @@ OwnSyncPorts buildOwnSyncPorts({
     );
 
 OwnSyncStore _openStore(StorageTarget cloud) {
-  if (cloud != StorageTarget.gdrive) throw UnsupportedError('no sync to ${cloud.id} yet');
+  if (!ownSyncClouds.contains(cloud)) throw UnsupportedError('no sync to ${cloud.id} here');
+  // The platform channel holds no connection.
+  if (cloud == StorageTarget.icloud) return (store: CloudKitSyncStore(), close: () async {});
   final store = DriveSyncStore(clientFactory: driveAppDataClient);
   return (store: store, close: store.close);
 }
 
-/// The same permission as the backup's, for the app's own hidden folder.
+/// Google asks the patient for the same permission as the backup's, for the
+/// app's own hidden folder. iCloud asks nothing: the iPhone is signed in to it
+/// or not, which is thrown as what it is.
 Future<bool> _connect(StorageTarget cloud, {bool otherAccount = false}) async {
-  if (cloud != StorageTarget.gdrive) return false;
+  if (!ownSyncClouds.contains(cloud)) return false;
+  if (cloud == StorageTarget.icloud) {
+    await CloudKitSyncStore().accountId();
+    return true;
+  }
   try {
     final client = await (otherAccount ? driveAppDataClientOfChosenAccount() : driveAppDataClient(interactive: true));
     client?.close();

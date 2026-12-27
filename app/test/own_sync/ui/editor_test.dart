@@ -1,8 +1,8 @@
 import 'package:app/balsm_app/own_sync/own_sync.dart';
+import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/sync_screen.dart';
@@ -56,19 +56,23 @@ void main() {
       );
     });
 
-    for (final (platform, line) in [
-      (TargetPlatform.android, 'iCloud, Only on iPhone'),
-      (TargetPlatform.iOS, 'iCloud, Sync to iCloud is coming later'),
-    ]) {
-      testWidgets(
-        'iCloud on ${platform.name}',
-        (tester) async {
-          await open(tester, syncing(careForAll));
-          expect(labelOf(tester, 'storage.in.icloud'), line);
-        },
-        variant: TargetPlatformVariant.only(platform),
+    testWidgets('on Android iCloud is grey', (tester) async {
+      await open(tester, syncing(careForAll));
+      expect(
+        tester.getSemantics(byId('storage.in.icloud')),
+        isSemantics(label: 'iCloud, Only on iPhone', hasEnabledState: true, isEnabled: false, hasTapAction: false),
       );
-    }
+    });
+
+    testWidgets('on an iPhone iCloud has Connect', variant: onIPhone, (tester) async {
+      await open(tester, syncing(careForAll));
+      expect(byId('storage.in.icloud.connect'), findsOneWidget);
+    });
+
+    testWidgets('and says that it syncs there', variant: onIPhone, (tester) async {
+      await open(tester, syncing(careForAll, inICloud: careForAll));
+      expect(labelOf(tester, 'storage.in.icloud'), 'iCloud, Syncing here');
+    });
 
     testWidgets('the backup there can be ticked to sync too', (tester) async {
       await open(tester, syncing(emptyPolicy));
@@ -227,6 +231,51 @@ void main() {
       await save(tester);
       await tapId(tester, 'ownSync.cancel');
       expect(screen.sync.asked, isEmpty);
+    });
+  });
+
+  group('moving to iCloud', () {
+    final before = syncing(careForAll, inICloud: emptyPolicy);
+    const move = OwnSyncMove(
+      kinds: {SyncKind.care},
+      profiles: {},
+      from: {drive: 'set'},
+      to: {icloud: 'icloud-set'},
+    );
+
+    Future<void> change(WidgetTester tester) async {
+      await tapId(tester, 'storage.in.icloud');
+      await tick(tester);
+    }
+
+    testWidgets('says that Drive keeps its copy until iCloud has it', variant: onIPhone, (tester) async {
+      await open(tester, before);
+      await change(tester);
+      expect(find.textContaining('When it is all there, the copy in Google Drive will be deleted.'), findsOneWidget);
+    });
+
+    testWidgets('asks for both at once', variant: onIPhone, (tester) async {
+      final screen = await open(tester, before);
+      await change(tester);
+      await save(tester);
+      expect(screen.sync.asked, ['choose icloud on, off care for all']);
+    });
+
+    testWidgets('Drive says what it waits for', variant: onIPhone, (tester) async {
+      await open(tester, syncing(careForAll, inICloud: careForAll, moves: [move]));
+      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Will be removed once it is all in iCloud');
+    });
+
+    testWidgets('and is no longer ticked', variant: onIPhone, (tester) async {
+      await open(tester, syncing(careForAll, inICloud: careForAll, moves: [move]));
+      expect(tester.getSemantics(byId('storage.in.gdrive')), isSemantics(hasCheckedState: true, isChecked: false));
+    });
+
+    testWidgets('ticking it again keeps it', variant: onIPhone, (tester) async {
+      final screen = await open(tester, syncing(careForAll, inICloud: careForAll, moves: [move]));
+      await tick(tester);
+      await save(tester);
+      expect(screen.sync.asked, ['choose on care for all']);
     });
   });
 

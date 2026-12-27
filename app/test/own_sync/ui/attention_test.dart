@@ -55,6 +55,44 @@ void main() {
     });
   });
 
+  testWidgets('a copy without a password does not call the one typed wrong', (tester) async {
+    final header = await tester.runAsync(() => SyncSetHeader.create(SyncKeys.generate(), ownerTag: 'me'));
+    final screen = await attention(tester, syncing(careForAll, state: OwnSyncState.needsPassword));
+    screen.sync.inUse = FoundCopy(setId: 'set', account: 'account', madeAt: DateTime(2026, 3), header: header);
+    await tapId(tester, 'ownSync.card.password.open');
+    await tester.enterText(find.byType(EditableText), 'invented-password');
+    await tester.pump();
+    await tapId(tester, 'ownSync.open');
+    expect(find.textContaining('This data has no password.'), findsOneWidget);
+  });
+
+  group('iCloud, whose account is chosen in Settings', () {
+    OwnSync icloudOnly(OwnSyncState state) => OwnSync(
+          isAllowed: true,
+          isReady: true,
+          clouds: {
+            icloud: OwnSyncCloud(setId: 'set', policy: careForAll, result: SyncRunResult(state: state)),
+          },
+        );
+
+    testWidgets('signed out, it says where to look', variant: onIPhone, (tester) async {
+      await attention(tester, icloudOnly(OwnSyncState.signedOut));
+      expect(find.textContaining('Check it in Settings, then try again.'), findsOneWidget);
+    });
+
+    testWidgets('in another account, too', variant: onIPhone, (tester) async {
+      await attention(tester, icloudOnly(OwnSyncState.otherAccount));
+      expect(find.textContaining('until you switch back in the iPhone’s Settings.'), findsOneWidget);
+    });
+
+    testWidgets('what goes wrong names iCloud', variant: onIPhone, (tester) async {
+      final screen = await attention(tester, icloudOnly(OwnSyncState.otherAccount));
+      screen.sync.fails = const SyncOtherAccountException();
+      await tapId(tester, 'ownSync.card.otherAccount.choose');
+      expect(find.text('This phone is signed in to another iCloud account. Nothing was changed.'), findsOneWidget);
+    });
+  });
+
   testWidgets('a copy that is gone is not made again unasked', (tester) async {
     await attention(tester, syncing(careForAll, state: OwnSyncState.copyGone));
     await tapId(tester, 'ownSync.card.gone.again');

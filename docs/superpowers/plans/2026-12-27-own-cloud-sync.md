@@ -13,10 +13,11 @@ in-memory fake). Each cloud holds one encrypted choice list that every phone rea
 
 **Spec:** [`../specs/2026-12-27-own-cloud-sync-design.md`](../specs/2026-12-27-own-cloud-sync-design.md)
 
-Status: go-ahead 2026-12-27; phases 1 and 2 built and reviewed; both wait for the test on two real phones. "Continue
-implementing all phases without my permission" (the user, 2026-12-27), so phase 3 no longer waits. The user's words: "Everything in the design: profile chips, Sync all,
-Own choice, Mixed, Use the same as all profiles and the new-profiles switch. (Balsm cloud still will be gray)". Nothing
-in the design may be dropped, and nothing is ever sent to Balsm Cloud.
+Status: go-ahead 2026-12-27; phases 1 to 3 built, phases 1 and 2 reviewed; all wait for the test on real phones.
+"Continue implementing all phases without my permission" (the user, 2026-12-27), so phase 3 did not wait. The user's
+words: "Everything in the design: profile chips, Sync all, Own choice, Mixed, Use the same as all profiles and the
+new-profiles switch. (Balsm cloud still will be gray)". Nothing in the design may be dropped, and nothing is ever sent
+to Balsm Cloud.
 
 ## Decisions
 
@@ -231,20 +232,30 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "وحده" | Used when several profiles are picked too |
 | "أنت و" | Joined to a name in Latin letters ("أنت وSara") |
 | "هل وافق صاحب ملف X؟" | "The owner of X's profile" for "Did X agree?" |
+| "سلسلة مفاتيح آي كلاود تعمل على الجهازين" | For "iCloud Keychain is on, on both": is it clear that it is a setting? |
 | "X فقط: تمت المزامنة…", "بيانات X" | New: who syncs, and whose details differ |
 
 **User needed:** two Android phones, then an iPhone and an Android phone, on one test Google account.
 
 ## Phase 3: iCloud
 
-- [ ] `CloudKitSyncPlugin.swift`: zone, change tokens, atomic replace, bytes or asset, batch split, time, errors
-- [ ] `store/cloudkit_sync_store.dart`; the same store tests as Drive and the fake
-- [ ] Key through iCloud Keychain; Keychain off leads to the password page
-- [ ] Two clouds at once; relay through both; moving a kind (upload, check, then delete)
-- [ ] `docs/cloud-backup-setup.md`: schema steps and release checklist
+- [x] `CloudKitSyncPlugin.swift`: zone, change tokens, atomic replace, bytes or asset, batch split, time, errors.
+      Only compiled so far; it has not talked to iCloud yet
+- [x] `store/cloudkit_sync_store.dart`; the same store tests as Drive and the fake
+- [x] Key through iCloud Keychain; Keychain off leads to the password page. A copy made without a password says what
+      brings its key, can be tried again, or left for a new one
+- [x] Two clouds at once; relay through both; moving a kind (upload, check, then delete), also after being cut short
+- [x] iCloud selectable on iPhone in every sheet; grey on Android
+- [x] `docs/cloud-backup-setup.md`, `docs/own-cloud-sync-setup.md`: schema steps and release checklist
 
-**User needed:** deploy `SyncObject` to Production; two iPhones on one test Apple Account. The Swift part needs a Mac
-to build and run.
+How a move works: the kind is turned on in the new cloud, and a note of the move is kept in the phone's secure
+storage. When a run ends with everything the same here, in the former cloud and in the new one, a second, separate
+look opens every object of the new copy and compares it with this phone. Only then is the kind turned off in the
+former cloud, which deletes it there. Any later choice for the same people and kind replaces the note. Only the phone
+that made the change finishes the move, and only while Balsm is open.
+
+**User needed:** deploy `SyncObject` to Production; two iPhones on one test Apple Account; a Mac to run it, with the
+iCloud part of the test sheet.
 
 ## Phase 4: vitals and check-ins
 

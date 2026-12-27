@@ -102,9 +102,12 @@ class _UnlockSheetState extends ConsumerState<_UnlockSheet> {
     try {
       final header = (await controller.copyInUse(widget.cloud))?.header;
       if (header == null) throw const SyncStoreFailedException();
-      final keys = await header.openWithPassword(_password.text);
-      if (mounted) Navigator.pop(context);
-      return await controller.unlock(widget.cloud, keys);
+      if (header.password != null) {
+        final keys = await header.openWithPassword(_password.text);
+        if (mounted) Navigator.pop(context);
+        return await controller.unlock(widget.cloud, keys);
+      }
+      error = t.jo_no_password;
     } on SyncWrongKeyException {
       error = t.jo_pw_wrong;
     } on Object catch (e) {

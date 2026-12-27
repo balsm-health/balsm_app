@@ -84,7 +84,8 @@ class OwnSyncTriggers with WidgetsBindingObserver {
     await _sync.syncQuietly();
     if (!_ref.mounted) return;
     final clouds = _ref.read(ownSyncProvider).clouds.values;
-    final hasFailed = clouds.any(_mustWait);
+    // One cloud out of reach does not hold up the other.
+    final hasFailed = clouds.isNotEmpty && clouds.every(_mustWait);
     final isDone = clouds.every((c) => c.result?.state == OwnSyncState.synced);
     _failures = hasFailed ? _failures + 1 : 0;
     // Whatever keeps a run from ending in "synced", such as a question nobody

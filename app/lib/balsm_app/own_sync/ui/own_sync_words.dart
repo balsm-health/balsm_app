@@ -152,15 +152,19 @@ extension OwnSyncWords on PatientAppState {
       .map((k) => k.label(strings.storage))
       .join(strings.own_sync.comma);
 
-  /// What went wrong while working with [cloud].
-  String cloudError(Object error, StorageTarget cloud) {
+  /// What went wrong while working with [cloud]; null when it was with none
+  /// of them alone.
+  String cloudError(Object error, StorageTarget? cloud) {
     final t = strings.own_sync;
+    if (error is SyncOfflineException) return t.er_offline;
+    if (error is OwnSyncBusyException) return t.er_busy;
+    if (cloud == null) return t.er_failed_plain;
     return switch (error) {
-      SyncOfflineException() => t.er_offline,
+      // On an iPhone that is done in its Settings.
+      SyncSignedOutException() when cloud == StorageTarget.icloud => t.er_icloud_out,
       SyncSignedOutException() => t.er_signed_out(cloudName(cloud)),
       SyncOtherAccountException() => t.er_other_account(cloudName(cloud)),
       SyncStoreFullException() => t.er_full(cloudName(cloud)),
-      OwnSyncBusyException() => t.er_busy,
       _ => t.er_failed(cloudName(cloud)),
     };
   }

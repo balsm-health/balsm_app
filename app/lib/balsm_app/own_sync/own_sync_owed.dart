@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 
 import '../storage_target.dart';
+import 'own_sync.dart';
 import 'own_sync_ports.dart';
 
 /// A synced copy and the provider's account it is in; null for one made before
@@ -52,7 +53,9 @@ class OwnSyncOwed {
   /// Deletes what is still to be deleted. What cannot be reached stays owed,
   /// also when the phone is signed in to another account of the provider.
   Future<void> retry({required Set<String> inUse}) async {
-    await Future.forEach(await copiesToDelete(inUse: inUse), (copy) async {
+    final owed = await copiesToDelete(inUse: inUse);
+    // iCloud is out of an Android phone's reach.
+    await Future.forEach(owed.where((c) => ownSyncClouds.contains(c.cloud)), (copy) async {
       final open = _ports.openStore(copy.cloud);
       try {
         await deleteSyncedCopy(open.store, copy.setId, account: copy.account);

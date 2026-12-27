@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../storage_target.dart';
 import 'own_sync.dart';
+import 'own_sync_move.dart';
 
 /// What the choices say for the people picked in "Profiles and data".
 @immutable
@@ -25,9 +26,31 @@ class OwnSyncChoices {
   SyncSelection inCloud(StorageTarget cloud, SyncKind kind) {
     final policy = _policies[cloud];
     if (policy == null) return SyncSelection.off;
-    if (profiles.isNotEmpty) return policy.selection(profiles, kind);
+    if (profiles.isNotEmpty) {
+      final staying = profiles.where((p) => _movesOf(cloud, kind, p).isEmpty).toSet();
+      final left = staying.isEmpty ? SyncSelection.off : policy.selection(staying, kind);
+      return left == SyncSelection.on && staying.length < profiles.length ? SyncSelection.mixed : left;
+    }
+    if (_movesOf(cloud, kind, null).isNotEmpty) return SyncSelection.off;
     return _isDefault(policy, kind) ? SyncSelection.on : SyncSelection.off;
   }
+
+  /// The cloud [kind] is on its way to from [cloud], for any of them; [cloud]
+  /// has it until then. Null when it is not moving.
+  StorageTarget? movingTo(StorageTarget cloud, SyncKind kind) =>
+      (profiles.isEmpty ? const <String?>{null} : <String?>{...profiles})
+          .expand((p) => _movesOf(cloud, kind, p))
+          .expand((m) => m.to.keys)
+          .firstOrNull;
+
+  /// The moves that take [kind] off [cloud] for [profile]; null: "All
+  /// profiles", which whoever has no own choice goes along with.
+  Iterable<OwnSyncMove> _movesOf(StorageTarget cloud, SyncKind kind, String? profile) =>
+      sync.moves.where((m) => m.takes(kind, cloud)).where(
+            (m) => m.profiles.isEmpty
+                ? profile == null || !(_policies[cloud]?.hasOwnChoice(profile, kind) ?? false)
+                : m.profiles.contains(profile),
+          );
 
   /// The only profiles for which any of [kinds] syncs, when "All profiles" is
   /// picked and has none of them on. Empty otherwise.

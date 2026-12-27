@@ -1,5 +1,6 @@
 import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/own_sync/own_sync.dart';
+import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_attention.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
@@ -18,7 +19,9 @@ import '../support/app_fonts.dart';
 /// Own-cloud sync as a screen reader and a low-vision user meet it, set up
 /// and before, in English and Arabic. Test data is invented.
 void main() {
+  late SyncSetHeader withoutPassword;
   setUpAll(loadSolidFonts);
+  setUpAll(() async => withoutPassword = await SyncSetHeader.create(SyncKeys.generate(), ownerTag: 'me'));
 
   Widget page(Widget child) => Scaffold(
         backgroundColor: AppColors.cream50,
@@ -40,6 +43,45 @@ void main() {
     careForAll,
     runningIn: drive,
     progress: const SyncProgress(step: SyncStep.sending, done: 200, total: 1000),
+  );
+
+  final moving = syncing(
+    careForAll,
+    inICloud: careForAll,
+    moves: const [
+      OwnSyncMove(kinds: {SyncKind.care}, profiles: {}, from: {drive: 'set'}, to: {icloud: 'icloud-set'}),
+    ],
+  );
+  void lockedInICloud(RecordingSync sync) => sync.found = (
+        copy: FoundCopy(setId: 'set', account: 'account', madeAt: DateTime(2026, 3), header: withoutPassword),
+        isMine: true,
+        hasOthers: false,
+      );
+
+  // On an iPhone, where iCloud can be chosen.
+  final onIPhones = <(String, OwnSync, Widget Function(PatientAppState s), List<String>)>[
+    (
+      'the editor, moving to iCloud',
+      syncing(careForAll, inICloud: emptyPolicy),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'storage.category.care', 'storage.in.icloud', 'storage.in.gdrive'],
+    ),
+    (
+      'the editor, on its way to iCloud',
+      moving,
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'storage.category.care'],
+    ),
+    ('the sheet, two clouds', moving, (s) => sheet((c) => showOwnSyncData(c, s)), ['open']),
+    ('turning on iCloud', notSetUp, (s) => sheet((c) => showOwnSyncSetUp(c, s, icloud)), ['open', 'ownSync.agree']),
+    ('iCloud, set up', moving, (s) => page(OwnSyncCloudSection(s: s, cloud: icloud)), const []),
+    ('Storage & cloud, two clouds', moving, (s) => sheet(showStorageSync), ['open']),
+  ];
+  final locked = (
+    'a copy without a password',
+    notSetUp,
+    (PatientAppState s) => sheet((c) => showOwnSyncSetUp(c, s, icloud)),
+    ['open'],
   );
 
   // What is opened, then what is tapped to get there.
@@ -118,7 +160,11 @@ void main() {
   ];
 
   for (final lang in [LanguageCode.en, LanguageCode.ar]) {
-    for (final (name, sync, home, taps) in screens) {
+    for (final (name, sync, home, taps, variant, prepare) in [
+      for (final (name, sync, home, taps) in screens) (name, sync, home, taps, onAndroid, null),
+      for (final (name, sync, home, taps) in onIPhones) (name, sync, home, taps, onIPhone, null),
+      (locked.$1, locked.$2, locked.$3, locked.$4, onIPhone, lockedInICloud),
+    ]) {
       group('${lang.value}: $name', () {
         Future<SemanticsHandle> pump(WidgetTester tester, {double textScale = 1, Size? size}) async {
           final handle = tester.ensureSemantics();
@@ -128,6 +174,8 @@ void main() {
             home: home,
             lang: lang,
             textScale: textScale,
+            hasPassword: prepare == null,
+            prepare: prepare,
             size: size ?? const Size(390, 2200),
           );
           await Future.forEach(taps, (id) => tapId(tester, id));
@@ -140,14 +188,14 @@ void main() {
           ('iOS tap targets', iOSTapTargetGuideline),
           ('labelled tap targets', labeledTapTargetGuideline),
         ]) {
-          testWidgets(what, (tester) async {
+          testWidgets(what, variant: variant, (tester) async {
             final handle = await pump(tester);
             await expectLater(tester, meetsGuideline(guideline));
             handle.dispose();
           });
         }
 
-        testWidgets('lays out at the largest text on a small phone', (tester) async {
+        testWidgets('lays out at the largest text on a small phone', variant: variant, (tester) async {
           final handle = await pump(tester, textScale: 2, size: const Size(320, 640));
           expect(tester.takeException(), isNull);
           handle.dispose();

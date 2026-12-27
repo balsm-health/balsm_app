@@ -4,6 +4,7 @@ import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
+import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
@@ -16,6 +17,11 @@ import '../../support/flag_overrides.dart';
 import '../../support/profiles_data_harness.dart' show backedUp;
 
 const StorageTarget drive = StorageTarget.gdrive;
+const StorageTarget icloud = StorageTarget.icloud;
+
+/// There iCloud can be chosen.
+final TargetPlatformVariant onAndroid = TargetPlatformVariant.only(TargetPlatform.android);
+final TargetPlatformVariant onIPhone = TargetPlatformVariant.only(TargetPlatform.iOS);
 
 /// Invented people: the patient, a child and an adult.
 const HealthProfileId selfId = HealthProfileId.value('test-self');
@@ -58,6 +64,8 @@ OwnSync syncing(
   DateTime? syncedAt,
   Map<String, DateTime>? agreements,
   bool isAllowed = true,
+  SyncPolicy? inICloud,
+  List<OwnSyncMove> moves = const [],
   StorageTarget? runningIn,
   SyncProgress? progress,
   bool isStopped = false,
@@ -89,7 +97,14 @@ OwnSync syncing(
                 .toList(),
           ),
         ),
+        if (inICloud != null)
+          icloud: OwnSyncCloud(
+            setId: 'icloud-set',
+            policy: inICloud,
+            syncedAt: syncedAt ?? DateTime.now().subtract(const Duration(minutes: 5, seconds: 1)),
+          ),
       },
+      moves: moves,
       profileIds: const {'test-self': 'self', 'test-child': 'test-child', 'test-adult': 'test-adult'},
       agreements: agreements ?? {'self': _at},
       paused: paused,
@@ -116,6 +131,7 @@ class RecordingSync extends OwnSyncController {
   bool allowsAccess = true;
   OwnSyncFound found = (copy: null, isMine: false, hasOthers: false);
   JoinPreview? whatHappens;
+  FoundCopy? inUse;
 
   /// Holds up what is asked until it is completed.
   Completer<void>? holds;
@@ -147,17 +163,22 @@ class RecordingSync extends OwnSyncController {
   @override
   Future<JoinPreview?> preview(StorageTarget cloud, FoundCopy copy, SyncKeys keys) async => whatHappens;
   @override
-  Future<void> turnOn(StorageTarget cloud, {String? password}) => _ask('turn on');
+  Future<void> turnOn(StorageTarget cloud, {String? password}) =>
+      _ask(password == null ? 'turn on without password' : 'turn on');
   @override
   Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys) => _ask('join');
+  @override
+  Future<FoundCopy?> copyInUse(StorageTarget cloud) async => inUse;
+  @override
+  Future<void> passwordChanged(String password) => _ask('new password');
   @override
   Future<void> syncNow() => _ask('sync now');
   @override
   void stop() => asked.add('stop');
   @override
-  Future<void> choose(Map<StorageTarget, bool> clouds, Iterable<SyncKind> kinds, {Set<String> profiles = const {}}) =>
-      _ask('choose ${clouds.values.single ? 'on' : 'off'} ${kinds.map((k) => k.name).join('+')} '
-          'for ${profiles.isEmpty ? 'all' : profiles.join('+')}');
+  Future<void> choose(Map<StorageTarget, bool> clouds, Iterable<SyncKind> kinds, {Set<String> profiles = const {}}) => _ask(
+      'choose ${clouds.entries.map((c) => '${c.key == drive ? '' : '${c.key.id} '}${c.value ? 'on' : 'off'}').join(', ')} ${kinds.map((k) => k.name).join('+')} '
+      'for ${profiles.isEmpty ? 'all' : profiles.join('+')}');
   @override
   Future<void> followAll(Iterable<SyncKind> kinds, Set<String> profiles) =>
       _ask('same ${kinds.map((k) => k.name).join('+')} for ${profiles.join('+')}');

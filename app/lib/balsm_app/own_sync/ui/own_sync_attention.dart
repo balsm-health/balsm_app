@@ -37,6 +37,7 @@ class OwnSyncAttention extends ConsumerWidget {
         ...having(OwnSyncState.needsPassword).map(
           (cloud) => OwnSyncAttentionCard(
             s: s,
+            cloud: cloud,
             id: 'password',
             title: t.at_open_title,
             answers: [(id: 'open', label: t.at_open, onTap: () => showOwnSyncUnlock(context, s, cloud))],
@@ -45,12 +46,14 @@ class OwnSyncAttention extends ConsumerWidget {
         ...having(OwnSyncState.signedOut).map(
           (cloud) => OwnSyncAttentionCard(
             s: s,
+            cloud: cloud,
             id: 'signedOut',
             title: t.st_signed_out(s.cloudName(cloud)),
+            body: cloud == StorageTarget.icloud ? t.er_icloud_out : null,
             answers: [
               (
                 id: 'connect',
-                label: t.ed_connect,
+                label: cloud == StorageTarget.icloud ? t.er_retry : t.ed_connect,
                 onTap: () async => await controller.connect(cloud) ? await controller.syncNow() : null,
               ),
             ],
@@ -59,13 +62,14 @@ class OwnSyncAttention extends ConsumerWidget {
         ...having(OwnSyncState.otherAccount).map(
           (cloud) => OwnSyncAttentionCard(
             s: s,
+            cloud: cloud,
             id: 'otherAccount',
             title: t.st_other_account(s.cloudName(cloud)),
-            body: t.at_other_body(s.cloudName(cloud)),
+            body: cloud == StorageTarget.icloud ? t.at_other_icloud : t.at_other_body(s.cloudName(cloud)),
             answers: [
               (
                 id: 'choose',
-                label: t.at_other_btn,
+                label: cloud == StorageTarget.icloud ? t.er_retry : t.at_other_btn,
                 onTap: () async =>
                     await controller.connect(cloud, otherAccount: true) ? await controller.syncNow() : null,
               ),
@@ -75,6 +79,7 @@ class OwnSyncAttention extends ConsumerWidget {
         ...having(OwnSyncState.copyGone).map(
           (cloud) => OwnSyncAttentionCard(
             s: s,
+            cloud: cloud,
             id: 'gone',
             title: t.at_gone_title,
             body: t.at_gone_body(s.cloudName(cloud)),

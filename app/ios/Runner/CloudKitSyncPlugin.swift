@@ -258,7 +258,7 @@ final class CloudKitSyncPlugin {
 
   /// Only the kind of error, and how long to wait: no text of CloudKit's.
   private static func flutterError(for error: Error) -> FlutterError {
-    let cause = cause(of: error)
+    let cause = Self.cause(of: error)
     let code: String
     var details: Any?
     switch cause?.code {

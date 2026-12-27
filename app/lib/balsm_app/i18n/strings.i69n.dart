@@ -7082,14 +7082,16 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_syncing => "Syncing here";
   String get ed_will => "Will sync";
   String get ed_will_go => "Will be removed from here";
+  String ed_moving(String cloud) => "Will be removed once it is all in $cloud";
   String get ed_connected => "Connected";
   String get ed_some_people => "Synced for some of these profiles";
   String get ed_some_kinds => "Some kinds sync here";
   String get ed_iphone => "Only on iPhone";
-  String get ed_later => "Sync to iCloud is coming later";
   String get ed_soon => "Coming soon";
   String ed_remove(String cloud) =>
       "The copy in $cloud will be deleted. It stays on this device, and on any other phone that synced it.";
+  String ed_remove_after(String from, String to) =>
+      "It is sent to $to first. When it is all there, the copy in $from will be deleted. It stays on this device.";
   String ed_changes(String kind, String names) =>
       "This changes $kind for $names.";
   String get ed_differ =>
@@ -7128,6 +7130,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get on_p2_t => "Only you can open it";
   String get on_p2_b =>
       "It is encrypted on this phone first. Google and Balsm can’t read it.";
+  String get on_p2_b_icloud =>
+      "It is encrypted on this phone first. Apple and Balsm can’t read it.";
   String get on_p3_t => "Nothing syncs until you choose";
   String get on_p3_b =>
       "After this, pick the kinds of data and the profiles. Deleting something then deletes it on your other phones too.";
@@ -7142,9 +7146,14 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get on_pw_first => "Enter your password first";
   String get on_pw_new =>
       "Next, choose a password. It opens your synced data on your other phones, and your backup.";
+  String get on_pw_icloud =>
+      "Next, choose a password. It opens your synced data on your other phones. Without one, another iPhone can open it only when iCloud Keychain is on, on both. Balsm can’t check that for you.";
+  String get on_pw_all =>
+      "The password you choose here will also open what you already sync with your other cloud.";
   String get on_pw_new_body =>
       "Your other phones need it to open your synced data. It also opens your backup.";
   String get on_btn => "Turn on sync";
+  String get on_no_password => "Turn on without a password";
   String get on_wait => "Keep this open until it is done.";
   String get on_others =>
       "Another Balsm account syncs here too. It stays separate.";
@@ -7157,11 +7166,14 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String jo_maybe(String cloud, String when) =>
       "This $cloud has synced Balsm data, started $when. Is it yours?";
   String get jo_no => "No, start my own";
+  String get jo_own => "Start a new copy instead";
   String get jo_pw =>
       "Enter the password you chose when you turned on sync or backup on your other phone.";
   String get jo_pw_wrong => "That password isn’t right. Try again.";
   String get jo_pw_lost =>
       "Forgot it? On the phone that still syncs, open Storage & sync, then the cloud, and choose a new password.";
+  String get jo_no_password =>
+      "This data has no password. It opens by itself when iCloud Keychain is on, on both iPhones. That can take a few minutes. Or, on the iPhone that syncs, open Storage & sync, then iCloud, and choose a password.";
   String get jo_open => "Open";
   String get jo_what => "What will happen";
   String jo_in(int n, String kind) =>
@@ -7179,12 +7191,15 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get er_offline => "No internet connection. Nothing was changed.";
   String er_signed_out(String cloud) =>
       "You’re signed out of $cloud. Connect again.";
+  String get er_icloud_out =>
+      "This iPhone is signed out of iCloud, or iCloud is off for Balsm. Check it in Settings, then try again.";
   String er_other_account(String cloud) =>
       "This phone is signed in to another $cloud account. Nothing was changed.";
   String er_full(String cloud) =>
       "Your $cloud is full. Free some space, then try again.";
   String er_failed(String cloud) =>
       "$cloud didn’t answer. Try again in a moment.";
+  String get er_failed_plain => "That didn’t work. Try again in a moment.";
   String get er_busy => "A restore is running. Try again when it has finished.";
   String get er_retry => "Try again";
   String ad_title(String name) => "Does $name agree?";
@@ -7238,6 +7253,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String at_other_body(String cloud) =>
       "Your synced copy is in a different $cloud account. Nothing is sent or deleted until you switch back.";
   String get at_other_btn => "Choose account";
+  String get at_other_icloud =>
+      "Your synced copy is in a different iCloud account. Nothing is sent or deleted until you switch back in the iPhone’s Settings.";
   String get at_gone_title => "The synced copy is gone";
   String at_gone_body(String cloud) =>
       "It was deleted on another phone or in $cloud. Your data is still on this device. Start again with a new copy?";
@@ -7470,6 +7487,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_will;
       case 'ed_will_go':
         return ed_will_go;
+      case 'ed_moving':
+        return ed_moving;
       case 'ed_connected':
         return ed_connected;
       case 'ed_some_people':
@@ -7478,12 +7497,12 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_some_kinds;
       case 'ed_iphone':
         return ed_iphone;
-      case 'ed_later':
-        return ed_later;
       case 'ed_soon':
         return ed_soon;
       case 'ed_remove':
         return ed_remove;
+      case 'ed_remove_after':
+        return ed_remove_after;
       case 'ed_changes':
         return ed_changes;
       case 'ed_differ':
@@ -7546,6 +7565,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return on_p2_t;
       case 'on_p2_b':
         return on_p2_b;
+      case 'on_p2_b_icloud':
+        return on_p2_b_icloud;
       case 'on_p3_t':
         return on_p3_t;
       case 'on_p3_b':
@@ -7566,10 +7587,16 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return on_pw_first;
       case 'on_pw_new':
         return on_pw_new;
+      case 'on_pw_icloud':
+        return on_pw_icloud;
+      case 'on_pw_all':
+        return on_pw_all;
       case 'on_pw_new_body':
         return on_pw_new_body;
       case 'on_btn':
         return on_btn;
+      case 'on_no_password':
+        return on_no_password;
       case 'on_wait':
         return on_wait;
       case 'on_others':
@@ -7586,12 +7613,16 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return jo_maybe;
       case 'jo_no':
         return jo_no;
+      case 'jo_own':
+        return jo_own;
       case 'jo_pw':
         return jo_pw;
       case 'jo_pw_wrong':
         return jo_pw_wrong;
       case 'jo_pw_lost':
         return jo_pw_lost;
+      case 'jo_no_password':
+        return jo_no_password;
       case 'jo_open':
         return jo_open;
       case 'jo_what':
@@ -7614,12 +7645,16 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return er_offline;
       case 'er_signed_out':
         return er_signed_out;
+      case 'er_icloud_out':
+        return er_icloud_out;
       case 'er_other_account':
         return er_other_account;
       case 'er_full':
         return er_full;
       case 'er_failed':
         return er_failed;
+      case 'er_failed_plain':
+        return er_failed_plain;
       case 'er_busy':
         return er_busy;
       case 'er_retry':
@@ -7702,6 +7737,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return at_other_body;
       case 'at_other_btn':
         return at_other_btn;
+      case 'at_other_icloud':
+        return at_other_icloud;
       case 'at_gone_title':
         return at_gone_title;
       case 'at_gone_body':

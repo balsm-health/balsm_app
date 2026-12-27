@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/flag_overrides.dart';
 
 const StorageTarget drive = StorageTarget.gdrive;
+const StorageTarget icloud = StorageTarget.icloud;
 
 class MemoryKV implements KeyValueDataSource {
   final Map<String, Object?> _values = {};
@@ -33,11 +34,16 @@ class MemoryKV implements KeyValueDataSource {
 /// A pretend phone with its own database and secure storage, syncing through
 /// a pretend cloud it may share with others. Invented data only.
 class SyncPhone {
-  SyncPhone._(this.name, this.cloud, this.db, this.folder, this.flags, {required this.user});
+  SyncPhone._(this.name, this.cloud, this.db, this.folder, this.flags, {required this.user, this.icloud});
 
   /// The phone called [name], signed in as [user] with its own self profile
   /// (`self-<name>`).
-  static Future<SyncPhone> create(MemorySyncStore cloud, {String name = 'a', String user = 'user'}) async {
+  static Future<SyncPhone> create(
+    MemorySyncStore cloud, {
+    MemorySyncStore? icloud,
+    String name = 'a',
+    String user = 'user',
+  }) async {
     final db = AppDatabase(NativeDatabase.memory());
     await db.customStatement(
       "INSERT INTO health_profile (id, user_id, is_self, updated_at) VALUES ('self-$name', '$user', 1, '1')",
@@ -49,6 +55,7 @@ class SyncPhone {
       await Directory.systemTemp.createTemp('own_sync_$name'),
       flagsWith({AppFlags.cloudBackup: true, AppFlags.ownCloudSync: true}),
       user: UserId.value(user),
+      icloud: icloud,
     );
     addTearDown(phone.dispose);
     await phone.refresh();
@@ -57,6 +64,9 @@ class SyncPhone {
 
   final String name;
   final MemorySyncStore cloud;
+
+  /// On an iPhone: the patient's iCloud, beside [cloud], their Google Drive.
+  final MemorySyncStore? icloud;
 
   /// Another account of the same provider, when the phone changed to it.
   MemorySyncStore? signedInTo;
@@ -72,7 +82,10 @@ class SyncPhone {
   bool allowsAccess = true;
 
   late final OwnSyncPorts ports = OwnSyncPorts(
-    openStore: (_) => (store: signedInTo ?? cloud, close: () async {}),
+    openStore: (at) => (
+      store: at == StorageTarget.icloud ? icloud! : signedInTo ?? cloud,
+      close: () async {},
+    ),
     connect: (_, {otherAccount = false}) async => allowsAccess,
     vault: SyncKeyVault(local: tokens),
     tokens: tokens,
@@ -83,15 +96,23 @@ class SyncPhone {
     now: () => cloud.now(),
   );
 
-  late final ProviderContainer container = ProviderContainer(
-    retry: noProviderRetry,
-    overrides: [
-      appDatabaseProvider.overrideWithValue(db),
-      currentUserIdProvider.overrideWith((_) => user),
-      featureFlagsProvider.overrideWithValue(flags),
-      ownSyncPortsProvider.overrideWithValue(ports),
-    ],
-  )..listen(ownSyncProvider, (_, __) {});
+  ProviderContainer? _container;
+  ProviderContainer get container => _container ??= ProviderContainer(
+        retry: noProviderRetry,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          currentUserIdProvider.overrideWith((_) => user),
+          featureFlagsProvider.overrideWithValue(flags),
+          ownSyncPortsProvider.overrideWithValue(ports),
+        ],
+      )..listen(ownSyncProvider, (_, __) {});
+
+  /// Balsm was killed and is opened again: only what was stored is left.
+  Future<void> reopen() async {
+    container.dispose();
+    _container = null;
+    await refresh();
+  }
 
   BackupRunLock lock() => BackupRunLock(File('${folder.path}/run.lock'));
 
@@ -127,9 +148,9 @@ class SyncPhone {
   }
 
   /// Joins the copy in the cloud with its password.
-  Future<void> joinWith([String password = 'invented-password']) async {
-    final found = await controller.find(drive, isDeviceOnly: false);
-    await controller.join(drive, found.copy!, await found.copy!.header!.openWithPassword(password));
+  Future<void> joinWith([String password = 'invented-password', StorageTarget at = drive]) async {
+    final found = await controller.find(at, isDeviceOnly: false);
+    await controller.join(at, found.copy!, await found.copy!.header!.openWithPassword(password));
   }
 
   Future<void> dispose() async {

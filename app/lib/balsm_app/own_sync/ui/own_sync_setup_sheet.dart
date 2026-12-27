@@ -181,6 +181,14 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
     }
   }
 
+  /// Whether another cloud syncs already. All of it has one password, so the
+  /// one chosen here opens that copy too.
+  bool get _syncsElsewhere => ref.read(ownSyncProvider).isOn;
+
+  /// Whether the password can be left out: iCloud Keychain may bring the key
+  /// to the patient's other iPhones. iOS does not tell whether it does.
+  bool get _isPasswordOptional => _cloud == StorageTarget.icloud && !_hasPassword;
+
   /// The password that will open the copy: the backup's, checked, or a new
   /// one. Null when it is wrong or the patient left.
   Future<String?> _passwordToUse() async {
@@ -200,19 +208,22 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
     return chosen;
   }
 
-  Future<void> _turnOn() async {
+  Future<void> _turnOn({bool hasPassword = true}) async {
     _setBusy(isBusy: true);
     final before = _view.value.step;
+    final syncedElsewhere = _syncsElsewhere;
     // The backup's service, when its password is the one chosen here.
-    final toLock = s.backup.active && !_hasPassword ? ref.read(backupServiceProvider) : null;
+    final toLock = hasPassword && s.backup.active && !_hasPassword ? ref.read(backupServiceProvider) : null;
     try {
-      final password = await _passwordToUse();
-      if (password == null) return;
+      final password = hasPassword ? await _passwordToUse() : null;
+      if (hasPassword && password == null) return;
       _show(const _Working());
       await _controller.turnOn(_cloud, password: password);
-      if (toLock != null) {
+      if (toLock != null && password != null) {
         await toLock.setPassword(password);
         await s.backup.setPasswordSet(true);
+      } else if (syncedElsewhere && password != null) {
+        await _controller.passwordChanged(password);
       }
       if (mounted) Navigator.pop(context, OwnSyncSetUp.turnedOn);
     } on Object catch (e) {
@@ -261,6 +272,8 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
                       : (_hasPassword && _password.text.isEmpty ? t.on_pw_first : null),
                   onTap: () => unawaited(_turnOn()),
                 ),
+              _Open(:final found) when !found.hasPassword =>
+                _Action(s: s, id: 'retry', label: t.er_retry, onTap: () => unawaited(_look())),
               final _Open step => _Action(
                   s: s,
                   id: 'open',
@@ -293,26 +306,46 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
                 _Failed(:final message) => [_Line(s: s, text: message, isSpoken: true)],
                 _TurnOn(:final hasOthers) => [
                     _Point(s: s, icon: LucideIcons.smartphone, title: t.on_p1_t, text: t.on_p1_b(s.cloudName(_cloud))),
-                    _Point(s: s, icon: LucideIcons.lock, title: t.on_p2_t, text: t.on_p2_b),
+                    _Point(s: s, icon: LucideIcons.lock, title: t.on_p2_t, text: _whoCannotRead),
                     _Point(s: s, icon: LucideIcons.listChecks, title: t.on_p3_t, text: t.on_p3_b),
                     if (hasOthers) _Line(s: s, text: t.on_others),
                     if (hasStopped) _Line(s: s, text: t.on_rejoin),
-                    _Line(s: s, text: _hasPassword ? t.on_pw_have_b : t.on_pw_new),
+                    _Line(
+                      s: s,
+                      text: switch (null) {
+                        _ when _hasPassword => t.on_pw_have_b,
+                        _ => _isPasswordOptional ? t.on_pw_icloud : t.on_pw_new,
+                      },
+                    ),
+                    if (_syncsElsewhere && !_hasPassword) _Line(s: s, text: t.on_pw_all),
                     if (_hasPassword) _PasswordField(s: s, controller: _password),
                     _MobileData(s: s),
                     _Agreement(s: s, value: view.agrees, onChanged: _agree),
+                    if (_isPasswordOptional)
+                      _Second(
+                        s: s,
+                        id: 'noPassword',
+                        label: t.on_no_password,
+                        blocked: view.agrees ? null : t.on_agree_first(s.gender),
+                        onTap: view.isBusy ? null : () => unawaited(_turnOn(hasPassword: false)),
+                      ),
+                  ],
+                _Open(:final found) when !found.hasPassword => [
+                    _Line(s: s, text: _whose(found)),
+                    _Line(s: s, text: t.jo_no_password, icon: LucideIcons.keyRound, isSpoken: true),
+                    _Second(s: s, id: 'notMine', label: t.jo_own, onTap: _startOwn),
                   ],
                 _Open(:final found) => [
                     _Line(s: s, text: _whose(found)),
                     _Line(s: s, text: t.jo_pw),
                     _PasswordField(s: s, controller: _password),
                     _Line(s: s, text: t.jo_pw_lost),
-                    if (!found.isMine) _NotMine(s: s, onTap: () => _show(const _TurnOn(hasOthers: true))),
+                    if (!found.isMine) _Second(s: s, id: 'notMine', label: t.jo_no, onTap: _startOwn),
                   ],
                 _Join(preview: null, :final found) => [
                     _Line(s: s, text: _whose(found)),
                     _Line(s: s, text: t.jo_unread, icon: LucideIcons.circleAlert, isSpoken: true),
-                    if (!found.isMine) _NotMine(s: s, onTap: () => _show(const _TurnOn(hasOthers: true))),
+                    if (!found.isMine) _Second(s: s, id: 'notMine', label: t.jo_no, onTap: _startOwn),
                   ],
                 final _Join step => [
                     _Line(s: s, text: _whose(step.found)),
@@ -321,7 +354,7 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
                     if (hasStopped) _Line(s: s, text: t.on_rejoin),
                     _MobileData(s: s),
                     _Agreement(s: s, value: view.agrees, onChanged: _agree),
-                    if (!step.found.isMine) _NotMine(s: s, onTap: () => _show(const _TurnOn(hasOthers: true))),
+                    if (!step.found.isMine) _Second(s: s, id: 'notMine', label: t.jo_no, onTap: _startOwn),
                   ],
               },
               if (view.error case final error?)
@@ -338,6 +371,11 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
       ),
     );
   }
+
+  void _startOwn() => _show(const _TurnOn(hasOthers: true));
+
+  String get _whoCannotRead =>
+      _cloud == StorageTarget.icloud ? s.strings.own_sync.on_p2_b_icloud : s.strings.own_sync.on_p2_b;
 
   String _whose(OwnSyncFound found) {
     final t = s.strings.own_sync;
@@ -446,24 +484,31 @@ class _Agreement extends StatelessWidget {
       );
 }
 
-class _NotMine extends StatelessWidget {
-  const _NotMine({required this.s, required this.onTap});
+/// What else can be done, under the rest.
+class _Second extends StatelessWidget {
+  const _Second({required this.s, required this.id, required this.label, required this.onTap, this.blocked});
   final PatientAppState s;
-  final VoidCallback onTap;
+  final String id;
+  final String label;
+  final VoidCallback? onTap;
+
+  /// Why it cannot be tapped yet.
+  final String? blocked;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsetsDirectional.only(top: 12),
         child: Semantics(
-          identifier: 'ownSync.notMine',
+          identifier: 'ownSync.$id',
           container: true,
           child: PButton(
-            s.strings.own_sync.jo_no,
+            label,
             block: true,
             variant: BtnVariant.ghost,
             accent: s.accent,
             ar: s.rtl,
-            onTap: onTap,
+            blockedReason: blocked,
+            onTap: blocked == null ? onTap : null,
           ),
         ),
       );

@@ -2,14 +2,18 @@ import 'package:core/own_sync.dart';
 import 'package:flutter/foundation.dart';
 
 import '../storage_target.dart';
+import 'own_sync_move.dart';
 
 /// The kinds of data that sync in this version of the app. It grows by phase
 /// (`docs/superpowers/plans/2026-12-27-own-cloud-sync.md`); a kind that is not
 /// here says in words that it cannot sync yet.
 const Set<SyncKind> kOwnSyncKinds = {SyncKind.medical, SyncKind.care};
 
-/// The clouds this version of the app can sync to.
-const Set<StorageTarget> kOwnSyncClouds = {StorageTarget.gdrive};
+/// The clouds this phone can sync to: iCloud is there only on an iPhone.
+Set<StorageTarget> get ownSyncClouds => {
+      if (defaultTargetPlatform == TargetPlatform.iOS) StorageTarget.icloud,
+      StorageTarget.gdrive,
+    };
 
 extension OwnSyncCategory on DataCategory {
   SyncKind get syncKind => SyncKind.values.byName(name);
@@ -86,6 +90,7 @@ class OwnSync {
     this.reviews = const [],
     this.unknownProfiles = const [],
     this.owed = const {},
+    this.moves = const [],
     this.addsNewProfiles = true,
     this.hasStopped = false,
     this.hasChanges = false,
@@ -121,6 +126,10 @@ class OwnSync {
   /// The clouds with a copy that is still to be deleted: they could not be
   /// reached yet.
   final Set<StorageTarget> owed;
+
+  /// Kinds on their way to another cloud: the former one keeps its copy until
+  /// the new one has all of it.
+  final List<OwnSyncMove> moves;
 
   /// "Add new profiles automatically", as last chosen on this phone: for
   /// when sync is set up.
@@ -194,8 +203,9 @@ class OwnSync {
     bool? isAllowed,
     bool? hasChanges,
     bool? isStopped,
+    List<OwnSyncMove>? moves,
   }) =>
-      _with(clouds: clouds, isAllowed: isAllowed, hasChanges: hasChanges, isStopped: isStopped);
+      _with(clouds: clouds, isAllowed: isAllowed, hasChanges: hasChanges, isStopped: isStopped, moves: moves);
 
   /// The same, with [cloud] being worked with; null when that is over.
   OwnSync working(StorageTarget? cloud, [SyncProgress? progress]) => _with(running: (cloud: cloud, progress: progress));
@@ -205,6 +215,7 @@ class OwnSync {
     bool? isAllowed,
     bool? hasChanges,
     bool? isStopped,
+    List<OwnSyncMove>? moves,
     ({StorageTarget? cloud, SyncProgress? progress})? running,
   }) =>
       OwnSync(
@@ -217,6 +228,7 @@ class OwnSync {
         reviews: reviews,
         unknownProfiles: unknownProfiles,
         owed: owed,
+        moves: moves ?? this.moves,
         addsNewProfiles: addsNewProfiles,
         hasStopped: hasStopped,
         hasChanges: hasChanges ?? this.hasChanges,

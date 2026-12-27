@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 
 import '../storage_target.dart';
+import 'own_sync.dart';
 import 'own_sync_owed.dart';
 import 'own_sync_ports.dart';
 
@@ -54,21 +55,49 @@ class OwnSyncRunner {
     bool onAnyNetwork = false,
     SyncWatch Function(StorageTarget cloud) watch = _unwatched,
   }) async {
+    await leaveOtherClouds();
     final copies = await this.copies();
     if (!onAnyNetwork && !await ports.mayUseNetwork()) {
       await _finishLook(waits: waits);
       return Map.fromEntries(await Future.wait(copies.keys.map((c) async => MapEntry(c, await _waiting(c)))));
     }
     try {
-      return await alone(waits: waits, () async {
-        final results = <StorageTarget, SyncRunResult>{};
-        await Future.forEach(copies.entries, (c) async => results[c.key] = await _runIn(c.value, watch(c.key)));
-        return results;
-      });
+      return await alone(waits: waits, () => _relay(copies, watch));
     } on OwnSyncBusyException {
       return null;
     }
   }
+
+  /// Runs in each cloud, and again in those that ran before another one
+  /// brought something: it goes on to them now, not at the next run.
+  Future<Map<StorageTarget, SyncRunResult>> _relay(
+    Map<StorageTarget, OwnSyncCopy> copies,
+    SyncWatch Function(StorageTarget cloud) watch,
+  ) async {
+    final results = <StorageTarget, SyncRunResult>{};
+    Future<void> pass(Iterable<StorageTarget> clouds, int left) async {
+      final behind = <StorageTarget>{};
+      await Future.forEach(clouds, (cloud) async {
+        final result = await _runIn(copies[cloud]!, watch(cloud));
+        final hadNews = results[cloud]?.hasNews ?? false;
+        results[cloud] = hadNews ? result.withNews() : result;
+        behind.remove(cloud);
+        if (result.hasNews) behind.addAll(copies.keys.where((c) => c != cloud));
+      });
+      final again = behind.where((c) => results[c] != null && !_isOutOfReach(results[c]!.state));
+      if (again.isNotEmpty && left > 0) await pass(again.toList(), left - 1);
+    }
+
+    await pass(copies.keys, _passes);
+    return results;
+  }
+
+  /// More than two clouds bring news in turn only when something is changed
+  /// meanwhile; that can wait for the next run.
+  static const _passes = 2;
+
+  /// What stops a whole cloud is not over a moment later.
+  static bool _isOutOfReach(OwnSyncState state) => state.index <= OwnSyncState.failed.index;
 
   /// What needs no network is not put off.
   Future<void> _finishLook({required bool waits}) async {
@@ -80,6 +109,16 @@ class OwnSyncRunner {
   }
 
   static SyncWatch _unwatched(StorageTarget _) => const SyncWatch();
+
+  /// A backup of an iPhone, restored on an Android phone, brings a copy in a
+  /// cloud that this phone does not have. It is left to the other phones.
+  Future<void> leaveOtherClouds() async {
+    final others = (await copies()).values.where((c) => !ownSyncClouds.contains(c.cloud));
+    await Future.forEach(others, (copy) async {
+      await engine.stopHere(copy.cloud.id);
+      await _owed.leave(copy.setId);
+    });
+  }
 
   /// The copies this phone uses.
   Future<Map<StorageTarget, OwnSyncCopy>> copies() async => (await engine.copies()).map((id, copy) {

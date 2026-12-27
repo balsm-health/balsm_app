@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_setup_sheet.dart';
+import 'package:app/balsm_app/storage_target.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:flutter/widgets.dart';
@@ -22,6 +23,7 @@ void main() {
     OwnSync sync = notSetUp,
     BackupTarget? backup = BackupTarget.drive,
     bool hasPassword = true,
+    StorageTarget cloud = drive,
     void Function(RecordingSync sync)? prepare,
   }) async {
     final screen = await SyncScreen.pump(
@@ -30,7 +32,7 @@ void main() {
       backup: backup,
       hasPassword: hasPassword,
       prepare: prepare,
-      home: (s) => Opener((context) => showOwnSyncSetUp(context, s, drive)),
+      home: (s) => Opener((context) => showOwnSyncSetUp(context, s, cloud)),
     );
     await tapId(tester, 'open');
     return screen;
@@ -118,6 +120,107 @@ void main() {
         sync: OwnSync(isAllowed: true, isReady: true, profileIds: notSetUp.profileIds, hasStopped: true),
       );
       expect(find.textContaining('Sync was on here before.'), findsOneWidget);
+    });
+  });
+
+  group('iCloud', () {
+    Future<SyncScreen> openICloud(WidgetTester tester, [void Function(RecordingSync sync)? prepare]) =>
+        open(tester, cloud: icloud, backup: null, hasPassword: false, prepare: prepare);
+
+    FoundCopy withoutPassword(SyncSetHeader header) =>
+        FoundCopy(setId: 'set', account: 'account', madeAt: DateTime(2026, 3), header: header);
+
+    testWidgets('says that Apple cannot read it', variant: onIPhone, (tester) async {
+      await openICloud(tester);
+      expect(find.textContaining('Apple and Balsm can’t read it.'), findsOneWidget);
+    });
+
+    testWidgets('never says that Keychain is on', variant: onIPhone, (tester) async {
+      await openICloud(tester);
+      expect(find.textContaining('Balsm can’t check that for you.'), findsOneWidget);
+    });
+
+    testWidgets('can go without a password', variant: onIPhone, (tester) async {
+      final screen = await openICloud(tester);
+      await tapId(tester, 'ownSync.agree');
+      await tapId(tester, 'ownSync.noPassword');
+      expect(screen.sync.asked, ['connect', 'turn on without password']);
+    });
+
+    testWidgets('but not without the consent', variant: onIPhone, (tester) async {
+      await openICloud(tester);
+      expect(tester.getSemantics(byId('ownSync.noPassword')).hint, 'Tick that you agree first');
+    });
+
+    testWidgets("uses the backup's password when there is one", variant: onIPhone, (tester) async {
+      await open(tester, cloud: icloud);
+      expect(byId('ownSync.noPassword'), findsNothing);
+    });
+
+    testWidgets('Google Drive always needs a password', (tester) async {
+      await open(tester, backup: null, hasPassword: false);
+      expect(byId('ownSync.noPassword'), findsNothing);
+    });
+
+    group('beside Google Drive', () {
+      Future<SyncScreen> second(WidgetTester tester) =>
+          open(tester, sync: syncing(careForAll), cloud: icloud, backup: null, hasPassword: false);
+
+      testWidgets('says that the password will open both', variant: onIPhone, (tester) async {
+        await second(tester);
+        expect(find.textContaining('will also open what you already sync'), findsOneWidget);
+      });
+
+      testWidgets('and makes it so', variant: onIPhone, (tester) async {
+        final screen = await second(tester);
+        await tapId(tester, 'ownSync.agree');
+        await tapId(tester, 'ownSync.turnOn');
+        await tester.enterText(find.byType(EditableText).first, 'invented-password');
+        await tester.enterText(find.byType(EditableText).last, 'invented-password');
+        await tapId(tester, 'backup.passwordSaved');
+        await tapId(tester, 'backup.passwordSave');
+        expect(screen.sync.asked, ['connect', 'turn on', 'new password']);
+      });
+
+      testWidgets('without a password the other one stays', variant: onIPhone, (tester) async {
+        final screen = await second(tester);
+        await tapId(tester, 'ownSync.agree');
+        await tapId(tester, 'ownSync.noPassword');
+        expect(screen.sync.asked, ['connect', 'turn on without password']);
+      });
+    });
+
+    testWidgets('signed out, it says where to look', variant: onIPhone, (tester) async {
+      await openICloud(tester, (sync) => sync.fails = const SyncSignedOutException());
+      expect(find.textContaining('This iPhone is signed out of iCloud'), findsOneWidget);
+    });
+
+    group('with a copy that has no password and whose key is not here', () {
+      late SyncSetHeader locked;
+      setUpAll(() async => locked = await SyncSetHeader.create(SyncKeys.generate(), ownerTag: 'me'));
+      void found(RecordingSync sync) => sync.found = (copy: withoutPassword(locked), isMine: true, hasOthers: false);
+
+      testWidgets('asks for none', variant: onIPhone, (tester) async {
+        await openICloud(tester, found);
+        expect(byId('ownSync.password'), findsNothing);
+      });
+
+      testWidgets('says what brings the key', variant: onIPhone, (tester) async {
+        await openICloud(tester, found);
+        expect(find.textContaining('It opens by itself when iCloud Keychain is on, on both iPhones.'), findsOneWidget);
+      });
+
+      testWidgets('can be tried again', variant: onIPhone, (tester) async {
+        final screen = await openICloud(tester, found);
+        await tapId(tester, 'ownSync.retry');
+        expect(screen.sync.asked, ['connect', 'connect']);
+      });
+
+      testWidgets('can be left for a new one', variant: onIPhone, (tester) async {
+        await openICloud(tester, found);
+        await tapId(tester, 'ownSync.notMine');
+        expect(byId('ownSync.turnOn'), findsOneWidget);
+      });
     });
   });
 

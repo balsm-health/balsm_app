@@ -7452,14 +7452,16 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ed_syncing => "تتم المزامنة";
   String get ed_will => "ستتم المزامنة";
   String get ed_will_go => "ستُزال من هنا";
+  String ed_moving(String cloud) => "سيُحذف من هنا بعد أن يصل كله إلى $cloud";
   String get ed_connected => "مربوط";
   String get ed_some_people => "تتم المزامنة لبعض هذه الملفات";
   String get ed_some_kinds => "تتم مزامنة بعض الأنواع هنا";
   String get ed_iphone => "على آيفون فقط";
-  String get ed_later => "المزامنة مع آي كلاود قادمة لاحقًا";
   String get ed_soon => "قريبًا";
   String ed_remove(String cloud) =>
       "ستُحذف النسخة من $cloud. تبقى على هذا الجهاز، وعلى أي هاتف آخر زامنها.";
+  String ed_remove_after(String from, String to) =>
+      "يُرسل أولًا إلى $to. وبعد أن يصل كله، تُحذف النسخة من $from. وتبقى بياناتك على هذا الجهاز.";
   String ed_changes(String kind, String names) =>
       "هذا يغيّر «$kind» لـ $names.";
   String get ed_differ => "اختياراتهم الحالية مختلفة، وستصبح واحدة.";
@@ -7497,6 +7499,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get on_p2_t => "لا يفتحها أحد غيرك";
   String get on_p2_b =>
       "تُشفَّر على هذا الهاتف أولًا. لا يستطيع جوجل ولا بلسم قراءتها.";
+  String get on_p2_b_icloud =>
+      "تُشفَّر على هذا الهاتف أولًا. لا تستطيع Apple ولا بلسم قراءتها.";
   String get on_p3_t => "لا شيء يُزامَن قبل اختيارك";
   String get on_p3_b =>
       "بعد ذلك يأتي اختيار أنواع البيانات والملفات. ومن وقتها، ما يُحذف هنا يُحذف من هواتفك الأخرى أيضًا.";
@@ -7512,9 +7516,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get on_pw_first => "أدخل كلمة المرور أولًا";
   String get on_pw_new =>
       "الخطوة التالية هي اختيار كلمة مرور. تفتح بياناتك المتزامنة على هواتفك الأخرى، ونسختك الاحتياطية.";
+  String get on_pw_icloud =>
+      "التالي: كلمة مرور تفتح بياناتك على هواتفك الأخرى. بدونها، لا يفتحها آيفون آخر إلا إذا كانت سلسلة مفاتيح آي كلاود تعمل على الجهازين. ولا يستطيع بلسم التأكد من ذلك.";
+  String get on_pw_all =>
+      "كلمة المرور هذه ستفتح أيضًا ما تتم مزامنته الآن مع سحابتك الأخرى.";
   String get on_pw_new_body =>
       "تحتاجها هواتفك الأخرى لفتح بياناتك المتزامنة. وتفتح نسختك الاحتياطية أيضًا.";
   String get on_btn => "تشغيل المزامنة";
+  String get on_no_password => "تشغيل بدون كلمة مرور";
   String get on_wait => "أبقِ هذه الشاشة مفتوحة حتى ينتهي ذلك.";
   String get on_others =>
       "حساب بلسم آخر يستخدم المزامنة هنا أيضًا. ويبقى منفصلًا.";
@@ -7527,11 +7536,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String jo_maybe(String cloud, String when) =>
       "في $cloud هذا بيانات بلسم متزامنة، بدأت $when. هل هي لك؟";
   String get jo_no => "لا، أريد مزامنة جديدة";
+  String get jo_own => "بدء نسخة جديدة";
   String get jo_pw =>
       "المطلوب كلمة المرور التي اخترتها عند تشغيل المزامنة أو النسخ الاحتياطي على هاتفك الآخر.";
   String get jo_pw_wrong => "كلمة المرور غير صحيحة. يمكنك المحاولة مرة أخرى.";
   String get jo_pw_lost =>
       "إن نسيتها: من الهاتف الذي ما زال يزامن، يمكن اختيار كلمة مرور جديدة من «التخزين والمزامنة» ثم السحابة.";
+  String get jo_no_password =>
+      "هذه البيانات بلا كلمة مرور. تُفتح وحدها إذا كانت سلسلة مفاتيح آي كلاود تعمل على الجهازين، وقد يأخذ ذلك بضع دقائق. ويمكن أيضًا اختيار كلمة مرور على الآيفون الآخر: التخزين والمزامنة، ثم آي كلاود.";
   String get jo_open => "فتح";
   String get jo_what => "ما سيحدث";
   String jo_in(int n, String kind) =>
@@ -7549,11 +7561,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get er_offline => "لا يوجد اتصال بالإنترنت. لم يتغيّر شيء.";
   String er_signed_out(String cloud) =>
       "تم تسجيل الخروج من $cloud. يلزم الربط مرة أخرى.";
+  String get er_icloud_out =>
+      "هذا الآيفون غير متصل بحساب آي كلاود، أو آي كلاود متوقف لبلسم. تلزم مراجعة الإعدادات ثم المحاولة مرة أخرى.";
   String er_other_account(String cloud) =>
       "الهاتف على حساب $cloud آخر. لم يتغيّر شيء.";
   String er_full(String cloud) =>
       "مساحة $cloud ممتلئة. يلزم توفير مساحة ثم المحاولة مرة أخرى.";
   String er_failed(String cloud) => "لم يستجب $cloud. يمكنك المحاولة بعد قليل.";
+  String get er_failed_plain => "لم ينجح ذلك. يمكنك المحاولة بعد قليل.";
   String get er_busy => "هناك استعادة تعمل الآن. يمكنك المحاولة بعد انتهائها.";
   String get er_retry => "محاولة أخرى";
   String ad_title(String name) => "هل وافق صاحب ملف $name؟";
@@ -7608,6 +7623,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String at_other_body(String cloud) =>
       "نسختك المتزامنة في حساب $cloud آخر. لن يُرسل أو يُحذف شيء قبل الرجوع إليه.";
   String get at_other_btn => "اختيار الحساب";
+  String get at_other_icloud =>
+      "نسختك في حساب آي كلاود آخر. لن يُرسل أو يُحذف أي شيء قبل العودة إليه من إعدادات الآيفون.";
   String get at_gone_title => "النسخة المتزامنة لم تعد موجودة";
   String at_gone_body(String cloud) =>
       "حُذفت من هاتف آخر أو من $cloud. ما زالت بياناتك على هذا الجهاز. هل نبدأ بنسخة جديدة؟";
@@ -7851,6 +7868,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_will;
       case 'ed_will_go':
         return ed_will_go;
+      case 'ed_moving':
+        return ed_moving;
       case 'ed_connected':
         return ed_connected;
       case 'ed_some_people':
@@ -7859,12 +7878,12 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_some_kinds;
       case 'ed_iphone':
         return ed_iphone;
-      case 'ed_later':
-        return ed_later;
       case 'ed_soon':
         return ed_soon;
       case 'ed_remove':
         return ed_remove;
+      case 'ed_remove_after':
+        return ed_remove_after;
       case 'ed_changes':
         return ed_changes;
       case 'ed_differ':
@@ -7927,6 +7946,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return on_p2_t;
       case 'on_p2_b':
         return on_p2_b;
+      case 'on_p2_b_icloud':
+        return on_p2_b_icloud;
       case 'on_p3_t':
         return on_p3_t;
       case 'on_p3_b':
@@ -7947,10 +7968,16 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return on_pw_first;
       case 'on_pw_new':
         return on_pw_new;
+      case 'on_pw_icloud':
+        return on_pw_icloud;
+      case 'on_pw_all':
+        return on_pw_all;
       case 'on_pw_new_body':
         return on_pw_new_body;
       case 'on_btn':
         return on_btn;
+      case 'on_no_password':
+        return on_no_password;
       case 'on_wait':
         return on_wait;
       case 'on_others':
@@ -7967,12 +7994,16 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return jo_maybe;
       case 'jo_no':
         return jo_no;
+      case 'jo_own':
+        return jo_own;
       case 'jo_pw':
         return jo_pw;
       case 'jo_pw_wrong':
         return jo_pw_wrong;
       case 'jo_pw_lost':
         return jo_pw_lost;
+      case 'jo_no_password':
+        return jo_no_password;
       case 'jo_open':
         return jo_open;
       case 'jo_what':
@@ -7995,12 +8026,16 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return er_offline;
       case 'er_signed_out':
         return er_signed_out;
+      case 'er_icloud_out':
+        return er_icloud_out;
       case 'er_other_account':
         return er_other_account;
       case 'er_full':
         return er_full;
       case 'er_failed':
         return er_failed;
+      case 'er_failed_plain':
+        return er_failed_plain;
       case 'er_busy':
         return er_busy;
       case 'er_retry':
@@ -8083,6 +8118,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return at_other_body;
       case 'at_other_btn':
         return at_other_btn;
+      case 'at_other_icloud':
+        return at_other_icloud;
       case 'at_gone_title':
         return at_gone_title;
       case 'at_gone_body':

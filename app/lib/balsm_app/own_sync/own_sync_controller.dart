@@ -9,6 +9,7 @@ import '../storage_target.dart';
 import 'adult_agreement.dart';
 import 'own_sync.dart';
 import 'own_sync_choices.dart';
+import 'own_sync_move.dart';
 import 'own_sync_owed.dart';
 import 'own_sync_ports.dart';
 import 'own_sync_runner.dart';
@@ -27,6 +28,12 @@ typedef OwnSyncFound = ({
   bool hasOthers,
 });
 
+extension OwnSyncFoundPassword on OwnSyncFound {
+  /// Whether a password opens it. On an iPhone it may have none: then only
+  /// iCloud Keychain brings the key here.
+  bool get hasPassword => copy?.header?.password != null;
+}
+
 /// The signed-in account's sync, while it is signed in.
 class _Work {
   _Work(this.runner, this.db);
@@ -42,6 +49,7 @@ class _Work {
 
   OwnSyncEngine get engine => runner.engine;
   OwnSyncPorts get ports => runner.ports;
+  OwnSyncMoves get moves => OwnSyncMoves(ports.tokens, runner.userId);
 }
 
 /// Everything the screens can do with own-cloud sync, and what it is doing.
@@ -105,6 +113,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     final work = _work;
     if (work == null || work.isEnded) return;
     final engine = work.engine;
+    await work.runner.leaveOtherClouds();
     final copies = await work.runner.copies();
     final clouds = await Future.wait(
       copies.entries.map((c) async {
@@ -123,6 +132,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     final inUse = await syncedCopiesInUse(work.db);
     final owed = (await OwnSyncOwed(work.ports).copiesToDelete(inUse: inUse)).map((c) => c.cloud).toSet();
     final addsNewProfiles = await work.ports.prefs.addsNewProfiles();
+    final moves = await work.moves.all();
     if (!ref.mounted || work.isEnded) return;
     state = OwnSync(
       isAllowed: ownSyncOn(ref.read(featureFlagsProvider)),
@@ -147,6 +157,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       reviews: reviews,
       unknownProfiles: unknown,
       owed: owed,
+      moves: moves,
       addsNewProfiles: addsNewProfiles,
       hasStopped: hasStopped,
       hasChanges: hasChanges,
@@ -291,6 +302,8 @@ class OwnSyncController extends Notifier<OwnSync> {
             chosen == null ? policy.withPeople(edits, people, addsNew: addsNew) : policy.like(chosen, edits),
       );
       if (former == null) return;
+      final now = (await work.runner.copies())[cloud]!.setId;
+      await work.moves.keep((await work.moves.all()).map((m) => m.renaming(former.setId, now)));
       await OwnSyncOwed(work.ports).forget(former.setId, everywhere: true);
       await OwnSyncOwed(work.ports).retry(inUse: await syncedCopiesInUse(work.db));
     });
@@ -341,19 +354,95 @@ class OwnSyncController extends Notifier<OwnSync> {
         if (work.isStopped && !isAsked) return;
         work.isStopped = false;
         state = state.copyWith(isStopped: false);
-        final results = await work.runner.run(
-          waits: isAsked,
-          onAnyNetwork: onAnyNetwork,
-          watch: (cloud) => _watchOf(work, cloud),
-        );
-        if (!ref.mounted || work.isEnded) return;
-        state = state.working(null).copyWith(
-              isStopped: work.isStopped,
-              clouds: state.clouds.map((t, c) => MapEntry(t, results?[t] == null ? c : c.withResult(results![t]!))),
-            );
-        if (results?.values.any((r) => r.hasNews) ?? false) ref.read(dataRevisionProvider.notifier).dataChanged();
-        await refresh();
+        Future<bool> run() => _run(work, waits: isAsked, onAnyNetwork: onAnyNetwork);
+        // What was taken off a cloud is deleted there right away.
+        if (await run() && await _finishMoves(work)) await run();
       });
+
+  /// Gives whether it ran to its end.
+  Future<bool> _run(_Work work, {required bool waits, required bool onAnyNetwork}) async {
+    final results = await work.runner.run(
+      waits: waits,
+      onAnyNetwork: onAnyNetwork,
+      watch: (cloud) => _watchOf(work, cloud),
+    );
+    if (!ref.mounted || work.isEnded) return false;
+    state = state.working(null).copyWith(
+          isStopped: work.isStopped,
+          clouds: state.clouds.map((t, c) => MapEntry(t, results?[t] == null ? c : c.withResult(results![t]!))),
+        );
+    if (results?.values.any((r) => r.hasNews) ?? false) ref.read(dataRevisionProvider.notifier).dataChanged();
+    await refresh();
+    return results != null && !work.isStopped && !work.isEnded && ref.mounted;
+  }
+
+  /// Takes what has arrived in its new cloud off the former one. "Arrived":
+  /// the last run found nothing left to send or to fetch on either side, and
+  /// a second, separate look at the new copy opens every item of this phone
+  /// there. Until then both have it. Gives whether any was finished.
+  Future<bool> _finishMoves(_Work work) async {
+    final moves = await work.moves.all();
+    if (moves.isEmpty) return false;
+    final over = moves.where((m) => !_isStillMeant(m)).toSet();
+    final arrived = <OwnSyncMove>[];
+    await Future.forEach(moves.where((m) => !over.contains(m)), (move) async {
+      if (await _hasArrived(work, move)) arrived.add(move);
+    });
+    if (work.isEnded || !ref.mounted) return false;
+    // The patient may have chosen again meanwhile.
+    final done = (await work.moves.all()).where(arrived.contains).toList();
+    // First the choice, then the note of it: cut short in between, the choice
+    // is made again, which changes nothing.
+    await Future.forEach(done, (move) => _choosing(move.from.keys, move.kinds, move.profiles, isOn: false));
+    await work.moves.keep((await work.moves.all()).where((m) => !done.contains(m) && !over.contains(m)));
+    await refresh();
+    return done.isNotEmpty;
+  }
+
+  /// Not when the new cloud was turned off for them, or either copy changed.
+  bool _isStillMeant(OwnSyncMove move) {
+    bool isInUse(MapEntry<StorageTarget, String> copy) => state.clouds[copy.key]?.setId == copy.value;
+    final choices = OwnSyncChoices(state.copyWith(moves: const []), profiles: move.profiles);
+    return move.to.isNotEmpty &&
+        move.from.entries.every(isInUse) &&
+        move.to.entries.every(isInUse) &&
+        move.to.keys.every((cloud) => move.kinds.every((kind) => choices.inCloud(cloud, kind) == SyncSelection.on));
+  }
+
+  Future<bool> _hasArrived(_Work work, OwnSyncMove move) async {
+    OwnSyncState now(StorageTarget cloud) => state.clouds[cloud]!.stateOf(
+          (kind, profile) =>
+              move.kinds.any((k) => k.name == kind) && (move.profiles.isEmpty || move.profiles.contains(profile)),
+          isRunning: false,
+          hasChanges: state.hasChanges,
+        );
+    // A full cloud takes nothing more, but what it has was read.
+    final isRead = move.from.keys.every((c) => const {OwnSyncState.synced, OwnSyncState.cloudFull}.contains(now(c)));
+    if (!isRead || move.to.keys.any((c) => now(c) != OwnSyncState.synced)) return false;
+    final looks = await Future.wait(
+      move.to.entries.map((to) => _isAllThere(work, cloud: to.key, setId: to.value, kinds: move.kinds)),
+    );
+    return looks.every((isThere) => isThere);
+  }
+
+  Future<bool> _isAllThere(
+    _Work work, {
+    required StorageTarget cloud,
+    required String setId,
+    required Set<SyncKind> kinds,
+  }) async {
+    final keys = await work.ports.vault.read(setId);
+    if (keys == null) return false;
+    try {
+      final look = await work.runner.withStore(
+        cloud,
+        (store) => work.engine.preview(store: store, setId: setId, keys: keys),
+      );
+      return look != null && kinds.every((kind) => (look.leaving[kind] ?? 0) == 0);
+    } on SyncStoreException {
+      return false;
+    }
+  }
 
   /// Stops the work under way. What was done stays; "Sync now" carries on.
   void stop() {
@@ -373,28 +462,59 @@ class OwnSyncController extends Notifier<OwnSync> {
   // Choices.
 
   /// Turns [kinds] on or off in each of [clouds], for [profiles] (ids in the
-  /// cloud; empty means "All profiles"), and syncs.
+  /// cloud; empty means "All profiles"), and syncs. On in one and off in
+  /// another is a move: off waits until the new one has everything.
   Future<void> choose(
     Map<StorageTarget, bool> clouds,
     Iterable<SyncKind> kinds, {
     Set<String> profiles = const {},
   }) async {
+    final work = _mustWork;
+    final on = clouds.keys.where((cloud) => clouds[cloud]!).toSet();
+    final off = clouds.keys.toSet().difference(on);
+    Map<StorageTarget, String> copies(Set<StorageTarget> of) => {
+          for (final cloud in of)
+            if (state.clouds[cloud]?.setId case final setId?) cloud: setId,
+        };
+    final isMove = on.isNotEmpty && off.isNotEmpty;
+    // Noted first: cut short before anything is on in the new cloud, there is
+    // nothing to move, and the note goes.
+    await work.moves.keep([
+      ...await _movesWithout(kinds, profiles, clouds.keys),
+      if (isMove) OwnSyncMove(kinds: kinds.toSet(), profiles: profiles, from: copies(off), to: copies(on)),
+    ]);
+    await _choosing(on, kinds, profiles, isOn: true);
+    if (!isMove) await _choosing(off, kinds, profiles, isOn: false);
+    await _syncChosen();
+  }
+
+  /// The moves under way, without what is chosen again.
+  Future<Iterable<OwnSyncMove>> _movesWithout(
+    Iterable<SyncKind> kinds,
+    Set<String> profiles,
+    Iterable<StorageTarget> clouds,
+  ) async =>
+      (await _mustWork.moves.all()).expand((m) => m.except(kinds.toSet(), profiles, clouds.toSet()));
+
+  Future<void> _choosing(
+    Iterable<StorageTarget> clouds,
+    Iterable<SyncKind> kinds,
+    Set<String> profiles, {
+    required bool isOn,
+  }) async {
     final mayTakePart = await _mayTakePart(_mustWork);
-    await _changeChoices(
-      clouds.keys,
-      (cloud, policy, edits) => policy.choosing(
-        edits,
-        kinds: kinds,
-        profiles: profiles,
-        mayTakePart: mayTakePart,
-        isOn: clouds[cloud]!,
-      ),
+    await _editChoices(
+      clouds,
+      (_, policy, edits) =>
+          policy.choosing(edits, kinds: kinds, profiles: profiles, mayTakePart: mayTakePart, isOn: isOn),
     );
   }
 
   /// "Use the same as all profiles", in every cloud.
   Future<void> followAll(Iterable<SyncKind> kinds, Set<String> profiles) async {
-    final mayTakePart = await _mayTakePart(_mustWork);
+    final work = _mustWork;
+    final mayTakePart = await _mayTakePart(work);
+    await work.moves.keep(await _movesWithout(kinds, profiles, state.clouds.keys));
     await _changeChoices(
       state.clouds.keys,
       (_, policy, edits) => policy.followingAll(edits, kinds: kinds, profiles: profiles, mayTakePart: mayTakePart),
@@ -421,6 +541,14 @@ class OwnSyncController extends Notifier<OwnSync> {
     Iterable<StorageTarget> clouds,
     SyncPolicy Function(StorageTarget cloud, SyncPolicy policy, PolicyEdits edits) change,
   ) async {
+    if (await _editChoices(clouds, change)) await _syncChosen();
+  }
+
+  /// Without syncing yet. False when there was nothing to change.
+  Future<bool> _editChoices(
+    Iterable<StorageTarget> clouds,
+    SyncPolicy Function(StorageTarget cloud, SyncPolicy policy, PolicyEdits edits) change,
+  ) async {
     final work = _mustWork;
     final readable = clouds.where((c) => state.clouds[c]?.policy != null).toList();
     await Future.forEach(readable, (cloud) async {
@@ -428,7 +556,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       await work.ports.prefs.setDue(state.clouds[cloud]!.setId);
     });
     await refresh();
-    if (readable.isNotEmpty) await _syncChosen();
+    return readable.isNotEmpty;
   }
 
   // "Same person?", "Were these deleted on purpose?", "Changed on two phones"
@@ -555,6 +683,7 @@ Future<void> endOwnSyncOf(
     // deleted with the rest later.
     await stop();
   }
+  await OwnSyncMoves(ports.tokens, userId).keep(const []);
   await ports.prefs.setOn(false);
   await ports.onSwitched();
   await Future.forEach(

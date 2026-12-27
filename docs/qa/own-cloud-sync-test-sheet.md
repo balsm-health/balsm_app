@@ -34,11 +34,35 @@ now**, first on the phone that changed something, then on the other.
 | 22 | A: Start again with a new password; B: join | Both the same again | |
 | 23 | A: restore an old backup, "Add what's missing" | Says how many deleted items were not brought back | |
 | 24 | A: Disconnect → Delete the copy for all my phones | B says the copy is gone. Both keep their data | |
-| 25 | Repeat 1 to 8 with an iPhone as B | The same; iCloud says "Sync to iCloud is coming later" | |
+| 25 | Repeat 1 to 8 with an iPhone as B, with Google Drive | The same. On A, iCloud is grey: "Only on iPhone" | |
 | 26 | A: sign out of the Google account on the phone and use another one; Sync now | "Another Google Drive account is in use". Nothing appears in the other account. Choose the first one again: it syncs | |
 | 27 | A: during set-up tap Stop, edit an allergy, go offline, kill Balsm, open it, go online | The edit reaches B, or both versions are asked about. It is never lost silently | |
 | 28 | A: tick a cloud, then use Back, and the X | "Save your change?" both times | |
 | 29 | TalkBack and VoiceOver on Profiles and data, in English and Arabic | Every chip, tick and switch says what it is and its state | |
+
+## iCloud: two iPhones
+
+**You need:** iPhones C and D with the same build, both flags on, both signed in to one **test** Apple Account and the
+same Balsm test account, on Wi-Fi. For 40 to 42 also phone A with the test Google account, which C uses too. Row 43
+needs a TestFlight build after `SyncObject` was deployed to Production.
+
+| # | Do | Expect | OK |
+|---|---|---|---|
+| 30 | C: Care team → Connect iCloud. Agree, choose a password, tick iCloud, Save & sync | No question from Apple. "Apple and Balsm can't read it". Then "Synced just now" | |
+| 31 | D, iCloud Keychain on: the same Connect | "You already sync here", without a password when Keychain brought the key, otherwise with it. Both are right | |
+| 32 | D: Join. Change a provider on D, sync both | C shows it | |
+| 33 | iCloud Keychain off on both. C: delete the copy, turn on again **without** a password. D: Connect | D says that the data has no password and what brings the key. "Try again" works; it is never opened by itself | |
+| 34 | C: Storage & sync → iCloud → Choose a new password. D: Try again | D asks for the password, and it opens | |
+| 35 | C: sign out of iCloud in Settings, open Balsm, Sync now | "Signed out of iCloud. Not syncing", with where to look. Nothing is lost. Sign in again: it syncs | |
+| 36 | C: sign in to another Apple Account, Sync now | "Signed in to another iCloud account". Nothing appears there. Back to the first: it syncs | |
+| 37 | C: Settings → your name → iCloud → Manage storage → Balsm → delete | "The synced copy is gone" within some minutes, never made again by itself. This also deletes an iCloud backup | |
+| 38 | C: Start again. D: join | Both the same again | |
+| 39 | C: with 500 or more invented items, turn a kind on, and put C in flight mode half way; online again | It goes on. Nothing is missing or doubled | |
+| 40 | C: Connect Google Drive as well and tick both clouds. A: change a provider. C: Sync now. D: Sync now | D has A's change, through C. After two more syncs without changes nothing is sent any more | |
+| 41 | C: only Google Drive ticked for Care team. Tick iCloud, untick Drive, Save | "Will be removed once it is all in iCloud", then it is gone from Drive. C and D have everything; A says it was turned off on the other phone and keeps its data | |
+| 42 | As 41, but kill Balsm right after Save, or go offline. Open it again, online | The move is finished by itself. At no time is the data in neither cloud | |
+| 43 | 30 to 32 with the TestFlight build, with one item over 700 KB when phase 5 is there | The same | |
+| 44 | VoiceOver on the set-up sheet and on the row of iCloud, in English and Arabic | "Turn on without a password" says why it waits; the row says that it will be removed, and when | |
 
 Write down for each phone: model, version, and how long steps 3 and 7 took. Report anything that is not as expected with
 its number.

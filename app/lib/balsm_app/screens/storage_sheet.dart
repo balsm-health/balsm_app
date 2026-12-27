@@ -281,7 +281,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
           _CareCloudRow(s: s, ref: ref),
         ],
         // Switched off, what was synced before can still be deleted.
-        if (!sync.isAllowed || !flagsOn) ...kOwnSyncClouds.map((t) => OwnSyncCloudSection(s: s, cloud: t)),
+        if (!sync.isAllowed || !flagsOn) ...ownSyncClouds.map((t) => OwnSyncCloudSection(s: s, cloud: t)),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
