@@ -22,7 +22,7 @@ class OwnSyncAttentionCard extends StatefulWidget {
     super.key,
     this.body,
     this.icon = LucideIcons.circleAlert,
-    this.child,
+    this.notes = const {},
   });
 
   final PatientAppState s;
@@ -30,7 +30,9 @@ class OwnSyncAttentionCard extends StatefulWidget {
   final IconData icon;
   final String title;
   final String? body;
-  final Widget? child;
+
+  /// Lines above answers, by their id.
+  final Map<String, String> notes;
   final List<OwnSyncCardAnswer> answers;
 
   @override
@@ -89,7 +91,6 @@ class _OwnSyncAttentionCardState extends State<OwnSyncAttentionCard> {
           ),
           if (widget.body case final body?)
             Padding(padding: const EdgeInsetsDirectional.only(top: 6), child: Text(body, style: ink)),
-          if (widget.child case final child?) child,
           if (_error case final error?)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 6),
@@ -98,18 +99,28 @@ class _OwnSyncAttentionCardState extends State<OwnSyncAttentionCard> {
           ...widget.answers.map(
             (a) => Padding(
               padding: const EdgeInsetsDirectional.only(top: 10),
-              child: Semantics(
-                identifier: 'ownSync.card.${widget.id}.${a.id}',
-                container: true,
-                child: PButton(
-                  a.label,
-                  block: true,
-                  variant: BtnVariant.secondary,
-                  accent: s.accent,
-                  ar: s.rtl,
-                  loading: _running == a.id,
-                  onTap: _running == null ? () => unawaited(_answer(a)) : null,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.notes[a.id] case final note?)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(bottom: 4),
+                      child: Text(note, style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.onWarningBackground)),
+                    ),
+                  Semantics(
+                    identifier: 'ownSync.card.${widget.id}.${a.id}',
+                    container: true,
+                    child: PButton(
+                      a.label,
+                      block: true,
+                      variant: BtnVariant.secondary,
+                      accent: s.accent,
+                      ar: s.rtl,
+                      loading: _running == a.id,
+                      onTap: _running == null ? () => unawaited(_answer(a)) : null,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

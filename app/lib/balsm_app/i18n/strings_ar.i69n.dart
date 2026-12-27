@@ -7616,7 +7616,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get rv_in_use => "المستخدم الآن";
   String get rv_before => "من قبل المزامنة";
   String get rv_item => "عنصر";
-  String get rv_use => "استخدام هذا";
+  String get rv_yes => "نعم";
+  String get rv_no => "لا";
+  String get rv_empty => "فارغ";
+  RvFieldsOwnSyncStrings_ar get rv_fields => RvFieldsOwnSyncStrings_ar(this);
   String del_also(String cloud) => "ويُحذف أيضًا من هواتفك الأخرى ومن $cloud.";
   String rs_left_out(int n) =>
       "${_plural(n, one: 'لم يُستعد عنصر واحد محذوف', two: 'لم يُستعد عنصران محذوفان', few: 'لم تُستعد $n عناصر محذوفة', many: 'لم يُستعد $n عنصرًا محذوفًا', other: 'لم يُستعد $n عنصر محذوف')}، لأن هذا النوع يُزامَن وقد حُذف.";
@@ -8049,8 +8052,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return rv_before;
       case 'rv_item':
         return rv_item;
-      case 'rv_use':
-        return rv_use;
+      case 'rv_yes':
+        return rv_yes;
+      case 'rv_no':
+        return rv_no;
+      case 'rv_empty':
+        return rv_empty;
+      case 'rv_fields':
+        return rv_fields;
       case 'del_also':
         return del_also;
       case 'rs_left_out':
@@ -8087,6 +8096,94 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return store_whole_journal;
       case 'eco_share_text':
         return eco_share_text;
+      default:
+        return super[key];
+    }
+  }
+}
+
+class RvFieldsOwnSyncStrings_ar extends RvFieldsOwnSyncStrings {
+  final OwnSyncStrings_ar _parent;
+  const RvFieldsOwnSyncStrings_ar(this._parent) : super(_parent);
+  String get name => "الاسم";
+  String get severity => "الشدة";
+  String get is_controlled_substance => "دواء خاضع للرقابة";
+  String get icd10_code => "رمز التشخيص";
+  String get onset_year => "سنة البداية";
+  String get phone => "رقم الهاتف";
+  String get phone2 => "رقم هاتف آخر";
+  String get email => "البريد الإلكتروني";
+  String get relation => "صلة القرابة";
+  String get is_primary => "أول من يُتصل به";
+  String get blood_type => "فصيلة الدم";
+  String get weight_kg => "الوزن (كجم)";
+  String get height_cm => "الطول (سم)";
+  String get type => "النوع";
+  String get specialty => "التخصص";
+  String get clinic => "العيادة";
+  String get address => "العنوان";
+  String get map_url => "رابط الخريطة";
+  String get notes => "الملاحظات";
+  String get display_name => "الاسم";
+  String get date_of_birth => "تاريخ الميلاد";
+  String get sex => "الجنس";
+  String get relationship => "صلة القرابة";
+  String get created_at => "تاريخ الإضافة";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'name':
+        return name;
+      case 'severity':
+        return severity;
+      case 'is_controlled_substance':
+        return is_controlled_substance;
+      case 'icd10_code':
+        return icd10_code;
+      case 'onset_year':
+        return onset_year;
+      case 'phone':
+        return phone;
+      case 'phone2':
+        return phone2;
+      case 'email':
+        return email;
+      case 'relation':
+        return relation;
+      case 'is_primary':
+        return is_primary;
+      case 'blood_type':
+        return blood_type;
+      case 'weight_kg':
+        return weight_kg;
+      case 'height_cm':
+        return height_cm;
+      case 'type':
+        return type;
+      case 'specialty':
+        return specialty;
+      case 'clinic':
+        return clinic;
+      case 'address':
+        return address;
+      case 'map_url':
+        return map_url;
+      case 'notes':
+        return notes;
+      case 'display_name':
+        return display_name;
+      case 'date_of_birth':
+        return date_of_birth;
+      case 'sex':
+        return sex;
+      case 'relationship':
+        return relationship;
+      case 'created_at':
+        return created_at;
       default:
         return super[key];
     }

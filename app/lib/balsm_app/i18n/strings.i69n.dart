@@ -7247,7 +7247,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get rv_in_use => "in use now";
   String get rv_before => "from before sync";
   String get rv_item => "An item";
-  String get rv_use => "Use this one";
+  String get rv_yes => "Yes";
+  String get rv_no => "No";
+  String get rv_empty => "Empty";
+  RvFieldsOwnSyncStrings get rv_fields => RvFieldsOwnSyncStrings(this);
   String del_also(String cloud) =>
       "It also goes from your other phones and from $cloud.";
   String rs_left_out(int n) =>
@@ -7681,8 +7684,14 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return rv_before;
       case 'rv_item':
         return rv_item;
-      case 'rv_use':
-        return rv_use;
+      case 'rv_yes':
+        return rv_yes;
+      case 'rv_no':
+        return rv_no;
+      case 'rv_empty':
+        return rv_empty;
+      case 'rv_fields':
+        return rv_fields;
       case 'del_also':
         return del_also;
       case 'rs_left_out':
@@ -7719,6 +7728,94 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return store_whole_journal;
       case 'eco_share_text':
         return eco_share_text;
+      default:
+        throw Exception('Message $key doesn\'t exist in $this');
+    }
+  }
+}
+
+class RvFieldsOwnSyncStrings implements i69n.I69nMessageBundle {
+  final OwnSyncStrings _parent;
+  const RvFieldsOwnSyncStrings(this._parent);
+  String get name => "Name";
+  String get severity => "Severity";
+  String get is_controlled_substance => "Controlled medicine";
+  String get icd10_code => "Diagnosis code";
+  String get onset_year => "Year it started";
+  String get phone => "Phone";
+  String get phone2 => "Second phone";
+  String get email => "Email";
+  String get relation => "Relationship";
+  String get is_primary => "First to call";
+  String get blood_type => "Blood type";
+  String get weight_kg => "Weight (kg)";
+  String get height_cm => "Height (cm)";
+  String get type => "Type";
+  String get specialty => "Specialty";
+  String get clinic => "Clinic";
+  String get address => "Address";
+  String get map_url => "Map link";
+  String get notes => "Notes";
+  String get display_name => "Name";
+  String get date_of_birth => "Date of birth";
+  String get sex => "Sex";
+  String get relationship => "Relationship";
+  String get created_at => "Date added";
+  Object operator [](String key) {
+    var index = key.indexOf('.');
+    if (index > 0) {
+      return (this[key.substring(0, index)]
+          as i69n.I69nMessageBundle)[key.substring(index + 1)];
+    }
+    switch (key) {
+      case 'name':
+        return name;
+      case 'severity':
+        return severity;
+      case 'is_controlled_substance':
+        return is_controlled_substance;
+      case 'icd10_code':
+        return icd10_code;
+      case 'onset_year':
+        return onset_year;
+      case 'phone':
+        return phone;
+      case 'phone2':
+        return phone2;
+      case 'email':
+        return email;
+      case 'relation':
+        return relation;
+      case 'is_primary':
+        return is_primary;
+      case 'blood_type':
+        return blood_type;
+      case 'weight_kg':
+        return weight_kg;
+      case 'height_cm':
+        return height_cm;
+      case 'type':
+        return type;
+      case 'specialty':
+        return specialty;
+      case 'clinic':
+        return clinic;
+      case 'address':
+        return address;
+      case 'map_url':
+        return map_url;
+      case 'notes':
+        return notes;
+      case 'display_name':
+        return display_name;
+      case 'date_of_birth':
+        return date_of_birth;
+      case 'sex':
+        return sex;
+      case 'relationship':
+        return relationship;
+      case 'created_at':
+        return created_at;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

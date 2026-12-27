@@ -125,13 +125,15 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
                     Semantics(
                       identifier: 'ownSync.all',
                       container: true,
-                      child: PButton(
-                        t.sync_all,
-                        icon: LucideIcons.refreshCw,
-                        variant: BtnVariant.ghost,
-                        accent: s.accent,
-                        ar: s.rtl,
-                        onTap: () => _show((scope: null)),
+                      child: IntrinsicWidth(
+                        child: PButton(
+                          t.sync_all,
+                          icon: LucideIcons.refreshCw,
+                          variant: BtnVariant.ghost,
+                          accent: s.accent,
+                          ar: s.rtl,
+                          onTap: () => _show((scope: null)),
+                        ),
                       ),
                     ),
                   ],

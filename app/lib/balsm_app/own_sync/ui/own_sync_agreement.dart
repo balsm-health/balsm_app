@@ -61,12 +61,14 @@ class OwnSyncLeftOut extends ConsumerWidget {
                     label: t.ad_ask_a11y(p.name),
                     onTap: () => askAgreement(context, ref, s, p),
                     excludeSemantics: true,
-                    child: PButton(
-                      t.ad_ask,
-                      variant: BtnVariant.secondary,
-                      accent: s.accent,
-                      ar: s.rtl,
-                      onTap: () => askAgreement(context, ref, s, p),
+                    child: IntrinsicWidth(
+                      child: PButton(
+                        t.ad_ask,
+                        variant: BtnVariant.secondary,
+                        accent: s.accent,
+                        ar: s.rtl,
+                        onTap: () => askAgreement(context, ref, s, p),
+                      ),
                     ),
                   ),
                 ],

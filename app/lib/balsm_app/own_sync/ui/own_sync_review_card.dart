@@ -3,8 +3,10 @@ import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:profile/profile.dart' show AllergySeverity, CareProviderType;
 
 import '../../app_state.dart';
+import '../../screens/care_team_screen.dart' show careTypeLabel;
 import '../own_sync_controller.dart';
 import 'own_sync_attention_card.dart';
 import 'own_sync_words.dart';
@@ -58,7 +60,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
       id: id,
       icon: LucideIcons.gitCompare,
       title: t.rv_title,
-      body: t.rv_differs(name),
+      body: [t.rv_differs(name), if (_fieldOf(group) case final field?) '$field:'].join('\n'),
       answers: versions.indexed
           .map(
             (v) => (
@@ -68,17 +70,47 @@ class OwnSyncReviewCard extends ConsumerWidget {
             ),
           )
           .toList(),
+      notes: {for (final (i, v) in versions.indexed) '$i': _whenOf(v)},
     );
   }
 
-  /// "Mild · 3 May · in use now".
-  String _describe(ReviewVersion version) {
+  String? _fieldOf(String group) => s.strings.own_sync.rv_fields[group] as String?;
+
+  /// "3 May · in use now".
+  String _whenOf(ReviewVersion version) {
     final t = s.strings.own_sync;
-    final at = version.changedAt;
     return [
-      version.value.values.nonNulls.map((v) => '$v').join(', '),
-      if (at == null) t.rv_before else s.syncDay(at),
+      switch (version.changedAt) { final at? => s.syncDay(at), null => t.rv_before },
       if (version.isInUse) t.rv_in_use,
-    ].where((p) => p.isNotEmpty).join(' · ');
+    ].join(' · ');
+  }
+
+  String _describe(ReviewVersion version) {
+    final parts = version.value.entries.map(_words).nonNulls;
+    return parts.isEmpty ? s.strings.own_sync.rv_empty : parts.join(', ');
+  }
+
+  /// A stored value the way the app shows it.
+  String? _words(MapEntry<String, Object?> field) {
+    final t = s.strings.own_sync;
+    final lang = s.lang.value;
+    return switch ((field.key, field.value)) {
+      (_, null || '') => null,
+      ('severity', final String v) => AllergySeverity.fromWire(v)?.labelForLang(lang) ?? v,
+      ('type', final String v) => careTypeLabel(s.strings.care, CareProviderType.fromId(v)),
+      ('relation' || 'relationship', final String v) => Relationship.tryFromCode(v)?.label(kCatalog, locale: lang) ?? v,
+      ('is_primary' || 'is_controlled_substance', final v) => v == 1 ? t.rv_yes : t.rv_no,
+      ('created_at' || 'date_of_birth', final v) => _day(v) ?? '$v',
+      (_, final v) => '$v',
+    };
+  }
+
+  String? _day(Object? value) {
+    final at = switch (value) {
+      // drift keeps a time as seconds.
+      final int seconds => DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
+      _ => DateTime.tryParse('$value'),
+    };
+    return at == null ? null : s.syncDay(at);
   }
 }

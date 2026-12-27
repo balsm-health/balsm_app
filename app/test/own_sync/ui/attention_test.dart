@@ -121,6 +121,16 @@ void main() {
       expect(screen.sync.asked, ['use severe']);
     });
 
+    testWidgets('a stored value is shown in words', (tester) async {
+      await attention(tester, syncing(careForAll, reviews: [differingReview]));
+      expect(find.text('Severe'), findsOneWidget);
+    });
+
+    testWidgets('and what it is about is named', (tester) async {
+      await attention(tester, syncing(careForAll, reviews: [differingReview]));
+      expect(find.textContaining('Severity:'), findsOneWidget);
+    });
+
     testWidgets('the version in use is marked', (tester) async {
       await attention(tester, syncing(careForAll, reviews: [differingReview]));
       expect(find.textContaining('in use now'), findsOneWidget);

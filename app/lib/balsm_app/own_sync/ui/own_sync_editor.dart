@@ -305,13 +305,15 @@ class _Back extends StatelessWidget {
         child: Semantics(
           identifier: 'ownSync.back',
           container: true,
-          child: PButton(
-            s.strings.own_sync.ed_back,
-            icon: backChevron(context),
-            variant: BtnVariant.ghost,
-            accent: s.accent,
-            ar: s.rtl,
-            onTap: onTap,
+          child: IntrinsicWidth(
+            child: PButton(
+              s.strings.own_sync.ed_back,
+              icon: backChevron(context),
+              variant: BtnVariant.ghost,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: onTap,
+            ),
           ),
         ),
       );
