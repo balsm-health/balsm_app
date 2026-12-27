@@ -438,8 +438,9 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Flexible: at large text the pill's words wrap instead of running
-          // past the header's edge.
-          const Flexible(child: DataLocPill(category: DataCategory.medical)),
+          // past the header's edge. Compact beside "Saved": a phone has no room
+          // for the title and both.
+          Flexible(child: DataLocPill(category: DataCategory.medical, compact: saved)),
           if (saved) ...[
             const SizedBox(width: 8),
             Pill(s.strings.profile.pd_saved, kind: PillKind.success, ar: s.rtl),

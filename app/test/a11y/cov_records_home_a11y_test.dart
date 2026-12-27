@@ -219,7 +219,7 @@ void main() {
     await settle(tester);
     expect(find.text(s.strings.storage.store_where), findsNothing);
 
-    tester.semantics.tap(find.semantics.byLabel(RegExp(s.strings.storage.store_loc_label)));
+    tester.semantics.tap(find.semantics.byLabel(s.strings.storage.loc_a11y(s.strings.storage.loc_phone)));
     await settle(tester);
     expect(find.text(s.strings.storage.store_where), findsOneWidget);
     await expectAccessible(tester);

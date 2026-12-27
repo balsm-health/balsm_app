@@ -77,8 +77,6 @@ class _SlowFiles extends MemoryUserFileStore {
   Future<String> save(String fileName, Uint8List bytes, {UserId? scope}) => saved.future;
 }
 
-class _Sync extends Mock implements CareTeamSyncService {}
-
 class _BrokenProviders extends Mock implements CareProvidersDataSource {}
 
 const _user = UserId.value('u-cov-care');
@@ -249,20 +247,9 @@ void main() {
       await finish(tester);
     });
 
-    testWidgets('a pull syncs the signed-in profile when cloud sync is on', (tester) async {
-      final sync = _Sync();
-      when(() => sync.sync(any())).thenAnswer((_) async {});
-      await start(tester, sync: true, extra: [careTeamSyncServiceProvider.overrideWithValue(sync)]);
-      await tester.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
-      verify(() => sync.sync(profile)).called(1);
-      await finish(tester);
-    });
-
-    testWidgets('a pull does nothing without a profile', (tester) async {
-      final sync = _Sync();
-      await start(tester, sync: true, signedIn: false, extra: [careTeamSyncServiceProvider.overrideWithValue(sync)]);
-      await tester.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
-      verifyNever(() => sync.sync(any()));
+    testWidgets('there is nothing to pull for, even with the sync flags on', (tester) async {
+      await start(tester, sync: true);
+      expect(find.byType(RefreshIndicator), findsNothing);
       await finish(tester);
     });
 
