@@ -451,6 +451,24 @@ void main() {
     });
   });
 
+  group('checkPassword', () {
+    late BackupEngine e;
+    setUp(() async {
+      e = engine();
+      await e.run(passwordRequired: false);
+      await e.setPassword('pw12345678');
+    });
+
+    test('is true for the password', () async => expect(await e.checkPassword('pw12345678'), isTrue));
+
+    test('is false for another one', () async => expect(await e.checkPassword('not-the-password'), isFalse));
+
+    test('is true when the backup has none', () async {
+      await e.removePassword('pw12345678');
+      expect(await e.checkPassword('anything-at-all'), isTrue);
+    });
+  });
+
   test('setPassword whose manifest rewrite fails: next run writes the NEW key', () async {
     final e = engine();
     await e.setPassword('old-password1');

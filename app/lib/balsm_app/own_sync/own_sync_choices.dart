@@ -1,0 +1,124 @@
+import 'package:core/own_sync.dart';
+import 'package:flutter/foundation.dart';
+
+import '../storage_target.dart';
+import 'own_sync.dart';
+
+/// What the choices say for the people picked in "Profiles and data".
+@immutable
+class OwnSyncChoices {
+  const OwnSyncChoices(this.sync, {this.profiles = const {}});
+
+  final OwnSync sync;
+
+  /// Their ids in the cloud. Empty: "All profiles".
+  final Set<String> profiles;
+
+  Map<StorageTarget, SyncPolicy> get _policies => {
+        for (final MapEntry(key: target, value: cloud) in sync.clouds.entries)
+          if (cloud.policy case final policy?) target: policy,
+      };
+
+  static bool _isDefault(SyncPolicy policy, SyncKind kind) => policy.defaults[kind.name]?.isOn ?? false;
+
+  /// Whether [kind] syncs to [cloud]: for all of them, none, or some.
+  SyncSelection inCloud(StorageTarget cloud, SyncKind kind) {
+    final policy = _policies[cloud];
+    if (policy == null) return SyncSelection.off;
+    if (profiles.isNotEmpty) return policy.selection(profiles, kind);
+    return _isDefault(policy, kind) ? SyncSelection.on : SyncSelection.off;
+  }
+
+  /// The clouds [kind] syncs to for every one of them.
+  Set<StorageTarget> cloudsOf(SyncKind kind) =>
+      _policies.keys.where((cloud) => inCloud(cloud, kind) == SyncSelection.on).toSet();
+
+  bool isMixed(SyncKind kind) => _policies.keys.any((cloud) => inCloud(cloud, kind) == SyncSelection.mixed);
+
+  /// Whether one of them does not follow "All profiles" for [kind].
+  bool isOwn(SyncKind kind) => profiles.any((p) => _policies.values.any((policy) => _isOwn(policy, p, kind)));
+
+  static bool _isOwn(SyncPolicy policy, String profile, SyncKind kind) =>
+      policy.hasOwnChoice(profile, kind) || (!policy.takesPart(profile) && _isDefault(policy, kind));
+
+  /// Whether [profile] has an own choice for anything.
+  static bool hasOwn(OwnSync sync, String profile) =>
+      kOwnSyncKinds.any((kind) => OwnSyncChoices(sync, profiles: {profile}).isOwn(kind));
+
+  bool get addsNewProfiles => _policies.values.every((policy) => policy.addsNewProfiles);
+}
+
+/// The changes "Profiles and data" makes to one cloud's choices.
+extension OwnSyncEdits on SyncPolicy {
+  /// [kinds] on or off, for [profiles] or, when that is empty, for everyone
+  /// who has no own choice.
+  SyncPolicy choosing(
+    PolicyEdits edits, {
+    required Iterable<SyncKind> kinds,
+    required Iterable<String> profiles,
+    required bool isOn,
+  }) =>
+      profiles.isEmpty
+          ? kinds.fold(this, (all, kind) => edits.all(all, kind, isOn: isOn))
+          : profiles.fold(
+              this,
+              (all, profile) => kinds.fold(
+                all._takingPart(edits, profile),
+                (all, kind) => edits.own(all, profile, kind, isOn: isOn),
+              ),
+            );
+
+  /// "Use the same as all profiles".
+  SyncPolicy followingAll(
+    PolicyEdits edits, {
+    required Iterable<SyncKind> kinds,
+    required Iterable<String> profiles,
+  }) =>
+      profiles.fold(
+        this,
+        (all, profile) => kinds.fold(
+          all._takingPart(edits, profile),
+          (all, kind) => edits.same(all, profile, kind),
+        ),
+      );
+
+  /// A profile that did not sync takes part from here on, but only with what
+  /// is chosen for it: what everyone else syncs does not come along unasked.
+  SyncPolicy _takingPart(PolicyEdits edits, String profile) {
+    if (takesPart(profile)) return this;
+    return SyncKind.choices
+        .where((kind) => !hasOwnChoice(profile, kind))
+        .where((kind) => defaults[kind.name]?.isOn ?? false)
+        .fold(edits.member(this, profile, isOn: true), (all, kind) => edits.own(all, profile, kind, isOn: false));
+  }
+
+  /// The first choices in a new copy: these people take part, and so does
+  /// anyone added later.
+  SyncPolicy withPeople(PolicyEdits edits, Iterable<String> profiles) => profiles.fold(
+        edits.newProfiles(this, isOn: true),
+        (all, profile) => edits.member(all, profile, isOn: true),
+      );
+
+  /// What [former], another copy's list, had chosen, for a copy made anew.
+  SyncPolicy like(SyncPolicy former, PolicyEdits edits) {
+    final people = former.members.entries.fold(
+      edits.newProfiles(this, isOn: former.addsNewProfiles),
+      (all, m) => edits.member(all, m.key, isOn: m.value.isOn),
+    );
+    final shared = SyncKind.choices
+        .where((kind) => former.defaults[kind.name]?.isOn ?? false)
+        .fold(people, (all, kind) => edits.all(all, kind, isOn: true));
+    return former.own.entries.fold(
+      shared,
+      (all, person) => SyncKind.choices.where((kind) => former.hasOwnChoice(person.key, kind)).fold(
+            all,
+            (all, kind) => edits.own(
+              all,
+              person.key,
+              kind,
+              isOn: person.value[kind.name]!.choice!.isOn,
+            ),
+          ),
+    );
+  }
+}

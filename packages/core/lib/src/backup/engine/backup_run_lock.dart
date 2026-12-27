@@ -86,6 +86,20 @@ class BackupRunLock {
     }
   }
 
+  /// Waits up to [patience] for the holder to finish.
+  Future<bool> acquire({
+    Duration patience = const Duration(seconds: 30),
+    Duration every = const Duration(milliseconds: 500),
+  }) async {
+    var left = patience;
+    while (!await tryAcquire()) {
+      if (left <= Duration.zero) return false;
+      await Future<void>.delayed(every);
+      left -= every;
+    }
+    return true;
+  }
+
   Future<void> release() async {
     _beat?.cancel();
     _beat = null;

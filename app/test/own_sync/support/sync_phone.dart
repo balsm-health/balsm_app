@@ -1,0 +1,134 @@
+import 'dart:io';
+
+import 'package:app/balsm_app/flags.dart';
+import 'package:app/balsm_app/own_sync/own_sync.dart';
+import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
+import 'package:app/balsm_app/own_sync/own_sync_ports.dart';
+import 'package:app/balsm_app/storage_target.dart';
+import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/flag_overrides.dart';
+
+const StorageTarget drive = StorageTarget.gdrive;
+
+class MemoryKV implements KeyValueDataSource {
+  final Map<String, Object?> _values = {};
+
+  @override
+  Future<T?> get<T>(String key) async => _values[key] as T?;
+  @override
+  Future<bool> exists(String key) async => _values.containsKey(key);
+  @override
+  Future<void> put<T>(String key, T value) async => _values[key] = value;
+  @override
+  Future<void> delete(String key) async => _values.remove(key);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A pretend phone with its own database and secure storage, syncing through
+/// a pretend cloud it may share with others. Invented data only.
+class SyncPhone {
+  SyncPhone._(this.name, this.cloud, this.db, this.folder, this.flags, {required this.user});
+
+  /// The phone called [name], signed in as [user] with its own self profile
+  /// (`self-<name>`).
+  static Future<SyncPhone> create(MemorySyncStore cloud, {String name = 'a', String user = 'user'}) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await db.customStatement(
+      "INSERT INTO health_profile (id, user_id, is_self, updated_at) VALUES ('self-$name', '$user', 1, '1')",
+    );
+    final phone = SyncPhone._(
+      name,
+      cloud,
+      db,
+      await Directory.systemTemp.createTemp('own_sync_$name'),
+      flagsWith({AppFlags.cloudBackup: true, AppFlags.ownCloudSync: true}),
+      user: UserId.value(user),
+    );
+    addTearDown(phone.dispose);
+    await phone.refresh();
+    return phone;
+  }
+
+  final String name;
+  final MemorySyncStore cloud;
+  final AppDatabase db;
+  final Directory folder;
+  final FeatureFlags flags;
+  UserId? user;
+
+  final FakeSecureStorage tokens = FakeSecureStorage();
+  final MemoryKV kv = MemoryKV();
+  bool isOnWifi = true;
+  bool isRestoring = false;
+  bool allowsAccess = true;
+
+  late final OwnSyncPorts ports = OwnSyncPorts(
+    openStore: (_) => (store: cloud, close: () async {}),
+    connect: (_) async => allowsAccess,
+    vault: SyncKeyVault(local: tokens),
+    tokens: tokens,
+    prefs: OwnSyncPrefs(kv),
+    lock: lock,
+    isRestoring: () async => isRestoring,
+    mayUseNetwork: () async => isOnWifi,
+    now: () => cloud.now(),
+  );
+
+  late final ProviderContainer container = ProviderContainer(
+    retry: noProviderRetry,
+    overrides: [
+      appDatabaseProvider.overrideWithValue(db),
+      currentUserIdProvider.overrideWith((_) => user),
+      featureFlagsProvider.overrideWithValue(flags),
+      ownSyncPortsProvider.overrideWithValue(ports),
+    ],
+  )..listen(ownSyncProvider, (_, __) {});
+
+  BackupRunLock lock() => BackupRunLock(File('${folder.path}/run.lock'));
+
+  OwnSync get sync => container.read(ownSyncProvider);
+  OwnSyncController get controller => container.read(ownSyncProvider.notifier);
+  SyncPolicy get policy => sync.clouds[drive]!.policy!;
+
+  Future<void> refresh() => controller.refresh();
+
+  Future<void> sql(String statement) => db.customStatement(statement);
+
+  Future<void> addProvider(String id, {String? profile}) => sql(
+        'INSERT INTO care_provider (id, health_profile_id, type, name, created_at) '
+        "VALUES ('$id', '${profile ?? 'self-$name'}', 'doctor', 'Invented Clinic', 1577836800000)",
+      );
+
+  Future<void> addMember(String id, {required String born}) => sql(
+        'INSERT INTO health_profile (id, user_id, is_self, kind, display_name, date_of_birth, updated_at) '
+        "VALUES ('$id', '${user!.value}', 0, 'dependent', 'Test Person', '$born', '1')",
+      );
+
+  Future<List<String>> providers() async => (await db.customSelect('SELECT id FROM care_provider ORDER BY id').get())
+      .map((r) => r.read<String>('id'))
+      .toList();
+
+  /// Turns sync on, with the care team syncing for everyone.
+  Future<void> turnOn({String password = 'invented-password'}) async {
+    await controller.turnOn(drive, password: password);
+    await controller.choose({drive: true}, [SyncKind.care]);
+  }
+
+  /// Joins the copy in the cloud with its password.
+  Future<void> joinWith([String password = 'invented-password']) async {
+    final found = await controller.find(drive, isDeviceOnly: false);
+    await controller.join(drive, found.copy!, await found.copy!.header!.openWithPassword(password));
+  }
+
+  Future<void> dispose() async {
+    container.dispose();
+    await db.close();
+    await folder.delete(recursive: true);
+  }
+}

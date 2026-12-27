@@ -9,6 +9,7 @@ class SyncRunResult {
     required this.state,
     this.scopes = const [],
     this.unknownProfiles = const [],
+    this.hasNews = false,
     this.syncedAt,
     this.error,
   });
@@ -24,6 +25,10 @@ class SyncRunResult {
   /// "Same person?" has to be answered (`OwnSyncEngine.linkProfile`,
   /// `OwnSyncEngine.addProfile`).
   final List<String> unknownProfiles;
+
+  /// Whether something from the cloud may have changed this phone's data, so
+  /// the screens have to read it again.
+  final bool hasNews;
 
   /// By the cloud's clock; null unless all is synced.
   final DateTime? syncedAt;

@@ -16,6 +16,7 @@ const kSyncTables = {
   'own_sync_version',
   'own_sync_object',
   'own_sync_paused',
+  'own_sync_agreed',
   'own_sync_dirty',
   'own_sync_suspended',
 };
@@ -44,7 +45,8 @@ const _tables = <String>[
   // `seen_copy` is set once the copy has been read, so one that vanished is
   // told from a new one; `joined` once the patient has said whose it is.
   // `header` is the name of its first object; `missing_since`, when the cloud
-  // was first asked for it in vain; `gone`, that it was deleted.
+  // was first asked for it in vain; `gone`, that it was deleted. `listed_at`:
+  // when everything was last listed.
   '''
   CREATE TABLE IF NOT EXISTS own_sync_cloud (
     user_id TEXT NOT NULL,
@@ -57,6 +59,7 @@ const _tables = <String>[
     header TEXT,
     missing_since INTEGER,
     gone INTEGER NOT NULL DEFAULT 0,
+    listed_at INTEGER,
     PRIMARY KEY (user_id, cloud)
   )''',
   // Which profile here is which in the cloud, where the ids differ.
@@ -114,6 +117,14 @@ const _tables = <String>[
     missing INTEGER NOT NULL,
     PRIMARY KEY (user_id, kind, profile)
   )''',
+  // Who agreed to syncing, and when: 'self', or an adult family profile.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_agreed (
+    user_id TEXT NOT NULL,
+    profile TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, profile)
+  )''',
   // Written by the triggers: "look at this item again".
   '''
   CREATE TABLE IF NOT EXISTS own_sync_dirty (
@@ -131,6 +142,7 @@ const List<({String table, String column, String type})> _addedColumns = [
   (table: 'own_sync_cloud', column: 'header', type: 'TEXT'),
   (table: 'own_sync_cloud', column: 'missing_since', type: 'INTEGER'),
   (table: 'own_sync_cloud', column: 'gone', type: 'INTEGER NOT NULL DEFAULT 0'),
+  (table: 'own_sync_cloud', column: 'listed_at', type: 'INTEGER'),
 ];
 
 const _tracking = 'EXISTS (SELECT 1 FROM own_sync_account) AND NOT EXISTS (SELECT 1 FROM own_sync_suspended)';
@@ -237,7 +249,7 @@ Future<void> keepOneOwnSync(GeneratedDatabase db, {required String from, require
         variables: [Variable.withString(owner)],
       ).get())
           .isNotEmpty;
-  if (!await isIn('own_sync_account', to)) return;
+  if (!await isIn('own_sync_account', to) && !await isIn('own_sync_agreed', to)) return;
   final fromTakesOver = await isIn('own_sync_cloud', from) && !await isIn('own_sync_cloud', to);
   await endOwnSync(db, owner: fromTakesOver ? to : from);
 }
@@ -249,6 +261,7 @@ const _ownedTables = [
   'own_sync_version',
   'own_sync_object',
   'own_sync_paused',
+  'own_sync_agreed',
 ];
 
 Future<List<String>> _ownedSyncTables(GeneratedDatabase db) async =>

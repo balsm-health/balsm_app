@@ -1,0 +1,88 @@
+import 'dart:convert';
+
+import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../storage_target.dart';
+
+/// A connection to one of the patient's clouds, for one piece of work.
+typedef OwnSyncStore = ({SyncStore store, Future<void> Function() close});
+
+/// What own-cloud sync needs from the phone. Bound at start-up, and by the
+/// background task; tests bind a pretend cloud.
+@immutable
+class OwnSyncPorts {
+  const OwnSyncPorts({
+    required this.openStore,
+    required this.connect,
+    required this.vault,
+    required this.tokens,
+    required this.prefs,
+    required this.lock,
+    required this.isRestoring,
+    required this.mayUseNetwork,
+    this.onSwitched = _nothing,
+    this.extraTime = _none,
+    this.now = DateTime.now,
+  });
+
+  /// Never asks the patient anything: it uses the permission they gave.
+  final OwnSyncStore Function(StorageTarget cloud) openStore;
+
+  /// Asks the patient for access to `cloud`; false when they said no.
+  final Future<bool> Function(StorageTarget cloud) connect;
+  final SyncKeyVault vault;
+  final SecureStorageWrapper tokens;
+  final OwnSyncPrefs prefs;
+
+  /// Held while anything is sent or received, by the app or the background
+  /// task. A restore waits for it.
+  final BackupRunLock Function() lock;
+
+  /// A restore is not settled: its account is still to be set up.
+  final Future<bool> Function() isRestoring;
+
+  /// Whether this is Wi-Fi, or the patient allows mobile data.
+  final Future<bool> Function() mayUseNetwork;
+
+  /// Sync was turned on or off here: the background task depends on it.
+  final Future<void> Function() onSwitched;
+
+  /// Asks iOS for time to finish; gives back how to return it.
+  final Future<void Function()> Function() extraTime;
+  final DateTime Function() now;
+
+  static Future<void> _nothing() async {}
+  static Future<void Function()> _none() async => () {};
+}
+
+/// Null where sync cannot run at all (the web).
+final ownSyncPortsProvider = Provider<OwnSyncPorts?>((_) => null);
+
+/// What sync remembers outside the database, because writing there would make
+/// the backup run.
+class OwnSyncPrefs extends ModulePreferences {
+  const OwnSyncPrefs(super.kv) : super(namespace: 'ownSync');
+
+  /// Whether the background task has anything to sync.
+  Future<bool> isOn() async => await read<bool>('on') ?? false;
+  Future<void> setOn(bool value) => write('on', value);
+
+  /// When the copy [setId] was last the same here and there, and whether its
+  /// choices were changed since.
+  Future<({DateTime? at, bool isDue})> synced(String setId) async {
+    final saved = jsonDecode(await read<String>('synced.$setId') ?? '{}') as Map<String, Object?>;
+    return (at: DateTime.tryParse(saved['at'] as String? ?? ''), isDue: saved['due'] as bool? ?? false);
+  }
+
+  Future<void> setSynced(String setId, DateTime at) => _keep(setId, at, isDue: false);
+
+  Future<void> setDue(String setId) async => _keep(setId, (await synced(setId)).at, isDue: true);
+
+  Future<void> _keep(String setId, DateTime? at, {required bool isDue}) =>
+      write('synced.$setId', jsonEncode({'at': at?.toUtc().toIso8601String(), 'due': isDue}));
+
+  Future<void> forget(String setId) => remove('synced.$setId');
+}

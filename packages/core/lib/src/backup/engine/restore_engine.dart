@@ -210,10 +210,12 @@ class RestoreEngine {
     required int appSchemaVersion,
     required Future<int> Function() freeBytes,
     required File lockFile,
+    File? syncLockFile,
     String? installId,
     GeneratedDatabase Function()? liveDb,
     StagedDatabaseOpener? openStaged,
   })  : _lock = BackupRunLock(lockFile),
+        _syncLock = syncLockFile == null ? null : BackupRunLock(syncLockFile),
         _liveDb = liveDb,
         _openStaged = openStaged,
         _store = store,
@@ -255,6 +257,10 @@ class RestoreEngine {
   static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
 
   final BackupRunLock _lock;
+
+  /// Held by own-cloud sync while it runs. A restore waits for it, and keeps
+  /// it, so sync never writes into a database that is being replaced.
+  final BackupRunLock? _syncLock;
   final BackupStore _store;
   final BackupKeyVault _keyVault;
   final SecureStorageWrapper _local;
@@ -288,6 +294,13 @@ class RestoreEngine {
     } finally {
       await _closeStore();
     }
+  }
+
+  Future<void> _acquire() async {
+    if (!await _lock.tryAcquire()) throw const BackupBusyException();
+    if (await _syncLock?.acquire() ?? true) return;
+    await _lock.release();
+    throw const BackupBusyException();
   }
 
   /// Releases the store's connection after an operation; never throws.
@@ -358,10 +371,11 @@ class RestoreEngine {
   Stream<RestoreProgress> restore(BackupCandidate c, BackupKeys keys, {int? generation}) async* {
     final id = c.backupId;
     if (!_validId.hasMatch(id)) throw ArgumentError('invalid backup id');
-    if (!await _lock.tryAcquire()) throw const BackupBusyException();
+    await _acquire();
     try {
       yield* _restoreLocked(id, keys, generation);
     } finally {
+      await _syncLock?.release();
       await _lock.release();
       await _closeStore();
     }
@@ -389,10 +403,11 @@ class RestoreEngine {
     final liveDb = _liveDb;
     final openStaged = _openStaged;
     if (liveDb == null || openStaged == null) throw UnsupportedError('merge restore is not set up');
-    if (!await _lock.tryAcquire()) throw const BackupBusyException();
+    await _acquire();
     try {
       yield* _mergeLocked(id, keys, into, generation, liveDb, openStaged);
     } finally {
+      await _syncLock?.release();
       await _lock.release();
       await _closeStore();
     }

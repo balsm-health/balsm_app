@@ -187,6 +187,7 @@ class DriftMemberGroupsDataSource extends MemberGroupsDataSource {
 /// Bound to the signed-in account via core's `currentUserIdProvider`;
 /// requires [appDatabaseProvider] to be overridden at bootstrap.
 final memberGroupsDataSourceProvider = Provider<MemberGroupsDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftMemberGroupsDataSource(
     db: ref.watch(appDatabaseProvider),
     activeUser: () => ref.read(currentUserIdProvider),

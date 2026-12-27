@@ -52,6 +52,7 @@ export 'src/contracts/account_read_providers.dart';
 export 'src/contracts/account_summary.dart';
 export 'src/contracts/read_account_repository.dart';
 export 'src/crash/sentry_init.dart';
+export 'src/data_source/data_revision.dart';
 export 'src/data_source/data_source.dart';
 export 'src/data_source/data_source_providers.dart';
 export 'src/data_source/entity_data_source.dart';

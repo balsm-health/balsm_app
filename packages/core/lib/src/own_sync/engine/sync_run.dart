@@ -73,8 +73,6 @@ class SyncRun {
   /// Set when something changed under the run: there is more to do.
   bool _isBehind = false;
 
-  static const _policyBucket = 'policy';
-
   Future<SyncRunResult> call() async {
     final copy = await _accounts.copyIn(cloud);
     if (copy == null) return const SyncRunResult(state: OwnSyncState.off);
@@ -112,10 +110,11 @@ class SyncRun {
     await _accounts.keepClock(_correction);
     _objects = CloudObjects(_db, _store, userId: _userId, cloud: cloud, setId: copy.setId);
     // Read again: taking a new phone id forgets where the last look ended.
-    final listed = await _objects.refresh((await _accounts.copyIn(cloud))!.cursor, cloudTime: cloudTime);
+    final current = (await _accounts.copyIn(cloud))!;
+    final listed = await _objects.refresh(current.cursor, cloudTime: cloudTime, relist: current.mustRelist(cloudTime));
     switch (await _findHeader((await _accounts.copyIn(cloud))!, listed, cloudTime: cloudTime)) {
       case _Header.opened:
-        break;
+        await _objects.removeFormerHeaders(cloudTime: cloudTime);
       case _Header.notYet:
         return _all(OwnSyncState.notSyncedYet, copy.policy);
       case _Header.gone:
@@ -169,6 +168,7 @@ class SyncRun {
       state: worst,
       scopes: all,
       unknownProfiles: unknown.toList(),
+      hasNews: opened.isNotEmpty,
       syncedAt: worst == OwnSyncState.synced ? _correction.apply(now()) : null,
     );
   }
@@ -237,7 +237,7 @@ class SyncRun {
   /// or part of the cloud's cannot be read just now: without them nothing may
   /// be sent.
   Future<SyncPolicy?> _readPolicy() async {
-    final tag = await keys.tagOf(_policyBucket);
+    final tag = await keys.tagOf(SyncBody.policyBucket);
     final (:opened, :damaged, :unread) = await _open({tag});
     if (damaged.isNotEmpty) throw const SyncStoreFailedException();
     if (unread.isNotEmpty) return null;
@@ -268,7 +268,7 @@ class SyncRun {
   }
 
   Future<void> _writePolicy(SyncPolicy policy) async {
-    final tag = await keys.tagOf(_policyBucket);
+    final tag = await keys.tagOf(SyncBody.policyBucket);
     final body = SyncBody.ofPolicy(policy);
     await _objects.keepOnly(tag, content: SyncBody.fingerprintOf(body), revision: 0, seal: (n) => _seal(body, n, tag));
   }

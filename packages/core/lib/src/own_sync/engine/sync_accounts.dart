@@ -15,6 +15,7 @@ class SyncedCopy {
     required this.policy,
     required this.cursor,
     required this.wasSeen,
+    this.listedAt,
     this.header,
     this.missingSince,
     this.isGone = false,
@@ -26,6 +27,15 @@ class SyncedCopy {
   /// The choice list as last known; null until it has been read.
   final SyncPolicy? policy;
   final String? cursor;
+
+  /// When everything in it was last listed, by the cloud's clock.
+  final DateTime? listedAt;
+
+  /// How long to rely on lists of changes. A full listing can miss what was
+  /// written just before it, and a list of changes never names that again.
+  static const _relistAfter = Duration(hours: 1);
+
+  bool mustRelist(DateTime cloudTime) => listedAt == null || cloudTime.difference(listedAt!) >= _relistAfter;
 
   /// Whether this phone made it or has read it: one that is not there then
   /// is gone, and not merely not listed yet.
@@ -51,7 +61,7 @@ class SyncAccounts {
   Variable<String> get _user => Variable.withString(_userId);
 
   Future<List<SyncedCopy>> copies() async => (await _db.customSelect(
-        'SELECT cloud, set_id, policy, cursor, seen_copy, header, missing_since, gone FROM own_sync_cloud '
+        'SELECT cloud, set_id, policy, cursor, listed_at, seen_copy, header, missing_since, gone FROM own_sync_cloud '
         'WHERE user_id = ? ORDER BY cloud',
         variables: [_user],
       ).get())
@@ -66,14 +76,14 @@ class SyncAccounts {
               cursor: r.readNullable<String>('cursor'),
               wasSeen: r.read<bool>('seen_copy'),
               header: r.readNullable<String>('header'),
-              missingSince: switch (r.readNullable<int>('missing_since')) {
-                final ms? => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
-                null => null,
-              },
+              listedAt: _time(r.readNullable<int>('listed_at')),
+              missingSince: _time(r.readNullable<int>('missing_since')),
               isGone: r.read<bool>('gone'),
             ),
           )
           .toList();
+
+  static DateTime? _time(int? ms) => ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
 
   Future<SyncedCopy?> copyIn(String cloud) async => (await copies()).where((c) => c.cloud == cloud).firstOrNull;
 
@@ -223,6 +233,17 @@ class SyncAccounts {
       ).get())
           .map((r) => r.read<String>('v'))
           .toSet();
+
+  Future<Map<String, DateTime>> agreements() async => Map.fromEntries(
+        (await _db.customSelect('SELECT profile, at FROM own_sync_agreed WHERE user_id = ?', variables: [_user]).get())
+            .map((r) => MapEntry(r.read<String>('profile'), _time(r.read<int>('at'))!)),
+      );
+
+  /// The first time counts.
+  Future<void> agree(String profile, {required DateTime at}) => _db.customStatement(
+        'INSERT OR IGNORE INTO own_sync_agreed (user_id, profile, at) VALUES (?, ?, ?)',
+        [_userId, profile, at.millisecondsSinceEpoch],
+      );
 
   Future<void> unpause({required String kind, required String profile}) => _db.customStatement(
         'DELETE FROM own_sync_paused WHERE user_id = ? AND kind = ? AND profile = ?',

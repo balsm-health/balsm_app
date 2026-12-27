@@ -6,12 +6,16 @@ import 'backup_key_vault.dart';
 /// (`balsm.backup.bmk.<backupId>`), restored silently on a new device.
 /// PlatformExceptions from the native side propagate to the caller.
 class BlockStoreKeyStore implements CloudKeyStore {
-  BlockStoreKeyStore({MethodChannel? channel}) : _channel = channel ?? const MethodChannel('balsm/blockstore');
+  BlockStoreKeyStore({MethodChannel? channel, String prefix = 'balsm.backup.bmk.'})
+      : _channel = channel ?? const MethodChannel('balsm/blockstore'),
+        _prefix = prefix;
 
-  static const _prefix = 'balsm.backup.bmk.';
   static final _validId = RegExp(r'^[A-Za-z0-9-]+$');
 
   final MethodChannel _channel;
+
+  /// Keeps the entries of different uses apart: sync has its own.
+  final String _prefix;
 
   /// False when the device has no screen lock (end-to-end encryption needs it).
   @override
@@ -38,7 +42,7 @@ class BlockStoreKeyStore implements CloudKeyStore {
   @override
   Future<void> delete(String backupId) => _channel.invokeMethod<void>('delete', {'key': _entry(backupId)});
 
-  static String _entry(String backupId) {
+  String _entry(String backupId) {
     if (!_validId.hasMatch(backupId)) throw ArgumentError('invalid backup id');
     return '$_prefix$backupId';
   }

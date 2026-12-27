@@ -317,21 +317,38 @@ class BackupEngine {
   /// key. Throws [BackupDecryptException] otherwise, changing nothing; with
   /// no password set there is nothing to remove.
   Future<void> removePassword(String current) => _exclusiveLocked(() async {
-        final vaulted = await _keyVault.read();
-        if (vaulted == null) return;
-        var wrapped = await _localWrappedKey(vaulted.backupId);
-        if (wrapped == null) {
-          final bytes = await _store.get(BackupPaths.manifest(vaulted.backupId));
-          wrapped = bytes == null ? null : ManifestCodec.readHeader(bytes).wrappedKey;
-        }
-        if (wrapped == null) return;
-        final master = await unwrapMaster(wrapped, current);
-        if (master.length != vaulted.master.length ||
-            !Iterable<int>.generate(master.length).every((i) => master[i] == vaulted.master[i])) {
-          throw const BackupDecryptException('password opens another key');
-        }
-        await _setPassword(null);
+        if (await _isPassword(current)) await _setPassword(null);
       });
+
+  /// Whether [password] opens this phone's backup; true when the backup has
+  /// no password. Changes nothing.
+  Future<bool> checkPassword(String password) async {
+    try {
+      await _isPassword(password);
+      return true;
+    } on BackupDecryptException {
+      return false;
+    }
+  }
+
+  /// False when there is no password to check. Throws
+  /// [BackupDecryptException] when [password] is not it.
+  Future<bool> _isPassword(String password) async {
+    final vaulted = await _keyVault.read();
+    if (vaulted == null) return false;
+    var wrapped = await _localWrappedKey(vaulted.backupId);
+    if (wrapped == null) {
+      final bytes = await _store.get(BackupPaths.manifest(vaulted.backupId));
+      wrapped = bytes == null ? null : ManifestCodec.readHeader(bytes).wrappedKey;
+    }
+    if (wrapped == null) return false;
+    final master = await unwrapMaster(wrapped, password);
+    if (master.length != vaulted.master.length ||
+        !Iterable<int>.generate(master.length).every((i) => master[i] == vaulted.master[i])) {
+      throw const BackupDecryptException('password opens another key');
+    }
+    return true;
+  }
 
   Future<void> _setPassword(String? password) async {
     final vaulted = await _ensureKey();

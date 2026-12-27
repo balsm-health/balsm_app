@@ -6,8 +6,12 @@
 library;
 
 export 'src/own_sync/crypto/sync_exceptions.dart';
+export 'src/own_sync/crypto/sync_key_vault.dart';
 export 'src/own_sync/crypto/sync_keys.dart';
 export 'src/own_sync/crypto/sync_set_header.dart';
+export 'src/own_sync/engine/delete_synced_copy.dart';
+export 'src/own_sync/engine/found_copy.dart';
+export 'src/own_sync/engine/join_preview.dart';
 export 'src/own_sync/engine/own_sync_engine.dart';
 export 'src/own_sync/engine/sync_review.dart';
 export 'src/own_sync/engine/sync_run_result.dart';

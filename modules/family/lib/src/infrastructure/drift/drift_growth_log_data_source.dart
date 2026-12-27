@@ -240,6 +240,7 @@ class DriftGrowthLogDataSource extends ProfileDataSource<GrowthEntryId, GrowthEn
 /// Bound to the active profile and the signed-in account; requires
 /// [appDatabaseProvider] to be overridden at bootstrap. Exposed as the port.
 final growthLogDataSourceProvider = Provider<GrowthLogDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
   return DriftGrowthLogDataSource(
     db: ref.watch(appDatabaseProvider),
     activeProfile: () => ref.read(currentProfileIdProvider),

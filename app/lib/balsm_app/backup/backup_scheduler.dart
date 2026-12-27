@@ -11,6 +11,8 @@ import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../flags.dart';
+import '../own_sync/background_sync.dart';
+import '../own_sync/own_sync_ports.dart';
 import '../prefs.dart';
 import '../vault/bind_file_store.dart';
 import 'backup_wiring.dart';
@@ -22,9 +24,9 @@ const kBackupDailyTask = 'health.balsm.backup.daily';
 /// running beside a foreground run in another isolate.
 const _recentEnough = Duration(hours: 12);
 
-/// Schedules the daily background backup when [enabled] (the flag is on and
-/// the patient turned backup on), and cancels it otherwise, so a phone without
-/// backup is never woken for nothing. Call at launch and whenever the setting
+/// Schedules the daily background run when [enabled] (automatic backup is on)
+/// or own-cloud sync is, and cancels it otherwise, so a phone with neither is
+/// never woken for nothing. Call at launch and whenever the setting
 /// changes. Safe to repeat: Android keeps the period it is in, iOS keeps the
 /// time already asked for ([nextIosRun]). A run still re-checks the settings when it fires
 /// ([runBackgroundBackup]).
@@ -35,7 +37,7 @@ Future<void> registerBackupScheduler({required bool enabled, required bool cellu
   if (!mobile) return;
   await Workmanager().initialize(backupCallbackDispatcher);
   final kv = await SharedPrefsKVDataSource.create();
-  if (!enabled) {
+  if (!enabled && !await OwnSyncPrefs(kv).isOn()) {
     await kv.delete(_kNextRun);
     return Workmanager().cancelByUniqueName(kBackupDailyTask);
   }
@@ -114,8 +116,9 @@ DateTime? _changedAt(File db) {
   return times.isEmpty ? null : times.reduce((a, b) => a.isAfter(b) ? a : b);
 }
 
-/// Entry point of the background engine. Sets up only what a backup needs
-/// (see [runBackgroundBackup]); the UI is never booted.
+/// Entry point of the background engine. Sets up only what a backup and a
+/// sync need (see [runBackgroundBackup] and [runBackgroundSync]); the UI is
+/// never booted.
 @pragma('vm:entry-point')
 void backupCallbackDispatcher() {
   Workmanager().executeTask((task, _) async {
@@ -127,6 +130,7 @@ void backupCallbackDispatcher() {
       await kv.delete(_kNextRun);
       cellular = await PatientAppPrefs(kv).backupCellular();
       enabled = await runBackgroundBackup();
+      await runBackgroundSync();
     } on Object {
       // Nothing to report from here: the next trigger tries again.
     }

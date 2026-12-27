@@ -1,0 +1,197 @@
+import 'package:core/own_sync.dart';
+import 'package:flutter/foundation.dart';
+
+import '../storage_target.dart';
+
+/// The kinds of data that sync in this version of the app. It grows by phase
+/// (`docs/superpowers/plans/2026-12-27-own-cloud-sync.md`); a kind that is not
+/// here says in words that it cannot sync yet.
+const Set<SyncKind> kOwnSyncKinds = {SyncKind.medical, SyncKind.care};
+
+/// The clouds this version of the app can sync to.
+const Set<StorageTarget> kOwnSyncClouds = {StorageTarget.gdrive};
+
+extension OwnSyncCategory on DataCategory {
+  SyncKind get syncKind => SyncKind.values.byName(name);
+
+  bool get canOwnSync => kOwnSyncKinds.contains(syncKind);
+}
+
+/// One of the patient's clouds that this phone syncs with.
+@immutable
+class OwnSyncCloud {
+  const OwnSyncCloud({required this.setId, this.policy, this.result, this.syncedAt, this.isDue = false});
+
+  final String setId;
+
+  /// The choices there; null until they were read once.
+  final SyncPolicy? policy;
+
+  /// How the last run ended; null before the first one since the app opened.
+  final SyncRunResult? result;
+
+  /// When all of it was last the same here and there.
+  final DateTime? syncedAt;
+
+  /// The choices were changed since then.
+  final bool isDue;
+
+  /// How the kinds stand that [isMine] picks, by kind and by the profile's id
+  /// in the cloud: what most needs attention among them.
+  OwnSyncState stateOf(
+    bool Function(String kind, String profile) isMine, {
+    required bool isRunning,
+    required bool hasChanges,
+  }) {
+    final chosen = (policy?.scopes ?? const <SyncScope>{})
+        .where((s) => kOwnSyncKinds.any((k) => k.name == s.kind) && isMine(s.kind, s.profile));
+    final said = (result?.scopes ?? const <ScopeStatus>[]).where((s) => isMine(s.kind, s.profile));
+    final leaving = said
+        .where((s) => !chosen.any((c) => c.kind == s.kind && c.profile == s.profile))
+        .map((s) => s.state)
+        .where((s) => s == OwnSyncState.waitingToRemove || s == OwnSyncState.turnedOffElsewhere);
+    OwnSyncState now(SyncScope scope) {
+      final last = result == null
+          ? (syncedAt == null ? OwnSyncState.notSyncedYet : OwnSyncState.synced)
+          : said.where((s) => s.kind == scope.kind && s.profile == scope.profile).firstOrNull?.state ??
+              // What stops a whole cloud is not said of each kind.
+              (result!.state.index < OwnSyncState.notSyncedYet.index ? result!.state : OwnSyncState.notSyncedYet);
+      return switch (last) {
+        OwnSyncState.synced when isDue || hasChanges => OwnSyncState.notSyncedYet,
+        _ => last,
+      };
+    }
+
+    final all = [...leaving, ...chosen.map(isRunning ? (_) => OwnSyncState.syncing : now)];
+    return all.isEmpty ? OwnSyncState.off : mostUrgent(all);
+  }
+
+  static OwnSyncState mostUrgent(Iterable<OwnSyncState> all) => all.reduce((a, b) => a.index <= b.index ? a : b);
+
+  OwnSyncCloud withResult(SyncRunResult result) =>
+      OwnSyncCloud(setId: setId, policy: policy, result: result, syncedAt: syncedAt, isDue: isDue);
+}
+
+/// Sync to the patient's own clouds, as the screens show it. Holds choices,
+/// states and counts; what an item says is only in [reviews].
+@immutable
+class OwnSync {
+  const OwnSync({
+    this.isAllowed = false,
+    this.isReady = false,
+    this.clouds = const {},
+    this.profileIds = const {},
+    this.agreements = const {},
+    this.paused = const [],
+    this.reviews = const [],
+    this.unknownProfiles = const [],
+    this.hasStopped = false,
+    this.hasChanges = false,
+    this.isStopped = false,
+    this.runningIn,
+    this.progress,
+  });
+
+  /// The `own_cloud_sync` flag, and cloud backup being possible here. Off, a
+  /// copy made before can still be deleted.
+  final bool isAllowed;
+
+  /// Whether what is stored was read.
+  final bool isReady;
+  final Map<StorageTarget, OwnSyncCloud> clouds;
+
+  /// The profiles of this phone: id here to id in the cloud.
+  final Map<String, String> profileIds;
+
+  /// Who agreed to syncing, by the id here (`SyncPolicy.selfProfile`: the
+  /// patient).
+  final Map<String, DateTime> agreements;
+
+  /// Kinds that wait for "Were these deleted on purpose?".
+  final List<({String kind, String profile, int missing})> paused;
+
+  /// "Changed on two phones".
+  final List<SyncReview> reviews;
+
+  /// Family members in the cloud that may be ones this phone has.
+  final List<UnknownProfile> unknownProfiles;
+
+  /// Sync was on here before and was stopped.
+  final bool hasStopped;
+
+  /// Something was changed here since the last run.
+  final bool hasChanges;
+
+  /// The patient stopped the work under way.
+  final bool isStopped;
+
+  /// The cloud that is being worked with just now.
+  final StorageTarget? runningIn;
+  final SyncProgress? progress;
+
+  bool get isOn => clouds.isNotEmpty;
+
+  /// How [kind] stands for [profiles] (ids in the cloud; empty means
+  /// everyone), and in which cloud.
+  ({OwnSyncState state, StorageTarget? cloud}) stateOf(SyncKind kind, [Set<String> profiles = const {}]) =>
+      _worst((k, p) => k == kind.name && (profiles.isEmpty || profiles.contains(p)), clouds.keys);
+
+  /// How [cloud] stands as a whole. What stops everything there counts even
+  /// while nothing is chosen.
+  OwnSyncState cloudState(StorageTarget cloud) {
+    final chosen = _worst((_, __) => true, [cloud]).state;
+    final said = clouds[cloud]?.result?.state;
+    return said != null && said.index <= OwnSyncState.failed.index ? OwnSyncCloud.mostUrgent([chosen, said]) : chosen;
+  }
+
+  ({OwnSyncState state, StorageTarget? cloud}) _worst(
+    bool Function(String kind, String profile) isMine,
+    Iterable<StorageTarget> among,
+  ) =>
+      among
+          .where(clouds.containsKey)
+          .map(
+            (t) => (
+              state: clouds[t]!.stateOf(isMine, isRunning: runningIn == t, hasChanges: hasChanges),
+              cloud: t as StorageTarget?,
+            ),
+          )
+          .fold(
+        (state: OwnSyncState.off, cloud: null),
+        (worst, next) => next.state.index < worst.state.index ? next : worst,
+      );
+
+  OwnSync copyWith({
+    Map<StorageTarget, OwnSyncCloud>? clouds,
+    bool? isAllowed,
+    bool? hasChanges,
+    bool? isStopped,
+  }) =>
+      _with(clouds: clouds, isAllowed: isAllowed, hasChanges: hasChanges, isStopped: isStopped);
+
+  /// The same, with [cloud] being worked with; null when that is over.
+  OwnSync working(StorageTarget? cloud, [SyncProgress? progress]) => _with(running: (cloud: cloud, progress: progress));
+
+  OwnSync _with({
+    Map<StorageTarget, OwnSyncCloud>? clouds,
+    bool? isAllowed,
+    bool? hasChanges,
+    bool? isStopped,
+    ({StorageTarget? cloud, SyncProgress? progress})? running,
+  }) =>
+      OwnSync(
+        isAllowed: isAllowed ?? this.isAllowed,
+        isReady: isReady,
+        clouds: clouds ?? this.clouds,
+        profileIds: profileIds,
+        agreements: agreements,
+        paused: paused,
+        reviews: reviews,
+        unknownProfiles: unknownProfiles,
+        hasStopped: hasStopped,
+        hasChanges: hasChanges ?? this.hasChanges,
+        isStopped: isStopped ?? this.isStopped,
+        runningIn: running == null ? runningIn : running.cloud,
+        progress: running == null ? progress : running.progress,
+      );
+}

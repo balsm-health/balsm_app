@@ -33,6 +33,23 @@ void main() {
     expect(later, isTrue);
   });
 
+  test('waiting for a lock gets it once it is let go', () async {
+    final holder = BackupRunLock(file);
+    await holder.tryAcquire();
+    final waiting = BackupRunLock(file).acquire(every: const Duration(milliseconds: 5));
+    await holder.release();
+    expect(await waiting, isTrue);
+  });
+
+  test('waiting for a lock ends when patience does', () async {
+    await BackupRunLock(file).tryAcquire();
+    final got = BackupRunLock(file).acquire(
+      patience: const Duration(milliseconds: 20),
+      every: const Duration(milliseconds: 5),
+    );
+    expect(await got, isFalse);
+  });
+
   test('a holder whose stale lock was taken over does not delete the new holder', () async {
     final a = BackupRunLock(file);
     expect(await a.tryAcquire(), isTrue);

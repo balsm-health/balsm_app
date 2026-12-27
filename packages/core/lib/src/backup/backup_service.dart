@@ -133,10 +133,12 @@ class BackupService {
     Stream<bool>? onlineStream,
     void Function(BackupProgress? progress)? onProgress,
     Future<bool> Function()? keySyncs,
+    Future<void> Function(String password)? onPasswordSet,
     DateTime Function()? now,
   })  : _connectDrive = connectDrive,
         _icloudAccountStatus = icloudAccountStatus,
         _keySyncs = keySyncs,
+        _onPasswordSet = onPasswordSet,
         _now = now ?? DateTime.now,
         _restorePending = restorePending ?? (() async => false),
         _engineFor = engineFor,
@@ -237,6 +239,10 @@ class BackupService {
   /// Whether the backup's key syncs by itself (iCloud Keychain, or Block
   /// Store with a screen lock); null where it cannot be told.
   final Future<bool> Function()? _keySyncs;
+
+  /// Told the new password once the backup has it: own-cloud sync is locked
+  /// with the same one. Never logged or kept.
+  final Future<void> Function(String password)? _onPasswordSet;
   final DateTime Function() _now;
 
   StreamSubscription<void>? _flushSub;
@@ -653,7 +659,15 @@ class BackupService {
   Future<void> setPassword(String? password, {bool manual = true}) async {
     final target = (await _settings()).target;
     await _serial(() => _engineFor(target).setPassword(password));
-    if (password != null) await flush(manual: manual);
+    if (password == null) return;
+    await _onPasswordSet?.call(password);
+    await flush(manual: manual);
+  }
+
+  /// Whether [password] is the backup's; true when it has none.
+  Future<bool> checkPassword(String password) async {
+    final target = (await _settings()).target;
+    return _engineFor(target).checkPassword(password);
   }
 
   /// Removes the backup password (`BkSettings` sheet `rmpw`) once [current]

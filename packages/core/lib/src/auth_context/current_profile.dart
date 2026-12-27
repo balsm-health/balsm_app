@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data_source/data_revision.dart';
 import '../db/app_database.dart';
 import '../domain/value_objects/health_profile_id.dart';
 import 'current_user.dart';
@@ -27,6 +28,7 @@ final currentProfileIdProvider = Provider<HealthProfileId?>(
 /// A selection that is missing, closed, or owned by another account falls
 /// back to self (`AppDatabase.resolveActiveHealthProfile`).
 final activeProfileProvider = FutureProvider<HealthProfileId?>((ref) async {
+  ref.watch(dataRevisionProvider);
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return null;
   final db = ref.watch(appDatabaseProvider);
@@ -37,6 +39,7 @@ final activeProfileProvider = FutureProvider<HealthProfileId?>((ref) async {
 /// Created on first read like [activeProfileProvider]. For "my own" data that
 /// must not follow the switcher.
 final selfProfileIdProvider = FutureProvider<HealthProfileId?>((ref) async {
+  ref.watch(dataRevisionProvider);
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return null;
   final db = ref.watch(appDatabaseProvider);

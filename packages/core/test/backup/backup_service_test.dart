@@ -167,6 +167,10 @@ void main() {
   late DateTime clock;
   late bool? keySyncs;
 
+  /// The passwords own-cloud sync was told, each with how many the backup had
+  /// by then.
+  late List<(String, int)> told;
+
   BackupService build() => BackupService(
         bus: bus,
         engineFor: (t) => engines[t]!,
@@ -187,9 +191,11 @@ void main() {
         onProgress: progress.add,
         now: () => clock,
         keySyncs: () async => keySyncs ?? (throw StateError('unknown')),
+        onPasswordSet: (password) async => told.add((password, engines[BackupTarget.drive]!.passwords.length)),
       );
 
   setUp(() {
+    told = [];
     bus = EventBus();
     status = SyncStatusNotifier();
     local = FakeSecureStorage();
@@ -700,6 +706,20 @@ void main() {
       keySyncs = true;
       await expectLater(svc.removePassword('pw12345678'), throwsStateError);
       expect(drive().removals, hasLength(1));
+      svc.dispose();
+    });
+
+    test('a new password is passed on once the backup has it', () async {
+      final svc = build();
+      await svc.setPassword('pw12345678');
+      expect(told, [('pw12345678', 1)]);
+      svc.dispose();
+    });
+
+    test('removing the password passes nothing on', () async {
+      final svc = build();
+      await svc.setPassword(null);
+      expect(told, isEmpty);
       svc.dispose();
     });
 

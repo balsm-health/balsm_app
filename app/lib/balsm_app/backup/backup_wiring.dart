@@ -185,6 +185,7 @@ class BackupLocations {
     required this.tempDir,
     required this.restoreWorkDir,
     required this.lockFile,
+    required this.syncLockFile,
     required this.vaultRoot,
   });
 
@@ -197,6 +198,9 @@ class BackupLocations {
   /// The cross-isolate backup lock, shared by the app and the background task
   /// (see `BackupRunLock`).
   final File lockFile;
+
+  /// Held by own-cloud sync, in the app or the background task, while it runs.
+  final File syncLockFile;
 
   /// The encrypted DB snapshot is written here before upload.
   final Directory tempDir;
@@ -213,6 +217,7 @@ class BackupLocations {
       tempDir: Directory('${temp.path}/backup'),
       restoreWorkDir: Directory('${support.path}/restore_work'),
       lockFile: File('${support.path}/backup/run.lock'),
+      syncLockFile: File('${support.path}/own_sync/run.lock'),
       vaultRoot: Directory('${docs.path}/vault'),
     );
   }
@@ -349,6 +354,7 @@ RestoreEngine buildRestoreEngine(
       appSchemaVersion: db.schemaVersion,
       freeBytes: diskFreeBytes,
       lockFile: locations.lockFile,
+      syncLockFile: locations.syncLockFile,
       installId: installId,
       // "Add what's missing" merges into the open database; the backup's
       // snapshot is opened as an AppDatabase so the app's own schema upgrade

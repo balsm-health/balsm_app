@@ -33,6 +33,10 @@ import '../../balsm_app/deletion_reauth.dart';
 import '../../balsm_app/family/profile_family_members.dart';
 import '../../balsm_app/family/profile_own_emergency_card.dart';
 import '../../balsm_app/flags.dart';
+import '../../balsm_app/own_sync/own_sync_controller.dart';
+import '../../balsm_app/own_sync/own_sync_ports.dart';
+import '../../balsm_app/own_sync/own_sync_triggers.dart';
+import '../../balsm_app/own_sync/own_sync_wiring.dart';
 import '../../balsm_app/prefs.dart';
 import '../../balsm_app/pregnancy/api_pregnancy_guidance.dart';
 import '../../balsm_app/pregnancy/profile_pregnancy_babies.dart';
@@ -405,7 +409,10 @@ Future<void> bootstrap({
       // disabled, so nothing runs and nothing is deleted.
       // Account deletion erases the account from the backup (GDPR).
       backupErasurePortProvider.overrideWith(
-        (ref) => AppBackupErasurePort(service: () => ref.read(backupServiceProvider)),
+        (ref) => AppBackupErasurePort(
+          service: () => ref.read(backupServiceProvider),
+          endSync: (userId) => ref.read(endOwnSyncProvider)(userId, deletesCopies: true),
+        ),
       ),
       backupServiceProvider.overrideWith((ref) {
         final keychain = ref.watch(secureStorageProvider);
@@ -464,6 +471,8 @@ Future<void> bootstrap({
           // is off); Block Store only with a screen lock. A key made before
           // the store could take it is copied there now.
           keySyncs: () => backupKeyVault(keychain).keepSynced(),
+          // One password for backup and own-cloud sync.
+          onPasswordSet: (password) => ref.read(ownSyncProvider.notifier).passwordChanged(password),
         );
         ref.onDispose(service.dispose);
         return service;
@@ -474,6 +483,15 @@ Future<void> bootstrap({
       // picker). Closing the database goes through the handle, so the flow
       // can reopen the restored file.
       if (backupLocations != null) ...[
+        ownSyncPortsProvider.overrideWithValue(
+          buildOwnSyncPorts(
+            prefs: paPrefs,
+            kv: globalKV,
+            keychain: keychain,
+            locations: backupLocations,
+            onSyncedChanged: state.backup.syncChanged,
+          ),
+        ),
         // What the Storage sheet's breakdown measures; the database is read
         // per use, so a restore's swapped file is never a stale handle.
         storageUsageProvider.overrideWith(
@@ -567,7 +585,11 @@ Future<void> bootstrap({
   // Cloud backup triggers: data changes (debounced ~1 h), the device coming
   // back online (inside the service) and the daily OS task. Each run checks
   // the flag and the patient's settings first.
-  container.read(backupDebouncerProvider);
+  // Own-cloud sync, for whoever turned it on: at start, after a change, and
+  // every few minutes while Balsm is open.
+  container
+    ..read(backupDebouncerProvider)
+    ..read(ownSyncTriggersProvider);
   unawaited(container.read(backupServiceProvider).hydrateStatus());
   // The weekly quiet check that the backup can be restored (`BkHealth`):
   // only when it is a week old, on Wi-Fi unless mobile data is allowed.

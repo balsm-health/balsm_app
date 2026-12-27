@@ -13,6 +13,9 @@ class SyncBody {
 
   static const _format = 1;
 
+  /// The bucket that holds the choice list.
+  static const policyBucket = 'policy';
+
   static const Map<String, Object?> _header = {
     'f': _format,
     // The oldest format that may read and rewrite it.

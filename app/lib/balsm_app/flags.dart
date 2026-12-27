@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart' show kOwnCloudSyncFlag, ownCloudSyncAllowed;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'storage_target.dart';
@@ -127,6 +128,12 @@ abstract final class AppFlags {
     label: 'Cloud backup',
   );
 
+  /// Sync of the chosen kinds of data between the patient's own phones,
+  /// through their own Google Drive (iCloud later). Off by default; takes
+  /// effect only with [cloudBackup] on too ([ownSyncOn]). Off stops all sync
+  /// and hides it; what is in the patient's cloud stays, and can be deleted.
+  static const FeatureFlag ownCloudSync = kOwnCloudSyncFlag;
+
   static final all = <FeatureFlag>[
     sync,
     // A set: labs, scans and reports share one flag.
@@ -139,6 +146,7 @@ abstract final class AppFlags {
     signInApple,
     signInGoogle,
     cloudBackup,
+    ownCloudSync,
   ];
 }
 
@@ -146,6 +154,9 @@ abstract final class AppFlags {
 /// platform has a file system (not web). The one source for the backup UI,
 /// target availability and the backup settings the service reads.
 bool cloudBackupAllowed(FeatureFlags flags) => !kIsWeb && flags.isOn(AppFlags.cloudBackup);
+
+/// Whether the patient's own-cloud sync is offered here and now.
+bool ownSyncOn(FeatureFlags flags) => ownCloudSyncAllowed(flags, cloudBackupAllowed: cloudBackupAllowed(flags));
 
 extension DataCategorySync on DataCategory {
   /// Whether this type may be sent to Balsm Cloud at all. None is: Balsm Cloud

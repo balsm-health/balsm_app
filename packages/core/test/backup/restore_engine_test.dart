@@ -157,6 +157,8 @@ void main() {
   late int free;
   late int closes;
   late File lockFile;
+  /// Own-cloud sync's lock; null as when nothing syncs here.
+  File? syncLockFile;
   String? stagedKeyAtClose;
 
   Future<List<int>> keyFor(UserId u) async => List<int>.generate(32, (i) => (i * 7 + u.value.length) & 0xff);
@@ -197,6 +199,7 @@ void main() {
         appSchemaVersion: appSchemaVersion,
         freeBytes: () async => free,
         lockFile: lockFile,
+        syncLockFile: syncLockFile,
         installId: installId,
       );
 
@@ -259,6 +262,7 @@ void main() {
     dbFile = File('${phone.path}/balsm.db')..writeAsBytesSync(oldDbBytes);
     workDir = Directory('${phone.path}/restore_work');
     lockFile = File('${phone.path}/backup/run.lock');
+    syncLockFile = null;
     free = 1 << 30;
     closes = 0;
   });
@@ -451,6 +455,34 @@ void main() {
     expect(await unwrapMaster(after.wrappedKey!, 'new phone password'), (await sourceKey()).master);
     // The old phone now sees the backup as another phone's.
     expect(await backupEngine().run(passwordRequired: true), isA<BackupOwnedElsewhere>());
+  });
+
+  group('while own-cloud sync is running', () {
+    late BackupRunLock sync;
+    setUp(() async {
+      await backupEngine().run(passwordRequired: false);
+      syncLockFile = File('${phone.path}/own_sync/run.lock');
+      sync = BackupRunLock(syncLockFile!);
+      await sync.tryAcquire();
+    });
+    tearDown(() => sync.release());
+
+    test('a restore waits for it, then goes ahead', () async {
+      final restored = candidate().then((c) async => restoreEngine().restore(c, await keys()).last);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(dbFile.readAsBytesSync(), oldDbBytes);
+      await sync.release();
+      await expectLater(restored, completion(isA<RestoreDone>()));
+    });
+
+    test('sync cannot start during the restore', () async {
+      await sync.release();
+      var couldStart = true;
+      await restoreEngine().restore(await candidate(), await keys()).asyncMap((_) async {
+        couldStart = couldStart && await BackupRunLock(syncLockFile!).tryAcquire();
+      }).drain<void>();
+      expect(couldStart, isFalse);
+    });
   });
 
   test('setPassword still refuses a backup another phone owns when no takeover is pending', () async {

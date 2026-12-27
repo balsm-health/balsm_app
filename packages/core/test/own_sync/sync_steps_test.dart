@@ -47,7 +47,9 @@ void main() {
       final watched = watching();
       await a.engine.startNew(cloud: 'drive', store: world.drive, ownerTag: 'owner', watch: watched.watch);
       expect(
-          watched.seen.where((p) => p.step == SyncStep.looking).map((p) => p.done), containsAllInOrder([0, 103, 203]),);
+        watched.seen.where((p) => p.step == SyncStep.looking).map((p) => p.done),
+        containsAllInOrder([0, 103, 203]),
+      );
     });
 
     test('ends the first look with everything', () async {

@@ -46,6 +46,14 @@ class SyncSetHeader {
         recovery: recovery == null ? null : await wrapMaster(keys.master, recovery.value),
       );
 
+  /// The same copy, with some of what stands around its key replaced.
+  SyncSetHeader copyWith({String? ownerTag, WrappedKey? password, WrappedKey? recovery}) => SyncSetHeader(
+        keyCheck: keyCheck,
+        ownerTag: ownerTag ?? this.ownerTag,
+        password: password ?? this.password,
+        recovery: recovery ?? this.recovery,
+      );
+
   static const format = 1;
 
   /// The tag a header is stored under.

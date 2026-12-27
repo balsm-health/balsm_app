@@ -63,9 +63,9 @@ class CloudObjects {
   ///
   /// A full listing that leaves an object out does not prove it is gone, so
   /// the cloud is asked for it. The copy's header is never forgotten that
-  /// way: the caller decides about it.
-  Future<ListedHeader> refresh(String? cursor, {required DateTime cloudTime}) async {
-    final changes = await _changesSince(cursor);
+  /// way: the caller decides about it. [relist] also lists everything again.
+  Future<ListedHeader> refresh(String? cursor, {required DateTime cloudTime, bool relist = false}) async {
+    final changes = await _changesSince(cursor, relist: relist);
     final known = await all();
     final present = changes.present.map((o) => o.name).toSet();
     final names = known.map((o) => o.name).toSet();
@@ -96,13 +96,28 @@ class CloudObjects {
         'UPDATE own_sync_cloud SET cursor = ? WHERE user_id = ? AND cloud = ? AND cursor IS NOT ?',
         [changes.cursor, _userId, _cloud, changes.cursor],
       );
+      if (changes.isFull) {
+        await _db.customStatement(
+          'UPDATE own_sync_cloud SET listed_at = ? WHERE user_id = ? AND cloud = ?',
+          [cloudTime.millisecondsSinceEpoch, _userId, _cloud],
+        );
+      }
     });
     return listed;
   }
 
-  Future<SyncChanges> _changesSince(String? cursor) async {
+  Future<SyncChanges> _changesSince(String? cursor, {required bool relist}) async {
     try {
-      return await _store.changes(setId, cursor);
+      final since = await _store.changes(setId, cursor);
+      if (!relist || since.isFull) return since;
+      final all = await _store.changes(setId, null);
+      // Only the list of changes names what was removed.
+      return SyncChanges(
+        present: all.present,
+        removed: [...since.removed, ...all.removed],
+        cursor: all.cursor,
+        isFull: true,
+      );
     } on SyncCursorExpiredException {
       return _store.changes(setId, null);
     }
@@ -185,6 +200,17 @@ class CloudObjects {
   /// Remembers the header this phone wrote, so a listing that lags does not
   /// make the copy look gone.
   Future<void> rememberHeader(SyncObjectInfo header) => _remember(header, isMerged: true, content: '', revision: 0);
+
+  /// Headers replaced by a newer one, once every phone can have found that.
+  /// Removed sooner, the copy would look deleted to a phone whose listing
+  /// lags.
+  Future<void> removeFormerHeaders({required DateTime cloudTime}) async {
+    final headers = (await tagged(SyncSetHeader.tag)).where((h) => h.isMerged).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    if (headers.length < 2 || cloudTime.difference(headers.first.createdAt) < listingDelay) return;
+    if (await bytesOf(headers.first) == null) return;
+    await inTurn(headers.skip(1), remove);
+  }
 
   Future<void> remove(KnownObject object) async {
     await _store.delete(setId, object.name);

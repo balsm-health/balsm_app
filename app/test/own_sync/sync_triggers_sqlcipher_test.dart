@@ -30,8 +30,8 @@ void main() {
       .map((r) => '${r.read<String>('tbl')}/${r.read<String>('item_id')}')
       .toSet();
   Future<void> checkIn(String verb, {String tail = ''}) => db.customStatement(
-    "$verb INTO check_in (id, health_profile_id, recorded_at, mood) VALUES ('c', 'p', '2020-01-01', 4) $tail",
-  );
+        "$verb INTO check_in (id, health_profile_id, recorded_at, mood) VALUES ('c', 'p', '2020-01-01', 4) $tail",
+      );
 
   test('this database is SQLCipher', () async {
     expect(await db.customSelect('PRAGMA cipher_version').get(), isNotEmpty);

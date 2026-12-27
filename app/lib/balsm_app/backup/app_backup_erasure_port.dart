@@ -13,12 +13,23 @@ import 'package:deletion/deletion.dart' show BackupErasurePort;
 /// older generation. Both calls return once recorded; the backup run happens
 /// in the background.
 class AppBackupErasurePort implements BackupErasurePort {
-  AppBackupErasurePort({required BackupService Function() service}) : _service = service;
+  AppBackupErasurePort({
+    required BackupService Function() service,
+    Future<void> Function(String userId)? endSync,
+  })  : _service = service,
+        _endSync = endSync;
 
   final BackupService Function() _service;
 
+  /// Ends own-cloud sync and deletes its copies, now or as soon as their
+  /// clouds can be reached. Cancelling the deletion does not turn it on again.
+  final Future<void> Function(String userId)? _endSync;
+
   @override
-  Future<void> eraseAccount(String userId) => _service().onAccountDeleted(userId);
+  Future<void> eraseAccount(String userId) async {
+    await _service().onAccountDeleted(userId);
+    await _endSync?.call(userId);
+  }
 
   @override
   Future<void> onDeletionCancelled(String userId) => _service().onDeletionCancelled(userId);

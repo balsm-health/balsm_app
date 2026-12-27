@@ -2,6 +2,7 @@ import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../own_sync/own_sync_controller.dart';
 import 'go_online_controller.dart';
 
 /// Secure-storage keys the go-online flow keeps for a device-only account,
@@ -37,17 +38,23 @@ class DeviceAccountRemover {
     required UserFileStore files,
     required SecureStorageWrapper storage,
     required EventBus eventBus,
+    Future<void> Function(String userId)? endSync,
   })  : _offline = offline,
         _db = db,
         _files = files,
         _storage = storage,
-        _bus = eventBus;
+        _bus = eventBus,
+        _endSync = endSync;
 
   final OfflineAccountService _offline;
   final GeneratedDatabase _db;
   final UserFileStore _files;
   final SecureStorageWrapper _storage;
   final EventBus _bus;
+
+  /// Own-cloud sync ends here first, so the removal is never taken for
+  /// deletions. The synced copy stays for the patient's other phones.
+  final Future<void> Function(String userId)? _endSync;
 
   /// Deletes the device-only account and all its data. Throws [StateError]
   /// for an online account (that one signs out normally). Idempotent: a
@@ -64,6 +71,7 @@ class DeviceAccountRemover {
     final current = await _storage.readToken(OfflineAccountService.kUserId);
     final owner = (pinned != null && pinned.isNotEmpty) ? pinned : current;
     if (owner != null && owner.isNotEmpty) {
+      await _endSync?.call(owner);
       await discardOwner(_db, owner: owner);
       await _files.deleteOwnerFiles(owner: owner);
     }
@@ -83,5 +91,6 @@ final deviceAccountRemoverProvider = Provider<DeviceAccountRemover>((ref) {
     files: ref.watch(userFileStoreProvider),
     storage: ref.watch(secureStorageProvider),
     eventBus: ref.watch(eventBusProvider),
+    endSync: (userId) => ref.read(endOwnSyncProvider)(userId, deletesCopies: false),
   );
 });

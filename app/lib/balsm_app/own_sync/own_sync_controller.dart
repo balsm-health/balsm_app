@@ -1,0 +1,494 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../flags.dart';
+import '../storage_target.dart';
+import 'adult_agreement.dart';
+import 'own_sync.dart';
+import 'own_sync_choices.dart';
+import 'own_sync_owed.dart';
+import 'own_sync_ports.dart';
+import 'own_sync_runner.dart';
+
+final ownSyncProvider = NotifierProvider<OwnSyncController, OwnSync>(OwnSyncController.new);
+
+/// A synced copy found in the patient's cloud that this phone may join.
+typedef OwnSyncFound = ({
+  /// This account's own, or for a device-only account one it may say is its.
+  FoundCopy? copy,
+
+  /// Whether [copy] carries this account's mark.
+  bool isMine,
+
+  /// Another Balsm account syncs in the same cloud.
+  bool hasOthers,
+});
+
+/// The signed-in account's sync, while it is signed in.
+class _Work {
+  _Work(this.runner, this.db);
+
+  final OwnSyncRunner runner;
+  final GeneratedDatabase db;
+
+  /// Signed out, or the database was replaced: nothing more may be done.
+  bool isEnded = false;
+
+  /// The patient said stop.
+  bool isStopped = false;
+
+  OwnSyncEngine get engine => runner.engine;
+  OwnSyncPorts get ports => runner.ports;
+}
+
+/// Everything the screens can do with own-cloud sync, and what it is doing.
+///
+/// Work in a cloud throws a [SyncStoreException] when the cloud cannot be
+/// used and [OwnSyncBusyException] when a backup restore is in the way; the
+/// screens put both in words.
+class OwnSyncController extends Notifier<OwnSync> {
+  _Work? _work;
+  Future<void> _last = Future.value();
+
+  @override
+  OwnSync build() {
+    final ports = ref.watch(ownSyncPortsProvider);
+    final userId = ref.watch(currentUserIdProvider)?.value;
+    final flags = ref.watch(featureFlagsProvider);
+    ref.onDispose(() => flags.removeListener(_flagsChanged));
+    flags.addListener(_flagsChanged);
+    if (ports == null || userId == null) {
+      _work = null;
+      return const OwnSync();
+    }
+    final db = ref.watch(appDatabaseProvider);
+    final engine = ownSyncEngineFor(db, userId: userId, allowed: () => ownSyncOn(flags), now: ports.now);
+    final work = _work = _Work(OwnSyncRunner(engine: engine, ports: ports, userId: userId), db);
+    ref.onDispose(() => work.isEnded = true);
+    scheduleMicrotask(() => _quietly(refresh));
+    return OwnSync(isAllowed: ownSyncOn(flags));
+  }
+
+  void _flagsChanged() {
+    final isAllowed = ownSyncOn(ref.read(featureFlagsProvider));
+    if (_work != null && state.isAllowed != isAllowed) state = state.copyWith(isAllowed: isAllowed);
+  }
+
+  /// For work nobody waits for. Says what kind of error it was, never more: a
+  /// database error quotes the values it was given.
+  Future<void> _quietly(Future<void> Function() body) async {
+    try {
+      await body();
+    } on Object catch (e) {
+      ref.read(analyticsLoggerProvider).log(
+        'Own-cloud sync failed',
+        level: LogLevel.warning,
+        props: {'error': '${e.runtimeType}'},
+      );
+    }
+  }
+
+  _Work get _mustWork => _work ?? (throw StateError('nobody is signed in'));
+
+  /// One thing at a time.
+  Future<T> _alone<T>(Future<T> Function() body) {
+    final result = _last.then((_) => body());
+    _last = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// Reads everything the screens show again. Sends nothing.
+  Future<void> refresh() async {
+    final work = _work;
+    if (work == null || work.isEnded) return;
+    final engine = work.engine;
+    final copies = await work.runner.copies();
+    final clouds = await Future.wait(
+      copies.entries.map((c) async {
+        final synced = await work.ports.prefs.synced(c.value);
+        final policy = await engine.policyOf(c.key.id);
+        return MapEntry(c.key, (setId: c.value, policy: policy, synced: synced));
+      }),
+    );
+    final profileIds = await engine.profileIds();
+    final agreements = await engine.agreements();
+    final paused = await engine.pausedDeletions();
+    final reviews = await engine.reviews();
+    final unknown = copies.isEmpty ? const <UnknownProfile>[] : await engine.unknownProfiles();
+    final hasStopped = await engine.hasStopped();
+    final hasChanges = await engine.hasChanges();
+    if (!ref.mounted || work.isEnded) return;
+    state = OwnSync(
+      isAllowed: ownSyncOn(ref.read(featureFlagsProvider)),
+      isReady: true,
+      clouds: Map.fromEntries(
+        clouds.map(
+          (c) => MapEntry(
+            c.key,
+            OwnSyncCloud(
+              setId: c.value.setId,
+              policy: c.value.policy,
+              result: state.clouds[c.key]?.setId == c.value.setId ? state.clouds[c.key]?.result : null,
+              syncedAt: c.value.synced.at,
+              isDue: c.value.synced.isDue,
+            ),
+          ),
+        ),
+      ),
+      profileIds: profileIds,
+      agreements: agreements,
+      paused: paused,
+      reviews: reviews,
+      unknownProfiles: unknown,
+      hasStopped: hasStopped,
+      hasChanges: hasChanges,
+      isStopped: work.isStopped,
+      runningIn: state.runningIn,
+      progress: state.progress,
+    );
+  }
+
+  // Setting up.
+
+  /// Asks for access to [cloud]; false when the patient said no.
+  Future<bool> connect(StorageTarget cloud) => _mustWork.ports.connect(cloud);
+
+  /// Whether a synced copy is already in [cloud].
+  Future<OwnSyncFound> find(StorageTarget cloud, {required bool isDeviceOnly}) async {
+    final work = _mustWork;
+    final copies = await work.runner.withStore(cloud, findSyncedCopies);
+    final tag = await backupOwnerTag(work.runner.userId);
+    final mine = copies.where((c) => c.isOf(tag)).firstOrNull;
+    final maybe = isDeviceOnly ? copies.where((c) => c.header != null).firstOrNull : null;
+    final copy = mine ?? maybe;
+    return (copy: copy, isMine: mine != null, hasOthers: copies.any((c) => c != copy));
+  }
+
+  /// The key of [copy] when this phone can already open it; null when the
+  /// password has to be asked for.
+  Future<SyncKeys?> keysOf(FoundCopy copy) async {
+    final keys = await _mustWork.ports.vault.read(copy.setId);
+    return keys != null && (await copy.header?.isOpenedBy(keys) ?? false) ? keys : null;
+  }
+
+  Future<JoinPreview?> preview(StorageTarget cloud, FoundCopy copy, SyncKeys keys) {
+    final work = _mustWork;
+    return work.runner.withStore(
+      cloud,
+      (store) => work.engine.preview(store: store, setId: copy.setId, keys: keys),
+    );
+  }
+
+  /// Turns sync on with a new, empty copy in [cloud]. The patient has agreed;
+  /// that is recorded with the date. Nothing syncs until a kind is chosen.
+  Future<void> turnOn(StorageTarget cloud, {String? password}) => _working(cloud, (work, watch) async {
+        await work.engine.agree(SyncPolicy.selfProfile);
+        await _startCopy(work, cloud, password: password, watch: watch);
+        final people = await _peopleToAdd(work);
+        await work.engine.updatePolicy(cloud.id, (policy, edits) => policy.withPeople(edits, people));
+      });
+
+  Future<void> _startCopy(
+    _Work work,
+    StorageTarget cloud, {
+    required String? password,
+    required SyncWatch watch,
+  }) async {
+    final ownerTag = await backupOwnerTag(work.runner.userId);
+    await work.runner.withStore(
+      cloud,
+      (store) => work.engine.startNew(
+        cloud: cloud.id,
+        store: store,
+        ownerTag: ownerTag,
+        password: password,
+        watch: watch,
+        keep: (setId, keys) async {
+          await work.ports.vault.write(setId, keys);
+          await OwnSyncOwed(work.ports).keepOwner(setId, ownerTag);
+        },
+      ),
+    );
+  }
+
+  /// The family members who may sync without being asked about, by their id
+  /// in the cloud.
+  Future<List<String>> _peopleToAdd(_Work work) async {
+    final agreed = (await work.engine.agreements()).keys.toSet();
+    final ids = await work.engine.profileIds();
+    final allowed = await Future.wait(
+      ids.entries.map(
+        (p) async => await mayOwnSync(work.db, p.key, agreed, now: work.ports.now()) ? p.value : null,
+      ),
+    );
+    return allowed.nonNulls.toList();
+  }
+
+  /// Joins [copy], after the patient said it is theirs and saw what will
+  /// arrive and be sent.
+  Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys) async {
+    await _working(cloud, (work, watch) async {
+      await work.engine.agree(SyncPolicy.selfProfile);
+      await work.ports.vault.write(copy.setId, keys);
+      await OwnSyncOwed(work.ports).keepOwner(copy.setId, await backupOwnerTag(work.runner.userId));
+      await work.engine.join(cloud: cloud.id, setId: copy.setId, watch: watch);
+    });
+    if (!state.isStopped) await syncNow();
+  }
+
+  /// This phone lost the key, or never had it: [keys] opened the copy.
+  Future<void> unlock(StorageTarget cloud, SyncKeys keys) async {
+    await _mustWork.ports.vault.write(state.clouds[cloud]!.setId, keys);
+    await syncNow();
+  }
+
+  /// The first object of the copy in use, to try a password on; null when it
+  /// cannot be read now.
+  Future<FoundCopy?> copyInUse(StorageTarget cloud) async {
+    final setId = state.clouds[cloud]?.setId;
+    final copies = await _mustWork.runner.withStore(cloud, findSyncedCopies);
+    return copies.where((c) => c.setId == setId).firstOrNull;
+  }
+
+  /// "Start again": a new copy with a new key and the choices as they were.
+  /// The former one is deleted, now or as soon as the cloud can be reached.
+  Future<void> startAgain(StorageTarget cloud, {String? password}) async {
+    await _working(cloud, (work, watch) async {
+      final former = await work.engine.policyOf(cloud.id);
+      final setId = (await work.runner.copies())[cloud];
+      await work.engine.stopHere(cloud.id);
+      await _startCopy(work, cloud, password: password, watch: watch);
+      final people = await _peopleToAdd(work);
+      await work.engine.updatePolicy(
+        cloud.id,
+        (policy, edits) => former == null ? policy.withPeople(edits, people) : policy.like(former, edits),
+      );
+      if (setId != null) await OwnSyncOwed(work.ports).deleteCopies([(cloud: cloud, setId: setId)]);
+    });
+    if (!state.isStopped) await syncNow();
+  }
+
+  /// Long work that can be followed and stopped, with the clouds and the
+  /// database to itself.
+  Future<void> _working(StorageTarget cloud, Future<void> Function(_Work work, SyncWatch watch) body) =>
+      _alone(() async {
+        final work = _mustWork..isStopped = false;
+        state = state.copyWith(isStopped: false).working(cloud);
+        try {
+          await work.runner.alone(() => body(work, _watchOf(work, cloud)));
+        } finally {
+          if (ref.mounted && !work.isEnded) {
+            state = state.copyWith(isStopped: work.isStopped).working(null);
+            await _keepSwitch(work);
+            await refresh();
+          }
+        }
+      });
+
+  SyncWatch _watchOf(_Work work, StorageTarget cloud) => SyncWatch(
+        isStopped: () => work.isStopped || work.isEnded,
+        onProgress: (progress) {
+          if (ref.mounted && !work.isEnded) state = state.working(cloud, progress);
+        },
+      );
+
+  // Running.
+
+  /// "Sync now", on any network. Also carries on after a stop.
+  Future<void> syncNow() => _sync(byHand: true);
+
+  /// A run of its own accord: on Wi-Fi unless mobile data is allowed, and not
+  /// after the patient stopped it.
+  Future<void> syncQuietly() => _quietly(() => _sync(byHand: false));
+
+  Future<void> _sync({required bool byHand}) => _alone(() async {
+        final work = _work;
+        if (work == null || work.isEnded || !state.isAllowed) return;
+        if (work.isStopped && !byHand) return;
+        work.isStopped = false;
+        state = state.copyWith(isStopped: false);
+        final results = await work.runner.run(byHand: byHand, watch: (cloud) => _watchOf(work, cloud));
+        if (!ref.mounted || work.isEnded) return;
+        state = state.working(null).copyWith(
+              isStopped: work.isStopped,
+              clouds: state.clouds.map((t, c) => MapEntry(t, results?[t] == null ? c : c.withResult(results![t]!))),
+            );
+        if (results?.values.any((r) => r.hasNews) ?? false) ref.read(dataRevisionProvider.notifier).dataChanged();
+        await refresh();
+      });
+
+  /// Stops the work under way. What was done stays; "Sync now" carries on.
+  void stop() {
+    _work?.isStopped = true;
+    state = state.copyWith(isStopped: true);
+  }
+
+  /// Whether something waits to be sent.
+  Future<bool> hasChanges() async {
+    final work = _work;
+    if (work == null) return false;
+    final changed = await work.engine.hasChanges();
+    if (ref.mounted && !work.isEnded && state.hasChanges != changed) state = state.copyWith(hasChanges: changed);
+    return changed;
+  }
+
+  // Choices.
+
+  /// Turns [kinds] on or off in each of [clouds], for [profiles] (ids in the
+  /// cloud; empty means "All profiles"), and syncs.
+  Future<void> choose(Map<StorageTarget, bool> clouds, Iterable<SyncKind> kinds, {Set<String> profiles = const {}}) =>
+      _changeChoices(
+        clouds.keys,
+        (cloud, policy, edits) => policy.choosing(edits, kinds: kinds, profiles: profiles, isOn: clouds[cloud]!),
+      );
+
+  /// "Use the same as all profiles", in every cloud.
+  Future<void> followAll(SyncKind kind, Set<String> profiles) => _changeChoices(
+        state.clouds.keys,
+        (_, policy, edits) => policy.followingAll(edits, kinds: [kind], profiles: profiles),
+      );
+
+  Future<void> addNewProfiles({required bool isOn}) => _changeChoices(
+        state.clouds.keys,
+        (_, policy, edits) => edits.newProfiles(policy, isOn: isOn),
+      );
+
+  /// The patient says that [profile], an adult they look after, agrees.
+  /// Recorded once, with the date; from then on they follow "All profiles".
+  Future<void> agreeFor(String profile) async {
+    await _mustWork.engine.agree(profile);
+    final inCloud = state.profileIds[profile] ?? profile;
+    await _changeChoices(state.clouds.keys, (_, policy, edits) => edits.member(policy, inCloud, isOn: true));
+  }
+
+  Future<void> _changeChoices(
+    Iterable<StorageTarget> clouds,
+    SyncPolicy Function(StorageTarget cloud, SyncPolicy policy, PolicyEdits edits) change,
+  ) async {
+    final work = _mustWork;
+    final readable = clouds.where((c) => state.clouds[c]?.policy != null).toList();
+    await Future.forEach(readable, (cloud) async {
+      await work.engine.updatePolicy(cloud.id, (policy, edits) => change(cloud, policy, edits));
+      await work.ports.prefs.setDue(state.clouds[cloud]!.setId);
+    });
+    await refresh();
+    await syncNow();
+  }
+
+  // "Same person?", "Were these deleted on purpose?", "Changed on two phones"
+
+  /// [cloudProfile] is [localProfile] here, or nobody yet (null). Throws
+  /// [OwnSyncProfileInUseException].
+  Future<void> samePerson(String cloudProfile, String? localProfile) => _answering(
+        (engine) =>
+            localProfile == null ? engine.addProfile(cloudProfile) : engine.linkProfile(cloudProfile, localProfile),
+      );
+
+  Future<void> answerPaused(({String kind, String profile, int missing}) paused, {required bool onPurpose}) =>
+      _answering((engine) => engine.answerPaused(kind: paused.kind, profile: paused.profile, onPurpose: onPurpose));
+
+  Future<void> answerReview(SyncReview review, Map<String, ReviewVersion> use) =>
+      _answering((engine) => engine.answerReview(review, use: use));
+
+  Future<void> answerDeletion(SyncReview review, {required bool keep}) =>
+      _answering((engine) => engine.answerDeletion(review, keep: keep));
+
+  Future<void> _answering(Future<void> Function(OwnSyncEngine engine) body) async {
+    await body(_mustWork.engine);
+    if (!ref.mounted) return;
+    ref.read(dataRevisionProvider.notifier).dataChanged();
+    await refresh();
+    unawaited(syncQuietly());
+  }
+
+  /// Two accounts became one, and the patient has seen the choices again.
+  Future<void> carryOn() async {
+    await _mustWork.engine.resume();
+    await syncNow();
+  }
+
+  // Ending. Works with the flag off.
+
+  /// "Stop on this phone": the copy stays for the other phones.
+  Future<void> stopHere(StorageTarget cloud) async {
+    final work = _mustWork..isStopped = true;
+    final setId = state.clouds[cloud]?.setId;
+    await _alone(() => work.engine.stopHere(cloud.id));
+    if (setId != null) await OwnSyncOwed(work.ports).forget(setId, everywhere: false);
+    await _ended(work);
+  }
+
+  /// "Delete the copy for all my phones".
+  Future<void> deleteCopy(StorageTarget cloud) async {
+    final work = _mustWork;
+    final setId = state.clouds[cloud]?.setId;
+    if (setId == null) return;
+    await _working(cloud, (work, _) async {
+      await work.runner.withStore(cloud, (store) => work.engine.deleteCopy(cloud: cloud.id, store: store));
+      await OwnSyncOwed(work.ports).forget(setId, everywhere: true);
+    });
+    await _ended(work);
+  }
+
+  Future<void> _ended(_Work work) async {
+    work.isStopped = false;
+    await _keepSwitch(work);
+    await refresh();
+  }
+
+  Future<void> _keepSwitch(_Work work) async {
+    final isOn = (await work.runner.copies()).isNotEmpty;
+    if (await work.ports.prefs.isOn() == isOn) return;
+    await work.ports.prefs.setOn(isOn);
+    await work.ports.onSwitched();
+  }
+
+  /// The backup's password was set or changed: it opens the synced copies too
+  /// from the next run on.
+  Future<void> passwordChanged(String password) => _quietly(() async {
+        final work = _work;
+        if (work == null) return;
+        await Future.forEach(
+          (await work.runner.copies()).values,
+          (setId) => OwnSyncOwed(work.ports).changePassword(setId, password),
+        );
+        unawaited(syncQuietly());
+      });
+}
+
+/// [endOwnSyncOf] for the app's own database. Does nothing where sync cannot
+/// run.
+final endOwnSyncProvider = Provider<Future<void> Function(String userId, {required bool deletesCopies})>(
+  (ref) => (userId, {required deletesCopies}) async {
+    final ports = ref.read(ownSyncPortsProvider);
+    if (ports == null) return;
+    await endOwnSyncOf(userId, db: ref.read(appDatabaseProvider), ports: ports, deletesCopies: deletesCopies);
+    if (ref.mounted) await ref.read(ownSyncProvider.notifier).refresh();
+  },
+);
+
+/// Ends sync for an account that leaves this phone or is deleted, whoever is
+/// signed in. The rows of the account may be gone right after.
+///
+/// [deletesCopies]: the synced copies go as well. A cloud that cannot be
+/// reached now is tried again later ([OwnSyncOwed.retry]).
+Future<void> endOwnSyncOf(
+  String userId, {
+  required GeneratedDatabase db,
+  required OwnSyncPorts ports,
+  required bool deletesCopies,
+}) async {
+  final engine = ownSyncEngineFor(db, userId: userId, allowed: () => false, now: ports.now);
+  final runner = OwnSyncRunner(engine: engine, ports: ports, userId: userId);
+  final copies = await runner.copies();
+  if (copies.isEmpty) return;
+  await Future.forEach(copies.keys, (cloud) => engine.stopHere(cloud.id));
+  await ports.prefs.setOn(false);
+  await ports.onSwitched();
+  final owed = OwnSyncOwed(ports);
+  if (deletesCopies) return owed.deleteCopies(copies.entries.map((c) => (cloud: c.key, setId: c.value)));
+  await Future.forEach(copies.values, (setId) => owed.forget(setId, everywhere: false));
+}

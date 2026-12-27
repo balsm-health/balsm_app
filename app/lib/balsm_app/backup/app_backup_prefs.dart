@@ -93,6 +93,9 @@ class AppBackupPrefs extends BackupPrefs {
     unawaited(_reschedule());
   }
 
+  /// Own-cloud sync was turned on or off: it shares the daily task.
+  Future<void> syncChanged() => _reschedule();
+
   /// Automatic backups run: on, allowed, and not "only when I tap".
   bool get _automatic => active && _frequency != BackupFrequency.manual;
 

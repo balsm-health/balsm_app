@@ -19,7 +19,10 @@ import '../track/cloud_ids.dart';
 import '../track/item_rows.dart';
 import '../track/item_states.dart';
 import 'cloud_objects.dart';
+import 'delete_synced_copy.dart';
+import 'found_copy.dart';
 import 'in_turn.dart';
+import 'join_preview.dart';
 import 'profile_link.dart';
 import 'sync_accounts.dart';
 import 'sync_apply.dart';
@@ -141,6 +144,36 @@ class OwnSyncEngine {
         await _firstLook(watch);
       });
 
+  /// What joining [setId] would bring and send. Changes nothing.
+  Future<JoinPreview?> preview({required SyncStore store, required String setId, required SyncKeys keys}) =>
+      previewJoin(db: _db, userId: _userId, store: store, setId: setId, keys: keys, supported: _kinds);
+
+  /// Replaces the copy's first object: another password or recovery key, or
+  /// another owner's tag. The key itself stays, so the other phones go on
+  /// without noticing. The former one is removed by a later [run].
+  Future<void> updateHeader({
+    required String cloud,
+    required SyncStore store,
+    required FutureOr<SyncSetHeader> Function(SyncSetHeader current) change,
+  }) =>
+      _alone(() async {
+        final copy = await _accounts.copyIn(cloud);
+        if (copy == null) throw StateError('nothing syncs in this cloud');
+        final current = (await findSyncedCopies(store)).where((c) => c.setId == copy.setId).firstOrNull?.header;
+        if (current == null) throw const SyncStoreFailedException();
+        final header = await change(current);
+        final made = await store.putNew(
+          copy.setId,
+          name: await store.newName(),
+          tag: SyncSetHeader.tag,
+          bytes: header.encode(),
+        );
+        await _db.transaction(() async {
+          await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: copy.setId).rememberHeader(made);
+          await _accounts.setSeen(cloud, header: made.name);
+        });
+      });
+
   /// Records what is here as it is now, when sync has just been turned on:
   /// what the patient changes from here on can then be told from the rest.
   /// Stopped half-way, the next [run] does what is left.
@@ -160,6 +193,32 @@ class OwnSyncEngine {
       // `full_scan` stays set.
     }
   }
+
+  /// Family members in the cloud that may be ones this phone has, with what
+  /// their card says.
+  Future<List<UnknownProfile>> unknownProfiles() async {
+    final ids = await CloudIds.load(_db, _userId);
+    return (await _states.ofEntity('profile_card'))
+        .where((s) => s.isHeld && ids.profileIn(s.itemId) == null)
+        .map((s) => UnknownProfile(id: s.itemId, card: _valuesOf(s)))
+        .toList();
+  }
+
+  static Values _valuesOf(StoredItem item) =>
+      ItemMerge(syncEntityNamed(item.entity)).resolve({item.kind: item.state}).values.values.fold(
+            const {},
+            (all, group) => {...all, ...group},
+          );
+
+  /// The profile ids of this phone as the cloud knows them.
+  Future<Map<String, String>> profileIds() async {
+    final ids = await CloudIds.load(_db, _userId);
+    return Map.fromEntries(ids.profiles.map((p) => MapEntry(p, ids.profileOut(p)!)));
+  }
+
+  /// The synced copies this phone uses: cloud to set id.
+  Future<Map<String, String>> copies() async =>
+      Map.fromEntries((await _accounts.copies()).map((c) => MapEntry(c.cloud, c.setId)));
 
   /// "Same person?": [cloudProfile] is [localProfile] here.
   Future<void> linkProfile(String cloudProfile, String localProfile) => _alone(
@@ -233,6 +292,27 @@ class OwnSyncEngine {
   /// choices again.
   Future<void> resume() => _alone(_accounts.resume);
 
+  /// Whether something that may sync was changed here since the last run.
+  Future<bool> hasChanges() async {
+    if ((await _accounts.copies()).isEmpty) return false;
+    final synced = {..._kinds, SyncKind.card, SyncKind.groups};
+    final tables = kSyncEntities.where((e) => synced.contains(e.kindOf(const {}))).map((e) => e.table).toSet();
+    final found = await _db.customSelect(
+      'SELECT 1 FROM own_sync_dirty WHERE tbl IN (SELECT value FROM json_each(?)) LIMIT 1',
+      variables: [Variable.withString(jsonEncode(tables.toList()))],
+    ).get();
+    return found.isNotEmpty;
+  }
+
+  // Agreeing. Kept with the date, and goes with the account.
+
+  /// Who agreed to syncing, by the profile's id on this phone:
+  /// [SyncPolicy.selfProfile] for the patient, the others for adults the
+  /// patient looks after.
+  Future<Map<String, DateTime>> agreements() => _accounts.agreements();
+
+  Future<void> agree(String profile) => _accounts.agree(profile, at: _now());
+
   // Ending. Allowed with the flag off: what is in a cloud can always be
   // removed.
 
@@ -248,18 +328,7 @@ class OwnSyncEngine {
   Future<void> deleteCopy({required String cloud, required SyncStore store}) => _alone(() async {
         final copy = await _accounts.copyIn(cloud);
         if (copy == null) return;
-        final listed = (await store.changes(copy.setId, null)).present;
-        final headerFirst = [
-          ...listed.where((o) => o.tag == SyncSetHeader.tag),
-          ...listed.where((o) => o.tag != SyncSetHeader.tag),
-        ].map((o) => o.name).toList();
-        // A listing may lag behind; this phone's own memory fills it in.
-        final all = {...headerFirst, ...await _accounts.namesIn(cloud)};
-        await inTurn(all, (name) => store.delete(copy.setId, name));
-        // Written by another phone meanwhile. What one writes later still, it
-        // removes itself when it finds the copy gone.
-        final late = (await store.changes(copy.setId, null)).present.map((o) => o.name).toSet().difference(all);
-        await inTurn(late, (name) => store.delete(copy.setId, name));
+        await deleteSyncedCopy(store, copy.setId, alsoNamed: await _accounts.namesIn(cloud));
         await _accounts.stopUsing(cloud);
       });
 
@@ -429,6 +498,19 @@ class OwnSyncEngine {
       );
 
   static String _newId() => SyncStamp.newObjectName();
+}
+
+/// A family member in the cloud that this phone does not know.
+class UnknownProfile {
+  const UnknownProfile({required this.id, required Values card}) : _card = card;
+
+  /// Its id in the cloud.
+  final String id;
+  final Values _card;
+
+  String get name => _card['display_name'] as String? ?? '';
+  String? get relationship => _card['relationship'] as String?;
+  String? get dateOfBirth => _card['date_of_birth'] as String?;
 }
 
 /// The changes a patient can make to a choice list, all at one moment.
