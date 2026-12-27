@@ -1,0 +1,40 @@
+import 'package:meta/meta.dart';
+
+/// What one kind of one profile is doing in one cloud, from the state that
+/// most needs the patient's attention to the least (spec section 9). The
+/// order is what [ScopeStatus.mostUrgent] picks by.
+enum SyncState {
+  needsPassword,
+  appTooOld,
+  copyGone,
+  pausedDeletions,
+  pausedAccount,
+  signedOut,
+  cloudFull,
+  failed,
+  waitingToRemove,
+  offline,
+  waitingForWifi,
+  turnedOffElsewhere,
+  notSyncedYet,
+  syncing,
+  filesUploading,
+  synced,
+  off,
+}
+
+/// The state of one scope. No health data: for the screens to put in words.
+@immutable
+class ScopeStatus {
+  const ScopeStatus({required this.cloud, required this.kind, required this.profile, required this.state});
+
+  final String cloud;
+  final String kind;
+  final String profile;
+  final SyncState state;
+
+  /// The one a row covering several profiles or clouds shows, and names.
+  /// "Synced" only when all that sync are, and "off" only when none does.
+  static ScopeStatus? mostUrgent(Iterable<ScopeStatus> all) =>
+      all.isEmpty ? null : all.reduce((a, b) => b.state.index < a.state.index ? b : a);
+}

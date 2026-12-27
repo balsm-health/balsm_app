@@ -1,0 +1,108 @@
+import 'dart:math';
+
+import 'package:meta/meta.dart';
+
+/// When a change was made, in an order every phone agrees on: a hybrid
+/// logical clock's time, counter and phone.
+///
+/// A change made after seeing another always sorts after it, even when a
+/// phone's clock is wrong ([SyncStamp.next]).
+@immutable
+class SyncStamp implements Comparable<SyncStamp> {
+  const SyncStamp(this.ms, this.counter, this.phone);
+
+  /// The starting version of an item that was here before sync was turned on.
+  /// Two phones holding the same value give it the same stamp ([valueHash] in
+  /// place of a phone), so nothing looks changed. An empty value never beats
+  /// a filled one of the same date.
+  const SyncStamp.starting(this.ms, {required bool isEmpty, required String valueHash})
+      : counter = isEmpty ? 0 : 1,
+        phone = '$_startMark$valueHash';
+
+  /// The stamp of an edit made at [at] on [phone] that has seen [after].
+  factory SyncStamp.next(DateTime at, String phone, {Iterable<SyncStamp> after = const []}) {
+    final now = at.millisecondsSinceEpoch;
+    final last = after.fold<SyncStamp?>(null, (a, b) => a == null || b > a ? b : a);
+    return last == null || now > last.ms ? SyncStamp(now, 0, phone) : SyncStamp(last.ms, last.counter + 1, phone);
+  }
+
+  /// Reads [encode]'s form. Throws [FormatException] on anything else.
+  factory SyncStamp.parse(String text) {
+    final parts = text.split('.');
+    final ms = int.tryParse(parts.first);
+    final counter = parts.length == 3 ? int.tryParse(parts[1]) : null;
+    if (ms == null || counter == null || ms < 0 || counter < 0 || parts[2].isEmpty) {
+      throw const FormatException('malformed sync stamp');
+    }
+    return SyncStamp(ms, counter, parts[2]);
+  }
+
+  static const _startMark = '~';
+
+  final int ms;
+  final int counter;
+  final String phone;
+
+  bool get isStarting => phone.startsWith(_startMark);
+
+  DateTime get time => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+
+  /// This stamp, or [ceiling] when it claims to be later than that: a phone
+  /// set to 2030 must not win forever.
+  SyncStamp clampedTo(DateTime ceiling) =>
+      ms <= ceiling.millisecondsSinceEpoch ? this : SyncStamp(ceiling.millisecondsSinceEpoch, counter, phone);
+
+  /// Just after this one, for a mark every phone must work out the same.
+  SyncStamp get bumped => SyncStamp(ms, counter + 1, phone);
+
+  bool operator >(SyncStamp other) => compareTo(other) > 0;
+
+  bool operator >=(SyncStamp other) => compareTo(other) >= 0;
+
+  @override
+  int compareTo(SyncStamp other) => [
+        ms.compareTo(other.ms),
+        counter.compareTo(other.counter),
+        // An edit beats a starting version of the same moment.
+        (isStarting ? 0 : 1).compareTo(other.isStarting ? 0 : 1),
+        phone.compareTo(other.phone),
+      ].firstWhere((c) => c != 0, orElse: () => 0);
+
+  String encode() => '$ms.$counter.$phone';
+
+  static String newPhoneId([Random? random]) {
+    final rng = random ?? Random.secure();
+    return List.generate(8, (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncStamp && other.ms == ms && other.counter == counter && other.phone == phone;
+
+  @override
+  int get hashCode => Object.hash(ms, counter, phone);
+
+  @override
+  String toString() => encode();
+}
+
+/// How far this phone's clock is from the cloud's.
+@immutable
+class ClockCorrection {
+  const ClockCorrection._(this.offset);
+
+  /// Differences up to [tolerance] are left alone: the answer itself takes
+  /// time to arrive.
+  factory ClockCorrection.between({required DateTime phone, required DateTime cloud}) {
+    final offset = cloud.difference(phone);
+    return offset.abs() > tolerance ? ClockCorrection._(offset) : none;
+  }
+
+  static const none = ClockCorrection._(Duration.zero);
+
+  static const tolerance = Duration(minutes: 5);
+
+  final Duration offset;
+
+  DateTime apply(DateTime phoneTime) => phoneTime.add(offset);
+}

@@ -1,0 +1,96 @@
+import 'dart:typed_data';
+
+import 'sync_store.dart';
+
+/// A pretend cloud, for tests and for building sync before a real one is
+/// connected. Never sends anything anywhere. Its faults are switches.
+class MemorySyncStore implements SyncStore {
+  MemorySyncStore({required this.now});
+
+  /// The cloud's clock.
+  DateTime Function() now;
+
+  final Map<String, Map<String, ({SyncObjectInfo info, Uint8List bytes})>> _sets = {};
+  final List<({String setId, String name, SyncObjectInfo? added})> _log = [];
+
+  /// Called with every call's name, before and after it is done; throw to
+  /// fail it.
+  void Function(String call, {required bool done})? onCall;
+
+  /// Objects written but not listed yet: a cloud whose listing lags.
+  final Set<String> unlisted = {};
+
+  /// Cursors made before this many changes are refused as expired.
+  int expiredBefore = 0;
+
+  int calls = 0;
+
+  /// Every object of [setId]: name to bytes.
+  Map<String, Uint8List> objectsOf(String setId) => (_sets[setId] ?? const {}).map((k, v) => MapEntry(k, v.bytes));
+
+  List<SyncObjectInfo> infosOf(String setId) => (_sets[setId] ?? const {}).values.map((o) => o.info).toList();
+
+  /// Damages or replaces the stored bytes of [name].
+  void overwrite(String setId, String name, Uint8List bytes) =>
+      _sets[setId]![name] = (info: _sets[setId]![name]!.info, bytes: bytes);
+
+  /// The copy disappears, as when it is deleted in the provider's settings.
+  void vanish(String setId) => _sets.remove(setId)?.keys.map((n) => (setId: setId, name: n, added: null)).forEach(
+        _log.add,
+      );
+
+  Future<T> _call<T>(String name, T Function() body) async {
+    calls++;
+    onCall?.call(name, done: false);
+    final result = body();
+    onCall?.call(name, done: true);
+    return result;
+  }
+
+  @override
+  Future<SyncChanges> changes(String setId, String? cursor) => _call('changes', () {
+        final from = cursor == null ? 0 : int.parse(cursor);
+        if (cursor != null && from < expiredBefore) throw const SyncCursorExpiredException();
+        final present = infosOf(setId).where((i) => !unlisted.contains(i.name));
+        final since = _log.skip(from).where((e) => e.setId == setId);
+        final added = since.map((e) => e.added?.name).nonNulls.toSet();
+        return SyncChanges(
+          present: (cursor == null ? present : present.where((i) => added.contains(i.name))).toList(),
+          removed: cursor == null ? const [] : since.where((e) => e.added == null).map((e) => e.name).toList(),
+          // A lagging object is listed again next time.
+          cursor: '${_log.indexWhere((e) => unlisted.contains(e.name)).let((i) => i < 0 ? _log.length : i)}',
+          isFull: cursor == null,
+        );
+      });
+
+  @override
+  Future<Uint8List?> get(String setId, String name) => _call('get', () => _sets[setId]?[name]?.bytes);
+
+  @override
+  Future<SyncObjectInfo> putNew(
+    String setId, {
+    required String name,
+    required String tag,
+    required Uint8List bytes,
+  }) =>
+      _call('put', () {
+        final objects = _sets.putIfAbsent(setId, () => {});
+        if (objects.containsKey(name)) throw StateError('objects are never replaced');
+        final info = SyncObjectInfo(name: name, tag: tag, createdAt: now());
+        objects[name] = (info: info, bytes: Uint8List.fromList(bytes));
+        _log.add((setId: setId, name: name, added: info));
+        return info;
+      });
+
+  @override
+  Future<void> delete(String setId, String name) => _call('delete', () {
+        if (_sets[setId]?.remove(name) != null) _log.add((setId: setId, name: name, added: null));
+      });
+
+  @override
+  Future<DateTime> serverTime() => _call('time', now);
+}
+
+extension<T> on T {
+  R let<R>(R Function(T) f) => f(this);
+}

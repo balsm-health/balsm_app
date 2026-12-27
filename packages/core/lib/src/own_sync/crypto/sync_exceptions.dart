@@ -1,0 +1,22 @@
+/// An object in the cloud could not be opened: damaged, swapped with another
+/// one, or written with another key. Carries no detail on purpose.
+class SyncObjectException implements Exception {
+  const SyncObjectException();
+  @override
+  String toString() => 'SyncObjectException';
+}
+
+/// The synced copy was written by a newer app version in a way this one must
+/// not touch. Nothing is written.
+class SyncTooNewException implements Exception {
+  const SyncTooNewException();
+  @override
+  String toString() => 'SyncTooNewException';
+}
+
+/// The password, recovery key or stored key does not open the synced copy.
+class SyncWrongKeyException implements Exception {
+  const SyncWrongKeyException();
+  @override
+  String toString() => 'SyncWrongKeyException';
+}

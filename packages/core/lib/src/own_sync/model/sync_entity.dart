@@ -1,0 +1,138 @@
+import 'package:meta/meta.dart';
+
+import 'sync_kind.dart';
+
+/// What happens to a group of fields edited on two phones that had not seen
+/// each other's edit.
+enum GroupRule {
+  /// The newer edit is used.
+  newestWins,
+
+  /// One version is used and the others are kept until the patient answers.
+  review,
+}
+
+/// What a deletion does when the item was edited on another phone that had
+/// not seen it.
+enum DeletionRule {
+  laterActionWins,
+
+  /// The item is kept and the patient is asked.
+  keepEdited,
+
+  /// The item is never deleted by sync (append-only rows, profiles).
+  never,
+}
+
+/// How a deletion that arrives is carried out on this phone.
+enum RowRemoval { delete, markDeletedAt, clearColumns }
+
+/// A column whose value is an id that differs between phones and is
+/// translated on the way out and in.
+enum RefKind { profile, group }
+
+/// Rows of another table that are part of the item (a check-in's symptoms).
+@immutable
+class SyncChild {
+  const SyncChild({required this.table, required this.parentColumn, required this.columns, this.refs = const {}});
+
+  final String table;
+  final String parentColumn;
+
+  /// Besides [parentColumn]. The first ones identify the row.
+  final List<String> columns;
+  final Map<String, RefKind> refs;
+}
+
+/// Fields that change together: the unit that is stamped and merged.
+@immutable
+class SyncGroup {
+  const SyncGroup(this.name, this.columns, {this.rule = GroupRule.newestWins, this.children = const []});
+
+  /// A group of one column, named after it.
+  SyncGroup.field(String column) : this(column, [column]);
+
+  final String name;
+  final List<String> columns;
+  final GroupRule rule;
+  final List<SyncChild> children;
+
+  /// The keys this group's value has: its columns and its child tables.
+  Set<String> get keys => {...columns, ...children.map((c) => c.table)};
+}
+
+/// One kind of item that syncs: a row of [table] (or part of one), with its
+/// child rows. Its id is the same on every phone, except a profile's.
+@immutable
+class SyncEntity {
+  const SyncEntity({
+    required this.name,
+    required this.table,
+    required this.kindOf,
+    required this.profileSql,
+    required this.groups,
+    required this.deletion,
+    this.removal = RowRemoval.delete,
+    this.refs = const {},
+    this.isPresent = _always,
+    this.dateColumn,
+    this.localColumns = const [],
+    this.fileColumns = const [],
+    this.insertDefaults = const {},
+    this.parent,
+    this.carried = const [],
+    this.tracksProvenance = false,
+    this.useFirst,
+  });
+
+  /// Stored in the cloud (encrypted). Never rename one.
+  final String name;
+  final String table;
+
+  /// The kind a row belongs to, from the values of its columns.
+  final SyncKind Function(Map<String, Object?> row) kindOf;
+
+  /// SQL for the local profile id of row `t`; null for rows that belong to
+  /// the account.
+  final String? profileSql;
+  final List<SyncGroup> groups;
+  final DeletionRule deletion;
+  final RowRemoval removal;
+  final Map<String, RefKind> refs;
+
+  /// Whether this part of the row holds anything (a check-in is two items).
+  final bool Function(Map<String, Object?> row) isPresent;
+
+  /// The item's own date: decides between two phones restored from one backup.
+  final String? dateColumn;
+
+  /// Columns that stay on this phone, each on purpose: ids sync fills in
+  /// itself and bookkeeping.
+  final List<String> localColumns;
+
+  /// Where a file is on this phone. The path never leaves it.
+  final List<String> fileColumns;
+
+  /// Values a row needs when only this part of it has arrived.
+  final Map<String, Object?> insertDefaults;
+
+  /// The row this one cannot exist without.
+  final ({String table, String column})? parent;
+
+  /// Columns of the parent sent with the item, so the parent can be created
+  /// when its own kind does not sync.
+  final List<String> carried;
+
+  /// Whether "added by…" rows (`entry_provenance`) describe this item.
+  final bool tracksProvenance;
+
+  /// Picks among versions made on phones that had not seen each other, before
+  /// the time does: true for the ones to prefer. Null when only time decides.
+  final bool Function(String group, Map<String, Object?> value, DateTime at)? useFirst;
+
+  SyncGroup? group(String name) => groups.where((g) => g.name == name).firstOrNull;
+
+  Set<String> get columns => groups.expand((g) => g.columns).toSet();
+
+  static bool _always(Map<String, Object?> row) => true;
+}

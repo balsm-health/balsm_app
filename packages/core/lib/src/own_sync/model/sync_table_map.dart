@@ -1,0 +1,380 @@
+import 'sync_entity.dart';
+import 'sync_kind.dart';
+
+/// Which tables sync, as what. In the order rows are written on arrival:
+/// parents first.
+///
+/// A new table must be added here or to [kNeverSyncedTables], and a new
+/// column of a table here to a group, `localColumns` or `fileColumns`; a test
+/// fails until someone has decided.
+final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
+  SyncEntity(
+    name: 'member_group',
+    table: 'member_group',
+    kindOf: (_) => SyncKind.groups,
+    profileSql: null,
+    groups: _fields(['system_key', 'name', 'sort', 'created_at']),
+    deletion: DeletionRule.laterActionWins,
+    removal: RowRemoval.markDeletedAt,
+    dateColumn: 'created_at',
+    localColumns: const ['id', 'user_id', 'deleted_at'],
+  ),
+  SyncEntity(
+    name: 'profile_card',
+    table: 'health_profile',
+    kindOf: (_) => SyncKind.card,
+    profileSql: 't.id',
+    groups: [
+      const SyncGroup('origin', ['kind', 'pregnancy_id']),
+      ..._fields(['display_name', 'date_of_birth', 'sex', 'relationship', 'group_id', 'tone', 'sequence']),
+      const SyncGroup('status', ['status', 'closed_on']),
+    ],
+    deletion: DeletionRule.never,
+    refs: const {'group_id': RefKind.group},
+    dateColumn: 'updated_at',
+    localColumns: const ['id', 'user_id', 'is_self', 'updated_at'],
+  ),
+  SyncEntity(
+    name: 'profile_medical',
+    table: 'health_profile',
+    kindOf: (_) => SyncKind.medical,
+    profileSql: 't.id',
+    groups: _fields(['blood_type', 'weight_kg', 'height_cm']),
+    deletion: DeletionRule.never,
+    dateColumn: 'updated_at',
+  ),
+  SyncEntity(
+    name: 'allergy',
+    table: 'allergy',
+    kindOf: (_) => SyncKind.medical,
+    profileSql: _ownProfile,
+    groups: _fields(['name', 'severity', 'is_controlled_substance', 'created_at']),
+    deletion: DeletionRule.keepEdited,
+    dateColumn: 'created_at',
+    localColumns: _idAndProfile,
+  ),
+  SyncEntity(
+    name: 'chronic_condition',
+    table: 'chronic_condition',
+    kindOf: (_) => SyncKind.medical,
+    profileSql: _ownProfile,
+    groups: _fields(['name', 'icd10_code', 'onset_year', 'created_at']),
+    deletion: DeletionRule.keepEdited,
+    dateColumn: 'created_at',
+    localColumns: _idAndProfile,
+  ),
+  SyncEntity(
+    name: 'emergency_contact',
+    table: 'emergency_contact',
+    kindOf: (_) => SyncKind.medical,
+    profileSql: _ownProfile,
+    groups: _fields(['name', 'phone', 'relation', 'is_primary', 'created_at']),
+    deletion: DeletionRule.keepEdited,
+    dateColumn: 'created_at',
+    localColumns: _idAndProfile,
+  ),
+  SyncEntity(
+    name: 'vaccination_record',
+    table: 'vaccination_record',
+    kindOf: (_) => SyncKind.medical,
+    profileSql: _ownProfile,
+    groups: _fields(['vaccine', 'dose_number', 'administered_on', 'clinic', 'next_due_on', 'created_at']),
+    deletion: DeletionRule.laterActionWins,
+    removal: RowRemoval.markDeletedAt,
+    dateColumn: 'created_at',
+    localColumns: const [..._idAndProfile, 'deleted_at'],
+  ),
+  SyncEntity(
+    name: 'pregnancy',
+    table: 'pregnancy',
+    kindOf: (_) => SyncKind.medical,
+    profileSql: _ownProfile,
+    groups: [
+      ..._fields(['due_date', 'ob_name', 'ob_phone', 'created_at']),
+      const SyncGroup('next_visit', ['next_visit_on', 'next_visit_time', 'next_visit_clinic']),
+      const SyncGroup('status', ['status', 'closed_on']),
+    ],
+    deletion: DeletionRule.laterActionWins,
+    removal: RowRemoval.markDeletedAt,
+    dateColumn: 'created_at',
+    localColumns: const [..._idAndProfile, 'deleted_at'],
+  ),
+  SyncEntity(
+    name: 'pregnancy_item',
+    table: 'pregnancy_item',
+    kindOf: (row) => switch (row['kind']) {
+      'scan' => SyncKind.scans,
+      'measure' => SyncKind.vitals,
+      _ => SyncKind.reports,
+    },
+    profileSql: '(SELECT p.health_profile_id FROM pregnancy p WHERE p.id = t.pregnancy_id)',
+    groups: [
+      const SyncGroup('filing', ['pregnancy_id', 'about', 'kind']),
+      ..._fields(['title', 'recorded_on', 'fetal_hr_bpm', 'efw_g', 'created_at']),
+      const SyncGroup('other', ['other_label', 'other_value']),
+      const SyncGroup(
+        'babies',
+        [],
+        children: [
+          SyncChild(
+            table: 'pregnancy_item_baby',
+            parentColumn: 'item_id',
+            columns: ['health_profile_id', 'deleted_at'],
+            refs: {'health_profile_id': RefKind.profile},
+          ),
+        ],
+      ),
+    ],
+    deletion: DeletionRule.laterActionWins,
+    removal: RowRemoval.markDeletedAt,
+    dateColumn: 'created_at',
+    localColumns: const ['id', 'deleted_at'],
+    fileColumns: const ['attachment_ref'],
+    parent: (table: 'pregnancy', column: 'pregnancy_id'),
+    carried: const ['due_date', 'status', 'created_at'],
+  ),
+  SyncEntity(
+    name: 'care_provider',
+    table: 'care_provider',
+    kindOf: (_) => SyncKind.care,
+    profileSql: _ownProfile,
+    groups: _fields([
+      'type',
+      'name',
+      'specialty',
+      'phone',
+      'phone2',
+      'email',
+      'clinic',
+      'address',
+      'map_url',
+      'notes',
+      'created_at',
+    ]),
+    deletion: DeletionRule.laterActionWins,
+    dateColumn: 'created_at',
+    // `updated_at` and `deleted_at` belong to the unused Balsm Cloud mirror.
+    localColumns: const [..._idAndProfile, 'updated_at', 'deleted_at'],
+  ),
+  SyncEntity(
+    name: 'care_provider_file',
+    table: 'care_provider_file',
+    kindOf: (_) => SyncKind.care,
+    profileSql: '(SELECT p.health_profile_id FROM care_provider p WHERE p.id = t.care_provider_id)',
+    groups: const [
+      SyncGroup('link', ['care_provider_id', 'path', 'kind', 'created_at']),
+    ],
+    deletion: DeletionRule.laterActionWins,
+    // An attached file stays on this phone until files sync; a link is text.
+    isPresent: (row) => row['kind'] == 'link',
+    dateColumn: 'created_at',
+    localColumns: const ['id'],
+    parent: (table: 'care_provider', column: 'care_provider_id'),
+  ),
+  SyncEntity(
+    name: 'medication',
+    table: 'medications',
+    kindOf: (_) => SyncKind.meds,
+    profileSql: _ownProfile,
+    groups: [
+      const SyncGroup(
+        'plan',
+        ['name', 'dose_amount', 'schedule_type', 'schedule_config', 'start_date', 'end_date', 'is_controlled'],
+        rule: GroupRule.review,
+      ),
+      SyncGroup.field('notes'),
+    ],
+    deletion: DeletionRule.keepEdited,
+    localColumns: _idAndOwner,
+    tracksProvenance: true,
+    // Deleting a medicine sets its end date to the day before. Deleted on one
+    // phone and changed on the other: it is kept, and the patient is asked.
+    useFirst: (group, value, at) => group != 'plan' || !_endedBy(value['end_date'], at),
+  ),
+  SyncEntity(
+    name: 'dose_event',
+    table: 'dose_events',
+    kindOf: (_) => SyncKind.meds,
+    profileSql: '(SELECT m.health_profile_id FROM medications m WHERE m.id = t.medication_id)',
+    groups: const [
+      SyncGroup(
+        'event',
+        ['medication_id', 'scheduled_at', 'recorded_at', 'outcome', 'parent_event_id', 'snooze_until'],
+      ),
+    ],
+    deletion: DeletionRule.never,
+    dateColumn: 'recorded_at',
+    localColumns: const ['id'],
+    parent: (table: 'medications', column: 'medication_id'),
+  ),
+  SyncEntity(
+    name: 'prescription',
+    table: 'prescription',
+    kindOf: (_) => SyncKind.rx,
+    profileSql: _ownProfile,
+    groups: _fields([
+      'clinician',
+      'specialty',
+      'reference',
+      'items',
+      'issued_at',
+      'valid_until',
+      'title',
+      'source',
+      'attachment_kind',
+      'created_at',
+    ]),
+    deletion: DeletionRule.laterActionWins,
+    dateColumn: 'created_at',
+    localColumns: _idAndOwner,
+    fileColumns: const ['attachment_path'],
+  ),
+  SyncEntity(
+    name: 'health_record',
+    table: 'health_record',
+    kindOf: (row) => switch ((row['source'], row['type'])) {
+      ('check-in', _) => SyncKind.checkins,
+      (_, 'lab') => SyncKind.labs,
+      (_, 'scan') => SyncKind.scans,
+      _ => SyncKind.reports,
+    },
+    profileSql: _ownProfile,
+    groups: [
+      const SyncGroup('filing', ['type', 'source']),
+      ..._fields(['title', 'tags', 'result_note', 'taken_at', 'created_at']),
+      const SyncGroup('file', ['file_type', 'pages']),
+    ],
+    deletion: DeletionRule.laterActionWins,
+    dateColumn: 'created_at',
+    localColumns: _idAndOwner,
+    fileColumns: const ['file_path'],
+    tracksProvenance: true,
+  ),
+  SyncEntity(
+    name: 'check_in',
+    table: 'check_in',
+    kindOf: (_) => SyncKind.checkins,
+    profileSql: _ownProfile,
+    groups: const [
+      SyncGroup(
+        'report',
+        ['recorded_at', 'mood', 'pain_level', 'note', 'photo_record_id'],
+        rule: GroupRule.review,
+        children: [
+          SyncChild(
+            table: 'check_in_symptom',
+            parentColumn: 'check_in_id',
+            columns: ['symptom_id', 'urine_color', 'urine_ml', 'blood'],
+          ),
+          SyncChild(
+            table: 'check_in_pain_region',
+            parentColumn: 'check_in_id',
+            columns: ['region_id', 'tissue_id'],
+          ),
+        ],
+      ),
+    ],
+    deletion: DeletionRule.laterActionWins,
+    removal: RowRemoval.clearColumns,
+    // A row with neither half filled in is a check-in with nothing reported.
+    isPresent: (row) => _hasReport(row) || !_hasVitals(row),
+    dateColumn: 'recorded_at',
+    localColumns: _idAndProfile,
+    insertDefaults: _emptyReport,
+    tracksProvenance: true,
+  ),
+  SyncEntity(
+    name: 'check_in_vitals',
+    table: 'check_in',
+    kindOf: (_) => SyncKind.vitals,
+    profileSql: _ownProfile,
+    groups: const [
+      SyncGroup('vitals', ['recorded_at', ..._vitals], rule: GroupRule.review),
+    ],
+    deletion: DeletionRule.laterActionWins,
+    removal: RowRemoval.clearColumns,
+    isPresent: _hasVitals,
+    dateColumn: 'recorded_at',
+    insertDefaults: _emptyReport,
+    tracksProvenance: true,
+  ),
+  SyncEntity(
+    name: 'growth_entry',
+    table: 'growth_entry',
+    kindOf: (_) => SyncKind.vitals,
+    profileSql: _ownProfile,
+    groups: const [
+      SyncGroup('entry', ['measured_on', 'weight_kg', 'height_cm', 'created_at']),
+    ],
+    deletion: DeletionRule.laterActionWins,
+    removal: RowRemoval.markDeletedAt,
+    dateColumn: 'created_at',
+    localColumns: const [..._idAndProfile, 'deleted_at'],
+  ),
+  SyncEntity(
+    name: 'appointment',
+    table: 'appointment',
+    kindOf: (_) => SyncKind.appts,
+    // The table names no person: an appointment is the account holder's.
+    profileSql: '(SELECT h.id FROM health_profile h WHERE h.user_id = t.user_id AND h.is_self = 1 ORDER BY h.rowid '
+        'LIMIT 1)',
+    groups: _fields(['clinician', 'specialty', 'location', 'kind', 'starts_at', 'created_at']),
+    deletion: DeletionRule.laterActionWins,
+    dateColumn: 'created_at',
+    localColumns: const ['id', 'user_id'],
+  ),
+]);
+
+/// "Added by…" rows: they travel inside the item they describe.
+const kProvenanceTable = 'entry_provenance';
+const kProvenanceColumns = ['actor_kind', 'actor_name', 'care_provider_id', 'action', 'occurred_at'];
+
+/// Tables that never leave the phone, each on purpose.
+const kNeverSyncedTables = {
+  'active_profile',
+  'disclosure_acceptance',
+  'cache_entry',
+  'map_pack_download',
+  'map_pack_name',
+  // Balsm Cloud's, not this sync's.
+  'sync_outbox',
+  'sync_cursor',
+};
+
+SyncEntity? syncEntityNamed(String name) => kSyncEntities.where((e) => e.name == name).firstOrNull;
+
+const _ownProfile = 't.health_profile_id';
+const _idAndProfile = ['id', 'health_profile_id'];
+const _idAndOwner = ['id', 'user_id', 'health_profile_id'];
+
+List<SyncGroup> _fields(List<String> columns) => columns.map(SyncGroup.field).toList();
+
+const _vitals = [
+  'systolic',
+  'diastolic',
+  'heart_rate',
+  'temperature',
+  'weight_kg',
+  'spo2',
+  'glucose_fasting',
+  'glucose_post_meal',
+  'glucose_random',
+];
+
+/// `check_in.mood` is NOT NULL; 0 is the app's "no mood reported".
+const _emptyReport = <String, Object?>{'mood': 0, 'pain_level': 0};
+
+bool _hasVitals(Map<String, Object?> row) => _vitals.any((c) => row[c] != null);
+
+bool _hasReport(Map<String, Object?> row) =>
+    row['mood'] != 0 ||
+    row['pain_level'] != 0 ||
+    row['note'] != null ||
+    row['photo_record_id'] != null ||
+    const ['check_in_symptom', 'check_in_pain_region'].any((t) => (row[t] as List?)?.isNotEmpty ?? false);
+
+/// Whether a medicine with [endDate] had already ended when it was edited.
+bool _endedBy(Object? endDate, DateTime at) {
+  final end = endDate is String ? DateTime.tryParse(endDate) : null;
+  return end != null && !end.isAfter(at);
+}
