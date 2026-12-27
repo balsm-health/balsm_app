@@ -3,6 +3,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pregnancy/pregnancy.dart';
 
+import 'support/fake_babies.dart';
+
 /// The drift data source and the use cases over it, with an in-memory
 /// babies port standing in for the profile module (which the app binds in
 /// production). Baby rows are written to `health_profile` so the item links'
@@ -13,13 +15,13 @@ void main() {
   late AppDatabase db;
   late HealthProfileId self;
   late DriftPregnanciesDataSource ds;
-  late _FakeBabies babies;
+  late FakeBabies babies;
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     self = await db.ensureSelfHealthProfile(user);
     ds = DriftPregnanciesDataSource(db: db, activeProfile: () => self);
-    babies = _FakeBabies(db, user);
+    babies = FakeBabies(db, user);
   });
   tearDown(() => db.close());
 
@@ -300,65 +302,4 @@ void main() {
       expect(r.error, isA<NotFoundFailure>());
     });
   });
-}
-
-/// In-memory [PregnancyBabiesPort]. Each baby also gets a bare
-/// `health_profile` row so the `pregnancy_item_baby` foreign keys hold.
-class _FakeBabies implements PregnancyBabiesPort {
-  _FakeBabies(this._db, this._user);
-
-  final AppDatabase _db;
-  final UserId _user;
-  final byId = <HealthProfileId, PregnancyBaby>{};
-  final births = <BirthDetails>[];
-
-  @override
-  Future<AppResult<PregnancyBaby>> addBaby(
-    PregnancyId pregnancy, {
-    required int sequence,
-    required DateTime now,
-  }) async {
-    final id = HealthProfileId.uuid();
-    await _db.customInsert(
-      "INSERT INTO health_profile (id, user_id, kind, updated_at) VALUES (?, ?, 'prenatal', 0)",
-      variables: [Variable.withString(id.value), Variable.withString(_user.value)],
-    );
-    final b = PregnancyBaby(id: id, pregnancyId: pregnancy, sequence: sequence, status: BabyStatus.active);
-    byId[id] = b;
-    return AppResult.success(b);
-  }
-
-  @override
-  Future<List<PregnancyBaby>> listBabies(PregnancyId pregnancy) async =>
-      byId.values.where((b) => b.pregnancyId == pregnancy).toList()..sort((a, b) => a.sequence.compareTo(b.sequence));
-
-  @override
-  Stream<List<PregnancyBaby>> watchBabies(PregnancyId pregnancy) => Stream.fromFuture(listBabies(pregnancy));
-
-  @override
-  Future<AppResult<void>> renameBaby(HealthProfileId id, String? name, {required DateTime now}) async =>
-      _set(id, name: name);
-
-  @override
-  Future<AppResult<void>> closeBaby(HealthProfileId id, {required DateTime now}) async =>
-      _set(id, status: BabyStatus.closed);
-
-  @override
-  Future<AppResult<void>> recordBirth(BirthDetails details, {required DateTime now}) async {
-    births.add(details);
-    return _set(details.babyId, status: BabyStatus.born, name: details.name);
-  }
-
-  AppResult<void> _set(HealthProfileId id, {BabyStatus? status, String? name}) {
-    final b = byId[id];
-    if (b == null || !b.isActive) return AppResult.failure(const NotFoundFailure());
-    byId[id] = PregnancyBaby(
-      id: b.id,
-      pregnancyId: b.pregnancyId,
-      sequence: b.sequence,
-      status: status ?? b.status,
-      name: name ?? b.name,
-    );
-    return AppResult.success(null);
-  }
 }

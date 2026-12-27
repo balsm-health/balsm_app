@@ -23,6 +23,7 @@
   "iUnderstand": "I understand",
   "loadError": "Couldn't load your account. Try again.",
   "noAccount": "No account.",
+  "selected": "Selected",
   "countryWarning": "To change country, sign in again.",
   "languageIntro": "Choose your preferred language.",
   "handleFormatHint": "Use 3 to 30 English letters, numbers or _ only.",

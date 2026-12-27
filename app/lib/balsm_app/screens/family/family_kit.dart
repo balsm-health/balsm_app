@@ -194,68 +194,72 @@ class FamilySheet extends StatelessWidget {
       padding: EdgeInsets.only(
         bottom: math.max(MediaQuery.paddingOf(context).bottom, 16) + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 10),
-          const SheetGrab(),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 12),
-            child: Row(
-              crossAxisAlignment: sub == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  // Title and subtitle in one group, in an explicit order: left
-                  // to geometry, a short Arabic subtitle sorted before the title
-                  // and the exit sheet read its body first.
-                  child: Semantics(
-                    container: true,
-                    explicitChildNodes: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          container: true,
-                          header: true,
-                          sortKey: const OrdinalSortKey(0),
-                          child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
-                        ),
-                        if (sub case final sub?) ...[
-                          const SizedBox(height: 4),
-                          // Its own node, read after the title: on its own it
-                          // merged into the sheet and was read before it.
+      // A Material of its own, or a ListTile's ink is hidden behind the white box.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 10),
+            const SheetGrab(),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 12),
+              child: Row(
+                crossAxisAlignment: sub == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    // Title and subtitle in one group, in an explicit order: left
+                    // to geometry, a short Arabic subtitle sorted before the title
+                    // and the exit sheet read its body first.
+                    child: Semantics(
+                      container: true,
+                      explicitChildNodes: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Semantics(
                             container: true,
-                            sortKey: const OrdinalSortKey(1),
-                            child: Text(
-                              sub,
-                              style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
-                            ),
+                            header: true,
+                            sortKey: const OrdinalSortKey(0),
+                            child: Text(title, style: Typo.subhead(ar: s.rtl).copyWith(fontWeight: FontWeight.w700)),
                           ),
+                          if (sub case final sub?) ...[
+                            const SizedBox(height: 4),
+                            // Its own node, read after the title: on its own it
+                            // merged into the sheet and was read before it.
+                            Semantics(
+                              container: true,
+                              sortKey: const OrdinalSortKey(1),
+                              child: Text(
+                                sub,
+                                style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                RoundBtn(
-                  icon: LucideIcons.x,
-                  semanticLabel: s.strings.common.a11y_close,
-                  ghost: true,
-                  iconSize: 17,
-                  onTap: () => Navigator.pop(context),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  RoundBtn(
+                    icon: LucideIcons.x,
+                    semanticLabel: s.strings.common.a11y_close,
+                    ghost: true,
+                    iconSize: 17,
+                    onTap: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

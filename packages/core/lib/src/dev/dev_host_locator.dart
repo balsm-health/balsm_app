@@ -171,11 +171,14 @@ class DevHostLocator {
     final List<NetworkInterface> interfaces;
     try {
       interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
+      // coverage:ignore-start
+      // NetworkInterface.list is a static with no seam, so no test can make it throw.
     } on SocketException catch (e) {
       // Some Android builds refuse to enumerate interfaces. Nothing to sweep
       // is a dead end, not a crash on the path that opens the app.
       _log('cannot list network interfaces: ${e.message}');
       return const [];
+      // coverage:ignore-end
     }
     bool isLan(NetworkInterface iface) {
       final name = iface.name.toLowerCase();

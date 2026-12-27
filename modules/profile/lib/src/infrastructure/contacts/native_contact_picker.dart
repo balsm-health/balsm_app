@@ -40,9 +40,12 @@ class NativeContactPicker implements ContactPicker {
       return const [];
     }
 
+    // The plugin refuses to open a picker off a phone (dart:io), so nothing past it runs in a test.
+    // coverage:ignore-start
     if (picked == null) return const [];
-    final draft = _toDraft(picked);
+    final draft = toDraft(picked);
     return draft == null ? const [] : [draft];
+    // coverage:ignore-end
   }
 
   /// What to ask the picker for on [platform] — one trip through it, never two.
@@ -70,7 +73,8 @@ class NativeContactPicker implements ContactPicker {
     }
   }
 
-  static ImportedContact? _toDraft(Contact c) {
+  @visibleForTesting
+  static ImportedContact? toDraft(Contact c) {
     final name = (c.displayName ?? '').trim();
     final phones = c.phones.map((p) => p.number.trim()).where((p) => p.isNotEmpty).toList();
     // Nothing to show and nothing to call — not a care-team row.

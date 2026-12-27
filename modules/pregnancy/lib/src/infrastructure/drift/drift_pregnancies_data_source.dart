@@ -36,11 +36,6 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
     if (!_changes.isClosed) _changes.add(null);
   }
 
-  Stream<T> _liveRead<T>(Future<T> Function() read) => Stream<T>.multi((emitter) async {
-        emitter.add(await read());
-        unawaited(emitter.addStream(_changes.stream.asyncMap((_) => read())));
-      });
-
   HealthProfileId? _resolve(HealthProfileId? scope) => scope ?? activeProfile();
 
   HealthProfileId _require(HealthProfileId? scope) {
@@ -181,14 +176,14 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
   Stream<Pregnancy?> watch(PregnancyId key, {HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(null);
-    return _liveRead(() => find(key, scope: profile));
+    return liveRead(_changes.stream, () => find(key, scope: profile));
   }
 
   @override
   Stream<List<Pregnancy>> watchAll({HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(const []);
-    return _liveRead(() => findAll(scope: profile));
+    return liveRead(_changes.stream, () => findAll(scope: profile));
   }
 
   // --- Items ------------------------------------------------------------------
@@ -226,7 +221,7 @@ class DriftPregnanciesDataSource implements PregnanciesDataSource {
   Stream<List<PregnancyItem>> watchItems(PregnancyId pregnancy, {HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(const []);
-    return _liveRead(() => findItems(pregnancy, scope: profile));
+    return liveRead(_changes.stream, () => findItems(pregnancy, scope: profile));
   }
 
   @override

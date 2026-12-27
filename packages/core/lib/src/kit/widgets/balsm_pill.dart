@@ -40,13 +40,16 @@ class BalsmPill extends StatelessWidget {
             ),
             const SizedBox(width: 6),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: FontSizes.meta,
-              fontWeight: FontWeight.w600,
-              color: style.fg,
-              height: 1.4,
+          // Flexible: a long label (an @handle, enlarged text) wraps instead of overflowing.
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: FontSizes.meta,
+                fontWeight: FontWeight.w600,
+                color: style.fg,
+                height: 1.4,
+              ),
             ),
           ),
         ],

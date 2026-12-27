@@ -28,6 +28,7 @@ class BalsmListCard extends StatelessWidget {
             sublabel: e.$2.sublabel,
             trailing: e.$2.trailing,
             onTap: e.$2.onTap,
+            mergeTrailing: e.$2.mergeTrailing,
             showChevron: e.$2.showChevron,
             showDivider: e.$1 < children.length - 1,
           ),

@@ -22,6 +22,7 @@ class Messages_ar extends Messages {
   String get iUnderstand => "فهمت";
   String get loadError => "تعذّر تحميل حسابك. حاول مرة أخرى.";
   String get noAccount => "لا يوجد حساب.";
+  String get selected => "محدد";
   String get countryWarning => "لتغيير الدولة، أعد تسجيل الدخول.";
   String get languageIntro => "اختر لغتك المفضلة.";
   String get handleFormatHint =>
@@ -472,6 +473,8 @@ class Messages_ar extends Messages {
         return loadError;
       case 'noAccount':
         return noAccount;
+      case 'selected':
+        return selected;
       case 'countryWarning':
         return countryWarning;
       case 'languageIntro':

@@ -21,6 +21,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get iUnderstand => "I understand";
   String get loadError => "Couldn't load your account. Try again.";
   String get noAccount => "No account.";
+  String get selected => "Selected";
   String get countryWarning => "To change country, sign in again.";
   String get languageIntro => "Choose your preferred language.";
   String get handleFormatHint =>
@@ -493,6 +494,8 @@ class Messages implements i69n.I69nMessageBundle {
         return loadError;
       case 'noAccount':
         return noAccount;
+      case 'selected':
+        return selected;
       case 'countryWarning':
         return countryWarning;
       case 'languageIntro':

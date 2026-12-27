@@ -110,28 +110,14 @@ class DriftRecordsDataSource extends ProfileDataSource<RecordDocumentId, RecordD
   Stream<RecordDocument?> watch(RecordDocumentId key, {HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(null);
-    return Stream<RecordDocument?>.multi((emitter) async {
-      emitter.add(await find(key, scope: profile));
-      unawaited(
-        emitter.addStream(
-          _changes.stream.asyncMap((_) => find(key, scope: profile)),
-        ),
-      );
-    });
+    return liveRead(_changes.stream, () => find(key, scope: profile));
   }
 
   @override
   Stream<List<RecordDocument>> watchAll({HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(const []);
-    return Stream<List<RecordDocument>>.multi((emitter) async {
-      emitter.add(await findAll(scope: profile));
-      unawaited(
-        emitter.addStream(
-          _changes.stream.asyncMap((_) => findAll(scope: profile)),
-        ),
-      );
-    });
+    return liveRead(_changes.stream, () => findAll(scope: profile));
   }
 
   // ── Writes ───────────────────────────────────────────────────────────────

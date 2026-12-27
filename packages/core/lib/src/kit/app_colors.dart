@@ -6,9 +6,7 @@ import 'package:flutter/painting.dart';
 /// Never write a hex colour, a `Colors.*` value or a `Color(0x…)` outside this file: add a token here.
 /// Alpha variants are named by what they are for (`scrim`, `shadow`) or, for plain white/cream, by their
 /// opacity (`white70`, `creamVeil`), so they stay `const`.
-class AppColors {
-  AppColors._();
-
+abstract final class AppColors {
   // ── Brand hues ─────────────────────────────────────────────
   static const hueAqua = Color(0xFF02BBB5);
   static const hueEmerald = Color(0xFF01C4A2);

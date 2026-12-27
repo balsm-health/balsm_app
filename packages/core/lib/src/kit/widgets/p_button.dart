@@ -125,36 +125,27 @@ class PButton extends StatelessWidget {
         fg = palette.ink(color ?? a.d); // as ghost: readable on white
     }
 
-    // `.b-btn-link` is text, not a slab: auto height, underlined, 2px inset.
-    if (variant == BtnVariant.link) {
-      return Opacity(
-        opacity: enabled ? 1 : 0.4,
-        child: Pressable(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Text(
-              label,
-              style: Typo.bodyFace(ar).copyWith(
-                fontSize: _fontSize,
-                fontWeight: FontWeight.w600,
-                color: fg,
-                decoration: TextDecoration.underline,
-                decorationColor: fg,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
     // The gradient's light end thins the label's contrast, so Increase Contrast draws the solid fill.
     final useGrad = gradient && variant == BtnVariant.primary && !palette.highContrast;
     // At the default text size the button keeps its fixed height and a long
     // label ellipsizes, as designed. With larger system text the height is a
     // minimum and the label wraps, so nothing is cut off.
     final wrap = MediaQuery.textScalerOf(context).scale(1) > 1;
-    final child = Container(
+    // `.b-btn-link` is text, not a slab: auto height, underlined, 2px inset.
+    final link = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Text(
+        label,
+        style: Typo.bodyFace(ar).copyWith(
+          fontSize: _fontSize,
+          fontWeight: FontWeight.w600,
+          color: fg,
+          decoration: TextDecoration.underline,
+          decorationColor: fg,
+        ),
+      ),
+    );
+    final slab = Container(
       height: wrap ? null : _height,
       constraints: wrap ? BoxConstraints(minHeight: _height) : null,
       width: block ? double.infinity : null,
@@ -223,7 +214,7 @@ class PButton extends StatelessWidget {
       child: MinTapTarget(
         child: Opacity(
           opacity: enabled || loading ? 1 : 0.4,
-          child: Pressable(onTap: enabled ? onTap : null, child: child),
+          child: Pressable(onTap: enabled ? onTap : null, child: variant == BtnVariant.link ? link : slab),
         ),
       ),
     );

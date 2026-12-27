@@ -16,7 +16,9 @@ import '../tokens.dart';
 /// Riverpod handle on the process-wide buffer. The singleton stays: install()
 /// must hook debugPrint before the first frame, earlier than any provider
 /// scope exists — the provider is how widgets subscribe to it.
-final logBufferProvider = ChangeNotifierProvider<LogBuffer>((ref) => LogBuffer.instance);
+// disposeNotifier: false, because no scope owns the buffer: the hooked
+// debugPrint keeps writing to it after a scope goes away.
+final logBufferProvider = ChangeNotifierProvider<LogBuffer>((ref) => LogBuffer.instance, disposeNotifier: false);
 
 class LogBuffer extends ChangeNotifier {
   LogBuffer._();
@@ -92,22 +94,26 @@ class LogsScreen extends ConsumerWidget {
       ),
       body: buf.lines.isEmpty
           ? const Center(child: Text('Nothing logged yet.', style: TextStyle(color: AppColors.textHint)))
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: buf.lines.length,
-              itemBuilder: (context, i) {
-                final (t, msg) = buf.lines[i];
-                final isError = msg.startsWith('ERROR ');
-                return SelectableText(
-                  '${t.toIso8601String().substring(11, 19)}  $msg',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Mono',
-                    fontSize: FontSizes.meta,
-                    height: 1.5,
-                    color: isError ? AppColors.danger : AppColors.textPrimary,
-                  ),
-                );
-              },
+          // One selection over the list: a SelectableText per line was an
+          // 18px-high touch target each to a screen reader.
+          : SelectionArea(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: buf.lines.length,
+                itemBuilder: (context, i) {
+                  final (t, msg) = buf.lines[i];
+                  final isError = msg.startsWith('ERROR ');
+                  return Text(
+                    '${t.toIso8601String().substring(11, 19)}  $msg',
+                    style: TextStyle(
+                      fontFamily: 'IBM Plex Mono',
+                      fontSize: FontSizes.meta,
+                      height: 1.5,
+                      color: isError ? AppColors.danger : AppColors.textPrimary,
+                    ),
+                  );
+                },
+              ),
             ),
     );
   }

@@ -252,15 +252,15 @@ mixin _MetricLogState<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     },
   );
 
-  /// The form's own draft provider, when it has one; a change re-reports the capture.
-  ProviderListenable<Object?>? get draft => null;
+  /// The form's own draft provider; a change re-reports the capture.
+  ProviderListenable<Object?> get draft;
 
   @override
   void initState() {
     super.initState();
     // Listening keeps the auto-dispose drafts alive for as long as the form is.
     ref.listenManual(entryExtrasProvider(_extrasKey), (_, __) => emit());
-    if (draft case final d?) ref.listenManual(d, (_, __) => emit());
+    ref.listenManual(draft, (_, __) => emit());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) onChanged?.call(capture, valid: valid);
     });

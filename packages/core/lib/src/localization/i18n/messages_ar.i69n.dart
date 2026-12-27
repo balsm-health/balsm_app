@@ -35,6 +35,7 @@ class Messages_ar extends Messages {
   String get calendar_choose_year => "اختيار السنة";
   String get sheet_scrim => "إغلاق النافذة";
   String step_of(int current, int total) => "الخطوة $current من $total";
+  String otp_digit(int current, int total) => "الرقم $current من $total";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -90,6 +91,8 @@ class Messages_ar extends Messages {
         return sheet_scrim;
       case 'step_of':
         return step_of;
+      case 'otp_digit':
+        return otp_digit;
       default:
         return super[key];
     }

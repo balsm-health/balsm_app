@@ -9,9 +9,7 @@ import 'balsm_kit.dart' show AppColors;
 import 'tokens.dart' show AppColors;
 
 /// The shared elevation scale (warm, soft), plus the floating-tab shadow and the brand glow.
-class AppShadows {
-  AppShadows._();
-
+abstract final class AppShadows {
   static const List<BoxShadow> xs = [
     BoxShadow(color: Color(0x0F14202B), blurRadius: 2, offset: Offset(0, 1)),
   ];

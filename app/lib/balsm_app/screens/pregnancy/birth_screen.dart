@@ -72,11 +72,8 @@ class _BirthScreenState extends ConsumerState<BirthScreen> {
     setState(() => _saving = true);
     final relationship = await _relationship();
     if (!mounted) return;
-    final details = ref.read(birthDraftProvider(_key)).details(relationship: relationship);
-    if (details == null) {
-      setState(() => _saving = false);
-      return;
-    }
+    // Never null: a baby is chosen (checked above).
+    final details = ref.read(birthDraftProvider(_key)).details(relationship: relationship)!;
     final id = details.babyId;
     final r = await ref.read(recordBirthUseCaseProvider)(
       preg.id,

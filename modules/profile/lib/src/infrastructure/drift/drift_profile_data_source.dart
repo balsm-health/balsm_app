@@ -43,12 +43,6 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
     if (!_changes.isClosed) _changes.add(null);
   }
 
-  /// Emits [read] now and again after every write through this source.
-  Stream<T> _live<T>(Future<T> Function() read) => Stream<T>.multi((emitter) async {
-        emitter.add(await read());
-        unawaited(emitter.addStream(_changes.stream.asyncMap((_) => read())));
-      });
-
   UserId? _resolve(UserId? scope) => scope ?? activeUser();
 
   UserId _require(UserId? scope) {
@@ -225,14 +219,14 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
   Stream<HealthProfile?> watch(HealthProfileId key, {UserId? scope}) {
     final user = _resolve(scope);
     if (user == null) return Stream.value(null);
-    return _live(() => find(key, scope: user));
+    return liveRead(_changes.stream, () => find(key, scope: user));
   }
 
   @override
   Stream<List<HealthProfile>> watchAll({UserId? scope}) {
     final user = _resolve(scope);
     if (user == null) return Stream.value(const []);
-    return _live(() => findAll(scope: user));
+    return liveRead(_changes.stream, () => findAll(scope: user));
   }
 
   // --- Aggregate conveniences (pre-contract API, kept for callers) ---------
@@ -249,7 +243,7 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
 
   /// Emits the self profile and again after every write through this source.
   @override
-  Stream<HealthProfile?> watchProfile(UserId userId) => _live(() => getProfile(userId));
+  Stream<HealthProfile?> watchProfile(UserId userId) => liveRead(_changes.stream, () => getProfile(userId));
 
   /// The earliest self row wins — the same rule as core's
   /// `AppDatabase.selfHealthProfileId`.
@@ -273,7 +267,7 @@ class DriftProfileDataSource extends HealthProfilesDataSource {
   Stream<List<HealthProfile>> watchMembers({UserId? scope, bool includeClosed = false}) {
     final user = _resolve(scope);
     if (user == null) return Stream.value(const []);
-    return _live(() => findMembers(scope: user, includeClosed: includeClosed));
+    return liveRead(_changes.stream, () => findMembers(scope: user, includeClosed: includeClosed));
   }
 
   @override

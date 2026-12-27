@@ -70,9 +70,12 @@ class _MapPacksSheetState extends ConsumerState<_MapPacksSheet> {
                       Icon(LucideIcons.download, size: 20, color: ContrastPalette.of(context).textTertiary),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          s.strings.map_packs.title,
-                          style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            s.strings.map_packs.title,
+                            style: Typo.subhead(ar: ar).copyWith(fontWeight: FontWeight.w700),
+                          ),
                         ),
                       ),
                       RoundBtn(
@@ -162,17 +165,20 @@ class _MapPacksSheetState extends ConsumerState<_MapPacksSheet> {
 
   Widget _action(PatientAppState s, bool ar, MapPackListItem item) {
     final notifier = ref.read(mapPackDownloadControllerProvider.notifier);
+    // Which region: every row's button says the same word.
+    Widget button(String label, VoidCallback onTap, {bool destructive = false}) =>
+        _Btn(s, ar, label, onTap, spoken: '$label, ${item.name}', destructive: destructive);
     switch (item.availability) {
       case MapPackAvailability.notDownloaded:
-        return _Btn(s, ar, s.strings.map_packs.download, () => notifier.download(item.governorateId));
+        return button(s.strings.map_packs.download, () => notifier.download(item.governorateId));
       case MapPackAvailability.updateAvailable:
-        return _Btn(s, ar, s.strings.map_packs.update, () => notifier.download(item.governorateId));
+        return button(s.strings.map_packs.update, () => notifier.download(item.governorateId));
       case MapPackAvailability.failed:
-        return _Btn(s, ar, s.strings.map_packs.retry, () => notifier.download(item.governorateId));
+        return button(s.strings.map_packs.retry, () => notifier.download(item.governorateId));
       case MapPackAvailability.downloading:
-        return _Btn(s, ar, s.strings.map_packs.cancel, () => notifier.cancel(item.governorateId));
+        return button(s.strings.map_packs.cancel, () => notifier.cancel(item.governorateId));
       case MapPackAvailability.downloaded:
-        return _Btn(s, ar, s.strings.map_packs.delete, () => notifier.delete(item.governorateId), destructive: true);
+        return button(s.strings.map_packs.delete, () => notifier.delete(item.governorateId), destructive: true);
     }
   }
 }
@@ -182,17 +188,21 @@ class _MapPacksSheetState extends ConsumerState<_MapPacksSheet> {
 // accent, s.accent.{main,bg}, the same fields the recenter button
 // (RoundBtn(..., fg: s.accent.main, ...)) already reads.
 class _Btn extends StatelessWidget {
-  const _Btn(this.s, this.ar, this.label, this.onTap, {this.destructive = false});
+  const _Btn(this.s, this.ar, this.label, this.onTap, {required this.spoken, this.destructive = false});
   final PatientAppState s;
   final bool ar;
   final String label;
   final VoidCallback onTap;
+  final String spoken;
   final bool destructive;
 
   @override
   Widget build(BuildContext context) => Pressable(
         onTap: onTap,
         scale: 0.97,
+        button: true,
+        semanticLabel: spoken,
+        excludeSemantics: true,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(

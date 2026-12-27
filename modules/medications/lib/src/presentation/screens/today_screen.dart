@@ -48,19 +48,19 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   void _scrollToHighlight() {
     final id = _highlighted;
     if (id == null) return;
-    final key = _itemKeys[id];
-    final ctx = key?.currentContext;
-    if (ctx == null) return;
+    // Looked up after the frame: on the first build the rows do not exist yet.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _itemKeys[id]?.currentContext;
+      if (ctx == null) return;
       Scrollable.ensureVisible(
         ctx,
         duration: Motion.transition,
         alignment: 0.2,
       );
-    });
-    // Clear highlight after a moment so it acts as a transient cue.
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _highlighted = null);
+      // Clear highlight after a moment so it acts as a transient cue.
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _highlighted = null);
+      });
     });
   }
 
@@ -95,40 +95,46 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
           return RefreshIndicator(
             onRefresh: () async => ref.invalidate(todayDosesProvider),
-            child: ListView(
+            // Every row is built (a day's doses are few), so a deep-linked one
+            // far down can be scrolled to; a short list can still be pulled.
+            child: SingleChildScrollView(
               controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                const DedupBanner(),
-                if (hasMissed) const _MissedBanner(),
-                if (doses.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Center(
-                      child: Text(
-                        m.todayEmpty,
-                        style: TextStyle(color: ContrastPalette.of(context).textTertiary),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const DedupBanner(),
+                  if (hasMissed) const _MissedBanner(),
+                  if (doses.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Center(
+                        child: Text(
+                          m.todayEmpty,
+                          style: TextStyle(color: ContrastPalette.of(context).textTertiary),
+                        ),
                       ),
                     ),
-                  ),
-                ...doses.map((d) {
-                  final key = _itemKeys.putIfAbsent(d.slotId, GlobalKey.new);
-                  return Container(
-                    key: key,
-                    child: _DoseTile(
-                      dose: d,
-                      highlighted: _highlighted == d.slotId,
-                      onTake: () => _record(d, DoseOutcome.taken),
-                      onSkip: () => _record(d, DoseOutcome.skipped),
-                      onSnooze: () => _record(
-                        d,
-                        DoseOutcome.snoozed,
-                        snoozeUntil: DateTime.now().add(const Duration(minutes: 30)),
+                  ...doses.map((d) {
+                    final key = _itemKeys.putIfAbsent(d.slotId, GlobalKey.new);
+                    return Container(
+                      key: key,
+                      child: _DoseTile(
+                        dose: d,
+                        highlighted: _highlighted == d.slotId,
+                        onTake: () => _record(d, DoseOutcome.taken),
+                        onSkip: () => _record(d, DoseOutcome.skipped),
+                        onSnooze: () => _record(
+                          d,
+                          DoseOutcome.snoozed,
+                          snoozeUntil: DateTime.now().add(const Duration(minutes: 30)),
+                        ),
                       ),
-                    ),
-                  );
-                }),
-              ],
+                    );
+                  }),
+                ],
+              ),
             ),
           );
         },

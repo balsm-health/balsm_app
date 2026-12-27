@@ -166,19 +166,19 @@ class _DevSectionLabel extends StatelessWidget {
   const _DevSectionLabel();
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 8),
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(4, 0, 4, 8),
         child: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded, size: 16, color: AppColors.warning),
-            const SizedBox(width: 6),
+            Icon(Icons.warning_amber_rounded, size: 16, color: AppColors.warningInk),
+            SizedBox(width: 6),
             Text(
               'DEVELOPER',
               style: TextStyle(
                 fontSize: FontSizes.meta,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.6,
-                color: AppColors.warning.withValues(alpha: 0.9),
+                color: AppColors.warningInk,
               ),
             ),
           ],

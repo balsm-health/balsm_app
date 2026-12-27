@@ -11,9 +11,7 @@ import 'dev_log_buffer.dart';
 /// Export helpers for the Dev Config Logs/Report tabs. Every path that lets a
 /// log leave the device first runs [redactLine]; the encrypted path adds
 /// AES-256-GCM on top. Log text is never returned to the UI.
-class DevDiagnostics {
-  const DevDiagnostics._();
-
+abstract final class DevDiagnostics {
   // ── Redaction ──────────────────────────────────────────────────────────────
   // Defence-in-depth before any egress. PHI/PII/secret shapes → placeholders.
   static final _email = RegExp(r'[\w.+-]+@[\w-]+\.[\w.-]+');
@@ -24,8 +22,9 @@ class DevDiagnostics {
   static String redactLine(String line) => line
       .replaceAll(_email, '[email]')
       .replaceAll(_token, '[token]')
-      .replaceAll(_phone, '[phone]')
-      .replaceAll(_date, '[date]');
+      // Dates before phones: the phone shape also matches `2026-01-31`.
+      .replaceAll(_date, '[date]')
+      .replaceAll(_phone, '[phone]');
 
   static List<Map<String, String>> _redactedLogs(List<DevLogEntry> entries) => entries
       .map(

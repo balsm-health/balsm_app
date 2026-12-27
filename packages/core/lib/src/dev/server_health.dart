@@ -58,19 +58,21 @@ class ServerHealthProbe {
   final HttpClientAdapter? adapter;
 
   Future<ServerHealthResult> check(String baseUrl) async {
-    final dio = Dio(
-      BaseOptions(
-        baseUrl: baseUrl,
-        connectTimeout: timeout,
-        receiveTimeout: timeout,
-        // Any status is an answer; only transport failure is unreachable.
-        validateStatus: (_) => true,
-      ),
-    );
-    if (adapter case final adapter?) dio.httpClientAdapter = adapter;
-
-    final started = DateTime.now();
+    Dio? dio;
     try {
+      // Inside the try: dio rejects a URL that is not absolute on construction.
+      dio = Dio(
+        BaseOptions(
+          baseUrl: baseUrl,
+          connectTimeout: timeout,
+          receiveTimeout: timeout,
+          // Any status is an answer; only transport failure is unreachable.
+          validateStatus: (_) => true,
+        ),
+      );
+      if (adapter case final adapter?) dio.httpClientAdapter = adapter;
+
+      final started = DateTime.now();
       final res = await dio.get<dynamic>(ApiRoutes.health);
       return ServerHealthy(
         statusCode: res.statusCode ?? 0,
@@ -82,7 +84,7 @@ class ServerHealthProbe {
     } on Object catch (_) {
       return const ServerUnreachable('Unexpected error');
     } finally {
-      dio.close(force: true);
+      dio?.close(force: true);
     }
   }
 
