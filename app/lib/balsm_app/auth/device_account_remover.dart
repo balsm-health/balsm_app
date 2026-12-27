@@ -38,7 +38,7 @@ class DeviceAccountRemover {
     required UserFileStore files,
     required SecureStorageWrapper storage,
     required EventBus eventBus,
-    Future<void> Function(String userId)? endSync,
+    Future<void> Function(String userId, {required bool deletesCopies})? endSync,
   })  : _offline = offline,
         _db = db,
         _files = files,
@@ -53,13 +53,14 @@ class DeviceAccountRemover {
   final EventBus _bus;
 
   /// Own-cloud sync ends here first, so the removal is never taken for
-  /// deletions. The synced copy stays for the patient's other phones.
-  final Future<void> Function(String userId)? _endSync;
+  /// deletions. The synced copy stays for the patient's other phones, unless
+  /// they said that it goes too.
+  final Future<void> Function(String userId, {required bool deletesCopies})? _endSync;
 
   /// Deletes the device-only account and all its data. Throws [StateError]
   /// for an online account (that one signs out normally). Idempotent: a
   /// re-run after a crash finds less to delete and finishes the rest.
-  Future<void> remove() async {
+  Future<void> remove({bool deletesSyncedCopy = false}) async {
     if (await _offline.mode() != AccountMode.deviceOnly) {
       throw StateError('not a device-only account');
     }
@@ -71,7 +72,7 @@ class DeviceAccountRemover {
     final current = await _storage.readToken(OfflineAccountService.kUserId);
     final owner = (pinned != null && pinned.isNotEmpty) ? pinned : current;
     if (owner != null && owner.isNotEmpty) {
-      await _endSync?.call(owner);
+      await _endSync?.call(owner, deletesCopies: deletesSyncedCopy);
       await discardOwner(_db, owner: owner);
       await _files.deleteOwnerFiles(owner: owner);
     }
@@ -91,6 +92,6 @@ final deviceAccountRemoverProvider = Provider<DeviceAccountRemover>((ref) {
     files: ref.watch(userFileStoreProvider),
     storage: ref.watch(secureStorageProvider),
     eventBus: ref.watch(eventBusProvider),
-    endSync: (userId) => ref.read(endOwnSyncProvider)(userId, deletesCopies: false),
+    endSync: (userId, {required deletesCopies}) => ref.read(endOwnSyncProvider)(userId, deletesCopies: deletesCopies),
   );
 });

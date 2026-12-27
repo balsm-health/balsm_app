@@ -1,0 +1,123 @@
+import 'package:app/balsm_app/own_sync/own_sync.dart';
+import 'package:app/balsm_app/screens/storage_sheet.dart';
+import 'package:app/balsm_app/storage_target.dart';
+import 'package:app/balsm_app/widgets/data_loc_pill.dart';
+import 'package:app/balsm_app/widgets/profiles_data.dart';
+import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/app_fonts.dart';
+import '../support/sync_screen.dart';
+
+/// The ways into sync: the row in Storage & sync, a cloud's page, the storage
+/// sheet and the pill on a screen.
+void main() {
+  setUpAll(loadSolidFonts);
+
+  final own = syncing(careForAll.ownFor('test-child', SyncKind.care, isOn: false));
+
+  Widget page(Widget child) => Scaffold(
+        backgroundColor: AppColors.cream50,
+        body: SingleChildScrollView(padding: const EdgeInsetsDirectional.all(20), child: child),
+      );
+
+  group('the row in Storage & sync', () {
+    testWidgets('names what it is for, and how many have their own sync', (tester) async {
+      await SyncScreen.pump(tester, own, home: (_) => page(const ProfilesDataSection()));
+      expect(
+        tester.getSemantics(byId('storage.profilesData')).label,
+        allOf(startsWith('Profiles and data to back up and sync, '), contains('1 with its own sync')),
+      );
+    });
+
+    testWidgets('opens the choices', (tester) async {
+      await SyncScreen.pump(tester, own, home: (_) => page(const ProfilesDataSection()));
+      await tapId(tester, 'storage.profilesData');
+      expect(byId('ownSync.for.all'), findsOneWidget);
+    });
+  });
+
+  group("a cloud's page", () {
+    Future<SyncScreen> open(WidgetTester tester, OwnSync sync) async {
+      final screen = await SyncScreen.pump(
+        tester,
+        sync,
+        home: (_) => Opener(
+          (context) => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => page(const ProfilesDataSection.onCloud(BackupTarget.drive))),
+          ),
+        ),
+      );
+      await tapId(tester, 'open');
+      return screen;
+    }
+
+    testWidgets('the row says where it is changed', (tester) async {
+      await open(tester, own);
+      expect(tester.getSemantics(byId('storage.profilesData')).label, endsWith('change it in Storage & sync'));
+    });
+
+    testWidgets('it goes back and opens the choices', (tester) async {
+      await open(tester, own);
+      await tapId(tester, 'storage.profilesData');
+      expect(byId('ownSync.for.all'), findsOneWidget);
+    });
+
+    testWidgets("has sync's own part", (tester) async {
+      await open(tester, own);
+      expect(byId('ownSync.disconnect'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the storage sheet has it under the accounts', (tester) async {
+    await SyncScreen.pump(tester, own, home: (_) => const Opener(showStorageSync));
+    await tapId(tester, 'open');
+    expect(byId('ownSync.disconnect'), findsOneWidget);
+  });
+
+  group('the pill on a screen', () {
+    Future<void> pump(WidgetTester tester, OwnSync sync, [DataCategory kind = DataCategory.care]) => SyncScreen.pump(
+          tester,
+          sync,
+          home: (_) => page(Center(child: DataLocPill(category: kind))),
+        );
+
+    testWidgets('names the cloud once all is there', (tester) async {
+      await pump(tester, syncing(careForAll));
+      expect(find.text('Google Drive'), findsOneWidget);
+    });
+
+    testWidgets('says what it waits for otherwise', (tester) async {
+      await pump(tester, syncing(careForAll, state: OwnSyncState.needsPassword));
+      expect(find.text('Enter your password to sync'), findsOneWidget);
+    });
+
+    testWidgets('is about the backup for a kind that does not sync', (tester) async {
+      await pump(tester, syncing(careForAll), DataCategory.meds);
+      expect(find.text('Google Drive'), findsNothing);
+    });
+
+    testWidgets("opens the kind's editor", (tester) async {
+      await pump(tester, syncing(careForAll));
+      await tester.tap(find.byType(DataLocPill));
+      await SyncScreen.settle(tester);
+      expect(byId('storage.in.gdrive'), findsOneWidget);
+    });
+
+    for (final (name, guideline) in [
+      ('contrast', textContrastGuideline),
+      ('Android tap targets', androidTapTargetGuideline),
+      ('iOS tap targets', iOSTapTargetGuideline),
+      ('labelled tap targets', labeledTapTargetGuideline),
+    ]) {
+      testWidgets(name, (tester) async {
+        final handle = tester.ensureSemantics();
+        await pump(tester, syncing(careForAll));
+        await expectLater(tester, meetsGuideline(guideline));
+        handle.dispose();
+      });
+    }
+  });
+}

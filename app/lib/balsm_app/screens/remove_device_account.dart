@@ -10,6 +10,9 @@ import '../app_state.dart';
 import '../auth/device_account_remover.dart';
 import '../backup/backup_wiring.dart' show keptBackupIdProvider;
 import '../kit.dart';
+import '../own_sync/own_sync_controller.dart';
+import '../own_sync/ui/own_sync_question.dart';
+import '../own_sync/ui/own_sync_words.dart';
 import '../routes.dart';
 import '../widgets/backup_step.dart';
 import 'backup_host.dart';
@@ -150,6 +153,25 @@ Future<bool> guardRemovalWithBackup(
   }
 }
 
+/// While sync is on: whether the synced copy goes too. Null when the patient
+/// left; false, nothing asked, without sync.
+Future<bool?> askAboutSyncedCopy(BuildContext context, WidgetRef ref, PatientAppState s) async {
+  final cloud = ref.read(ownSyncProvider).clouds.keys.firstOrNull;
+  if (cloud == null) return false;
+  final t = s.strings.own_sync;
+  return askOwnSync<bool>(
+    context,
+    s,
+    title: t.ac_rm_title(s.cloudName(cloud)),
+    body: t.ac_rm_body,
+    answers: [
+      (id: 'keep', label: t.ac_rm_keep, value: false, variant: BtnVariant.secondary),
+      (id: 'delete', label: t.ac_rm_delete, value: true, variant: BtnVariant.danger),
+    ],
+    cancel: t.cl_cancel,
+  );
+}
+
 /// This phone's backup, if any: `header` is the backup the key vault names
 /// (else the newest listed), null when the cloud does not list it.
 Future<({ManifestHeader? header})?> _backupOnRecord(WidgetRef ref) async {
@@ -178,9 +200,9 @@ Future<({ManifestHeader? header})?> _backupOnRecord(WidgetRef ref) async {
 /// Removes the device-only account (see [DeviceAccountRemover]) and returns
 /// to Welcome. False if the removal failed; nothing is shown about why (the
 /// error could carry storage details), and the caller lets the patient retry.
-Future<bool> removeDeviceAccount(WidgetRef ref, PatientAppState s) async {
+Future<bool> removeDeviceAccount(WidgetRef ref, PatientAppState s, {bool deletesSyncedCopy = false}) async {
   try {
-    await ref.read(deviceAccountRemoverProvider).remove();
+    await ref.read(deviceAccountRemoverProvider).remove(deletesSyncedCopy: deletesSyncedCopy);
   } on Object catch (_) {
     return false;
   }

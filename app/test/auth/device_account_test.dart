@@ -171,6 +171,23 @@ void main() {
       expect(await readAll(), isEmpty);
     });
 
+    for (final deletes in [false, true]) {
+      test('own-cloud sync ends first, and its copy ${deletes ? 'goes too' : 'stays'}', () async {
+        final id = await offline.create(email: 'a@b.co', password: 'correct-horse');
+        await addProfile(id);
+        final ended = <Object>[];
+        await DeviceAccountRemover(
+          offline: offline,
+          db: db,
+          files: files,
+          storage: storage,
+          eventBus: bus,
+          endSync: (userId, {required deletesCopies}) async => ended.add((userId, deletesCopies, await owners())),
+        ).remove(deletesSyncedCopy: deletes);
+        expect(ended.single.toString(), '($id, $deletes, [$id])');
+      });
+    }
+
     test('refuses for an online account', () async {
       keychain['balsm.account_mode'] = 'online';
       keychain['balsm.user_id'] = 'srv-1';

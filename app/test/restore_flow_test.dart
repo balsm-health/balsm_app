@@ -109,6 +109,7 @@ class _Data implements RestoredData {
 class _Engine implements RestoreEngine {
   List<BackupCandidate> candidates = [];
   String? incomplete;
+  int leftOut = 0;
   Object? discoverError;
 
   /// Per password (null: no password given).
@@ -186,7 +187,7 @@ class _Engine implements RestoreEngine {
     yield const RestoreStep('database', 0.5);
     yield const RestoreStep('files', 1);
     yield const RestoreStep('database', 1);
-    yield RestoreDone(accounts);
+    yield RestoreDone(accounts, leftOut: leftOut);
   }
 
   @override
@@ -1095,6 +1096,21 @@ void main() {
 
       expect(find.text(r().onto_unsaved_note), findsOneWidget);
       expect(find.text(r().onto_saved_note), findsNothing);
+    });
+
+    testWidgets('deleted items that stay deleted because they sync are counted', (tester) async {
+      engine
+        ..candidates = [
+          _candidate('b1', ownerTags: await _tags(['srv-1'])),
+        ]
+        ..accounts = const [_server]
+        ..leftOut = 4;
+
+      await openFlow(tester, replaceExisting: true, current: const UserId.value('srv-1'));
+      await pickListed(tester);
+      await chooseAdd(tester);
+
+      expect(find.textContaining('4 deleted items were not brought back'), findsOneWidget);
     });
 
     testWidgets("Add what's missing merges into this account; nothing is swapped or taken over", (tester) async {

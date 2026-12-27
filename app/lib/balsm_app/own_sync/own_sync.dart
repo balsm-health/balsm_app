@@ -85,6 +85,7 @@ class OwnSync {
     this.paused = const [],
     this.reviews = const [],
     this.unknownProfiles = const [],
+    this.owed = const {},
     this.hasStopped = false,
     this.hasChanges = false,
     this.isStopped = false,
@@ -115,6 +116,10 @@ class OwnSync {
 
   /// Family members in the cloud that may be ones this phone has.
   final List<UnknownProfile> unknownProfiles;
+
+  /// The clouds with a copy that is still to be deleted: they could not be
+  /// reached yet.
+  final Set<StorageTarget> owed;
 
   /// Sync was on here before and was stopped.
   final bool hasStopped;
@@ -188,6 +193,7 @@ class OwnSync {
         paused: paused,
         reviews: reviews,
         unknownProfiles: unknownProfiles,
+        owed: owed,
         hasStopped: hasStopped,
         hasChanges: hasChanges ?? this.hasChanges,
         isStopped: isStopped ?? this.isStopped,

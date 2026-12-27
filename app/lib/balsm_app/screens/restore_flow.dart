@@ -33,6 +33,9 @@ import '../auth/go_online_controller.dart' show GoOnlineController;
 import '../backup/app_backup_prefs.dart';
 import '../backup/backup_wiring.dart' show keptBackupIdProvider;
 import '../kit.dart';
+import '../own_sync/own_sync_controller.dart';
+import '../own_sync/ui/own_sync_data_sheet.dart';
+import '../own_sync/ui/own_sync_words.dart';
 import '../prefs.dart';
 import '../routes.dart';
 import '../widgets/backup_step.dart';
@@ -641,7 +644,7 @@ class _Failed extends _RestoreView {
 /// what came back, then Continue. [at] is when the backup was made, when
 /// known.
 class _Done extends _RestoreView {
-  const _Done(this.at, {this.next, this.summary, this.backupTo});
+  const _Done(this.at, {this.next, this.summary, this.backupTo, this.leftOut = 0});
   final DateTime? at;
 
   /// Shown on Continue instead of leaving: the device-only account's lock
@@ -654,6 +657,9 @@ class _Done extends _RestoreView {
   /// Backup carries on to this cloud ("Getting the rest ready"); null when
   /// backup is off on this phone.
   final BackupTarget? backupTo;
+
+  /// Items that were deleted while syncing, so they stay deleted.
+  final int leftOut;
 }
 
 class _Progress extends _RestoreView {
@@ -824,6 +830,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
 
   /// What came back, counted once the restore has ended.
   RestoredSummary? _summary;
+  int _leftOut = 0;
 
   /// No progress for [_kSlowAfter]: the slow note.
   Timer? _slowTimer;
@@ -1045,6 +1052,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
         _backupAt,
         next: next,
         summary: _summary,
+        leftOut: _leftOut,
         // Added to: this phone keeps backing up where it did.
         backupTo: prefs.enabled ? (_adding ? prefs.target : _target) : null,
       );
@@ -1323,8 +1331,9 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
             fraction = p.fraction;
             _show(_Progress(stage, fraction));
             _watchSlow(stage, fraction);
-          case RestoreDone(accounts: final a):
+          case RestoreDone(accounts: final a, :final leftOut):
             accounts = a;
+            _leftOut = leftOut;
         }
       }
     } on Object catch (e) {
@@ -1742,6 +1751,8 @@ class _RestoreFlowState extends ConsumerState<RestoreFlow> {
           at: widget.generationAt ?? c.header.createdAt,
           canAdd: canAdd,
           savesFirst: s.backup.active,
+          syncedKinds: s.syncedKindNames(ProviderScope.containerOf(ctx).read(ownSyncProvider)),
+          onOpenSync: () => unawaited(showOwnSyncData(ctx, s)),
           onContinue: (choice) => Navigator.pop(ctx, choice),
           onBack: () => Navigator.pop(ctx),
         ),
@@ -2257,7 +2268,7 @@ class _ViewPage extends StatelessWidget {
         ),
       _Progress(:final stage, :final fraction, :final slow) =>
         _ProgressPage(s: s, stage: stage, fraction: fraction, slow: slow, onStop: onStop),
-      _Done(:final at, :final summary, :final backupTo) => BackupStep(
+      _Done(:final at, :final summary, :final backupTo, :final leftOut) => BackupStep(
           s: s,
           foot: [button('restore.done', s.strings.common.continue_, c.done)],
           children: [
@@ -2270,6 +2281,11 @@ class _ViewPage extends StatelessWidget {
                   : (at == null ? r.done_list_plain : r.done_list(backupWhen(s, at))),
             ),
             if (summary != null) _DoneRows(s: s, summary: summary),
+            if (leftOut > 0)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 12),
+                child: BackupNote(body: s.strings.own_sync.rs_left_out(leftOut)),
+              ),
             if (backupTo != null) ...[
               BackupSectionHeader(icon: LucideIcons.sparkles, title: r.done_rest),
               BackupRowCard(
@@ -2737,8 +2753,16 @@ class RestoreOntoPage extends StatefulWidget {
     required this.onBack,
     this.canAdd = true,
     this.savesFirst = false,
+    this.syncedKinds = '',
+    this.onOpenSync,
     super.key,
   });
+
+  /// The kinds that sync, by name: there the cloud's newer state wins.
+  final String syncedKinds;
+
+  /// Opens the sync choices, to turn a kind off first.
+  final VoidCallback? onOpenSync;
 
   final PatientAppState s;
 
@@ -2827,6 +2851,27 @@ class _RestoreOntoPageState extends State<RestoreOntoPage> {
                 tone: BackupTone.warn,
                 body: widget.savesFirst ? r.onto_saved_note : r.onto_unsaved_note,
               ),
+              if (widget.syncedKinds.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                BackupNote(
+                  icon: LucideIcons.refreshCw,
+                  tone: BackupTone.warn,
+                  body: s.strings.own_sync.rs_replace(widget.syncedKinds),
+                ),
+                const SizedBox(height: 10),
+                Semantics(
+                  identifier: 'restore.syncChoices',
+                  container: true,
+                  child: PButton(
+                    s.strings.own_sync.rs_open,
+                    variant: BtnVariant.secondary,
+                    block: true,
+                    accent: s.accent,
+                    ar: s.rtl,
+                    onTap: widget.onOpenSync,
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               BackupCheckRow(
                 id: 'restore.replaceAck',

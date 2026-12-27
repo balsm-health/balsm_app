@@ -130,9 +130,14 @@ void backupCallbackDispatcher() {
       await kv.delete(_kNextRun);
       cellular = await PatientAppPrefs(kv).backupCellular();
       enabled = await runBackgroundBackup();
-      await runBackgroundSync();
     } on Object {
       // Nothing to report from here: the next trigger tries again.
+    }
+    try {
+      // Even when the backup failed.
+      await runBackgroundSync();
+    } on Object {
+      // The same.
     }
     // Backup turned off since the task was scheduled: stop waking the phone.
     await registerBackupScheduler(enabled: enabled, cellular: cellular);

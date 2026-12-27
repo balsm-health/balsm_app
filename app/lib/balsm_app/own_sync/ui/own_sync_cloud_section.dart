@@ -36,7 +36,10 @@ class OwnSyncCloudSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(ownSyncProvider);
     final isOn = sync.clouds.containsKey(cloud);
-    if (!kOwnSyncClouds.contains(cloud) || !sync.isReady || !(sync.isAllowed || isOn)) return const SizedBox.shrink();
+    final isOwed = sync.owed.contains(cloud);
+    if (!kOwnSyncClouds.contains(cloud) || !sync.isReady || !(sync.isAllowed || isOn || isOwed)) {
+      return const SizedBox.shrink();
+    }
     final t = s.strings.own_sync;
     final name = s.cloudName(cloud);
     final kinds = DataCategory.values.where((k) => k.canOwnSync && _syncs(sync, k)).length;
@@ -55,9 +58,11 @@ class OwnSyncCloudSection extends ConsumerWidget {
           StorageEyebrow(s: s, text: t.cl_accounts)
         else
           BackupSectionHeader(icon: LucideIcons.refreshCw, title: t.cl_title),
-        if (!sync.isAllowed)
-          Padding(padding: const EdgeInsetsDirectional.only(bottom: 10), child: Text(t.cl_flag_off, style: note))
-        else ...[
+        if (isOwed)
+          Padding(padding: const EdgeInsetsDirectional.only(bottom: 10), child: Text(t.ac_owed(name), style: note)),
+        if (!sync.isAllowed && isOn)
+          Padding(padding: const EdgeInsetsDirectional.only(bottom: 10), child: Text(t.cl_flag_off, style: note)),
+        if (sync.isAllowed) ...[
           if (inSheet)
             Padding(
               padding: const EdgeInsetsDirectional.only(bottom: 10),
@@ -67,54 +72,55 @@ class OwnSyncCloudSection extends ConsumerWidget {
           OwnSyncProgressCard(s: s),
           const SizedBox(height: 10),
         ],
-        BackupRowCard(
-          rows: [
-            if (!isOn)
-              BackupRowData(
-                id: 'ownSync.connect',
-                icon: LucideIcons.refreshCw,
-                label: t.on_title(name),
-                sublabel: '${t.ed_not_connected}. ${t.cl_connect_hint}',
-                onTap: () => unawaited(showOwnSyncSetUp(context, s, cloud)),
-              ),
-            if (isOn && sync.isAllowed) ...[
-              BackupRowData(
-                id: 'ownSync.now',
-                icon: LucideIcons.refreshCw,
-                label: t.ed_sync_now,
-                sublabel: [connected, if (state != null) state].join(' · '),
-                onTap: sync.runningIn == null ? () => unawaited(_work(context, (c) => c.syncNow(), ref)) : null,
-              ),
-              BackupRowData(
-                id: 'ownSync.password.change',
-                icon: LucideIcons.keyRound,
-                label: t.cl_password,
-                sublabel: t.cl_password_sub,
-                onTap: () => unawaited(_changePassword(context, ref)),
-              ),
-              BackupRowData(
-                id: 'ownSync.newKey',
-                icon: LucideIcons.rotateCcwKey,
-                label: t.cl_new_key,
-                sublabel: t.cl_new_key_sub,
-                onTap: () => unawaited(_work(context, (_) => startOwnSyncAgain(context, ref, s, cloud), ref)),
-              ),
-              BackupRowData(
-                id: 'ownSync.disconnect',
-                icon: LucideIcons.cloudOff,
-                label: t.cl_disconnect_a11y(name),
-                onTap: () => unawaited(_disconnect(context, ref)),
-              ),
+        if (sync.isAllowed || isOn)
+          BackupRowCard(
+            rows: [
+              if (!isOn)
+                BackupRowData(
+                  id: 'ownSync.connect',
+                  icon: LucideIcons.refreshCw,
+                  label: t.on_title(name),
+                  sublabel: '${t.ed_not_connected}. ${t.cl_connect_hint}',
+                  onTap: () => unawaited(showOwnSyncSetUp(context, s, cloud)),
+                ),
+              if (isOn && sync.isAllowed) ...[
+                BackupRowData(
+                  id: 'ownSync.now',
+                  icon: LucideIcons.refreshCw,
+                  label: t.ed_sync_now,
+                  sublabel: [connected, if (state != null) state].join(' · '),
+                  onTap: sync.runningIn == null ? () => unawaited(_work(context, (c) => c.syncNow(), ref)) : null,
+                ),
+                BackupRowData(
+                  id: 'ownSync.password.change',
+                  icon: LucideIcons.keyRound,
+                  label: t.cl_password,
+                  sublabel: t.cl_password_sub,
+                  onTap: () => unawaited(_changePassword(context, ref)),
+                ),
+                BackupRowData(
+                  id: 'ownSync.newKey',
+                  icon: LucideIcons.rotateCcwKey,
+                  label: t.cl_new_key,
+                  sublabel: t.cl_new_key_sub,
+                  onTap: () => unawaited(_work(context, (_) => startOwnSyncAgain(context, ref, s, cloud), ref)),
+                ),
+                BackupRowData(
+                  id: 'ownSync.disconnect',
+                  icon: LucideIcons.cloudOff,
+                  label: t.cl_disconnect_a11y(name),
+                  onTap: () => unawaited(_disconnect(context, ref)),
+                ),
+              ],
+              if (isOn && !sync.isAllowed)
+                BackupRowData(
+                  id: 'ownSync.delete',
+                  icon: LucideIcons.trash2,
+                  label: t.cl_delete,
+                  onTap: () => unawaited(_disconnect(context, ref, canStay: false)),
+                ),
             ],
-            if (isOn && !sync.isAllowed)
-              BackupRowData(
-                id: 'ownSync.delete',
-                icon: LucideIcons.trash2,
-                label: t.cl_delete,
-                onTap: () => unawaited(_disconnect(context, ref, canStay: false)),
-              ),
-          ],
-        ),
+          ),
       ],
     );
   }

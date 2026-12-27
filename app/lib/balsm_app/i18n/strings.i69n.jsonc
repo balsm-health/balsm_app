@@ -2432,21 +2432,30 @@
     "rs_replace(String kinds)": "For what you sync ($kinds), your cloud’s newer state wins, deletions too. To bring back an older state of a kind, turn its sync off first.",
     "rs_open": "Open sync choices",
     // Account.
-    "ac_go_online": "Your sync stays as it is.",
+    "ac_go_online": "Your sync stays as it is, with the same copy in your cloud.",
     // Privacy texts while the flag is on. Drafts, waiting for approval.
-    "pv_intro_body": "Your health data stays on your device, unless you choose to back it up or sync it to your own cloud. Then it is encrypted first.",
-    "pv_collect_body": "Your health records are kept on your device. If you turn on backup or sync, an encrypted copy goes to your own iCloud or Google Drive. Balsm can’t read it.",
+    "pv_intro_body": "Before you continue, please review how we handle your data. Your health data stays on your device, unless you choose to back it up or sync it to your own cloud. Then it is encrypted first.",
+    "pv_collect_body": "Only basic account details: email, country and language. Your health records are kept on your device. If you turn on backup or sync, an encrypted copy goes to your own iCloud or Google Drive. Balsm can’t read it.",
     "consent_stays": "Their data stays on your phone. It is backed up with yours if backup is on, and synced only if they agree.",
     "stays_local": "Your family’s data stays on this phone, and in your own cloud if you back up or sync.",
-    "go_done_help": "Your health data stays on this device, and in your own cloud if you back up or sync.",
-    "go_help": "Your data stays on this device, and in your own cloud if you back up or sync.",
+    "go_done_help": "Email verified. Your account is now on Balsm and your password can be recovered. Your health data stays on this device, and in your own cloud if you back up or sync.",
+    "go_help": "We'll send a code to your email to verify it. Your data stays on this device, and in your own cloud if you back up or sync.",
     "pf_secure": "Your details stay on this device, and in your own cloud if you back up or sync.",
-    "care_add_note": "What you add stays on your device, and in your own cloud if you back up or sync.",
-    "care_import_note": "What you import stays on your device, and in your own cloud if you back up or sync.",
+    "care_add_note": "Only the name is needed. What you add stays on your device, and in your own cloud if you back up or sync.",
+    "care_import_note(Gender gender)": "Check each contact's type, then add them. They stay on your device, and in your own cloud if you back up or sync.",
     "pv_deletion_body": "Deleting your account erases your data from our system and from this device, and deletes the synced copy in your cloud.",
-    "where_body": "Your backup goes to one place at a time. Sync is separate.",
+    "where_body": "Your backup goes into your own account, one place at a time. Sync is separate.",
     "store_whole_journal": "Backup copies your whole journal as one encrypted file. Sync is chosen per kind of data.",
-    "eco_share_text": "Balsm keeps my health records on my phone, and in my own cloud if I choose."
+    "eco_share_text": "I use Balsm to track my health: free and open. My data stays on my phone, and in my own cloud if I choose. Get it here:",
+    "care_add_help(Gender gender)": "Add the doctors, pharmacies and caregivers you deal with. Everything you add stays on this device, and in your own cloud if you back up or sync.",
+    // Check-ins do not sync yet, so nothing is promised.
+    "saved_local": "Saved on this phone.",
+    // Removing a device-only account, or deleting an account, while it syncs.
+    "ac_rm_title(String cloud)": "Your synced data in $cloud",
+    "ac_rm_body": "Your other phones may still use it. Delete it only if you don’t need it any more.",
+    "ac_rm_keep": "Keep it there",
+    "ac_rm_delete": "Delete it too",
+    "ac_owed(String cloud)": "The synced copy in $cloud could not be deleted yet. Balsm tries again when you open it with internet."
   },
   "_i69n_import": "package:core/core.dart"
 }

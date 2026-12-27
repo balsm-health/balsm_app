@@ -13,6 +13,7 @@ import '../flags.dart';
 import '../kit.dart';
 import '../own_sync/own_sync_controller.dart';
 import '../own_sync/ui/own_sync_cloud_section.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 import '../storage_target.dart';
 import '../widgets/badges.dart';
 import '../widgets/profiles_data.dart';
@@ -274,8 +275,7 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
         Text(
           switch (ref.watch(ownSyncProvider.select((v) => v.isAllowed))) {
             _ when careSwitch => st.store_care_cloud_note,
-            true => s.strings.own_sync.store_whole_journal,
-            false => st.store_whole_journal,
+            _ => s.journalBackupText,
           },
           style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
         ),

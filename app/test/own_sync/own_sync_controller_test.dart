@@ -340,6 +340,51 @@ void main() {
     });
   });
 
+  group('when the account changes', () {
+    setUp(() async {
+      await a.addProvider('x');
+      await a.turnOn();
+    });
+
+    Future<void> becomes(String user) async {
+      a.user = UserId.value(user);
+      a.container.invalidate(currentUserIdProvider);
+      await a.refresh();
+    }
+
+    Future<void> merge() async {
+      await a.sql("INSERT INTO health_profile (id, user_id, is_self, updated_at) VALUES ('other', 'server', 1, '1')");
+      await mergeOwner(a.db, from: 'user', to: 'server');
+      await becomes('server');
+    }
+
+    test('going online keeps the copy', () async {
+      final setId = a.sync.clouds[drive]!.setId;
+      await rekeyOwner(a.db, from: 'user', to: 'server', dropOutbox: true);
+      await becomes('server');
+      expect(a.sync.clouds[drive]?.setId, setId);
+    });
+
+    test('and goes on syncing', () async {
+      await rekeyOwner(a.db, from: 'user', to: 'server', dropOutbox: true);
+      await becomes('server');
+      await a.controller.syncNow();
+      expect(careOf(a), OwnSyncState.synced);
+    });
+
+    test('merging into another account pauses it', () async {
+      await merge();
+      await a.controller.syncNow();
+      expect(a.sync.cloudState(drive), OwnSyncState.pausedAccount);
+    });
+
+    test('until the patient has seen the choices again', () async {
+      await merge();
+      await a.controller.carryOn();
+      expect(careOf(a), OwnSyncState.synced);
+    });
+  });
+
   group('when the account leaves this phone', () {
     setUp(() => a.turnOn());
 

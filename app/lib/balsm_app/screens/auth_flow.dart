@@ -19,6 +19,7 @@ import '../auth/handle_check_controller.dart';
 import '../auth/profile_setup_draft.dart';
 import '../dev/shake_to_dev_config.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 import '../responsive.dart';
 import '../routes.dart';
 import '../widgets/auth_fields.dart';
@@ -2099,7 +2100,7 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                       Text(s.strings.privacy.pv_title, style: Typo.display(ar: s.rtl)),
                       const SizedBox(height: 10),
                       Text(
-                        s.strings.privacy.pv_intro_body,
+                        s.introPrivacyText,
                         style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
                       ),
                       const SizedBox(height: 20),
@@ -2107,7 +2108,7 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                         s,
                         LucideIcons.database,
                         s.strings.privacy.pv_collect,
-                        s.strings.privacy.pv_collect_body,
+                        s.collectPrivacyText,
                       ),
                       _GateSection(
                         s,
@@ -2132,7 +2133,7 @@ class _DisclosureGateScreenState extends ConsumerState<_DisclosureGateScreen> {
                         s,
                         LucideIcons.trash2,
                         s.strings.privacy.pv_deletion,
-                        s.strings.privacy.pv_deletion_body,
+                        s.deletionPrivacyText,
                       ),
                     ],
                   ),
@@ -2444,7 +2445,7 @@ class _ProfileSetupScreenState extends ConsumerState<_ProfileSetupScreen> {
                       children: [
                         Icon(LucideIcons.shieldCheck, size: 14, color: ContrastPalette.of(context).textTertiary),
                         const SizedBox(width: 6),
-                        Flexible(child: Text(s.strings.onboarding.pf_secure, style: Typo.metaOf(context, ar: s.rtl))),
+                        Flexible(child: Text(s.detailsStayText, style: Typo.metaOf(context, ar: s.rtl))),
                       ],
                     ),
                   ],

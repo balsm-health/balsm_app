@@ -15,6 +15,7 @@ import '../app_state.dart';
 import '../flags.dart';
 import '../kit.dart';
 import '../maintenance/maintenance_guard.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 import '../responsive.dart';
 import '../routes.dart';
 import '../vault/vault_blob.dart';
@@ -835,7 +836,7 @@ class SavedLocallyNote extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                s.strings.common.saved_local,
+                s.savedHereText,
                 style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
               ),
             ),

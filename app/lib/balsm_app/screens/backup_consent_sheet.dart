@@ -17,6 +17,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 import '../prefs.dart';
 import '../storage_target.dart';
 import '../widgets/backup_step.dart';
@@ -351,7 +352,7 @@ class _Where extends StatelessWidget {
         ),
       ],
       children: [
-        BackupStepHeading(s: s, title: r.where_title, body: r.where_body),
+        BackupStepHeading(s: s, title: r.where_title, body: s.backupPlaceText),
         Semantics(
           label: r.where_label,
           container: true,

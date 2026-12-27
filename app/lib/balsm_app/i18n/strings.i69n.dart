@@ -7258,33 +7258,44 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String rs_replace(String kinds) =>
       "For what you sync ($kinds), your cloud’s newer state wins, deletions too. To bring back an older state of a kind, turn its sync off first.";
   String get rs_open => "Open sync choices";
-  String get ac_go_online => "Your sync stays as it is.";
+  String get ac_go_online =>
+      "Your sync stays as it is, with the same copy in your cloud.";
   String get pv_intro_body =>
-      "Your health data stays on your device, unless you choose to back it up or sync it to your own cloud. Then it is encrypted first.";
+      "Before you continue, please review how we handle your data. Your health data stays on your device, unless you choose to back it up or sync it to your own cloud. Then it is encrypted first.";
   String get pv_collect_body =>
-      "Your health records are kept on your device. If you turn on backup or sync, an encrypted copy goes to your own iCloud or Google Drive. Balsm can’t read it.";
+      "Only basic account details: email, country and language. Your health records are kept on your device. If you turn on backup or sync, an encrypted copy goes to your own iCloud or Google Drive. Balsm can’t read it.";
   String get consent_stays =>
       "Their data stays on your phone. It is backed up with yours if backup is on, and synced only if they agree.";
   String get stays_local =>
       "Your family’s data stays on this phone, and in your own cloud if you back up or sync.";
   String get go_done_help =>
-      "Your health data stays on this device, and in your own cloud if you back up or sync.";
+      "Email verified. Your account is now on Balsm and your password can be recovered. Your health data stays on this device, and in your own cloud if you back up or sync.";
   String get go_help =>
-      "Your data stays on this device, and in your own cloud if you back up or sync.";
+      "We'll send a code to your email to verify it. Your data stays on this device, and in your own cloud if you back up or sync.";
   String get pf_secure =>
       "Your details stay on this device, and in your own cloud if you back up or sync.";
   String get care_add_note =>
-      "What you add stays on your device, and in your own cloud if you back up or sync.";
-  String get care_import_note =>
-      "What you import stays on your device, and in your own cloud if you back up or sync.";
+      "Only the name is needed. What you add stays on your device, and in your own cloud if you back up or sync.";
+  String care_import_note(Gender gender) =>
+      "Check each contact's type, then add them. They stay on your device, and in your own cloud if you back up or sync.";
   String get pv_deletion_body =>
       "Deleting your account erases your data from our system and from this device, and deletes the synced copy in your cloud.";
   String get where_body =>
-      "Your backup goes to one place at a time. Sync is separate.";
+      "Your backup goes into your own account, one place at a time. Sync is separate.";
   String get store_whole_journal =>
       "Backup copies your whole journal as one encrypted file. Sync is chosen per kind of data.";
   String get eco_share_text =>
-      "Balsm keeps my health records on my phone, and in my own cloud if I choose.";
+      "I use Balsm to track my health: free and open. My data stays on my phone, and in my own cloud if I choose. Get it here:";
+  String care_add_help(Gender gender) =>
+      "Add the doctors, pharmacies and caregivers you deal with. Everything you add stays on this device, and in your own cloud if you back up or sync.";
+  String get saved_local => "Saved on this phone.";
+  String ac_rm_title(String cloud) => "Your synced data in $cloud";
+  String get ac_rm_body =>
+      "Your other phones may still use it. Delete it only if you don’t need it any more.";
+  String get ac_rm_keep => "Keep it there";
+  String get ac_rm_delete => "Delete it too";
+  String ac_owed(String cloud) =>
+      "The synced copy in $cloud could not be deleted yet. Balsm tries again when you open it with internet.";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -7728,6 +7739,20 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return store_whole_journal;
       case 'eco_share_text':
         return eco_share_text;
+      case 'care_add_help':
+        return care_add_help;
+      case 'saved_local':
+        return saved_local;
+      case 'ac_rm_title':
+        return ac_rm_title;
+      case 'ac_rm_body':
+        return ac_rm_body;
+      case 'ac_rm_keep':
+        return ac_rm_keep;
+      case 'ac_rm_delete':
+        return ac_rm_delete;
+      case 'ac_owed':
+        return ac_owed;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

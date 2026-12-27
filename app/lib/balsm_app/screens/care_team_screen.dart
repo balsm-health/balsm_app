@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart' show SyncKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -13,6 +14,8 @@ import '../app_state.dart';
 import '../flags.dart';
 import '../i18n/strings.i69n.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 import '../routes.dart';
 import '../storage_target.dart';
 import '../widgets/attachment_thumb.dart';
@@ -282,7 +285,7 @@ class _CareTeamScreenState extends ConsumerState<CareTeamScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  c.care_add_help(s.gender),
+                  s.careTeamText,
                   textAlign: TextAlign.center,
                   style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary, height: 1.5),
                 ),
@@ -1093,7 +1096,7 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(c.care_add_note, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
+                  Text(s.careAddText, style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5)),
                   const SizedBox(height: 16),
                   _Eyebrow(c.care_f_type, s: s),
                   const SizedBox(height: 10),
@@ -1270,7 +1273,10 @@ class _AddCareProviderSheetState extends ConsumerState<AddCareProviderSheet> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              c.care_delete_h,
+                              [
+                                c.care_delete_h,
+                                ref.alsoDeletedBySync(s, SyncKind.care, ref.watch(currentProfileIdProvider)),
+                              ].nonNulls.join(' '),
                               style: Typo.meta(ar: s.rtl).copyWith(
                                 fontSize: FontSizes.meta,
                                 color: ContrastPalette.of(context).textSecondary,

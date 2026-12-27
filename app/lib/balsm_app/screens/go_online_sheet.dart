@@ -10,6 +10,8 @@ import '../app_state.dart';
 import '../auth/auth_flow_controllers.dart';
 import '../kit.dart';
 import '../maintenance/maintenance_guard.dart';
+import '../own_sync/own_sync_controller.dart';
+import '../own_sync/ui/own_sync_texts.dart';
 import '../routes.dart';
 import '../widgets/auth_fields.dart';
 
@@ -226,7 +228,7 @@ class _EmailStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            s.strings.offline.go_help,
+            s.goOnlineText,
             style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 16),
@@ -363,12 +365,12 @@ class _ResendLine extends ConsumerWidget {
   }
 }
 
-class _DoneStep extends StatelessWidget {
+class _DoneStep extends ConsumerWidget {
   const _DoneStep({required this.s});
   final PatientAppState s;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context, WidgetRef ref) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 8),
@@ -389,7 +391,7 @@ class _DoneStep extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            s.strings.offline.go_done_help,
+            [s.wentOnlineText, if (ref.watch(ownSyncProvider).isOn) s.strings.own_sync.ac_go_online].join(' '),
             textAlign: TextAlign.center,
             style: Typo.body(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textSecondary),
           ),

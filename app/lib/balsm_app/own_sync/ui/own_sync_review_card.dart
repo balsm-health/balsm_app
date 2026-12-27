@@ -107,8 +107,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
 
   String? _day(Object? value) {
     final at = switch (value) {
-      // drift keeps a time as seconds.
-      final int seconds => DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
+      final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
       _ => DateTime.tryParse('$value'),
     };
     return at == null ? null : s.syncDay(at);

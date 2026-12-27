@@ -120,6 +120,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     final unknown = copies.isEmpty ? const <UnknownProfile>[] : await engine.unknownProfiles();
     final hasStopped = await engine.hasStopped();
     final hasChanges = await engine.hasChanges();
+    final owed = (await OwnSyncOwed(work.ports).copiesToDelete()).map((c) => c.cloud).toSet();
     if (!ref.mounted || work.isEnded) return;
     state = OwnSync(
       isAllowed: ownSyncOn(ref.read(featureFlagsProvider)),
@@ -143,6 +144,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       paused: paused,
       reviews: reviews,
       unknownProfiles: unknown,
+      owed: owed,
       hasStopped: hasStopped,
       hasChanges: hasChanges,
       isStopped: work.isStopped,

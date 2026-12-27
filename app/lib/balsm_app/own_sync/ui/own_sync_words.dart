@@ -97,6 +97,12 @@ extension OwnSyncWords on PatientAppState {
     ].join(' · ');
   }
 
+  /// The kinds of which anything syncs, by name.
+  String syncedKindNames(OwnSync sync) => DataCategory.values
+      .where((k) => k.canOwnSync && sync.stateOf(k.syncKind).state != OwnSyncState.off)
+      .map((k) => k.label(strings.storage))
+      .join(strings.own_sync.comma);
+
   /// What went wrong while working with [cloud].
   String cloudError(Object error, StorageTarget cloud) {
     final t = strings.own_sync;
