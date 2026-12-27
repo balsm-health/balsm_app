@@ -40,6 +40,7 @@ class SyncRun {
     required this.now,
     required this.kinds,
     required this.mayAddProfile,
+    required this.mustAgree,
     required this.hasLooked,
     this.watch = const SyncWatch(),
   })  : _db = db,
@@ -60,6 +61,7 @@ class SyncRun {
   /// The kinds that sync in this version of the app.
   final Set<SyncKind> kinds;
   final Future<bool> Function(String localProfile) mayAddProfile;
+  final Future<bool> Function(String localProfile) mustAgree;
 
   /// Every item was compared a moment ago.
   final bool hasLooked;
@@ -94,6 +96,7 @@ class SyncRun {
         switch (e) {
           SyncOfflineException() => OwnSyncState.offline,
           SyncSignedOutException() => OwnSyncState.signedOut,
+          SyncOtherAccountException() => OwnSyncState.otherAccount,
           SyncStoreFullException() => OwnSyncState.cloudFull,
           SyncStoreFailedException() => OwnSyncState.failed,
         },
@@ -110,6 +113,7 @@ class SyncRun {
   Future<SyncRunResult> _run(SyncedCopy copy) async {
     _phone = await _accounts.phoneId();
     final cloudTime = await _store.serverTime();
+    if (!await _isItsAccount(copy)) throw const SyncOtherAccountException();
     _correction = ClockCorrection.between(phone: now(), cloud: cloudTime);
     await _accounts.keepClock(_correction);
     _objects = CloudObjects(_db, _store, userId: _userId, cloud: cloud, setId: copy.setId);
@@ -129,7 +133,9 @@ class SyncRun {
     final before = copy.policy;
     final policy = await _readPolicy();
     if (policy == null) return _all(OwnSyncState.notSyncedYet, before);
-    final scopes = policy.scopes.where((s) => _supports(s.kind)).toSet();
+    final supported = policy.scopes.where((s) => _supports(s.kind)).toSet();
+    final waiting = await _waitingToAgree(policy);
+    final scopes = supported.where((s) => !waiting.contains(s.profile)).toSet();
     final tags = await _tagsOf(scopes);
     final paused = await _capture.paused();
     bool isPaused(SyncScope s) => paused.contains((kind: s.kind, profile: s.profile));
@@ -150,7 +156,11 @@ class SyncRun {
     await _removeFormer(policy);
 
     final stale = await _staleScopes(tags);
-    final states = scopes.where((s) => SyncKind.tryParse(s.kind)?.isChoice ?? true).map(
+    bool isChoice(SyncScope s) => SyncKind.tryParse(s.kind)?.isChoice ?? true;
+    final asking = supported
+        .where((s) => waiting.contains(s.profile) && isChoice(s))
+        .map((s) => _status(s, OwnSyncState.needsAgreement));
+    final states = scopes.where(isChoice).map(
           (s) => _status(
             s,
             nowPaused.contains((kind: s.kind, profile: s.profile))
@@ -163,18 +173,40 @@ class SyncRun {
           ),
         );
     final turnedOff = _turnedOffElsewhere(before, policy);
-    final all = [...states, ...turnedOff.map((s) => _status(s, OwnSyncState.turnedOffElsewhere))];
+    final all = [...states, ...asking, ...turnedOff.map((s) => _status(s, OwnSyncState.turnedOffElsewhere))];
     final isDamaged = damaged.isNotEmpty;
     final worst = isDamaged && !states.any((s) => s.state.index <= OwnSyncState.failed.index)
         ? OwnSyncState.failed
-        : ScopeStatus.mostUrgent(states)?.state ?? OwnSyncState.off;
+        : ScopeStatus.mostUrgent([...states, ...asking])?.state ?? OwnSyncState.off;
+    final isSynced = !isDamaged && states.isNotEmpty && states.every((s) => s.state == OwnSyncState.synced);
     return SyncRunResult(
       state: worst,
       scopes: all,
       unknownProfiles: unknown.toList(),
       hasNews: opened.isNotEmpty,
-      syncedAt: worst == OwnSyncState.synced ? _correction.apply(now()) : null,
+      syncedAt: isSynced ? _correction.apply(now()) : null,
     );
+  }
+
+  /// Those who take part and have to agree first, by their id in the cloud.
+  Future<Set<String>> _waitingToAgree(SyncPolicy policy) async {
+    final ids = await CloudIds.load(_db, _userId);
+    final unasked = ids.profiles.where((p) {
+      final id = ids.profileOut(p)!;
+      return id != SyncPolicy.selfProfile && policy.takesPart(id) && !policy.members[id]!.hasAgreed;
+    });
+    final waiting = await inTurn(unasked, (p) async => await mustAgree(p) ? ids.profileOut(p) : null);
+    return waiting.nonNulls.toSet();
+  }
+
+  /// Whether the phone is signed in to the account that has [copy]. Before
+  /// that was kept, only finding the copy tells, and it is kept then.
+  Future<bool> _isItsAccount(SyncedCopy copy) async {
+    final account = await _store.accountId();
+    if (copy.account != null) return copy.account == account;
+    final isHere = (await _store.headers()).any((h) => h.setId == copy.setId);
+    if (isHere) await _accounts.keepAccount(cloud, account);
+    return isHere;
   }
 
   bool _supports(String kind) => switch (SyncKind.tryParse(kind)) {
@@ -253,8 +285,9 @@ class SyncRun {
     );
     return _db.transaction(() async {
       final mine = (await _accounts.copyIn(cloud))!.policy;
-      final merged = read.map((r) => r.policy).fold(mine, (a, b) => a?.merge(b) ?? b);
-      if (merged == null) return null;
+      final joined = read.map((r) => r.policy).fold(mine, (a, b) => a?.merge(b) ?? b);
+      if (joined == null) return null;
+      final merged = await _withAgreements(joined, ids);
       final policy = merged.addsNewProfiles
           ? asked.where((p) => p.isAllowed && !merged.members.containsKey(p.profile)).fold(
                 merged,
@@ -269,6 +302,17 @@ class SyncRun {
       );
       return policy;
     });
+  }
+
+  /// Who agreed, as said here or on another phone, known in both places.
+  Future<SyncPolicy> _withAgreements(SyncPolicy policy, CloudIds ids) async {
+    final here = (await _accounts.agreements()).keys.toSet();
+    final others = ids.profiles.where((p) => ids.profileOut(p) != SyncPolicy.selfProfile);
+    await Future.forEach(
+      others.where((p) => !here.contains(p) && (policy.members[ids.profileOut(p)]?.hasAgreed ?? false)),
+      (p) => _accounts.agree(p, at: _correction.apply(now())),
+    );
+    return policy.withAgreed(others.where(here.contains).map((p) => ids.profileOut(p)!).toSet());
   }
 
   Future<void> _writePolicy(SyncPolicy policy) async {

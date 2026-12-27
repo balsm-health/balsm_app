@@ -68,6 +68,11 @@ abstract interface class SyncStore {
   Future<void> delete(String setId, String name);
 
   Future<DateTime> serverTime();
+
+  /// Which of the provider's accounts this is, as an id that says nothing
+  /// else. The same for the life of a store: one that finds the phone signed
+  /// in to another account meanwhile fails instead.
+  Future<String> accountId();
 }
 
 class SyncCursorExpiredException implements Exception {
@@ -86,6 +91,12 @@ class SyncOfflineException extends SyncStoreException {
 
 class SyncSignedOutException extends SyncStoreException {
   const SyncSignedOutException();
+}
+
+/// The phone is signed in to an account of the provider that does not have
+/// the copy.
+class SyncOtherAccountException extends SyncStoreException {
+  const SyncOtherAccountException();
 }
 
 class SyncStoreFullException extends SyncStoreException {

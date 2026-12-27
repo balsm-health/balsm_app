@@ -7040,12 +7040,15 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get st_offline => "Waiting for the internet";
   String get st_wifi => "Waiting for Wi-Fi";
   String st_signed_out(String cloud) => "Signed out of $cloud. Not syncing";
+  String st_other_account(String cloud) =>
+      "Signed in to another $cloud account. Not syncing";
   String st_full(String cloud) => "$cloud is full. Not syncing";
   String get st_failed => "Couldn’t sync. Trying again";
   String get st_password => "Enter your password to sync";
   String get st_too_old => "Update Balsm to keep syncing";
   String get st_paused => "Paused. Check deleted items";
   String get st_account => "Paused. Check your choices";
+  String get st_agreement => "Waiting for their agreement";
   String st_removing(String cloud) => "Waiting to be removed from $cloud";
   String get st_elsewhere => "Turned off on your other phone";
   String get st_gone => "The synced copy is gone";
@@ -7164,6 +7167,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get er_offline => "No internet connection. Nothing was changed.";
   String er_signed_out(String cloud) =>
       "You’re signed out of $cloud. Connect again.";
+  String er_other_account(String cloud) =>
+      "This phone is signed in to another $cloud account. Nothing was changed.";
   String er_full(String cloud) =>
       "Your $cloud is full. Free some space, then try again.";
   String er_failed(String cloud) =>
@@ -7216,6 +7221,9 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get cl_new_key_btn => "Start again";
   String get at_open => "Enter password";
   String get at_open_title => "Enter your password to sync";
+  String at_other_body(String cloud) =>
+      "Your synced copy is in a different $cloud account. Nothing is sent or deleted until you switch back.";
+  String get at_other_btn => "Choose account";
   String get at_gone_title => "The synced copy is gone";
   String at_gone_body(String cloud) =>
       "It was deleted on another phone or in $cloud. Your data is still on this device. Start again with a new copy?";
@@ -7375,6 +7383,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return st_wifi;
       case 'st_signed_out':
         return st_signed_out;
+      case 'st_other_account':
+        return st_other_account;
       case 'st_full':
         return st_full;
       case 'st_failed':
@@ -7387,6 +7397,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return st_paused;
       case 'st_account':
         return st_account;
+      case 'st_agreement':
+        return st_agreement;
       case 'st_removing':
         return st_removing;
       case 'st_elsewhere':
@@ -7567,6 +7579,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return er_offline;
       case 'er_signed_out':
         return er_signed_out;
+      case 'er_other_account':
+        return er_other_account;
       case 'er_full':
         return er_full;
       case 'er_failed':
@@ -7647,6 +7661,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return at_open;
       case 'at_open_title':
         return at_open_title;
+      case 'at_other_body':
+        return at_other_body;
+      case 'at_other_btn':
+        return at_other_btn;
       case 'at_gone_title':
         return at_gone_title;
       case 'at_gone_body':

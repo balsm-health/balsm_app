@@ -1,4 +1,5 @@
 import 'package:app/balsm_app/flags.dart';
+import 'package:app/balsm_app/own_sync/adult_agreement.dart';
 import 'package:app/balsm_app/own_sync/own_sync_choices.dart';
 import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
 import 'package:app/balsm_app/own_sync/own_sync_owed.dart';
@@ -38,6 +39,17 @@ void main() {
     test('adds new profiles automatically, as designed', () async {
       await a.controller.turnOn(drive, password: 'invented-password');
       expect(a.policy.addsNewProfiles, isTrue);
+    });
+
+    test('or not, when the switch was turned off before', () async {
+      await a.controller.addNewProfiles(isOn: false);
+      await a.controller.turnOn(drive, password: 'invented-password');
+      expect(a.policy.addsNewProfiles, isFalse);
+    });
+
+    test('that switch is remembered before anything syncs', () async {
+      await a.controller.addNewProfiles(isOn: false);
+      expect(OwnSyncChoices(a.sync).addsNewProfiles, isFalse);
     });
 
     test('a child takes part', () async {
@@ -113,6 +125,66 @@ void main() {
       a.isOnWifi = false;
       await a.controller.syncQuietly();
       expect(careOf(a), OwnSyncState.waitingForWifi);
+    });
+
+    group('on mobile data that the patient does not allow', () {
+      setUp(() async {
+        await a.turnOn();
+        a.isOnWifi = false;
+      });
+
+      test('a new choice waits for Wi-Fi', () async {
+        await a.controller.choose({drive: true}, [SyncKind.medical]);
+        expect(careOf(a), OwnSyncState.waitingForWifi);
+      });
+
+      test('a copy joined waits for Wi-Fi', () async {
+        final b = await SyncPhone.create(cloud, name: 'b');
+        b.isOnWifi = false;
+        await b.joinWith();
+        expect(await b.providers(), isEmpty);
+      });
+
+      test('"Start again" sends no data', () async {
+        await a.controller.startAgain(drive, password: 'invented-password');
+        expect(cloud.objectsOf(a.sync.clouds[drive]!.setId), hasLength(1));
+      });
+
+      test('a password typed waits for Wi-Fi', () async {
+        final keys = await a.ports.vault.read(a.sync.clouds[drive]!.setId);
+        await a.controller.unlock(drive, keys!);
+        expect(careOf(a), OwnSyncState.waitingForWifi);
+      });
+
+      test('"Carry on" after an account change waits for Wi-Fi', () async {
+        await a.controller.carryOn();
+        expect(careOf(a), OwnSyncState.waitingForWifi);
+      });
+
+      test('the first look is finished all the same', () async {
+        await a.sql('UPDATE own_sync_account SET full_scan = 1');
+        await a.sql("INSERT INTO own_sync_dirty (tbl, item_id, at) VALUES ('care_provider', 'none', 0)");
+        await a.controller.syncQuietly();
+        expect(await a.count('own_sync_dirty'), 0);
+      });
+    });
+
+    test('in another Google account it says so', () async {
+      await a.turnOn();
+      a.signedInTo = MemorySyncStore(now: () => time, account: 'other');
+      await a.controller.syncNow();
+      expect(a.sync.cloudState(drive), OwnSyncState.otherAccount);
+    });
+
+    test('the flag turned off stops a run under way', () async {
+      await a.turnOn();
+      await a.addProvider('x');
+      final setId = a.sync.clouds[drive]!.setId;
+      final before = cloud.objectsOf(setId).keys.toSet();
+      cloud.onCall = (call, {required done}) =>
+          call == 'changes' && done ? a.flags.setOverride(AppFlags.ownCloudSync, false) : null;
+      await a.controller.syncNow();
+      expect(cloud.objectsOf(setId).keys.toSet(), before);
     });
 
     test('"Sync now" also runs on mobile data', () async {
@@ -291,6 +363,26 @@ void main() {
       expect(a.policy.isOn(SyncPolicy.selfProfile, SyncKind.care), isTrue);
     });
 
+    test('without the internet, starting again changes nothing', () async {
+      final former = a.sync.clouds[drive]!.setId;
+      cloud.onCall = (_, {required done}) => throw const SyncOfflineException();
+      await a.controller.startAgain(drive, password: 'invented-password').catchError((Object _) {});
+      expect(a.sync.clouds[drive]?.setId, former);
+    });
+
+    test('and nothing is said to be deleted', () async {
+      cloud.onCall = (_, {required done}) => throw const SyncOfflineException();
+      await a.controller.startAgain(drive, password: 'invented-password').catchError((Object _) {});
+      expect(a.sync.owed, isEmpty);
+    });
+
+    test('the former copy out of reach is still to be deleted', () async {
+      final former = a.sync.clouds[drive]!.setId;
+      cloud.onCall = (call, {required done}) => call == 'delete' ? throw const SyncOfflineException() : null;
+      await a.controller.startAgain(drive, password: 'invented-password');
+      expect((await OwnSyncOwed(a.ports).copiesToDelete()).map((c) => c.setId), [former]);
+    });
+
     test('starting again deletes the former copy', () async {
       final former = a.sync.clouds[drive]!.setId;
       await a.controller.startAgain(drive, password: 'invented-password');
@@ -377,6 +469,19 @@ void main() {
       expect(a.policy.isOn('child', SyncKind.care), isFalse);
     });
 
+    test('a child who is an adult now waits for their agreement', () async {
+      await a.sql("UPDATE health_profile SET date_of_birth = '1970-01-01' WHERE id = 'child'");
+      await a.controller.syncNow();
+      expect(a.sync.stateOf(SyncKind.care, {'child'}).state, OwnSyncState.needsAgreement);
+    });
+
+    test('and syncs again once they agreed', () async {
+      await a.sql("UPDATE health_profile SET date_of_birth = '1970-01-01' WHERE id = 'child'");
+      await a.controller.syncNow();
+      await a.controller.agreeFor('child');
+      expect(a.sync.stateOf(SyncKind.care, {'child'}).state, OwnSyncState.synced);
+    });
+
     test('the switch for new profiles is kept', () async {
       await a.controller.addNewProfiles(isOn: false);
       expect(a.policy.addsNewProfiles, isFalse);
@@ -457,8 +562,70 @@ void main() {
       cloud.onCall = (_, {required done}) => throw const SyncOfflineException();
       await end(deletesCopies: true);
       cloud.onCall = null;
-      await OwnSyncOwed(a.ports).retry();
+      await OwnSyncOwed(a.ports).retry(inUse: await syncedCopiesInUse(a.db));
       expect(cloud.objectsOf(setId), isEmpty);
+    });
+
+    test('a deletion waits while the phone is on another Google account', () async {
+      final setId = a.sync.clouds[drive]!.setId;
+      a.signedInTo = MemorySyncStore(now: () => time, account: 'other');
+      await end(deletesCopies: true);
+      expect((await OwnSyncOwed(a.ports).copiesToDelete()).map((c) => c.setId), [setId]);
+    });
+
+    test('and is done once the right one is back', () async {
+      final setId = a.sync.clouds[drive]!.setId;
+      a.signedInTo = MemorySyncStore(now: () => time, account: 'other');
+      await end(deletesCopies: true);
+      a.signedInTo = null;
+      await OwnSyncOwed(a.ports).retry(inUse: await syncedCopiesInUse(a.db));
+      expect(cloud.objectsOf(setId), isEmpty);
+    });
+
+    group('while a run is under way', () {
+      late String setId;
+      late List<Object> uncaught;
+      setUp(() async {
+        setId = a.sync.clouds[drive]!.setId;
+        uncaught = [];
+        await a.addProvider('x');
+        // The account leaves as the run is about to send.
+        final ending = [() => a.container.read(endOwnSyncProvider)('user', deletesCopies: true)];
+        final ended = <Future<void>>[];
+        cloud.onCall = (call, {required done}) =>
+            call == 'put' && !done && ending.isNotEmpty ? ended.add(ending.removeLast()()) : null;
+        await a.controller.syncNow().catchError(uncaught.add);
+        await Future.wait(ended);
+      });
+
+      test('nothing is left in the cloud', () => expect(cloud.objectsOf(setId), isEmpty));
+
+      test('nothing is still to be deleted', () async {
+        expect(await OwnSyncOwed(a.ports).copiesToDelete(), isEmpty);
+      });
+
+      test('the run ends quietly', () => expect(uncaught, isEmpty));
+    });
+
+    test('a deletion that broke off before sync ended is not lost', () async {
+      final engine = ownSyncEngineFor(a.db, userId: 'user', allowed: () => true);
+      final runner = OwnSyncRunner(engine: engine, ports: a.ports, userId: 'user');
+      await OwnSyncOwed(a.ports).owe((await runner.copies()).values);
+      expect(await OwnSyncOwed(a.ports).copiesToDelete(), hasLength(1));
+    });
+
+    test('and deletes nothing while the copy is in use', () async {
+      final setId = a.sync.clouds[drive]!.setId;
+      await OwnSyncOwed(a.ports).owe([(cloud: drive, setId: setId, account: 'account')]);
+      await OwnSyncOwed(a.ports).retry(inUse: await syncedCopiesInUse(a.db));
+      expect(cloud.objectsOf(setId), isNotEmpty);
+    });
+
+    test('"Stop on this phone" takes it back', () async {
+      final setId = a.sync.clouds[drive]!.setId;
+      await OwnSyncOwed(a.ports).owe([(cloud: drive, setId: setId, account: 'account')]);
+      await a.controller.stopHere(drive);
+      expect(await OwnSyncOwed(a.ports).copiesToDelete(), isEmpty);
     });
 
     test('signed out, nothing runs', () async {

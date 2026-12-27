@@ -114,6 +114,9 @@ class SimPhone {
   int _restores = 0;
   bool mayAddProfiles = false;
 
+  /// Adults of whom nobody has said yet that they agree.
+  final Set<String> askFirst = {};
+
   DateTime get now => world.now.add(clock);
 
   late OwnSyncEngine engine = _engine();
@@ -124,6 +127,7 @@ class SimPhone {
         allowed: () => flag,
         now: () => now,
         mayAddProfile: (_) async => mayAddProfiles,
+        mustAgree: (profile) async => askFirst.contains(profile),
       );
 
   /// Another account id is signed in, as after going online.
@@ -156,8 +160,11 @@ class SimPhone {
     await choose(store, (p, e) => (kinds ?? SyncKind.choices).fold(p, (p, k) => e.all(p, k, isOn: true)));
   }
 
-  Future<void> join(MemorySyncStore store) =>
-      engine.join(cloud: world.cloudName(store), setId: world.copies[store]!.setId);
+  Future<void> join(MemorySyncStore store) => engine.join(
+        cloud: world.cloudName(store),
+        setId: world.copies[store]!.setId,
+        account: store.account,
+      );
 
   Future<void> choose(MemorySyncStore store, SyncPolicy Function(SyncPolicy p, PolicyEdits e) change) {
     world.pass(const Duration(seconds: 1));

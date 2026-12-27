@@ -12,6 +12,7 @@ export 'src/own_sync/crypto/sync_keys.dart';
 export 'src/own_sync/crypto/sync_set_header.dart';
 export 'src/own_sync/engine/delete_synced_copy.dart';
 export 'src/own_sync/engine/found_copy.dart';
+export 'src/own_sync/engine/sync_accounts.dart' show syncedCopiesInUse;
 export 'src/own_sync/engine/join_preview.dart';
 export 'src/own_sync/engine/own_sync_engine.dart';
 export 'src/own_sync/engine/sync_review.dart';

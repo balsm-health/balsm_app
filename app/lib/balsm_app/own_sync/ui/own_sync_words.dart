@@ -46,6 +46,8 @@ extension OwnSyncWords on PatientAppState {
       OwnSyncState.pausedDeletions => t.st_paused,
       OwnSyncState.pausedAccount => t.st_account,
       OwnSyncState.signedOut => t.st_signed_out(where),
+      OwnSyncState.otherAccount => t.st_other_account(where),
+      OwnSyncState.needsAgreement => t.st_agreement,
       OwnSyncState.cloudFull => t.st_full(where),
       OwnSyncState.failed => since(t.st_failed),
       OwnSyncState.waitingToRemove => t.st_removing(where),
@@ -109,6 +111,7 @@ extension OwnSyncWords on PatientAppState {
     return switch (error) {
       SyncOfflineException() => t.er_offline,
       SyncSignedOutException() => t.er_signed_out(cloudName(cloud)),
+      SyncOtherAccountException() => t.er_other_account(cloudName(cloud)),
       SyncStoreFullException() => t.er_full(cloudName(cloud)),
       OwnSyncBusyException() => t.er_busy,
       _ => t.er_failed(cloudName(cloud)),

@@ -45,21 +45,24 @@ class OwnSyncRunner {
     }
   }
 
-  /// One run in each cloud. [byHand]: "Sync now", on any network, and waiting
-  /// for a run of the background task to end. Null when something else is
-  /// using the clouds.
+  /// One run in each cloud. [waits] for a run of the background task to end;
+  /// [onAnyNetwork] is for "Sync now" alone: everything else keeps to Wi-Fi
+  /// unless the patient allows mobile data. Null when something else is using
+  /// the clouds.
   Future<Map<StorageTarget, SyncRunResult>?> run({
-    required bool byHand,
+    bool waits = false,
+    bool onAnyNetwork = false,
     SyncWatch Function(StorageTarget cloud) watch = _unwatched,
   }) async {
     final copies = await this.copies();
-    if (!byHand && !await ports.mayUseNetwork()) {
+    if (!onAnyNetwork && !await ports.mayUseNetwork()) {
+      await _finishLook(waits: waits);
       return Map.fromEntries(await Future.wait(copies.keys.map((c) async => MapEntry(c, await _waiting(c)))));
     }
     try {
-      return await alone(waits: byHand, () async {
+      return await alone(waits: waits, () async {
         final results = <StorageTarget, SyncRunResult>{};
-        await Future.forEach(copies.entries, (c) async => results[c.key] = await _runIn(c.key, c.value, watch(c.key)));
+        await Future.forEach(copies.entries, (c) async => results[c.key] = await _runIn(c.value, watch(c.key)));
         return results;
       });
     } on OwnSyncBusyException {
@@ -67,24 +70,47 @@ class OwnSyncRunner {
     }
   }
 
+  /// What needs no network is not put off.
+  Future<void> _finishLook({required bool waits}) async {
+    try {
+      await alone(engine.finishLook, waits: waits);
+    } on OwnSyncBusyException {
+      // Whatever is running does it, or the next run.
+    }
+  }
+
   static SyncWatch _unwatched(StorageTarget _) => const SyncWatch();
 
-  /// The copies this phone uses: cloud to set id.
-  Future<Map<StorageTarget, String>> copies() async => (await engine.copies()).map(
-        (cloud, setId) => MapEntry(StorageTarget.tryFromId(cloud)!, setId),
-      );
+  /// The copies this phone uses.
+  Future<Map<StorageTarget, OwnSyncCopy>> copies() async => (await engine.copies()).map((id, copy) {
+        final cloud = StorageTarget.tryFromId(id)!;
+        return MapEntry(cloud, (cloud: cloud, setId: copy.setId, account: copy.account));
+      });
 
-  Future<SyncRunResult> _runIn(StorageTarget cloud, String setId, SyncWatch watch) => withStore(cloud, (store) async {
+  Future<SyncRunResult> _runIn(OwnSyncCopy copy, SyncWatch watch) => withStore(copy.cloud, (store) async {
         final result = await engine.run(
-          cloud: cloud.id,
+          cloud: copy.cloud.id,
           store: store,
-          keys: await ports.vault.read(setId),
+          keys: await ports.vault.read(copy.setId),
           watch: watch,
         );
-        if (result.state.index > OwnSyncState.failed.index) await _settle(cloud, setId, store);
-        if (result.syncedAt != null) await ports.prefs.setSynced(setId, ports.now());
+        // Sync may have ended here while the run was under way.
+        if ((await copies())[copy.cloud]?.setId != copy.setId) return result;
+        if (_openedCopy.contains(result.state)) await _settle(copy.cloud, copy.setId, store);
+        if (result.syncedAt != null) await ports.prefs.setSynced(copy.setId, ports.now());
         return result;
       });
+
+  /// How a run ends that found the copy and could open it. "Off": nothing is
+  /// chosen there.
+  static const Set<OwnSyncState> _openedCopy = {
+    OwnSyncState.pausedDeletions,
+    OwnSyncState.needsAgreement,
+    OwnSyncState.notSyncedYet,
+    OwnSyncState.filesUploading,
+    OwnSyncState.synced,
+    OwnSyncState.off,
+  };
 
   Future<void> _settle(StorageTarget cloud, String setId, SyncStore store) async {
     try {

@@ -53,12 +53,23 @@ class SyncOwnChoice {
 /// moment, "off" wins.
 @immutable
 class SyncSwitch {
-  const SyncSwitch({required this.isOn, required this.at});
+  const SyncSwitch({required this.isOn, required this.at, this.hasAgreed = false});
 
   final bool isOn;
   final SyncStamp at;
 
+  /// Of a member: the patient said on one of their phones that this person,
+  /// an adult, agrees. Asked once, so it stays whatever the switch says.
+  final bool hasAgreed;
+
+  SyncSwitch get agreed => hasAgreed ? this : SyncSwitch(isOn: isOn, at: at, hasAgreed: true);
+
   static SyncSwitch later(SyncSwitch a, SyncSwitch b) {
+    final later = _later(a, b);
+    return a.hasAgreed || b.hasAgreed ? later.agreed : later;
+  }
+
+  static SyncSwitch _later(SyncSwitch a, SyncSwitch b) {
     final sameMoment = a.at.ms == b.at.ms && a.at.counter == b.at.counter;
     if (sameMoment && a.isOn != b.isOn) return a.isOn ? b : a;
     return a.at >= b.at ? a : b;
@@ -286,11 +297,23 @@ class SyncPolicy {
   }
 
   SyncPolicy withMember(String profile, {required bool isOn, required DateTime at, required String phone}) {
-    if (members[profile]?.isOn == isOn) return this;
+    final old = members[profile];
+    if (old?.isOn == isOn) return this;
     return _copy(
-      members: {...members, profile: SyncSwitch(isOn: isOn, at: _stamp(at, phone, members[profile]?.at))},
+      members: {
+        ...members,
+        profile: SyncSwitch(
+          isOn: isOn,
+          at: _stamp(at, phone, old?.at),
+          hasAgreed: old?.hasAgreed ?? false,
+        ),
+      },
     );
   }
+
+  /// Those of [profiles] that are listed agreed to syncing.
+  SyncPolicy withAgreed(Set<String> profiles) =>
+      _copy(members: members.map((p, m) => MapEntry(p, profiles.contains(p) ? m.agreed : m)));
 
   SyncPolicy withNewProfiles({required bool isOn, required DateTime at, required String phone}) =>
       _copy(newProfiles: SyncSwitch(isOn: isOn, at: _stamp(at, phone, newProfiles?.at)));
@@ -373,10 +396,17 @@ class SyncPolicy {
         choice: _object(json)['c'] == null ? null : SyncChoice.fromJson(_object(_object(json)['c'])),
       );
 
-  static Map<String, Object?> _switchJson(SyncSwitch s) => {'on': s.isOn, 'at': s.at.encode()};
+  static Map<String, Object?> _switchJson(SyncSwitch s) => {
+        'on': s.isOn,
+        'at': s.at.encode(),
+        if (s.hasAgreed) 'ok': true,
+      };
 
-  static SyncSwitch _switchFrom(Object? json) =>
-      SyncSwitch(isOn: _object(json)['on']! as bool, at: SyncStamp.parse(_object(json)['at']! as String));
+  static SyncSwitch _switchFrom(Object? json) => SyncSwitch(
+        isOn: _object(json)['on']! as bool,
+        at: SyncStamp.parse(_object(json)['at']! as String),
+        hasAgreed: _object(json)['ok'] as bool? ?? false,
+      );
 
   static Map<String, Object?> _object(Object? json) => (json ?? const <String, Object?>{}) as Map<String, Object?>;
 

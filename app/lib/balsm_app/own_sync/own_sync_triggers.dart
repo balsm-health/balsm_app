@@ -83,9 +83,13 @@ class OwnSyncTriggers with WidgetsBindingObserver {
     if (!_isOn.read()) return;
     await _sync.syncQuietly();
     if (!_ref.mounted) return;
-    final hasFailed = _ref.read(ownSyncProvider).clouds.values.any(_mustWait);
+    final clouds = _ref.read(ownSyncProvider).clouds.values;
+    final hasFailed = clouds.any(_mustWait);
+    final isDone = clouds.every((c) => c.result?.state == OwnSyncState.synced);
     _failures = hasFailed ? _failures + 1 : 0;
-    _untilRetry = hasFailed ? _waitAfter(_failures) : Duration.zero;
+    // Whatever keeps a run from ending in "synced", such as a question nobody
+    // has answered, is still there half a minute later.
+    _untilRetry = hasFailed ? _waitAfter(_failures) : (isDone ? Duration.zero : _pullEvery);
     _untilPull = _pullEvery + Duration(seconds: _random.nextInt(60));
   }
 
@@ -94,6 +98,7 @@ class OwnSyncTriggers with WidgetsBindingObserver {
         OwnSyncState.offline,
         OwnSyncState.cloudFull,
         OwnSyncState.signedOut,
+        OwnSyncState.otherAccount,
       }.contains(cloud.result?.state);
 
   /// 2, 4, 8… minutes.
@@ -108,7 +113,7 @@ class OwnSyncTriggers with WidgetsBindingObserver {
     final ports = _ref.read(ownSyncPortsProvider);
     if (ports == null) return;
     try {
-      await OwnSyncOwed(ports).retry();
+      await OwnSyncOwed(ports).retry(inUse: await syncedCopiesInUse(_ref.read(appDatabaseProvider)));
     } on Object {
       // At the next start.
     }

@@ -54,11 +54,13 @@ class OwnSyncEngine {
     required this.allowed,
     DateTime Function()? now,
     Future<bool> Function(String localProfile)? mayAddProfile,
+    Future<bool> Function(String localProfile)? mustAgree,
     Iterable<SyncKind>? kinds,
   })  : _db = db,
         _userId = userId,
         _now = now ?? DateTime.now,
         _mayAddProfile = mayAddProfile ?? _never,
+        _mustAgree = mustAgree ?? _never,
         _kinds = (kinds ?? SyncKind.choices).toSet(),
         _accounts = SyncAccounts(db, userId),
         _states = ItemStates(db, userId);
@@ -71,6 +73,11 @@ class OwnSyncEngine {
   /// Whether "Add new profiles automatically" may include a profile: not an
   /// adult whose agreement has not been confirmed.
   final Future<bool> Function(String localProfile) _mayAddProfile;
+
+  /// Whether a profile that takes part has to agree first, as a child who has
+  /// become an adult: until then nothing of theirs is sent, taken in or
+  /// deleted.
+  final Future<bool> Function(String localProfile) _mustAgree;
   final Set<SyncKind> _kinds;
   final SyncAccounts _accounts;
   final ItemStates _states;
@@ -95,6 +102,10 @@ class OwnSyncEngine {
   /// [keep] puts the keys in the phone's secure storage, before anything here
   /// relies on them; when it fails, nothing was turned on. Ended through
   /// [watch], sync stays on, and the next [run] carries on.
+  ///
+  /// [choices]: what syncs from the start. With [replaces] the new copy takes
+  /// the place of the one in use, in one step; until then nothing changes.
+  /// The former one is left in the cloud for the caller to delete.
   Future<({String setId, SyncKeys keys})> startNew({
     required String cloud,
     required SyncStore store,
@@ -102,13 +113,16 @@ class OwnSyncEngine {
     String? password,
     RecoveryKey? recovery,
     Future<void> Function(String setId, SyncKeys keys)? keep,
+    SyncPolicy Function(SyncPolicy policy, PolicyEdits edits)? choices,
+    bool replaces = false,
     SyncWatch watch = const SyncWatch(),
   }) =>
       _alone(() async {
         _mustBeAllowed();
-        if (await _accounts.copyIn(cloud) != null) throw const OwnSyncAlreadyOnException();
+        if (!replaces && await _accounts.copyIn(cloud) != null) throw const OwnSyncAlreadyOnException();
         final keys = SyncKeys.generate();
         final setId = _newId();
+        final account = await store.accountId();
         final header = await SyncSetHeader.create(keys, ownerTag: ownerTag, password: password, recovery: recovery);
         final made =
             await store.putNew(setId, name: await store.newName(), tag: SyncSetHeader.tag, bytes: header.encode());
@@ -118,15 +132,14 @@ class OwnSyncEngine {
           await store.delete(setId, made.name);
           rethrow;
         }
-        final policy = SyncPolicy.empty(baseScope: _newId()).withMember(
-          SyncPolicy.selfProfile,
-          isOn: true,
-          at: await store.serverTime(),
-          phone: await _accounts.phoneId(),
-        );
-        final clock = ClockCorrection.between(phone: _now(), cloud: await store.serverTime());
+        final cloudTime = await store.serverTime();
+        final edits = PolicyEdits._(cloudTime, await _accounts.phoneId());
+        final empty = edits.member(SyncPolicy.empty(baseScope: _newId()), SyncPolicy.selfProfile, isOn: true);
+        final policy = choices?.call(empty, edits) ?? empty;
+        final clock = ClockCorrection.between(phone: _now(), cloud: cloudTime);
         await _db.transaction(() async {
-          await _accounts.use(cloud, setId: setId, policy: policy, isJoined: true);
+          if (replaces) await _accounts.stopUsing(cloud);
+          await _accounts.use(cloud, setId: setId, account: account, policy: policy, isJoined: true);
           await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: setId).rememberHeader(made);
           await _accounts.setSeen(cloud, header: made.name);
           await _accounts.keepClock(clock);
@@ -136,11 +149,17 @@ class OwnSyncEngine {
       });
 
   /// Uses a copy another phone made, after the patient said it is theirs.
-  Future<void> join({required String cloud, required String setId, SyncWatch watch = const SyncWatch()}) =>
+  /// [account] is the one it was found in ([FoundCopy.account]).
+  Future<void> join({
+    required String cloud,
+    required String setId,
+    required String account,
+    SyncWatch watch = const SyncWatch(),
+  }) =>
       _alone(() async {
         _mustBeAllowed();
         if (await _accounts.copyIn(cloud) != null) throw const OwnSyncAlreadyOnException();
-        await _accounts.use(cloud, setId: setId, policy: null, isJoined: false);
+        await _accounts.use(cloud, setId: setId, account: account, policy: null, isJoined: false);
         await _firstLook(watch);
       });
 
@@ -158,7 +177,8 @@ class OwnSyncEngine {
   }) =>
       _alone(() async {
         final copy = await _accounts.copyIn(cloud);
-        if (copy == null) throw StateError('nothing syncs in this cloud');
+        // Sync ended here meanwhile.
+        if (copy == null) return;
         final current = (await findSyncedCopies(store)).where((c) => c.setId == copy.setId).firstOrNull?.header;
         if (current == null) throw const SyncStoreFailedException();
         final header = await change(current);
@@ -233,9 +253,11 @@ class OwnSyncEngine {
     return Map.fromEntries(ids.profiles.map((p) => MapEntry(p, ids.profileOut(p)!)));
   }
 
-  /// The synced copies this phone uses: cloud to set id.
-  Future<Map<String, String>> copies() async =>
-      Map.fromEntries((await _accounts.copies()).map((c) => MapEntry(c.cloud, c.setId)));
+  /// The synced copies this phone uses, by cloud, with the provider's account
+  /// each is in.
+  Future<Map<String, ({String setId, String? account})>> copies() async => Map.fromEntries(
+        (await _accounts.copies()).map((c) => MapEntry(c.cloud, (setId: c.setId, account: c.account))),
+      );
 
   /// "Same person?": [cloudProfile] is [localProfile] here.
   Future<void> linkProfile(String cloudProfile, String localProfile) => _alone(
@@ -309,6 +331,7 @@ class OwnSyncEngine {
           now: _now,
           kinds: _kinds,
           mayAddProfile: _mayAddProfile,
+          mustAgree: _mustAgree,
           hasLooked: hasLooked,
           watch: watch.stoppedToo(() => !allowed()),
         )();
@@ -354,7 +377,12 @@ class OwnSyncEngine {
   Future<void> deleteCopy({required String cloud, required SyncStore store}) => _alone(() async {
         final copy = await _accounts.copyIn(cloud);
         if (copy == null) return;
-        await deleteSyncedCopy(store, copy.setId, alsoNamed: await _accounts.namesIn(cloud));
+        await deleteSyncedCopy(
+          store,
+          copy.setId,
+          account: copy.account,
+          alsoNamed: await _accounts.namesIn(cloud),
+        );
         await _accounts.stopUsing(cloud);
       });
 

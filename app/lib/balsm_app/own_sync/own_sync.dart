@@ -86,6 +86,7 @@ class OwnSync {
     this.reviews = const [],
     this.unknownProfiles = const [],
     this.owed = const {},
+    this.addsNewProfiles = true,
     this.hasStopped = false,
     this.hasChanges = false,
     this.isStopped = false,
@@ -120,6 +121,10 @@ class OwnSync {
   /// The clouds with a copy that is still to be deleted: they could not be
   /// reached yet.
   final Set<StorageTarget> owed;
+
+  /// "Add new profiles automatically", as last chosen on this phone: for
+  /// when sync is set up.
+  final bool addsNewProfiles;
 
   /// Sync was on here before and was stopped.
   final bool hasStopped;
@@ -194,6 +199,7 @@ class OwnSync {
         reviews: reviews,
         unknownProfiles: unknownProfiles,
         owed: owed,
+        addsNewProfiles: addsNewProfiles,
         hasStopped: hasStopped,
         hasChanges: hasChanges ?? this.hasChanges,
         isStopped: isStopped ?? this.isStopped,

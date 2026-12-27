@@ -57,6 +57,22 @@ class OwnSyncAttention extends ConsumerWidget {
             ],
           ),
         ),
+        ...having(OwnSyncState.otherAccount).map(
+          (cloud) => OwnSyncAttentionCard(
+            s: s,
+            id: 'otherAccount',
+            title: t.st_other_account(s.cloudName(cloud)),
+            body: t.at_other_body(s.cloudName(cloud)),
+            answers: [
+              (
+                id: 'choose',
+                label: t.at_other_btn,
+                onTap: () async =>
+                    await controller.connect(cloud, otherAccount: true) ? await controller.syncNow() : null,
+              ),
+            ],
+          ),
+        ),
         ...having(OwnSyncState.copyGone).map(
           (cloud) => OwnSyncAttentionCard(
             s: s,

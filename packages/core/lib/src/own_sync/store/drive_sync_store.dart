@@ -197,12 +197,26 @@ class DriveSyncStore implements SyncStore {
     }
   }
 
-  /// Every answer of Drive carries its time; this asks for the smallest one.
+  /// Every answer of Drive carries its time. The request that asks for it
+  /// also says whose Drive this is.
   @override
   Future<DateTime> serverTime() async {
     final client = await _open();
-    await _call((api) => api.about.get($fields: 'kind'));
+    await _askWho(client);
     return client.lastDate ?? (throw const SyncStoreFailedException());
+  }
+
+  /// Google's own id of the account in Drive: not the address, nor the name.
+  /// The client stays with one account, so it is asked for once.
+  @override
+  Future<String> accountId() async {
+    final client = await _open();
+    return client.account ?? await _askWho(client);
+  }
+
+  Future<String> _askWho(_DatedClient client) async {
+    final id = (await _call((api) => api.about.get($fields: 'user/permissionId'))).user?.permissionId;
+    return client.account = id == null || id.isEmpty ? throw const SyncStoreFailedException() : id;
   }
 
   Future<List<({String setId, SyncObjectInfo object})>> _list(String query) async {
@@ -288,12 +302,14 @@ class _AlreadyThere implements Exception {
   const _AlreadyThere();
 }
 
-/// Remembers the time the server gave with its last answer.
+/// Remembers the time the server gave with its last answer, and whose Drive
+/// it is once that was asked.
 class _DatedClient extends http.BaseClient {
   _DatedClient(this._inner);
 
   final http.Client _inner;
   DateTime? lastDate;
+  String? account;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {

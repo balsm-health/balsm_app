@@ -1,5 +1,6 @@
 import 'package:auth/auth.dart' show OfflineAccountService;
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart' show syncedCopiesInUse;
 
 import '../backup/backup_wiring.dart';
 import '../flags.dart';
@@ -37,9 +38,9 @@ Future<void> runBackgroundSync() async {
   );
   final db = await AppDatabase.open();
   try {
-    await OwnSyncOwed(ports).retry();
+    await OwnSyncOwed(ports).retry(inUse: await syncedCopiesInUse(db));
     final engine = ownSyncEngineFor(db, userId: userId, allowed: () => ownSyncOn(flags));
-    await OwnSyncRunner(engine: engine, ports: ports, userId: userId).run(byHand: false);
+    await OwnSyncRunner(engine: engine, ports: ports, userId: userId).run();
   } finally {
     await db.close();
   }

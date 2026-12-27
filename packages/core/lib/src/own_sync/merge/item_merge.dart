@@ -23,9 +23,8 @@ class MergedItem {
 
   /// Whether the patient has to choose (spec: "Changed on two phones").
   bool needsReview(SyncEntity? entity) => switch (states[kind]) {
-        final state? =>
-          state.deleted != null &&
-                  (entity?.deletion == DeletionRule.keepEdited || state.groupStamps.any((s) => s.isUnsure)) ||
+        final state? => state.deleted != null &&
+                (entity?.deletion == DeletionRule.keepEdited || state.groupStamps.any((s) => s.isUnsure)) ||
             state.groups.values.any((v) => v.map((g) => canonicalJson(g.value)).toSet().length > 1),
         null => false,
       };

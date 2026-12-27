@@ -28,12 +28,15 @@ OwnSyncEngine ownSyncEngineFor(
   DateTime Function() now = DateTime.now,
 }) {
   late final OwnSyncEngine engine;
+  Future<bool> maySync(String profile) async =>
+      mayOwnSync(db, profile, (await engine.agreements()).keys.toSet(), now: now());
   return engine = OwnSyncEngine(
     db: db,
     userId: userId,
     allowed: allowed,
     now: now,
     kinds: kOwnSyncKinds,
-    mayAddProfile: (profile) async => mayOwnSync(db, profile, (await engine.agreements()).keys.toSet(), now: now()),
+    mayAddProfile: maySync,
+    mustAgree: (profile) async => !await maySync(profile),
   );
 }

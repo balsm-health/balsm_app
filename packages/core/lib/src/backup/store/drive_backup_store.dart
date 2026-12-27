@@ -242,6 +242,19 @@ Future<http.Client?> driveAppDataClient({bool interactive = false}) async {
   }
 }
 
+/// Like [driveAppDataClient], after the patient has chosen the Google account
+/// again: the one in use is not the one that has their data.
+Future<http.Client?> driveAppDataClientOfChosenAccount() async {
+  const scopes = [drive.DriveApi.driveAppdataScope];
+  try {
+    await GoogleSignInGate.ensureInitialized();
+    final account = await GoogleSignIn.instance.authenticate(scopeHint: scopes);
+    return _BearerClient((await account.authorizationClient.authorizeScopes(scopes)).accessToken);
+  } on GoogleSignInException {
+    return null;
+  }
+}
+
 /// Decision logic of [driveAppDataClient], with the platform calls injected.
 /// Silent first; only when [interactive] does it sign in (iOS ties scope
 /// authorization to a signed-in user, so the account picker must come first)

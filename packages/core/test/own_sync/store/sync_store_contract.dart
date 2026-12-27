@@ -143,6 +143,10 @@ void syncStoreContract(String name, SyncStoreHarness Function() create) {
       expect((await store.serverTime()).difference(stored.createdAt).abs(), lessThan(const Duration(minutes: 1)));
     });
 
+    test('it says which account it is in, the same each time', () async {
+      expect(await store.accountId(), allOf(isNotEmpty, await store.accountId()));
+    });
+
     group('an object that is listed but cannot be read for a while', () {
       late String x;
       late String before;

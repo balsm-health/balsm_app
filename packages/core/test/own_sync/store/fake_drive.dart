@@ -10,6 +10,8 @@ typedef FakeFile = ({Map<String, Object?> meta, Uint8List content});
 /// it: pre-generated ids, uploads, listings by private property in pages, and
 /// a feed of changes that says of a removed file nothing but its id.
 class FakeDrive {
+  static const account = '00112233';
+
   DateTime now = DateTime.utc(2020, 6);
   final Map<String, FakeFile> files = {};
   final List<String> _feed = [];
@@ -64,7 +66,9 @@ class FakeDrive {
     return switch ((r.method, path)) {
       ('POST', '/upload/drive/v3/files') => _upload(r),
       ('DELETE', _) => _delete(id),
-      (_, '/drive/v3/about') => _json({'kind': 'drive#about'}),
+      (_, '/drive/v3/about') => _json({
+          'user': {'permissionId': account},
+        }),
       (_, '/drive/v3/files/generateIds') =>
         _json({'ids': List.generate(int.parse(query['count']!), (_) => 'drive-id-${_ids++}')}),
       (_, '/drive/v3/files') => _list(query),

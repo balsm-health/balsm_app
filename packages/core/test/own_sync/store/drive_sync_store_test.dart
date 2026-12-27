@@ -106,6 +106,16 @@ void main() {
       expect(await store.serverTime(), DateTime.utc(2020, 6, 1, 7, 8, 9));
     });
 
+    test('asking for the time asks for nothing about the person but an id', () async {
+      await store.serverTime();
+      expect(drive.requests.single.url.queryParameters['fields'], 'user/permissionId');
+    });
+
+    test('an answer that does not say whose Drive it is stops the run', () async {
+      drive.failures.add(http.Response('{}', 200, headers: {'content-type': 'application/json'}));
+      await expectLater(store.accountId(), throwsA(isA<SyncStoreFailedException>()));
+    });
+
     test('no Google session reads as signed out', () async {
       final signedOut = DriveSyncStore(clientFactory: () async => null);
       await expectLater(signedOut.serverTime(), throwsA(isA<SyncSignedOutException>()));

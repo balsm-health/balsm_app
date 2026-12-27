@@ -15,6 +15,7 @@ class SyncedCopy {
     required this.policy,
     required this.cursor,
     required this.wasSeen,
+    this.account,
     this.listedAt,
     this.header,
     this.missingSince,
@@ -23,6 +24,10 @@ class SyncedCopy {
 
   final String cloud;
   final String setId;
+
+  /// The provider's account it is in (`SyncStore.accountId`); null for one
+  /// made before that was kept.
+  final String? account;
 
   /// The choice list as last known; null until it has been read.
   final SyncPolicy? policy;
@@ -51,6 +56,11 @@ class SyncedCopy {
   final bool isGone;
 }
 
+/// The set ids of the copies any account on this phone uses: those are never
+/// to be deleted as left over.
+Future<Set<String>> syncedCopiesInUse(GeneratedDatabase db) async =>
+    (await db.customSelect('SELECT set_id FROM own_sync_cloud').get()).map((r) => r.read<String>('set_id')).toSet();
+
 /// What one account's sync is set to on this phone.
 class SyncAccounts {
   const SyncAccounts(this._db, this._userId);
@@ -61,14 +71,15 @@ class SyncAccounts {
   Variable<String> get _user => Variable.withString(_userId);
 
   Future<List<SyncedCopy>> copies() async => (await _db.customSelect(
-        'SELECT cloud, set_id, policy, cursor, listed_at, seen_copy, header, missing_since, gone FROM own_sync_cloud '
-        'WHERE user_id = ? ORDER BY cloud',
+        'SELECT cloud, set_id, account, policy, cursor, listed_at, seen_copy, header, missing_since, gone '
+        'FROM own_sync_cloud WHERE user_id = ? ORDER BY cloud',
         variables: [_user],
       ).get())
           .map(
             (r) => SyncedCopy(
               cloud: r.read<String>('cloud'),
               setId: r.read<String>('set_id'),
+              account: r.readNullable<String>('account'),
               policy: switch (r.read<String>('policy')) {
                 '' => null,
                 final text => SyncPolicy.fromJson(jsonDecode(text) as Map<String, Object?>),
@@ -89,7 +100,13 @@ class SyncAccounts {
 
   /// Starts using a copy. From here on, changes are recorded. [isJoined] when
   /// it was made here: there is nobody in it to ask about, and it was seen.
-  Future<void> use(String cloud, {required String setId, required SyncPolicy? policy, required bool isJoined}) =>
+  Future<void> use(
+    String cloud, {
+    required String setId,
+    required String account,
+    required SyncPolicy? policy,
+    required bool isJoined,
+  }) =>
       _db.transaction(() async {
         await _db.customStatement('INSERT OR IGNORE INTO own_sync_account (user_id) VALUES (?)', [_userId]);
         // Starting again after a stop: the choices are being shown now.
@@ -100,8 +117,9 @@ class SyncAccounts {
           [_userId, cloud],
         );
         await _db.customStatement(
-          'INSERT INTO own_sync_cloud (user_id, cloud, set_id, policy, joined, seen_copy) VALUES (?, ?, ?, ?, ?, ?)',
-          [_userId, cloud, setId, _text(policy), if (isJoined) 1 else 0, if (isJoined) 1 else 0],
+          'INSERT INTO own_sync_cloud (user_id, cloud, set_id, account, policy, joined, seen_copy) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [_userId, cloud, setId, account, _text(policy), if (isJoined) 1 else 0, if (isJoined) 1 else 0],
         );
       });
 
@@ -207,6 +225,11 @@ class SyncAccounts {
   Future<void> setGone(String cloud) => _db.customStatement(
         'UPDATE own_sync_cloud SET gone = 1 WHERE user_id = ? AND cloud = ? AND gone = 0',
         [_userId, cloud],
+      );
+
+  Future<void> keepAccount(String cloud, String account) => _db.customStatement(
+        'UPDATE own_sync_cloud SET account = ? WHERE user_id = ? AND cloud = ?',
+        [account, _userId, cloud],
       );
 
   /// Whether the patient has said which family profiles are the same.

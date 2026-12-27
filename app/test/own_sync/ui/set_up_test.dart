@@ -122,7 +122,7 @@ void main() {
   group('joining', () {
     void Function(RecordingSync) copy({bool isMine = true, bool isReadable = true}) => (sync) => sync
       ..found = (
-        copy: FoundCopy(setId: 'set', madeAt: DateTime(2026, 3), header: isReadable ? header : null),
+        copy: FoundCopy(setId: 'set', account: 'account', madeAt: DateTime(2026, 3), header: isReadable ? header : null),
         isMine: isMine,
         hasOthers: false,
       )

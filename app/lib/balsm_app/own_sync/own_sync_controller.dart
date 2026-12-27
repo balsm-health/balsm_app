@@ -108,9 +108,9 @@ class OwnSyncController extends Notifier<OwnSync> {
     final copies = await work.runner.copies();
     final clouds = await Future.wait(
       copies.entries.map((c) async {
-        final synced = await work.ports.prefs.synced(c.value);
+        final synced = await work.ports.prefs.synced(c.value.setId);
         final policy = await engine.policyOf(c.key.id);
-        return MapEntry(c.key, (setId: c.value, policy: policy, synced: synced));
+        return MapEntry(c.key, (setId: c.value.setId, policy: policy, synced: synced));
       }),
     );
     final profileIds = await engine.profileIds();
@@ -120,7 +120,9 @@ class OwnSyncController extends Notifier<OwnSync> {
     final unknown = copies.isEmpty ? const <UnknownProfile>[] : await engine.unknownProfiles();
     final hasStopped = await engine.hasStopped();
     final hasChanges = await engine.hasChanges();
-    final owed = (await OwnSyncOwed(work.ports).copiesToDelete()).map((c) => c.cloud).toSet();
+    final inUse = await syncedCopiesInUse(work.db);
+    final owed = (await OwnSyncOwed(work.ports).copiesToDelete(inUse: inUse)).map((c) => c.cloud).toSet();
+    final addsNewProfiles = await work.ports.prefs.addsNewProfiles();
     if (!ref.mounted || work.isEnded) return;
     state = OwnSync(
       isAllowed: ownSyncOn(ref.read(featureFlagsProvider)),
@@ -145,6 +147,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       reviews: reviews,
       unknownProfiles: unknown,
       owed: owed,
+      addsNewProfiles: addsNewProfiles,
       hasStopped: hasStopped,
       hasChanges: hasChanges,
       isStopped: work.isStopped,
@@ -155,8 +158,10 @@ class OwnSyncController extends Notifier<OwnSync> {
 
   // Setting up.
 
-  /// Asks for access to [cloud]; false when the patient said no.
-  Future<bool> connect(StorageTarget cloud) => _mustWork.ports.connect(cloud);
+  /// Asks for access to [cloud]; false when the patient said no. With
+  /// [otherAccount] they choose the account again.
+  Future<bool> connect(StorageTarget cloud, {bool otherAccount = false}) =>
+      _mustWork.ports.connect(cloud, otherAccount: otherAccount);
 
   /// Whether a synced copy is already in [cloud].
   Future<OwnSyncFound> find(StorageTarget cloud, {required bool isDeviceOnly}) async {
@@ -188,9 +193,15 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// that is recorded with the date. Nothing syncs until a kind is chosen.
   Future<void> turnOn(StorageTarget cloud, {String? password}) => _working(cloud, (work, watch) async {
         await work.engine.agree(SyncPolicy.selfProfile);
-        await _startCopy(work, cloud, password: password, watch: watch);
         final people = await _mayTakePart(work);
-        await work.engine.updatePolicy(cloud.id, (policy, edits) => policy.withPeople(edits, people));
+        final addsNew = await work.ports.prefs.addsNewProfiles();
+        await _startCopy(
+          work,
+          cloud,
+          password: password,
+          watch: watch,
+          choices: (policy, edits) => policy.withPeople(edits, people, addsNew: addsNew),
+        );
       });
 
   Future<void> _startCopy(
@@ -198,6 +209,8 @@ class OwnSyncController extends Notifier<OwnSync> {
     StorageTarget cloud, {
     required String? password,
     required SyncWatch watch,
+    required SyncPolicy Function(SyncPolicy policy, PolicyEdits edits) choices,
+    OwnSyncCopy? former,
   }) async {
     final ownerTag = await backupOwnerTag(work.runner.userId);
     await work.runner.withStore(
@@ -208,9 +221,12 @@ class OwnSyncController extends Notifier<OwnSync> {
         ownerTag: ownerTag,
         password: password,
         watch: watch,
+        choices: choices,
+        replaces: former != null,
         keep: (setId, keys) async {
           await work.ports.vault.write(setId, keys);
           await OwnSyncOwed(work.ports).keepOwner(setId, ownerTag);
+          if (former != null) await OwnSyncOwed(work.ports).owe([former]);
         },
       ),
     );
@@ -237,15 +253,15 @@ class OwnSyncController extends Notifier<OwnSync> {
       await work.engine.agree(SyncPolicy.selfProfile);
       await work.ports.vault.write(copy.setId, keys);
       await OwnSyncOwed(work.ports).keepOwner(copy.setId, await backupOwnerTag(work.runner.userId));
-      await work.engine.join(cloud: cloud.id, setId: copy.setId, watch: watch);
+      await work.engine.join(cloud: cloud.id, setId: copy.setId, account: copy.account, watch: watch);
     });
-    if (!state.isStopped) await syncNow();
+    if (!state.isStopped) await _syncChosen();
   }
 
   /// This phone lost the key, or never had it: [keys] opened the copy.
   Future<void> unlock(StorageTarget cloud, SyncKeys keys) async {
     await _mustWork.ports.vault.write(state.clouds[cloud]!.setId, keys);
-    await syncNow();
+    await _syncChosen();
   }
 
   /// The first object of the copy in use, to try a password on; null when it
@@ -257,21 +273,28 @@ class OwnSyncController extends Notifier<OwnSync> {
   }
 
   /// "Start again": a new copy with a new key and the choices as they were.
-  /// The former one is deleted, now or as soon as the cloud can be reached.
+  /// The former one stays in use until the new one is in the cloud; then it is
+  /// deleted, now or as soon as the cloud can be reached.
   Future<void> startAgain(StorageTarget cloud, {String? password}) async {
     await _working(cloud, (work, watch) async {
-      final former = await work.engine.policyOf(cloud.id);
-      final setId = (await work.runner.copies())[cloud];
-      await work.engine.stopHere(cloud.id);
-      await _startCopy(work, cloud, password: password, watch: watch);
+      final chosen = await work.engine.policyOf(cloud.id);
+      final former = (await work.runner.copies())[cloud];
       final people = await _mayTakePart(work);
-      await work.engine.updatePolicy(
-        cloud.id,
-        (policy, edits) => former == null ? policy.withPeople(edits, people) : policy.like(former, edits),
+      final addsNew = await work.ports.prefs.addsNewProfiles();
+      await _startCopy(
+        work,
+        cloud,
+        password: password,
+        watch: watch,
+        former: former,
+        choices: (policy, edits) =>
+            chosen == null ? policy.withPeople(edits, people, addsNew: addsNew) : policy.like(chosen, edits),
       );
-      if (setId != null) await OwnSyncOwed(work.ports).deleteCopies([(cloud: cloud, setId: setId)]);
+      if (former == null) return;
+      await OwnSyncOwed(work.ports).forget(former.setId, everywhere: true);
+      await OwnSyncOwed(work.ports).retry(inUse: await syncedCopiesInUse(work.db));
     });
-    if (!state.isStopped) await syncNow();
+    if (!state.isStopped) await _syncChosen();
   }
 
   /// Long work that can be followed and stopped, with the clouds and the
@@ -292,7 +315,8 @@ class OwnSyncController extends Notifier<OwnSync> {
       });
 
   SyncWatch _watchOf(_Work work, StorageTarget cloud) => SyncWatch(
-        isStopped: () => work.isStopped || work.isEnded,
+        isStopped: () => work.isStopped,
+        isEnded: () => work.isEnded,
         onProgress: (progress) {
           if (ref.mounted && !work.isEnded) state = state.working(cloud, progress);
         },
@@ -301,19 +325,27 @@ class OwnSyncController extends Notifier<OwnSync> {
   // Running.
 
   /// "Sync now", on any network. Also carries on after a stop.
-  Future<void> syncNow() => _sync(byHand: true);
+  Future<void> syncNow() => _sync(isAsked: true, onAnyNetwork: true);
+
+  /// After the patient chose or answered something: carries on after a stop,
+  /// but on Wi-Fi unless mobile data is allowed.
+  Future<void> _syncChosen() => _sync(isAsked: true);
 
   /// A run of its own accord: on Wi-Fi unless mobile data is allowed, and not
   /// after the patient stopped it.
-  Future<void> syncQuietly() => _quietly(() => _sync(byHand: false));
+  Future<void> syncQuietly() => _quietly(() => _sync(isAsked: false));
 
-  Future<void> _sync({required bool byHand}) => _alone(() async {
+  Future<void> _sync({required bool isAsked, bool onAnyNetwork = false}) => _alone(() async {
         final work = _work;
         if (work == null || work.isEnded || !state.isAllowed) return;
-        if (work.isStopped && !byHand) return;
+        if (work.isStopped && !isAsked) return;
         work.isStopped = false;
         state = state.copyWith(isStopped: false);
-        final results = await work.runner.run(byHand: byHand, watch: (cloud) => _watchOf(work, cloud));
+        final results = await work.runner.run(
+          waits: isAsked,
+          onAnyNetwork: onAnyNetwork,
+          watch: (cloud) => _watchOf(work, cloud),
+        );
         if (!ref.mounted || work.isEnded) return;
         state = state.working(null).copyWith(
               isStopped: work.isStopped,
@@ -369,10 +401,11 @@ class OwnSyncController extends Notifier<OwnSync> {
     );
   }
 
-  Future<void> addNewProfiles({required bool isOn}) => _changeChoices(
-        state.clouds.keys,
-        (_, policy, edits) => edits.newProfiles(policy, isOn: isOn),
-      );
+  /// "Add new profiles automatically". Kept for clouds set up later, too.
+  Future<void> addNewProfiles({required bool isOn}) async {
+    await _mustWork.ports.prefs.setAddsNewProfiles(isOn);
+    await _changeChoices(state.clouds.keys, (_, policy, edits) => edits.newProfiles(policy, isOn: isOn));
+  }
 
   /// The patient says that [profile], an adult they look after, agrees.
   /// Recorded once, with the date; with [follows] they follow "All profiles"
@@ -395,7 +428,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       await work.ports.prefs.setDue(state.clouds[cloud]!.setId);
     });
     await refresh();
-    await syncNow();
+    if (readable.isNotEmpty) await _syncChosen();
   }
 
   // "Same person?", "Were these deleted on purpose?", "Changed on two phones"
@@ -427,7 +460,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// Two accounts became one, and the patient has seen the choices again.
   Future<void> carryOn() async {
     await _mustWork.engine.resume();
-    await syncNow();
+    await _syncChosen();
   }
 
   // Ending. Works with the flag off.
@@ -437,7 +470,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     final work = _mustWork..isStopped = true;
     final setId = state.clouds[cloud]?.setId;
     await _alone(() => work.engine.stopHere(cloud.id));
-    if (setId != null) await OwnSyncOwed(work.ports).forget(setId, everywhere: false);
+    if (setId != null) await OwnSyncOwed(work.ports).leave(setId);
     await _ended(work);
   }
 
@@ -473,7 +506,7 @@ class OwnSyncController extends Notifier<OwnSync> {
         if (work == null) return;
         await Future.forEach(
           (await work.runner.copies()).values,
-          (setId) => OwnSyncOwed(work.ports).changePassword(setId, password),
+          (copy) => OwnSyncOwed(work.ports).changePassword(copy.setId, password),
         );
         unawaited(syncQuietly());
       });
@@ -485,6 +518,8 @@ final endOwnSyncProvider = Provider<Future<void> Function(String userId, {requir
   (ref) => (userId, {required deletesCopies}) async {
     final ports = ref.read(ownSyncPortsProvider);
     if (ports == null) return;
+    // The run under way would write again what is deleted here.
+    ref.read(ownSyncProvider.notifier).stop();
     await endOwnSyncOf(userId, db: ref.read(appDatabaseProvider), ports: ports, deletesCopies: deletesCopies);
     if (ref.mounted) await ref.read(ownSyncProvider.notifier).refresh();
   },
@@ -493,8 +528,9 @@ final endOwnSyncProvider = Provider<Future<void> Function(String userId, {requir
 /// Ends sync for an account that leaves this phone or is deleted, whoever is
 /// signed in. The rows of the account may be gone right after.
 ///
-/// [deletesCopies]: the synced copies go as well. A cloud that cannot be
-/// reached now is tried again later ([OwnSyncOwed.retry]).
+/// [deletesCopies]: the synced copies go as well. That is noted before
+/// anything else, and a cloud that cannot be reached now is tried again later
+/// ([OwnSyncOwed.retry]).
 Future<void> endOwnSyncOf(
   String userId, {
   required GeneratedDatabase db,
@@ -505,10 +541,24 @@ Future<void> endOwnSyncOf(
   final runner = OwnSyncRunner(engine: engine, ports: ports, userId: userId);
   final copies = await runner.copies();
   if (copies.isEmpty) return;
-  await Future.forEach(copies.keys, (cloud) => engine.stopHere(cloud.id));
+  final owed = OwnSyncOwed(ports);
+  if (deletesCopies) await owed.owe(copies.values);
+  Future<void> stop() => Future.forEach(copies.keys, (cloud) => engine.stopHere(cloud.id));
+  Future<void> delete() async => owed.retry(inUse: await syncedCopiesInUse(db));
+  try {
+    await runner.alone(() async {
+      await stop();
+      if (deletesCopies) await delete();
+    });
+  } on OwnSyncBusyException {
+    // The account goes whatever else is running. What that still writes is
+    // deleted with the rest later.
+    await stop();
+  }
   await ports.prefs.setOn(false);
   await ports.onSwitched();
-  final owed = OwnSyncOwed(ports);
-  if (deletesCopies) return owed.deleteCopies(copies.entries.map((c) => (cloud: c.key, setId: c.value)));
-  await Future.forEach(copies.values, (setId) => owed.forget(setId, everywhere: false));
+  await Future.forEach(
+    copies.values,
+    (copy) => deletesCopies ? owed.forget(copy.setId, everywhere: true) : owed.leave(copy.setId),
+  );
 }

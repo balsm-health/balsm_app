@@ -121,8 +121,8 @@ class RecordingSync extends OwnSyncController {
   @override
   Future<void> refresh() async {}
   @override
-  Future<bool> connect(StorageTarget cloud) async {
-    await _ask('connect');
+  Future<bool> connect(StorageTarget cloud, {bool otherAccount = false}) async {
+    await _ask(otherAccount ? 'choose account' : 'connect');
     return allowsAccess;
   }
 

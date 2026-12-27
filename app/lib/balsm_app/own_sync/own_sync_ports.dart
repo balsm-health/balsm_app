@@ -32,7 +32,8 @@ class OwnSyncPorts {
   final OwnSyncStore Function(StorageTarget cloud) openStore;
 
   /// Asks the patient for access to `cloud`; false when they said no.
-  final Future<bool> Function(StorageTarget cloud) connect;
+  /// `otherAccount`: they are to choose the account again.
+  final Future<bool> Function(StorageTarget cloud, {bool otherAccount}) connect;
   final SyncKeyVault vault;
   final SecureStorageWrapper tokens;
   final OwnSyncPrefs prefs;
@@ -69,6 +70,10 @@ class OwnSyncPrefs extends ModulePreferences {
   /// Whether the background task has anything to sync.
   Future<bool> isOn() async => await read<bool>('on') ?? false;
   Future<void> setOn(bool value) => write('on', value);
+
+  /// "Add new profiles automatically", for clouds set up from here on.
+  Future<bool> addsNewProfiles() async => await read<bool>('newProfiles') ?? true;
+  Future<void> setAddsNewProfiles(bool value) => write('newProfiles', value);
 
   /// When the copy [setId] was last the same here and there, and whether its
   /// choices were changed since.

@@ -29,7 +29,7 @@ void main() {
   tearDown(() => world.close());
 
   Future<void> join(SyncWatch watch) =>
-      b.engine.join(cloud: 'drive', setId: world.copies[world.drive]!.setId, watch: watch);
+      b.engine.join(cloud: 'drive', setId: world.copies[world.drive]!.setId, account: 'account', watch: watch);
   Future<void> edit(String phone) => b.write("UPDATE care_provider SET phone = ? WHERE id = 'x'", [phone]);
   Future<void> settle() => Future.forEach([b, a, b, a], (p) => p.sync(world.drive));
   Future<List<Object?>> onBoth(String sql) async => [...await a.values(sql), ...await b.values(sql)];

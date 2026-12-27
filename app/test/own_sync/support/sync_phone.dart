@@ -57,6 +57,9 @@ class SyncPhone {
 
   final String name;
   final MemorySyncStore cloud;
+
+  /// Another account of the same provider, when the phone changed to it.
+  MemorySyncStore? signedInTo;
   final AppDatabase db;
   final Directory folder;
   final FeatureFlags flags;
@@ -69,8 +72,8 @@ class SyncPhone {
   bool allowsAccess = true;
 
   late final OwnSyncPorts ports = OwnSyncPorts(
-    openStore: (_) => (store: cloud, close: () async {}),
-    connect: (_) async => allowsAccess,
+    openStore: (_) => (store: signedInTo ?? cloud, close: () async {}),
+    connect: (_, {otherAccount = false}) async => allowsAccess,
     vault: SyncKeyVault(local: tokens),
     tokens: tokens,
     prefs: OwnSyncPrefs(kv),
@@ -113,6 +116,9 @@ class SyncPhone {
   Future<List<String>> providers() async => (await db.customSelect('SELECT id FROM care_provider ORDER BY id').get())
       .map((r) => r.read<String>('id'))
       .toList();
+
+  Future<int> count(String table) async =>
+      (await db.customSelect('SELECT COUNT(*) AS n FROM $table').getSingle()).read<int>('n');
 
   /// Turns sync on, with the care team syncing for everyone.
   Future<void> turnOn({String password = 'invented-password'}) async {

@@ -46,7 +46,7 @@ const _tables = <String>[
   // told from a new one; `joined` once the patient has said whose it is.
   // `header` is the name of its first object; `missing_since`, when the cloud
   // was first asked for it in vain; `gone`, that it was deleted. `listed_at`:
-  // when everything was last listed.
+  // when everything was last listed. `account`: whose cloud it is in.
   '''
   CREATE TABLE IF NOT EXISTS own_sync_cloud (
     user_id TEXT NOT NULL,
@@ -60,6 +60,7 @@ const _tables = <String>[
     missing_since INTEGER,
     gone INTEGER NOT NULL DEFAULT 0,
     listed_at INTEGER,
+    account TEXT,
     PRIMARY KEY (user_id, cloud)
   )''',
   // Which profile here is which in the cloud, where the ids differ.
@@ -143,6 +144,7 @@ const List<({String table, String column, String type})> _addedColumns = [
   (table: 'own_sync_cloud', column: 'missing_since', type: 'INTEGER'),
   (table: 'own_sync_cloud', column: 'gone', type: 'INTEGER NOT NULL DEFAULT 0'),
   (table: 'own_sync_cloud', column: 'listed_at', type: 'INTEGER'),
+  (table: 'own_sync_cloud', column: 'account', type: 'TEXT'),
 ];
 
 const _tracking = 'EXISTS (SELECT 1 FROM own_sync_account) AND NOT EXISTS (SELECT 1 FROM own_sync_suspended)';

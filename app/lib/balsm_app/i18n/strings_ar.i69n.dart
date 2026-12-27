@@ -7408,12 +7408,15 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get st_wifi => "في انتظار الواي فاي";
   String st_signed_out(String cloud) =>
       "تم تسجيل الخروج من $cloud. المزامنة متوقفة";
+  String st_other_account(String cloud) =>
+      "الهاتف على حساب $cloud آخر. المزامنة متوقفة";
   String st_full(String cloud) => "مساحة $cloud ممتلئة. المزامنة متوقفة";
   String get st_failed => "تعذّرت المزامنة. ستُعاد المحاولة";
   String get st_password => "المزامنة تحتاج كلمة المرور";
   String get st_too_old => "المزامنة تحتاج تحديث بلسم";
   String get st_paused => "متوقفة مؤقتًا. راجع العناصر المحذوفة";
   String get st_account => "متوقفة مؤقتًا. راجع اختياراتك";
+  String get st_agreement => "في انتظار الموافقة";
   String st_removing(String cloud) => "في انتظار الإزالة من $cloud";
   String get st_elsewhere => "أُوقفت من هاتفك الآخر";
   String get st_gone => "النسخة المتزامنة لم تعد موجودة";
@@ -7534,6 +7537,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get er_offline => "لا يوجد اتصال بالإنترنت. لم يتغيّر شيء.";
   String er_signed_out(String cloud) =>
       "تم تسجيل الخروج من $cloud. يلزم الربط مرة أخرى.";
+  String er_other_account(String cloud) =>
+      "الهاتف على حساب $cloud آخر. لم يتغيّر شيء.";
   String er_full(String cloud) =>
       "مساحة $cloud ممتلئة. يلزم توفير مساحة ثم المحاولة مرة أخرى.";
   String er_failed(String cloud) => "لم يستجب $cloud. يمكنك المحاولة بعد قليل.";
@@ -7585,6 +7590,9 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get cl_new_key_btn => "البدء من جديد";
   String get at_open => "إدخال كلمة المرور";
   String get at_open_title => "المزامنة تحتاج كلمة المرور";
+  String at_other_body(String cloud) =>
+      "نسختك المتزامنة في حساب $cloud آخر. لن يُرسل أو يُحذف شيء قبل الرجوع إليه.";
+  String get at_other_btn => "اختيار الحساب";
   String get at_gone_title => "النسخة المتزامنة لم تعد موجودة";
   String at_gone_body(String cloud) =>
       "حُذفت من هاتف آخر أو من $cloud. ما زالت بياناتك على هذا الجهاز. هل نبدأ بنسخة جديدة؟";
@@ -7755,6 +7763,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return st_wifi;
       case 'st_signed_out':
         return st_signed_out;
+      case 'st_other_account':
+        return st_other_account;
       case 'st_full':
         return st_full;
       case 'st_failed':
@@ -7767,6 +7777,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return st_paused;
       case 'st_account':
         return st_account;
+      case 'st_agreement':
+        return st_agreement;
       case 'st_removing':
         return st_removing;
       case 'st_elsewhere':
@@ -7947,6 +7959,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return er_offline;
       case 'er_signed_out':
         return er_signed_out;
+      case 'er_other_account':
+        return er_other_account;
       case 'er_full':
         return er_full;
       case 'er_failed':
@@ -8027,6 +8041,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return at_open;
       case 'at_open_title':
         return at_open_title;
+      case 'at_other_body':
+        return at_other_body;
+      case 'at_other_btn':
+        return at_other_btn;
       case 'at_gone_title':
         return at_gone_title;
       case 'at_gone_body':

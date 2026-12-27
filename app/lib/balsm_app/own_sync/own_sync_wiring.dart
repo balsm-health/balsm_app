@@ -36,10 +36,10 @@ OwnSyncStore _openStore(StorageTarget cloud) {
 }
 
 /// The same permission as the backup's, for the app's own hidden folder.
-Future<bool> _connect(StorageTarget cloud) async {
+Future<bool> _connect(StorageTarget cloud, {bool otherAccount = false}) async {
   if (cloud != StorageTarget.gdrive) return false;
   try {
-    final client = await driveAppDataClient(interactive: true);
+    final client = await (otherAccount ? driveAppDataClientOfChosenAccount() : driveAppDataClient(interactive: true));
     client?.close();
     return client != null;
   } on Object {

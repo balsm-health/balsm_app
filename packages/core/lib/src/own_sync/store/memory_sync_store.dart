@@ -8,10 +8,12 @@ import 'sync_store.dart';
 /// A pretend cloud, for tests and for building sync before a real one is
 /// connected. Never sends anything anywhere. Its faults are switches.
 class MemorySyncStore implements SyncStore {
-  MemorySyncStore({required this.now});
+  MemorySyncStore({required this.now, this.account = 'account'});
 
   /// The cloud's clock.
   DateTime Function() now;
+
+  final String account;
 
   final Map<String, Map<String, ({SyncObjectInfo info, Uint8List bytes})>> _sets = {};
   final List<({String setId, String name, SyncObjectInfo? added})> _log = [];
@@ -108,6 +110,9 @@ class MemorySyncStore implements SyncStore {
 
   @override
   Future<DateTime> serverTime() => _call('time', now);
+
+  @override
+  Future<String> accountId() => _call('account', () => account);
 }
 
 extension<T> on T {

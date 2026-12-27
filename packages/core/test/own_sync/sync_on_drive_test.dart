@@ -24,7 +24,7 @@ void main() {
     );
     await a.add('x');
     await a.run(copy.keys);
-    await b.engine.join(cloud: 'drive', setId: copy.setId);
+    await b.engine.join(cloud: 'drive', setId: copy.setId, account: FakeDrive.account);
     await b.run(copy.keys);
   });
   tearDown(() => Future.wait([a.db.close(), b.db.close()]));

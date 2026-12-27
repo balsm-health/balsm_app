@@ -45,7 +45,10 @@ class OwnSyncChoices {
   static bool hasOwn(OwnSync sync, String profile) =>
       kOwnSyncKinds.any((kind) => OwnSyncChoices(sync, profiles: {profile}).isOwn(kind));
 
-  bool get addsNewProfiles => _policies.values.every((policy) => policy.addsNewProfiles);
+  /// "Add new profiles automatically": as the clouds have it, or for when
+  /// sync is set up.
+  bool get addsNewProfiles =>
+      _policies.isEmpty ? sync.addsNewProfiles : _policies.values.every((policy) => policy.addsNewProfiles);
 }
 
 /// The changes "Profiles and data" makes to one cloud's choices.
@@ -96,9 +99,9 @@ extension OwnSyncEdits on SyncPolicy {
   }
 
   /// The first choices in a new copy: these people take part, and so does
-  /// anyone added later.
-  SyncPolicy withPeople(PolicyEdits edits, Iterable<String> profiles) => profiles.fold(
-        edits.newProfiles(this, isOn: true),
+  /// anyone added later when [addsNew].
+  SyncPolicy withPeople(PolicyEdits edits, Iterable<String> profiles, {required bool addsNew}) => profiles.fold(
+        edits.newProfiles(this, isOn: addsNew),
         (all, profile) => edits.member(all, profile, isOn: true),
       );
 
