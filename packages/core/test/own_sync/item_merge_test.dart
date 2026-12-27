@@ -379,7 +379,7 @@ void _converges((String, String) of) {
   _Copy before(Random random) => _Copy(entity, kind).starting(random.nextInt(2), {
         'plan': {'dose_amount': '${random.nextInt(2)}', 'end_date': null},
         'phone': {
-          'phone': [null, '1', '2'][random.nextInt(3)]
+          'phone': [null, '1', '2'][random.nextInt(3)],
         },
       });
 

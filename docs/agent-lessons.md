@@ -128,3 +128,13 @@ Format — one entry per lesson, newest first:
   Commit the test, its steps and a short written result, link the design, and put a few key images in the pull
   request description. Golden images that a test compares against are the exception. When a push is unusually large,
   stop and ask what is in it instead of finding a way to get it through.
+
+- **Rule (2026-12-27):** own-cloud sync marks a touched **row**, and the code stamped every field of it "changed now". On
+  a phone that had just joined, one edit therefore beat the other phone's newer values, and blanks erased them. A mark
+  is evidence that something was touched, never that a value changed: give a value a new time only when another value
+  was known there before, and test "never filled in" and "cleared on purpose" as two cases.
+
+- **Rule (2026-12-27):** several sync tests passed without proving their names: "both phones agree" held with both
+  empty, "deletes nothing on the other phone" never read that phone, and the random test only checked that phones agree,
+  which they also do after losing the same data. A test reads the very thing its name claims, compares it with exact
+  contents, and is seen to fail on the broken code before it counts as proof or ticks a box in a plan.

@@ -36,7 +36,8 @@ abstract interface class SyncStore {
   /// Throws [SyncCursorExpiredException] when the cursor is too old.
   Future<SyncChanges> changes(String setId, String? cursor);
 
-  /// Null when the object is gone.
+  /// Null when the cloud cannot give the object now. That does not mean it is
+  /// gone: only [changes] says that.
   Future<Uint8List?> get(String setId, String name);
 
   /// [name] is new and random. Returns what the cloud stored it as.

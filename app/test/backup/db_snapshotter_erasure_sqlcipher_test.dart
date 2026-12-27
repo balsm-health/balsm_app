@@ -158,7 +158,7 @@ void main() {
     test('keep the time of a change of the others', () => expect(markedAt('cp_kept'), 5));
     test('keep the time of a deletion of the others', () => expect(markedAt('deleted_kept'), 6));
     test("name no row of the left-out owner's", () => expect(markedAt('cp_gone'), isNull));
-    test("name nothing the left-out owner deleted", () => expect(markedAt('deleted_gone'), isNull));
+    test('name nothing the left-out owner deleted', () => expect(markedAt('deleted_gone'), isNull));
   });
 
   test('without exclusions the snapshot keeps every owner and the cache', () async {

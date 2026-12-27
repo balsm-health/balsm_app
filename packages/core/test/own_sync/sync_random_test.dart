@@ -151,14 +151,25 @@ final _edits = <_Action>[
   (p, r) => p.write('UPDATE health_profile SET blood_type = ? WHERE is_self = ?', [_digit(r), r.nextInt(2)]),
 ];
 
-final _editsAndRuns = [..._edits, _sync, _sync, _sync, _sync];
+final List<_Action> _editsAndRuns = [
+  ..._edits,
+  _sync,
+  _sync,
+  _sync,
+  _sync,
+];
 
 Future<_Data> _data(SimPhone p) async => {
-      ...Map.fromEntries(await inTurn({
-        _measures,
-        ..._looks.values,
-        ..._reached.values.toSet().difference({'reviews'})
-      }, (sql) async => MapEntry(sql, await p.rows(sql)))),
+      ...Map.fromEntries(
+        await inTurn(
+          {
+            _measures,
+            ..._looks.values,
+            ..._reached.values.toSet().difference({'reviews'}),
+          },
+          (sql) async => MapEntry(sql, await p.rows(sql)),
+        ),
+      ),
       'reviews': (await p.engine.reviews()).map((r) => '${r.key} ${r.versions} ${r.deletedAt}').toList()..sort(),
     };
 

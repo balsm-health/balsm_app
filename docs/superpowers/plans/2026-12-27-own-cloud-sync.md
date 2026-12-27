@@ -103,14 +103,28 @@ New folder `packages/core/lib/src/own_sync/`.
       sync is off
 - [x] Capture: real changes only, soft and hard deletes, type change (withdrawn), first scan, scan after a gap
 - [x] Suspend tracking in `owner_rekey.dart` helpers and restore; deletion guard. `clear`/`clearAll` moved to phase 2
-      (below)
-- [x] Merge: every row of the spec's table; random edits in random order converge
+      (below). *Ticked too early: see the review below.*
+- [x] Merge: every row of the spec's table; random edits in random order converge. *Ticked too early.*
 - [x] Envelope and keys: round trip, swapped or damaged object refused, nothing readable in names or tags
 - [x] Choice list: default, own, reset, off wins a tie, new scope id, unknown profile means off
-- [x] Engine with two and three simulated phones; a stop after every store call; two phones on one bucket
-- [x] Deletion proof: decrypt all that remains and search for the item
+- [x] Engine with two and three simulated phones; a stop after every store call; two phones on one bucket. *Ticked too
+      early.*
+- [x] Deletion proof: decrypt all that remains and search for the item. *Ticked too early.*
 - [x] Unknown fields and item types pass through; a format too new stops without writing
 - [x] Measure bucket counts with invented data for ten years of use; record the numbers in the spec
+
+### What a review found after these were ticked
+
+The boxes marked above were ticked on tests that did not prove what their names said. They are ticked now because these
+tests do. Each was seen to fail on the code before the fix, except where a line says that code was already right.
+
+| Box | What was not proven | Proven now by |
+|---|---|---|
+| Suspend tracking, guards | No test ran two phones after going online, merging and carrying on, or adding an account as a family profile; what was added while the guard waited; two answers for the two halves of a check-in | `sync_owner_guards_test.dart`, "two phones after an account change" (a missing full comparison was found; the rest was right); `sync_long_run_test.dart`, the two guard groups |
+| Merge | Phones with different data from before sync; the random runs left out medicines, family profiles, kind changes, restores and links, and only checked that phones agree | `sync_starting_versions_test.dart`, `sync_random_test.dart`, `item_merge_test.dart` |
+| Two phones on one bucket | "Both phones agree" also passed with both empty, and both added the same id | `sync_faults_test.dart`: exact contents of both (the code was right) |
+| A stop after every call, late listings | A copy not listed yet was called gone; an object that could not be read for a while was forgotten | `sync_faults_test.dart`, `store/sync_store_contract.dart` |
+| Deletion proof | A phone in the middle of a run could leave an object behind after "Delete the copy for all my phones" | `sync_choices_test.dart`, "while the other phone is in the middle of a run" |
 
 What phase 1 decided or found, for the phases after it:
 
@@ -126,7 +140,15 @@ What phase 1 decided or found, for the phases after it:
 - **A prenatal link to a baby this phone does not know** can be lost if the same item's babies are edited here before
   the baby's profile arrives.
 - **The first look at ten years of data** holds the database for about ten seconds, and joining for longer, because
-  each is one transaction. Phase 2 needs a progress screen for turning on and joining, or the work split into parts.
+  each is one transaction. The look now belongs to turning on and to joining themselves, not to the first run. Phase 2
+  needs a progress screen for turning on and joining, or the work split into parts.
+- **Every new store runs `test/own_sync/store/sync_store_contract.dart`** (Drive in phase 2, iCloud in phase 3). `get`
+  gives null for an object it cannot give now, and only `changes` may say that one was removed.
+- **An item that waits for another** (a dose whose medicine has not arrived) is not on the phone yet, so it cannot be
+  deleted there. It appears once the other arrives.
+- **"Add what's missing"** brings back items deleted while syncing, on this phone only, until phase 2 leaves them out.
+- **A phone that joined a copy which was then deleted before it ever found it** stays at "Not synced yet". Phase 2's
+  joining screen reads the copy before joining, which closes this.
 - **Left for phase 2:** the flag's entry in `flags.dart` and `docs/feature-flags.md` (its constant is in core), leaving
   out deleted items from "add what's missing", and the reload event.
 
@@ -137,7 +159,8 @@ What phase 1 decided or found, for the phases after it:
 Google Drive; `care` and `medical` (with vaccinations and the pregnancy row), profile card and groups. Care-team links
 sync; its attached files say "Files stay on this device for now" until phase 5.
 
-- [ ] `store/drive_sync_store.dart`: `changes.list`, remembered ids, back-off, quota and signed-out errors
+- [ ] `store/drive_sync_store.dart`: `changes.list`, remembered ids, back-off, quota and signed-out errors; passes
+      `sync_store_contract.dart`
 - [ ] `app/lib/balsm_app/own_sync/`: wiring, settings, triggers, separate lock, daily task, mobile-data rule
 - [ ] Flag in `flags.dart` and `docs/feature-flags.md`
 - [ ] Turn on: what it does, the one-time consent record, password (checks the backup's when there is one)

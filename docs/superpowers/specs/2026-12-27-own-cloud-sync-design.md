@@ -136,18 +136,45 @@ decision.
 - Before each run the engine reads each marked item, compares it field group by field group with the hash it last saw
   (`own_sync_version`), and stamps only the groups that really changed. An item that was known and is gone gets a
   deletion mark.
-- Turning sync on, and starting after a gap, runs the same comparison over everything. Triggers make it fast; the
-  comparison makes it right.
+- Turning sync on, joining, and starting after a gap run the same comparison over everything. Triggers make it fast;
+  the comparison makes it right. When turning on or joining, it is part of that same step, so whatever the patient
+  edits afterwards can be told from what was here before.
 - Data arriving from the cloud is written in one transaction with tracking suspended, so phones never echo each other.
   A core event then tells screens to reload. Today's change streams are private to each module, so each module needs a
   small listener.
+
+### What counts as changed now
+
+A mark says that a row was touched, not that every field in it changed. So a field gets the time of a change only when
+sync had seen another value there before. Everything else is dated as follows:
+
+| What is found | Its date |
+|---|---|
+| A value sync never looked at: turning on, joining, linking a family profile, a field a newer app version adds | A **starting version**: the item's own date where it has one, else the oldest possible. Never "now" |
+| A difference, or a missing row, that no trigger marked (after a gap, a restore, tracking suspended) | Just after the version it replaces: it beats what this phone knew, and no edit made since |
+| What the app decides by itself: a second primary contact made ordinary, a profile added automatically | The same. It never beats the patient |
+| "Keep it", for an item deleted on another phone | The item's fields keep their own dates; they only now know of the deletion |
+
+**Never filled in is not cleared.** An empty starting version loses to any filled one of the same date, so a joining
+phone's blanks never empty the other phone. A field that held a value and was then cleared is a change like any other,
+and the clearing syncs.
+
+**Starting versions that differ.** The same value gives the same stamp on every phone, so equal items join without a
+question. A medicine's plan, a check-in report or a reading that differs is asked about, as an edit would be. For
+the other fields the later date is used. An edit answers only the versions it had seen: if a phone edits a plan before
+it has read the other phone's, the patient is still asked.
+
+Not exact, on purpose: the mark is per row and keeps only the last time. Two fields of one item edited an hour apart,
+with no look in between, both get the later time.
 
 ### Not every disappearance is a deletion
 
 `discardOwner`, `rekeyOwner`, `mergeOwner`, `adoptOwnerAsDependent`, `clear`, `clearAll`, a restore and a reinstall
 remove or move rows without the patient deleting anything. These paths suspend tracking and end or carry over that
 account's sync state explicitly. As a last guard, if more than 20 items **and** more than half of one kind of one
-profile vanish in one look, nothing is sent: that kind pauses and asks, "Were these deleted on purpose?"
+profile vanish in one look, nothing is sent: that kind pauses and asks, "Were these deleted on purpose?" What is added
+or edited in that kind while it waits is kept and sent after the answer. The two halves of a check-in wait separately,
+and one answer leaves the other half's question as it was.
 
 ### Clocks
 
@@ -218,12 +245,15 @@ In the encrypted database, and part of its backup. Nothing is written to them un
 |---|---|
 | `own_sync_installation` | This installation's random id. Emptied by a restore, which makes the next run take a new one and read everything again |
 | `own_sync_account` | Which accounts sync, whether one is paused, whether everything must be compared |
-| `own_sync_cloud` | The synced copy used in each cloud, its choice list, and how far it was read |
+| `own_sync_cloud` | The synced copy used in each cloud, whether it was ever found there, its choice list, and how far it was read |
 | `own_sync_profile` | Which profile here is which in the cloud, where the ids differ |
 | `own_sync_version` | Stamps and hashes of each item; values only where the item's own row does not hold them |
 | `own_sync_object` | The objects known to be in the cloud. Emptied by a restore |
 | `own_sync_paused` | Kinds waiting for "Were these deleted on purpose?" |
-| `own_sync_dirty`, `own_sync_suspended` | The triggers' marks; whether tracking is suspended |
+| `own_sync_dirty`, `own_sync_suspended` | The triggers' marks (time 0: touched, time unknown); whether tracking is suspended |
+
+A backup made while another account is being deleted leaves out that account's rows and its marks, and keeps the marks
+of the others: they hold the time of changes not sent yet.
 
 ## 5. How it is stored in the cloud
 
@@ -260,6 +290,11 @@ Two phones can write the same bucket at once, and neither cloud gives us a lock 
 
 Nothing is lost if a run is cut short between steps 1 and 2; there is only an extra object to tidy.
 
+**An object that is listed but cannot be read just now** is not gone. The phone keeps it as unread, tries again at each
+run, does not say "Synced" and does not delete it, until a listing says it was removed. If it is the choice list,
+nothing is sent. Every store must keep these two apart; `test/own_sync/store/sync_store_contract.dart` in
+`packages/core` holds the promises each store is tested against.
+
 Files (scans, PDFs) are separate encrypted objects named by a keyed hash of item, field and content. A file goes up
 before the item that points to it. A phone that still holds the file re-uploads it if it is missing.
 
@@ -288,6 +323,11 @@ disagree.
 **Disconnect.** The design says the copy is deleted. With another phone still using it, that would stop the other phone
 as well, so the sheet asks: "Stop on this phone" or "Delete the copy for all my phones". With one phone it is the
 design's text. A backup in the same cloud is not touched.
+
+"Delete the copy for all my phones" lists the copy again after deleting, for what another phone wrote meanwhile. What a
+phone writes later still, in a run that was already under way, it removes itself at its next run, when it finds the copy
+gone: only objects it wrote or had read. If that phone never runs again, those objects stay, encrypted, and can be
+deleted in the cloud's own settings.
 
 ### Encryption and keys
 
@@ -348,11 +388,12 @@ design's text. A backup in the same cloud is not touched.
 | Online account, two phones | Recognised by the owner tag already used by backup; still asks before joining |
 | Device-only account | Joins only by the person confirming and opening it with the key or password. Same clouds as an online account |
 | Device-only account goes online | The set stays and its owner tag is updated |
-| Merging into an existing account | Sync pauses; choices are shown again before anything is sent |
+| Merging into an existing account | Sync pauses; choices are shown again before anything is sent. Then everything is compared, because neither account's sync knew the other's data |
 | Sign-out | Sync stops. Data on the phone is handled as today. The cloud copy stays. The key stays in the phone's keychain, tied to that account |
 | "Remove this account from this phone" | Sync ends on this phone first. The cloud copy stays unless the patient also chooses to delete it |
 | Account deletion | The synced copy is deleted from every cloud this phone can reach, through the same port as backup. What cannot be reached stays owed and is retried, and the screen says what is left. If deletion is cancelled, sync stays off until turned on again |
-| The synced copy has vanished (deleted elsewhere or in Google's settings) | Never recreated silently. "The synced copy is gone. Start again?" |
+| The synced copy has vanished (deleted elsewhere or in Google's settings) | Never recreated silently. "The synced copy is gone. Start again?" Said only by a phone that has found the copy before; one that joined and has not found it yet says "Not synced yet", because a listing can lag |
+| "Same person?" for a family member | The two are joined like two phones' data: what only one has is kept, blanks remove nothing, and what this phone changed since keeps its own time |
 | Someone else's data in the same cloud | Each account has its own set. Another account's set is never opened, merged or deleted. Shown only as "Another Balsm account syncs here" |
 | Closing a family profile | A change to its card: closed on every phone, data kept, still synced until turned off |
 | Removing a profile | The app has no such action today, only closing. If one is added, it removes the profile's data from the cloud and must say it also goes from the other phones |
@@ -442,16 +483,17 @@ Everything else in `StorageSyncBody`, `KindLocList`, `CategorySyncBody` and `BkP
 `sync` and `sync_*` flags mean Balsm Cloud and stay unused. The kinds that can sync are a list in code that grows by
 phase. With the flag turned off later: nothing syncs, nothing is deleted, and "Delete the synced copy" stays reachable.
 
-**Upgrade.** Only new tables and triggers, created after the existing column patches
-(`_ensurePainSitePk` rebuilds a table and would drop its triggers). Nothing is tracked until sync is turned on.
-Existing items get a starting version; if two phones restored from one backup differ, the item's own date decides where
-it has one, otherwise the difference goes to review. `schemaVersion` handling follows `CODING_STANDARDS.md` §16, with a
-test that upgrades from the previous version. An older app opening the newer database ignores the new tables.
+**Upgrade.** Only new tables and triggers, created after the existing column patches (`_ensurePainSitePk` rebuilds a
+table and would drop its triggers). Nothing is tracked until sync is turned on. Existing items get a starting version
+(section 4, "What counts as changed now"). `schemaVersion` handling follows `CODING_STANDARDS.md` §16, with a test
+that upgrades from the previous version. An older app opening the newer database ignores the new tables.
 
 **Tests.**
 
 - *Merge rules:* every row of the section 4 table, plus random edits in random order giving the same result on all
-  phones.
+  phones, from the same item and from different starting versions.
+- *Random runs:* three phones with medicines and doses, a family member linked and added, kind changes and restores.
+  They must end the same **and** still hold what only one phone knew: phones can agree on having lost something.
 - *Two-phone simulation:* two or three real databases with an in-memory cloud and controlled clocks: offline edits,
   joining, relaying through a third phone, wrong clocks, different choices, off and on again, a phone away for a year.
 - *Failure injection:* a stop after every single cloud call; cloud full; signed out half-way; late listings; two
