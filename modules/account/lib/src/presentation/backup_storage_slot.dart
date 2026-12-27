@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Extension point of the "Storage & sync" screen (`BackupSettingsScreen`):
 /// the storage section the design puts between "Your clouds" and "Restore"
-/// ("What's backed up and synced", then `backup.jsx` BkStorageOverview
+/// ("What's backed up", then `backup.jsx` BkStorageOverview
 /// part="phone": space on this phone by category). Those widgets live in the
 /// app, which this module cannot import, so the app supplies them here.
 ///
@@ -21,7 +21,7 @@ import 'package:material_ui/material_ui.dart';
 /// it, and is only offered when a builder is set.
 final backupStorageSectionProvider = Provider<WidgetBuilder?>((ref) => null);
 
-/// One kind of data that syncs to a cloud, for a cloud's "Syncing here" list:
+/// One kind of data that syncs to a cloud, for a cloud's "What's backed up here" list:
 /// `id` is the category's stable key (`backup.syncing.<id>`), `label` is in
 /// the app's language.
 typedef BackupSyncedCategory = ({String id, IconData icon, String label});

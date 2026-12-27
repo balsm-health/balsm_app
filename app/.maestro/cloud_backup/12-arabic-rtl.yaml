@@ -92,7 +92,7 @@ env:
     timeout: 10000
 - takeScreenshot: 12-storage-sync-ar
 - scrollUntilVisible:
-    element: "ما يُنسخ ويُزامَن"
+    element: "ما يُنسخ احتياطيًا"
     direction: DOWN
 - takeScreenshot: 12-what-syncs-ar
 - scrollUntilVisible:

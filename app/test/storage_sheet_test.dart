@@ -490,7 +490,7 @@ void main() {
         await s.backup.setTarget(BackupTarget.icloud);
         await s.backup.setEnabled(true);
         expect(syncTargetsFor(DataCategory.meds, s, status).contains(StorageTarget.icloud), inCloud);
-        expect(syncedTo(BackupTarget.icloud, s, status).isNotEmpty, inCloud, reason: '"Syncing here" agrees');
+        expect(syncedTo(BackupTarget.icloud, s, status).isNotEmpty, inCloud, reason: 'the cloud page agrees');
         expect(dataLocFor(s, status), loc);
       });
     }

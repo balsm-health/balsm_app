@@ -1181,7 +1181,7 @@ void main() {
       expect(find.text(m().secClouds), findsOneWidget);
     });
 
-    testWidgets('Syncing here lists what syncs to it', (tester) async {
+    testWidgets("What's backed up here lists what the backup holds", (tester) async {
       await pump(
         tester,
         _Prefs(),

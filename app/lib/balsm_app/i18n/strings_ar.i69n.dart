@@ -4433,7 +4433,7 @@ class StorageStrings_ar extends StorageStrings {
   String get ov_legend_other => "ملفات أخرى في Drive";
   String ov_legend_free(String size) => "متاح · $size";
   String get ov_from_google => "أرقام المساحة من Google مباشرة.";
-  String get sync_what => "ما يُنسخ ويُزامَن";
+  String get sync_what => "ما يُنسخ احتياطيًا";
   String get pd_title => "الملفات والبيانات";
   String get pd_intro => "نسختك الاحتياطية تضم دائماً كل الملفات وكل بياناتها.";
   String get pd_intro_next => "ستضم النسخة التالية كل الملفات وكل بياناتها.";

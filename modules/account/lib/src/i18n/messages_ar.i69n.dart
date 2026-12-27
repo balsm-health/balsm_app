@@ -250,10 +250,10 @@ class Messages_ar extends Messages {
   String get backUpToSub => "نسخة مقفلة من كل شيء على هذا الجهاز";
   String get balsmSoonNote =>
       "النسخ إلى بلسم كلاود قريبًا، مقفل بالطريقة نفسها.";
-  String get secSyncingHere => "ما يُزامَن هنا";
-  String get syncingRow => "يُزامَن";
+  String get secSyncingHere => "ما يُنسخ هنا";
+  String get syncingRow => "ضمن نسختك الاحتياطية";
   String get syncingNone =>
-      "لا يُزامَن شيء هنا بعد. راجع «ما يُنسخ ويُزامَن» في التخزين والسحابة.";
+      "لا يُنسخ شيء هنا بعد. راجع «ما يُنسخ احتياطيًا» في التخزين والسحابة.";
   String disconnectTitle(String target) => "فصل $target؟";
   String disconnectLineBackup(String target) =>
       "يتوقف النسخ الاحتياطي. تبقى آخر نسخة في $target ويمكنك الاسترجاع منها أو حذفها لاحقًا.";

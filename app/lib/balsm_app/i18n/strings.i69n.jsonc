@@ -1359,7 +1359,7 @@
     "ov_legend_other": "Other files in Drive",
     "ov_legend_free(String size)": "Free · $size",
     "ov_from_google": "Space numbers come straight from Google.",
-    "sync_what": "What’s backed up and synced",
+    "sync_what": "What’s backed up",
     // Storage & cloud's row and its sheet. n counts the profiles on this
     // device: the patient's own and the family's.
     "pd_title": "Profiles and data",

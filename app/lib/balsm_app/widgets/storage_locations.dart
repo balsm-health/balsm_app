@@ -10,7 +10,7 @@ import '../storage_target.dart';
 import 'badges.dart';
 
 /// Whether this device's journal is in the backup cloud, or on its way there:
-/// what every "Device + iCloud" and "Syncing here" says. Whether the copy
+/// what every "Device + iCloud" and "What's backed up here" says. Whether the copy
 /// there is current is the pill's question (`dataLocFor`), not this one.
 ///
 /// - Backup stopped here ([backupStopsHere]): no.
@@ -79,7 +79,7 @@ List<StorageTarget> syncTargetsFor(DataScope category, PatientAppState s, SyncSt
     ];
 
 /// The kinds of data that sync to the backup cloud [target] now, for that
-/// cloud's "Syncing here" and its row in "Your clouds" (the account module's
+/// cloud's "What's backed up here" and its row in "Your clouds" (the account module's
 /// `BackupCloudSlots.syncing`). Every kind while it holds the backup (the
 /// whole journal goes together), none otherwise ([backupReachesCloud]).
 List<BackupSyncedCategory> syncedTo(BackupTarget target, PatientAppState s, SyncStatus status) {

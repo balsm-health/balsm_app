@@ -36,7 +36,7 @@ String profilesDataLine(PatientAppState s, SyncStatus status, int? count) {
   };
 }
 
-/// "What's backed up and synced": one row, "Profiles and data", opening
+/// "What's backed up": one row, "Profiles and data", opening
 /// [showProfilesAndData]. On Storage & sync and on each cloud's own screen.
 class ProfilesDataSection extends ConsumerWidget {
   const ProfilesDataSection({super.key})
@@ -67,7 +67,7 @@ class ProfilesDataSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackupSectionHeader(icon: LucideIcons.refreshCw, title: st.sync_what),
+        BackupSectionHeader(icon: LucideIcons.layers, title: st.sync_what),
         Semantics(
           identifier: 'storage.profilesData',
           container: true,

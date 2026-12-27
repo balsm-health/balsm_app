@@ -260,10 +260,10 @@ class Messages implements i69n.I69nMessageBundle {
   String get backUpToSub => "A locked copy of everything on this device";
   String get balsmSoonNote =>
       "Backing up to Balsm Cloud is coming soon, locked the same way.";
-  String get secSyncingHere => "Syncing here";
-  String get syncingRow => "Syncing";
+  String get secSyncingHere => "What’s backed up here";
+  String get syncingRow => "Included in your backup";
   String get syncingNone =>
-      "Nothing syncs here yet. See “What’s backed up and synced” in Storage & cloud.";
+      "Nothing is backed up here yet. See “What’s backed up” in Storage & cloud.";
   String disconnectTitle(String target) => "Disconnect $target?";
   String disconnectLineBackup(String target) =>
       "Backup stops. Your last backup stays in $target, and you can still restore it or delete it later.";

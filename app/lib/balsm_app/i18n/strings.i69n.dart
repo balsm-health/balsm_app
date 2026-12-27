@@ -4188,7 +4188,7 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get ov_legend_other => "Other files in Drive";
   String ov_legend_free(String size) => "Free · $size";
   String get ov_from_google => "Space numbers come straight from Google.";
-  String get sync_what => "What’s backed up and synced";
+  String get sync_what => "What’s backed up";
   String get pd_title => "Profiles and data";
   String get pd_intro => "Your backup has every profile and all its data.";
   String get pd_intro_next =>
