@@ -79,6 +79,10 @@ class SyncRun {
   /// Set when something changed under the run: there is more to do.
   bool _isBehind = false;
 
+  /// Set when the cloud had no room for something. What is in it can still be
+  /// read and removed, so the run goes on.
+  bool _isFull = false;
+
   Future<SyncRunResult> call() async {
     final copy = await _accounts.copyIn(cloud);
     if (copy == null) return const SyncRunResult(state: OwnSyncState.off);
@@ -113,20 +117,21 @@ class SyncRun {
 
   Future<SyncRunResult> _run(SyncedCopy copy) async {
     _phone = await _accounts.phoneId();
-    final cloudTime = await _store.serverTime();
+    final (:time, :isKnown) = await _cloudTime();
+    final cloudTime = time;
     if (!await _isItsAccount(copy)) {
       // Before the account was kept: the copy is in another one, or deleted.
       return _all(copy.account == null ? OwnSyncState.notFoundHere : OwnSyncState.otherAccount, copy.policy);
     }
     _correction = ClockCorrection.between(phone: now(), cloud: cloudTime);
-    await _accounts.keepClock(_correction);
+    if (isKnown) await _accounts.keepClock(_correction);
     _objects = CloudObjects(_db, _store, userId: _userId, cloud: cloud, setId: copy.setId);
     // Read again: taking a new phone id forgets where the last look ended.
     final current = (await _accounts.copyIn(cloud))!;
     final listed = await _objects.refresh(current.cursor, cloudTime: cloudTime, relist: current.mustRelist(cloudTime));
-    switch (await _findHeader((await _accounts.copyIn(cloud))!, listed, cloudTime: cloudTime)) {
+    switch (await _findHeader((await _accounts.copyIn(cloud))!, listed, cloudTime: isKnown ? cloudTime : null)) {
       case _Header.opened:
-        await _objects.removeFormerHeaders(cloudTime: cloudTime);
+        if (isKnown) await _objects.removeFormerHeaders(cloudTime: cloudTime);
       case _Header.notYet:
         return _all(OwnSyncState.notSyncedYet, copy.policy);
       case _Header.gone:
@@ -146,8 +151,14 @@ class SyncRun {
     final toRead = tags.entries.where((t) => !isPaused(t.value.scope)).map((t) => t.key).toSet();
     final (:opened, :damaged, :unread) = await _open(toRead);
 
-    await _writePolicy(policy);
+    var isPolicySent = await _fits(() => _writePolicy(policy));
     final unknown = await _merge(opened);
+    if (_isFull) {
+      // Room first: what was turned off, then the choice that says so.
+      await _removeFormer(policy);
+      _isFull = false;
+      isPolicySent = isPolicySent || await _fits(() => _writePolicy(policy));
+    }
     final nowPaused = await _capture.paused();
     final mine = tags.entries
         .where((t) => !nowPaused.contains((kind: t.value.scope.kind, profile: t.value.scope.profile)))
@@ -155,7 +166,8 @@ class SyncRun {
     await inTurn(mine.indexed, (t) async {
       final (index, MapEntry(key: tag, value: bucket)) = t;
       await watch.report(SyncStep.sending, index, mine.length);
-      await _writeBucket(bucket.scope, bucket.index, tag);
+      // Without the choices nothing may be sent.
+      if (isPolicySent && !_isFull) await _fits(() => _writeBucket(bucket.scope, bucket.index, tag));
     });
     await _removeFormer(policy);
 
@@ -171,9 +183,11 @@ class SyncRun {
                 ? OwnSyncState.pausedDeletions
                 : damaged.any((o) => tags[o.tag]?.scope == s)
                     ? OwnSyncState.failed
-                    : _isBehind || unread.isNotEmpty || stale.contains(s) || unknown.contains(s.profile)
+                    : _isBehind || unread.isNotEmpty || unknown.contains(s.profile)
                         ? OwnSyncState.notSyncedYet
-                        : OwnSyncState.synced,
+                        : stale.contains(s)
+                            ? (_isFull ? OwnSyncState.cloudFull : OwnSyncState.notSyncedYet)
+                            : OwnSyncState.synced,
           ),
         );
     final turnedOff = _turnedOffElsewhere(before, policy);
@@ -188,8 +202,32 @@ class SyncRun {
       scopes: all,
       unknownProfiles: unknown.toList(),
       hasNews: opened.isNotEmpty,
+      hasRead: !isDamaged && unread.isEmpty && unknown.isEmpty,
       syncedAt: isSynced ? _correction.apply(now()) : null,
     );
+  }
+
+  /// The time in the cloud. iCloud tells it only by what it stores; when it
+  /// is full, the time is this phone's, as far as that was off when it was
+  /// last known. That is enough to read and to remove by.
+  Future<({DateTime time, bool isKnown})> _cloudTime() async {
+    try {
+      return (time: await _store.serverTime(), isKnown: true);
+    } on SyncStoreFullException {
+      _isFull = true;
+      return (time: await _accounts.cloudTime(now()), isKnown: false);
+    }
+  }
+
+  /// Whether there was room for what [write] stores.
+  Future<bool> _fits(Future<void> Function() write) async {
+    try {
+      await write();
+      return true;
+    } on SyncStoreFullException {
+      _isFull = true;
+      return false;
+    }
   }
 
   /// Those who take part and have to agree first, by their id in the cloud.
@@ -219,7 +257,9 @@ class SyncRun {
       };
 
   /// Whether the copy is still there. Throws when [keys] do not open it.
-  Future<_Header> _findHeader(SyncedCopy copy, ListedHeader listed, {required DateTime cloudTime}) async {
+  /// Without the cloud's own time nothing is concluded from how long it was
+  /// missing.
+  Future<_Header> _findHeader(SyncedCopy copy, ListedHeader listed, {required DateTime? cloudTime}) async {
     final headers = await _objects.tagged(SyncSetHeader.tag);
     // One that was replaced is named as removed while the new one is there.
     final isSure = listed != ListedHeader.leftOut && copy.missingSince == null;
@@ -243,7 +283,7 @@ class SyncRun {
   /// No listing shows the header. It is gone only when a listing named it as
   /// removed, or when the cloud has none twice, in runs far enough apart for
   /// one that lags to have caught up. Until then nothing is deleted.
-  Future<_Header> _missingHeader(SyncedCopy copy, ListedHeader listed, {required DateTime cloudTime}) async {
+  Future<_Header> _missingHeader(SyncedCopy copy, ListedHeader listed, {required DateTime? cloudTime}) async {
     if (!copy.wasSeen) return _Header.notYet;
     if (listed == ListedHeader.removed || copy.isGone) {
       await _accounts.setGone(cloud);
@@ -257,6 +297,7 @@ class SyncRun {
       await _accounts.setSeen(cloud, header: name);
       return _Header.opened;
     }
+    if (cloudTime == null) return _Header.notYet;
     final since = copy.missingSince;
     if (since == null) await _accounts.setMissing(cloud, since: cloudTime);
     if (since == null || cloudTime.difference(since) < listingDelay) return _Header.notYet;

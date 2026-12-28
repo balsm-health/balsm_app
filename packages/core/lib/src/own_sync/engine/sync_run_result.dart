@@ -10,6 +10,7 @@ class SyncRunResult {
     this.scopes = const [],
     this.unknownProfiles = const [],
     this.hasNews = false,
+    this.hasRead = false,
     this.syncedAt,
     this.error,
   });
@@ -30,6 +31,10 @@ class SyncRunResult {
   /// the screens have to read it again.
   final bool hasNews;
 
+  /// Whether everything in the cloud was read and taken in. A cloud that is
+  /// full may still have been.
+  final bool hasRead;
+
   /// By the cloud's clock; null unless all is synced.
   final DateTime? syncedAt;
 
@@ -46,6 +51,7 @@ class SyncRunResult {
         scopes: scopes,
         unknownProfiles: unknownProfiles,
         hasNews: true,
+        hasRead: hasRead,
         syncedAt: syncedAt,
         error: error,
       );

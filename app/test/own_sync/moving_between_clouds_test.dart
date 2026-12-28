@@ -192,6 +192,43 @@ void main() {
     });
   });
 
+  group('from a cloud that is full', () {
+    /// iCloud takes nothing, not even the record that tells its time.
+    void fillUp({bool isReadable = true}) => inICloud.onCall = (call, {required done}) => switch (call) {
+          'put' || 'time' => throw const SyncStoreFullException(),
+          'get' when !isReadable => throw const SyncStoreFullException(),
+          _ => null,
+        };
+    Future<void> moveBack() => a.controller.choose({icloud: false, drive: true}, [SyncKind.care]);
+
+    setUp(() async {
+      await move();
+      final b = await anotherIPhone();
+      await b.addProvider('from-b');
+      await b.controller.syncNow();
+    });
+
+    test('takes along what another phone had sent there', () async {
+      fillUp();
+      await moveBack();
+      final android = await SyncPhone.create(inDrive, name: 'c');
+      await android.joinWith();
+      expect(await android.providers(), ['from-b', 'x']);
+    });
+
+    test('is finished, and frees the space', () async {
+      fillUp();
+      await moveBack();
+      expect(isChosenIn(icloud), isFalse);
+    });
+
+    test('is not finished while that could not be read', () async {
+      fillUp(isReadable: false);
+      await moveBack();
+      expect(isChosenIn(icloud), isTrue);
+    });
+  });
+
   test('what cannot be read back from the new cloud is not taken off the former one', () async {
     final before = inICloud.objectsOf(_setIn(a, icloud)).keys.toSet();
     // Uploaded, but not to be had again: the check has to see that.

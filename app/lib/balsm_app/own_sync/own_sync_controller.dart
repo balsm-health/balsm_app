@@ -434,8 +434,14 @@ class OwnSyncController extends Notifier<OwnSync> {
           isRunning: false,
           hasChanges: state.hasChanges,
         );
-    // A full cloud takes nothing more, but what it has was read.
-    final isRead = move.from.keys.every((c) => const {OwnSyncState.synced, OwnSyncState.cloudFull}.contains(now(c)));
+    // A full cloud takes nothing more, but what it has may well have been read.
+    final isRead = move.from.keys.every(
+      (c) => switch (now(c)) {
+        OwnSyncState.synced => true,
+        OwnSyncState.cloudFull => state.clouds[c]!.result?.hasRead ?? false,
+        _ => false,
+      },
+    );
     if (!isRead || move.to.keys.any((c) => now(c) != OwnSyncState.synced)) return false;
     final looks = await Future.wait(
       move.to.entries.map((to) => _isAllThere(work, cloud: to.key, setId: to.value, kinds: move.kinds)),
