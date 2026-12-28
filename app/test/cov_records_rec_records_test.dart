@@ -531,7 +531,7 @@ void main() {
       expect(await store.exists(saved.filePath!), isTrue);
     });
 
-    testWidgets('editing keeps the attachment on show, and a vanished record says save failed', (tester) async {
+    testWidgets('editing keeps the attachment on show, and a vanished record says it was deleted', (tester) async {
       final record = _rec('one', filePath: 'mem/a.png', fileType: 'Image');
       await openAdd(tester, initial: record);
       final r = s.strings.records;
@@ -541,7 +541,7 @@ void main() {
       await tester.ensureVisible(find.text(r.rec_save_changes));
       await tester.tap(find.text(r.rec_save_changes));
       await tester.pumpAndSettle();
-      expect(find.text(r.rec_save_failed(s.gender)), findsOne);
+      expect(find.text(s.strings.common.deleted_meanwhile), findsOne);
       expect(find.text(r.rec_save_changes), findsOne);
     });
 
