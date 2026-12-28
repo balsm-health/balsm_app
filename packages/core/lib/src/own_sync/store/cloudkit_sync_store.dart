@@ -40,9 +40,9 @@ class CloudKitSyncStore implements ReplacingSyncStore {
 
   /// How long the plugin may wait for iCloud. While iOS wants the password of
   /// the Apple Account a call is never answered, and sync holds up a restore.
-  static const _accountLimit = (quiet: Duration(seconds: 30), atMost: Duration(seconds: 30));
-  static const _limit = (quiet: Duration(minutes: 1), atMost: Duration(minutes: 2));
-  static const _listingLimit = (quiet: Duration(minutes: 1), atMost: Duration(minutes: 10));
+  static const _Limit _accountLimit = (quiet: Duration(seconds: 30), atMost: Duration(seconds: 30));
+  static const _Limit _limit = (quiet: Duration(minutes: 1), atMost: Duration(minutes: 2));
+  static const _Limit _listingLimit = (quiet: Duration(minutes: 1), atMost: Duration(minutes: 10));
 
   /// Bytes kept in the record itself come and go without a sign of life.
   static final _Limit _readingLimit = (

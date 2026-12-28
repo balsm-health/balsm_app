@@ -100,6 +100,7 @@ class OwnSyncTriggers with WidgetsBindingObserver {
         OwnSyncState.cloudFull,
         OwnSyncState.signedOut,
         OwnSyncState.otherAccount,
+        OwnSyncState.notFoundHere,
         OwnSyncState.notAnswering,
       }.contains(cloud.result?.state);
 
@@ -115,7 +116,7 @@ class OwnSyncTriggers with WidgetsBindingObserver {
     final ports = _ref.read(ownSyncPortsProvider);
     if (ports == null) return;
     try {
-      await OwnSyncOwed(ports).retry(inUse: await syncedCopiesInUse(_ref.read(appDatabaseProvider)));
+      await OwnSyncOwed(ports, _ref.read(appDatabaseProvider)).retryAlone();
     } on Object {
       // At the next start.
     }

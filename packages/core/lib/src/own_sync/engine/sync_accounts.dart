@@ -61,6 +61,10 @@ class SyncedCopy {
 Future<Set<String>> syncedCopiesInUse(GeneratedDatabase db) async =>
     (await db.customSelect('SELECT set_id FROM own_sync_cloud').get()).map((r) => r.read<String>('set_id')).toSet();
 
+/// The random id of this installation's database: another one after Balsm was
+/// installed again, or a backup was restored.
+Future<String> ownSyncInstallation(GeneratedDatabase db) => SyncAccounts(db, '').phoneId();
+
 /// What one account's sync is set to on this phone.
 class SyncAccounts {
   const SyncAccounts(this._db, this._userId);

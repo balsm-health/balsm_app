@@ -7043,6 +7043,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String st_signed_out(String cloud) => "Signed out of $cloud. Not syncing";
   String st_other_account(String cloud) =>
       "Signed in to another $cloud account. Not syncing";
+  String st_not_found(String cloud) => "The synced copy isn’t in this $cloud";
   String st_not_answering(String cloud) =>
       "$cloud isn’t answering. Not syncing";
   String st_full(String cloud) => "$cloud is full. Not syncing";
@@ -7259,6 +7260,15 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get at_other_btn => "Choose account";
   String get at_other_icloud =>
       "Your synced copy is in a different iCloud account. Nothing is sent or deleted until you switch back in the iPhone’s Settings.";
+  String get at_not_found_body =>
+      "It may be in another account, or it was deleted. Balsm can’t tell which. Your data is still on this device. Go back to the other account, start again with a new copy, or turn sync off here.";
+  String get at_not_found_again =>
+      "Balsm makes a new synced copy here. If the old one is in another account, it stays there. Your other phones have to join the new one with the password.";
+  String at_left_title(String cloud) =>
+      "An old synced copy may still be in $cloud";
+  String get at_left_body =>
+      "It is from before Balsm was installed again on this phone. Keep it if another phone syncs with it, or if it may have data that you need. Once deleted, it can’t be brought back.";
+  String get at_left_delete => "Delete it";
   String get at_gone_title => "The synced copy is gone";
   String at_gone_body(String cloud) =>
       "It was deleted on another phone or in $cloud. Your data is still on this device. Start again with a new copy?";
@@ -7423,6 +7433,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return st_signed_out;
       case 'st_other_account':
         return st_other_account;
+      case 'st_not_found':
+        return st_not_found;
       case 'st_not_answering':
         return st_not_answering;
       case 'st_full':
@@ -7747,6 +7759,16 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return at_other_btn;
       case 'at_other_icloud':
         return at_other_icloud;
+      case 'at_not_found_body':
+        return at_not_found_body;
+      case 'at_not_found_again':
+        return at_not_found_again;
+      case 'at_left_title':
+        return at_left_title;
+      case 'at_left_body':
+        return at_left_body;
+      case 'at_left_delete':
+        return at_left_delete;
       case 'at_gone_title':
         return at_gone_title;
       case 'at_gone_body':

@@ -7411,6 +7411,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "تم تسجيل الخروج من $cloud. المزامنة متوقفة";
   String st_other_account(String cloud) =>
       "الهاتف على حساب $cloud آخر. المزامنة متوقفة";
+  String st_not_found(String cloud) => "النسخة المتزامنة ليست في $cloud هذا";
   String st_not_answering(String cloud) => "لا يستجيب $cloud. المزامنة متوقفة";
   String st_full(String cloud) => "مساحة $cloud ممتلئة. المزامنة متوقفة";
   String get st_failed => "تعذّرت المزامنة. ستُعاد المحاولة";
@@ -7628,6 +7629,15 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get at_other_btn => "اختيار الحساب";
   String get at_other_icloud =>
       "نسختك في حساب آي كلاود آخر. لن يُرسل أو يُحذف أي شيء قبل العودة إليه من إعدادات الآيفون.";
+  String get at_not_found_body =>
+      "ربما هي في حساب آخر، وربما حُذفت. لا يستطيع بلسم معرفة ذلك. ما زالت بياناتك على هذا الجهاز. يمكن الرجوع إلى الحساب الآخر، أو البدء من جديد بنسخة جديدة، أو إيقاف المزامنة هنا.";
+  String get at_not_found_again =>
+      "ينشئ بلسم نسخة متزامنة جديدة هنا. وإن كانت القديمة في حساب آخر، فستبقى هناك. وتحتاج هواتفك الأخرى إلى الانضمام إلى الجديدة بكلمة المرور.";
+  String at_left_title(String cloud) =>
+      "ربما ما زالت نسخة متزامنة قديمة في $cloud";
+  String get at_left_body =>
+      "هي من قبل إعادة تثبيت بلسم على هذا الهاتف. يُفضَّل إبقاؤها إن كان هاتف آخر يستخدمها، أو إن كانت فيها بيانات تحتاجها. لا يمكن استعادتها بعد الحذف.";
+  String get at_left_delete => "حذفها";
   String get at_gone_title => "النسخة المتزامنة لم تعد موجودة";
   String at_gone_body(String cloud) =>
       "حُذفت من هاتف آخر أو من $cloud. ما زالت بياناتك على هذا الجهاز. هل نبدأ بنسخة جديدة؟";
@@ -7803,6 +7813,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return st_signed_out;
       case 'st_other_account':
         return st_other_account;
+      case 'st_not_found':
+        return st_not_found;
       case 'st_not_answering':
         return st_not_answering;
       case 'st_full':
@@ -8127,6 +8139,16 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return at_other_btn;
       case 'at_other_icloud':
         return at_other_icloud;
+      case 'at_not_found_body':
+        return at_not_found_body;
+      case 'at_not_found_again':
+        return at_not_found_again;
+      case 'at_left_title':
+        return at_left_title;
+      case 'at_left_body':
+        return at_left_body;
+      case 'at_left_delete':
+        return at_left_delete;
       case 'at_gone_title':
         return at_gone_title;
       case 'at_gone_body':

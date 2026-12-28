@@ -99,9 +99,10 @@ class OwnSyncEngine {
   /// Makes a new, empty synced copy in [store]. Nothing syncs until the
   /// patient chooses ([updatePolicy]).
   ///
-  /// [keep] puts the keys in the phone's secure storage, before anything here
-  /// relies on them; when it fails, nothing was turned on. Ended through
-  /// [watch], sync stays on, and the next [run] carries on.
+  /// [keep] puts the keys in the phone's secure storage before anything is in
+  /// the cloud; when it, or anything after it, fails, nothing was turned on.
+  /// The caller may have to delete the new copy then: here that is only tried.
+  /// Ended through [watch], sync stays on, and the next [run] carries on.
   ///
   /// [choices]: what syncs from the start. With [replaces] the new copy takes
   /// the place of the one in use, in one step; until then nothing changes.
@@ -112,7 +113,7 @@ class OwnSyncEngine {
     required String ownerTag,
     String? password,
     RecoveryKey? recovery,
-    Future<void> Function(String setId, SyncKeys keys)? keep,
+    Future<void> Function(String setId, SyncKeys keys, String account)? keep,
     SyncPolicy Function(SyncPolicy policy, PolicyEdits edits)? choices,
     bool replaces = false,
     SyncWatch watch = const SyncWatch(),
@@ -124,29 +125,62 @@ class OwnSyncEngine {
         final setId = _newId();
         final account = await store.accountId();
         final header = await SyncSetHeader.create(keys, ownerTag: ownerTag, password: password, recovery: recovery);
-        final made =
-            await store.putNew(setId, name: await store.newName(), tag: SyncSetHeader.tag, bytes: header.encode());
+        final name = await store.newName();
+        await keep?.call(setId, keys, account);
         try {
-          await keep?.call(setId, keys);
-        } on Object {
-          await store.delete(setId, made.name);
+          final made = await store.putNew(setId, name: name, tag: SyncSetHeader.tag, bytes: header.encode());
+          await _use(
+            store,
+            cloud: cloud,
+            setId: setId,
+            account: account,
+            header: made,
+            choices: choices,
+            replaces: replaces,
+          );
+        } on Object catch (e) {
+          // One that does not answer would only be waited for again.
+          if (e is! SyncNotAnsweringException) await _abandon(store, setId, name);
           rethrow;
         }
-        final cloudTime = await store.serverTime();
-        final edits = PolicyEdits._(cloudTime, await _accounts.phoneId());
-        final empty = edits.member(SyncPolicy.empty(baseScope: _newId()), SyncPolicy.selfProfile, isOn: true);
-        final policy = choices?.call(empty, edits) ?? empty;
-        final clock = ClockCorrection.between(phone: _now(), cloud: cloudTime);
-        await _db.transaction(() async {
-          if (replaces) await _accounts.stopUsing(cloud);
-          await _accounts.use(cloud, setId: setId, account: account, policy: policy, isJoined: true);
-          await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: setId).rememberHeader(made);
-          await _accounts.setSeen(cloud, header: made.name);
-          await _accounts.keepClock(clock);
-        });
         await _firstLook(watch);
         return (setId: setId, keys: keys);
       });
+
+  /// Whether or not the first object of a copy nobody uses arrived.
+  Future<void> _abandon(SyncStore store, String setId, String name) async {
+    try {
+      await store.delete(setId, name);
+    } on SyncStoreException {
+      // The caller tries again.
+    }
+  }
+
+  /// The new copy with [header] takes its place, all in one step. The time in
+  /// the cloud is that of the object just stored: nothing more can go wrong
+  /// there.
+  Future<void> _use(
+    SyncStore store, {
+    required String cloud,
+    required String setId,
+    required String account,
+    required SyncObjectInfo header,
+    required SyncPolicy Function(SyncPolicy policy, PolicyEdits edits)? choices,
+    required bool replaces,
+  }) async {
+    final cloudTime = header.createdAt;
+    final edits = PolicyEdits._(cloudTime, await _accounts.phoneId());
+    final empty = edits.member(SyncPolicy.empty(baseScope: _newId()), SyncPolicy.selfProfile, isOn: true);
+    final policy = choices?.call(empty, edits) ?? empty;
+    final clock = ClockCorrection.between(phone: _now(), cloud: cloudTime);
+    await _db.transaction(() async {
+      if (replaces) await _accounts.stopUsing(cloud);
+      await _accounts.use(cloud, setId: setId, account: account, policy: policy, isJoined: true);
+      await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: setId).rememberHeader(header);
+      await _accounts.setSeen(cloud, header: header.name);
+      await _accounts.keepClock(clock);
+    });
+  }
 
   /// Uses a copy another phone made, after the patient said it is theirs.
   /// [account] is the one it was found in ([FoundCopy.account]).

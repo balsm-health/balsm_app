@@ -104,6 +104,10 @@ void main() {
       expect(await account(), [null]);
     });
 
+    test('is not said to be in another account: it may have been deleted', () async {
+      expect((await syncElsewhere()).state, OwnSyncState.notFoundHere);
+    });
+
     test('sends nothing to that one', () async {
       await syncElsewhere();
       expect(other.objectsOf(setId()), isEmpty);

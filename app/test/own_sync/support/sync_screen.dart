@@ -74,6 +74,7 @@ OwnSync syncing(
   List<({String kind, String profile, int missing})> paused = const [],
   List<SyncReview> reviews = const [],
   List<UnknownProfile> unknownProfiles = const [],
+  List<OwnSyncCopy> leftBehind = const [],
 }) =>
     OwnSync(
       isAllowed: isAllowed,
@@ -110,6 +111,7 @@ OwnSync syncing(
       paused: paused,
       reviews: reviews,
       unknownProfiles: unknownProfiles,
+      leftBehind: leftBehind,
       runningIn: runningIn,
       progress: progress,
       isStopped: isStopped,
@@ -191,6 +193,8 @@ class RecordingSync extends OwnSyncController {
   @override
   Future<void> answerPaused(({String kind, String profile, int missing}) paused, {required bool onPurpose}) =>
       _ask('on purpose $onPurpose');
+  @override
+  Future<void> answerLeftBehind(OwnSyncCopy copy, {required bool deletes}) => _ask('left behind, deletes $deletes');
   @override
   Future<void> answerDeletion(SyncReview review, {required bool keep}) => _ask('keep $keep');
   @override

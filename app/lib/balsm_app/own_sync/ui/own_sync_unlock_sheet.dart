@@ -53,14 +53,23 @@ Future<void> keepOwnSyncPassword(WidgetRef ref, PatientAppState s, String passwo
 
 /// "Start again": a new copy with a new key, after asking and with a
 /// password. False when the patient left.
-Future<bool> startOwnSyncAgain(BuildContext context, WidgetRef ref, PatientAppState s, StorageTarget cloud) async {
+///
+/// [isFound] is false when the former copy may be in another account: it is
+/// left alone then, wherever it is.
+Future<bool> startOwnSyncAgain(
+  BuildContext context,
+  WidgetRef ref,
+  PatientAppState s,
+  StorageTarget cloud, {
+  bool isFound = true,
+}) async {
   final t = s.strings.own_sync;
   final controller = ref.read(ownSyncProvider.notifier);
   final goesOn = await askOwnSync<bool>(
     context,
     s,
-    title: t.cl_new_key,
-    body: t.cl_new_key_body,
+    title: isFound ? t.cl_new_key : t.at_gone_btn,
+    body: isFound ? t.cl_new_key_body : t.at_not_found_again,
     answers: [(id: 'again', label: t.cl_new_key_btn, value: true, variant: BtnVariant.primary)],
     cancel: t.cl_cancel,
   );

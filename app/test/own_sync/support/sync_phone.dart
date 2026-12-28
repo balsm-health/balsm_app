@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
+import 'package:app/balsm_app/own_sync/own_sync_owed.dart';
 import 'package:app/balsm_app/own_sync/own_sync_ports.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:core/core.dart';
@@ -18,6 +19,9 @@ const StorageTarget icloud = StorageTarget.icloud;
 
 class MemoryKV implements KeyValueDataSource {
   final Map<String, Object?> _values = {};
+
+  @override
+  Future<void> clear() async => _values.clear();
 
   @override
   Future<T?> get<T>(String key) async => _values[key] as T?;
@@ -44,10 +48,7 @@ class SyncPhone {
     String name = 'a',
     String user = 'user',
   }) async {
-    final db = AppDatabase(NativeDatabase.memory());
-    await db.customStatement(
-      "INSERT INTO health_profile (id, user_id, is_self, updated_at) VALUES ('self-$name', '$user', 1, '1')",
-    );
+    final db = await _newDatabase(name, user);
     final phone = SyncPhone._(
       name,
       cloud,
@@ -62,6 +63,14 @@ class SyncPhone {
     return phone;
   }
 
+  static Future<AppDatabase> _newDatabase(String name, String user) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await db.customStatement(
+      "INSERT INTO health_profile (id, user_id, is_self, updated_at) VALUES ('self-$name', '$user', 1, '1')",
+    );
+    return db;
+  }
+
   final String name;
   final MemorySyncStore cloud;
 
@@ -70,7 +79,7 @@ class SyncPhone {
 
   /// Another account of the same provider, when the phone changed to it.
   MemorySyncStore? signedInTo;
-  final AppDatabase db;
+  AppDatabase db;
   final Directory folder;
   final FeatureFlags flags;
   UserId? user;
@@ -114,11 +123,24 @@ class SyncPhone {
     await refresh();
   }
 
+  /// Balsm was deleted and installed again. The iPhone's Keychain outlives
+  /// that; the database and the preferences do not.
+  Future<void> reinstall() async {
+    container.dispose();
+    await db.close();
+    await kv.clear();
+    db = await _newDatabase(name, user!.value);
+    _container = null;
+    await refresh();
+  }
+
   BackupRunLock lock() => BackupRunLock(File('${folder.path}/run.lock'));
 
   OwnSync get sync => container.read(ownSyncProvider);
   OwnSyncController get controller => container.read(ownSyncProvider.notifier);
   SyncPolicy get policy => sync.clouds[drive]!.policy!;
+
+  OwnSyncOwed get owed => OwnSyncOwed(ports, db);
 
   Future<void> refresh() => controller.refresh();
 

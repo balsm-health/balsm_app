@@ -109,6 +109,49 @@ void main() {
     });
   });
 
+  group('a copy that is not in this account, from before the account was kept,', () {
+    final lost = syncing(careForAll, state: OwnSyncState.notFoundHere);
+
+    testWidgets('may be in another account or deleted', (tester) async {
+      await attention(tester, lost);
+      expect(find.textContaining('It may be in another account, or it was deleted.'), findsOneWidget);
+    });
+
+    for (final (answer, asked) in [
+      ('choose', ['choose account', 'sync now']),
+      ('stop', ['stop here']),
+    ]) {
+      testWidgets('answer: $answer', (tester) async {
+        final screen = await attention(tester, lost);
+        await tapId(tester, 'ownSync.card.notFound.$answer');
+        expect(screen.sync.asked, asked);
+      });
+    }
+
+    testWidgets('starting again does not say that it is deleted', (tester) async {
+      await attention(tester, lost);
+      await tapId(tester, 'ownSync.card.notFound.again');
+      expect(find.textContaining('If the old one is in another account, it stays there.'), findsOneWidget);
+    });
+  });
+
+  group('a copy that an earlier installation was to delete', () {
+    final left = syncing(careForAll, leftBehind: [(cloud: drive, setId: 'old', account: 'account')]);
+
+    testWidgets('is asked about', (tester) async {
+      await attention(tester, left);
+      expect(find.textContaining('An old synced copy may still be in Google Drive'), findsOneWidget);
+    });
+
+    for (final (answer, deletes) in [('keep', false), ('delete', true)]) {
+      testWidgets('answer: $answer', (tester) async {
+        final screen = await attention(tester, left);
+        await tapId(tester, 'ownSync.card.left.old.$answer');
+        expect(screen.sync.asked, ['left behind, deletes $deletes']);
+      });
+    }
+  });
+
   testWidgets('a copy that is gone is not made again unasked', (tester) async {
     await attention(tester, syncing(careForAll, state: OwnSyncState.copyGone));
     await tapId(tester, 'ownSync.card.gone.again');

@@ -114,7 +114,10 @@ class SyncRun {
   Future<SyncRunResult> _run(SyncedCopy copy) async {
     _phone = await _accounts.phoneId();
     final cloudTime = await _store.serverTime();
-    if (!await _isItsAccount(copy)) throw const SyncOtherAccountException();
+    if (!await _isItsAccount(copy)) {
+      // Before the account was kept: the copy is in another one, or deleted.
+      return _all(copy.account == null ? OwnSyncState.notFoundHere : OwnSyncState.otherAccount, copy.policy);
+    }
     _correction = ClockCorrection.between(phone: now(), cloud: cloudTime);
     await _accounts.keepClock(_correction);
     _objects = CloudObjects(_db, _store, userId: _userId, cloud: cloud, setId: copy.setId);

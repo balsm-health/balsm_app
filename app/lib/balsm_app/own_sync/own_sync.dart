@@ -4,6 +4,10 @@ import 'package:flutter/foundation.dart';
 import '../storage_target.dart';
 import 'own_sync_move.dart';
 
+/// A synced copy and the provider's account it is in; null for one made before
+/// that was kept.
+typedef OwnSyncCopy = ({StorageTarget cloud, String setId, String? account});
+
 /// The kinds of data that sync in this version of the app. It grows by phase
 /// (`docs/superpowers/plans/2026-12-27-own-cloud-sync.md`); a kind that is not
 /// here says in words that it cannot sync yet.
@@ -90,6 +94,7 @@ class OwnSync {
     this.reviews = const [],
     this.unknownProfiles = const [],
     this.owed = const {},
+    this.leftBehind = const [],
     this.moves = const [],
     this.addsNewProfiles = true,
     this.hasStopped = false,
@@ -126,6 +131,10 @@ class OwnSync {
   /// The clouds with a copy that is still to be deleted: they could not be
   /// reached yet.
   final Set<StorageTarget> owed;
+
+  /// Copies that an earlier installation of Balsm was to delete. Whether they
+  /// may go is for the patient to say.
+  final List<OwnSyncCopy> leftBehind;
 
   /// Kinds on their way to another cloud: the former one keeps its copy until
   /// the new one has all of it.
@@ -228,6 +237,7 @@ class OwnSync {
         reviews: reviews,
         unknownProfiles: unknownProfiles,
         owed: owed,
+        leftBehind: leftBehind,
         moves: moves ?? this.moves,
         addsNewProfiles: addsNewProfiles,
         hasStopped: hasStopped,

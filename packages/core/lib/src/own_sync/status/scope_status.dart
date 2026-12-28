@@ -12,6 +12,10 @@ enum OwnSyncState {
   needsAgreement,
   signedOut,
   otherAccount,
+
+  /// Not in this account. Which one it was in was never kept, so it may be in
+  /// another, or deleted.
+  notFoundHere,
   notAnswering,
   cloudFull,
   failed,

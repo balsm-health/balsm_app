@@ -48,6 +48,8 @@ class FakeBalsmApiController extends BalsmApiController {
 class FakeSecureStorage extends SecureStorageWrapper {
   final _store = <String, String>{};
 
+  Iterable<String> get keys => _store.keys;
+
   @override
   Future<String?> readToken(String key) async => _store[key];
 

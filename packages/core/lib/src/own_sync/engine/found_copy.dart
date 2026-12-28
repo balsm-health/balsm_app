@@ -4,6 +4,7 @@ import 'package:meta/meta.dart';
 import '../crypto/sync_exceptions.dart';
 import '../crypto/sync_set_header.dart';
 import '../store/sync_store.dart';
+import 'in_turn.dart';
 
 /// A synced copy that is in the patient's cloud, before this phone uses it.
 @immutable
@@ -34,6 +35,18 @@ Future<List<FoundCopy>> findSyncedCopies(SyncStore store) async {
       // A changed password leaves the former header there for a while.
       .map((headers) => maxBy(headers, (h) => h.object.createdAt)!);
   return newest.map((h) => _read(h, account)).nonNulls.sorted((a, b) => b.madeAt.compareTo(a.madeAt));
+}
+
+/// The one of [copies], newest first, to use: the newest that anything was
+/// written to beside its first object. One that has nothing more is what is
+/// left when turning sync on, or starting again, broke off.
+Future<FoundCopy?> pickSyncedCopy(SyncStore store, Iterable<FoundCopy> copies) async {
+  if (copies.length < 2) return copies.firstOrNull;
+  final filled = await inTurn(
+    copies,
+    (c) async => (await store.changes(c.setId, null)).present.any((o) => o.tag != SyncSetHeader.tag) ? c : null,
+  );
+  return filled.nonNulls.firstOrNull ?? copies.first;
 }
 
 FoundCopy? _read(FoundHeader found, String account) {

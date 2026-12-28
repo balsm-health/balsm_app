@@ -15,7 +15,7 @@ import 'own_sync_unlock_sheet.dart';
 import 'own_sync_words.dart';
 
 /// Everything about sync that waits for the patient, each with its answers:
-/// the password, a copy that is gone, two accounts that became one, "Were
+/// the password, a copy that is gone or cannot be found, two accounts that became one, "Were
 /// these deleted on purpose?", "Same person?" and "Changed on two phones".
 /// Empty when nothing waits.
 class OwnSyncAttention extends ConsumerWidget {
@@ -86,6 +86,29 @@ class OwnSyncAttention extends ConsumerWidget {
             ],
           ),
         ),
+        ...having(OwnSyncState.notFoundHere).map(
+          (cloud) => OwnSyncAttentionCard(
+            s: s,
+            cloud: cloud,
+            id: 'notFound',
+            title: t.st_not_found(s.cloudName(cloud)),
+            body: t.at_not_found_body,
+            answers: [
+              (
+                id: 'choose',
+                label: cloud == StorageTarget.icloud ? t.er_retry : t.at_other_btn,
+                onTap: () async =>
+                    await controller.connect(cloud, otherAccount: true) ? await controller.syncNow() : null,
+              ),
+              (
+                id: 'again',
+                label: t.at_gone_btn,
+                onTap: () => startOwnSyncAgain(context, ref, s, cloud, isFound: false)
+              ),
+              (id: 'stop', label: t.at_gone_stop, onTap: () => controller.stopHere(cloud)),
+            ],
+          ),
+        ),
         ...having(OwnSyncState.copyGone).map(
           (cloud) => OwnSyncAttentionCard(
             s: s,
@@ -96,6 +119,19 @@ class OwnSyncAttention extends ConsumerWidget {
             answers: [
               (id: 'again', label: t.at_gone_btn, onTap: () => startOwnSyncAgain(context, ref, s, cloud)),
               (id: 'stop', label: t.at_gone_stop, onTap: () => controller.stopHere(cloud)),
+            ],
+          ),
+        ),
+        ...sync.leftBehind.map(
+          (copy) => OwnSyncAttentionCard(
+            s: s,
+            cloud: copy.cloud,
+            id: 'left.${copy.setId}',
+            title: t.at_left_title(s.cloudName(copy.cloud)),
+            body: t.at_left_body,
+            answers: [
+              (id: 'keep', label: t.ac_rm_keep, onTap: () => controller.answerLeftBehind(copy, deletes: false)),
+              (id: 'delete', label: t.at_left_delete, onTap: () => controller.answerLeftBehind(copy, deletes: true)),
             ],
           ),
         ),

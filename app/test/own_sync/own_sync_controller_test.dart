@@ -2,7 +2,6 @@ import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/own_sync/adult_agreement.dart';
 import 'package:app/balsm_app/own_sync/own_sync_choices.dart';
 import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
-import 'package:app/balsm_app/own_sync/own_sync_owed.dart';
 import 'package:app/balsm_app/own_sync/own_sync_runner.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
@@ -87,6 +86,20 @@ void main() {
       cloud.onCall = (_, {required done}) => throw const SyncOfflineException();
       await expectLater(a.controller.turnOn(drive), throwsA(isA<SyncOfflineException>()));
       expect(a.sync.isOn, isFalse);
+    });
+
+    test('one that breaks off leaves nothing in the cloud', () async {
+      await a.sql("CREATE TRIGGER broken BEFORE INSERT ON own_sync_cloud BEGIN SELECT RAISE(ABORT, 'broken'); END");
+      await a.controller.turnOn(drive, password: 'invented-password').catchError((Object _) {});
+      expect(await cloud.headers(), isEmpty);
+    });
+
+    test('one that is not answered is tidied up at the next start', () async {
+      cloud.onCall = (call, {required done}) => call == 'put' && done ? throw const SyncNotAnsweringException() : null;
+      await a.controller.turnOn(drive, password: 'invented-password').catchError((Object _) {});
+      cloud.onCall = null;
+      await a.owed.retryAlone();
+      expect(await cloud.headers(), isEmpty);
     });
 
     test('with the flag off, nothing can be turned on', () async {
@@ -380,7 +393,133 @@ void main() {
       final former = a.sync.clouds[drive]!.setId;
       cloud.onCall = (call, {required done}) => call == 'delete' ? throw const SyncOfflineException() : null;
       await a.controller.startAgain(drive, password: 'invented-password');
-      expect((await OwnSyncOwed(a.ports).copiesToDelete()).map((c) => c.setId), [former]);
+      expect((await a.owed.copiesToDelete()).map((c) => c.setId), [former]);
+    });
+
+    group('when starting again breaks off once the new first object is stored,', () {
+      late String former;
+
+      /// Everything fails from the moment the first object is stored: also
+      /// taking it back.
+      setUp(() async {
+        former = a.sync.clouds[drive]!.setId;
+        var isStored = false;
+        cloud.onCall = (call, {required done}) {
+          isStored = isStored || (call == 'put' && done);
+          return isStored ? throw const SyncOfflineException() : null;
+        };
+        await a.controller.startAgain(drive, password: 'invented-password').catchError((Object _) {});
+        cloud.onCall = null;
+      });
+
+      test('the former copy is not to be deleted', () async {
+        expect((await a.owed.copiesToDelete()).map((c) => c.setId), isNot(contains(former)));
+      });
+
+      test('nor after a reinstall', () async {
+        await a.reinstall();
+        await a.owed.retryAlone();
+        expect(cloud.objectsOf(former), isNotEmpty);
+      });
+
+      test('the abandoned one goes as soon as it can', () async {
+        await a.owed.retryAlone();
+        expect((await cloud.headers()).map((h) => h.setId), [former]);
+      });
+
+      test('and with it its key', () async {
+        final keys = a.tokens.keys.where((k) => k.contains('own_sync')).length;
+        await a.owed.retryAlone();
+        expect(a.tokens.keys.where((k) => k.contains('own_sync')).length, lessThan(keys));
+      });
+    });
+
+    group('cut short by the end of the app before the new copy is in use,', () {
+      late String former;
+      setUp(() async {
+        former = a.sync.clouds[drive]!.setId;
+        await a.owed.owe([(cloud: drive, setId: former, account: 'account')]);
+      });
+
+      test('the next run drops the note', () async {
+        await a.controller.syncNow();
+        await a.reinstall();
+        expect(await a.owed.copiesToAskAbout(), isEmpty);
+      });
+
+      test('the next start does, too', () async {
+        await a.owed.retryAlone();
+        await a.reinstall();
+        expect(await a.owed.copiesToAskAbout(), isEmpty);
+      });
+
+      test('after a reinstall the copy is not deleted unasked', () async {
+        await a.reinstall();
+        await a.owed.retryAlone();
+        expect(cloud.objectsOf(former), isNotEmpty);
+      });
+
+      test('the patient is asked', () async {
+        await a.reinstall();
+        expect(a.sync.leftBehind.map((c) => c.setId), [former]);
+      });
+
+      test('and it goes when they say so', () async {
+        await a.reinstall();
+        await a.controller.answerLeftBehind(a.sync.leftBehind.single, deletes: true);
+        expect(cloud.objectsOf(former), isEmpty);
+      });
+
+      test('or stays, and they are not asked again', () async {
+        await a.reinstall();
+        await a.controller.answerLeftBehind(a.sync.leftBehind.single, deletes: false);
+        expect(a.sync.leftBehind, isEmpty);
+      });
+
+      test('a copy that is joined again is not asked about', () async {
+        await a.reinstall();
+        await a.joinWith();
+        expect(a.sync.leftBehind, isEmpty);
+      });
+    });
+
+    test('nothing is deleted while a copy is being set up', () async {
+      final setUp = a.lock();
+      await setUp.tryAcquire();
+      await a.owed.owe([(cloud: drive, setId: 'other', account: 'account')]);
+      await a.owed.retryAlone();
+      await setUp.release();
+      expect(await a.owed.copiesToDelete(), hasLength(1));
+    });
+
+    test('a former copy that was never found again is left alone', () async {
+      final former = a.sync.clouds[drive]!.setId;
+      await a.sql('UPDATE own_sync_cloud SET account = NULL');
+      a.signedInTo = MemorySyncStore(now: () => time, account: 'other');
+      await a.controller.startAgain(drive, password: 'invented-password');
+      a.signedInTo = null;
+      await a.owed.retryAlone();
+      expect(cloud.objectsOf(former), isNotEmpty);
+    });
+
+    group('an empty copy, left by one that broke off', () {
+      setUp(() async {
+        final header = await SyncSetHeader.create(SyncKeys.generate(), ownerTag: await backupOwnerTag('user'));
+        await cloud.putNew('empty', name: 'n', tag: SyncSetHeader.tag, bytes: header.encode());
+      });
+
+      test('is not the one to join', () async {
+        expect((await b.controller.find(drive, isDeviceOnly: false)).copy!.setId, a.sync.clouds[drive]!.setId);
+      });
+
+      test('nor is it offered to a device-only account', () async {
+        final other = await SyncPhone.create(cloud, name: 'c', user: 'device-only');
+        expect((await other.controller.find(drive, isDeviceOnly: true)).copy!.setId, a.sync.clouds[drive]!.setId);
+      });
+
+      test('nor is it taken for one of another account', () async {
+        expect((await b.controller.find(drive, isDeviceOnly: false)).hasOthers, isFalse);
+      });
     });
 
     test('starting again deletes the former copy', () async {
@@ -562,7 +701,7 @@ void main() {
       cloud.onCall = (_, {required done}) => throw const SyncOfflineException();
       await end(deletesCopies: true);
       cloud.onCall = null;
-      await OwnSyncOwed(a.ports).retry(inUse: await syncedCopiesInUse(a.db));
+      await a.owed.retry();
       expect(cloud.objectsOf(setId), isEmpty);
     });
 
@@ -570,7 +709,7 @@ void main() {
       final setId = a.sync.clouds[drive]!.setId;
       a.signedInTo = MemorySyncStore(now: () => time, account: 'other');
       await end(deletesCopies: true);
-      expect((await OwnSyncOwed(a.ports).copiesToDelete()).map((c) => c.setId), [setId]);
+      expect((await a.owed.copiesToDelete()).map((c) => c.setId), [setId]);
     });
 
     test('and is done once the right one is back', () async {
@@ -578,7 +717,7 @@ void main() {
       a.signedInTo = MemorySyncStore(now: () => time, account: 'other');
       await end(deletesCopies: true);
       a.signedInTo = null;
-      await OwnSyncOwed(a.ports).retry(inUse: await syncedCopiesInUse(a.db));
+      await a.owed.retry();
       expect(cloud.objectsOf(setId), isEmpty);
     });
 
@@ -601,31 +740,32 @@ void main() {
       test('nothing is left in the cloud', () => expect(cloud.objectsOf(setId), isEmpty));
 
       test('nothing is still to be deleted', () async {
-        expect(await OwnSyncOwed(a.ports).copiesToDelete(), isEmpty);
+        expect(await a.owed.copiesToDelete(), isEmpty);
       });
 
       test('the run ends quietly', () => expect(uncaught, isEmpty));
     });
 
-    test('a deletion that broke off before sync ended is not lost', () async {
+    test('a deletion noted while the copy was in use counts once sync has ended', () async {
       final engine = ownSyncEngineFor(a.db, userId: 'user', allowed: () => true);
-      final runner = OwnSyncRunner(engine: engine, ports: a.ports, userId: 'user');
-      await OwnSyncOwed(a.ports).owe((await runner.copies()).values);
-      expect(await OwnSyncOwed(a.ports).copiesToDelete(), hasLength(1));
+      final runner = OwnSyncRunner(db: a.db, engine: engine, ports: a.ports, userId: 'user');
+      await a.owed.owe((await runner.copies()).values);
+      await engine.stopHere(drive.id);
+      expect(await a.owed.copiesToDelete(), hasLength(1));
     });
 
     test('and deletes nothing while the copy is in use', () async {
       final setId = a.sync.clouds[drive]!.setId;
-      await OwnSyncOwed(a.ports).owe([(cloud: drive, setId: setId, account: 'account')]);
-      await OwnSyncOwed(a.ports).retry(inUse: await syncedCopiesInUse(a.db));
+      await a.owed.owe([(cloud: drive, setId: setId, account: 'account')]);
+      await a.owed.retry();
       expect(cloud.objectsOf(setId), isNotEmpty);
     });
 
     test('"Stop on this phone" takes it back', () async {
       final setId = a.sync.clouds[drive]!.setId;
-      await OwnSyncOwed(a.ports).owe([(cloud: drive, setId: setId, account: 'account')]);
+      await a.owed.owe([(cloud: drive, setId: setId, account: 'account')]);
       await a.controller.stopHere(drive);
-      expect(await OwnSyncOwed(a.ports).copiesToDelete(), isEmpty);
+      expect(await a.owed.copiesToDelete(), isEmpty);
     });
 
     test('signed out, nothing runs', () async {

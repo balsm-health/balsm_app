@@ -15,13 +15,14 @@ class OwnSyncBusyException implements Exception {
 /// Runs sync for one account over all its clouds. Used by the app and by the
 /// background task.
 class OwnSyncRunner {
-  const OwnSyncRunner({required this.engine, required this.ports, required this.userId});
+  const OwnSyncRunner({required this.db, required this.engine, required this.ports, required this.userId});
 
+  final GeneratedDatabase db;
   final OwnSyncEngine engine;
   final OwnSyncPorts ports;
   final String userId;
 
-  OwnSyncOwed get _owed => OwnSyncOwed(ports);
+  OwnSyncOwed get owed => OwnSyncOwed(ports, db);
 
   /// Does [body] with nothing else sending, receiving or restoring.
   Future<T> alone<T>(Future<T> Function() body, {bool waits = true}) async {
@@ -62,7 +63,10 @@ class OwnSyncRunner {
       return Map.fromEntries(await Future.wait(copies.keys.map((c) async => MapEntry(c, await _waiting(c)))));
     }
     try {
-      return await alone(waits: waits, () => _relay(copies, watch));
+      return await alone(waits: waits, () async {
+        await owed.dropInUse();
+        return _relay(copies, watch);
+      });
     } on OwnSyncBusyException {
       return null;
     }
@@ -116,7 +120,7 @@ class OwnSyncRunner {
     final others = (await copies()).values.where((c) => !ownSyncClouds.contains(c.cloud));
     await Future.forEach(others, (copy) async {
       await engine.stopHere(copy.cloud.id);
-      await _owed.leave(copy.setId);
+      await owed.leave(copy.setId);
     });
   }
 
@@ -153,7 +157,7 @@ class OwnSyncRunner {
 
   Future<void> _settle(StorageTarget cloud, String setId, SyncStore store) async {
     try {
-      await _owed.settle(engine, setId, store, cloud: cloud.id, ownerTag: await backupOwnerTag(userId));
+      await owed.settle(engine, setId, store, cloud: cloud.id, ownerTag: await backupOwnerTag(userId));
     } on SyncStoreException {
       // At the next run.
     }

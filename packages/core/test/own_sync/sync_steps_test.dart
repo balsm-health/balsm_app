@@ -92,7 +92,7 @@ void main() {
             cloud: 'drive',
             store: world.drive,
             ownerTag: 'owner',
-            keep: (_, __) async => throw const FormatException('no key store'),
+            keep: (_, __, ___) async => throw const FormatException('no key store'),
           )
           .then<void>((_) {}, onError: (_) {});
       expect(await a.engine.policyOf('drive'), isNull);
@@ -104,7 +104,7 @@ void main() {
             cloud: 'drive',
             store: world.drive,
             ownerTag: 'owner',
-            keep: (_, __) async => throw const FormatException('no key store'),
+            keep: (_, __, ___) async => throw const FormatException('no key store'),
           )
           .then<void>((_) {}, onError: (_) {});
       expect(await world.drive.headers(), isEmpty);

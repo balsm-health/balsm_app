@@ -28,7 +28,7 @@ void main() {
       store: world.drive,
       ownerTag: 'owner',
       replaces: true,
-      keep: (_, __) async => keep?.call(),
+      keep: (_, __, ___) async => keep?.call(),
       choices: (policy, edits) => edits.all(policy, SyncKind.care, isOn: true),
     );
     world.copies[world.drive] = (setId: made.setId, keys: made.keys);
@@ -61,6 +61,40 @@ void main() {
     world.drive.onCall = failing('put');
     await startAgain().catchError((Object _) {});
     expect(await inUse(), former);
+  });
+
+  group('when something goes wrong once its first object is stored,', () {
+    /// Fails call [name] as soon as something new was stored.
+    OnCall failingAfterPut(String name, {bool done = false}) {
+      var isStored = false;
+      return (call, {required done}) {
+        isStored = isStored || (call == 'put' && done);
+        return isStored && call == name ? throw const SyncStoreFailedException() : null;
+      };
+    }
+
+    Future<List<String>> copiesInCloud() async => (await world.drive.headers()).map((h) => h.setId).toList();
+
+    test('the former one stays in use', () async {
+      world.drive.onCall = failingAfterPut('put');
+      await startAgain().catchError((Object _) {});
+      expect(await inUse(), former);
+    });
+
+    test('the new one does not stay in the cloud', () async {
+      world.drive.onCall = failingAfterPut('put');
+      await startAgain().catchError((Object _) {});
+      world.drive.onCall = null;
+      expect(await copiesInCloud(), [former]);
+    });
+
+    test('nor when this phone cannot store that it is in use', () async {
+      await a.db.customStatement(
+        "CREATE TRIGGER broken BEFORE INSERT ON own_sync_cloud BEGIN SELECT RAISE(ABORT, 'broken'); END",
+      );
+      await startAgain().catchError((Object _) {});
+      expect(await copiesInCloud(), [former]);
+    });
   });
 
   test('when the keys cannot be kept the former one stays in use', () async {

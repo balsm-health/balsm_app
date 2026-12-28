@@ -50,6 +50,7 @@ extension OwnSyncWords on PatientAppState {
       OwnSyncState.pausedAccount => t.st_account,
       OwnSyncState.signedOut => t.st_signed_out(where),
       OwnSyncState.otherAccount => t.st_other_account(where),
+      OwnSyncState.notFoundHere => t.st_not_found(where),
       OwnSyncState.notAnswering => since(t.st_not_answering(where)),
       OwnSyncState.needsAgreement => t.st_agreement,
       OwnSyncState.cloudFull => t.st_full(where),

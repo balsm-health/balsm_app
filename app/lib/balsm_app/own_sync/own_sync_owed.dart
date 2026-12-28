@@ -7,59 +7,114 @@ import '../storage_target.dart';
 import 'own_sync.dart';
 import 'own_sync_ports.dart';
 
-/// A synced copy and the provider's account it is in; null for one made before
-/// that was kept.
-typedef OwnSyncCopy = ({StorageTarget cloud, String setId, String? account});
+/// A copy to delete, and the installation that noted it.
+typedef _Note = ({OwnSyncCopy copy, String? by});
 
 /// Work on synced copies that has to happen even if the cloud cannot be
 /// reached now, or the account is gone from this phone: kept in the secure
 /// storage and tried again.
+///
+/// The iPhone's Keychain outlives the app, and what is in use is known only
+/// from the database, which does not. So a note counts only for the database
+/// it was made with; after installing Balsm again the patient is asked.
 class OwnSyncOwed {
-  const OwnSyncOwed(this._ports);
+  const OwnSyncOwed(this._ports, this._db);
 
   final OwnSyncPorts _ports;
+  final GeneratedDatabase _db;
 
   static const _toDelete = 'balsm.own_sync.to_delete';
   static const _password = 'balsm.own_sync.password.';
   static const _owner = 'balsm.own_sync.owner.';
 
-  /// Copies of an account that is gone, or that a new one took the place of.
-  /// [inUse] (`syncedCopiesInUse`) are left out: a deletion that was noted and
-  /// then broke off before sync ended here is still to be decided.
-  Future<List<OwnSyncCopy>> copiesToDelete({Set<String> inUse = const {}}) async =>
-      (jsonDecode(await _ports.tokens.readToken(_toDelete) ?? '[]') as List<Object?>)
-          .cast<Map<String, Object?>>()
-          .map(
-            (c) => (
-              cloud: StorageTarget.tryFromId(c['cloud']! as String)!,
-              setId: c['set']! as String,
-              account: c['account'] as String?,
-            ),
-          )
-          .where((c) => !inUse.contains(c.setId))
-          .toList();
+  /// Copies of an account that is gone, that a new one took the place of, or
+  /// that never came into use.
+  Future<List<OwnSyncCopy>> copiesToDelete() async => _copies(isOurs: true);
 
-  Future<void> _keepToDelete(Iterable<OwnSyncCopy> copies) => copies.isEmpty
+  /// Noted by an earlier installation: only the patient can say whether they
+  /// may go.
+  Future<List<OwnSyncCopy>> copiesToAskAbout() async => _copies(isOurs: false);
+
+  Future<List<OwnSyncCopy>> _copies({required bool isOurs}) async {
+    final notes = await _notes();
+    if (notes.isEmpty) return const [];
+    final inUse = await syncedCopiesInUse(_db);
+    final here = await ownSyncInstallation(_db);
+    return notes.where((n) => !inUse.contains(n.copy.setId) && (n.by == here) == isOurs).map((n) => n.copy).toList();
+  }
+
+  Future<List<_Note>> _notes() async => (jsonDecode(await _ports.tokens.readToken(_toDelete) ?? '[]') as List<Object?>)
+      .cast<Map<String, Object?>>()
+      .map(
+        (c) => (
+          copy: (
+            cloud: StorageTarget.tryFromId(c['cloud']! as String)!,
+            setId: c['set']! as String,
+            account: c['account'] as String?,
+          ),
+          by: c['by'] as String?,
+        ),
+      )
+      .toList();
+
+  Future<void> _keepNotes(Iterable<_Note> notes) => notes.isEmpty
       ? _ports.tokens.deleteToken(_toDelete)
       : _ports.tokens.writeToken(
           _toDelete,
-          jsonEncode(copies.map((c) => {'cloud': c.cloud.id, 'set': c.setId, 'account': c.account}).toList()),
+          jsonEncode(
+            notes
+                .map((n) => {'cloud': n.copy.cloud.id, 'set': n.copy.setId, 'account': n.copy.account, 'by': n.by})
+                .toList(),
+          ),
         );
 
-  /// Notes that [copies] are to be deleted. Before anything else, so that the
-  /// deletion is not lost when what follows breaks off.
-  Future<void> owe(Iterable<OwnSyncCopy> copies) async => _keepToDelete({...await copiesToDelete(), ...copies});
+  /// Notes that [copies] are to be deleted, once they are not in use. Before
+  /// anything else, so that it is not lost when what follows breaks off.
+  Future<void> owe(Iterable<OwnSyncCopy> copies) async {
+    final here = await ownSyncInstallation(_db);
+    final ids = copies.map((c) => c.setId).toSet();
+    await _keepNotes([
+      ...(await _notes()).where((n) => !ids.contains(n.copy.setId)),
+      ...copies.map((c) => (copy: c, by: here)),
+    ]);
+  }
 
-  /// Deletes what is still to be deleted. What cannot be reached stays owed,
-  /// also when the phone is signed in to another account of the provider.
-  Future<void> retry({required Set<String> inUse}) async {
-    final owed = await copiesToDelete(inUse: inUse);
+  /// A copy that is in use is not to be deleted, whatever was noted when
+  /// something broke off. Only while nothing else changes what is in use.
+  Future<void> dropInUse() async {
+    final notes = await _notes();
+    if (notes.isEmpty) return;
+    final inUse = await syncedCopiesInUse(_db);
+    if (notes.any((n) => inUse.contains(n.copy.setId))) {
+      await _keepNotes(notes.where((n) => !inUse.contains(n.copy.setId)));
+    }
+  }
+
+  /// [retry] at start-up and on coming back. Setting up a copy may be under
+  /// way: then it is left for the next time.
+  Future<void> retryAlone() async {
+    if ((await _notes()).isEmpty || await _ports.isRestoring()) return;
+    final lock = _ports.lock();
+    if (!await lock.tryAcquire()) return;
+    try {
+      await retry();
+    } finally {
+      await lock.release();
+    }
+  }
+
+  /// Deletes what is still to be deleted, and the keys with it. What cannot
+  /// be reached stays owed, also when the phone is signed in to another
+  /// account of the provider. Only with the clouds to itself.
+  Future<void> retry() async {
+    await dropInUse();
+    final owed = await copiesToDelete();
     // iCloud is out of an Android phone's reach.
     await Future.forEach(owed.where((c) => ownSyncClouds.contains(c.cloud)), (copy) async {
       final open = _ports.openStore(copy.cloud);
       try {
         await deleteSyncedCopy(open.store, copy.setId, account: copy.account);
-        await _cancel(copy.setId);
+        await leave(copy.setId, everywhere: true);
       } on SyncStoreException {
         // Later.
       } finally {
@@ -68,12 +123,12 @@ class OwnSyncOwed {
     });
   }
 
-  Future<void> _cancel(String setId) async => _keepToDelete((await copiesToDelete()).where((c) => c.setId != setId));
+  Future<void> _cancel(String setId) async => _keepNotes((await _notes()).where((n) => n.copy.setId != setId));
 
   /// "Stop on this phone": the copy stays, whatever was noted before.
-  Future<void> leave(String setId) async {
+  Future<void> leave(String setId, {bool everywhere = false}) async {
     await _cancel(setId);
-    await forget(setId, everywhere: false);
+    await forget(setId, everywhere: everywhere);
   }
 
   /// This phone stops using the copy [setId].
