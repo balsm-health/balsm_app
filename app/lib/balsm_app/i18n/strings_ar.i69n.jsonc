@@ -2310,11 +2310,6 @@
     "pr_files_up": "إرسال الملفات",
     "pr_files_down": "استلام الملفات",
     "pr_count(int n, int m)": "$n من $m",
-    "pr_use": "يمكنك استخدام بلسم أثناء ذلك.",
-    "pr_stop": "إيقاف",
-    "pr_stop_a11y": "إيقاف المزامنة الآن",
-    "pr_stopped": "توقفت المزامنة. ما تم محفوظ.",
-    "pr_go_on": "متابعة",
     // Turning on, and joining.
     "on_title(String cloud)": "المزامنة مع $cloud",
     "on_looking(String cloud)": "جارٍ فحص $cloud…",

@@ -14,7 +14,6 @@ import '../own_sync_controller.dart';
 import '../private_screen.dart';
 import 'own_sync_attention.dart';
 import 'own_sync_only_there.dart';
-import 'own_sync_progress_card.dart';
 import 'own_sync_question.dart';
 import 'own_sync_setup_sheet.dart';
 import 'own_sync_show_code_sheet.dart';
@@ -184,7 +183,6 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
           Padding(padding: const EdgeInsetsDirectional.only(bottom: 10), child: Text(t.cl_flag_off, style: note)),
         if (sync.isAllowed && account == null) ...[
           OwnSyncAttention(s: s),
-          if (!isPage) OwnSyncProgressCard(s: s),
           const SizedBox(height: 10),
         ],
         if (hasRows || (isOn && !sync.isAllowed) || account != null)

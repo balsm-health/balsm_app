@@ -104,7 +104,6 @@ class BackupStatusSection extends ConsumerWidget {
             actionLabel: m.secondReplace,
           )
         : plain;
-    final running = view.kind == 'running';
 
     void act(BackupStatusAction a) => unawaited(
           switch (a) {
@@ -131,17 +130,17 @@ class BackupStatusSection extends ConsumerWidget {
           const SizedBox(height: 10),
         ],
         BackupStatusCard(view: view, onAction: act),
-        if (view.kind == 'ok' || running) ...[
+        // While one runs the card alone says how far it is.
+        if (view.kind == 'ok') ...[
           const SizedBox(height: 10),
           Semantics(
             identifier: 'backup.backUpNow',
             container: true,
             child: PButton(
-              running ? m.backingUp : m.backupNow,
+              m.backupNow,
               block: true,
               variant: BtnVariant.secondary,
               icon: LucideIcons.refreshCw,
-              loading: running,
               onTap: actions.backUpNow,
             ),
           ),

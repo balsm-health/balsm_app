@@ -441,6 +441,13 @@ void main() {
       expect(find.text(m().backupNow), findsOneWidget);
     });
 
+    testWidgets('while one runs only the card says so', (tester) async {
+      final container = await pump(tester, _Prefs());
+      container.read(syncStatusProvider.notifier).set(SyncState.syncing);
+      await tester.pump();
+      expect(find.bySemanticsIdentifier('backup.backUpNow'), findsNothing);
+    });
+
     testWidgets('Back up now carries its Semantics identifier', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, _Prefs());

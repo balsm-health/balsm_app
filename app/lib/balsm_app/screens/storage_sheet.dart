@@ -16,7 +16,6 @@ import '../own_sync/own_sync_controller.dart';
 import '../own_sync/ui/own_sync_attention.dart';
 import '../own_sync/ui/own_sync_cloud_section.dart';
 import '../own_sync/ui/own_sync_data_sheet.dart';
-import '../own_sync/ui/own_sync_progress_card.dart';
 import '../own_sync/ui/own_sync_setup_sheet.dart';
 import '../own_sync/ui/own_sync_text_button.dart';
 import '../own_sync/ui/own_sync_texts.dart';
@@ -232,7 +231,6 @@ class _StorageSyncSheetState extends ConsumerState<_StorageSyncSheet> {
               style: Typo.metaOf(context, ar: ar).copyWith(height: 1.5),
             ),
             OwnSyncAttention(s: s),
-            OwnSyncProgressCard(s: s),
             ...clouds.map(
               (t) => Padding(
                 padding: const EdgeInsetsDirectional.only(top: 10),

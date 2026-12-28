@@ -4,13 +4,12 @@ import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_place_row.dart';
-import 'package:app/balsm_app/own_sync/ui/own_sync_progress_card.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/widgets/storage_sheet_parts.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/sync_screen.dart';
 
@@ -568,37 +567,18 @@ void main() {
 
     testWidgets('a kind shows no progress bar, as in the design', (tester) async {
       await open(tester, running);
-      expect(find.byType(OwnSyncProgressCard), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
     });
 
     testWidgets('nor does the list of kinds', (tester) async {
       await open(tester, running);
       await tapId(tester, 'ownSync.back');
-      expect(find.byType(OwnSyncProgressCard), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
     });
 
-    testWidgets('Storage & cloud says how far it is', (tester) async {
+    testWidgets('nor does Storage & cloud', (tester) async {
       await openOnCloudPage(tester, running);
-      expect(find.text('200 of 1000'), findsOneWidget);
-    });
-
-    testWidgets('what Stop stops is spoken', (tester) async {
-      await openOnCloudPage(tester, running);
-      expect(labelOf(tester, 'ownSync.stop'), 'Stop syncing for now');
-    });
-
-    testWidgets('it can be stopped', (tester) async {
-      late RecordingSync asked;
-      await openOnCloudPage(tester, running, prepare: (sync) => asked = sync);
-      await tapId(tester, 'ownSync.stop');
-      expect(asked.asked, ['stop']);
-    });
-
-    testWidgets('and carries on when asked', (tester) async {
-      late RecordingSync asked;
-      await openOnCloudPage(tester, syncing(careForAll, isStopped: true), prepare: (sync) => asked = sync);
-      await tapId(tester, 'ownSync.carryOn');
-      expect(asked.asked, ['sync now']);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
     });
 
     testWidgets('after a stop the button of a kind carries on too', (tester) async {

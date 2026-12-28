@@ -13,8 +13,8 @@ import '../../kit.dart';
 import '../../storage_target.dart';
 import '../../widgets/storage_sheet_parts.dart';
 import '../own_sync_controller.dart';
-import 'own_sync_progress_card.dart';
 import 'own_sync_scan_code_sheet.dart';
+import 'own_sync_step_line.dart';
 import 'own_sync_words.dart';
 
 /// How setting up ended.
@@ -312,7 +312,7 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
             children: [
               ...switch (view.step) {
                 _Looking() => [_Waiting(s: s, text: t.on_looking(s.cloudName(_cloud)))],
-                _Working() => [OwnSyncProgressCard(s: s), _Line(s: s, text: t.on_wait, isSpoken: true)],
+                _Working() => [OwnSyncStepLine(s: s), _Line(s: s, text: t.on_wait, isSpoken: true)],
                 _Failed(:final message) => [_Line(s: s, text: message, isSpoken: true)],
                 _TurnOn(:final hasOthers, :final isUnfinished) => [
                     if (isUnfinished) _Line(s: s, text: t.jo_unfinished, icon: LucideIcons.circleAlert, isSpoken: true),

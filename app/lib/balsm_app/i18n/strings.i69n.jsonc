@@ -2356,11 +2356,6 @@
     "pr_files_up": "Sending files",
     "pr_files_down": "Getting files",
     "pr_count(int n, int m)": "$n of $m",
-    "pr_use": "You can keep using Balsm while this runs.",
-    "pr_stop": "Stop",
-    "pr_stop_a11y": "Stop syncing for now",
-    "pr_stopped": "Stopped. What was done is kept.",
-    "pr_go_on": "Carry on",
     // Turning on, and joining.
     "on_title(String cloud)": "Sync with $cloud",
     "on_looking(String cloud)": "Checking $cloud…",
