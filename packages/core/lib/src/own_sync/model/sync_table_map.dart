@@ -188,9 +188,11 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
           'end_date',
           'is_controlled',
           // Why it was stopped goes with its end, or two phones that each kept
-          // another one could not tell.
+          // another one could not tell, nor two of which one stopped what the
+          // other kept.
           'replaced_by',
           'end_date_before',
+          'stopped_knowing',
         ],
         rule: GroupRule.review,
       ),

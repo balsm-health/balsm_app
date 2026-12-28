@@ -125,6 +125,8 @@ an iPhone as A, and with two iPhones on iCloud.
 | 100 | B: airplane mode, scan a good code; then online again, and scan it once more | "No internet connection", then it opens the copy | |
 | 101 | B: scan a code at the moment A changes the password | Afterwards only the new password opens the copy | |
 | 102 | A and B, both offline: the same medicine twice in the list. Keep one on A and the other on B, then sync both | One of them stays in the list on both phones, and both ask which is right | |
+| 102a | A and B, both offline: the same medicine twice in the list. Keep the first on A and delete the first on B, then sync both | Neither is in the list, and both phones ask "Is this medicine stopped?". One answer ends it on both | |
+| 102b | B: scan a good code and switch to airplane mode at once; online again, scan the same code | It opens the copy, or says that a new code is needed; never that another phone used it | |
 | 103 | Log doses, some corrected on the other phone. Turn `own_cloud_sync` off (test build) | No taken dose is shown as not taken: today's list, the week, the sheet, Dose history, the check-in | |
 
 ## iCloud: two iPhones

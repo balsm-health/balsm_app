@@ -5,7 +5,8 @@ import '../../domain/services/same_medicine.dart';
 import '../../infrastructure/drift/drift_medications_data_source.dart';
 import '../ports/medications_data_source.dart';
 
-/// Carries out the answer to "The same medicine twice?".
+/// Carries out the answers to "The same medicine twice?" and to "Is this
+/// medicine stopped?".
 class KeepMedicationUseCase {
   const KeepMedicationUseCase({required this.dao});
 
@@ -17,6 +18,10 @@ class KeepMedicationUseCase {
     final kept = SameMedicine.toKeep(group, chosen);
     await dao.keepInstead(kept.id, of: group.map((m) => m.id).where((id) => id != kept.id).toList());
   }
+
+  /// None of [group] is to run: the one that had been kept is stopped, now
+  /// knowing of the others.
+  Future<void> none(List<Medication> group) => dao.delete(group.first.id);
 
   /// Keeps all of [group]: those that an answer had stopped run on.
   Future<void> all(List<Medication> group) => dao.resume(group.map((m) => m.id).toList());

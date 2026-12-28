@@ -11,6 +11,9 @@ import '../value_objects/ids.dart';
 /// and the patient would be left without the medicine. Such a circle counts as
 /// no answer: one of them runs on, always the same one, and unless their plans
 /// are equal the patient is asked again.
+///
+/// One phone may also have stopped just the one that another phone kept. Then
+/// none runs, and nothing is started unasked: see [noneRunning].
 class SameMedicine {
   SameMedicine(Iterable<Medication> medications)
       : _all = medications,
@@ -26,7 +29,7 @@ class SameMedicine {
   /// The medications with one of each circle running.
   List<Medication> get withOneRunning {
     final running = _circles.keys.toSet();
-    return _all.map((m) => running.contains(m.id) ? m.asBeforeReplaced : m).toList();
+    return _all.map((m) => running.contains(m.id) ? m.asBeforeStopped : m).toList();
   }
 
   /// Those the patient has to choose from again, each group as its plans were
@@ -35,11 +38,33 @@ class SameMedicine {
       .map(
         (circle) => _all
             .where((m) => const SetEquality<MedicationId>().equals(_circleOf(m.id), circle.value))
-            .map((m) => m.asBeforeReplaced)
+            .map((m) => m.asBeforeStopped)
             .sorted((a, b) => a.id == circle.key ? -1 : (b.id == circle.key ? 1 : a.id.value.compareTo(b.id.value))),
       )
       .where((group) => group.any((m) => !m.hasPlanOf(group.first)))
       .toList();
+
+  /// Medicines of which none runs although no phone meant that: the one that
+  /// was kept was stopped by a phone that did not know what had been stopped
+  /// for it. The patient has to say whether that is right. Each group as its
+  /// plans were before, and the one that was kept first.
+  List<List<Medication>> get noneRunning => _all
+      .where((m) => m.replaced == null)
+      .map((m) => (kept: m, knowing: m.stopped?.knowing, others: _stoppedFor(m.id).sortedBy((o) => o.id.value)))
+      .where(
+        (g) => switch (g.knowing) {
+          final knowing? => g.others.any((m) => !knowing.contains(m.id)),
+          null => false,
+        },
+      )
+      .map((g) => [g.kept, ...g.others].map((m) => m.asBeforeStopped).toList())
+      .where((group) => group.any((m) => !m.isExpired()))
+      .toList();
+
+  /// Those stopped because [id] was kept, or because one of them was. Only for
+  /// one that is not stopped by an answer itself: a circle has no end.
+  Iterable<Medication> _stoppedFor(MedicationId id) =>
+      _all.where((m) => m.replaced?.by == id).expand((m) => [m, ..._stoppedFor(m.id)]);
 
   /// The one of [group] to keep when the patient chose [chosen]: of equal
   /// plans always the same one, so that two phones keep the same.
@@ -54,7 +79,7 @@ class SameMedicine {
   /// The lowest id whose own time is not over.
   MedicationId _runningOf(Set<MedicationId> circle) {
     final members = _all.where((m) => circle.contains(m.id)).sortedBy((m) => m.id.value);
-    return (members.firstWhereOrNull((m) => !m.asBeforeReplaced.isExpired()) ?? members.first).id;
+    return (members.firstWhereOrNull((m) => !m.asBeforeStopped.isExpired()) ?? members.first).id;
   }
 
   /// The circle that [id] leads into; null when one that was kept is not

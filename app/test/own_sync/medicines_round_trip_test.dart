@@ -217,6 +217,95 @@ void main() {
       }
     }
 
+    group('a kept one, b stopped just that one in the ordinary way:', () {
+      Future<void> stop(SyncPhone p, String id) =>
+          p.container.read(deleteMedicationUseCaseProvider(user))(MedicationId.value(id));
+      Future<List<Medication>> stoppedOn(SyncPhone p) async =>
+          SameMedicine(await source(p).findAll()).noneRunning.singleOrNull ?? const [];
+      Future<List<List<String>>> state() async => [
+            await running(a),
+            await running(b),
+            (await stoppedOn(a)).map((m) => m.id.value).toList(),
+            (await stoppedOn(b)).map((m) => m.id.value).toList(),
+          ];
+
+      for (final (order, phones) in [
+        ('a, b, a', () => [a, b, a]),
+        ('b, a, b', () => [b, a, b]),
+        ('b, a, a, b, a', () => [b, a, a, b, a]),
+      ]) {
+        for (final (kept, other) in [('m', 'n'), ('n', 'm')]) {
+          test('none is started, and both phones ask: $kept, synced $order', () async {
+            await addOther();
+            await keep(a, kept);
+            await stop(b, kept);
+            await sync(phones());
+            expect(await state(), [
+              isEmpty,
+              isEmpty,
+              [kept, other],
+              [kept, other],
+            ]);
+          });
+        }
+      }
+
+      group('answered', () {
+        setUp(() async {
+          await addOther();
+          await keep(a, 'm');
+          await stop(b, 'm');
+          await sync([a, b, a]);
+        });
+
+        test('"all stopped" on one phone, it is over on both', () async {
+          await b.container.read(keepMedicationUseCaseProvider).none(await stoppedOn(b));
+          await sync([b, a, b]);
+          expect(await state(), [isEmpty, isEmpty, isEmpty, isEmpty]);
+        });
+
+        for (final back in ['m', 'n']) {
+          Future<void> putBack() async {
+            final group = await stoppedOn(b);
+            await b.container
+                .read(keepMedicationUseCaseProvider)
+                .only(group.singleWhere((m) => m.id.value == back), group: group);
+            await sync([b, a, b]);
+          }
+
+          test('with $back back in the list, it runs on both', () async {
+            await putBack();
+            expect(await state(), [
+              [back],
+              [back],
+              isEmpty,
+              isEmpty,
+            ]);
+          });
+
+          test('and stopping $back later on purpose is not asked about', () async {
+            await putBack();
+            await stop(a, back);
+            await sync([a, b, a]);
+            expect(await state(), [isEmpty, isEmpty, isEmpty, isEmpty]);
+          });
+        }
+
+        test('it is not asked about as "Changed on two phones"', () {
+          expect([a, b].expand((p) => p.container.read(ownSyncProvider).reviews), isEmpty);
+        });
+      });
+
+      test('stopped after the answer arrived there, it is meant and not asked about', () async {
+        await addOther();
+        await keep(a, 'm');
+        await sync([a, b]);
+        await stop(b, 'm');
+        await sync([b, a, b]);
+        expect(await state(), [isEmpty, isEmpty, isEmpty, isEmpty]);
+      });
+    });
+
     group('and both have it:', () {
       setUp(() async {
         await addOther();

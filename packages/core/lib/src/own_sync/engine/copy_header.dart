@@ -49,7 +49,9 @@ class CopyHeader {
       _update(await all(), change);
 
   Future<void> _update(
-      List<StoredHeader> before, FutureOr<SyncSetHeader?> Function(SyncSetHeader current) change) async {
+    List<StoredHeader> before,
+    FutureOr<SyncSetHeader?> Function(SyncSetHeader current) change,
+  ) async {
     final current = before.lastOrNull?.header;
     if (current == null) throw const SyncStoreFailedException();
     final header = await change(current);

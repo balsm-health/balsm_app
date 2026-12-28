@@ -13,7 +13,12 @@ import '../../domain/value_objects/ids.dart';
 
 const _kMedicationsTable = 'medications';
 const _kDoseEventsTable = 'dose_events';
-const _kNotReplaced = 'replaced_by = NULL, end_date_before = NULL';
+
+/// Nothing says why it ended: on its own day, or not at all.
+const _kNoReason = 'replaced_by = NULL, end_date_before = NULL, stopped_knowing = NULL';
+
+/// The end of its own, also when it is stopped a second time.
+const _kOwnEnd = 'CASE WHEN replaced_by IS NULL AND stopped_knowing IS NULL THEN end_date ELSE end_date_before END';
 
 /// Drift-backed [ProfileDataSource] for medications + their APPEND-ONLY dose
 /// history. PHI lives on-device only.
@@ -104,8 +109,13 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
       await _db.customInsert(
         'INSERT OR REPLACE INTO $_kMedicationsTable '
         '(id, user_id, health_profile_id, name, dose_amount, schedule_type, '
-        'schedule_config, start_date, end_date, is_controlled, notes) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'schedule_config, start_date, end_date, is_controlled, notes, '
+        'replaced_by, end_date_before, stopped_knowing) '
+        // Why it was stopped stays with an unchanged end.
+        'VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, '
+        '(SELECT replaced_by FROM $_kMedicationsTable WHERE id = ?1 AND end_date = ?9), '
+        '(SELECT end_date_before FROM $_kMedicationsTable WHERE id = ?1 AND end_date = ?9), '
+        '(SELECT stopped_knowing FROM $_kMedicationsTable WHERE id = ?1 AND end_date = ?9))',
         variables: [
           Variable<String>(key.value),
           Variable<String>(value.userId.value),
@@ -133,14 +143,22 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
   }
 
   /// Soft delete: sets `end_date` to yesterday so the medication is treated
-  /// as expired while its (append-only) dose history is preserved.
+  /// as expired while its (append-only) dose history is preserved. A plan that
+  /// is saved with an end that is over is not stopped this way.
   @override
   Future<void> delete(MedicationId key, {HealthProfileId? scope}) async {
     final profile = _require(scope);
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
     await _db.customUpdate(
-      'UPDATE $_kMedicationsTable SET end_date = ?, $_kNotReplaced '
-      'WHERE id = ? AND health_profile_id = ?',
+      'UPDATE $_kMedicationsTable SET '
+      // One that the patient stopped before keeps its last day.
+      'end_date = CASE WHEN stopped_knowing IS NULL THEN ?1 ELSE end_date END, '
+      'end_date_before = $_kOwnEnd, replaced_by = NULL, '
+      'stopped_knowing = (SELECT json_group_array(id) FROM '
+      '(WITH RECURSIVE for_it(id) AS (SELECT id FROM $_kMedicationsTable WHERE replaced_by = ?2 '
+      'UNION SELECT m.id FROM $_kMedicationsTable m JOIN for_it ON m.replaced_by = for_it.id) '
+      'SELECT id FROM for_it WHERE id <> ?2 ORDER BY id)) '
+      'WHERE id = ?2 AND health_profile_id = ?3',
       variables: [
         Variable<String>(yesterday.toIso8601String()),
         Variable<String>(key.value),
@@ -166,7 +184,7 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
     if (profile == null) return;
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
     await _db.customUpdate(
-      'UPDATE $_kMedicationsTable SET end_date = ?, $_kNotReplaced WHERE health_profile_id = ?',
+      'UPDATE $_kMedicationsTable SET end_date = ?, $_kNoReason WHERE health_profile_id = ?',
       variables: [
         Variable<String>(yesterday.toIso8601String()),
         Variable<String>(profile.value),
@@ -179,7 +197,7 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
   Future<void> clearAll() async {
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
     await _db.customUpdate(
-      'UPDATE $_kMedicationsTable SET end_date = ?, $_kNotReplaced',
+      'UPDATE $_kMedicationsTable SET end_date = ?, $_kNoReason',
       variables: [Variable<String>(yesterday.toIso8601String())],
       updateKind: UpdateKind.update,
     );
@@ -194,8 +212,8 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
       await resume([kept], scope: profile);
       for (final id in of) {
         await _db.customUpdate(
-          'UPDATE $_kMedicationsTable SET replaced_by = ?, '
-          'end_date_before = CASE WHEN replaced_by IS NULL THEN end_date ELSE end_date_before END, '
+          'UPDATE $_kMedicationsTable SET replaced_by = ?, stopped_knowing = NULL, '
+          'end_date_before = $_kOwnEnd, '
           // One that was stopped before keeps its last day.
           'end_date = CASE WHEN ? THEN ? ELSE end_date END '
           'WHERE id = ? AND health_profile_id = ?',
@@ -217,8 +235,9 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
     final profile = _require(scope);
     for (final id in keys) {
       await _db.customUpdate(
-        'UPDATE $_kMedicationsTable SET end_date = end_date_before, $_kNotReplaced '
-        'WHERE id = ? AND health_profile_id = ? AND replaced_by IS NOT NULL',
+        'UPDATE $_kMedicationsTable SET end_date = end_date_before, $_kNoReason '
+        'WHERE id = ? AND health_profile_id = ? '
+        'AND (replaced_by IS NOT NULL OR stopped_knowing IS NOT NULL)',
         variables: [Variable<String>(id.value), Variable<String>(profile.value)],
         updateKind: UpdateKind.update,
       );
@@ -333,11 +352,21 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
         replaced: switch (row['replaced_by']) {
           final String by => Replaced(
               by: MedicationId.value(by),
-              endDate: switch (row['end_date_before']) { final String end => DateTime.parse(end), _ => null },
+              endDate: _ownEndOf(row),
+            ),
+          _ => null,
+        },
+        stopped: switch (row['stopped_knowing']) {
+          final String ids => Stopped(
+              knowing: (jsonDecode(ids) as List).cast<String>().map(MedicationId.value).toSet(),
+              endDate: _ownEndOf(row),
             ),
           _ => null,
         },
       );
+
+  static DateTime? _ownEndOf(Map<String, dynamic> row) =>
+      switch (row['end_date_before']) { final String end => DateTime.parse(end), _ => null };
 
   DoseEvent _doseEventFromRow(Map<String, dynamic> row) => DoseEvent(
         id: DoseEventId.value(row['id'] as String),

@@ -11,30 +11,44 @@ import '../own_sync_ports.dart';
 import 'own_sync_attention_card.dart';
 import 'own_sync_plan_words.dart';
 
-typedef _Same = ({List<Medication> medicines, bool isKeptDifferently});
+typedef _Same = ({List<Medication> medicines, _Question question});
+
+enum _Question {
+  /// Several of the same name run.
+  twice,
+
+  /// Two phones each kept another one.
+  keptDifferently,
+
+  /// One phone stopped the one that the other had kept: none runs.
+  noneRunning,
+}
 
 /// Medicines that have the same name, each group once: active ones, until the
 /// patient said that they are to stay, and those of which two phones each kept
-/// another one. Two phones that both had the medicine typed in have it twice
-/// after they are joined.
+/// another one, or one stopped what the other kept. Two phones that both had
+/// the medicine typed in have it twice after they are joined.
 // ignore: specify_nonobvious_property_types, the provider's type is not exported
 final _sameMedicinesProvider = FutureProvider.autoDispose<List<_Same>>((ref) async {
   if (!ref.watch(dosesSyncProvider)) return const [];
   final prefs = ref.watch(ownSyncPortsProvider)?.prefs;
   final all = await ref.watch(medicationListProvider.future);
   final kept = await prefs?.sameKept() ?? const {};
+  final same = SameMedicine(all);
   return [
-    ...SameMedicine(all).undecided.map((group) => (medicines: group, isKeptDifferently: true)),
+    ...same.noneRunning.map((group) => (medicines: group, question: _Question.noneRunning)),
+    ...same.undecided.map((group) => (medicines: group, question: _Question.keptDifferently)),
     ...sameNamed(all.where((m) => !m.isExpired()))
         .where((group) => !kept.contains(_idsOf(group)))
-        .map((group) => (medicines: group, isKeptDifferently: false)),
+        .map((group) => (medicines: group, question: _Question.twice)),
   ];
 });
 
 String _idsOf(List<Medication> group) => group.map((m) => m.id.value).sorted().join('+');
 
 /// "The same medicine twice?": all of its plans, and which one to keep.
-/// Nothing is merged or stopped without the answer.
+/// Nothing is merged or stopped without the answer. "Is this medicine
+/// stopped?": when none of them runs any more; none is started without it.
 class OwnSyncSameMedicine extends ConsumerWidget {
   const OwnSyncSameMedicine({required this.s, required this.onKeep, super.key, this.margin = EdgeInsets.zero});
   final PatientAppState s;
@@ -45,6 +59,21 @@ class OwnSyncSameMedicine extends ConsumerWidget {
 
   Future<void> _keep(WidgetRef ref, List<Medication> group, Medication kept) async {
     await ref.read(keepMedicationUseCaseProvider).only(kept, group: group);
+    onKeep();
+  }
+
+  Future<void> _putBack(BuildContext context, WidgetRef ref, List<Medication> group, Medication chosen) async {
+    final done = s.strings.own_sync.md_none_back_done(chosen.name);
+    await ref.read(keepMedicationUseCaseProvider).only(chosen, group: group);
+    if (context.mounted) ScreenReader.announce(context, done);
+    onKeep();
+  }
+
+  Future<void> _keepNone(BuildContext context, WidgetRef ref, List<Medication> group) async {
+    final done = s.strings.own_sync.md_none_yes_done(group.first.name);
+    await ref.read(keepMedicationUseCaseProvider).none(group);
+    if (context.mounted) ScreenReader.announce(context, done);
+    ref.invalidate(_sameMedicinesProvider);
     onKeep();
   }
 
@@ -61,33 +90,50 @@ class OwnSyncSameMedicine extends ConsumerWidget {
     final t = s.strings.own_sync;
     final weekdays = coreMessagesOf(context).calendar_weekdays_full.split('|');
     final groups = ref.watch(_sameMedicinesProvider).value ?? const [];
+    String planOf(Medication m) => s.planWords(planOfMedicine(m), weekdays: weekdays).join('\n');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: groups
           .map(
             (same) => Padding(
               padding: margin,
-              child: OwnSyncAttentionCard(
-                s: s,
-                id: 'same.${same.medicines.first.id.value}',
-                icon: LucideIcons.copy,
-                title: t.md_same_t,
-                body: same.isKeptDifferently
-                    ? t.md_same_both(same.medicines.first.name)
-                    : t.md_same_b(same.medicines.first.name),
-                wrapsAnswers: true,
-                notes: Map.fromEntries(same.medicines.map((m) => MapEntry(m.id.value, t.md_same_keep))),
-                answers: [
-                  ...same.medicines.map(
-                    (m) => (
-                      id: m.id.value,
-                      label: s.planWords(planOfMedicine(m), weekdays: weekdays).join('\n'),
-                      onTap: () => _keep(ref, same.medicines, m),
-                    ),
+              child: switch (same) {
+                (:final medicines, question: _Question.noneRunning) => OwnSyncAttentionCard(
+                    s: s,
+                    id: 'none.${medicines.first.id.value}',
+                    title: t.md_none_t,
+                    body: t.md_none_b(medicines.first.name),
+                    wrapsAnswers: true,
+                    notes: Map.fromEntries(medicines.map((m) => MapEntry(m.id.value, t.md_none_back))),
+                    answers: [
+                      ...medicines.where((m) => !m.isExpired()).map(
+                            (m) => (
+                              id: m.id.value,
+                              label: planOf(m),
+                              onTap: () => _putBack(context, ref, medicines, m),
+                            ),
+                          ),
+                      (id: 'yes', label: t.md_none_yes, onTap: () => _keepNone(context, ref, medicines)),
+                    ],
                   ),
-                  (id: 'all', label: t.md_same_all, onTap: () => _keepAll(ref, same.medicines)),
-                ],
-              ),
+                (:final medicines, :final question) => OwnSyncAttentionCard(
+                    s: s,
+                    id: 'same.${medicines.first.id.value}',
+                    icon: LucideIcons.copy,
+                    title: t.md_same_t,
+                    body: question == _Question.keptDifferently
+                        ? t.md_same_both(medicines.first.name)
+                        : t.md_same_b(medicines.first.name),
+                    wrapsAnswers: true,
+                    notes: Map.fromEntries(medicines.map((m) => MapEntry(m.id.value, t.md_same_keep))),
+                    answers: [
+                      ...medicines.map(
+                        (m) => (id: m.id.value, label: planOf(m), onTap: () => _keep(ref, medicines, m)),
+                      ),
+                      (id: 'all', label: t.md_same_all, onTap: () => _keepAll(ref, medicines)),
+                    ],
+                  ),
+              },
             ),
           )
           .toList(),

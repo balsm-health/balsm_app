@@ -497,8 +497,16 @@ Each with a test that failed first, or as noted.
 | With the flag off, Dose history had lost "Corrected" and its line | Both are back while it is off | `dose_history_test.dart` |
 | Saving a height, a note or a first weight wrote back the other phone's weight or height: the forms show some values rounded, or opened empty | What was not typed is not written (growth, check-in, medical profile). Pregnancy visit and records already held | `ui/edit_meanwhile_forms_test.dart` |
 
-**Known limit.** One phone kept a medicine by the answer, while the other, before it synced, removed just that one with an
-ordinary "Delete": both are stopped, and nothing tells that from a later deletion that was meant.
+### What the review after that found
+
+Each with a test that failed first.
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| One phone kept a medicine, the other deleted just that one before it synced: both stopped, no question | A stop stores what it knew; when it did not know of the answer the patient is asked, and nothing is started unasked | `same_medicine_test.dart`, `medicines_round_trip_test.dart`, `ui/dose_rules_test.dart` |
+| A lost connection used up a good join code: the phone took its own claim for another phone's | A phone remembers its claims for a code while Balsm is open; an offer that is gone asks for a new code | `sync_join_code_test.dart`, `sync_join_code_break_test.dart` |
+| An offer of an earlier build stayed in the copy's header | The header is stored again without it when it is seen, with what other phones change at that moment | `sync_former_offer_test.dart` |
+| A code that the cloud listed late was refused until the camera sheet was opened again | It is tried again after five seconds | `ui/join_code_test.dart` |
 
 ## What is open for the user
 
@@ -513,7 +521,7 @@ ordinary "Delete": both are stopped, and nothing tells that from a later deletio
 - [ ] Apple: `SyncObject` with its three fields deployed to Production, then the iCloud rows again with a TestFlight build
 - [ ] Google: the Drive quota of our project, and whether use above it is charged
 - [ ] A native Arabic reviewer: the table in phase 2, the texts `jc_*` and `js_*` of phase 7, and
-      `md_same_both`, `dose_undo_all`, `dose_undo_all_t`
+      `md_same_both`, `dose_undo_all`, `dose_undo_all_t`, `md_none_*`, `js_gone`
 - [ ] The camera text of iOS (`NSCameraUsageDescription`, `Info.plist` and `ar.lproj/InfoPlist.strings`) speaks only of
       prescriptions and records. Proposed, not changed: "Balsm uses the camera so you can photograph a prescription or
       health record, and scan a code from another phone." / «يستخدم بلسم الكاميرا لتصوير وصفة طبية أو سجل صحي، ولمسح رمز

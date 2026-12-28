@@ -118,6 +118,20 @@ class Replaced {
   final DateTime? endDate;
 }
 
+/// The patient stopped a medication themselves, not by keeping another one.
+@immutable
+class Stopped {
+  const Stopped({required this.knowing, this.endDate});
+
+  /// Those that were stopped because this one was kept, as far as the phone
+  /// knew at that moment. One that is missing here was stopped on another
+  /// phone, for a medication that no longer runs.
+  final Set<MedicationId> knowing;
+
+  /// The end the medication had of its own, before it was stopped.
+  final DateTime? endDate;
+}
+
 /// Medication aggregate root.
 ///
 /// PHI — lives on-device only. Dose history is APPEND-ONLY: [DoseEvent]s are
@@ -137,6 +151,7 @@ class Medication {
     this.notes,
     this.history = EntryHistory.none,
     this.replaced,
+    this.stopped,
   });
 
   final MedicationId id;
@@ -160,9 +175,14 @@ class Medication {
   /// anew ends that.
   final Replaced? replaced;
 
-  /// The same medication with the end it had before another one was kept.
-  Medication get asBeforeReplaced => switch (replaced) {
-        final replaced? => Medication(
+  /// Set while it is stopped because the patient stopped it. A plan that ended
+  /// on its own day has none.
+  final Stopped? stopped;
+
+  /// The same medication with the end it had before it was stopped, in either
+  /// way.
+  Medication get asBeforeStopped => switch ((replaced, stopped)) {
+        (Replaced(:final endDate), _) || (_, Stopped(:final endDate)) => Medication(
             id: id,
             userId: userId,
             name: name,
@@ -170,13 +190,14 @@ class Medication {
             scheduleType: scheduleType,
             scheduleConfig: scheduleConfig,
             startDate: startDate,
-            endDate: replaced.endDate,
+            endDate: endDate,
             isControlled: isControlled,
             notes: notes,
             history: history,
             replaced: replaced,
+            stopped: stopped,
           ),
-        null => this,
+        _ => this,
       };
 
   /// True when an end date is set and has passed (medication no longer active).
@@ -228,6 +249,7 @@ class Medication {
         notes: notes ?? this.notes,
         history: history ?? this.history,
         replaced: replaced,
+        stopped: stopped,
       );
 
   @override

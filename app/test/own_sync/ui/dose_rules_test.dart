@@ -436,6 +436,128 @@ void main() {
     }
   });
 
+  group('a medicine that was kept on one phone and stopped on the other', () {
+    setUp(() async {
+      await source.put(twin.id, twin);
+      await source.delete(med.id);
+      await db.customStatement(
+        "UPDATE medications SET end_date = '2026-01-01T00:00:00.000', replaced_by = 'med-x' WHERE id = 'med-y'",
+      );
+    });
+    Future<Iterable<String>> running() async =>
+        (await source.findAll(scope: selfId)).where((m) => !m.isExpired()).map((m) => m.id.value);
+
+    for (final (lang, texts) in [
+      (
+        LanguageCode.en,
+        [
+          'Is this medicine stopped?',
+          'and your phones stopped different ones. Now none of them is in your list. Is that right?',
+          'Yes, they are all stopped',
+        ]
+      ),
+      (
+        LanguageCode.ar,
+        [
+          'هل هذا الدواء متوقف؟',
+          'وأوقف كل هاتف واحدًا مختلفًا. لا يوجد أي منها في قائمتك الآن. هل هذا صحيح؟',
+          'نعم، كلها متوقفة',
+        ]
+      ),
+    ]) {
+      for (final (i, text) in texts.indexed) {
+        testWidgets('${lang.value}: is asked about, text ${i + 1}', (tester) async {
+          await open(tester, lang: lang);
+          expect(find.textContaining(text), findsOneWidget);
+        });
+      }
+    }
+
+    testWidgets('has the question as a heading', (tester) async {
+      await open(tester);
+      expect(
+        tester.getSemantics(find.text('Is this medicine stopped?')),
+        isSemantics(label: 'Is this medicine stopped?', isHeader: true),
+      );
+    });
+
+    testWidgets('offers each plan as it was', (tester) async {
+      await open(tester);
+      expect(find.textContaining(RegExp('Inventol · (5|10) mg.*No end date', dotAll: true)), findsNWidgets(2));
+    });
+
+    for (final what in ['yes', 'med-x', 'med-y']) {
+      testWidgets('has a button for: $what', (tester) async {
+        await open(tester);
+        expect(
+          tester.getSemantics(
+            find.descendant(
+              of: find.bySemanticsIdentifier('ownSync.card.none.med-x.$what'),
+              matching: find.byType(InkWell),
+            ),
+          ),
+          isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+        );
+      });
+    }
+
+    for (final (answer, left) in [
+      ('yes', <String>[]),
+      ('med-x', ['med-x']),
+      ('med-y', ['med-y']),
+    ]) {
+      testWidgets('after "$answer", what runs is $left', (tester) async {
+        await open(tester);
+        await tapId(tester, 'ownSync.card.none.med-x.$answer');
+        expect(await running(), left);
+      });
+
+      testWidgets('and the question is gone after "$answer"', (tester) async {
+        await open(tester);
+        await tapId(tester, 'ownSync.card.none.med-x.$answer');
+        expect(find.text('Is this medicine stopped?'), findsNothing);
+      });
+    }
+
+    for (final (lang, answer, said) in [
+      (LanguageCode.en, 'yes', 'Inventol stays stopped'),
+      (LanguageCode.en, 'med-y', 'Inventol is in your list again'),
+      (LanguageCode.ar, 'yes', 'يبقى «Inventol» متوقفًا'),
+      (LanguageCode.ar, 'med-y', 'عاد «Inventol» إلى قائمتك'),
+    ]) {
+      testWidgets('${lang.value}: what came of "$answer" is spoken', (tester) async {
+        await open(tester, lang: lang);
+        await tapId(tester, 'ownSync.card.none.med-x.$answer');
+        expect(tester.takeAnnouncements(), contains(isAccessibilityAnnouncement(said)));
+      });
+    }
+
+    testWidgets('has its dose again once it is back', (tester) async {
+      await open(tester);
+      await tapId(tester, 'ownSync.card.none.med-x.med-y');
+      expect(find.bySemanticsLabel(RegExp('^Inventol, 10 mg, .*08:00')), findsOneWidget);
+    });
+
+    testWidgets('is not asked about where medicines do not sync', (tester) async {
+      await open(tester, isSyncOn: false);
+      expect(find.text('Is this medicine stopped?'), findsNothing);
+    });
+
+    for (final lang in [LanguageCode.en, LanguageCode.ar]) {
+      for (final guideline in [
+        textContrastGuideline,
+        androidTapTargetGuideline,
+        iOSTapTargetGuideline,
+        labeledTapTargetGuideline,
+      ]) {
+        testWidgets('${lang.value}: is asked about within: ${guideline.description}', (tester) async {
+          await open(tester, lang: lang);
+          await expectLater(tester, meetsGuideline(guideline));
+        });
+      }
+    }
+  });
+
   testWidgets('a dose keeps the name and amount it was logged with', (tester) async {
     await source.insertDoseEvent(entry(DoseOutcome.taken, at(8, 2), name: 'Oldname', dose: '2 mg'));
     await open(tester);

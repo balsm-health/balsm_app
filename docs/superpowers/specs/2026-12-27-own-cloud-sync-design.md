@@ -248,8 +248,19 @@ each is stopped because of the other. A circle is no answer. `SameMedicine` in `
 data alone, so it is the same on every phone, in any order, and with the flag off: the lowest id runs on, and the patient
 is asked again, unless the plans are equal. Any answer, saving the plan, or deleting it ends the circle.
 
-Not covered: a phone where one of the two was removed with an ordinary "Delete", while the other phone kept just that
-one. Nothing tells that from a medicine that was kept and later deleted.
+One phone can also stop, with an ordinary "Delete", just the one that the other phone kept. Then none runs. An ordinary
+stop therefore stores which medicines it knew to be stopped because this one was kept (`stopped_knowing`, also through
+another one, empty for none), and the own end, in the plan too. When one is there that the stop did not know of, the
+patient is asked "Is this medicine stopped?", on every phone, with the plans as they were:
+
+- **Nothing is started unasked.** Until the answer, none of them runs.
+- **"Yes, they are all stopped"** stops the kept one again, now knowing of the others. **"No, put this one back"** is the
+  answer "keep this one". Either ends the question on all phones.
+- **A stop after the answer had arrived was meant** and asks nothing. Nor does a plan that ended on its own day, one that
+  was edited to end, or a group whose plans were all over before.
+- Saving a note of a stopped medicine leaves the question; saving its plan with another end answers it.
+
+Not covered: a stop from a build before this column says nothing of what it knew, and is taken as meant.
 
 ### Doses
 

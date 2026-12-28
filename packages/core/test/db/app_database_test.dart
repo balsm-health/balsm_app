@@ -206,8 +206,10 @@ void main() {
 
     final legacy = AppDatabase(NativeDatabase(file));
     addTearDown(legacy.close);
-    final row = await legacy.customSelect('SELECT name, replaced_by, end_date_before FROM medications').getSingle();
-    expect(row.data, {'name': 'Inventol', 'replaced_by': null, 'end_date_before': null});
+    final row = await legacy
+        .customSelect('SELECT name, replaced_by, end_date_before, stopped_knowing FROM medications')
+        .getSingle();
+    expect(row.data, {'name': 'Inventol', 'replaced_by': null, 'end_date_before': null, 'stopped_knowing': null});
   });
 
   test('doses logged before the plan was kept with them open without one', () async {

@@ -59,6 +59,9 @@ class AppDatabase extends _$AppDatabase {
           // one, and the end it had before.
           await _ensureColumn('medications', 'replaced_by', 'TEXT');
           await _ensureColumn('medications', 'end_date_before', 'TEXT');
+          // Stopped by the patient: which medicines were known then to be
+          // stopped because this one was kept.
+          await _ensureColumn('medications', 'stopped_knowing', 'TEXT');
           // The plan a dose was logged for; null in older entries.
           await _ensureColumn('dose_events', 'medication_name', 'TEXT');
           await _ensureColumn('dose_events', 'dose_amount', 'TEXT');
@@ -594,7 +597,8 @@ const _phiSchema = <String>[
     is_controlled INTEGER NOT NULL DEFAULT 0,
     notes TEXT,
     replaced_by TEXT,
-    end_date_before TEXT
+    end_date_before TEXT,
+    stopped_knowing TEXT
   )''',
   '''
   CREATE TABLE IF NOT EXISTS dose_events (

@@ -36,6 +36,8 @@ void main() {
       (await source.findAll()).where((m) => !m.isExpired()).map((m) => m.id.value).sorted().toList();
   Future<List<List<String>>> asked() async =>
       SameMedicine(await source.findAll()).undecided.map((g) => g.map((m) => m.id.value).toList()).toList();
+  Future<List<List<String>>> askedIfNone() async =>
+      SameMedicine(await source.findAll()).noneRunning.map((g) => g.map((m) => m.id.value).toList()).toList();
 
   group('one is kept', () {
     setUp(() => keep.only(y, group: [x, y, z]));
@@ -114,6 +116,121 @@ void main() {
     await keep.only(y, group: [x, y, z]);
     await source.put(x.id, x);
     expect(await running(), ['x', 'y']);
+  });
+
+  group('the one that was kept was stopped by a phone that did not know of the answer', () {
+    /// What sync leaves behind: x stopped plainly, y and z because x was kept.
+    setUp(() async {
+      await DeleteMedicationUseCase(dao: source)(x.id);
+      await stored({'y': 'x', 'z': 'x'});
+    });
+
+    test('none is started by itself', () async => expect(await running(), isEmpty));
+    test('the patient is asked about all, that one first', () async {
+      expect(await askedIfNone(), [
+        ['x', 'y', 'z'],
+      ]);
+    });
+    test('with the plans as they were before', () async {
+      expect(SameMedicine(await source.findAll()).noneRunning.single.map((m) => m.endDate), [null, null, null]);
+    });
+    test('it is not a question about what was kept differently', () async => expect(await asked(), isEmpty));
+
+    test('"Yes, they are all stopped" ends the question', () async {
+      await keep.none(SameMedicine(await source.findAll()).noneRunning.single);
+      expect(await askedIfNone(), isEmpty);
+    });
+    test('and starts none', () async {
+      await keep.none(SameMedicine(await source.findAll()).noneRunning.single);
+      expect(await running(), isEmpty);
+    });
+    test('and changes no last day', () async {
+      final before = (await source.find(x.id))!.endDate;
+      await keep.none(SameMedicine(await source.findAll()).noneRunning.single);
+      expect((await source.find(x.id))!.endDate, before);
+    });
+
+    for (final chosen in ['x', 'y', 'z']) {
+      test('putting $chosen back has it run alone', () async {
+        final group = SameMedicine(await source.findAll()).noneRunning.single;
+        await keep.only(group.singleWhere((m) => m.id.value == chosen), group: group);
+        expect(await running(), [chosen]);
+      });
+      test('and ends the question: $chosen', () async {
+        final group = SameMedicine(await source.findAll()).noneRunning.single;
+        await keep.only(group.singleWhere((m) => m.id.value == chosen), group: group);
+        expect(await askedIfNone(), isEmpty);
+      });
+      test('and stopping it later on purpose asks nothing: $chosen', () async {
+        final group = SameMedicine(await source.findAll()).noneRunning.single;
+        await keep.only(group.singleWhere((m) => m.id.value == chosen), group: group);
+        await DeleteMedicationUseCase(dao: source)(MedicationId.value(chosen));
+        expect([await running(), await askedIfNone()], [isEmpty, isEmpty]);
+      });
+    }
+
+    test('a note that is saved meanwhile leaves the question', () async {
+      final stopped = (await source.find(x.id))!;
+      await source.put(x.id, stopped.copyWith(notes: 'Invented words'));
+      expect(await askedIfNone(), hasLength(1));
+    });
+
+    test('saving one of the others with its end leaves the question', () async {
+      final stopped = (await source.find(y.id))!;
+      await source.put(y.id, stopped.copyWith(notes: 'Invented words'));
+      expect((await askedIfNone()).single, contains('y'));
+    });
+
+    test('saving it with a new end answers it', () async {
+      await source.put(x.id, x);
+      expect([
+        await running(),
+        await askedIfNone(),
+      ], [
+        ['x'],
+        isEmpty,
+      ]);
+    });
+
+    test('nothing is asked once all are cleared away', () async {
+      await source.clear();
+      expect(await askedIfNone(), isEmpty);
+    });
+  });
+
+  test('stopped through another one that was kept, it is asked about too', () async {
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    await stored({'y': 'x', 'z': 'y'});
+    expect(await askedIfNone(), [
+      ['x', 'y', 'z'],
+    ]);
+  });
+
+  test('stopping the kept one on purpose asks nothing, whatever it was kept instead of', () async {
+    await keep.only(y, group: [y, z]);
+    await keep.only(x, group: [x, y]);
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    expect(await askedIfNone(), isEmpty);
+  });
+
+  test('nor does a kept one whose own time is over', () async {
+    await source.put(x.id, testMed('x', dose: '5 mg', end: DateTime(2026)));
+    await stored({'y': 'x'});
+    expect(await askedIfNone(), isEmpty);
+  });
+
+  test('nor medicines whose own time was over before', () async {
+    await source.put(x.id, testMed('x', dose: '5 mg', end: DateTime(2026)));
+    await source.put(y.id, testMed('y', dose: '10 mg', end: DateTime(2026)));
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    await stored({'y': 'x'});
+    await db.customStatement('UPDATE medications SET end_date_before = end_date WHERE replaced_by IS NOT NULL');
+    expect(await askedIfNone(), isEmpty);
+  });
+
+  test('nor a medicine that was simply stopped', () async {
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    expect(await askedIfNone(), isEmpty);
   });
 
   group('equal plans', () {
