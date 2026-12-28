@@ -101,28 +101,22 @@ class OwnSyncPlaceRow extends StatelessWidget {
                     _Tile(place, isAvailable: isAvailable && (isOn || place.isLocal)),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: Typo.bodySm(ar: s.rtl).copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: isAvailable ? AppColors.textPrimary : AppColors.textSecondary,
-                            ),
-                          ),
-                          OwnSyncSteadyText(
-                            status,
-                            others: others,
-                            isWarning: isWarning,
-                            style: Typo.meta(ar: s.rtl).copyWith(
-                              color: isHeldUp || isWarning ? AppColors.onDangerBackground : AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
+                      child: OwnSyncSteadyText(
+                        status,
+                        title: title,
+                        titleStyle: Typo.bodySm(ar: s.rtl).copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: isAvailable ? AppColors.textPrimary : AppColors.textSecondary,
+                        ),
+                        others: others,
+                        isWarning: isWarning,
+                        style: Typo.meta(ar: s.rtl).copyWith(
+                          color: isHeldUp || isWarning ? AppColors.onDangerBackground : AppColors.textSecondary,
+                        ),
                       ),
                     ),
                     if (place.isLocal) const Icon(LucideIcons.lock, size: 16, color: AppColors.textSecondary),
+                    if (tick != OwnSyncTick.none) const SizedBox(width: 6),
                     if (tick != OwnSyncTick.none) _TickBox(tick: tick, color: color),
                   ],
                 ),

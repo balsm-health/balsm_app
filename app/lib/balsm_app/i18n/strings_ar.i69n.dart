@@ -7590,13 +7590,13 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ks_backup => "نسخة احتياطية";
   String get ks_no_backup => "دون نسخة احتياطية";
   String get ks_none => "غير منسوخ أو مُزامَن";
-  String ed_moving(String cloud) => "سيُحذف من هنا بعد أن يصل كله إلى $cloud";
+  String ed_moving(String cloud) => "يُحذف بعد وصوله كله إلى $cloud";
   String get ed_connected => "مربوط";
   String get ed_some_people => "تتم المزامنة لبعض هذه الملفات";
   String get ed_some_kinds => "تتم مزامنة بعض الأنواع هنا";
   String get ed_iphone => "على آيفون فقط";
   String get ed_soon => "قريبًا";
-  String get ed_off_files => "تلزم مزامنة هواتفك الأخرى أولًا";
+  String get ed_will_go_files => "تُحذف عند الحفظ. تلزم مزامنة هواتفك أولًا";
   String ed_who(String names) => "لـ $names";
   String get ed_differ => "اختياراتهم مختلفة. تحديد سحابة يجعلها واحدة فيها.";
   String get ed_save => "حفظ ومزامنة";
@@ -8204,8 +8204,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_iphone;
       case 'ed_soon':
         return ed_soon;
-      case 'ed_off_files':
-        return ed_off_files;
+      case 'ed_will_go_files':
+        return ed_will_go_files;
       case 'ed_who':
         return ed_who;
       case 'ed_differ':

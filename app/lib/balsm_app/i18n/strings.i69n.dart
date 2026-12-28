@@ -7219,13 +7219,13 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ks_backup => "Backup";
   String get ks_no_backup => "Not backed up";
   String get ks_none => "Not backed up or synced";
-  String ed_moving(String cloud) => "Will be deleted once it is all in $cloud";
+  String ed_moving(String cloud) => "Deleted once all is in $cloud";
   String get ed_connected => "Connected";
   String get ed_some_people => "Synced for some of these profiles";
   String get ed_some_kinds => "Some kinds sync here";
   String get ed_iphone => "Only on iPhone";
   String get ed_soon => "Coming soon";
-  String get ed_off_files => "Sync your other phones first";
+  String get ed_will_go_files => "Deleted on save. Sync all phones first";
   String ed_who(String names) => "for $names";
   String get ed_differ =>
       "Their choices differ. Tick a cloud to make them the same there.";
@@ -7825,8 +7825,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_iphone;
       case 'ed_soon':
         return ed_soon;
-      case 'ed_off_files':
-        return ed_off_files;
+      case 'ed_will_go_files':
+        return ed_will_go_files;
       case 'ed_who':
         return ed_who;
       case 'ed_differ':

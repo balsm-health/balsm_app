@@ -1,0 +1,1 @@
+Choosing where data syncs, still switched off for now: the sheet can be closed while it syncs, which goes on without it, and the clouds are all the same height. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

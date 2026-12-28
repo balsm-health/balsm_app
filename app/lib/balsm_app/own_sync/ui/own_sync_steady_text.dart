@@ -3,10 +3,21 @@ import 'dart:math' as math;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A text that changes while the patient chooses. There is room for the longest
-/// of [others] from the start, so nothing around it moves when it does.
+/// A [title] with a text that changes while the patient chooses. There is room
+/// for the longest of [others] from the start, so nothing around it moves when
+/// it does; both stand in the middle of that room.
 class OwnSyncSteadyText extends StatelessWidget {
-  const OwnSyncSteadyText(this.text, {required this.style, super.key, this.others = const [], this.isWarning = false});
+  const OwnSyncSteadyText(
+    this.text, {
+    required this.title,
+    required this.titleStyle,
+    required this.style,
+    super.key,
+    this.others = const [],
+    this.isWarning = false,
+  });
+  final String title;
+  final TextStyle titleStyle;
   final String text;
   final TextStyle style;
 
@@ -31,20 +42,27 @@ class OwnSyncSteadyText extends StatelessWidget {
             ],
           )
         : Text(text, style: style);
-    if (others.isEmpty) return shown;
+    final both = Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [Text(title, style: titleStyle), shown],
+    );
+    if (others.isEmpty) return both;
     return LayoutBuilder(
-      builder: (context, box) => ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: others.map((o) => _heightOf(context, o, box.maxWidth - _signRoom)).reduce(math.max),
-        ),
-        child: shown,
-      ),
+      builder: (context, box) {
+        final longest = others.map((o) => _heightOf(context, o, _bold, box.maxWidth - _signRoom)).reduce(math.max);
+        return ConstrainedBox(
+          constraints: BoxConstraints(minHeight: _heightOf(context, title, titleStyle, box.maxWidth) + longest),
+          child: both,
+        );
+      },
     );
   }
 
-  double _heightOf(BuildContext context, String other, double width) {
+  double _heightOf(BuildContext context, String text, TextStyle style, double width) {
     final painter = TextPainter(
-      text: TextSpan(text: other, style: DefaultTextStyle.of(context).style.merge(_bold)),
+      text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout(maxWidth: width);

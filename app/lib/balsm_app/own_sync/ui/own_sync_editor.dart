@@ -19,6 +19,7 @@ import '../own_sync_controller.dart';
 import '../own_sync_files.dart';
 import 'own_sync_agreement.dart';
 import 'own_sync_attention.dart';
+import 'own_sync_equal_rows.dart';
 import 'own_sync_never_shorter.dart';
 import 'own_sync_now.dart';
 import 'own_sync_people.dart';
@@ -135,6 +136,8 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     try {
       await body(ref.read(ownSyncProvider.notifier));
     } on Object catch (e) {
+      // Closed meanwhile: Storage & cloud says how it went.
+      if (!mounted) return;
       error = s.cloudError(e, cloud ?? (clouds.length == 1 ? clouds.single : null));
     }
     if (!mounted) return;
@@ -185,7 +188,8 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
 
   /// Back, or closing the sheet. A change that is not saved is asked about.
   Future<void> _back({bool closes = false}) async {
-    if (_view.value.draft.isEmpty) return _leave(closes: closes);
+    // What is being saved is not asked about: it goes on without the sheet.
+    if (_view.value.draft.isEmpty || _view.value.isBusy) return _leave(closes: closes);
     final t = s.strings.own_sync;
     final saves = await askOwnSync<bool>(
       context,
@@ -231,7 +235,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
         final kindNames = _kinds.map((k) => k.label(s.strings.storage)).join(t.comma);
         final label = scope?.label(s.strings.storage) ?? s.strings.storage.store_all_data;
         return PopScope(
-          canPop: widget.onBack == null && view.draft.isEmpty,
+          canPop: widget.onBack == null && (view.draft.isEmpty || view.isBusy),
           onPopInvokedWithResult: (didPop, result) =>
               didPop ? null : unawaited(_back(closes: result == OwnSyncEditor.closesSheet)),
           child: widget.sheet(
@@ -288,7 +292,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                     ),
                     child: Material(
                       color: Colors.transparent,
-                      child: Column(
+                      child: OwnSyncEqualRows(
                         children: [
                           OwnSyncPlaceRow(s: s, place: StorageTarget.local, status: t.ed_device),
                           ..._clouds
@@ -409,7 +413,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     // With people picked, it says for whom.
     String will(String what) => _people.isEmpty ? what : '$what ${t.ed_who(_people.names(s))}';
     final goes = will(hasBackup ? t.ed_will_go_sync : t.ed_will_go);
-    final gone = hasFiles ? '$goes. ${t.ed_off_files}' : goes;
+    final gone = hasFiles ? t.ed_will_go_files : goes;
     final others = sync.clouds.keys.where((c) => c != cloud);
     final toward = others.where((c) => view.draft[c] ?? false).firstOrNull;
     String statusFor(bool? draft, {StorageTarget? target}) => switch ((draft, saved)) {

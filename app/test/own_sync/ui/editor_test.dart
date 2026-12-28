@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
@@ -298,6 +300,34 @@ void main() {
       expect(find.text('Sync copy will be deleted for Testkid'), findsOneWidget);
     });
 
+    group('the places are all as high', () {
+      final both = syncing(careForAll, inICloud: careForAll);
+      Set<double> heights(WidgetTester tester) => find
+          .byType(OwnSyncPlaceRow)
+          .evaluate()
+          .map((e) => (e.renderObject! as RenderBox).size.height.roundToDouble())
+          .toSet();
+
+      testWidgets('when both sync', variant: onIPhone, (tester) async {
+        await open(tester, both);
+        expect(heights(tester), hasLength(1));
+      });
+
+      testWidgets('when one is moved to the other', variant: onIPhone, (tester) async {
+        await open(tester, both);
+        await tick(tester);
+        expect(heights(tester), hasLength(1));
+      });
+
+      testWidgets('when one says what went wrong', variant: onIPhone, (tester) async {
+        final screen = await open(tester, syncing(emptyPolicy, inICloud: emptyPolicy));
+        screen.sync.fails = const SyncOfflineException();
+        await tick(tester);
+        await save(tester);
+        expect(heights(tester), hasLength(1));
+      });
+    });
+
     group('nothing jumps while clouds are ticked', () {
       final oneCloud = syncing(emptyPolicy);
       final twoClouds = syncing(emptyPolicy, inICloud: emptyPolicy);
@@ -407,7 +437,7 @@ void main() {
     testWidgets('says that Drive keeps its copy until iCloud has it', variant: onIPhone, (tester) async {
       await open(tester, before);
       await change(tester);
-      expect(find.text('Will be deleted once it is all in iCloud'), findsOneWidget);
+      expect(find.text('Deleted once all is in iCloud'), findsOneWidget);
     });
 
     testWidgets('asks for both at once', variant: onIPhone, (tester) async {
@@ -419,7 +449,7 @@ void main() {
 
     testWidgets('Drive says what it waits for', variant: onIPhone, (tester) async {
       await open(tester, syncing(careForAll, inICloud: careForAll, moves: [move]));
-      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Will be deleted once it is all in iCloud');
+      expect(labelOf(tester, 'storage.in.gdrive'), 'Google Drive, Deleted once all is in iCloud');
     });
 
     testWidgets('and is no longer ticked', variant: onIPhone, (tester) async {
@@ -443,6 +473,57 @@ void main() {
       await tick(tester);
       await save(tester);
       expect(screen.sync.asked, ['choose on care for all']);
+    });
+  });
+
+  group('closed while it saves', () {
+    Future<(SyncScreen, Completer<void>)> saving(WidgetTester tester) async {
+      final screen = await open(tester, syncing(emptyPolicy));
+      final holds = screen.sync.holds = Completer<void>();
+      await tick(tester);
+      await save(tester);
+      return (screen, holds);
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await SyncScreen.settle(tester);
+    }
+
+    testWidgets('the sheet goes', (tester) async {
+      await saving(tester);
+      await close(tester);
+      expect(byId('ownSync.save'), findsNothing);
+    });
+
+    testWidgets('it does not ask about a change that is being saved', (tester) async {
+      await saving(tester);
+      await close(tester);
+      expect(find.text('Save your change?'), findsNothing);
+    });
+
+    testWidgets('the phone\u2019s own back goes to the list', (tester) async {
+      await saving(tester);
+      await tester.binding.handlePopRoute();
+      await SyncScreen.settle(tester);
+      expect(byId('storage.category.care'), findsOneWidget);
+    });
+
+    testWidgets('nothing is stopped', (tester) async {
+      final (screen, holds) = await saving(tester);
+      await close(tester);
+      holds.complete();
+      await SyncScreen.settle(tester);
+      expect(screen.sync.asked, ['choose on care for all']);
+    });
+
+    testWidgets('a failure after that breaks nothing', (tester) async {
+      final (screen, holds) = await saving(tester);
+      await close(tester);
+      screen.sync.fails = const SyncOfflineException();
+      holds.complete();
+      await SyncScreen.settle(tester);
+      expect(tester.takeException(), isNull);
     });
   });
 
