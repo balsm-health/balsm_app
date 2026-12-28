@@ -11,6 +11,7 @@ import 'package:core/own_sync.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../support/app_fonts.dart';
@@ -22,6 +23,28 @@ void main() {
   setUpAll(loadSolidFonts);
   late RecordingScreen phone;
   setUp(() => phone = RecordingScreen());
+
+  /// The scanner's channels; [answer] is what it says of the permission.
+  void camera({int answer = 1}) {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = 'dev.steenbakker.mobile_scanner/scanner';
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('$channel/method'),
+      (call) async => {'state': answer, 'request': false}[call.method],
+    );
+    for (final name in ['$channel/event', '$channel/deviceOrientation']) {
+      messenger.setMockStreamHandler(EventChannel(name), MockStreamHandler.inline(onListen: (_, __) {}));
+    }
+  }
+
+  void noCamera() {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = 'dev.steenbakker.mobile_scanner/scanner';
+    messenger.setMockMethodCallHandler(const MethodChannel('$channel/method'), null);
+    for (final name in ['$channel/event', '$channel/deviceOrientation']) {
+      messenger.setMockStreamHandler(EventChannel(name), null);
+    }
+  }
 
   Future<SyncScreen> showing(
     WidgetTester tester, {
@@ -125,7 +148,11 @@ void main() {
   group('the code ends', () {
     final ends = <(String, Future<void> Function(WidgetTester), String)>[
       ('when its time is over', (tester) => tester.pump(kJoinCodeLasts), 'The 5 minutes are over.'),
-      ('when a picture is taken', (tester) async => phone.takePicture(), 'A picture of the screen was taken'),
+      (
+        'when a picture is taken',
+        (tester) async => phone.takePicture(),
+        'The screen was captured or recorded, so that code no longer works.'
+      ),
       (
         'when Balsm is left',
         (tester) async {
@@ -157,6 +184,51 @@ void main() {
         expect(find.textContaining(said), findsOneWidget);
       });
     }
+
+    for (final (moment, end) in [
+      ('a picture', (WidgetTester tester) => phone.takePicture()),
+      (
+        'Balsm was left',
+        (WidgetTester tester) {
+          leave(tester);
+          comeBack(tester);
+        }
+      ),
+    ]) {
+      testWidgets('$moment, but it cannot be taken out of the cloud: it is not said to be over', (tester) async {
+        final screen = await showing(tester);
+        screen.sync.canWithdraw = false;
+        end(tester);
+        await SyncScreen.settle(tester);
+        expect(find.textContaining('no longer works'), findsNothing);
+      });
+
+      testWidgets('$moment, but it cannot be taken out of the cloud: how long it works is said', (tester) async {
+        final screen = await showing(tester);
+        screen.sync.canWithdraw = false;
+        end(tester);
+        await SyncScreen.settle(tester);
+        expect(find.textContaining('It still works until'), findsOneWidget);
+      });
+
+      testWidgets('$moment: nothing is said to be over before it is', (tester) async {
+        final screen = await showing(tester);
+        final taking = screen.sync.holds = Completer();
+        end(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('no longer works'), findsNothing);
+        taking.complete();
+        await SyncScreen.settle(tester);
+      });
+    }
+
+    testWidgets('and what is said when it cannot meets the contrast', (tester) async {
+      final screen = await showing(tester);
+      screen.sync.canWithdraw = false;
+      phone.takePicture();
+      await SyncScreen.settle(tester);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+    });
 
     testWidgets('with the sheet', (tester) async {
       final screen = await showing(tester);
@@ -304,7 +376,7 @@ void main() {
     testWidgets('a code that is used or too old says what to do', (tester) async {
       await scanning(tester);
       await scan(tester, JoinCode.tryParse('0000 0000 0000 0000')!.qrText);
-      expect(find.textContaining('Make a new one on your other phone.'), findsOneWidget);
+      expect(find.textContaining('make a new one on your other phone.'), findsOneWidget);
     });
 
     testWidgets('and is tried only once, however long the camera sees it', (tester) async {
@@ -313,6 +385,107 @@ void main() {
       await scan(tester, old);
       await scan(tester, old);
       expect(screen.sync.asked, ['connect', 'open set']);
+    });
+
+    testWidgets('a good code works after the connection broke', (tester) async {
+      final screen = await scanning(tester);
+      screen.sync.fails = const SyncOfflineException();
+      await scan(tester, screen.sync.code.qrText);
+      screen.sync.fails = null;
+      await tester.pump(const Duration(seconds: 3));
+      await scan(tester, screen.sync.code.qrText);
+      expect(find.text('Care team: 3 items come to this phone'), findsOneWidget);
+    });
+
+    testWidgets('and is not tried with every picture of the camera', (tester) async {
+      final screen = await scanning(tester);
+      screen.sync.fails = const SyncOfflineException();
+      await scan(tester, screen.sync.code.qrText);
+      await scan(tester, screen.sync.code.qrText);
+      expect(screen.sync.asked, ['connect', 'open set']);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('a refused code can be typed again where the letters were wrong', (tester) async {
+      await scanning(tester);
+      await type(tester, '0000 0000 0000 0000');
+      expect(find.textContaining('Check the letters, or make a new one on your other phone.'), findsOneWidget);
+    });
+
+    group('without a camera that may be used', () {
+      setUp(() {
+        camera(answer: 2);
+        addTearDown(noCamera);
+      });
+
+      for (final lang in [LanguageCode.en, LanguageCode.ar]) {
+        for (final guideline in [
+          textContrastGuideline,
+          androidTapTargetGuideline,
+          iOSTapTargetGuideline,
+          labeledTapTargetGuideline,
+        ]) {
+          testWidgets('${lang.value}: meets ${guideline.description}', (tester) async {
+            await scanning(tester, lang: lang);
+            await expectLater(tester, meetsGuideline(guideline));
+          });
+        }
+
+        testWidgets('${lang.value}: lays out at the largest text', (tester) async {
+          await scanning(tester, lang: lang, textScale: 2, size: const Size(320, 1500));
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      testWidgets('that is said', (tester) async {
+        await scanning(tester);
+        expect(find.text('Balsm needs permission to use the camera.'), findsOneWidget);
+      });
+
+      testWidgets('nothing says to point it', (tester) async {
+        await scanning(tester);
+        expect(find.text('Point the camera at the code on your other phone'), findsNothing);
+      });
+
+      testWidgets('no line sweeps', (tester) async {
+        await scanning(tester);
+        expect(find.byKey(const ValueKey('qrScanLine')), findsNothing);
+      });
+
+      testWidgets('typing is offered', (tester) async {
+        await scanning(tester);
+        expect(find.text('You can type the code below instead.'), findsOneWidget);
+      });
+
+      testWidgets('typing is offered aloud', (tester) async {
+        final handle = tester.ensureSemantics();
+        await scanning(tester);
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          contains('Balsm needs permission to use the camera. You can type the code below instead.'),
+        );
+        handle.dispose();
+      });
+
+      testWidgets('nothing says how to hold it', (tester) async {
+        final handle = tester.ensureSemantics();
+        await scanning(tester);
+        tester.takeAnnouncements();
+        await tester.pump(scanHintEvery);
+        expect(tester.takeAnnouncements(), isEmpty);
+        handle.dispose();
+      });
+    });
+
+    testWidgets('a line sweeps where the camera may be used', (tester) async {
+      await scanning(tester);
+      expect(find.byKey(const ValueKey('qrScanLine')), findsOneWidget);
+    });
+
+    testWidgets('what to point at is below the picture, not on it', (tester) async {
+      await scanning(tester);
+      final words = tester.getRect(find.text('Point the camera at the code on your other phone'));
+      expect(words.top, greaterThanOrEqualTo(tester.getRect(find.byType(MobileScanner)).bottom));
     });
 
     testWidgets('a code that is too short is not tried', (tester) async {

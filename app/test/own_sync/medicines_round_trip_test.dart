@@ -205,7 +205,7 @@ void main() {
           test('the same one runs on both', () async {
             expect([
               await running(a),
-              await running(b)
+              await running(b),
             ], [
               ['m'],
               ['m'],
@@ -239,7 +239,7 @@ void main() {
             await running(a),
             await running(b),
             await asked(a),
-            await asked(b)
+            await asked(b),
           ], [
             [answer],
             [answer],
@@ -260,7 +260,7 @@ void main() {
           await running(a),
           await running(b),
           await asked(a),
-          await asked(b)
+          await asked(b),
         ], [
           ['m'],
           ['m'],
@@ -277,7 +277,7 @@ void main() {
       await sync([a, b, a, b]);
       expect([
         await running(a),
-        await running(b)
+        await running(b),
       ], [
         ['n'],
         ['n'],
@@ -294,7 +294,7 @@ void main() {
       await sync([a, b, a, b]);
       expect([
         await running(a),
-        await running(b)
+        await running(b),
       ], [
         ['m', 'n'],
         ['m', 'n'],

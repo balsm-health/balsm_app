@@ -11,6 +11,9 @@ import 'permission_denied.dart';
 // One pass of the scan line.
 const _scanLineLoop = Duration(milliseconds: 2200);
 
+/// Two lines of the text below the camera.
+const _captionHeight = 40.0;
+
 /// How long a screen reader waits, with nothing read, before suggesting how to
 /// hold the phone, and again after each suggestion.
 const scanHintEvery = Duration(seconds: 10);
@@ -19,10 +22,19 @@ const scanHintEvery = Duration(seconds: 10);
 /// sweeping scan line, for any QR code of Balsm. For someone who cannot see it,
 /// it says what to do and how to hold the phone while nothing is read.
 class QrViewfinder extends StatefulWidget {
-  const QrViewfinder({required this.pointText, required this.onCode, required this.isFound, super.key});
+  const QrViewfinder({
+    required this.pointText,
+    required this.onCode,
+    required this.isFound,
+    this.noCameraText,
+    super.key,
+  });
 
   /// What to point the camera at.
   final String pointText;
+
+  /// What to do instead when the camera may not be used.
+  final String? noCameraText;
 
   /// Called with what a code says. What it gives back is shown and spoken for
   /// a moment; null says nothing.
@@ -47,12 +59,26 @@ class _QrViewfinderState extends State<QrViewfinder> {
   /// its own message said enough, so that hint is skipped.
   bool _sawCode = false;
 
+  bool get _isRefused => _controller.value.error?.errorCode == MobileScannerErrorCode.permissionDenied;
+
+  /// Whether that was said, as it changes nothing a screen reader is on.
+  bool _saidRefused = false;
+
+  void _cameraChanged() {
+    if (_isRefused == _saidRefused) return;
+    _saidRefused = _isRefused;
+    if (!_isRefused || !mounted) return;
+    final denied = AppScope.of(context).strings.common.perm_camera_denied;
+    ScreenReader.announce(context, [denied, widget.noCameraText].nonNulls.join(' '));
+  }
+
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_cameraChanged);
     if (!ScreenReader.listening) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || _isRefused) return;
       final s = AppScope.of(context);
       ScreenReader.announce(context, s.strings.common.fam_scan_a11y_start(s.gender));
     });
@@ -68,7 +94,7 @@ class _QrViewfinderState extends State<QrViewfinder> {
   }
 
   void _hint() {
-    if (!mounted) return;
+    if (!mounted || _isRefused) return;
     if (_sawCode) {
       _sawCode = false;
       return;
@@ -104,7 +130,7 @@ class _QrViewfinderState extends State<QrViewfinder> {
     final s = AppScope.of(context);
     final found = widget.isFound;
     final accentLine = found ? AppColors.hueMint600 : AppColors.white;
-    return AspectRatio(
+    final frame = AspectRatio(
       aspectRatio: 1,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadii.xl),
@@ -122,8 +148,9 @@ class _QrViewfinderState extends State<QrViewfinder> {
                   // patient round in circles. Every other error keeps the
                   // generic message.
                   final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+                  // Scrolls: at the largest text it is higher than the frame.
                   return Center(
-                    child: Padding(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -173,7 +200,11 @@ class _QrViewfinderState extends State<QrViewfinder> {
                 ),
               ),
             ),
-            if (!found) const _ScanLine(),
+            if (!found)
+              ValueListenableBuilder(
+                valueListenable: _controller,
+                builder: (context, _, __) => _isRefused ? const SizedBox.shrink() : const _ScanLine(),
+              ),
             if (found)
               Center(
                 child: Container(
@@ -183,39 +214,41 @@ class _QrViewfinderState extends State<QrViewfinder> {
                   child: const Icon(LucideIcons.check, size: 32, color: AppColors.white),
                 ),
               ),
-            PositionedDirectional(
-              start: 0,
-              end: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsetsDirectional.fromSTEB(22, 28, 22, 18),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, AppColors.scrimDeep],
-                  ),
-                ),
-                child: ValueListenableBuilder(
-                  valueListenable: _flash,
-                  builder: (context, flash, _) => Text(
-                    flash ?? (found ? s.strings.common.fam_code_found : widget.pointText),
-                    textAlign: TextAlign.center,
-                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white, fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        frame,
+        const SizedBox(height: 10),
+        // Two lines high, so a message of a code moves nothing below it.
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: MediaQuery.textScalerOf(context).scale(_captionHeight)),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_flash, _controller]),
+            builder: (context, _) => Text(
+              _isRefused
+                  ? widget.noCameraText ?? ''
+                  : _flash.value ?? (found ? s.strings.common.fam_code_found : widget.pointText),
+              textAlign: TextAlign.center,
+              style: Typo.bodySm(ar: s.rtl).copyWith(
+                color: ContrastPalette.of(context).textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
 /// The sweeping aqua scan line (`@keyframes scanLine`).
 class _ScanLine extends StatefulWidget {
-  const _ScanLine();
+  const _ScanLine() : super(key: const ValueKey('qrScanLine'));
   @override
   State<_ScanLine> createState() => _ScanLineState();
 }

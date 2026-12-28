@@ -74,8 +74,14 @@ class _ScanCodeSheetState extends ConsumerState<_ScanCodeSheet> {
 
   late final PrivateScreen? _screen = ref.read(privateScreenProvider);
 
-  /// The last code that was scanned.
+  /// The last code that opened nothing: it never will.
   String? _refused;
+
+  /// The connection broke a moment ago: the camera goes on reading the code,
+  /// but it is not tried with every picture.
+  Timer? _pause;
+
+  static const _tryAgainAfter = Duration(seconds: 2);
 
   PatientAppState get s => widget.s;
 
@@ -97,6 +103,7 @@ class _ScanCodeSheetState extends ConsumerState<_ScanCodeSheet> {
 
   @override
   void dispose() {
+    _pause?.cancel();
     unawaited(_screen?.show());
     _typed.dispose();
     _view.dispose();
@@ -105,11 +112,10 @@ class _ScanCodeSheetState extends ConsumerState<_ScanCodeSheet> {
 
   Future<String?> _scanned(String text) async {
     // The camera reads the same code again and again.
-    if (_view.value.isBusy || text == _refused) return null;
+    if (_view.value.isBusy || text == _refused || (_pause?.isActive ?? false)) return null;
     final code = JoinCode.tryParse(text);
     if (code == null) return s.strings.own_sync.js_not;
-    _refused = text;
-    await _open(code);
+    await _open(code, scanned: text);
     return null;
   }
 
@@ -119,8 +125,9 @@ class _ScanCodeSheetState extends ConsumerState<_ScanCodeSheet> {
   }
 
   /// Closes the sheet with the key [code] gives; else says why it does not.
-  Future<void> _open(JoinCode code) async {
-    _view.value = (isBusy: true, isFound: false, error: null);
+  Future<void> _open(JoinCode code, {String? scanned}) async {
+    // A code that is scanned again keeps what was said of it until it is known.
+    _view.value = (isBusy: true, isFound: false, error: scanned == null ? null : _view.value.error);
     try {
       final keys = await ref.read(ownSyncProvider.notifier).openWithCode(widget.cloud, widget.setId, code);
       if (!mounted) return;
@@ -129,8 +136,10 @@ class _ScanCodeSheetState extends ConsumerState<_ScanCodeSheet> {
       ScreenReader.announce(context, s.strings.common.fam_code_found);
       Navigator.pop(context, keys);
     } on SyncJoinCodeException {
+      _refused = scanned ?? _refused;
       _failed(s.strings.own_sync.js_bad);
     } on Object catch (e) {
+      if (mounted) _pause = Timer(_tryAgainAfter, () {});
       _failed(s.cloudError(e, widget.cloud));
     }
   }
@@ -171,7 +180,12 @@ class _ScanCodeSheetState extends ConsumerState<_ScanCodeSheet> {
               const SizedBox(height: 14),
               Text(t.js_how(s.cloudName(widget.cloud)), style: words),
               const SizedBox(height: 14),
-              QrViewfinder(pointText: t.js_point, onCode: _scanned, isFound: view.isFound),
+              QrViewfinder(
+                pointText: t.js_point,
+                noCameraText: t.js_no_camera,
+                onCode: _scanned,
+                isFound: view.isFound,
+              ),
               if (view.error case final error?)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(top: 12),

@@ -41,6 +41,11 @@ class _Making extends _Step {
   const _Making();
 }
 
+/// The code is gone from the screen and is being taken out of the cloud.
+class _Ending extends _Step {
+  const _Ending();
+}
+
 class _Shown extends _Step {
   const _Shown(this.code, {required this.until, this.isTyped = false});
   final JoinCode code;
@@ -68,7 +73,7 @@ class _ShowCodeSheetState extends ConsumerState<_ShowCodeSheet> {
   late final OwnSyncController _controller = ref.read(ownSyncProvider.notifier);
   late final AppLifecycleListener _life;
   late final StreamSubscription<void> _pictures;
-  Timer? _end;
+  Timer? _timer;
   bool _isAway = false;
 
   /// A picture was taken, or the screen recorded, since it was asked to hide.
@@ -82,13 +87,13 @@ class _ShowCodeSheetState extends ConsumerState<_ShowCodeSheet> {
     _life = AppLifecycleListener(
       onHide: () {
         _isAway = true;
-        _over(s.strings.own_sync.jc_left);
+        _end(isSeen: false);
       },
       onShow: () => _isAway = false,
     );
     _pictures = _screen.pictures.listen((_) {
       _isSeen = true;
-      _over(s.strings.own_sync.jc_seen);
+      _end(isSeen: true);
     });
   }
 
@@ -96,23 +101,48 @@ class _ShowCodeSheetState extends ConsumerState<_ShowCodeSheet> {
   void dispose() {
     _life.dispose();
     unawaited(_pictures.cancel());
-    _withdraw();
+    _timer?.cancel();
+    if (_step.value is _Shown) unawaited(_withdraw());
     _step.dispose();
     super.dispose();
   }
 
-  /// The code on the screen, if there is one, opens nothing any more.
-  void _withdraw() {
-    _end?.cancel();
-    if (_step.value is! _Shown) return;
+  /// The code opens nothing any more; false when that cannot be done now.
+  Future<bool> _withdraw() {
+    _timer?.cancel();
     unawaited(_screen.show());
-    unawaited(_controller.withdrawJoin(widget.cloud));
+    return _controller.withdrawJoin(widget.cloud);
   }
 
-  void _over(String message) {
+  /// Balsm refuses the code from now on, whatever the cloud still has.
+  void _timeIsOver() {
     if (_step.value is! _Shown) return;
-    _withdraw();
-    _step.value = _Before(message: message, isAgain: true);
+    unawaited(_withdraw());
+    _step.value = _Before(message: s.strings.own_sync.jc_over, isAgain: true);
+  }
+
+  /// Ends the code on the screen, if there is one.
+  void _end({required bool isSeen}) {
+    if (_step.value case _Shown(:final until)) unawaited(_stop(until, isSeen: isSeen));
+  }
+
+  /// Takes the code out of the cloud before its time, because the screen was
+  /// seen or Balsm was left, and says whether that worked.
+  Future<void> _stop(DateTime until, {required bool isSeen}) async {
+    _step.value = const _Ending();
+    final isOver = await _withdraw() || DateTime.now().isAfter(until);
+    if (!mounted) return;
+    final t = s.strings.own_sync;
+    final time = s.isolate(doseTime(until));
+    _step.value = _Before(
+      message: switch ((isSeen: isSeen, isOver: isOver)) {
+        (isSeen: true, isOver: true) => t.jc_seen,
+        (isSeen: true, isOver: false) => t.jc_seen_still(time),
+        (isSeen: false, isOver: true) => t.jc_left,
+        (isSeen: false, isOver: false) => t.jc_left_still(time),
+      },
+      isAgain: true,
+    );
   }
 
   Future<void> _showCode() async {
@@ -127,13 +157,11 @@ class _ShowCodeSheetState extends ConsumerState<_ShowCodeSheet> {
       _isSeen = false;
       await _screen.hide();
       final code = await _controller.offerJoin(widget.cloud);
-      if (!mounted || _isAway || _isSeen) {
-        unawaited(_controller.withdrawJoin(widget.cloud));
-        unawaited(_screen.show());
-        return mounted ? stay(_isSeen ? t.jc_seen : t.jc_left) : null;
-      }
-      _end = Timer(kJoinCodeLasts, () => _over(t.jc_over));
-      _step.value = _Shown(code, until: DateTime.now().add(kJoinCodeLasts));
+      final until = DateTime.now().add(kJoinCodeLasts);
+      if (!mounted) return unawaited(_withdraw());
+      if (_isAway || _isSeen) return await _stop(until, isSeen: _isSeen);
+      _timer = Timer(kJoinCodeLasts, _timeIsOver);
+      _step.value = _Shown(code, until: until);
       ScreenReader.announce(context, t.jc_ready);
     } on Object catch (e) {
       unawaited(_screen.show());
@@ -164,7 +192,7 @@ class _ShowCodeSheetState extends ConsumerState<_ShowCodeSheet> {
             block: true,
             accent: s.accent,
             ar: s.rtl,
-            loading: step is _Making,
+            loading: step is _Making || step is _Ending,
             onTap: step is _Shown ? () => Navigator.pop(context) : () => unawaited(_showCode()),
           ),
         ),
@@ -204,6 +232,10 @@ class _ShowCodeSheetState extends ConsumerState<_ShowCodeSheet> {
               Text(t.jc_how(s.cloudName(widget.cloud)), style: words),
               const SizedBox(height: 10),
               Text(t.jc_once, style: words),
+              if (step is _Ending) ...[
+                const SizedBox(height: 10),
+                LiveMessage(message: t.jc_ending, child: Text(t.jc_ending, style: words)),
+              ],
               if (step is _Making) ...[
                 const SizedBox(height: 10),
                 LiveMessage(message: t.jc_making, child: Text(t.jc_making, style: words)),

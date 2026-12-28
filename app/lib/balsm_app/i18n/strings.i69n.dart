@@ -7381,7 +7381,12 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get jc_over => "The 5 minutes are over. That code no longer works.";
   String get jc_left => "You left Balsm, so that code no longer works.";
   String get jc_seen =>
-      "A picture of the screen was taken, so that code no longer works.";
+      "The screen was captured or recorded, so that code no longer works.";
+  String jc_seen_still(String time) =>
+      "The screen was captured or recorded, and the code couldn’t be stopped. It still works until $time. Once you’re online, “Make a new code” stops it.";
+  String jc_left_still(String time) =>
+      "You left Balsm, and the code couldn’t be stopped. It still works until $time. Once you’re online, “Make a new code” stops it.";
+  String get jc_ending => "Stopping the code…";
   String get js_btn => "Scan a code from your other phone";
   String get js_title => "Open with a code";
   String js_how(String cloud) =>
@@ -7389,7 +7394,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get js_point => "Point the camera at the code on your other phone";
   String get js_not => "That isn’t a code from “Add another phone”";
   String get js_bad =>
-      "That code doesn’t work: it was used, is older than 5 minutes, or has a typing mistake. Make a new one on your other phone.";
+      "That code doesn’t work: it was used, is older than 5 minutes, or has a mistake. Check the letters, or make a new one on your other phone.";
+  String get js_no_camera => "You can type the code below instead.";
   String get js_type => "Can’t scan? Type the code";
   String js_length(int n) => "The code has $n letters and numbers.";
   String get js_first => "Scan or type the code first";
@@ -8045,6 +8051,12 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return jc_left;
       case 'jc_seen':
         return jc_seen;
+      case 'jc_seen_still':
+        return jc_seen_still;
+      case 'jc_left_still':
+        return jc_left_still;
+      case 'jc_ending':
+        return jc_ending;
       case 'js_btn':
         return js_btn;
       case 'js_title':
@@ -8057,6 +8069,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return js_not;
       case 'js_bad':
         return js_bad;
+      case 'js_no_camera':
+        return js_no_camera;
       case 'js_type':
         return js_type;
       case 'js_length':

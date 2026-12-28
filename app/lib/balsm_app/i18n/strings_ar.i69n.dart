@@ -7748,7 +7748,13 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get jc_again => "إنشاء رمز جديد";
   String get jc_over => "انتهت الدقائق الخمس. لم يعد ذلك الرمز يعمل.";
   String get jc_left => "أُغلق بلسم أو تُرك، لذلك لم يعد ذلك الرمز يعمل.";
-  String get jc_seen => "التُقطت صورة للشاشة، لذلك لم يعد ذلك الرمز يعمل.";
+  String get jc_seen =>
+      "التُقطت صورة للشاشة أو سُجّلت، لذلك لم يعد ذلك الرمز يعمل.";
+  String jc_seen_still(String time) =>
+      "التُقطت صورة للشاشة أو سُجّلت، وتعذّر إيقاف الرمز. يظل يعمل حتى $time. بعد عودة الإنترنت، يوقفه «إنشاء رمز جديد».";
+  String jc_left_still(String time) =>
+      "أُغلق بلسم أو تُرك، وتعذّر إيقاف الرمز. يظل يعمل حتى $time. بعد عودة الإنترنت، يوقفه «إنشاء رمز جديد».";
+  String get jc_ending => "جارٍ إيقاف الرمز…";
   String get js_btn => "مسح رمز من هاتفك الآخر";
   String get js_title => "الفتح برمز";
   String js_how(String cloud) =>
@@ -7756,7 +7762,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get js_point => "توجّه الكاميرا إلى الرمز على هاتفك الآخر";
   String get js_not => "هذا ليس رمزًا من «إضافة هاتف آخر»";
   String get js_bad =>
-      "هذا الرمز لا يعمل: استُخدم، أو مرت عليه أكثر من 5 دقائق، أو كُتب بخطأ. يلزم إنشاء رمز جديد على هاتفك الآخر.";
+      "هذا الرمز لا يعمل: استُخدم، أو مرت عليه أكثر من 5 دقائق، أو فيه خطأ. يلزم التأكد من الحروف، أو إنشاء رمز جديد على هاتفك الآخر.";
+  String get js_no_camera => "يمكن كتابة الرمز في الأسفل.";
   String get js_type => "تعذّر المسح؟ كتابة الرمز";
   String js_length(int n) => "الرمز من $n حرفًا ورقمًا.";
   String get js_first => "يلزم مسح الرمز أو كتابته أولًا";
@@ -8423,6 +8430,12 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return jc_left;
       case 'jc_seen':
         return jc_seen;
+      case 'jc_seen_still':
+        return jc_seen_still;
+      case 'jc_left_still':
+        return jc_left_still;
+      case 'jc_ending':
+        return jc_ending;
       case 'js_btn':
         return js_btn;
       case 'js_title':
@@ -8435,6 +8448,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return js_not;
       case 'js_bad':
         return js_bad;
+      case 'js_no_camera':
+        return js_no_camera;
       case 'js_type':
         return js_type;
       case 'js_length':

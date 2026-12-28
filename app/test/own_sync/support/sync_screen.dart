@@ -188,12 +188,15 @@ class RecordingSync extends OwnSyncController {
   @override
   Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys) => _ask('join');
 
+  /// Whether the code can be taken out of the cloud.
+  bool canWithdraw = true;
+
   /// The code that is shown, and the one that opens the copy.
   final JoinCode code = JoinCode.tryParse('0123 4567 89AB CDEF')!;
   @override
   Future<JoinCode> offerJoin(StorageTarget cloud) => _ask('offer').then((_) => code);
   @override
-  Future<void> withdrawJoin(StorageTarget cloud) => _ask('withdraw');
+  Future<bool> withdrawJoin(StorageTarget cloud) => _ask('withdraw').then((_) => canWithdraw);
   @override
   Future<SyncKeys> openWithCode(StorageTarget cloud, String setId, JoinCode code) async {
     await _ask('open $setId');

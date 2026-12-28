@@ -369,16 +369,22 @@ class OwnSyncController extends Notifier<OwnSync> {
         );
       });
 
-  /// The code that was shown opens nothing any more. Where that cannot be done
-  /// now, the code is still refused once it is too old.
-  Future<void> withdrawJoin(StorageTarget cloud) => _quietly(
-        () => _alone(() async {
-          final work = _mustWork;
-          await work.runner.alone(
-            () => work.runner.withStore(cloud, (store) => work.engine.withdrawJoin(cloud: cloud.id, store: store)),
-          );
-        }),
-      );
+  /// The code that was shown opens nothing any more. False when that cannot be
+  /// done now: Balsm refuses it once it is too old, and a later sync takes it
+  /// out of the cloud.
+  Future<bool> withdrawJoin(StorageTarget cloud) async {
+    var isDone = false;
+    await _quietly(
+      () => _alone(() async {
+        final work = _mustWork;
+        await work.runner.alone(
+          () => work.runner.withStore(cloud, (store) => work.engine.withdrawJoin(cloud: cloud.id, store: store)),
+        );
+        isDone = true;
+      }),
+    );
+    return isDone;
+  }
 
   /// The key of the copy [setId], from the [code] that the other phone shows.
   Future<SyncKeys> openWithCode(StorageTarget cloud, String setId, JoinCode code) =>
