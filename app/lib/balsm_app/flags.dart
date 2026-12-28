@@ -129,10 +129,20 @@ abstract final class AppFlags {
   );
 
   /// Sync of the chosen kinds of data between the patient's own phones,
-  /// through their own Google Drive (iCloud later). Off by default; takes
+  /// through their own Google Drive or iCloud. Off by default; takes
   /// effect only with [cloudBackup] on too ([ownSyncOn]). Off stops all sync
   /// and hides it; what is in the patient's cloud stays, and can be deleted.
   static const FeatureFlag ownCloudSync = kOwnCloudSyncFlag;
+
+  /// iCloud's silent message that another phone sent something. Needs the Push
+  /// Notifications capability, which the app does not have: without it, turning
+  /// this on does nothing. Takes effect only with [ownCloudSync] on too.
+  static const ownCloudSyncPush = FeatureFlag(
+    'own_cloud_sync_push',
+    fallback: false,
+    label: 'Own-cloud sync: iCloud push',
+    description: 'Silent push from iCloud when another phone synced. Needs the push capability.',
+  );
 
   static final all = <FeatureFlag>[
     sync,
@@ -147,6 +157,7 @@ abstract final class AppFlags {
     signInGoogle,
     cloudBackup,
     ownCloudSync,
+    ownCloudSyncPush,
   ];
 }
 

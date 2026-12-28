@@ -36,6 +36,7 @@ import '../../balsm_app/flags.dart';
 import '../../balsm_app/own_sync/own_sync_choices.dart';
 import '../../balsm_app/own_sync/own_sync_controller.dart';
 import '../../balsm_app/own_sync/own_sync_ports.dart';
+import '../../balsm_app/own_sync/own_sync_push.dart';
 import '../../balsm_app/own_sync/own_sync_triggers.dart';
 import '../../balsm_app/own_sync/own_sync_wiring.dart';
 import '../../balsm_app/own_sync/ui/own_sync_words.dart';
@@ -605,7 +606,8 @@ Future<void> bootstrap({
   // every few minutes while Balsm is open.
   container
     ..read(backupDebouncerProvider)
-    ..read(ownSyncTriggersProvider);
+    ..read(ownSyncTriggersProvider)
+    ..read(ownSyncPushProvider);
   unawaited(container.read(backupServiceProvider).hydrateStatus());
   // The weekly quiet check that the backup can be restored (`BkHealth`):
   // only when it is a week old, on Wi-Fi unless mobile data is allowed.

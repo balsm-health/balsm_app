@@ -207,6 +207,8 @@ class RecordingSync extends OwnSyncController {
   @override
   Future<void> syncNow() => _ask('sync now');
   @override
+  Future<void> syncQuietly() => _ask('sync quietly');
+  @override
   Future<void> unlock(StorageTarget cloud, SyncKeys keys) => _ask('unlock');
   @override
   Future<void> syncOnWifi() => _ask('sync on Wi-Fi');
