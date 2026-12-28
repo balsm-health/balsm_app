@@ -19,6 +19,7 @@ import '../track/item_rows.dart';
 import '../track/item_states.dart';
 import 'cloud_objects.dart';
 import 'in_turn.dart';
+import 'removed_rows.dart';
 import 'sync_accounts.dart';
 import 'sync_apply.dart';
 import 'sync_body.dart';
@@ -441,6 +442,7 @@ class SyncRun {
       await _retryHeld(addsProfiles: addsProfiles);
     }
     return _db.transaction(() async {
+      await RemovedRows(_db, _userId).followCheckIns();
       final after = await CloudIds.load(_db, _userId);
       final unknown =
           (await _states.held()).map((s) => s.profile).where((p) => p.isNotEmpty && after.profileIn(p) == null).toSet();

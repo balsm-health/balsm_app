@@ -248,7 +248,11 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   if (state != null) state,
                 ].join(' · '),
               ),
-              if (!canSync) _Note(s: s, text: scope == DataCategory.appts ? t.kind_nothing : t.kind_not_yet_body(_midSentence(label))),
+              if (!canSync)
+                _Note(
+                  s: s,
+                  text: scope == DataCategory.appts ? t.kind_nothing : t.kind_not_yet_body(_midSentence(label)),
+                ),
               if (scope == null) _Note(s: s, text: t.all_only),
               if (scope == DataCategory.care) _Note(s: s, text: t.kind_files),
               if (scope == DataCategory.checkins) _Note(s: s, text: t.kind_files_checkins),

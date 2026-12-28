@@ -116,6 +116,12 @@ void main() {
     expect(usage.bytes[UsageCategory.other], 0);
   });
 
+  test('a locator that names the account from before it went online still matches', () async {
+    final lab = await save('lab.pdf', 100);
+    await record('r1', 'lab', lab.replaceFirst('$owner/', 'before/'));
+    expect((await service.compute()).bytes[UsageCategory.labTests], encSize(lab));
+  });
+
   test('a care team link claims nothing; a missing wal counts as zero', () async {
     final stray = await save('link', 50);
     await exec(

@@ -14,6 +14,7 @@ OwnSyncPorts buildOwnSyncPorts({
   required PatientAppPrefs prefs,
   required KeyValueDataSource kv,
   required SecureStorageWrapper keychain,
+  required UserFileStore files,
   required BackupLocations locations,
   Future<void> Function()? onSyncedChanged,
 }) =>
@@ -21,6 +22,7 @@ OwnSyncPorts buildOwnSyncPorts({
       openStore: _openStore,
       connect: _connect,
       vault: SyncKeyVault(local: keychain, synced: _syncedKeys()),
+      files: files,
       tokens: keychain,
       prefs: OwnSyncPrefs(kv),
       lock: () => BackupRunLock(locations.syncLockFile),

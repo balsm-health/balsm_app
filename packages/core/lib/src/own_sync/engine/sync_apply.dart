@@ -16,6 +16,7 @@ import '../track/item_rows.dart';
 import '../track/item_states.dart';
 import '../track/sync_schema.dart';
 import 'in_turn.dart';
+import 'removed_rows.dart';
 import 'sync_watch.dart';
 
 /// An item as merged, to be put into the app's tables.
@@ -41,7 +42,8 @@ class SyncApply {
     this.staying = const {},
   })  : _watch = watch,
         _rows = ItemRows(_db, _userId),
-        _states = ItemStates(_db, _userId);
+        _states = ItemStates(_db, _userId),
+        _removed = RemovedRows(_db, _userId);
 
   final GeneratedDatabase _db;
   final String _userId;
@@ -57,6 +59,7 @@ class SyncApply {
   final Set<ItemKey> staying;
   final ItemRows _rows;
   final ItemStates _states;
+  final RemovedRows _removed;
 
   /// Runs inside the caller's transaction.
   ///
@@ -150,6 +153,7 @@ class SyncApply {
         await _clearPart(entity, localId);
       case RowRemoval.delete:
         await _removeDependents(entity, localId, item.merged.states.values.map((s) => s.deleted).nonNulls.first);
+        await _removed.remember(entity, localId, now: now);
         await _db.customStatement('DELETE FROM ${entity.table} WHERE id = ?', [localId]);
     }
   }
@@ -313,6 +317,7 @@ class SyncApply {
       final local = localColumnsOf(entity.table);
       await _insert(entity.table, {
         ...entity.insertDefaults,
+        ...await _removed.takeFiles(entity, localId),
         ...target,
         'id': localId,
         if (local.contains('user_id')) 'user_id': _userId,

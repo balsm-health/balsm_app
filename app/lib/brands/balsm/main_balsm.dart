@@ -503,6 +503,7 @@ Future<void> bootstrap({
             prefs: paPrefs,
             kv: globalKV,
             keychain: keychain,
+            files: fileStore,
             locations: backupLocations,
             onSyncedChanged: state.backup.syncChanged,
           ),

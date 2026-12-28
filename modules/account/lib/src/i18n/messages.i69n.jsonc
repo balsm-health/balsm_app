@@ -54,7 +54,7 @@
   "statusStale(String when)": "Last backup $when. It's been over a week, so back up now.",
   "statusOffline": "Offline. Will back up when you're connected.",
   "statusError": "The last backup didn't finish. It will try again.",
-  "statusNotAnswering": "iCloud isn’t answering. The iPhone may want the password of your Apple Account: open its Settings.",
+  "statusNotAnswering": "iCloud isn’t answering. This device may want the password of your Apple Account: open its Settings.",
   "statusSignedOut(String target)": "This device is signed out of $target.",
   "statusQuotaFull(String target)": "Your $target storage is full. Free up space, then back up again.",
   "statusOwnedElsewhere": "This backup was made by another device, or before Balsm was reinstalled here.",

@@ -56,6 +56,8 @@ On phones A and B after row 7, with invented values.
 | 54 | B: edit that check-in's reading | The form says a photo added here replaces the other. Saving without one keeps it: A still shows it | |
 | 55 | A: log weight and height for the child in Growth, and a measurement in a pregnancy. Sync both | On B for the same person, on the same day. Not on anybody else | |
 | 56 | B: set another time zone in the phone's settings and open the day's list | The same moments, in B's local time. No value changed | |
+| 57 | Both offline. A: delete a check-in with a photo. B: change its mood. Online, sync A, B, A | It is on both, whole, with "Changed on two phones". B still shows its photo | |
+| 58 | A: open a provider's form and leave it open. B: change their phone number; sync both. A: change the clinic, save, sync both | Both changes on both phones | |
 
 ## iCloud: two iPhones
 

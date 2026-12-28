@@ -57,13 +57,19 @@ void main() {
     await cache.delete(recursive: true);
   });
 
-  Future<Map<String, FileRef>> upload({Set<String> already = const {}, Set<String> exclude = const {}}) => uploadVault(
+  Future<Map<String, FileRef>> upload({
+    Set<String> already = const {},
+    Set<String> exclude = const {},
+    Set<String> leaveOut = const {},
+  }) =>
+      uploadVault(
         vault: vault,
         store: store,
         backupId: 'b1',
         keys: keys,
         alreadyUploaded: already,
         excludeOwners: exclude,
+        leaveOut: leaveOut,
       );
 
   Future<EncryptedFileStore> freshVault() async {
@@ -118,6 +124,12 @@ void main() {
     final refs = await upload(exclude: {'u2'});
     expect(refs.keys, ['u1/a.pdf']);
     expect(store.puts, 1);
+  });
+
+  test('a file no record uses any more is left out', () async {
+    await vault.save('a.pdf', bytesOf('used'));
+    await vault.save('b.pdf', bytesOf('left'));
+    expect((await upload(leaveOut: {'u1/b.pdf'})).keys, ['u1/a.pdf']);
   });
 
   test('restore into an empty vault returns the original bytes and clears the cache', () async {

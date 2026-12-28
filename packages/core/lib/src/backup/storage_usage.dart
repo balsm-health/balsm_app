@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data_source/file_store.dart';
+import '../data_source/vault_references.dart';
 
 /// What takes up room on the phone, as the Storage sheet groups it.
 enum UsageCategory { labTests, scans, reports, prescriptions, careFiles, checkInPhotos, healthData, other }
@@ -102,17 +103,15 @@ class StorageUsageService {
     });
   }
 
-  /// The vault keys a stored locator refers to. A locator is
-  /// `<owner>/<name>.enc`; older rows may lack the owner or the suffix, and a
-  /// bare name matches every owner's file of that name.
+  /// The vault keys a stored locator refers to ([vaultFileName]). One without
+  /// an owner, or with one that has no such file (the account went online
+  /// since), matches every owner's file of that name.
   static Iterable<String> _resolve(String locator, Set<String> keys, Map<String, List<String>> byName) {
     final parts = locator.split('/').where((s) => s.isNotEmpty).toList();
     if (parts.isEmpty) return const [];
-    final last = parts.last;
-    final name = last.endsWith('.enc') ? last.substring(0, last.length - 4) : last;
-    if (parts.length == 1) return byName[name] ?? const [];
-    final key = '${parts[parts.length - 2]}/$name';
-    return keys.contains(key) ? [key] : const [];
+    final name = vaultFileName(locator);
+    final key = parts.length == 1 ? null : '${parts[parts.length - 2]}/$name';
+    return key != null && keys.contains(key) ? [key] : byName[name] ?? const [];
   }
 
   Future<bool> _hasColumn(String table, String column) async {

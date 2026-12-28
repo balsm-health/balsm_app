@@ -13,7 +13,7 @@ in-memory fake). Each cloud holds one encrypted choice list that every phone rea
 
 **Spec:** [`../specs/2026-12-27-own-cloud-sync-design.md`](../specs/2026-12-27-own-cloud-sync-design.md)
 
-Status: go-ahead 2026-12-27; phases 1 to 3 built, phases 1 and 2 reviewed; all wait for the test on real phones.
+Status: go-ahead 2026-12-27; phases 1 to 4 built and reviewed; all wait for the test on real phones.
 "Continue implementing all phases without my permission" (the user, 2026-12-27), so phase 3 did not wait. The user's
 words: "Everything in the design: profile chips, Sync all, Own choice, Mixed, Use the same as all profiles and the
 new-profiles switch. (Balsm cloud still will be gray)". Nothing in the design may be dropped, and nothing is ever sent
@@ -26,7 +26,7 @@ Numbers match the summary given to the user.
 **Settled:** decision 1, against the recommendation. The work stays on `feat/cloud-backup` and in #230; there are no
 follow-up pull requests.
 
-**Open:** decisions 2 to 13. The user has not confirmed them one by one. Each is built as written here as a working
+**Open:** decisions 2 to 14. The user has not confirmed them one by one. Each is built as written here as a working
 default, and kept easy to change.
 
 1. **Where the work goes.** Settled: everything stays on `feat/cloud-backup` in #230.
@@ -49,6 +49,9 @@ default, and kept easy to change.
 13. **A copy made before the cloud account was remembered** (test builds only) is taken to belong to the account in use
     once it is found there. If it is not found there the app says that another account is in use, never that the copy
     is gone.
+14. **A check-in deleted on one phone and changed later on the other** comes back whole, with both halves and its photo,
+    and the patient is asked. Deleted later than the change, it is gone without a question. The other ways: the later
+    action always wins silently, or every such check-in is asked about.
 
 ## Global constraints
 
@@ -226,7 +229,7 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 
 | Text | Question |
 |---|---|
-| "حسابك غير متصل" | For "device-only account": does it sound like a lost connection? |
+| "حسابك غير متصل" | For "device-only account": it can be read as "disconnected", as if something were wrong. It means an account that is kept only on this device |
 | "استخدم نفس اختيار كل الملفات" | Is it natural as a button, and is the imperative right beside texts that avoid it? |
 | "خاص" | As the badge for "Own choice": is it read as "private"? |
 | "وحده" | Used when several profiles are picked too |
@@ -244,6 +247,13 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "تبقى هذه الصورة على هذا الهاتف حاليًا. الصور لا تُزامَن بعد." | New: photos do not sync yet |
 | "وتُحذف أيضًا من هواتفك الأخرى ومن X", "«X»: الحذف يشمل هواتفك الأخرى وY" | New: deleting several things, and when only one kind of them syncs. Is "وGoogle Drive" joined well? |
 | "قراءة X", "متابعة X", "قياس X" (X is a date and time) | New: names for a reading, a check-in and a measurement in "Changed on two phones". Is "متابعة" alone clear? |
+| "لا يستطيع بلسم مزامنة «X» بعد. نضيف نوعًا واحدًا في كل مرة…", "مزامنة «X» غير جاهزة بعد", "نسختك الاحتياطية هنا · لا يمكن المزامنة بعد" | New: why a kind cannot sync yet |
+| "تبدأ المزامنة بعد موافقة X" (and in all plural forms) | New: nothing of theirs syncs before they agree |
+| "بدأ هاتفك الآخر تشغيل المزامنة هنا ولم يُكمله…" | New: set-up did not finish on the other phone |
+| "هي من قبل إعادة تثبيت بلسم على هذا الهاتف…", "رؤية ما فيها" | New: an old copy that may be the only good one |
+| "صورة على هذا الهاتف", "صورة على الهاتف الآخر" | New: the two answers when a photo differs |
+| "تمت المزامنة، لكن تعذّر حفظ بعضها هنا" | New: an item could not be stored on this phone |
+| "ربما يطلب الجهاز كلمة مرور حساب Apple: يلزم فتح الإعدادات" | New: the backup's iCloud does not answer |
 | "$n ملفات لبالغين لا تُزامَن قبل موافقتهم", "في انتظار موافقة X" | New: adults who have to agree, in all plural forms |
 
 **User needed:** two Android phones, then an iPhone and an Android phone, on one test Google account.
@@ -297,7 +307,26 @@ Fixed at the start of phase 4, each with a test that fails without the fix.
       (`day_records_sync_test.dart`, `own_sync_day_a11y_test.dart`)
 - [x] "Changed on two phones" shows readings and check-ins in words, with units and times (`review_measures_test.dart`)
 - [x] Ten years of data: times and sizes in the spec, section 5
-- [ ] The test sheet's rows 47 to 56 on two real phones
+- [ ] The test sheet's rows 47 to 58 on two real phones
+
+### What a review of phase 4 found
+
+Fixed at the start of phase 5, each with a test that fails without the fix.
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| Sync stopped for good on a phone that took in a person with more than 100 waiting check-ins; one item that could not be stored stopped all others | Times are given only to rows that have one. What cannot be stored is set aside, said in words and tried again | `sync_many_check_ins_test.dart`, `sync_set_aside_test.dart` |
+| A screen opened before a merge undid the other phone's change | Only what the patient changed is written, onto the stored row; screens are read again after each merge and on resume | `medical_profile_sync_test.dart`, `day_records_delete_test.dart`, tests in the modules |
+| "Changed on two phones" cut its answers off | The whole answer, wrapped, what differs first; photos "on this phone" or "on the other phone" | `review_measures_test.dart` |
+| A kind that is not built yet read like a fault | It says why, with the kind's name | `editor_test.dart` |
+| An allergy or condition that syncs went at one tap | Asked first, naming where it also goes from | `medical_profile_sync_test.dart` |
+| After a reinstall the good copy could be offered for deletion | Only after joining a copy or seeing what is in this one | `attention_test.dart` |
+| After "yes, on purpose" some untouched items came back | Items of a kind that was just paused are skipped | `sync_paused_test.dart` |
+| A copy whose set-up broke off could be joined | Not offered; it says that set-up did not finish | `sync_start_again_test.dart` |
+| A check-in deleted here and edited there came back in part | Decision 14 | `sync_check_in_halves_test.dart` |
+| "sync · waiting for X" when nothing of theirs syncs | "will sync once X agrees" | `data_sheet_test.dart` |
+| The backup's iCloud calls had no limits | The limits sync has, and "iCloud isn't answering", never "no backup" | `cloudkit_backup_store_test.dart`; the Swift part needs a Mac |
+| Files of records that sync deleted stayed for ever and were lost to a record that came back | "Files that nothing uses", spec section 4: 30 days | `left_files_test.dart`, `sync_removed_files_test.dart` |
 
 ## Phase 5: lab tests, scans, reports, prescriptions
 

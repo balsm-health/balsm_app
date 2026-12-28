@@ -112,6 +112,20 @@ class OwnSyncRunner {
     }
   }
 
+  /// Once a day: deletes the files no record has used for a while
+  /// ([LeftFiles]), whether anything syncs or not.
+  Future<void> tidyFiles() async {
+    final last = await ports.prefs.tidiedAt();
+    final now = ports.now();
+    if (last != null && now.difference(last).abs() < const Duration(days: 1)) return;
+    try {
+      await alone(() => LeftFiles(db, ports.files).tidy(now), waits: false);
+      await ports.prefs.setTidied(now);
+    } on OwnSyncBusyException {
+      // The next time Balsm is opened.
+    }
+  }
+
   static SyncWatch _unwatched(StorageTarget _) => const SyncWatch();
 
   /// A backup of an iPhone, restored on an Android phone, brings a copy in a

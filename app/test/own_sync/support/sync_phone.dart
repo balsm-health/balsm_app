@@ -86,6 +86,11 @@ class SyncPhone {
 
   final FakeSecureStorage tokens = FakeSecureStorage();
   final MemoryKV kv = MemoryKV();
+  late final EncryptedFileStore files = EncryptedFileStore(
+    root: Directory('${folder.path}/vault'),
+    activeUser: () => user,
+    keyFor: (_) async => List.filled(32, name.codeUnitAt(0)),
+  );
   bool isOnWifi = true;
   bool isRestoring = false;
   bool allowsAccess = true;
@@ -97,6 +102,7 @@ class SyncPhone {
     ),
     connect: (_, {otherAccount = false}) async => allowsAccess,
     vault: SyncKeyVault(local: tokens),
+    files: files,
     tokens: tokens,
     prefs: OwnSyncPrefs(kv),
     lock: lock,

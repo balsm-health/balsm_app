@@ -1,7 +1,7 @@
 # Sync to the patient's own iCloud / Google Drive, per kind and per profile — design
 
-Status: go-ahead for the whole design 2026-12-27. Phases 1 (the engine) and 2 (Google Drive and the screens) are built; decisions 2
-to 11 in the plan are working defaults the user has not confirmed one by one.
+Status: go-ahead for the whole design 2026-12-27. Phases 1 to 4 (the engine, Google Drive, iCloud, vitals and
+check-ins) are built; decisions 2 to 14 in the plan are working defaults the user has not confirmed one by one.
 Repos: `balsm_app` only (no API changes).
 Plan: [`../plans/2026-12-27-own-cloud-sync.md`](../plans/2026-12-27-own-cloud-sync.md)
 Builds on: [`2026-12-06-cloud-backup-design.md`](2026-12-06-cloud-backup-design.md)
@@ -116,9 +116,9 @@ decision.
   decides, and the other half follows it; no value is changed by that.
 - **Check-in photos.** The photo's record belongs to Check-ins. Until files sync (phase 5) the check-in and the record
   sync without the picture. The phone that has it says that the photo stays there; the other phone says in words that
-  there is a photo elsewhere, never a broken picture, and its edit form says that a new photo replaces it. Deleting the
-  photo's record on another phone leaves its encrypted file on the first one for now: a later edit can bring the
-  check-in back, and that file may be the only copy. Phase 5 settles it together with file objects.
+  there is a photo elsewhere, never a broken picture, and its edit form says that a new photo replaces it. A photo
+  and its check-in are two items. When the check-in stays because it was edited later than it was deleted, its photo is
+  put back too, by the phone that still has it ("Files that nothing uses", section 4).
 - **A record whose type is changed** (lab to scan) leaves one kind and enters another. If the new kind does not sync to
   that cloud, the item is removed from the cloud as *withdrawn*, not *deleted*: the other phone keeps its copy.
 - **Profile.** Name and personal details are the profile card; blood type, weight and height are `medical`.
@@ -219,6 +219,7 @@ iPhone to iCloud to another iPhone.
 | Dose events, provenance | Both add | Both kept |
 | A reading or check-in | Both add | Both kept; they are two readings |
 | | Both edit the same one | Newer wins per half; the other is kept for review |
+| | Deleted on one, one half edited **later** on the other | Both halves come back, and **the patient is asked** about the whole check-in, once. Deleted later than the edit: it is gone, without a question |
 | Records, prescriptions, care team, profile card | Edit different fields | Both edits kept |
 | | Edit the same field | Newer wins |
 | A medicine | Edit its notes on one, dose on the other | Both kept |
@@ -260,6 +261,28 @@ edit would lose to the other version.
 - Two things we say plainly: **older backups still contain the item** until they age out (about five weeks), and Apple
   and Google may keep internal copies for a time, which stay encrypted.
 
+### Whole forms from an old screen
+
+A screen may have been open while a run brought a change. Saving it writes only what the patient changed since the
+screen was opened, onto the row as it is stored now (`editedSince`); deleting one reading of a check-in takes away that
+reading and nothing else. Lists, charts and Home are read again right after each merge and when the app is opened again.
+
+### Files that nothing uses
+
+One rule for every encrypted file on the phone (scans, PDFs, photos), whatever left it behind: another phone's
+deletion, a record given another file, a screen that removed the entry alone, or an earlier version of the app.
+
+- A file is **used** while any record, prescription, pregnancy item or care-team entry that is not deleted names it. By
+  its name alone, so an account that went online since does not make its files look unused.
+- A file that nothing uses is noted with the day it was first seen so, and deleted **30 days** later (`LeftFiles.wait`).
+  Used again before that, it starts over. A clock that was set back starts it over too.
+- When sync removes a record that has a file, the row is kept as it was for the same 30 days. If the record comes back,
+  it finds its file again. If a check-in stays while its photo's record was removed, the record is put back and sent
+  again; if that check-in goes after all, the photo's record goes with it.
+- While it waits, the file is left out of new backups. It still counts as storage, because it still takes room.
+- Looked at once a day when Balsm is opened, never while a backup is being restored, and only with the flag on.
+- The patient's own "delete" in Records deletes the file at once, as before.
+
 ### Sync's own tables
 
 In the encrypted database, and part of its backup. Nothing is written to them until sync is turned on.
@@ -274,6 +297,8 @@ In the encrypted database, and part of its backup. Nothing is written to them un
 | `own_sync_object` | The objects known to be in the cloud. Emptied by a restore |
 | `own_sync_agreed` | Who agreed to syncing (the patient; each adult), and when |
 | `own_sync_paused` | Kinds waiting for "Were these deleted on purpose?" |
+| `own_sync_removed_row` | Rows with a file that sync removed here, as they were, for 30 days |
+| `own_sync_left_file` | Files on this phone that nothing uses, and since when |
 | `own_sync_dirty`, `own_sync_suspended` | The triggers' marks (time 0: touched, time unknown); whether tracking is suspended |
 
 A backup made while another account is being deleted leaves out that account's rows and its marks, and keeps the marks
@@ -514,12 +539,13 @@ waiting.
 | Chosen, never finished | Not synced yet |
 | Running | Syncing… (n of m files) |
 | Done | Synced 5 min ago |
+| Read and written, but an item could not be stored here | Synced. Some of it couldn't be saved here. The item is set aside and tried again; it never holds up the others |
 | Items done, files not | Synced. 3 files still uploading |
 | Offline | Waiting for the internet · last synced … |
 | Mobile data not allowed | Waiting for Wi-Fi · last synced … |
 | Signed out of the cloud | Signed out of iCloud. Not syncing |
 | Another cloud account is in use | Another iCloud account is in use. Not syncing |
-| Someone has to agree first | Waiting for their agreement |
+| Someone has to agree first | Waiting for their agreement. When nothing of theirs syncs yet: "will sync once X agrees" |
 | Cloud full | iCloud is full. Not syncing. What is there is still read, and what is turned off is removed |
 | iCloud does not answer | iCloud isn't answering. Not syncing · last synced … |
 | The copy is not in this account, and nobody knows which it was in | The synced copy isn't in this iCloud |
@@ -547,6 +573,8 @@ connected there. Storage pills on other screens use the active profile's real st
 | One tick moves a kind from one cloud to the other | The former cloud keeps it until the new one has everything, and says so | Nothing may be lost on the way |
 | iCloud shown on every phone | Greyed on Android: "Only on iPhone" | There is no iCloud there |
 | Balsm Cloud can be connected | Grey, "Coming soon" | Decided |
+| A kind that is not built yet | Says why, with the kind's name, and that nothing is wrong with the patient's cloud | "Can't sync yet" read like a fault of their iCloud or Drive |
+| "Delete it" on an old copy found after a reinstall | Only after a copy was joined, or what is in this one was looked at | It may be the only good copy |
 | Appointments can sync | Row kept: "Nothing to sync yet" | No screen writes appointments |
 | "This changes X for A and B. Their choices … will become the same", always | Said once a cloud is ticked: which kind, which cloud, for whom, and what stays. Nothing that was not ticked changes | With two clouds, saving would have turned on both |
 | "Connect" on a cloud | Sets up sync, where the design's texts are about sync. The backup has its own row, "Back up to …" | One word cannot mean both |

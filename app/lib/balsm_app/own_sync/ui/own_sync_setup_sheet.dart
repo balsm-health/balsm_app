@@ -308,8 +308,7 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
                 _Working() => [OwnSyncProgressCard(s: s), _Line(s: s, text: t.on_wait, isSpoken: true)],
                 _Failed(:final message) => [_Line(s: s, text: message, isSpoken: true)],
                 _TurnOn(:final hasOthers, :final isUnfinished) => [
-                    if (isUnfinished)
-                      _Line(s: s, text: t.jo_unfinished, icon: LucideIcons.circleAlert, isSpoken: true),
+                    if (isUnfinished) _Line(s: s, text: t.jo_unfinished, icon: LucideIcons.circleAlert, isSpoken: true),
                     _Point(s: s, icon: LucideIcons.smartphone, title: t.on_p1_t, text: t.on_p1_b(s.cloudName(_cloud))),
                     _Point(s: s, icon: LucideIcons.lock, title: t.on_p2_t, text: _whoCannotRead),
                     _Point(s: s, icon: LucideIcons.listChecks, title: t.on_p3_t, text: t.on_p3_b),

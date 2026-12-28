@@ -210,6 +210,7 @@ class BackupEngine {
     required int schemaVersion,
     required File lockFile,
     Duration lockWait = const Duration(minutes: 2),
+    Future<Set<String>> Function()? leftFiles,
     void Function(int done, int total)? onProgress,
     DateTime Function()? now,
   })  : _lock = BackupRunLock(lockFile),
@@ -223,6 +224,7 @@ class BackupEngine {
         _local = local,
         _freeBytes = freeBytes,
         _schemaVersion = schemaVersion,
+        _leftFiles = leftFiles,
         _onProgress = onProgress,
         _now = now ?? DateTime.now;
 
@@ -253,6 +255,9 @@ class BackupEngine {
   final SecureStorageWrapper _local;
   final Future<int> Function() _freeBytes;
   final int _schemaVersion;
+
+  /// Files no record uses, waiting to be deleted (`LeftFiles.waiting`).
+  final Future<Set<String>> Function()? _leftFiles;
   final void Function(int done, int total)? _onProgress;
   final DateTime Function() _now;
 
@@ -687,6 +692,7 @@ class BackupEngine {
       keys: keys,
       alreadyUploaded: alreadyUploaded,
       excludeOwners: purgeAccounts,
+      leaveOut: await _leftFiles?.call() ?? const {},
       onProgress: _onProgress,
     );
 

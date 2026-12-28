@@ -157,6 +157,7 @@ void main() {
   late int free;
   late int closes;
   late File lockFile;
+
   /// Own-cloud sync's lock; null as when nothing syncs here.
   File? syncLockFile;
   String? stagedKeyAtClose;

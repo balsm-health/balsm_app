@@ -18,8 +18,8 @@ Uint8List _randomNonce() {
   return Uint8List.fromList(List<int>.generate(12, (_) => rng.nextInt(256)));
 }
 
-/// Uploads every vault file not owned by [excludeOwners], once per distinct
-/// content: the object name is content-addressed ([objectNameFor]), so equal
+/// Uploads every vault file not owned by [excludeOwners] and not in [leaveOut]
+/// (`<owner>/<name>`: no record uses it any more), once per distinct content: the object name is content-addressed ([objectNameFor]), so equal
 /// bytes share one object and names in [alreadyUploaded] are skipped. Objects
 /// are `nonce(12) ‖ ciphertext ‖ mac(16)` under the backup file key.
 ///
@@ -32,9 +32,12 @@ Future<Map<String, FileRef>> uploadVault({
   required BackupKeys keys,
   required Set<String> alreadyUploaded,
   Set<String> excludeOwners = const {},
+  Set<String> leaveOut = const {},
   void Function(int done, int total)? onProgress,
 }) async {
-  final files = (await vault.listAll()).where((f) => !excludeOwners.contains(f.owner)).toList();
+  final files = (await vault.listAll())
+      .where((f) => !excludeOwners.contains(f.owner) && !leaveOut.contains('${f.owner}/${f.fileName}'))
+      .toList();
   final fileKey = SecretKey(await keys.fileKey());
   final namingKey = await keys.namingKey();
   final uploaded = {...alreadyUploaded};

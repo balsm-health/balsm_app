@@ -110,7 +110,10 @@ void main() {
     });
 
     testWidgets('another account in the same cloud is mentioned', (tester) async {
-      await open(tester, prepare: (sync) => sync.found = (copy: null, isMine: false, hasOthers: true, isUnfinished: false));
+      await open(
+        tester,
+        prepare: (sync) => sync.found = (copy: null, isMine: false, hasOthers: true, isUnfinished: false),
+      );
       expect(find.textContaining('Another Balsm account syncs here too.'), findsOneWidget);
     });
 
@@ -206,7 +209,8 @@ void main() {
     group('with a copy that has no password and whose key is not here', () {
       late SyncSetHeader locked;
       setUpAll(() async => locked = await SyncSetHeader.create(SyncKeys.generate(), ownerTag: 'me'));
-      void found(RecordingSync sync) => sync.found = (copy: withoutPassword(locked), isMine: true, hasOthers: false, isUnfinished: false);
+      void found(RecordingSync sync) =>
+          sync.found = (copy: withoutPassword(locked), isMine: true, hasOthers: false, isUnfinished: false);
 
       testWidgets('asks for none', variant: onIPhone, (tester) async {
         await openICloud(tester, found);

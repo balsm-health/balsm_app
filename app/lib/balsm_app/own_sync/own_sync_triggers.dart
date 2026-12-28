@@ -29,6 +29,7 @@ class OwnSyncTriggers with WidgetsBindingObserver {
     _isOn = _ref.listen(ownSyncProvider.select((s) => s.isReady && s.isOn), (_, isOn) => _watch(isOn: isOn));
     _watch(isOn: _isOn.read());
     unawaited(_retryOwed());
+    unawaited(_sync.tidyFiles());
   }
 
   final Ref _ref;
@@ -61,6 +62,7 @@ class OwnSyncTriggers with WidgetsBindingObserver {
       if (_isOn.read()) _ref.read(dataRevisionProvider.notifier).dataChanged();
       _watch(isOn: _isOn.read());
       unawaited(_retryOwed());
+      unawaited(_sync.tidyFiles());
     }
     if (state != AppLifecycleState.paused) return;
     _tick?.cancel();

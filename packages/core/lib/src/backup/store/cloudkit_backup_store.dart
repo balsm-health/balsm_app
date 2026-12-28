@@ -36,7 +36,7 @@ class CloudKitBackupStore implements BackupStore {
 
   @override
   Future<Set<String>> list(String prefix) async => {
-        ...?(await _call<List<Object?>>('list', {'prefix': prefix}))?.cast<String>()
+        ...?(await _call<List<Object?>>('list', {'prefix': prefix}))?.cast<String>(),
       };
 
   @override

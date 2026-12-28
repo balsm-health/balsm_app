@@ -19,6 +19,8 @@ const kSyncTables = {
   'own_sync_agreed',
   'own_sync_dirty',
   'own_sync_suspended',
+  'own_sync_removed_row',
+  'own_sync_left_file',
 };
 
 /// The tables a restore empties: what they say is about the phone the backup
@@ -136,6 +138,21 @@ const _tables = <String>[
   )''',
   // A row while tracking is suspended.
   'CREATE TABLE IF NOT EXISTS own_sync_suspended (id INTEGER PRIMARY KEY AUTOINCREMENT)',
+  // Rows with a file that sync removed here, as they were (`RemovedRows`), for
+  // as long as the file is kept. `is_back`: put back for a check-in that stays.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_removed_row (
+    user_id TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    content TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    is_back INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, entity, item_id)
+  )''',
+  // Files of the vault that nothing uses, `<owner>/<name>`, and since when
+  // (`LeftFiles`). Of the whole phone, so it has no account.
+  'CREATE TABLE IF NOT EXISTS own_sync_left_file (file TEXT PRIMARY KEY, since INTEGER NOT NULL)',
 ];
 
 /// Columns added to a table after a build had already made it.
@@ -264,6 +281,7 @@ const _ownedTables = [
   'own_sync_object',
   'own_sync_paused',
   'own_sync_agreed',
+  'own_sync_removed_row',
 ];
 
 Future<List<String>> _ownedSyncTables(GeneratedDatabase db) async =>

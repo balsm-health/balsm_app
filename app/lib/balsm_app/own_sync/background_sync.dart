@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import '../backup/backup_wiring.dart';
 import '../flags.dart';
 import '../prefs.dart';
+import '../vault/bind_file_store.dart';
 import 'adult_agreement.dart';
 import 'own_sync_owed.dart';
 import 'own_sync_ports.dart';
@@ -33,6 +34,7 @@ Future<void> runBackgroundSync() async {
     prefs: PatientAppPrefs(kv),
     kv: kv,
     keychain: keychain,
+    files: await createUserFileStore(activeUser: () => UserId.value(userId), keychain: keychain),
     locations: await BackupLocations.resolve(),
   );
   final db = await AppDatabase.open();

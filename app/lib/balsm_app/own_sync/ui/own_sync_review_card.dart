@@ -167,8 +167,8 @@ class OwnSyncReviewCard extends ConsumerWidget {
   /// What [version] says, with what the others do not say first.
   String _describe(BuildContext context, ReviewVersion version, List<ReviewVersion> all, Set<String> photosHere) {
     final said = all.map((v) => _partsOf(context, v, all, photosHere).toSet());
-    final parts = _partsOf(context, version, all, photosHere)
-        .groupListsBy((part) => said.every((words) => words.contains(part)));
+    final parts =
+        _partsOf(context, version, all, photosHere).groupListsBy((part) => said.every((words) => words.contains(part)));
     final words = [...?parts[false], ...?parts[true]];
     final t = s.strings.own_sync;
     return words.isEmpty ? t.rv_empty : words.join(t.comma);

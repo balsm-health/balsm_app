@@ -191,6 +191,12 @@ class OwnSyncController extends Notifier<OwnSync> {
     return seen.nonNulls.toSet();
   }
 
+  /// Files no record uses any more. Nothing on a screen changes.
+  Future<void> tidyFiles() => _quietly(() async {
+        final work = _work;
+        if (work != null && !work.isEnded && ownSyncOn(ref.read(featureFlagsProvider))) await work.runner.tidyFiles();
+      });
+
   // Setting up.
 
   /// Asks for access to [cloud]; false when the patient said no. With

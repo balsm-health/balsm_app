@@ -51,8 +51,7 @@ class SyncWatch {
   SyncWatch get untilEnded => SyncWatch(onProgress: onProgress, onNews: onNews, isEnded: isEnded);
 
   /// The same, stopped as well when [isOff].
-  SyncWatch stoppedToo(ValueGetter<bool> isOff) =>
-      SyncWatch(
+  SyncWatch stoppedToo(ValueGetter<bool> isOff) => SyncWatch(
         onProgress: onProgress,
         onNews: onNews,
         isStopped: () => isStopped() || isOff(),

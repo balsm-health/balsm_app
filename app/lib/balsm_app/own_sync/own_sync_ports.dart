@@ -18,6 +18,7 @@ class OwnSyncPorts {
     required this.openStore,
     required this.connect,
     required this.vault,
+    required this.files,
     required this.tokens,
     required this.prefs,
     required this.lock,
@@ -35,6 +36,9 @@ class OwnSyncPorts {
   /// `otherAccount`: they are to choose the account again.
   final Future<bool> Function(StorageTarget cloud, {bool otherAccount}) connect;
   final SyncKeyVault vault;
+
+  /// The encrypted files of the records.
+  final UserFileStore files;
   final SecureStorageWrapper tokens;
   final OwnSyncPrefs prefs;
 
@@ -96,6 +100,10 @@ class OwnSyncPrefs extends ModulePreferences {
   /// The copy [setId] was made elsewhere, not on this phone.
   Future<bool> isJoined(String setId) async => await read<bool>('joined.$setId') ?? false;
   Future<void> setJoined(String setId) => write('joined.$setId', true);
+
+  /// When files no record uses were last looked for.
+  Future<DateTime?> tidiedAt() async => DateTime.tryParse(await read<String>('tidied') ?? '');
+  Future<void> setTidied(DateTime at) => write('tidied', at.toUtc().toIso8601String());
 
   Future<void> forget(String setId) => Future.forEach(const ['synced', 'seen', 'joined'], (k) => remove('$k.$setId'));
 }

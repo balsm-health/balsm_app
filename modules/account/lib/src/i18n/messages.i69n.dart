@@ -57,7 +57,7 @@ class Messages implements i69n.I69nMessageBundle {
   String get statusOffline => "Offline. Will back up when you're connected.";
   String get statusError => "The last backup didn't finish. It will try again.";
   String get statusNotAnswering =>
-      "iCloud isn’t answering. The iPhone may want the password of your Apple Account: open its Settings.";
+      "iCloud isn’t answering. This device may want the password of your Apple Account: open its Settings.";
   String statusSignedOut(String target) =>
       "This device is signed out of $target.";
   String statusQuotaFull(String target) =>

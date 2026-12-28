@@ -328,6 +328,7 @@ BackupEngine buildBackupEngine(
       freeBytes: diskFreeBytes,
       schemaVersion: db.schemaVersion,
       lockFile: locations.lockFile,
+      leftFiles: LeftFiles(db, vault).waiting,
       onProgress: onProgress,
     );
 
