@@ -59,10 +59,12 @@ void main() {
       expect(byId('storage.profilesData'), findsNothing);
     });
 
-    testWidgets("has sync's own part", (tester) async {
-      await open(tester, own);
-      expect(byId('ownSync.disconnect'), findsOneWidget);
-    });
+    for (final id in ['addPhone', 'password.change', 'newKey', 'disconnect', 'connect']) {
+      testWidgets('has no $id row: that is in the storage sheet', (tester) async {
+        await open(tester, own);
+        expect(byId('ownSync.$id'), findsNothing);
+      });
+    }
   });
 
   group('the storage sheet', () {

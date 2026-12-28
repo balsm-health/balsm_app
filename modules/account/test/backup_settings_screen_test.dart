@@ -1118,7 +1118,7 @@ void main() {
 
       testWidgets('its page says that it is connected', (tester) async {
         await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
-        expect(find.text('Connected, syncs one'), findsOneWidget);
+        expect(find.text(m().cloudConnected), findsOneWidget);
       });
 
       testWidgets('and offers no second Connect', (tester) async {
@@ -1131,40 +1131,88 @@ void main() {
         expect(find.text('synced care'), findsOneWidget);
       });
 
-      testWidgets('ending the backup is not called disconnecting', (tester) async {
-        await pump(tester, _Prefs(), slots: slots, cloud: BackupCloud.drive);
-        expect(
-          find.descendant(
-            of: find.bySemanticsIdentifier('backup.cloudDisconnect'),
-            matching: find.text(m().stopConfirm),
-          ),
-          findsOneWidget,
+      testWidgets('lists only what syncs', (tester) async {
+        final some = BackupCloudSlots(
+          syncing: (_, __, ___) => [
+            (id: 'care', icon: Icons.people, label: 'Care'),
+            (id: 'labs', icon: Icons.science, label: 'Labs'),
+          ],
+          syncLine: slots.syncLine,
+          syncedKindLine: (_, __, ___, id) => {'care': 'Syncing'}[id],
         );
+        await pump(tester, _Prefs(), slots: some, cloud: BackupCloud.drive);
+        expect(find.bySemanticsIdentifier('backup.syncing.labs'), findsNothing);
+      });
+
+      testWidgets('what keeps it from syncing is said instead of "Connected"', (tester) async {
+        final stuck = BackupCloudSlots(syncLine: slots.syncLine, syncTrouble: (_, __, ___) => 'Drive is full');
+        await pump(tester, _Prefs(enabled: false), slots: stuck, cloud: BackupCloud.drive);
+        expect(find.text('Drive is full'), findsOneWidget);
+      });
+
+      for (final (name, enabled, asked) in [
+        ('alone, asks', false, [false]),
+        ('beside the backup, was agreed', true, [true]),
+      ]) {
+        testWidgets('Disconnect ends sync: $name', (tester) async {
+          final calls = <bool>[];
+          final ends = BackupCloudSlots(
+            syncLine: slots.syncLine,
+            disconnectSync: (_, __, ___, {required isAgreed}) async {
+              calls.add(isAgreed);
+              return true;
+            },
+          );
+          await pump(tester, _Prefs(enabled: enabled), slots: ends, cloud: BackupCloud.drive);
+          await tester.tap(find.bySemanticsIdentifier('backup.cloudDisconnect'));
+          await tester.pumpAndSettle();
+          await Future.forEach(
+            find.bySemanticsIdentifier('backup.disconnectConfirm').evaluate().toList(),
+            (_) => tester.tap(find.bySemanticsIdentifier('backup.disconnectConfirm')),
+          );
+          await tester.pumpAndSettle();
+          expect(calls, asked);
+        });
+      }
+
+      testWidgets('a backup kept at the question keeps sync too', (tester) async {
+        final calls = <bool>[];
+        final ends = BackupCloudSlots(
+          syncLine: slots.syncLine,
+          disconnectSync: (_, __, ___, {required isAgreed}) async {
+            calls.add(isAgreed);
+            return true;
+          },
+        );
+        await pump(tester, _Prefs(), slots: ends, cloud: BackupCloud.drive);
+        await tester.tap(find.bySemanticsIdentifier('backup.cloudDisconnect'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsIdentifier('backup.disconnectCancel'));
+        await tester.pumpAndSettle();
+        expect(calls, isEmpty);
       });
     });
 
     group('where sync could be set up too', () {
       final slots = BackupCloudSlots(offersSync: (_, __) => true);
 
-      testWidgets('no bare Connect starts a backup', (tester) async {
-        await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
-        expect(find.text(m().cloudConnect), findsNothing);
+      testWidgets('Connect sets up sync, not a backup', (tester) async {
+        final prefs = _Prefs(enabled: false);
+        final connected = <BackupTarget>[];
+        final sync = BackupCloudSlots(
+          offersSync: (_, __) => true,
+          connectSync: (_, target) async => connected.add(target),
+        );
+        await pump(tester, prefs, slots: sync, cloud: BackupCloud.drive);
+        await tester.tap(find.bySemanticsIdentifier('backup.cloudConnect'));
+        await tester.pumpAndSettle();
+        expect(connected, [BackupTarget.drive]);
+        expect(prefs.enabled, isFalse);
       });
 
       testWidgets('the row that names the backup does', (tester) async {
         await pump(tester, _Prefs(enabled: false), slots: slots, cloud: BackupCloud.drive);
         expect(find.text(m().backUpTo(m().targetDrive)), findsOneWidget);
-      });
-
-      testWidgets('ending the backup says so', (tester) async {
-        await pump(tester, _Prefs(), slots: slots, cloud: BackupCloud.drive);
-        expect(
-          find.descendant(
-            of: find.bySemanticsIdentifier('backup.cloudDisconnect'),
-            matching: find.text(m().stopConfirm),
-          ),
-          findsOneWidget,
-        );
       });
     });
 

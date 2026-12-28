@@ -39,6 +39,8 @@ import '../../balsm_app/own_sync/own_sync_ports.dart';
 import '../../balsm_app/own_sync/own_sync_push.dart';
 import '../../balsm_app/own_sync/own_sync_triggers.dart';
 import '../../balsm_app/own_sync/own_sync_wiring.dart';
+import '../../balsm_app/own_sync/ui/own_sync_cloud_section.dart';
+import '../../balsm_app/own_sync/ui/own_sync_setup_sheet.dart';
 import '../../balsm_app/own_sync/ui/own_sync_words.dart';
 import '../../balsm_app/prefs.dart';
 import '../../balsm_app/pregnancy/api_pregnancy_guidance.dart';
@@ -326,6 +328,10 @@ Future<void> bootstrap({
             storageTargetFor(target),
             hasBackup: hasBackup,
           ),
+          syncTrouble: (context, ref, target) =>
+              AppScope.of(context).cloudSyncTrouble(ref.watch(ownSyncProvider), storageTargetFor(target)),
+          connectSync: (context, target) => showOwnSyncSetUp(context, AppScope.of(context), storageTargetFor(target)),
+          disconnectSync: disconnectSyncFromPage,
           syncedKindLine: (context, ref, target, id) =>
               AppScope.of(context).syncedKindLine(ref, storageTargetFor(target), id),
           startBackup: startBackupConsent,

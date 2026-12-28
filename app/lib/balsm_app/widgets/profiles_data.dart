@@ -121,7 +121,7 @@ class CloudSyncSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (cloud) {
         null => const SizedBox.shrink(),
-        final cloud => OwnSyncCloudSection(s: AppScope.of(context), cloud: storageTargetFor(cloud)),
+        final cloud => OwnSyncCloudSection(s: AppScope.of(context), cloud: storageTargetFor(cloud), isPage: true),
       };
 }
 

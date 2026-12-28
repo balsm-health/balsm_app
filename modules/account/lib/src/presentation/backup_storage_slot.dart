@@ -39,6 +39,9 @@ class BackupCloudSlots {
     this.restoreVersion,
     this.offersSync,
     this.syncLine,
+    this.syncTrouble,
+    this.connectSync,
+    this.disconnectSync,
     this.syncedKindLine,
   });
 
@@ -64,6 +67,17 @@ class BackupCloudSlots {
   /// none while backups are paused. `ref` lets it watch the backup's status,
   /// so the list follows a pause or resume.
   final List<BackupSyncedCategory> Function(BuildContext context, WidgetRef ref, BackupTarget target)? syncing;
+
+  /// Why nothing gets to `target` although it syncs there; null when it does.
+  final String? Function(BuildContext context, WidgetRef ref, BackupTarget target)? syncTrouble;
+
+  /// Connect on the screen of a cloud that nothing is kept in: sets up sync.
+  final Future<void> Function(BuildContext context, BackupTarget target)? connectSync;
+
+  /// Disconnect on the screen of a cloud that syncs. Returns whether sync
+  /// ended there. `isAgreed`: the backup's own question already said so.
+  final Future<bool> Function(BuildContext context, WidgetRef ref, BackupTarget target, {required bool isAgreed})?
+      disconnectSync;
 
   /// "Back up to `<cloud>`" while backup is off: the app's one-time ask with
   /// `target` already picked (`BkFlow` pick0). Without it the module's own

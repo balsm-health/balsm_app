@@ -185,8 +185,8 @@ class BackupActions {
   }
 
   /// "Stop backing up here" for the second backup, whose copy is deleted.
-  /// Returns whether it was.
-  Future<bool> stopSecond() async {
+  /// Returns whether it was. [stopsSync]: from Disconnect, which ends sync too.
+  Future<bool> stopSecond({bool stopsSync = false}) async {
     final prefs = _prefs;
     final second = prefs.second;
     if (second == null) return false;
@@ -200,9 +200,10 @@ class BackupActions {
           hasMain ? LucideIcons.cloud : LucideIcons.triangleAlert,
           hasMain ? m.stopHereLineMain(targetName(prefs.target)) : m.stopHereLineNoMain(targetName(prefs.target)),
         ),
+        if (stopsSync) (LucideIcons.refreshCw, m.disconnectLineSync),
         (LucideIcons.smartphone, m.deleteLinePhone),
       ],
-      confirm: m.stopHere,
+      confirm: stopsSync ? m.cloudDisconnect : m.stopHere,
     );
     if (!ok) return false;
     try {

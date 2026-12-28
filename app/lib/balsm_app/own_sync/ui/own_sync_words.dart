@@ -204,10 +204,15 @@ extension OwnSyncWords on PatientAppState {
     final sync = ref.watch(ownSyncProvider);
     final kind = sync.kindsIn(cloud).where((k) => k.id == id).firstOrNull;
     if (kind == null) return null;
-    final state = kindStateLine(OwnSyncChoices(sync), [kind], everyone: ref.watch(ownSyncPeopleProvider));
-    final hasBackup = syncTargetsFor(kind, this, ref.watch(syncStatusProvider)).contains(cloud);
-    return [if (hasBackup) accountMessagesOf(lang.value).syncingRow, state].nonNulls.join(' · ');
+    if (!sync.cloudState(cloud).isHeldUp && !sync.stateOf(kind.syncKind).state.isHeldUp) {
+      return accountMessagesOf(lang.value).kindSyncing;
+    }
+    return kindStateLine(OwnSyncChoices(sync), [kind], everyone: ref.watch(ownSyncPeopleProvider));
   }
+
+  /// Why nothing gets to [cloud]; null while it syncs, or is not to.
+  String? cloudSyncTrouble(OwnSync sync, StorageTarget cloud) =>
+      sync.cloudState(cloud).isHeldUp ? cloudSyncLine(sync, cloud, hasBackup: false) : null;
 
   /// The kinds of which anything syncs, by name.
   String syncedKindNames(OwnSync sync) => DataCategory.values

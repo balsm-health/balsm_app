@@ -160,3 +160,6 @@ Format — one entry per lesson, newest first:
 - **Rule (2026-12-28):** rows the design does not have ("Sync now", "Profiles and data" on a cloud's page) were added
   without saying so, and the user found them on the phone. Before adding a control, look for the same one on that screen
   or one step back; if the design has no place for something needed, name it as an addition when reporting.
+- **A design section is one section.** The cloud page had sync's own rows, a status line and a second heading around the
+  design's "Syncing here". Before calling a screen done, put its headings, rows and buttons beside the design's, in order;
+  anything extra is left out, or asked about first.

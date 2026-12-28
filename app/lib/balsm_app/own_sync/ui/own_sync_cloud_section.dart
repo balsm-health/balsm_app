@@ -23,9 +23,73 @@ import 'own_sync_words.dart';
 
 enum _Ending { here, everywhere }
 
+/// Ends sync with [cloud] and returns what to say, null when it was called off.
+/// Asks which of the two was meant, as another phone may use the copy; with
+/// [isAgreed] it only stops here. Files kept only there are asked about.
+Future<String?> disconnectOwnSync(
+  BuildContext context,
+  WidgetRef ref,
+  PatientAppState s,
+  StorageTarget cloud, {
+  bool canStay = true,
+  bool isAgreed = false,
+}) async {
+  final t = s.strings.own_sync;
+  final name = s.cloudName(cloud);
+  final ending = isAgreed
+      ? _Ending.here
+      : await askOwnSync<_Ending>(
+          context,
+          s,
+          title: canStay ? t.cl_dis_title(name) : t.cl_delete,
+          body: t.cl_dis_body,
+          answers: [
+            if (canStay) (id: 'here', label: t.cl_dis_here, value: _Ending.here, variant: BtnVariant.secondary),
+            (id: 'everywhere', label: t.cl_dis_all, value: _Ending.everywhere, variant: BtnVariant.danger),
+          ],
+          hints: {_Ending.here: t.cl_dis_here_b, _Ending.everywhere: t.cl_dis_all_b(name)},
+          cancel: t.cl_cancel,
+        );
+  if (ending == null || !context.mounted) return null;
+  final isHere = ending == _Ending.here;
+  final c = ref.read(ownSyncProvider.notifier);
+  final isDone = await askingAboutFiles(
+    context,
+    s,
+    cloud,
+    ({required losesFiles}) =>
+        isHere ? c.stopHere(cloud, losesFiles: losesFiles) : c.deleteCopy(cloud, losesFiles: losesFiles),
+    isCopyKept: isHere,
+    canGetFirst: ref.read(ownSyncProvider).mayStillGetFiles(cloud),
+  );
+  if (!isDone) return null;
+  return isHere ? t.cl_stopped : t.cl_deleted;
+}
+
+/// Disconnect on [target]'s page, for sync. Whether sync has ended there.
+Future<bool> disconnectSyncFromPage(
+  BuildContext context,
+  WidgetRef ref,
+  BackupTarget target, {
+  required bool isAgreed,
+}) async {
+  final s = AppScope.of(context);
+  final cloud = storageTargetFor(target);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  void say(String text) => messenger?.showSnackBar(SnackBar(content: Text(text)));
+  try {
+    final said = await disconnectOwnSync(context, ref, s, cloud, isAgreed: isAgreed);
+    if (said != null) say(said);
+    return said != null;
+  } on Object catch (e) {
+    say(s.cloudError(e, cloud));
+    return false;
+  }
+}
+
 /// Sync with one of the patient's clouds, apart from a backup there: how it
-/// stands, another phone, the password, a new key and Disconnect. On the cloud's
-/// own page and in the storage sheet. With the flag off only deleting a copy
+/// stands, another phone, the password, a new key and Disconnect, in the
+/// storage sheet; on the cloud's own page only what needs attention. With the flag off only deleting a copy
 /// made before is left.
 class OwnSyncCloudSection extends ConsumerStatefulWidget {
   const OwnSyncCloudSection({
@@ -35,7 +99,12 @@ class OwnSyncCloudSection extends ConsumerStatefulWidget {
     this.account,
     this.accountRows = const [],
     this.hasConnect = false,
+    this.isPage = false,
   });
+
+  /// On the cloud's own page, which has Connect and Disconnect on top and what
+  /// syncs below: only what needs attention. The rest is in the storage sheet.
+  final bool isPage;
   final PatientAppState s;
   final StorageTarget cloud;
 
@@ -98,12 +167,14 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
     final name = s.cloudName(cloud);
     final state = sync.cloudState(cloud);
     // In the sheet the cloud's own row says it.
-    final line = account == null && isOn && sync.isAllowed ? s.cloudLine(sync, cloud) : null;
+    final isPage = widget.isPage;
+    final hasRows = sync.isAllowed && !isPage;
+    final line = !isPage && account == null && isOn && sync.isAllowed ? s.cloudLine(sync, cloud) : null;
     final note = Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (account == null) BackupSectionHeader(icon: LucideIcons.refreshCw, title: t.cl_title),
+        if (account == null && !isPage) BackupSectionHeader(icon: LucideIcons.refreshCw, title: t.cl_title),
         message,
         if (line != null)
           Padding(padding: const EdgeInsetsDirectional.only(bottom: 10), child: Text(line, style: note)),
@@ -113,14 +184,14 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
           Padding(padding: const EdgeInsetsDirectional.only(bottom: 10), child: Text(t.cl_flag_off, style: note)),
         if (sync.isAllowed && account == null) ...[
           OwnSyncAttention(s: s),
-          OwnSyncProgressCard(s: s),
+          if (!isPage) OwnSyncProgressCard(s: s),
           const SizedBox(height: 10),
         ],
-        if (sync.isAllowed || isOn || account != null)
+        if (hasRows || (isOn && !sync.isAllowed) || account != null)
           BackupRowCard(
             header: account,
             rows: [
-              if (!isOn && sync.isAllowed && !widget.hasConnect)
+              if (!isOn && hasRows && !widget.hasConnect)
                 BackupRowData(
                   id: 'ownSync.connect',
                   icon: LucideIcons.refreshCw,
@@ -128,7 +199,7 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
                   sublabel: t.on_p1_t,
                   onTap: () => unawaited(showOwnSyncSetUp(context, s, cloud)),
                 ),
-              if (isOn && sync.isAllowed) ...[
+              if (isOn && hasRows) ...[
                 if (ref.watch(privateScreenProvider) != null && state != OwnSyncState.needsPassword)
                   BackupRowData(
                     id: 'ownSync.addPhone',
@@ -182,40 +253,10 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
         },
       );
 
-  /// Asks which of the two was meant: another phone may use the copy.
-  Future<void> _disconnect(BuildContext context, {bool canStay = true}) async {
-    final t = s.strings.own_sync;
-    final name = s.cloudName(cloud);
-    final ending = await askOwnSync<_Ending>(
-      context,
-      s,
-      title: canStay ? t.cl_dis_title(name) : t.cl_delete,
-      body: t.cl_dis_body,
-      answers: [
-        if (canStay) (id: 'here', label: t.cl_dis_here, value: _Ending.here, variant: BtnVariant.secondary),
-        (id: 'everywhere', label: t.cl_dis_all, value: _Ending.everywhere, variant: BtnVariant.danger),
-      ],
-      hints: {_Ending.here: t.cl_dis_here_b, _Ending.everywhere: t.cl_dis_all_b(name)},
-      cancel: t.cl_cancel,
-    );
-    if (ending == null || !context.mounted) return;
-    await _work(
-      context,
-      (c) async {
-        final isHere = ending == _Ending.here;
-        final isDone = await askingAboutFiles(
-          context,
-          s,
-          cloud,
-          ({required losesFiles}) =>
-              isHere ? c.stopHere(cloud, losesFiles: losesFiles) : c.deleteCopy(cloud, losesFiles: losesFiles),
-          isCopyKept: isHere,
-          canGetFirst: ref.read(ownSyncProvider).mayStillGetFiles(cloud),
-        );
-        if (isDone) _say(isHere ? t.cl_stopped : t.cl_deleted);
-      },
-    );
-  }
+  Future<void> _disconnect(BuildContext context, {bool canStay = true}) => _work(context, (_) async {
+        final said = await disconnectOwnSync(context, ref, s, cloud, canStay: canStay);
+        if (said != null) _say(said);
+      });
 
   Future<void> _work(BuildContext context, Future<void> Function(OwnSyncController c) body) async {
     _message.value = null;
