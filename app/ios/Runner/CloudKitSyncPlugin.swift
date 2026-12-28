@@ -97,7 +97,15 @@ final class CloudKitSyncPlugin {
 
   private func createZone(_ id: CKRecordZone.ID, wait: CloudKitWait) {
     let operation = CKModifyRecordZonesOperation(recordZonesToSave: [CKRecordZone(zoneID: id)], recordZoneIDsToDelete: nil)
-    operation.modifyRecordZonesResultBlock = { outcome in wait.end(outcome.map { _ -> Any? in nil }) }
+    // As for records: why a zone was refused is told only here.
+    var failure: Error?
+    operation.perRecordZoneSaveBlock = { _, outcome in
+      if case .failure(let error) = outcome { failure = error }
+    }
+    operation.modifyRecordZonesResultBlock = { outcome in
+      if let failure { return wait.end(.failure(failure)) }
+      wait.end(outcome.map { _ -> Any? in nil })
+    }
     wait.run(operation, in: database)
   }
 
@@ -211,9 +219,24 @@ final class CloudKitSyncPlugin {
     operation.savePolicy = policy
     operation.isAtomic = true
     operation.perRecordProgressBlock = { _, _ in wait.isAlive() }
+    // iCloud tells why a record was refused only here: the operation as a whole
+    // then still ends as a success.
     var saved: CKRecord?
-    operation.perRecordSaveBlock = { _, outcome in saved = try? outcome.get() }
+    var failures: [Error] = []
+    operation.perRecordSaveBlock = { _, outcome in
+      switch outcome {
+      case .success(let record): saved = record
+      case .failure(let error): failures.append(error)
+      }
+    }
+    operation.perRecordDeleteBlock = { _, outcome in
+      if case .failure(let error) = outcome { failures.append(error) }
+    }
     operation.modifyRecordsResultBlock = { outcome in
+      // All or nothing: the others are only told that one was refused.
+      if let failure = failures.first(where: { ($0 as? CKError)?.code != .batchRequestFailed }) ?? failures.first {
+        return completion(.failure(failure))
+      }
       if case .failure(let error) = outcome { return completion(.failure(error)) }
       guard let saved else { return completion(.failure(CKError(.internalError))) }
       completion(.success(saved))

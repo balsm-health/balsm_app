@@ -240,7 +240,8 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 ## Phase 3: iCloud
 
 - [x] `CloudKitSyncPlugin.swift`: zone, change tokens, atomic replace, bytes or asset, batch split, time, errors.
-      Only compiled so far; it has not talked to iCloud yet
+      Proven against real iCloud (Development) on a simulator by
+      `app/integration_test/patrol/own_sync/icloud_sync_store_test.dart`
 - [x] `store/cloudkit_sync_store.dart`; the same store tests as Drive and the fake
 - [x] Key through iCloud Keychain; Keychain off leads to the password page. A copy made without a password says what
       brings its key, can be tried again, or left for a new one

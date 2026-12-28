@@ -138,3 +138,8 @@ Format — one entry per lesson, newest first:
   empty, "deletes nothing on the other phone" never read that phone, and the random test only checked that phones agree,
   which they also do after losing the same data. A test reads the very thing its name claims, compares it with exact
   contents, and is seen to fail on the broken code before it counts as proof or ticks a box in a plan.
+
+- **Rule (2026-12-28):** CloudKit ended a refused save as a success of the whole operation and gave the reason only in
+  the per-record block, so iCloud sync never made its zone and could not store anything, while every test on a pretend
+  cloud passed. In every `CKModify…Operation` keep the per-item failure and answer with it first, and run the gated test
+  against real iCloud (`app/integration_test/patrol/own_sync/`) before a change to the plugin counts as working.

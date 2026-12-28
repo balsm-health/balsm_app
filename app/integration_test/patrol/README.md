@@ -9,6 +9,7 @@ native iOS/Android UI (permission alerts, system sheets). Suites live here
 | `sign_in_test.dart` | a new account lands on profile setup (API fakes) |
 | `demo/` | demo-readiness cycle against the local Cloud-mode API, in Arabic |
 | `cloud_backup/` | cloud backup on an **iPhone** (simulator), the iOS half of [docs/qa/cloud-backup-test-matrix.md](../../../docs/qa/cloud-backup-test-matrix.md). Android keeps its Maestro flows in `app/.maestro/cloud_backup/` |
+| `own_sync/` | the iCloud store of own-cloud sync against **real iCloud**, on a simulator signed in to a TEST Apple Account; runs only with `--dart-define=PATROL_ICLOUD=true`. Run it after every change to `ios/Runner/CloudKitSyncPlugin.swift`: a pretend cloud cannot show how iCloud reports errors |
 
 Maestro cannot drive a physical iPhone with the current Xcode (its bundled
 XCTest driver targets iOS 14; Xcode 27 builds for iOS 15 and up). Patrol's iOS
