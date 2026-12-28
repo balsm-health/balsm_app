@@ -14,9 +14,10 @@ import '../support/sync_screen.dart';
 
 /// What waits for an answer, and the cloud's own part.
 void main() {
-  Future<SyncScreen> attention(WidgetTester tester, OwnSync sync) => SyncScreen.pump(
+  Future<SyncScreen> attention(WidgetTester tester, OwnSync sync, {bool isOnMobileData = false}) => SyncScreen.pump(
         tester,
         sync,
+        isOnMobileData: isOnMobileData,
         home: (s) => Scaffold(body: SingleChildScrollView(child: OwnSyncAttention(s: s))),
       );
 
@@ -29,6 +30,105 @@ void main() {
   testWidgets('nothing is shown while all is well', (tester) async {
     await attention(tester, syncing(careForAll));
     expect(find.byType(Text), findsNothing);
+  });
+
+  group('"Sync now" on mobile data that is not allowed', () {
+    Future<SyncScreen> ask(WidgetTester tester) async {
+      final screen = await SyncScreen.pump(
+        tester,
+        syncing(careForAll),
+        isOnMobileData: true,
+        home: (s) => Scaffold(body: SingleChildScrollView(child: OwnSyncCloudSection(s: s, cloud: drive))),
+      );
+      await tapId(tester, 'ownSync.now');
+      return screen;
+    }
+
+    testWidgets('asks first', (tester) async {
+      final screen = await ask(tester);
+      expect(screen.sync.asked, isEmpty);
+    });
+
+    testWidgets('says that syncing uses it', (tester) async {
+      await ask(tester);
+      expect(find.textContaining('Syncing now uses mobile data'), findsOneWidget);
+    });
+
+    for (final (answer, asked) in [
+      ('backup.mobileOnce', 'sync now'),
+      ('backup.mobileAlways', 'sync now'),
+      ('backup.mobileWait', 'sync on Wi-Fi'),
+    ]) {
+      testWidgets('then does what was answered: $answer', (tester) async {
+        final screen = await ask(tester);
+        await tapId(tester, answer);
+        expect(screen.sync.asked, [asked]);
+      });
+    }
+
+    testWidgets('"Always" turns the switch on', (tester) async {
+      final screen = await ask(tester);
+      await tapId(tester, 'backup.mobileAlways');
+      expect(screen.s.backup.cellular, isTrue);
+    });
+
+    testWidgets('asks from a card, too', (tester) async {
+      final screen = await attention(
+        tester,
+        syncing(careForAll, state: OwnSyncState.notAnswering),
+        isOnMobileData: true,
+      );
+      await tapId(tester, 'ownSync.card.notAnswering.retry');
+      expect(screen.sync.asked, isEmpty);
+    });
+  });
+
+  group('a full phone', () {
+    final full = syncing(careForAll, state: OwnSyncState.phoneFull);
+
+    testWidgets('is told what to do', (tester) async {
+      await attention(tester, full);
+      expect(find.textContaining('Free some space on this phone'), findsOneWidget);
+    });
+
+    testWidgets('can try again', (tester) async {
+      final screen = await attention(tester, full);
+      await tapId(tester, 'ownSync.card.phoneFull.retry');
+      expect(screen.sync.asked, ['sync now']);
+    });
+  });
+
+  group('what could not be stored', () {
+    testWidgets('is named, with its kind', (tester) async {
+      await attention(
+        tester,
+        syncing(
+          careForAll,
+          setAside: [
+            setAside('a', values: const {'name': 'Invented Pollen'}),
+          ],
+        ),
+      );
+      expect(find.textContaining('emergency card: Invented Pollen'), findsOneWidget);
+    });
+
+    testWidgets('is counted after the first five', (tester) async {
+      await attention(
+        tester,
+        syncing(careForAll, setAside: List.generate(8, (i) => setAside('$i', values: {'name': 'Invented $i'}))),
+      );
+      expect(find.textContaining('and 3 more'), findsOneWidget);
+    });
+
+    testWidgets('is said to need an update when only a newer Balsm knows it', (tester) async {
+      await attention(tester, syncing(careForAll, setAside: [setAside('a', needsNewerApp: true)]));
+      expect(find.text('Needs a newer Balsm'), findsOneWidget);
+    });
+
+    testWidgets('is not said to need one when that is not why', (tester) async {
+      await attention(tester, syncing(careForAll, setAside: [setAside('a')]));
+      expect(find.text('Needs a newer Balsm'), findsNothing);
+    });
   });
 
   testWidgets('a missing password can be entered', (tester) async {

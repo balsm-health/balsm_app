@@ -49,6 +49,7 @@ extension OwnSyncStanding on OwnSyncState {
         OwnSyncState.notFoundHere,
         OwnSyncState.notAnswering,
         OwnSyncState.cloudFull,
+        OwnSyncState.phoneFull,
       }.contains(this);
 }
 
@@ -111,7 +112,7 @@ class OwnSyncCloud {
 }
 
 /// Sync to the patient's own clouds, as the screens show it. Holds choices,
-/// states and counts; what an item says is only in [reviews].
+/// states and counts; what an item says is only in [reviews] and [setAside].
 @immutable
 class OwnSync {
   const OwnSync({
@@ -122,6 +123,7 @@ class OwnSync {
     this.agreements = const {},
     this.paused = const [],
     this.reviews = const [],
+    this.setAside = const [],
     this.unknownProfiles = const [],
     this.owed = const {},
     this.leftBehind = const [],
@@ -155,6 +157,9 @@ class OwnSync {
 
   /// "Changed on two phones".
   final List<SyncReview> reviews;
+
+  /// What arrived and is not in the app.
+  final List<SetAsideItem> setAside;
 
   /// Family members in the cloud that may be ones this phone has.
   final List<UnknownProfile> unknownProfiles;
@@ -285,6 +290,7 @@ class OwnSync {
         agreements: agreements,
         paused: paused,
         reviews: reviews,
+        setAside: setAside,
         unknownProfiles: unknownProfiles,
         owed: owed,
         leftBehind: leftBehind,

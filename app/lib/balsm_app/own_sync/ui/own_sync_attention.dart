@@ -9,6 +9,7 @@ import '../../app_state.dart';
 import '../../storage_target.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_attention_card.dart';
+import 'own_sync_now.dart';
 import 'own_sync_only_there.dart';
 import 'own_sync_people.dart';
 import 'own_sync_review_card.dart';
@@ -31,6 +32,7 @@ class OwnSyncAttention extends ConsumerWidget {
     if (!sync.isAllowed) return const SizedBox.shrink();
     final controller = ref.read(ownSyncProvider.notifier);
     final people = ref.watch(ownSyncPeopleProvider);
+    Future<void> syncNow() async => context.mounted ? await syncNowAsking(context, ref, s) : null;
     final stopped = sync.clouds.keys.map((c) => (cloud: c, state: sync.clouds[c]!.result?.state)).toList();
     Iterable<StorageTarget> having(OwnSyncState state) => stopped.where((c) => c.state == state).map((c) => c.cloud);
     return Column(
@@ -56,7 +58,7 @@ class OwnSyncAttention extends ConsumerWidget {
               (
                 id: 'connect',
                 label: cloud == StorageTarget.icloud ? t.er_retry : t.ed_connect,
-                onTap: () async => await controller.connect(cloud) ? await controller.syncNow() : null,
+                onTap: () async => await controller.connect(cloud) ? await syncNow() : null,
               ),
             ],
           ),
@@ -68,9 +70,17 @@ class OwnSyncAttention extends ConsumerWidget {
             id: 'notAnswering',
             title: t.st_not_answering(s.cloudName(cloud)),
             body: s.cloudError(const SyncNotAnsweringException(), cloud),
-            answers: [(id: 'retry', label: t.er_retry, onTap: controller.syncNow)],
+            answers: [(id: 'retry', label: t.er_retry, onTap: syncNow)],
           ),
         ),
+        if (having(OwnSyncState.phoneFull).isNotEmpty)
+          OwnSyncAttentionCard(
+            s: s,
+            id: 'phoneFull',
+            title: t.at_full_title,
+            body: t.at_full_body,
+            answers: [(id: 'retry', label: t.er_retry, onTap: syncNow)],
+          ),
         ...having(OwnSyncState.otherAccount).map(
           (cloud) => OwnSyncAttentionCard(
             s: s,
@@ -82,8 +92,7 @@ class OwnSyncAttention extends ConsumerWidget {
               (
                 id: 'choose',
                 label: cloud == StorageTarget.icloud ? t.er_retry : t.at_other_btn,
-                onTap: () async =>
-                    await controller.connect(cloud, otherAccount: true) ? await controller.syncNow() : null,
+                onTap: () async => await controller.connect(cloud, otherAccount: true) ? await syncNow() : null,
               ),
             ],
           ),
@@ -99,8 +108,7 @@ class OwnSyncAttention extends ConsumerWidget {
               (
                 id: 'choose',
                 label: cloud == StorageTarget.icloud ? t.er_retry : t.at_other_btn,
-                onTap: () async =>
-                    await controller.connect(cloud, otherAccount: true) ? await controller.syncNow() : null,
+                onTap: () async => await controller.connect(cloud, otherAccount: true) ? await syncNow() : null,
               ),
               (
                 id: 'again',
@@ -161,6 +169,7 @@ class OwnSyncAttention extends ConsumerWidget {
           ),
         ),
         ...sync.unknownProfiles.map((p) => _SamePerson(s: s, unknown: p, people: people)),
+        ...[false, true].map((newer) => _SetAside(s: s, needsNewerApp: newer)),
         ...sync.reviews.map((r) => OwnSyncReviewCard(s: s, review: r)),
       ],
     );
@@ -174,9 +183,44 @@ class OwnSyncAttention extends ConsumerWidget {
         isCopyKept: true,
       );
 
-  String _kindName(String kind) =>
-      DataCategory.values.where((c) => c.name == kind).firstOrNull?.label(s.strings.storage) ??
-      s.strings.storage.store_all_data;
+  String _kindName(String kind) => s.syncKindName(kind);
+}
+
+/// What arrived and is not in the app: this phone could not store it, or only
+/// a newer Balsm knows what it is. Named as far as that is known.
+class _SetAside extends ConsumerWidget {
+  const _SetAside({required this.s, required this.needsNewerApp});
+  final PatientAppState s;
+  final bool needsNewerApp;
+
+  /// More than these are counted.
+  static const _named = 5;
+
+  /// Where an item says what it is called.
+  static const _names = ['title', 'name', 'clinician'];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = s.strings.own_sync;
+    final items = ref.watch(ownSyncProvider.select((v) => v.setAside)).where((i) => i.needsNewerApp == needsNewerApp);
+    if (items.isEmpty) return const SizedBox.shrink();
+    final said = items.map((i) {
+      final name = _names.map((n) => i.values[n]).whereType<String>().where((n) => n.isNotEmpty).firstOrNull;
+      final kind = s.syncKindName(i.kind);
+      return name == null ? kind : t.sa_item(kind, name);
+    }).toSet();
+    return OwnSyncAttentionCard(
+      s: s,
+      id: needsNewerApp ? 'newerApp' : 'setAside',
+      title: needsNewerApp ? t.sa_newer_title : t.sa_title,
+      body: [
+        ...said.take(_named),
+        if (said.length > _named) t.sa_more(said.length - _named),
+        if (needsNewerApp) t.sa_newer_body else t.sa_body,
+      ].join('\n'),
+      answers: const [],
+    );
+  }
 }
 
 /// "Same person?" for a family member who came from the other phone.

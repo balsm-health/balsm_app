@@ -11,6 +11,7 @@ import '../../storage_target.dart';
 import '../own_sync.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_attention.dart';
+import 'own_sync_now.dart';
 import 'own_sync_only_there.dart';
 import 'own_sync_progress_card.dart';
 import 'own_sync_question.dart';
@@ -133,7 +134,9 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
                   icon: LucideIcons.refreshCw,
                   label: t.ed_sync_now,
                   sublabel: line,
-                  onTap: sync.runningIn == null ? () => unawaited(_work(context, (c) => c.syncNow())) : null,
+                  onTap: sync.runningIn == null
+                      ? () => unawaited(_work(context, (_) => syncNowAsking(context, ref, s)))
+                      : null,
                 ),
                 BackupRowData(
                   id: 'ownSync.password.change',

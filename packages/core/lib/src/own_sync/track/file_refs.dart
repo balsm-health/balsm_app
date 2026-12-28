@@ -14,7 +14,10 @@ enum FileProblem {
   unreadableHere(1),
 
   /// What the cloud gave is not the file.
-  damagedThere(2);
+  damagedThere(2),
+
+  /// It is not here, and the only cloud there is does not have it.
+  nowhere(3);
 
   const FileProblem(this.stored);
   final int stored;
@@ -40,8 +43,12 @@ class FileRef {
 }
 
 /// Files larger than this do not sync: they pass through the phone's memory
-/// whole when they are put into its encrypted store.
-const int kSyncFileLimit = 100 * 1024 * 1024;
+/// whole when they are encrypted, several times over, and a phone that runs
+/// out of it ends Balsm.
+const int kSyncFileLimit = kSyncFileLimitMb * 1024 * 1024;
+
+/// The same, for the texts that say it.
+const int kSyncFileLimitMb = 25;
 
 /// `own_sync_file`: which content each file path of an account's records
 /// stands for, whether the file is on this phone yet or not.
@@ -92,6 +99,12 @@ class FileRefs {
         );
       });
 
+  /// Notes which of the files that are not here ([lacking]) are in no cloud.
+  Future<void> setNowhere(Iterable<FileRef> lacking, {required bool Function(FileRef ref) isThere}) => Future.forEach(
+        lacking.where((r) => isThere(r) == (r.problem == FileProblem.nowhere)),
+        (r) => setProblem(r.path, isThere(r) ? null : FileProblem.nowhere),
+      );
+
   Future<bool> isWaiting(String hash) async => (await _db.customSelect(
         'SELECT 1 FROM own_sync_waiting WHERE user_id = ? AND hash = ?',
         variables: [Variable.withString(_userId), Variable.withString(hash)],
@@ -108,6 +121,44 @@ class FileRefs {
       ).get())
           .map((r) => r.read<String>('path'))
           .toSet();
+
+  /// Notes that the file at [path] is about to be taken into memory whole.
+  /// False when Balsm was ended in the middle of that less than [rest] ago:
+  /// it might be again, at every start.
+  Future<bool> begin(String path, {required DateTime now, required Duration rest}) async {
+    if (await isResting(path, now: now, rest: rest)) return false;
+    await _db.customStatement(
+      'INSERT OR REPLACE INTO own_sync_attempt (user_id, path, at) VALUES (?, ?, ?)',
+      [_userId, path, now.millisecondsSinceEpoch],
+    );
+    return true;
+  }
+
+  Future<bool> isResting(String path, {required DateTime now, required Duration rest}) async =>
+      switch (await _endedAt(path)) { null => false, final at => now.difference(at).abs() < rest };
+
+  /// The attempt at [path] came to an end, whichever.
+  Future<void> finish(String path) =>
+      _db.customStatement('DELETE FROM own_sync_attempt WHERE user_id = ? AND path = ?', [_userId, path]);
+
+  /// What is under way when a run begins never came to an end.
+  Future<void> noteEnded() =>
+      _db.customStatement('UPDATE own_sync_attempt SET is_ended = 1 WHERE user_id = ?', [_userId]);
+
+  /// Whether Balsm was ended in the middle of the last attempt at [path].
+  Future<bool> wasEnded(String path) async => await _endedAt(path) != null;
+
+  Future<DateTime?> _endedAt(String path) async {
+    final row = await _db.customSelect(
+      'SELECT at FROM own_sync_attempt WHERE user_id = ? AND path = ? AND is_ended = 1',
+      variables: [Variable.withString(_userId), Variable.withString(path)],
+    ).getSingleOrNull();
+    return row == null ? null : DateTime.fromMillisecondsSinceEpoch(row.read<int>('at'));
+  }
+
+  /// In place of the hash of a file that is too large to be read for it. The
+  /// same for the same file on a phone restored from a backup.
+  static String nameOfLarge(String path, int size) => hashOf(utf8.encode('large|${vaultFileName(path)}|$size'));
 
   /// What [row] says of its file: null when that is not known yet, because
   /// the file was not read so far.

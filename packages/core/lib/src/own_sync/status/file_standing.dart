@@ -13,11 +13,23 @@ enum FileStanding {
   /// On this phone, and staying there: [kSyncFileLimit].
   tooLarge(isHere: true),
 
+  /// On this phone; Balsm was ended while it was being sent, and lets it rest.
+  setAside(isHere: true),
+
   /// It comes with one of the next runs.
   notHereYet(isHere: false),
 
   /// What came was not the file. It is tried again.
   damaged(isHere: false),
+
+  /// Nor does one of the next runs bring it: nothing syncs here any more.
+  notHere(isHere: false),
+
+  /// Nor is it in the cloud.
+  nowhere(isHere: false),
+
+  /// Balsm was ended while it was being put away here, and lets it rest.
+  setAsideThere(isHere: false),
 
   /// It stays on the phone it was added on.
   tooLargeElsewhere(isHere: false);
@@ -36,14 +48,20 @@ Future<FileStanding?> fileStandingOf(
 }) async {
   final refs = FileRefs(db, userId);
   final ref = (await refs.read(paths: [path]))[path];
+  final isHere = await vault.exists(path, scope: UserId.value(userId));
+  if (await refs.wasEnded(path)) return isHere ? FileStanding.setAside : FileStanding.setAsideThere;
   if (ref == null) return null;
   final isTooLarge = ref.size > kSyncFileLimit;
-  if (await vault.exists(path, scope: UserId.value(userId)) && ref.problem != FileProblem.unreadableHere) {
+  if (isHere && ref.problem != FileProblem.unreadableHere) {
     if (isTooLarge) return FileStanding.tooLarge;
     return await refs.isWaiting(ref.hash) ? FileStanding.uploading : null;
   }
   if (isTooLarge) return FileStanding.tooLargeElsewhere;
-  return ref.problem == FileProblem.damagedThere ? FileStanding.damaged : FileStanding.notHereYet;
+  return switch (ref.problem) {
+    FileProblem.damagedThere => FileStanding.damaged,
+    FileProblem.nowhere => FileStanding.nowhere,
+    FileProblem.unreadableHere || null => FileStanding.notHereYet,
+  };
 }
 
 /// The contents ([FileRef.hash]) that are on this phone, among the files that

@@ -21,6 +21,9 @@ class MemoryUserFileStore implements UserFileStore {
   Future<Uint8List?> read(String path, {UserId? scope}) async => _files[path];
 
   @override
+  Future<int?> sizeOf(String path, {UserId? scope}) async => _files[path]?.length;
+
+  @override
   Future<bool> exists(String path, {UserId? scope}) async => _files.containsKey(path);
 
   @override

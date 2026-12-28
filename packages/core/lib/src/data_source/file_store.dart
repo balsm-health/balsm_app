@@ -33,6 +33,10 @@ abstract class UserFileStore {
   /// A present-but-undecryptable file throws [StorageDecodeException].
   Future<Uint8List?> read(String path, {UserId? scope});
 
+  /// How long the content is, without reading it into memory; null when
+  /// absent.
+  Future<int?> sizeOf(String path, {UserId? scope});
+
   Future<bool> exists(String path, {UserId? scope});
 
   /// Removes one blob (no-op when absent).

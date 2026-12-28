@@ -4,6 +4,7 @@ import 'package:app/balsm_app/app_state.dart';
 import 'package:app/balsm_app/flags.dart';
 import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
+import 'package:app/balsm_app/own_sync/own_sync_files.dart';
 import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:app/balsm_app/vault/memory_file_store.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../../support/flag_overrides.dart';
 import '../../support/profiles_data_harness.dart' show backedUp;
@@ -75,6 +77,7 @@ OwnSync syncing(
   String? waiting,
   List<({String kind, String profile, int missing})> paused = const [],
   List<SyncReview> reviews = const [],
+  List<SetAsideItem> setAside = const [],
   List<UnknownProfile> unknownProfiles = const [],
   List<OwnSyncCopy> leftBehind = const [],
   Set<String> mayDelete = const {},
@@ -113,6 +116,7 @@ OwnSync syncing(
       agreements: agreements ?? {'self': _at},
       paused: paused,
       reviews: reviews,
+      setAside: setAside,
       unknownProfiles: unknownProfiles,
       leftBehind: leftBehind,
       mayDelete: mayDelete,
@@ -188,6 +192,8 @@ class RecordingSync extends OwnSyncController {
   @override
   Future<void> syncNow() => _ask('sync now');
   @override
+  Future<void> syncOnWifi() => _ask('sync on Wi-Fi');
+  @override
   void stop() => asked.add('stop');
   @override
   Future<void> choose(Map<StorageTarget, bool> clouds, Iterable<SyncKind> kinds, {Set<String> profiles = const {}}) => _ask(
@@ -225,6 +231,8 @@ class RecordingSync extends OwnSyncController {
       _askLosing('delete copy', losesFiles: losesFiles);
 }
 
+class _BackupService extends Mock implements BackupService {}
+
 /// A screen of own-cloud sync, in English or Arabic.
 class SyncScreen {
   SyncScreen._(this.s, this.sync);
@@ -244,7 +252,8 @@ class SyncScreen {
     Size size = const Size(390, 1500),
     void Function(RecordingSync sync)? prepare,
     AppDatabase? db,
-    StorageUsage usage = const StorageUsage({}),
+    int fileBytes = 0,
+    bool isOnMobileData = false,
     List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = size;
@@ -258,6 +267,8 @@ class SyncScreen {
     await s.backup.setPasswordSet(hasPassword);
     final sync = RecordingSync(state);
     prepare?.call(sync);
+    final backupService = _BackupService();
+    when(backupService.wouldUseMobileData).thenAnswer((_) async => isOnMobileData && !s.backup.cellular);
     final container = ProviderContainer(
       retry: noProviderRetry,
       overrides: [
@@ -272,7 +283,9 @@ class SyncScreen {
             ...others,
           ]),
         ),
-        storageUsageProvider.overrideWith((_) async => usage),
+        storageUsageProvider.overrideWith((_) async => const StorageUsage({})),
+        ownSyncFileBytesProvider.overrideWith((_, __) async => fileBytes),
+        backupServiceProvider.overrideWithValue(backupService),
         if (db != null) appDatabaseProvider.overrideWithValue(db),
         userFileStoreProvider.overrideWithValue(MemoryUserFileStore()),
         currentUserIdProvider.overrideWithValue(const UserId.value('test-user')),

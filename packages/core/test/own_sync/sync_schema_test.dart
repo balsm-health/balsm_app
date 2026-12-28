@@ -153,6 +153,16 @@ void main() {
     expect(columns.map((c) => c.read<String>('name')), contains('unexplained_since'));
   });
 
+  test('and those that count on how many days a file was unused', () async {
+    await Future.forEach(
+      ['days', 'seen_on'].map((c) => 'ALTER TABLE own_sync_left_file DROP COLUMN $c'),
+      db.customStatement,
+    );
+    await ensureSyncSchema(db);
+    final columns = await db.customSelect('PRAGMA table_info(own_sync_left_file)').get();
+    expect(columns.map((c) => c.read<String>('name')), containsAll(['days', 'seen_on']));
+  });
+
   test('a changed trigger is put in place when the app opens', () async {
     const name = 'own_sync_allergy_insert';
     await db.customStatement('DROP TRIGGER $name');

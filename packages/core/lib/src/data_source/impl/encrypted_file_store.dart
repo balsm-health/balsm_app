@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../domain/value_objects/user_id.dart';
 import '../../secure_storage/secure_storage_wrapper.dart';
@@ -68,6 +68,38 @@ class EncryptedFileStore implements UserFileStore {
   final Future<List<int>> Function(UserId user) keyFor;
 
   static final _cipher = AesGcm.with256bits();
+  static const _nonceLength = 12;
+  static const _macLength = 16;
+
+  /// Files from this size on are encrypted and decrypted beside the screens,
+  /// which would stand still meanwhile.
+  static const int _besideFrom = 256 * 1024;
+
+  static Future<void> _write(({String path, Uint8List content, List<int> key}) job) async {
+    final box = await _cipher.encrypt(job.content, secretKey: SecretKey(job.key));
+    final file = await File(job.path).open(mode: FileMode.write);
+    try {
+      await file.writeFrom(box.nonce);
+      await file.writeFrom(box.cipherText);
+      await file.writeFrom(box.mac.bytes);
+      await file.flush();
+    } finally {
+      await file.close();
+    }
+  }
+
+  static Future<Uint8List> _open(({String path, List<int> key}) job) async {
+    final raw = await File(job.path).readAsBytes();
+    final end = raw.length - _macLength;
+    if (end < _nonceLength) throw const FormatException('too short');
+    final box = SecretBox(
+      Uint8List.sublistView(raw, _nonceLength, end),
+      nonce: Uint8List.sublistView(raw, 0, _nonceLength),
+      mac: Mac(Uint8List.sublistView(raw, end)),
+    );
+    final clear = await _cipher.decrypt(box, secretKey: SecretKey(job.key));
+    return clear is Uint8List ? clear : Uint8List.fromList(clear);
+  }
 
   UserId? _resolve(UserId? scope) => scope ?? activeUser();
 
@@ -118,13 +150,12 @@ class EncryptedFileStore implements UserFileStore {
   Future<String> save(String fileName, Uint8List bytes, {UserId? scope}) async {
     final user = _require(scope);
     try {
-      final key = SecretKey(await keyFor(user));
-      final box = await _cipher.encrypt(bytes, secretKey: key);
       final file = _file(user, '$fileName.enc');
       await file.parent.create(recursive: true);
       // In one step: a file cut short by the app being closed is worse than none.
       final part = File('${file.path}.part');
-      await part.writeAsBytes(box.concatenation(), flush: true);
+      final job = (path: part.path, content: bytes, key: await keyFor(user));
+      await (bytes.length < _besideFrom ? _write(job) : compute(_write, job));
       await part.rename(file.path);
       return '${user.value}/$fileName.enc';
     } catch (e) {
@@ -142,16 +173,23 @@ class EncryptedFileStore implements UserFileStore {
     // ignore: avoid_slow_async_io
     if (!await file.exists()) return null;
     try {
-      final raw = await file.readAsBytes();
-      final box = SecretBox.fromConcatenation(raw, nonceLength: 12, macLength: 16);
-      final key = SecretKey(await keyFor(user));
-      final clear = await _cipher.decrypt(box, secretKey: key);
-      return Uint8List.fromList(clear);
+      final job = (path: file.path, key: await keyFor(user));
+      return await (await file.length() < _besideFrom ? _open(job) : compute(_open, job));
     } catch (e) {
       if (e is StorageException) rethrow;
       // Wrong key, truncated file, MAC failure — present but unreadable.
       throw StorageDecodeException('file "$path": undecryptable', e);
     }
+  }
+
+  @override
+  Future<int?> sizeOf(String path, {UserId? scope}) async {
+    final user = _resolve(scope);
+    if (user == null) return null;
+    final file = _file(user, path);
+    // Async on purpose: the sync variant would block the UI isolate while files are read.
+    // ignore: avoid_slow_async_io
+    return await file.exists() ? await file.length() - _nonceLength - _macLength : null;
   }
 
   @override

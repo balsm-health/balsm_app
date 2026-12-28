@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import '../../extensions/awake_timeout.dart';
 import '../clock/sync_stamp.dart';
 import '../crypto/sync_file_seal.dart';
 import '../crypto/sync_set_header.dart';
@@ -366,7 +367,7 @@ class CloudKitSyncStore implements ReplacingSyncStore {
         'quiet': limit.quiet.inSeconds,
         'atMost': limit.atMost.inSeconds,
       });
-      return await answer.timeout(limit.atMost + _grace) as T;
+      return await answer.awakeTimeout(limit.atMost + _grace) as T;
     } on TimeoutException {
       throw const _Refused('silent', null);
     } on PlatformException catch (e) {

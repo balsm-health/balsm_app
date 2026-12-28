@@ -42,6 +42,18 @@ void main() {
       expect(await stateOf(SyncKind.medical), OwnSyncState.someNotStored);
     });
 
+    test('it can be named', () async {
+      await pair.b.sync(pair.drive);
+      expect((await pair.b.engine.setAside()).map((i) => i.values['name']), ['Invented Pollen']);
+    });
+
+    test('nothing is named any more once it went in', () async {
+      await pair.b.sync(pair.drive);
+      await accept();
+      await pair.b.sync(pair.drive);
+      expect(await pair.b.engine.setAside(), isEmpty);
+    });
+
     test('another kind is synced', () async {
       expect(await stateOf(SyncKind.care), OwnSyncState.synced);
     });
@@ -64,6 +76,28 @@ void main() {
       await pair.b.sync(pair.drive);
       await accept();
       expect(await stateOf(SyncKind.medical), OwnSyncState.synced);
+    });
+  });
+
+  group('a phone without room for it:', () {
+    setUp(() async {
+      await pair.a.addAllergy('r');
+      await pair.a.sync(pair.drive);
+      final pages = (await pair.b.values('PRAGMA page_count')).single! as int;
+      await pair.b.db.customStatement('PRAGMA max_page_count = $pages');
+      await pair.a.addAllergy('long', name: 'Invented ' * 2000);
+      await pair.a.sync(pair.drive);
+    });
+
+    test('says that the phone is full', () async {
+      expect((await pair.b.sync(pair.drive)).state, OwnSyncState.phoneFull);
+    });
+
+    test('has it as soon as there is room', () async {
+      await pair.b.sync(pair.drive);
+      await pair.b.db.customStatement('PRAGMA max_page_count = 100000');
+      await pair.b.sync(pair.drive);
+      expect(await allergiesOf(pair.b), ['long', 'r']);
     });
   });
 

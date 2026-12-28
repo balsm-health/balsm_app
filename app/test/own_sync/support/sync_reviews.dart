@@ -49,3 +49,18 @@ const SyncReview differingReview = SyncReview(
     ],
   },
 );
+
+/// Things that arrived and are not in the app; invented.
+SetAsideItem setAside(
+  String id, {
+  Map<String, Object?> values = const {},
+  String kind = 'medical',
+  bool needsNewerApp = false,
+}) =>
+    SetAsideItem(
+      key: (entity: 'allergy', itemId: id),
+      kind: kind,
+      profile: 'self',
+      values: values,
+      needsNewerApp: needsNewerApp,
+    );

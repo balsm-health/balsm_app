@@ -459,8 +459,9 @@ class BackupActions {
 
   /// Whether a backup may run on the connection there is. On mobile data that
   /// backups may not use, asks: this time, always (turns the setting on), or
-  /// wait for Wi-Fi, which is also what closing the sheet means.
-  Future<bool> mayUseMobileData({Accent? accent}) async {
+  /// wait for Wi-Fi, which is also what closing the sheet means. [body]: what
+  /// uses it, when it is not a backup.
+  Future<bool> mayUseMobileData({Accent? accent, String? body}) async {
     if (!await _service.wouldUseMobileData()) return true;
     if (!context.mounted) return false;
     final choice = await showAppSheet<_MobileData>(
@@ -472,7 +473,7 @@ class BackupActions {
           title: m.mobileAskTitle,
           closeLabel: m.close,
           children: [
-            _Body(m.mobileAskBody),
+            _Body(body ?? m.mobileAskBody),
             const SizedBox(height: 16),
             _Button(
               id: 'backup.mobileOnce',

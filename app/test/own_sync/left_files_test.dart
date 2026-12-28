@@ -25,8 +25,7 @@ void main() {
   Future<List<String>> files() async => (await phone.files.listAll()).map((f) => f.fileName).toList();
 
   test('one is deleted after the waiting time, with sync never turned on', () async {
-    await onDay(0);
-    await onDay(30);
+    await Future.forEach([0, 1, 2, 3, 30], onDay);
     expect(await files(), isEmpty);
   });
 

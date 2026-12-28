@@ -8,6 +8,7 @@ import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 
 import '../../backup/store/drive_errors.dart';
+import '../../data_source/phone_full.dart';
 import '../crypto/sync_set_header.dart';
 import 'sync_store.dart';
 
@@ -484,7 +485,8 @@ class DriveSyncStore implements SyncStore {
       throw const SyncOfflineException();
     } on http.ClientException {
       throw const SyncOfflineException();
-    } on IOException {
+    } on IOException catch (e) {
+      if (isPhoneFull(e)) rethrow;
       throw const SyncOfflineException();
     }
     await _delay(_firstWait * (1 << (attempt - 1)) + Duration(milliseconds: _random.nextInt(1000)));

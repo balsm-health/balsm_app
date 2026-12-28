@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/own_sync_files.dart';
 import '../own_sync/ui/own_sync_away_file.dart';
 import '../own_sync/ui/own_sync_deletion.dart';
 import '../responsive.dart';
@@ -502,11 +503,14 @@ class PrescriptionDetailScreen extends ConsumerWidget {
                               path: rx.attachmentPath!,
                             ),
                     )
-                  // It came without its file, which is still on its way.
+                  // It came without its file.
                   else if (rx.isSelf && rx.attachmentKind != null)
                     Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 20),
-                      child: OwnSyncAwayFile(s: s, standing: FileStanding.notHereYet, of: rx.title),
+                      child: Consumer(
+                        builder: (context, ref, _) =>
+                            OwnSyncAwayFile(s: s, standing: ref.watch(fileToComeProvider), of: rx.title),
+                      ),
                     ),
                   if (active && !rx.isSelf && (rx.reference ?? '').isNotEmpty) _QrBlock(reference: rx.reference!),
                   if (rx.items.isNotEmpty) ...[

@@ -224,7 +224,7 @@ class RecordDetailScreen extends ConsumerWidget {
 final ProviderFamily<FileStanding?, RecordDocument> _standingProvider =
     Provider.autoDispose.family<FileStanding?, RecordDocument>(
   (ref, record) => switch (record.filePath ?? '') {
-    '' => (record.fileType ?? '').isEmpty ? null : FileStanding.notHereYet,
+    '' => (record.fileType ?? '').isEmpty ? null : ref.watch(fileToComeProvider),
     final path => ref.watch(fileStandingProvider(path)).value,
   },
 );

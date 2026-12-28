@@ -527,6 +527,28 @@ class OwnSyncEngine {
     await ChangeCapture(_db, _userId).readAgain();
   }
 
+  /// What arrived and could not be put in its place, in no order.
+  Future<List<SetAsideItem>> setAside() async => (await _states.held())
+      .map((item) => (item: item, entity: syncEntityNamed(item.entity)))
+      .where((i) => i.entity == null || i.item.hold == ItemHold.refused)
+      .where((i) => !i.item.state.isWithdrawn)
+      .map(
+        (i) => SetAsideItem(
+          key: i.item.key,
+          kind: i.item.kind,
+          profile: i.item.profile,
+          values: switch (i.entity) {
+            null => const {},
+            final entity => i.item.state.groups.entries.fold(
+                {},
+                (all, g) => {...all, ...?ItemMerge(entity).inUse(g.key, g.value).value},
+              ),
+          },
+          needsNewerApp: i.entity == null,
+        ),
+      )
+      .toList();
+
   // "Changed on two phones"
 
   Future<List<SyncReview>> reviews() async {

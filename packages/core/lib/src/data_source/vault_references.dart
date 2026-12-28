@@ -79,5 +79,6 @@ String uniqueVaultName(String id, String name) {
 /// What the patient knows the file at [locator] as.
 String vaultDisplayName(String locator) => vaultFileName(locator).replaceFirst(_unique, '');
 
-/// Whether the file at [locator] is a PDF, going by its name.
+/// Whether the file at [locator] is a PDF, going by its name: all there is
+/// before it was read. What it holds counts more (`vaultFileKind`).
 bool isVaultPdf(String locator) => vaultFileName(locator).toLowerCase().endsWith('.pdf');

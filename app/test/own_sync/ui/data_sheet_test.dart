@@ -66,6 +66,7 @@ void main() {
     (OwnSyncState.pausedDeletions, 'Paused. Check deleted items'),
     (OwnSyncState.pausedAccount, 'Paused. Check your choices'),
     (OwnSyncState.signedOut, 'Signed out of Google Drive. Not syncing'),
+    (OwnSyncState.phoneFull, 'This phone is full. Free some space to finish syncing'),
     (OwnSyncState.cloudFull, 'Google Drive is full. Not syncing'),
     (OwnSyncState.failed, 'Couldn’t sync. Trying again · last synced 5 min ago'),
     (OwnSyncState.offline, 'Waiting for the internet · last synced 5 min ago'),

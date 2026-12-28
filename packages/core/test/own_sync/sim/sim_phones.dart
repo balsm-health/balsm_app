@@ -12,6 +12,7 @@ import 'package:core/src/own_sync/engine/sync_files.dart';
 import 'package:core/src/own_sync/engine/sync_run_result.dart';
 import 'package:core/src/own_sync/model/sync_kind.dart';
 import 'package:core/src/own_sync/policy/sync_policy.dart';
+import 'package:core/src/own_sync/status/file_standing.dart';
 import 'package:core/src/own_sync/store/memory_sync_store.dart';
 import 'package:core/src/own_sync/store/sync_store.dart';
 import 'package:core/src/own_sync/track/sync_schema.dart';
@@ -130,7 +131,7 @@ class SimPhone {
     return dir;
   }();
   Directory get temp => Directory('${_folder.path}/temp');
-  late final EncryptedFileStore vault = EncryptedFileStore(
+  late final SimVault vault = SimVault(
     root: Directory('${_folder.path}/vault'),
     activeUser: () => UserId.value(user),
     keyFor: (_) async => List.filled(32, name.codeUnitAt(0)),
@@ -147,6 +148,21 @@ class SimPhone {
         mustAgree: (profile) async => askFirst.contains(profile),
         place: world.hasFiles ? SyncFilePlace(vault: vault, temp: temp) : null,
       );
+
+  /// The system ends Balsm as soon as [run] reads or writes a file of the
+  /// vault: nothing after that happens, not even an error. Then it is opened
+  /// again.
+  Future<void> endedIn(Future<void> Function() run) async {
+    final ended = Completer<void>();
+    vault.onFile = () {
+      ended.complete();
+      return Completer<void>().future;
+    };
+    unawaited(run());
+    await ended.future;
+    vault.onFile = null;
+    engine = _engine();
+  }
 
   /// Another account id is signed in, as after going online.
   void useAccount(String id) {
@@ -298,6 +314,16 @@ extension InventedData on SimPhone {
     );
   }
 
+  /// A record whose file is [size] long on the disk. What is in it can only be
+  /// told to be damaged: nothing may read it.
+  Future<void> addLarge(String id, {required int size}) async {
+    await addFiled(id);
+    final path = (await values("SELECT file_path FROM health_record WHERE id = '$id'")).single! as String;
+    final file = await File('${_folder.path}/vault/$path').open(mode: FileMode.append);
+    await file.truncate(size + 28);
+    await file.close();
+  }
+
   /// What the file of record [id] holds here; null when it is not here.
   Future<String?> contentOf(String id) => contentAt("SELECT file_path FROM health_record WHERE id = '$id'");
 
@@ -307,9 +333,39 @@ extension InventedData on SimPhone {
     return bytes == null ? null : String.fromCharCodes(bytes);
   }
 
+  /// What the screens say of the file of the only record.
+  Future<FileStanding?> standing() async => fileStandingOf(
+        db,
+        userId: user,
+        vault: vault,
+        path: (await values('SELECT file_path FROM health_record')).single! as String,
+      );
+
   Future<void> addMember(String id, {String name = 'Invented Child', String? group}) => write(
         'INSERT INTO health_profile (id, user_id, is_self, kind, display_name, group_id, updated_at) '
         "VALUES (?, ?, 0, 'dependent', ?, ?, ?)",
         [id, user, name, group, '1577836800000'],
       );
+}
+
+/// The encrypted store of a [SimPhone]. [onFile] is called before a file is
+/// read or written.
+class SimVault extends EncryptedFileStore {
+  SimVault({required super.root, required super.activeUser, required super.keyFor});
+
+  Future<void> Function()? onFile;
+  final List<String> reads = [];
+
+  @override
+  Future<Uint8List?> read(String path, {UserId? scope}) async {
+    reads.add(path);
+    await onFile?.call();
+    return super.read(path, scope: scope);
+  }
+
+  @override
+  Future<String> save(String fileName, Uint8List bytes, {UserId? scope}) async {
+    await onFile?.call();
+    return super.save(fileName, bytes, scope: scope);
+  }
 }

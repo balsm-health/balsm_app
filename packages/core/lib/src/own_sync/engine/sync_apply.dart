@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 import 'package:meta/meta.dart';
 
+import '../../data_source/phone_full.dart';
 import '../clock/sync_stamp.dart';
 import '../merge/item_merge.dart';
 import '../merge/item_state.dart';
@@ -569,7 +570,9 @@ class SyncApply {
       return true;
     } on SyncStoppedException {
       rethrow;
-    } on Object {
+    } on Object catch (e) {
+      // Nothing else would go in either, and the whole transaction is gone.
+      if (isPhoneFull(e)) rethrow;
       await _db.customStatement('ROLLBACK TO own_sync_item');
       await _db.customStatement('RELEASE own_sync_item');
       return false;

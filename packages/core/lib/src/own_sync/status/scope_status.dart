@@ -18,6 +18,9 @@ enum OwnSyncState {
   notFoundHere,
   notAnswering,
   cloudFull,
+
+  /// This phone has no room left for what arrives.
+  phoneFull,
   failed,
   waitingToRemove,
   offline,

@@ -6,6 +6,7 @@ import 'package:core/core.dart';
 import 'package:core/src/own_sync/engine/delete_synced_copy.dart';
 import 'package:core/src/own_sync/engine/sync_run_result.dart';
 import 'package:core/src/own_sync/model/sync_kind.dart';
+import 'package:core/src/own_sync/status/file_standing.dart';
 import 'package:core/src/own_sync/status/scope_status.dart';
 import 'package:core/src/own_sync/store/memory_sync_store.dart';
 import 'package:core/src/own_sync/store/sync_store.dart';
@@ -118,7 +119,8 @@ void main() {
         ...drive.infosOf(set).expand((i) => [i.name, i.tag]),
         ...stored.values.map(latin1.decode),
       ].join('\n');
-      expect(['Invented', 'pdf', 'lab', 'invented scan'].where(said.contains), isEmpty);
+      // Three letters alone turn up in encrypted bytes by chance.
+      expect(['Invented', '.pdf', '"lab"', 'invented scan'].where(said.contains), isEmpty);
     });
 
     test('two files of about the same size are the same size there', () async {
@@ -624,19 +626,16 @@ void main() {
 
   group('a file that is too large', () {
     setUp(() async {
-      await a.addFiled('r');
-      drive.onCall = failing('putFile');
-      await a.sync(drive);
-      drive.onCall = null;
-      await a.db.customStatement('UPDATE own_sync_file SET size = ?', [kSyncFileLimit + 1]);
-      await a.write("UPDATE health_record SET title = 'Another Title'");
+      await a.addLarge('r', size: kSyncFileLimit + 1);
       await pair.settle();
     });
 
     test('is not sent', () => expect(filesInCloud(), isEmpty));
 
+    test('is not even read', () => expect(a.vault.reads, isEmpty));
+
     test('does not hold up its record', () async {
-      expect(await b.values('SELECT title FROM health_record'), ['Another Title']);
+      expect(await b.values('SELECT title FROM health_record'), ['Invented Result']);
     });
 
     test('is known to be too large on the other phone', () async {
@@ -645,6 +644,122 @@ void main() {
 
     test('is not waited for', () async {
       expect(stateOf(await b.sync(drive), SyncKind.labs), OwnSyncState.synced);
+    });
+  });
+
+  group('when the phone is full as a file arrives', () {
+    setUp(() async {
+      await a.addFiled('r');
+      await a.sync(drive);
+      b.vault.onFile = () => throw const StorageWriteException(
+            'full',
+            FileSystemException('full', '', OSError('No space left on device', 28)),
+          );
+    });
+
+    test('that is said', () async {
+      expect((await b.sync(drive)).state, OwnSyncState.phoneFull);
+    });
+
+    test('the file is there once there is room', () async {
+      await b.sync(drive);
+      b.vault.onFile = null;
+      await b.sync(drive);
+      expect(await b.contentOf('r'), 'invented scan');
+    });
+  });
+
+  group('a file that no cloud has any more', () {
+    setUp(() async {
+      await a.addFiled('r');
+      await a.sync(drive);
+      await drive.delete(pair.world.copies[drive]!.setId, drive.files.single);
+      await a.vault.clear();
+    });
+
+    test('is said to be nowhere', () async {
+      await b.sync(drive);
+      expect(await b.standing(), FileStanding.nowhere);
+    });
+
+    test('is not said to be when another cloud may have it', () async {
+      await b.start(pair.world.icloud);
+      await b.sync(drive);
+      expect(await b.standing(), FileStanding.notHereYet);
+    });
+  });
+
+  group('a file that Balsm was ended for', () {
+    final large = 'x' * (1024 * 1024);
+
+    group('while it was looked at', () {
+      setUp(() async {
+        await a.addFiled('r', content: large);
+        await a.endedIn(() => a.sync(drive));
+        a.vault.reads.clear();
+      });
+
+      test('is left alone at the next start', () async {
+        await a.sync(drive);
+        expect(a.vault.reads, isEmpty);
+      });
+
+      test('does not hold up other files', () async {
+        await a.addFiled('s');
+        await a.sync(drive);
+        expect(filesInCloud(), hasLength(1));
+      });
+
+      test('is said to be set aside', () async {
+        await a.sync(drive);
+        expect(await a.standing(), FileStanding.setAside);
+      });
+
+      test('is tried again after a day', () async {
+        await a.sync(drive);
+        pair.world.pass(const Duration(days: 1, minutes: 1));
+        await pair.settle();
+        expect(await b.contentOf('r'), large);
+      });
+
+      test('has nothing more said then', () async {
+        await a.sync(drive);
+        pair.world.pass(const Duration(days: 1, minutes: 1));
+        await pair.settle();
+        expect(await a.standing(), isNull);
+      });
+    });
+
+    group('while it was put away on the other phone', () {
+      setUp(() async {
+        await a.addFiled('r', content: large);
+        await a.sync(drive);
+        await b.endedIn(() => b.sync(drive));
+        await b.sync(drive);
+      });
+
+      test('is said to be set aside', () async {
+        expect(await b.standing(), FileStanding.setAsideThere);
+      });
+
+      test('is said to be missing of its kind', () async {
+        expect(stateOf(await b.sync(drive), SyncKind.labs), OwnSyncState.filesNotHere);
+      });
+
+      test('stays in the cloud', () => expect(filesInCloud(), hasLength(1)));
+
+      test('arrives after a day', () async {
+        pair.world.pass(const Duration(days: 1, minutes: 1));
+        await b.sync(drive);
+        expect(await b.contentOf('r'), large);
+      });
+    });
+
+    test('nor is a small one, which cannot be the reason', () async {
+      await a.addFiled('r');
+      await a.endedIn(() => a.sync(drive));
+      await pair.settle();
+      expect(await b.contentOf('r'), 'invented scan');
     });
   });
 }

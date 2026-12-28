@@ -35,6 +35,11 @@ extension OwnSyncWords on PatientAppState {
   /// The day of [at] with its year: "May 3, 2026".
   String syncDay(DateTime at) => formatBackupDay(accountMessagesOf(lang.value), at, now: DateTime(0));
 
+  /// What the kind called [kind] in a synced copy is called here.
+  String syncKindName(String kind) =>
+      DataCategory.values.where((c) => c.name == kind).firstOrNull?.label(strings.storage) ??
+      strings.storage.store_all_data;
+
   /// The patient's own clouds that a backup or sync is on in.
   Set<StorageTarget> ownClouds(OwnSync sync) => {
         if (backup.active) storageTargetFor(backup.target),
@@ -64,6 +69,7 @@ extension OwnSyncWords on PatientAppState {
       OwnSyncState.notAnswering => since(t.st_not_answering(where)),
       OwnSyncState.needsAgreement => t.st_agreement,
       OwnSyncState.cloudFull => t.st_full(where),
+      OwnSyncState.phoneFull => t.st_phone_full,
       OwnSyncState.failed => since(t.st_failed),
       OwnSyncState.waitingToRemove => t.st_removing(where),
       OwnSyncState.offline => since(t.st_offline),

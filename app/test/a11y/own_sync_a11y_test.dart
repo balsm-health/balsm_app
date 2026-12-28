@@ -141,6 +141,19 @@ void main() {
       (s) => page(OwnSyncAttention(s: s)),
       const [],
     ),
+    (
+      'a full phone, and what could not be stored',
+      syncing(
+        careForAll,
+        state: OwnSyncState.phoneFull,
+        setAside: [
+          setAside('a', values: const {'name': 'Invented Pollen'}),
+          setAside('b', needsNewerApp: true),
+        ],
+      ),
+      (s) => page(OwnSyncAttention(s: s)),
+      const [],
+    ),
     ('Sync all', syncing(careForAll), (s) => sheet((c) => showOwnSyncData(c, s)), ['open', 'ownSync.all']),
     (
       'asking about an adult',

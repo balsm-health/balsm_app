@@ -16,8 +16,10 @@ import '../../widgets/storage_sheet_parts.dart';
 import '../own_sync.dart';
 import '../own_sync_choices.dart';
 import '../own_sync_controller.dart';
+import '../own_sync_files.dart';
 import 'own_sync_agreement.dart';
 import 'own_sync_attention.dart';
+import 'own_sync_now.dart';
 import 'own_sync_people.dart';
 import 'own_sync_place_row.dart';
 import 'own_sync_progress_card.dart';
@@ -194,7 +196,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final t = s.strings.own_sync;
     final sync = ref.watch(ownSyncProvider);
     final backup = ref.watch(syncStatusProvider);
-    final fileBytes = _fileBytes(ref.watch(storageUsageProvider).value);
+    final fileBytes = ref.watch(ownSyncFileBytesProvider(OwnSyncFilesOf(_syncKinds, _people))).value ?? 0;
     return ValueListenableBuilder(
       valueListenable: _view,
       builder: (context, view, _) {
@@ -325,7 +327,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
                   hasChosen: chosen.isNotEmpty,
                   isAllowed: sync.isAllowed,
                   onSave: () => unawaited(_save()),
-                  onSync: () => unawaited(_work((c) => c.syncNow())),
+                  onSync: () => unawaited(_work((_) => syncNowAsking(context, ref, s))),
                   onDone: _leave,
                 ),
               ],
@@ -364,23 +366,6 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
       },
     );
   }
-
-  /// How much the files of these kinds take on this phone.
-  int _fileBytes(StorageUsage? usage) => _kinds
-      .map(
-        (k) => switch (k) {
-          DataCategory.labs => UsageCategory.labTests,
-          DataCategory.scans => UsageCategory.scans,
-          DataCategory.reports => UsageCategory.reports,
-          DataCategory.rx => UsageCategory.prescriptions,
-          DataCategory.care => UsageCategory.careFiles,
-          DataCategory.checkins => UsageCategory.checkInPhotos,
-          _ => null,
-        },
-      )
-      .nonNulls
-      .map((c) => usage?.bytes[c] ?? 0)
-      .sum;
 
   /// A kind's name within a sentence: "medicines and doses".
   static String _midSentence(String kind) => kind.toLowerCase();

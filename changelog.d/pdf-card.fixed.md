@@ -1,0 +1,1 @@
+A PDF of a prescription, a care team member or a record is shown as a card with its name that opens it, not as a picture that can't be drawn, and a photo that is wrongly named as a PDF opens too ([#230](https://github.com/balsm-health/balsm_app/pull/230))

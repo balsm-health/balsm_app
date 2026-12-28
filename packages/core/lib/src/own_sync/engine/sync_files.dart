@@ -100,6 +100,12 @@ class SyncFiles {
   /// How soon a file that failed is tried again.
   static const _patience = Duration(hours: 1);
 
+  /// From this size on a file could be what a phone ends Balsm for.
+  static const int _heavyFrom = 1024 * 1024;
+
+  /// How long a file waits after Balsm was ended in the middle of it.
+  static const _rest = Duration(days: 1);
+
   /// A file nothing explains may belong to an item another phone has not sent
   /// yet. After this long it belongs to none.
   static const orphanedAfter = Duration(days: 7);
@@ -109,6 +115,7 @@ class SyncFiles {
   /// Notes which content the files of [kinds] have that were never looked at.
   /// One that cannot be read says nothing about its item, and is tried again.
   Future<void> learn(Set<String> kinds) async {
+    await _refs.noteEnded();
     final unknown = await inTurn(kSyncEntities.where((e) => e.fileGroup != null), (e) async {
       final column = e.fileGroup!.fileColumn;
       final rows = await _db.customSelect(
@@ -123,12 +130,23 @@ class SyncFiles {
     });
     await Future.forEach(unknown.expand((u) => u), (row) async {
       await _watch.pause();
-      final bytes = await _read(row.path);
-      if (bytes == null) return;
-      final hash = await _hashOf(bytes);
+      final size = await _place.vault.sizeOf(row.path, scope: _owner);
+      final hash = switch (size) {
+        null => null,
+        > kSyncFileLimit => FileRefs.nameOfLarge(row.path, size),
+        _ => await _whole(
+            row.path,
+            size,
+            () async => switch (await _read(row.path)) {
+              null => null,
+              final bytes => await _hashOf(bytes),
+            },
+          ),
+      };
+      if (size == null || hash == null) return;
       await _db.transaction(() async {
         await _refs.keep(
-          FileRef(path: row.path, hash: hash, size: bytes.length, name: vaultDisplayName(row.path)),
+          FileRef(path: row.path, hash: hash, size: size, name: vaultDisplayName(row.path)),
         );
         await _db.customStatement(
           'INSERT OR IGNORE INTO own_sync_dirty (tbl, item_id, at) VALUES (?, ?, ?)',
@@ -136,6 +154,18 @@ class SyncFiles {
         );
       });
     });
+  }
+
+  /// Does [body], which takes a file of [size] into memory whole. Null when
+  /// Balsm was ended in the middle of that not long ago ([FileRefs.begin]).
+  Future<T?> _whole<T>(String path, int size, Future<T?> Function() body) async {
+    if (size < _heavyFrom) return body();
+    if (!await _refs.begin(path, now: _now(), rest: _rest)) return null;
+    try {
+      return await body();
+    } finally {
+      await _refs.finish(path);
+    }
   }
 
   /// Null when it is not there, or cannot be decrypted.
@@ -199,18 +229,11 @@ class SyncFiles {
 
   Future<void> _send(WantedFile file) async {
     final path = (await _presence.here())[file.hash]!.first.path;
-    final bytes = await _read(path);
-    if (bytes == null) return _refs.setProblem(path, FileProblem.unreadableHere, at: _now());
-    // Another file was put in its place: the next run looks at it anew.
-    if (await _hashOf(bytes) != file.hash) return _refs.forget(path);
     final begun = await _begun(file.tag);
     final name = begun?.name ?? await _store.newName();
     if (begun == null) await _keepBegun(file.tag, name);
-    final sealed = _tempFor(name);
-    if (!sealed.existsSync() || sealed.lengthSync() != SyncFileSeal.sealedLength(bytes.length)) {
-      await _place.temp.create(recursive: true);
-      await _seal.seal(bytes, setId: _objects.setId, name: name, tag: file.tag, into: sealed);
-    }
+    final sealed = await _whole(path, file.size, () => _prepare(file, path, name));
+    if (sealed == null) return;
     final info = await _store.putFile(
       _objects.setId,
       name: name,
@@ -223,6 +246,27 @@ class SyncFiles {
     await _objects.remember(info, content: _isFile);
     await _forgetBegun(file.tag, name);
     _watch.onNews?.call();
+  }
+
+  /// Encrypts [file] for the cloud, unless that was done before an upload
+  /// broke off. Null when what is at [path] is not it.
+  Future<File?> _prepare(WantedFile file, String path, String name) async {
+    final bytes = await _read(path);
+    if (bytes == null) {
+      await _refs.setProblem(path, FileProblem.unreadableHere, at: _now());
+      return null;
+    }
+    // Another file was put in its place: the next run looks at it anew.
+    if (await _hashOf(bytes) != file.hash) {
+      await _refs.forget(path);
+      return null;
+    }
+    final sealed = _tempFor(name);
+    if (!sealed.existsSync() || sealed.lengthSync() != SyncFileSeal.sealedLength(bytes.length)) {
+      await _place.temp.create(recursive: true);
+      await _seal.seal(bytes, setId: _objects.setId, name: name, tag: file.tag, into: sealed);
+    }
+    return sealed;
   }
 
   // Fetching.
@@ -245,9 +289,9 @@ class SyncFiles {
     await Future.forEach(lacking.indexed, (l) async {
       final (index, ref) = l;
       await _watch.report(SyncStep.fetchingFiles, index, lacking.length);
+      if (await _refs.isResting(ref.path, now: _now(), rest: _rest)) return;
       final copy = here[ref.hash]?.firstOrNull;
-      final kept = copy == null ? null : await _read(copy.path);
-      if (kept != null && await _isIt(kept, ref)) return _keep(ref, kept);
+      if (copy != null && (await _whole(ref.path, ref.size, () => _copy(copy, ref)) ?? false)) return;
       if (!await _mayTransfer()) return;
       try {
         await _fetch(ref, objects[tags[ref.hash]] ?? const []);
@@ -266,24 +310,39 @@ class SyncFiles {
     if (!await _store.getFile(_objects.setId, object.name, into: into, onAlive: _watch.pause)) {
       return _fetch(ref, objects.sublist(1));
     }
-    final Uint8List? bytes;
+    final isDone = await _whole(ref.path, ref.size, () => _unseal(ref, object, into));
+    if (!(isDone ?? true)) return _fetch(ref, objects.sublist(1));
+  }
+
+  /// Takes [ref] out of [from], as [object] gave it. False when that could not
+  /// be opened, and another object may give it.
+  Future<bool> _unseal(FileRef ref, KnownObject object, File from) async {
     try {
-      bytes = await _seal.open(into, setId: _objects.setId, name: object.name, tag: object.tag);
+      final bytes = await _seal.open(from, setId: _objects.setId, name: object.name, tag: object.tag);
+      if (await _isIt(bytes, ref)) {
+        await _keep(ref, bytes);
+      } else {
+        await _refs.setProblem(ref.path, FileProblem.damagedThere, at: _now());
+      }
+      return true;
     } on SyncObjectException {
-      await into.delete();
       await _refs.setProblem(ref.path, FileProblem.damagedThere, at: _now());
-      return _fetch(ref, objects.sublist(1));
+      return false;
     } on SyncTooNewException {
       // Whole, but only a newer Balsm can open it.
-      await into.delete();
-      return _refs.setProblem(ref.path, null, at: _now());
+      await _refs.setProblem(ref.path, null, at: _now());
+      return true;
+    } finally {
+      await from.delete();
     }
-    if (await _isIt(bytes, ref)) {
-      await _keep(ref, bytes);
-    } else {
-      await _refs.setProblem(ref.path, FileProblem.damagedThere, at: _now());
-    }
-    await into.delete();
+  }
+
+  /// Keeps what [copy] has as [ref], too. False when it is not that.
+  Future<bool> _copy(FileRef copy, FileRef ref) async {
+    final bytes = await _read(copy.path);
+    if (bytes == null || !await _isIt(bytes, ref)) return false;
+    await _keep(ref, bytes);
+    return true;
   }
 
   static Future<bool> _isIt(Uint8List bytes, FileRef ref) async =>
@@ -293,6 +352,22 @@ class SyncFiles {
     await _place.vault.save(vaultFileName(ref.path), bytes, scope: _owner);
     await _refs.setProblem(ref.path, null);
     _watch.onNews?.call();
+  }
+
+  /// Notes the files that no cloud can give any more, for the screens to say
+  /// so. With a second cloud, that one may have them.
+  Future<void> noteNowhere() async {
+    final clouds = await _db.customSelect(
+      'SELECT cloud FROM own_sync_cloud WHERE user_id = ?',
+      variables: [Variable.withString(_userId)],
+    ).get();
+    final there = (await _objects.all()).map((o) => o.tag).toSet();
+    final lacking = (await _presence.lacking(await _presence.here()))
+        .where((r) => r.size <= kSyncFileLimit && (r.problem == null || r.problem == FileProblem.nowhere));
+    final tags = Map.fromEntries(
+      await inTurn(lacking, (r) async => MapEntry(r.hash, await fileTagOf(_keys, r.hash))),
+    );
+    await _refs.setNowhere(lacking, isThere: (r) => clouds.length > 1 || there.contains(tags[r.hash]));
   }
 
   // Removing.

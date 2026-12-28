@@ -7,8 +7,10 @@ import 'vault_references.dart';
 /// Files of the vault that no record uses any more: the record was deleted by
 /// another phone, given another file, or removed by a screen that left the
 /// file. One rule for all of them: such a file is kept for [wait], because
-/// the record may still come back and want it, and then it is deleted. A file
-/// that is used again meanwhile starts over.
+/// the record may still come back and want it, and then it is deleted. It must
+/// have been found unused on [days] separate days, too: one look by a clock
+/// that is months ahead deletes nothing. A file that is used again meanwhile
+/// starts over (a trigger of `sync_schema.dart` forgets it at once).
 class LeftFiles {
   const LeftFiles(this._db, this._vault);
 
@@ -17,6 +19,9 @@ class LeftFiles {
 
   /// How long a record that comes back finds its file again.
   static const wait = Duration(days: 30);
+
+  /// On how many days it must have been found unused.
+  static const int days = 5;
 
   /// Notes what is unused since when, and deletes what has waited long
   /// enough. Deletes nothing it has not seen unused before.
@@ -27,13 +32,25 @@ class LeftFiles {
     final known = await _known();
     final at = now.millisecondsSinceEpoch;
     // Noted by a clock that was ahead: it starts over.
-    final isNew = left.keys.where((k) => (known[k] ?? at + 1) > at).toList();
-    final isOver = left.keys.where((k) => at - (known[k] ?? at) >= wait.inMilliseconds).toList();
+    final today = at ~/ Duration.millisecondsPerDay;
+    final isNew = left.keys.where((k) => (known[k]?.since ?? at + 1) > at).toList();
+    final isOver = known.entries
+        .where((n) => left.containsKey(n.key) && at - n.value.since >= wait.inMilliseconds)
+        .where((n) => n.value.days + (n.value.seenOn == today ? 0 : 1) >= days)
+        .map((n) => n.key)
+        .toList();
     await _db.transaction(() async {
       await Future.forEach(known.keys.where((k) => !left.containsKey(k)), _forget);
       await Future.forEach(
         isNew,
-        (k) => _db.customStatement('INSERT OR REPLACE INTO own_sync_left_file (file, since) VALUES (?, ?)', [k, at]),
+        (k) => _db.customStatement(
+          'INSERT OR REPLACE INTO own_sync_left_file (file, since, seen_on) VALUES (?, ?, ?)',
+          [k, at, today],
+        ),
+      );
+      await _db.customStatement(
+        'UPDATE own_sync_left_file SET days = days + 1, seen_on = ? WHERE COALESCE(seen_on, 0) <> ?',
+        [today, today],
       );
       await _db.customStatement(
         'DELETE FROM own_sync_removed_row WHERE at <= ?',
@@ -68,9 +85,13 @@ class LeftFiles {
     );
   }
 
-  Future<Map<String, int>> _known() async => Map.fromEntries(
-        (await _db.customSelect('SELECT file, since FROM own_sync_left_file').get())
-            .map((r) => MapEntry(r.read<String>('file'), r.read<int>('since'))),
+  Future<Map<String, ({int since, int days, int? seenOn})>> _known() async => Map.fromEntries(
+        (await _db.customSelect('SELECT file, since, days, seen_on FROM own_sync_left_file').get()).map(
+          (r) => MapEntry(
+            r.read<String>('file'),
+            (since: r.read<int>('since'), days: r.read<int>('days'), seenOn: r.readNullable<int>('seen_on')),
+          ),
+        ),
       );
 
   Future<void> _forget(String key) => _db.customStatement('DELETE FROM own_sync_left_file WHERE file = ?', [key]);

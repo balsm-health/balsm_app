@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../data_source/vault_references.dart';
 import '../model/sync_table_map.dart';
 
 /// Sync's own tables, in the encrypted database with the rows they describe.
@@ -22,6 +23,7 @@ const kSyncTables = {
   'own_sync_removed_row',
   'own_sync_left_file',
   'own_sync_file',
+  'own_sync_attempt',
   'own_sync_upload',
   'own_sync_waiting',
 };
@@ -33,6 +35,7 @@ const kSyncTablesOfInstallation = [
   'own_sync_installation',
   'own_sync_object',
   'own_sync_suspended',
+  'own_sync_attempt',
   'own_sync_upload',
   'own_sync_waiting',
 ];
@@ -174,6 +177,16 @@ const _tables = <String>[
     tried_at INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, path)
   )''',
+  // Files that are being taken into memory whole; what is still here when the
+  // next run begins (`is_ended`) ended Balsm, or was ended with it.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_attempt (
+    user_id TEXT NOT NULL,
+    path TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    is_ended INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, path)
+  )''',
   // Files on their way to a cloud, from before the first byte is sent
   // (`SyncFiles`). `session`: where the cloud goes on with one.
   '''
@@ -194,9 +207,16 @@ const _tables = <String>[
     hash TEXT NOT NULL,
     PRIMARY KEY (user_id, cloud, hash)
   )''',
-  // Files of the vault that nothing uses, `<owner>/<name>`, and since when
+  // Files of the vault that nothing uses, `<owner>/<name>`, since when, and on
+  // how many `days` that was seen, `seen_on` (days since 1970) the last time
   // (`LeftFiles`). Of the whole phone, so it has no account.
-  'CREATE TABLE IF NOT EXISTS own_sync_left_file (file TEXT PRIMARY KEY, since INTEGER NOT NULL)',
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_left_file (
+    file TEXT PRIMARY KEY,
+    since INTEGER NOT NULL,
+    days INTEGER NOT NULL DEFAULT 1,
+    seen_on INTEGER
+  )''',
 ];
 
 /// Columns added to a table after a build had already made it.
@@ -207,6 +227,8 @@ const List<({String table, String column, String type})> _addedColumns = [
   (table: 'own_sync_cloud', column: 'listed_at', type: 'INTEGER'),
   (table: 'own_sync_cloud', column: 'account', type: 'TEXT'),
   (table: 'own_sync_object', column: 'unexplained_since', type: 'INTEGER'),
+  (table: 'own_sync_left_file', column: 'days', type: 'INTEGER NOT NULL DEFAULT 1'),
+  (table: 'own_sync_left_file', column: 'seen_on', type: 'INTEGER'),
 ];
 
 const _tracking = 'EXISTS (SELECT 1 FROM own_sync_account) AND NOT EXISTS (SELECT 1 FROM own_sync_suspended)';
@@ -223,7 +245,21 @@ final Map<String, String> _triggers = Map.fromEntries([
       .expand((e) => e.groups.expand((g) => g.children).map((c) => (parent: e.table, child: c)))
       .expand((c) => _watching(c.child.table, item: "'${c.parent}'", idColumn: c.child.parentColumn)),
   ..._watching(kProvenanceTable, item: null, idColumn: 'entry_id'),
+  ...kVaultColumns.expand(_usingFiles),
 ]);
+
+/// A row that names a file uses it (again): how long nothing did is forgotten
+/// at once, whether sync is on or not. `file` is `<owner>/<name>`, and the
+/// row's path holds that `<name>`.
+Iterable<MapEntry<String, String>> _usingFiles(VaultColumn c) => const ['INSERT', 'UPDATE'].map((verb) {
+      final name = 'own_sync_${c.table}_uses_file_${verb.toLowerCase()}';
+      return MapEntry(
+        name,
+        'CREATE TRIGGER $name AFTER $verb ON ${c.table} '
+        "WHEN COALESCE(NEW.${c.column}, '') <> '' AND EXISTS (SELECT 1 FROM own_sync_left_file) BEGIN "
+        "DELETE FROM own_sync_left_file WHERE instr(NEW.${c.column}, substr(file, instr(file, '/') + 1)) > 0; END",
+      );
+    });
 
 Iterable<MapEntry<String, String>> _watching(String table, {required String? item, required String idColumn}) =>
     const [('INSERT', 'NEW'), ('UPDATE', 'NEW'), ('DELETE', 'OLD')].map((event) {
@@ -328,6 +364,7 @@ const _ownedTables = [
   'own_sync_agreed',
   'own_sync_removed_row',
   'own_sync_file',
+  'own_sync_attempt',
   'own_sync_upload',
   'own_sync_waiting',
 ];

@@ -34,6 +34,9 @@ class WebEncryptedFileStore implements UserFileStore {
 
   static final _cipher = AesGcm.with256bits();
 
+  /// The nonce and the check that are stored with the content.
+  static const int _besideContent = 12 + 16;
+
   static String _keyId(String userId) => 'balsm.file_key.$userId';
 
   Future<List<int>> _keyFor(UserId user) async {
@@ -108,6 +111,13 @@ class WebEncryptedFileStore implements UserFileStore {
       // Wrong key, truncated record, MAC failure — present but unreadable.
       throw StorageDecodeException('file "$path": undecryptable', e);
     }
+  }
+
+  @override
+  Future<int?> sizeOf(String path, {UserId? scope}) async {
+    final user = _resolve(scope);
+    final raw = user == null ? null : await _raw(_recordKey(user, path));
+    return raw == null ? null : raw.length - _besideContent;
   }
 
   @override

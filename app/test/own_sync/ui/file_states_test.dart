@@ -7,6 +7,7 @@ import 'package:app/balsm_app/screens/prescriptions_screen.dart';
 import 'package:app/balsm_app/screens/records_detail.dart';
 import 'package:app/balsm_app/screens/records_screen.dart';
 import 'package:app/balsm_app/storage_target.dart';
+import 'package:app/balsm_app/widgets/attachment_thumb.dart';
 import 'package:app/balsm_app/widgets/badges.dart';
 import 'package:app/balsm_app/widgets/vault_file_viewer.dart';
 import 'package:core/core.dart';
@@ -205,12 +206,71 @@ void main() {
     expect(find.text(screen.s.strings.own_sync.file_damaged), findsOneWidget);
   });
 
+  group('with sync off, a file that is not here', () {
+    const off = OwnSync(isAllowed: true, isReady: true);
+    for (final (name, screen) in [
+      ('a record', RecordDetailScreen(record: record(path: null))),
+      ('a prescription', PrescriptionDetailScreen(rx: prescription())),
+    ]) {
+      testWidgets('is said not to be on this phone: $name', (tester) async {
+        final shown = await show(tester, screen, null, sync: off);
+        expect(find.text(shown.s.strings.own_sync.file_not_here), findsOneWidget);
+      });
+
+      testWidgets('is not said to come: $name', (tester) async {
+        await show(tester, screen, null, sync: off);
+        expect(find.textContaining('when it syncs'), findsNothing);
+      });
+    }
+  });
+
+  group('one of several files', () {
+    const paths = ['owner/a.jpg.enc', 'owner/b.pdf.enc', 'owner/c.jpg.enc'];
+    Future<void> strip(WidgetTester tester, Map<String, FileStanding> standings) => SyncScreen.pump(
+          tester,
+          labs,
+          home: (_) => const Material(child: VaultAttachmentGallery(paths: paths)),
+          overrides: [fileStandingProvider.overrideWith((ref, path) => standings[path])],
+        );
+
+    testWidgets('that is not here is counted', (tester) async {
+      await strip(tester, {paths[1]: FileStanding.notHereYet});
+      expect(find.textContaining('1 of 3 files is not on this phone yet'), findsOneWidget);
+    });
+
+    testWidgets('and two are', (tester) async {
+      await strip(tester, {paths[1]: FileStanding.notHereYet, paths[2]: FileStanding.notHereYet});
+      expect(find.textContaining('2 of 3 files are not on this phone yet'), findsOneWidget);
+    });
+
+    testWidgets('has the sign on its tile, a PDF too', (tester) async {
+      await strip(tester, {paths[1]: FileStanding.damaged});
+      expect(
+        find.descendant(
+          of: find.byWidgetPredicate((w) => w is VaultAttachmentThumb && w.path == paths[1]),
+          matching: find.byIcon(FileStanding.damaged.icon),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('is spoken on its tile', (tester) async {
+      await strip(tester, {paths[1]: FileStanding.notHereYet});
+      expect(find.bySemanticsLabel(RegExp('2 of 3.*not on this phone yet')), findsOneWidget);
+    });
+
+    testWidgets('that is too large is named by its number', (tester) async {
+      await strip(tester, {paths[2]: FileStanding.tooLarge});
+      expect(find.textContaining('File 3 of 3: Too large to sync (over 25 MB)'), findsOneWidget);
+    });
+  });
+
   group('turning a kind on', () {
-    Future<void> open(WidgetTester tester, StorageUsage usage) async {
+    Future<void> open(WidgetTester tester, {required int fileBytes}) async {
       await SyncScreen.pump(
         tester,
         syncing(careForAll),
-        usage: usage,
+        fileBytes: fileBytes,
         home: (s) => Opener((context) => showOwnSyncData(context, s)),
       );
       await tapId(tester, 'open');
@@ -218,13 +278,13 @@ void main() {
     }
 
     testWidgets('says first how much its files are', (tester) async {
-      await open(tester, const StorageUsage({UsageCategory.labTests: 3 * 1024 * 1024}));
-      expect(find.text('Files on this phone: 3.0 MB. They sync too.'), findsOneWidget);
+      await open(tester, fileBytes: 3 * 1024 * 1024);
+      expect(find.text('Files that sync from this phone: 3.0 MB'), findsOneWidget);
     });
 
     testWidgets('says nothing of files when there are none', (tester) async {
-      await open(tester, const StorageUsage({UsageCategory.scans: 3 * 1024 * 1024}));
-      expect(find.textContaining('Files on this phone'), findsNothing);
+      await open(tester, fileBytes: 0);
+      expect(find.textContaining('Files that sync'), findsNothing);
     });
   });
 }

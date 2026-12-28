@@ -52,3 +52,32 @@ class ReviewVersion {
   @override
   String toString() => 'ReviewVersion(hidden)';
 }
+
+/// Something that arrived and is not in the app's tables: kept, passed on, and
+/// tried again.
+@immutable
+class SetAsideItem {
+  const SetAsideItem({
+    required this.key,
+    required this.kind,
+    required this.profile,
+    required this.values,
+    required this.needsNewerApp,
+  });
+
+  final ItemKey key;
+  final String kind;
+
+  /// The profile's id in the cloud.
+  final String profile;
+
+  /// What it holds, for the screens to name it by.
+  final Values values;
+
+  /// Whether only a newer Balsm knows what it is. Else this phone could not
+  /// store it.
+  final bool needsNewerApp;
+
+  @override
+  String toString() => 'SetAsideItem(hidden)';
+}

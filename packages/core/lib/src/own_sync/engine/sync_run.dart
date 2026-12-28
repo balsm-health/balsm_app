@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
+import '../../data_source/phone_full.dart';
 import '../clock/sync_stamp.dart';
 import '../crypto/sync_envelope.dart';
 import '../crypto/sync_exceptions.dart';
@@ -145,7 +146,11 @@ class SyncRun {
       final left = await _accounts.copyIn(cloud);
       // Signed out, or sync was ended, while the run was under way.
       if (left == null) return const SyncRunResult(state: OwnSyncState.off);
-      return _all(OwnSyncState.failed, left.policy, error: e.runtimeType);
+      return _all(
+        isPhoneFull(e) ? OwnSyncState.phoneFull : OwnSyncState.failed,
+        left.policy,
+        error: e.runtimeType,
+      );
     }
   }
 
@@ -247,6 +252,7 @@ class SyncRun {
     await _removeFormer(policy, except: notRead);
     // Fetched first: what is here then may go.
     await files?.fetch(wanted);
+    await files?.noteNowhere();
     await removeUnwanted();
 
     final stale = await _staleScopes(tags);

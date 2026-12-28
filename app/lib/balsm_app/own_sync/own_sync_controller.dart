@@ -145,6 +145,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     final agreements = await engine.agreements();
     final paused = await engine.pausedDeletions();
     final reviews = await engine.reviews();
+    final setAside = await engine.setAside();
     final unknown = copies.isEmpty ? const <UnknownProfile>[] : await engine.unknownProfiles();
     final hasStopped = await engine.hasStopped();
     final hasChanges = await engine.hasChanges();
@@ -175,6 +176,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       agreements: agreements,
       paused: paused,
       reviews: reviews,
+      setAside: setAside,
       unknownProfiles: unknown,
       owed: owed,
       leftBehind: leftBehind.where((c) => ownSyncClouds.contains(c.cloud)).toList(),
@@ -344,13 +346,13 @@ class OwnSyncController extends Notifier<OwnSync> {
       await work.engine.join(cloud: cloud.id, setId: copy.setId, account: copy.account, watch: watch);
       await work.ports.prefs.setJoined(copy.setId);
     });
-    if (!state.isStopped) await _syncChosen();
+    if (!state.isStopped) await syncOnWifi();
   }
 
   /// This phone lost the key, or never had it: [keys] opened the copy.
   Future<void> unlock(StorageTarget cloud, SyncKeys keys) async {
     await _mustWork.ports.vault.write(state.clouds[cloud]!.setId, keys);
-    await _syncChosen();
+    await syncOnWifi();
   }
 
   /// The first object of the copy in use, to try a password on; null when it
@@ -387,7 +389,7 @@ class OwnSyncController extends Notifier<OwnSync> {
       await work.moves.keep((await work.moves.all()).map((m) => m.renaming(former.setId, now)));
       await work.owed.forget(former.setId, everywhere: true);
     });
-    if (!state.isStopped) await _syncChosen();
+    if (!state.isStopped) await syncOnWifi();
   }
 
   /// Long work that can be followed and stopped, with the clouds and the
@@ -426,7 +428,7 @@ class OwnSyncController extends Notifier<OwnSync> {
 
   /// After the patient chose or answered something: carries on after a stop,
   /// but on Wi-Fi unless mobile data is allowed.
-  Future<void> _syncChosen() => _sync(isAsked: true);
+  Future<void> syncOnWifi() => _sync(isAsked: true);
 
   /// A run of its own accord: on Wi-Fi unless mobile data is allowed, and not
   /// after the patient stopped it.
@@ -574,7 +576,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     ]);
     await _choosing(on, kinds, profiles, isOn: true);
     if (!isMove) await _choosing(off, kinds, profiles, isOn: false);
-    await _syncChosen();
+    await syncOnWifi();
   }
 
   /// The moves under way, without what is chosen again.
@@ -630,7 +632,7 @@ class OwnSyncController extends Notifier<OwnSync> {
     Iterable<StorageTarget> clouds,
     SyncPolicy Function(StorageTarget cloud, SyncPolicy policy, PolicyEdits edits) change,
   ) async {
-    if (await _editChoices(clouds, change)) await _syncChosen();
+    if (await _editChoices(clouds, change)) await syncOnWifi();
   }
 
   /// Without syncing yet. False when there was nothing to change.
@@ -677,7 +679,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// Two accounts became one, and the patient has seen the choices again.
   Future<void> carryOn() async {
     await _mustWork.engine.resume();
-    await _syncChosen();
+    await syncOnWifi();
   }
 
   /// Whether a copy noted for deletion by an earlier installation may go.
@@ -697,7 +699,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// Why the cloud cannot be used is thrown as itself. A copy that is gone, or
   /// that is not deleted because nobody knows where it is, has nothing to lose.
   Future<void> _bringHere(StorageTarget cloud) async {
-    await _syncChosen();
+    await syncOnWifi();
     final result = state.isAllowed && !state.isStopped ? state.clouds[cloud]?.result : null;
     switch (result?.state) {
       case OwnSyncState.copyGone || OwnSyncState.notFoundHere:

@@ -17,15 +17,19 @@ import 'photo_attach.dart';
 /// What a vault attachment turns out to be once decrypted.
 enum VaultFileKind { image, pdf }
 
-/// Extension first, then content sniff: records store `<id>.pdf` / `<id>.jpg`,
-/// but older rows carried free-form names, so `%PDF` in the header wins when
-/// the extension says nothing.
+/// What [bytes] begin with counts: a picture may carry the name of a PDF, and
+/// older rows have free-form names. The name of [path] decides only when that
+/// says nothing.
 VaultFileKind vaultFileKind(String path, Uint8List bytes) {
-  if (isVaultPdf(path)) return VaultFileKind.pdf;
-  if (bytes.length >= 4 && bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46) {
-    return VaultFileKind.pdf; // "%PDF"
-  }
-  return VaultFileKind.image;
+  bool has(String mark, {int at = 0}) =>
+      bytes.length >= at + mark.length && String.fromCharCodes(bytes, at, at + mark.length) == mark;
+  if (has('%PDF')) return VaultFileKind.pdf;
+  final isPicture = has('\xFF\xD8\xFF') || // JPEG
+      has('\x89PNG') ||
+      has('GIF8') ||
+      (has('RIFF') && has('WEBP', at: 8)) ||
+      has('ftyp', at: 4); // HEIC, AVIF
+  return !isPicture && isVaultPdf(path) ? VaultFileKind.pdf : VaultFileKind.image;
 }
 
 /// How wide, in pixels, the full-screen viewer decodes an image: twice what

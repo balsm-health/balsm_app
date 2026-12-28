@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
 import '../own_sync_controller.dart';
+import 'own_sync_now.dart';
 
 /// What sync is doing now, how far it is, and Stop; after a stop, Carry on.
 /// Empty when nothing runs.
@@ -84,14 +85,14 @@ class OwnSyncProgressCard extends ConsumerWidget {
             container: true,
             button: true,
             label: running == null ? t.pr_go_on : t.pr_stop_a11y,
-            onTap: running == null ? () => unawaited(controller.syncNow()) : controller.stop,
+            onTap: running == null ? () => unawaited(syncNowAsking(context, ref, s)) : controller.stop,
             excludeSemantics: true,
             child: PButton(
               running == null ? t.pr_go_on : t.pr_stop,
               variant: BtnVariant.secondary,
               accent: s.accent,
               ar: s.rtl,
-              onTap: running == null ? () => unawaited(controller.syncNow()) : controller.stop,
+              onTap: running == null ? () => unawaited(syncNowAsking(context, ref, s)) : controller.stop,
             ),
           ),
         ],

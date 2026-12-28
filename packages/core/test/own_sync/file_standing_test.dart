@@ -62,9 +62,8 @@ void main() {
 
   group('one that is too large', () {
     setUp(() async {
-      await syncWithout('putFile');
-      await pair.a.db.customStatement('UPDATE own_sync_file SET size = ?', [kSyncFileLimit + 1]);
-      await pair.a.write("UPDATE health_record SET title = 'Another Title'");
+      await pair.a.write('DELETE FROM health_record');
+      await pair.a.addLarge('large', size: kSyncFileLimit + 1);
       await pair.settle();
     });
 

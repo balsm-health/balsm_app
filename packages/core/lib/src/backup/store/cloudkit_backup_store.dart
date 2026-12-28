@@ -3,6 +3,7 @@ import 'dart:io' show SocketException;
 
 import 'package:flutter/services.dart';
 
+import '../../extensions/awake_timeout.dart';
 import 'backup_store.dart';
 
 /// [BackupStore] over the user's private CloudKit database, through the iOS
@@ -59,7 +60,7 @@ class CloudKitBackupStore implements BackupStore {
         'quiet': limit.quiet.inSeconds,
         'atMost': limit.atMost.inSeconds,
       });
-      return await answer.timeout(limit.atMost + _grace);
+      return await answer.awakeTimeout(limit.atMost + _grace);
     } on TimeoutException {
       throw const BackupNotAnsweringException();
     } on PlatformException catch (e) {

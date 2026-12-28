@@ -90,7 +90,10 @@ class VaultAttachmentThumb extends ConsumerWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.fileText, size: 22, color: AppColors.hueViolet),
+                        if (standing != null && !standing.isHere)
+                          Icon(standing.icon, size: 22, color: ContrastPalette.of(context).textSecondary)
+                        else
+                          const Icon(LucideIcons.fileText, size: 22, color: AppColors.hueViolet),
                         const SizedBox(height: 4),
                         Text(
                           'PDF',
@@ -353,11 +356,17 @@ class VaultAttachmentGallery extends StatelessWidget {
     /// single-file action is replaced, for touch and for a screen reader.
     Widget tile(int i, Widget thumb) {
       void open() => VaultFileViewer.openAll(context, paths: paths, index: i, title: title, date: date);
-      return Semantics(
-        button: true,
-        label: tileLabel(i),
-        onTap: open,
-        excludeSemantics: true,
+      return Consumer(
+        builder: (context, ref, child) {
+          final standing = ref.watch(fileStandingProvider(paths[i])).value;
+          return Semantics(
+            button: true,
+            label: [tileLabel(i), if (standing != null && !standing.isHere) standing.words(s)].join('. '),
+            onTap: open,
+            excludeSemantics: true,
+            child: child,
+          );
+        },
         child: GestureDetector(onTap: open, child: AbsorbPointer(child: thumb)),
       );
     }
