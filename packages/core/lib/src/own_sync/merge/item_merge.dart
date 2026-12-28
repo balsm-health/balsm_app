@@ -57,7 +57,9 @@ class ItemMerge {
   ///
   /// An item sits in one kind at a time. When its type changed (a lab test
   /// refiled as a scan) it is *withdrawn* from the old kind, not deleted, so
-  /// a phone that does not sync the new kind keeps its copy.
+  /// a phone that does not sync the new kind keeps its copy. That mark has the
+  /// time of the choice of type and gives way only to a newer one: an edit of
+  /// anything else says nothing of where the item belongs.
   MergedItem resolve(Map<String, ItemState> family) {
     final all = family.values.fold(const ItemState(), join);
     final deleted = all.deleted;
@@ -74,19 +76,23 @@ class ItemMerge {
       return MergedItem(states: family, kind: null, values: const {}, isDeleted: false);
     }
     final values = all.groups.map((name, versions) => MapEntry(name, inUse(name, versions).value ?? const {}));
-    final kind = _kindOf(values) ?? family.keys.first;
-    final newest = all.groupStamps.reduce((a, b) => a > b ? a : b);
+    final kind = _kindOf(values) ??
+        family.keys
+            .firstWhere((k) => family[k]!.hasContent && !family[k]!.isWithdrawn, orElse: () => family.keys.first);
+    final filed = _filedAt(all);
     final withdrawn = family[kind]?.withdrawn;
     final here = ItemState(
       groups: all.groups,
       deleted: _keepsMark(all, deleted) ? deleted : null,
-      withdrawn: withdrawn != null && withdrawn.stamp >= newest ? withdrawn : null,
+      withdrawn: withdrawn != null && withdrawn.stamp >= filed ? withdrawn : null,
       added: all.added,
       carried: all.carried,
       unknown: all.unknown,
     );
     final elsewhere = Map.fromEntries(
-      family.entries.where((e) => e.key != kind).map((e) => MapEntry(e.key, _withdraw(e.value, newest))),
+      family.entries
+          .where((e) => e.key != kind)
+          .map((e) => MapEntry(e.key, entity == null ? e.value : _withdraw(e.value, filed))),
     );
     return MergedItem(states: {...elsewhere, kind: here}, kind: kind, values: values, isDeleted: false);
   }
@@ -153,10 +159,21 @@ class ItemMerge {
   bool _keepsMark(ItemState all, RemovalMark? deleted) =>
       deleted != null && !all.groups.values.expand((v) => v).any((v) => v.seen.has(deleted.stamp));
 
-  static ItemState _withdraw(ItemState state, SyncStamp newest) => switch (state.withdrawn) {
+  /// When the type in use was chosen.
+  SyncStamp _filedAt(ItemState all) => switch (all.groups[SyncGroup.filing]) {
+        final versions? when versions.isNotEmpty => inUse(SyncGroup.filing, versions).stamp,
+        _ => all.groupStamps.reduce((a, b) => a > b ? a : b),
+      };
+
+  /// The mark names every edit that went along to the new kind.
+  static ItemState _withdraw(ItemState state, SyncStamp filed) => switch (state.withdrawn) {
         final mark? when !state.hasContent => ItemState(withdrawn: mark),
-        final mark? when mark.stamp > newest => ItemState(withdrawn: mark),
-        _ => ItemState(withdrawn: RemovalMark(stamp: newest.bumped)),
+        final mark => ItemState(
+            withdrawn: RemovalMark(
+              stamp: mark != null && mark.stamp > filed ? mark.stamp : filed,
+              seen: (mark?.seen ?? SeenStamps.none).including(state.groupStamps),
+            ),
+          ),
       };
 
   String? _kindOf(Map<String, Values> values) =>

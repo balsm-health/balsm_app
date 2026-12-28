@@ -38,7 +38,7 @@ class SyncBody {
   /// An item that left this kind goes as a mark alone; a phone that does not
   /// sync the kind it went to keeps its own copy.
   static ItemState _sent(ItemState state) =>
-      state.withdrawn == null ? state : ItemState(deleted: state.deleted, withdrawn: state.withdrawn);
+      state.isWithdrawn ? ItemState(deleted: state.deleted, withdrawn: state.withdrawn) : state;
 
   /// Throws [SyncTooNewException] for a format this app must not touch.
   static SyncPolicy policyFrom(Map<String, Object?> body) => _reading(body, () {

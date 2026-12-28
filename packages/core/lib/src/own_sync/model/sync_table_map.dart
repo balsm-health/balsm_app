@@ -109,7 +109,7 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     },
     profileSql: '(SELECT p.health_profile_id FROM pregnancy p WHERE p.id = t.pregnancy_id)',
     groups: [
-      const SyncGroup('filing', ['pregnancy_id', 'about', 'kind']),
+      const SyncGroup(SyncGroup.filing, ['pregnancy_id', 'about', 'kind']),
       ..._fields(['title', 'recorded_on', 'fetal_hr_bpm', 'efw_g', 'created_at']),
       const SyncGroup('other', ['other_label', 'other_value']),
       const SyncGroup(
@@ -242,7 +242,7 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     },
     profileSql: _ownProfile,
     groups: [
-      const SyncGroup('filing', ['type', 'source']),
+      const SyncGroup(SyncGroup.filing, ['type', 'source']),
       ..._fields(['title', 'tags', 'result_note', 'taken_at', 'created_at']),
       const SyncGroup('file', ['file_type', 'pages']),
       const SyncGroup.attached('file_path'),

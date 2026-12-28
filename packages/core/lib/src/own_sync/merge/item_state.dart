@@ -89,7 +89,8 @@ class GroupVersion {
 }
 
 /// "This item is gone": deleted by the patient, or withdrawn from a kind
-/// (the other phone keeps its copy). A random id and stamps, no health data.
+/// (the other phone keeps its copy). [seen]: the edits it knew of. A random id
+/// and stamps, no health data.
 @immutable
 class RemovalMark {
   const RemovalMark({required this.stamp, this.seen = SeenStamps.none});
@@ -160,6 +161,14 @@ class ItemState {
   final Values unknown;
 
   bool get hasContent => groups.isNotEmpty;
+
+  /// Whether the item left this kind with all that is known of it here. An
+  /// edit made since, by a phone that does not sync the new kind, has still to
+  /// go along.
+  bool get isWithdrawn => switch (withdrawn) {
+        final mark? => groupStamps.every(mark.seen.has),
+        null => false,
+      };
 
   Iterable<SyncStamp> get groupStamps => groups.values.expand((v) => v).map((v) => v.stamp);
 

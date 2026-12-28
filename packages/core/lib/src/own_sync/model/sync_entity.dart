@@ -65,6 +65,9 @@ class SyncGroup {
 
   /// The name of the group that says which file an item has.
   static const attachment = 'attachment';
+
+  /// The name of the group that decides which kind an item belongs to.
+  static const filing = 'filing';
   static const file = 'file';
   static const text = 'text';
 
