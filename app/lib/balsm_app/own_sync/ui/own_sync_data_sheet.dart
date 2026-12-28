@@ -17,7 +17,6 @@ import 'own_sync_editor.dart';
 import 'own_sync_kind_list.dart';
 import 'own_sync_people.dart';
 import 'own_sync_profile_chips.dart';
-import 'own_sync_progress_card.dart';
 import 'own_sync_text_button.dart';
 
 /// "Profiles and data" with sync: for whom, where each kind is, and what
@@ -146,7 +145,6 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
               ),
             ),
             OwnSyncAttention(s: s),
-            OwnSyncProgressCard(s: s),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,

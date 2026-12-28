@@ -2,6 +2,8 @@ import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_data_sheet.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_place_row.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_progress_card.dart';
+import 'package:app/balsm_app/screens/storage_sheet.dart';
 import 'package:app/balsm_app/widgets/storage_sheet_parts.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
@@ -165,7 +167,7 @@ void main() {
     testWidgets('unticking warns that the copy is deleted', (tester) async {
       await open(tester, syncing(careForAll));
       await tick(tester);
-      expect(find.textContaining('The copy in Google Drive will be deleted.'), findsOneWidget);
+      expect(find.text('Will be removed from here'), findsOneWidget);
     });
 
     testWidgets('unticking the only cloud offers "Keep on this device only"', (tester) async {
@@ -274,7 +276,7 @@ void main() {
           await open(tester, twoClouds, people: both);
           await tick(tester);
           expect(
-            find.text('Care team will sync to Google Drive for You and Testkid. iCloud stays as it is.'),
+            find.text('Will sync for You and Testkid'),
             findsOneWidget,
           );
         });
@@ -285,7 +287,7 @@ void main() {
       await open(tester, syncing(emptyPolicy));
       await tick(tester);
       expect(
-        find.text('Care team will sync to Google Drive for every profile without its own choice.'),
+        find.text('Will sync'),
         findsOneWidget,
       );
     });
@@ -293,18 +295,13 @@ void main() {
     testWidgets('and what will stop', (tester) async {
       await open(tester, syncing(careForAll), people: ['test-child']);
       await tick(tester);
-      expect(find.text('Care team will stop syncing to Google Drive for Testkid.'), findsOneWidget);
+      expect(find.text('Will be removed from here for Testkid'), findsOneWidget);
     });
 
     group('nothing jumps while clouds are ticked', () {
       final oneCloud = syncing(emptyPolicy);
       final twoClouds = syncing(emptyPolicy, inICloud: emptyPolicy);
       double topOf(WidgetTester tester, String id) => tester.getTopLeft(byId(id)).dy;
-
-      testWidgets('there is a hint before anything is ticked', (tester) async {
-        await open(tester, oneCloud);
-        expect(find.text('Nothing changes until you save.'), findsOneWidget);
-      });
 
       testWidgets('the button stays where it is', (tester) async {
         await open(tester, oneCloud);
@@ -358,6 +355,19 @@ void main() {
       });
     });
 
+    testWidgets('what went wrong is said by the cloud it is about', (tester) async {
+      final screen = await open(tester, syncing(emptyPolicy), backup: null);
+      screen.sync.fails = const SyncOfflineException();
+      await tick(tester);
+      await save(tester);
+      expect(
+        tester
+            .widget<OwnSyncPlaceRow>(find.byWidgetPredicate((w) => w is OwnSyncPlaceRow && w.place == drive))
+            .isHeldUp,
+        isTrue,
+      );
+    });
+
     testWidgets('nothing is said to change before something is ticked', (tester) async {
       await open(tester, syncing(careForAll), people: ['test-self', 'test-child']);
       expect(find.textContaining('will'), findsNothing);
@@ -397,7 +407,7 @@ void main() {
     testWidgets('says that Drive keeps its copy until iCloud has it', variant: onIPhone, (tester) async {
       await open(tester, before);
       await change(tester);
-      expect(find.textContaining('When it is all there, the copy in Google Drive will be deleted.'), findsOneWidget);
+      expect(find.text('Will be removed once it is all in iCloud'), findsOneWidget);
     });
 
     testWidgets('asks for both at once', variant: onIPhone, (tester) async {
@@ -442,26 +452,54 @@ void main() {
       runningIn: drive,
       progress: const SyncProgress(step: SyncStep.sending, done: 200, total: 1000),
     );
+    Future<void> openOnCloudPage(WidgetTester tester, OwnSync sync, {void Function(RecordingSync)? prepare}) async {
+      await SyncScreen.pump(tester, sync, prepare: prepare, home: (_) => const Opener(showStorageSync));
+      await tapId(tester, 'open');
+    }
 
-    testWidgets('it says what it does and how far it is', (tester) async {
+    testWidgets('the button says so', (tester) async {
       await open(tester, running);
+      expect(find.text('Syncing…'), findsOneWidget);
+    });
+
+    testWidgets('a kind shows no progress bar, as in the design', (tester) async {
+      await open(tester, running);
+      expect(find.byType(OwnSyncProgressCard), findsNothing);
+    });
+
+    testWidgets('nor does the list of kinds', (tester) async {
+      await open(tester, running);
+      await tapId(tester, 'ownSync.back');
+      expect(find.byType(OwnSyncProgressCard), findsNothing);
+    });
+
+    testWidgets('Storage & cloud says how far it is', (tester) async {
+      await openOnCloudPage(tester, running);
       expect(find.text('200 of 1000'), findsOneWidget);
     });
 
     testWidgets('what Stop stops is spoken', (tester) async {
-      await open(tester, running);
+      await openOnCloudPage(tester, running);
       expect(labelOf(tester, 'ownSync.stop'), 'Stop syncing for now');
     });
 
     testWidgets('it can be stopped', (tester) async {
-      final screen = await open(tester, running);
+      late RecordingSync asked;
+      await openOnCloudPage(tester, running, prepare: (sync) => asked = sync);
       await tapId(tester, 'ownSync.stop');
-      expect(screen.sync.asked, ['stop']);
+      expect(asked.asked, ['stop']);
     });
 
     testWidgets('and carries on when asked', (tester) async {
-      final screen = await open(tester, syncing(careForAll, isStopped: true));
+      late RecordingSync asked;
+      await openOnCloudPage(tester, syncing(careForAll, isStopped: true), prepare: (sync) => asked = sync);
       await tapId(tester, 'ownSync.carryOn');
+      expect(asked.asked, ['sync now']);
+    });
+
+    testWidgets('after a stop the button of a kind carries on too', (tester) async {
+      final screen = await open(tester, syncing(careForAll, isStopped: true));
+      await save(tester);
       expect(screen.sync.asked, ['sync now']);
     });
   });

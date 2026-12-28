@@ -30,6 +30,7 @@ class PButton extends StatelessWidget {
     this.gradient = false,
     this.animateLabel = false,
     this.loading = false,
+    this.showsLabelWhileLoading = false,
     this.blockedReason,
   });
   final String label;
@@ -43,6 +44,10 @@ class PButton extends StatelessWidget {
   /// A spinner in place of the label while the action runs. The button stops
   /// taking taps but keeps full opacity, so it reads as busy, not disabled.
   final bool loading;
+
+  /// The spinner stands before the label instead of in its place, for a label
+  /// that says what is going on ("Syncing…").
+  final bool showsLabelWhileLoading;
 
   /// Why the button is disabled, in words ("Enter the medication name"), for a
   /// form whose Save waits on a required field. A screen reader reads it with
@@ -174,9 +179,9 @@ class PButton extends StatelessWidget {
           // a narrow screen the row is width-constrained, and an unyielding
           // label overflows sideways instead of wrapping. Arabic runs longer
           // than English for the same string, so it hits this first.
-          if (loading)
-            SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
-          else
+          if (loading) SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: fg)),
+          if (loading && showsLabelWhileLoading) SizedBox(width: _gap),
+          if (!loading || showsLabelWhileLoading)
             Flexible(
               child: animateLabel
                   ? AnimatedSwitcher(

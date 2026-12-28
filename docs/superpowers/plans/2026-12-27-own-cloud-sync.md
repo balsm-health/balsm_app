@@ -515,3 +515,7 @@ The recommendation was follow-up pull requests after #230 merges. **The user did
 - The phases, their order and the flag stay the same. Each phase is its own group of small commits.
 - #230 should not merge between the start of phase 2 and its end.
 - The known cost is a later backup and a larger review. #230 already changed 321 files before sync began.
+
+**2026-12-28, the user's choice:** no progress card in "Profiles and data" (the list and a kind's editor), as in the
+design: the main button says "Syncing…". The card with Stop stays in set-up and in Storage & cloud.
+What will happen, and what went wrong, is said shortly in the row of the cloud it is about, not in boxes under the list.

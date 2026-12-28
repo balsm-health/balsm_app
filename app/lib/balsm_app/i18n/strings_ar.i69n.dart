@@ -7592,21 +7592,9 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ed_some_kinds => "تتم مزامنة بعض الأنواع هنا";
   String get ed_iphone => "على آيفون فقط";
   String get ed_soon => "قريبًا";
-  String ed_remove(String cloud) =>
-      "ستُحذف النسخة من $cloud. الملفات التي لم تصل بعد تصل إلى هنا أولًا. ويبقى ما على هواتفك كما هو.";
-  String ed_remove_after(String from, String to) =>
-      "يُرسل أولًا إلى $to. وبعد أن يصل كله، تُحذف النسخة من $from. ويبقى ما على هذا الهاتف كما هو.";
-  String ed_on(String kind, String cloud, String who) =>
-      "ستتم مزامنة «$kind» مع $cloud $who.";
-  String ed_off(String kind, String cloud, String who) =>
-      "ستتوقف مزامنة «$kind» مع $cloud $who.";
-  String get ed_off_files =>
-      "تحتفظ هواتفك الأخرى بالملفات التي وصلتها. ليصلها الباقي، تلزم مزامنة بلسم على كل منها قبل الحفظ.";
-  String ed_stays(String cloud) => "ولا يتغيّر شيء في $cloud.";
+  String get ed_off_files => "تلزم مزامنة هواتفك الأخرى أولًا";
   String ed_who(String names) => "لـ $names";
-  String get ed_who_all => "لكل ملف بلا اختيار خاص";
   String get ed_differ => "اختياراتهم مختلفة. تحديد سحابة يجعلها واحدة فيها.";
-  String get ed_unchanged => "لن يتغير شيء قبل الحفظ.";
   String get ed_save => "حفظ ومزامنة";
   String get ed_sync_now => "مزامنة الآن";
   String get ed_device_only => "الإبقاء على الجهاز فقط";
@@ -8195,26 +8183,12 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_iphone;
       case 'ed_soon':
         return ed_soon;
-      case 'ed_remove':
-        return ed_remove;
-      case 'ed_remove_after':
-        return ed_remove_after;
-      case 'ed_on':
-        return ed_on;
-      case 'ed_off':
-        return ed_off;
       case 'ed_off_files':
         return ed_off_files;
-      case 'ed_stays':
-        return ed_stays;
       case 'ed_who':
         return ed_who;
-      case 'ed_who_all':
-        return ed_who_all;
       case 'ed_differ':
         return ed_differ;
-      case 'ed_unchanged':
-        return ed_unchanged;
       case 'ed_save':
         return ed_save;
       case 'ed_sync_now':

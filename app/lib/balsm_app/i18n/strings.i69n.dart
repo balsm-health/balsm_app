@@ -7221,22 +7221,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_some_kinds => "Some kinds sync here";
   String get ed_iphone => "Only on iPhone";
   String get ed_soon => "Coming soon";
-  String ed_remove(String cloud) =>
-      "The copy in $cloud will be deleted. Files that are not on this phone yet come here first. What is on your phones stays there.";
-  String ed_remove_after(String from, String to) =>
-      "It is sent to $to first. When it is all there, the copy in $from will be deleted. What is on this phone stays here.";
-  String ed_on(String kind, String cloud, String who) =>
-      "$kind will sync to $cloud $who.";
-  String ed_off(String kind, String cloud, String who) =>
-      "$kind will stop syncing to $cloud $who.";
-  String get ed_off_files =>
-      "Your other phones keep the files they already have. To get the rest, open Balsm on each of them and sync before you save.";
-  String ed_stays(String cloud) => "$cloud stays as it is.";
+  String get ed_off_files => "Sync your other phones first";
   String ed_who(String names) => "for $names";
-  String get ed_who_all => "for every profile without its own choice";
   String get ed_differ =>
       "Their choices differ. Tick a cloud to make them the same there.";
-  String get ed_unchanged => "Nothing changes until you save.";
   String get ed_save => "Save & sync";
   String get ed_sync_now => "Sync now";
   String get ed_device_only => "Keep on this device only";
@@ -7817,26 +7805,12 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_iphone;
       case 'ed_soon':
         return ed_soon;
-      case 'ed_remove':
-        return ed_remove;
-      case 'ed_remove_after':
-        return ed_remove_after;
-      case 'ed_on':
-        return ed_on;
-      case 'ed_off':
-        return ed_off;
       case 'ed_off_files':
         return ed_off_files;
-      case 'ed_stays':
-        return ed_stays;
       case 'ed_who':
         return ed_who;
-      case 'ed_who_all':
-        return ed_who_all;
       case 'ed_differ':
         return ed_differ;
-      case 'ed_unchanged':
-        return ed_unchanged;
       case 'ed_save':
         return ed_save;
       case 'ed_sync_now':

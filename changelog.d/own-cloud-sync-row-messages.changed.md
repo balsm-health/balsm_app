@@ -1,0 +1,1 @@
+Choosing where data syncs, still switched off for now: each cloud says in its own row, in a few words, what will happen there or what went wrong. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

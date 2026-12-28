@@ -1,0 +1,1 @@
+Choosing where data syncs, still switched off for now: the button says "Syncing…" while it runs, and the progress bar is only in set-up and in Storage & cloud. ([#230](https://github.com/balsm-health/balsm_app/pull/230))

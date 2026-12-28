@@ -292,7 +292,7 @@ void main() {
       await tapId(tester, 'open');
       await tapId(tester, 'storage.category.labs');
       await tapId(tester, 'storage.in.gdrive');
-      expect(find.textContaining('open Balsm on each of them and sync before you save'), findsOneWidget);
+      expect(find.textContaining('Sync your other phones first'), findsOneWidget);
     });
 
     testWidgets('says nothing of files when there are none', (tester) async {
