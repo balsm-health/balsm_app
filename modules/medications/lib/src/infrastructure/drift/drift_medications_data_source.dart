@@ -149,7 +149,7 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
   Future<void> delete(MedicationId key, {HealthProfileId? scope}) async {
     final profile = _require(scope);
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
-    const isRunning = '(end_date IS NULL OR end_date > ?1)';
+    const isRunning = '(end_date IS NULL OR end_date > ?4)';
     await _db.customUpdate(
       'UPDATE $_kMedicationsTable SET '
       // One that the patient stopped before keeps its last day, if it is over:
@@ -165,6 +165,7 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
         Variable<String>(yesterday.toIso8601String()),
         Variable<String>(key.value),
         Variable<String>(profile.value),
+        Variable<String>(DateTime.now().toIso8601String()),
       ],
       updateKind: UpdateKind.update,
     );

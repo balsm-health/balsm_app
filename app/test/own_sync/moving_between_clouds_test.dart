@@ -316,6 +316,26 @@ void main() {
     }
   });
 
+  group('deleting the new copy fails while data moves to it', () {
+    setUp(() async {
+      breakDown(inICloud);
+      await move();
+      await expectLater(a.controller.deleteCopy(icloud), throwsA(anything));
+    });
+
+    test('the move goes on', () async {
+      repair(inICloud);
+      await a.controller.syncNow();
+      expect(isChosenIn(drive), isFalse);
+    });
+
+    test('and the data is in the new cloud', () async {
+      repair(inICloud);
+      await a.controller.syncNow();
+      expect(isChosenIn(icloud), isTrue);
+    });
+  });
+
   test('a choice in a copy that was joined and not read yet is refused, not lost', () async {
     final b = await SyncPhone.create(inDrive, icloud: inICloud, name: 'b');
     final found = await b.controller.find(drive, isDeviceOnly: false);

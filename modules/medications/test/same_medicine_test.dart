@@ -240,6 +240,15 @@ void main() {
     expect(await running(), ['y', 'z']);
   });
 
+  test('stopped on a phone in another time zone and again here, it can still be put back', () async {
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    final ahead = DateTime.now().subtract(const Duration(hours: 22)).toIso8601String();
+    await db.customStatement("UPDATE medications SET end_date = '$ahead' WHERE id = 'x'");
+    await DeleteMedicationUseCase(dao: source)(x.id);
+    await source.resume([x.id]);
+    expect(await running(), ['x', 'y', 'z']);
+  });
+
   test('stopping it twice keeps its last day', () async {
     await DeleteMedicationUseCase(dao: source)(x.id);
     await db.customStatement("UPDATE medications SET end_date = '2026-01-01T00:00:00.000' WHERE id = 'x'");

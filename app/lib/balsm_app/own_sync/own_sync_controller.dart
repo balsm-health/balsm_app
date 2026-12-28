@@ -131,6 +131,9 @@ class OwnSyncController extends Notifier<OwnSync> {
 
   Future<void> _lastChoice = Future.value();
 
+  /// How often the patient chose where something syncs.
+  int _choices = 0;
+
   /// Choices one after the other, each with the notes of the moves it changes:
   /// a move that ends must see what the patient chose meanwhile.
   Future<T> _inTurn<T>(Future<T> Function() body) {
@@ -620,6 +623,7 @@ class OwnSyncController extends Notifier<OwnSync> {
   }) async {
     final work = _mustWork;
     _mustHaveRead(clouds.keys);
+    _choices++;
     final on = clouds.keys.where((cloud) => clouds[cloud]!).toSet();
     final off = clouds.keys.toSet().difference(on);
     Map<StorageTarget, String> copies(Set<StorageTarget> of) => {
@@ -673,7 +677,10 @@ class OwnSyncController extends Notifier<OwnSync> {
   /// "Use the same as all profiles", in every cloud.
   Future<void> followAll(Iterable<SyncKind> kinds, Set<String> profiles) async {
     final work = _mustWork;
-    _mustHaveRead(state.clouds.keys);
+    // One that cannot be read now does not hold up the others: there the own
+    // choice still shows once it is read.
+    _mustHaveRead(state.clouds.values.any((c) => c.policy != null) ? const [] : state.clouds.keys);
+    _choices++;
     final mayTakePart = await _mayTakePart(work);
     final isChanged = await _inTurn(() async {
       await work.moves.keep(await _movesWithout(kinds, profiles, state.clouds.keys));
@@ -822,20 +829,37 @@ class OwnSyncController extends Notifier<OwnSync> {
     final setId = state.clouds[cloud]?.setId;
     if (setId == null) return;
     // Before anything is waited for: a sync under way would end the move.
-    await _dropMovesTo(cloud);
-    if (!losesFiles) await _bringHere(cloud);
-    await _working(cloud, (work, _) async {
-      await work.runner.withStore(cloud, (store) => work.engine.deleteCopy(cloud: cloud.id, store: store));
-      await work.owed.forget(setId, everywhere: true);
-    });
+    final choices = _choices;
+    final dropped = await _dropMovesTo(cloud);
+    try {
+      if (!losesFiles) await _bringHere(cloud);
+      await _working(cloud, (work, _) async {
+        await work.runner.withStore(cloud, (store) => work.engine.deleteCopy(cloud: cloud.id, store: store));
+        await work.owed.forget(setId, everywhere: true);
+      });
+    } on Object {
+      await _takeUp(dropped, choices: choices);
+      rethrow;
+    }
     await _ended(work);
   }
 
   /// What was on its way to [cloud] stays where it was, too: that cloud is
   /// about to go.
-  Future<void> _dropMovesTo(StorageTarget cloud) => _inTurn(() async {
+  Future<Iterable<OwnSyncMove>> _dropMovesTo(StorageTarget cloud) => _inTurn(() async {
         final moves = _mustWork.moves;
-        await moves.keep((await moves.all()).where((m) => !m.to.containsKey(cloud)));
+        final all = await moves.all();
+        await moves.keep(all.where((m) => !m.to.containsKey(cloud)));
+        return all.where((m) => m.to.containsKey(cloud)).toList();
+      });
+
+  /// The cloud did not go after all: the moves to it go on, unless the
+  /// patient chose something since ([choices] were made before).
+  Future<void> _takeUp(Iterable<OwnSyncMove> dropped, {required int choices}) => _inTurn(() async {
+        final work = _work;
+        if (work == null || work.isEnded || choices != _choices) return;
+        await work.moves.keep([...await work.moves.all(), ...dropped]);
+        await refresh();
       });
 
   Future<void> _ended(_Work work) async {

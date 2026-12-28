@@ -555,3 +555,4 @@ Design update of 2026-12-28 (`storage.jsx` so9): a kind says "Backup · Synced 5
 The sheet can be closed while a choice is saved: the choice is kept on the phone first, and the run goes on without the sheet. Set-up and joining still stay open until they are done.
 Choices are made one after the other, and a move looks again at what is chosen right before it takes the data off the former cloud (`_inTurn`, `moving_between_clouds_test.dart`).
 Leaving a cloud, or deleting its copy, first drops the moves that go to it. A joined copy takes no choice until it was read.
+A cloud whose copy could not be deleted takes the moves to it up again, unless the patient chose something since.
