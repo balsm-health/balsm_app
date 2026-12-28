@@ -332,7 +332,7 @@ void main() {
       expect((p.specialty, p.email, p.clinic), ('Delivery', 'a@example.test', 'Test Branch'));
       expect((p.address, p.mapUrl, p.notes), ('Test Street', 'https://maps.example.test/y', 'Test note'));
       final files = await container.read(careProvidersDataSourceProvider).findFiles(p.id);
-      expect(files.map((f) => f.locator), containsAll(['mem/card.png', 'https://files.example.test/doc']));
+      expect(files.map((f) => f.locator), containsAll([endsWith('_card.png'), 'https://files.example.test/doc']));
       await finish(tester);
     });
 
@@ -510,14 +510,14 @@ void main() {
       await tapSeen(tester, find.text(state.strings.common.continue_));
       await tapSeen(tester, find.text(c.care_attach));
       await tapSeen(tester, find.text(r.att_src_gallery));
-      expect(await locators(), containsAll(['mem/card.png', 'https://files.example.test/new']));
+      expect(await locators(), containsAll([endsWith('_card.png'), 'https://files.example.test/new']));
 
       await tapSeen(tester, find.bySemanticsLabel('${c.care_link_remove} files.example.test').first);
       expect(await locators(), isNot(contains('https://files.example.test/old')));
       final gallery = tester.widget<VaultAttachmentGallery>(find.byType(VaultAttachmentGallery));
       gallery.onRemove!(0);
       await tester.pumpAndSettle();
-      expect(await locators(), isNot(contains('mem/card.png')));
+      expect(await locators(), isNot(contains(endsWith('_card.png'))));
       await finish(tester);
     });
 
