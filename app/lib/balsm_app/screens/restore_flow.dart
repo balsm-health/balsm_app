@@ -633,7 +633,10 @@ class _Blocked extends _RestoreView {
 }
 
 class _Failed extends _RestoreView {
-  const _Failed({this.searching = false});
+  const _Failed({this.searching = false, this.isSilent = false});
+
+  /// iCloud gave no answer: the iPhone may want a password first.
+  final bool isSilent;
 
   /// The cloud could not be searched (offline, or the account picker was
   /// cancelled): not "no backup", which is only said after a real look.
@@ -944,7 +947,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
     } on Object catch (e) {
       // Offline, or the Google account picker was cancelled: not "no backup".
       if (_settings && _list != null && e is BackupUnavailableException) return _show(const _Declined());
-      if (!deviceOnlySetup) return _show(const _Failed(searching: true));
+      if (!deviceOnlySetup) return _show(_Failed(searching: true, isSilent: e is BackupNotAnsweringException));
       return _show(
         switch (e) {
           // Google Drive's access was declined (or its picker closed).
@@ -1549,6 +1552,7 @@ class _RestoreFlowController extends ValueNotifier<_RestoreView> {
       // also a StateError, is matched above).
       BackupDecryptException() || StateError() => (const _Damaged(), 'damaged'),
       BackupUnavailableException() => (const _Failed(), 'unavailable'),
+      BackupNotAnsweringException() => (const _Failed(isSilent: true), 'not_answering'),
       SocketException() || TimeoutException() => (const _Failed(), 'network'),
       _ => (const _Failed(), 'other'),
     };
@@ -2248,22 +2252,23 @@ class _ViewPage extends StatelessWidget {
           title: r.blocked_title,
           body: r.blocked_body,
         ),
-      _Failed(searching: true) => _ErrorPage(
+      _Failed(searching: true, :final isSilent) => _ErrorPage(
           s: s,
           onBack: back,
-          icon: LucideIcons.wifiOff,
+          icon: isSilent ? LucideIcons.cloudAlert : LucideIcons.wifiOff,
           tone: BackupHeroTone.neutral,
           title: r.nosearch_title,
-          body: r.nosearch_body,
+          body: isSilent ? s.strings.own_sync.er_icloud_silent : r.nosearch_body,
           note: r.nosearch_note,
           actions: [tryAgain, button('restore.startFresh', r.fresh_anyway, onFresh, variant: BtnVariant.ghost)],
         ),
-      _Failed() => _ErrorPage(
+      _Failed(:final isSilent) => _ErrorPage(
           s: s,
           onBack: back,
           icon: LucideIcons.cloudOff,
           tone: BackupHeroTone.neutral,
           title: r.failed,
+          body: isSilent ? s.strings.own_sync.er_icloud_silent : null,
           actions: [tryAgain],
         ),
       _Progress(:final stage, :final fraction, :final slow) =>

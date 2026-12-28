@@ -487,6 +487,11 @@ void main() {
         );
       });
 
+      test('the one-line status says that iCloud is not answering', () {
+        const status = SyncStatus(state: SyncState.error, message: 'not_answering');
+        expect(backupStatusLine(m, status, targetName: m.targetIcloud), m.statusNotAnswering);
+      });
+
       test('the one-line status names the sign-out, not an unfinished backup', () {
         const status = SyncStatus(state: SyncState.error, message: 'unavailable');
         expect(backupStatusLine(m, status, targetName: m.targetIcloud), m.statusSignedOut(m.targetIcloud));

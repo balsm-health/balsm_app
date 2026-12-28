@@ -56,6 +56,8 @@ class Messages_ar extends Messages {
       "آخر نسخة احتياطية $when. مرّ أكثر من أسبوع، فانسخ احتياطيًا الآن.";
   String get statusOffline => "لا يوجد اتصال. سيتم النسخ عند الاتصال.";
   String get statusError => "لم تكتمل آخر نسخة احتياطية. ستُعاد المحاولة.";
+  String get statusNotAnswering =>
+      "لا يستجيب آي كلاود. ربما يطلب الآيفون كلمة مرور حساب Apple: يلزم فتح الإعدادات.";
   String statusSignedOut(String target) => "هذا الجهاز غير مسجّل في $target.";
   String statusQuotaFull(String target) =>
       "مساحة $target ممتلئة. أفرغ بعض المساحة ثم أعد النسخ الاحتياطي.";
@@ -536,6 +538,8 @@ class Messages_ar extends Messages {
         return statusOffline;
       case 'statusError':
         return statusError;
+      case 'statusNotAnswering':
+        return statusNotAnswering;
       case 'statusSignedOut':
         return statusSignedOut;
       case 'statusQuotaFull':

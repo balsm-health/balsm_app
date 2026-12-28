@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show SocketException;
 
 import 'package:core/core.dart';
@@ -26,6 +27,10 @@ void main() {
 
   final store = CloudKitBackupStore();
 
+  // A file may take hours, as long as it moves.
+  const transfer = {'quiet': 120, 'atMost': 43200};
+  const short = {'quiet': 60, 'atMost': 600};
+
   test('put sends path and bytes', () async {
     await store.put('backup/a/manifest', Uint8List.fromList([1, 2]));
 
@@ -33,6 +38,7 @@ void main() {
     expect(calls.single.arguments, {
       'path': 'backup/a/manifest',
       'bytes': Uint8List.fromList([1, 2]),
+      ...transfer,
     });
   });
 
@@ -41,7 +47,7 @@ void main() {
 
     expect(await store.get('p'), Uint8List.fromList([9, 8]));
     expect(calls.single.method, 'get');
-    expect(calls.single.arguments, {'path': 'p'});
+    expect(calls.single.arguments, {'path': 'p', ...transfer});
   });
 
   test('get is null when the channel returns null', () async {
@@ -53,7 +59,7 @@ void main() {
 
     expect(await store.list('backup/a/'), {'backup/a/db/1', 'backup/a/db/2'});
     expect(calls.single.method, 'list');
-    expect(calls.single.arguments, {'prefix': 'backup/a/'});
+    expect(calls.single.arguments, {'prefix': 'backup/a/', ...short});
   });
 
   test('list is empty on a null reply', () async {
@@ -64,14 +70,14 @@ void main() {
     await store.delete('p');
 
     expect(calls.single.method, 'delete');
-    expect(calls.single.arguments, {'path': 'p'});
+    expect(calls.single.arguments, {'path': 'p', ...short});
   });
 
   test('deletePrefix sends prefix', () async {
     await store.deletePrefix('backup/a/');
 
     expect(calls.single.method, 'deletePrefix');
-    expect(calls.single.arguments, {'prefix': 'backup/a/'});
+    expect(calls.single.arguments, {'prefix': 'backup/a/', ...short});
   });
 
   test('accountStatus returns the native status', () async {
@@ -105,5 +111,37 @@ void main() {
     reply = (_) => throw PlatformException(code: 'cloudkit', message: 'boom');
 
     await expectLater(store.delete('p'), throwsA(isA<PlatformException>()));
+  });
+
+  group('iCloud that gives no answer', () {
+    final calls = <String, Future<Object?> Function()>{
+      'list': () => store.list('backup/'),
+      'get': () async => await store.get('p') ?? 'no backup',
+      'put': () async {
+        await store.put('p', Uint8List(0));
+        return 'stored';
+      },
+      'account': store.accountStatus,
+    };
+    for (final MapEntry(key: what, value: call) in calls.entries) {
+      test('$what: said by the plugin', () async {
+        reply = (_) => throw PlatformException(code: 'silent');
+        await expectLater(call(), throwsA(isA<BackupNotAnsweringException>()));
+      });
+
+      testWidgets('$what: not even the plugin says so', (tester) async {
+        reply = (_) => Completer<Object?>().future;
+        final outcome = expectLater(call(), throwsA(isA<BackupNotAnsweringException>()));
+        await tester.pump(const Duration(hours: 13));
+        await outcome;
+      });
+    }
+
+    testWidgets('a file that takes an hour is not cut off', (tester) async {
+      reply = (_) => Future.delayed(const Duration(hours: 1), () => Uint8List(3));
+      final outcome = expectLater(store.get('p'), completion(Uint8List(3)));
+      await tester.pump(const Duration(minutes: 61));
+      await outcome;
+    });
   });
 }

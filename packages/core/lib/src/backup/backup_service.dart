@@ -302,6 +302,11 @@ class BackupService {
   /// reaches the cloud until the patient signs in again.
   static bool signedOut(SyncStatus s) => s.state == SyncState.error && s.message == 'unavailable';
 
+  /// Whether [s] means that the backup's cloud gave no answer, though the
+  /// device is online and signed in as far as it knows.
+  static bool notAnswering(SyncStatus s) => s.state == SyncState.error && s.message == _notAnsweringError;
+  static const _notAnsweringError = 'not_answering';
+
   /// Whether [s] means Google Drive no longer lets Balsm in (the app-data
   /// permission was never granted or was revoked): [connect] fixes it.
   static bool needsDriveConnect(SyncStatus s, BackupTarget target) => target == BackupTarget.drive && signedOut(s);
@@ -564,6 +569,7 @@ class BackupService {
 
   static String _errorClass(Object e) => switch (e) {
         BackupUnavailableException() => 'unavailable',
+        BackupNotAnsweringException() => _notAnsweringError,
         SocketException() || TimeoutException() || http.ClientException() => 'network',
         FileSystemException() => 'filesystem',
         PlatformException() => 'platform',

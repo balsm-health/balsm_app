@@ -1593,6 +1593,16 @@ void main() {
       svc.dispose();
     });
 
+    test('a run iCloud gives no answer to says so, and is still owed', () async {
+      settings = const BackupSettings(enabled: true, target: BackupTarget.icloud);
+      engines[BackupTarget.icloud]!.results.add(const BackupNotAnsweringException());
+      final svc = build();
+      await svc.flush(manual: true);
+      final isOwed = await local.readToken('balsm.backup.dirty') == '1';
+      expect((BackupService.notAnswering(status.current), isOwed), (true, true));
+      svc.dispose();
+    });
+
     test('offline is not signed out', () {
       expect(
         BackupService.signedOut(const SyncStatus(state: SyncState.offline, message: 'unavailable')),

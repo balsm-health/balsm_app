@@ -979,6 +979,28 @@ void main() {
       expect(engine.restored, ['b1']);
     });
 
+    for (final (what, isSearch) in [('a search', true), ('a restore', false)]) {
+      final said = find.textContaining('iCloud isn’t answering.');
+
+      testWidgets('$what that iCloud does not answer says so', (tester) async {
+        engine
+          ..candidates = [_candidate('b1')]
+          ..discoverError = [if (isSearch) const BackupNotAnsweringException()].firstOrNull
+          ..restoreError = const BackupNotAnsweringException();
+        await openFlow(tester);
+        expect(said, findsOneWidget);
+      });
+
+      testWidgets('$what that iCloud does not answer is not "no backup"', (tester) async {
+        engine
+          ..candidates = [_candidate('b1')]
+          ..discoverError = [if (isSearch) const BackupNotAnsweringException()].firstOrNull
+          ..restoreError = const BackupNotAnsweringException();
+        await openFlow(tester);
+        expect(find.text(r().none_title), findsNothing);
+      });
+    }
+
     testWidgets('Back is ignored once a backup is chosen; a screen gone before the restore starts restores nothing',
         (tester) async {
       engine

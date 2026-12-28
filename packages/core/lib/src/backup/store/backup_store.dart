@@ -39,6 +39,15 @@ class BackupUnavailableException implements Exception {
   String toString() => 'BackupUnavailableException: $message';
 }
 
+/// The cloud gives no answer, though the phone is online: iCloud does that
+/// while iOS wants the password of the Apple Account. Whether there is a
+/// backup is not known then.
+class BackupNotAnsweringException implements Exception {
+  const BackupNotAnsweringException();
+  @override
+  String toString() => 'BackupNotAnsweringException';
+}
+
 /// Canonical object paths inside a [BackupStore].
 abstract final class BackupPaths {
   static String root(String id) => 'backup/$id/';
