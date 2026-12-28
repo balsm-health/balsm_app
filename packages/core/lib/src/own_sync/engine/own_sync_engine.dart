@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../../backup/keys/recovery_key.dart';
 import '../clock/sync_stamp.dart';
 import '../crypto/join_code.dart';
+import '../crypto/sync_join_offer.dart';
 import '../crypto/sync_keys.dart';
 import '../crypto/sync_set_header.dart';
 import '../merge/item_merge.dart';
@@ -217,6 +218,9 @@ class OwnSyncEngine {
   /// another owner's tag. The key itself stays, so the other phones go on
   /// without noticing. The former one is removed by a later [run]. Null from
   /// [change] leaves it as it is.
+  ///
+  /// Another phone may do the same at that moment, from the same former one:
+  /// then what both changed is stored once more.
   Future<void> updateHeader({
     required String cloud,
     required SyncStore store,
@@ -226,36 +230,103 @@ class OwnSyncEngine {
         final copy = await _accounts.copyIn(cloud);
         // Sync ended here meanwhile.
         if (copy == null) return;
-        final current = (await findSyncedCopies(store)).where((c) => c.setId == copy.setId).firstOrNull?.header;
+        final before = await _headersOf(store, copy.setId);
+        final current = before.lastOrNull?.header;
         if (current == null) throw const SyncStoreFailedException();
         final header = await change(current);
         if (header == null) return;
-        final made = await store.putNew(
-          copy.setId,
-          name: await store.newName(),
-          tag: SyncSetHeader.tag,
-          bytes: header.encode(),
+        final known = before.map((h) => h.object.name).toSet();
+        await _putHeader(
+          store,
+          cloud: cloud,
+          setId: copy.setId,
+          header: header,
+          base: current,
+          known: known,
+          tries: _headerTries,
         );
-        await _db.transaction(() async {
-          await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: copy.setId).rememberHeader(made);
-          await _accounts.setSeen(cloud, header: made.name);
-        });
       });
+
+  /// Stores [header], made of [base]; and once more when others, not among
+  /// [known], were stored meanwhile and the last of them lacks something.
+  Future<void> _putHeader(
+    SyncStore store, {
+    required String cloud,
+    required String setId,
+    required SyncSetHeader header,
+    required SyncSetHeader base,
+    required Set<String> known,
+    required int tries,
+  }) async {
+    final made = await store.putNew(
+      setId,
+      name: await store.newName(),
+      tag: SyncSetHeader.tag,
+      bytes: header.encode(),
+    );
+    await _db.transaction(() async {
+      await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: setId).rememberHeader(made);
+      await _accounts.setSeen(cloud, header: made.name);
+    });
+    final since = (await _headersOf(store, setId))
+        .where((h) => !known.contains(h.object.name) && h.object.name != made.name)
+        .where((h) => h.header?.keyCheck == base.keyCheck);
+    if (since.isEmpty || tries <= 1) return;
+    final all = [...since.map((h) => (at: h.object.createdAt, header: h.header!)), (at: made.createdAt, header: header)]
+        .sortedBy((h) => h.at)
+        .map((h) => h.header)
+        .toList();
+    final merged = all.reduce((earlier, later) => SyncSetHeader.merged(base, earlier, later));
+    if (const ListEquality<int>().equals(merged.encode(), all.last.encode())) return;
+    await _putHeader(store, cloud: cloud, setId: setId, header: merged, base: base, known: known, tries: tries - 1);
+  }
+
+  /// The first objects of [setId], the newest last; without a header when a
+  /// newer app version wrote it. A damaged one is left out.
+  Future<List<({SyncObjectInfo object, SyncSetHeader? header})>> _headersOf(SyncStore store, String setId) async =>
+      (await store.headers())
+          .where((h) => h.setId == setId)
+          .map(
+            (h) => switch (SyncSetHeader.tryDecode(h.bytes)) {
+              (:final header) => (object: h.object, header: header),
+              null => null,
+            },
+          )
+          .nonNulls
+          .sortedBy((h) => h.object.createdAt);
+
+  /// How often a header is stored when phones keep coming in between.
+  static const _headerTries = 3;
 
   /// Lets one more phone open the copy with the code this gives, for
   /// [kJoinCodeLasts]. An offer made before is replaced.
-  Future<JoinCode> offerJoin({required String cloud, required SyncStore store, required SyncKeys keys}) async {
-    final code = JoinCode.generate();
-    await updateHeader(cloud: cloud, store: store, change: (header) => header.offering(keys, code));
-    return code;
-  }
+  Future<JoinCode> offerJoin({required String cloud, required SyncStore store, required SyncKeys keys}) =>
+      _alone(() async {
+        final copy = await _accounts.copyIn(cloud);
+        // Without it the code would open nothing.
+        if (copy == null || (await _headersOf(store, copy.setId)).isEmpty) throw const SyncStoreFailedException();
+        final objects = CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: copy.setId);
+        await objects.removeOffers();
+        final code = JoinCode.generate();
+        await objects.remember(
+          await store.putNew(
+            copy.setId,
+            name: await store.newName(),
+            tag: SyncJoinOffer.tag,
+            bytes: (await SyncJoinOffer.create(keys, code)).encode(),
+          ),
+          content: '',
+        );
+        return code;
+      });
 
-  /// The code that was shown opens nothing any more.
-  Future<void> withdrawJoin({required String cloud, required SyncStore store}) => updateHeader(
-        cloud: cloud,
-        store: store,
-        change: (header) => header.offer == null ? null : header.copyWith(),
-      );
+  /// The code that was shown opens nothing any more. Throws when that cannot
+  /// be done now; the next [run] after [kJoinCodeLasts] does it then.
+  Future<void> withdrawJoin({required String cloud, required SyncStore store}) => _alone(() async {
+        final copy = await _accounts.copyIn(cloud);
+        if (copy == null) return;
+        await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: copy.setId).removeOffers();
+      });
 
   /// Records what is here as it is now, when sync has just been turned on:
   /// what the patient changes from here on can then be told from the rest.

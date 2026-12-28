@@ -1,10 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:meta/meta.dart';
 
+import '../crypto/sync_join_offer.dart';
 import '../crypto/sync_set_header.dart';
 import '../merge/item_state.dart';
 import '../store/sync_store.dart';
 import 'in_turn.dart';
+import 'join_offer.dart';
 
 /// An object known to be in the cloud.
 @immutable
@@ -254,6 +256,16 @@ class CloudObjects {
     if (headers.length < 2 || cloudTime.difference(headers.first.createdAt) < listingDelay) return;
     if (await bytesOf(headers.first) == null) return;
     await inTurn(headers.skip(1), remove);
+  }
+
+  /// What a code for another phone left there. With [cloudTime] only what is
+  /// older than such a code lasts: a phone may be showing one just now.
+  Future<void> removeOffers({DateTime? cloudTime}) async {
+    final all = await tagged(SyncJoinOffer.tag);
+    await inTurn(
+      all.where((o) => cloudTime == null || cloudTime.difference(o.createdAt) > kJoinCodeLasts),
+      remove,
+    );
   }
 
   Future<void> remove(KnownObject object) async {

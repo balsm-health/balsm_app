@@ -1,7 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
-import '../crypto/sync_exceptions.dart';
+import '../crypto/sync_join_offer.dart';
 import '../crypto/sync_set_header.dart';
 import '../store/sync_store.dart';
 import 'in_turn.dart';
@@ -44,20 +44,18 @@ Future<List<FoundCopy>> findSyncedCopies(SyncStore store) async {
 Future<({FoundCopy? copy, bool isUnfinished})> pickSyncedCopy(SyncStore store, Iterable<FoundCopy> copies) async {
   final filled = await inTurn(
     copies,
-    (c) async => (await store.changes(c.setId, null)).present.any((o) => o.tag != SyncSetHeader.tag) ? c : null,
+    (c) async => (await store.changes(c.setId, null))
+            .present
+            .any((o) => !const {SyncSetHeader.tag, SyncJoinOffer.tag}.contains(o.tag))
+        ? c
+        : null,
   );
   final copy = filled.nonNulls.firstOrNull;
   return (copy: copy, isUnfinished: copy == null && copies.isNotEmpty);
 }
 
-FoundCopy? _read(FoundHeader found, String account) {
-  FoundCopy copy(SyncSetHeader? header) =>
-      FoundCopy(setId: found.setId, account: account, madeAt: found.object.createdAt, header: header);
-  try {
-    return copy(SyncSetHeader.decode(found.bytes));
-  } on SyncTooNewException {
-    return copy(null);
-  } on SyncObjectException {
-    return null;
-  }
-}
+FoundCopy? _read(FoundHeader found, String account) => switch (SyncSetHeader.tryDecode(found.bytes)) {
+      (:final header) =>
+        FoundCopy(setId: found.setId, account: account, madeAt: found.object.createdAt, header: header),
+      null => null,
+    };

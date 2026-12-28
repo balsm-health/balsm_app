@@ -236,6 +236,13 @@ OnCall onceBefore(String name, Future<void> Function() other) {
       call == name && !done && pending.isNotEmpty ? pending.removeLast()() : Future<void>.value();
 }
 
+/// The same, just after the call is done.
+OnCall onceAfter(String name, Future<void> Function() other) {
+  final pending = [other];
+  return (call, {required done}) =>
+      call == name && done && pending.isNotEmpty ? pending.removeLast()() : Future<void>.value();
+}
+
 /// Two phones of one person, the first with a copy in the pretend Drive.
 class SimPair {
   SimPair._(this.world, this.a, this.b);

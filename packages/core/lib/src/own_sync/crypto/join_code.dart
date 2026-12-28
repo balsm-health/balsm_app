@@ -3,7 +3,7 @@ import '../../backup/keys/recovery_key.dart';
 /// What one phone shows and another scans or types to open the synced copy.
 /// 80 random bits, good once and for minutes. It is not the key and opens
 /// nothing without the patient's cloud: the key lies there wrapped with it
-/// (`SyncSetHeader.offer`), as it does with the password.
+/// (`SyncJoinOffer`), as it does with the password.
 ///
 /// Never logged, never stored. [toString] hides it.
 class JoinCode {

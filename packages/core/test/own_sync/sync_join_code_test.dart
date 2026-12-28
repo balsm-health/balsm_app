@@ -32,6 +32,17 @@ void main() {
 
   final refused = throwsA(isA<SyncJoinCodeException>());
 
+  Set<String> objects() => world.drive.objectsOf(setId()).keys.toSet();
+
+  Future<void> changePassword(String password) async {
+    world.pass(const Duration(seconds: 1));
+    final wrapped = (await SyncSetHeader.create(keys(), ownerTag: '', password: password)).password;
+    await a.engine.updateHeader(cloud: 'drive', store: world.drive, change: (h) => h.copyWith(password: wrapped));
+  }
+
+  Future<SyncKeys> openWith(String password) async =>
+      (await findSyncedCopies(world.drive)).single.header!.openWithPassword(password);
+
   Future<String> newest() async => utf8.decode(
         (await world.drive.headers()).reduce((x, y) => x.object.createdAt.isAfter(y.object.createdAt) ? x : y).bytes,
       );
@@ -97,12 +108,62 @@ void main() {
 
     test('is not in the cloud', () async {
       final code = await offer();
-      expect(await newest(), isNot(contains(code.value)));
+      final stored = world.drive.objectsOf(setId()).values.map((b) => utf8.decode(b, allowMalformed: true));
+      expect(stored.join(), isNot(contains(code.value)));
     });
 
-    test('leaves no offer behind', () async {
+    test('leaves nothing of it in the cloud', () async {
+      final before = objects();
       await take(await offer());
-      expect(await newest(), isNot(contains('"jo"')));
+      expect(objects(), before);
+    });
+
+    test('that was withdrawn leaves nothing in the cloud', () async {
+      final before = objects();
+      await offer();
+      await a.engine.withdrawJoin(cloud: 'drive', store: world.drive);
+      expect(objects(), before);
+    });
+
+    test('that is refused as too old leaves nothing in the cloud', () async {
+      final before = objects();
+      await take(await offer(), after: const Duration(minutes: 6)).then<void>((_) {}, onError: (_) {});
+      expect(objects(), before);
+    });
+
+    test('that nobody used and could not be withdrawn is gone at the next sync', () async {
+      final before = objects();
+      await offer();
+      world.pass(kJoinCodeLasts + const Duration(seconds: 1));
+      await a.sync(world.drive);
+      expect(objects(), before);
+    });
+
+    test('still opens the copy after a sync in between', () async {
+      final code = await offer();
+      await a.sync(world.drive);
+      expect((await take(code)).master, keys().master);
+    });
+
+    test('gives no key while the cloud still has it', () async {
+      final code = await offer();
+      world.drive.onCall = (call, {required done}) => call == 'delete' ? throw const SyncOfflineException() : null;
+      await expectLater(take(code), throwsA(isA<SyncOfflineException>()));
+    });
+
+    test('can be used again after the connection broke before it was', () async {
+      final code = await offer();
+      world.drive.onCall = onceBefore('put', () async => throw const SyncOfflineException());
+      await take(code).then<void>((_) {}, onError: (_) {});
+      expect((await take(code)).master, keys().master);
+    });
+
+    test('is refused when another phone took it and broke off', () async {
+      final code = await offer();
+      world.drive.onCall = (call, {required done}) => call == 'delete' ? throw const SyncOfflineException() : null;
+      await take(code).then<void>((_) {}, onError: (_) {});
+      world.drive.onCall = null;
+      await expectLater(take(code), refused);
     });
 
     test('leaves the password as it was', () async {
@@ -121,6 +182,29 @@ void main() {
 
     test('says nothing in a log', () => expect('${JoinCode.generate()}', 'JoinCode(hidden)'));
   });
+
+  for (final call in ['changes', 'get', 'put', 'has', 'delete']) {
+    group('the password is changed while a code is used, before "$call"', () {
+      setUp(() async {
+        await changePassword('invented old');
+        final code = await offer();
+        world.drive.onCall = onceBefore(call, () async {
+          await changePassword('invented new');
+          world.pass(const Duration(seconds: 1));
+        });
+        await take(code).then<void>((_) {}, onError: (_) {});
+        world.drive.onCall = null;
+      });
+
+      test('the new one opens the copy', () async {
+        expect((await openWith('invented new')).master, keys().master);
+      });
+
+      test('the old one does not', () async {
+        await expectLater(openWith('invented old'), throwsA(isA<SyncWrongKeyException>()));
+      });
+    });
+  }
 
   test('withdrawing nothing writes nothing', () async {
     final before = await newest();

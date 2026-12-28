@@ -170,7 +170,10 @@ class SyncRun {
     final listed = await _objects.refresh(current.cursor, cloudTime: cloudTime, relist: current.mustRelist(cloudTime));
     switch (await _findHeader((await _accounts.copyIn(cloud))!, listed, cloudTime: isKnown ? cloudTime : null)) {
       case _Header.opened:
-        if (isKnown) await _objects.removeFormerHeaders(cloudTime: cloudTime);
+        if (isKnown) {
+          await _objects.removeFormerHeaders(cloudTime: cloudTime);
+          await _objects.removeOffers(cloudTime: cloudTime);
+        }
       case _Header.notYet:
         return _all(OwnSyncState.notSyncedYet, copy.policy);
       case _Header.gone:

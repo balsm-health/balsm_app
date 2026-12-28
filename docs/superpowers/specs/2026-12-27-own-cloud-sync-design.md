@@ -500,19 +500,22 @@ deleted in the cloud's own settings.
 
 "Add another phone" in Storage & cloud shows a QR code; the other phone scans it where it would ask for the password.
 
-- **The code is not the key.** It is 80 random bits. For five minutes the key lies in the patient's own cloud, in the
-  header of the copy, wrapped with the code (Argon2id, then AES-256-GCM). Opening needs the code **and** the cloud
+- **The code is not the key.** It is 80 random bits. For five minutes the key lies in the patient's own cloud, in an
+  object of its own (tag `join`), wrapped with the code (Argon2id, then AES-256-GCM). Opening needs the code **and** the cloud
   account. The key itself is never in a code, in text or on the screen.
-- **Works once.** The phone that opens it takes the offer out of the header before it uses the key. It gets no key when
-  that fails, when it is older than five minutes by the cloud's clock, or when another header has appeared meanwhile.
+- **Works once.** The phone that opens it stores a claim, looks whether another phone did too, and deletes the offer
+  before it uses the key. It gets no key when that fails, when the offer is older than five minutes by the cloud's
+  clock, or when it is not alone. The header is never touched, so a password changed at that moment stays changed.
 - **Needs the phone's own lock**, asked by the system each time. A phone without a screen lock shows no code.
 - **Never kept or logged.** It is in the memory of the open sheet only, not in the app's state, settings or telemetry.
 - **Not in pictures.** Android refuses screenshots and recordings and leaves the app switcher blank. iOS cannot refuse
   a screenshot: Balsm covers itself in the app switcher, and a screenshot or a recording ends the code at once.
-- **Ends early** when the sheet is closed or Balsm is left: a header without the offer replaces it. Offline, or when the
-  phone kills Balsm, that does not happen, and the five minutes end it.
-- **The replaced header** stays in the cloud until a sync at least ten minutes later removes it, like any replaced
-  header. Balsm never opens an offer in it. A tool that is not Balsm could, with the code and the cloud account.
+- **Ends early** when the sheet is closed or Balsm is left: the offer is deleted at once. When that fails (offline, or
+  the phone kills Balsm), the five minutes end it for Balsm, and the first sync after them, on any phone, deletes it.
+  The sheet says so when it failed after a screenshot. A tool that is not Balsm could open it until then, with the code
+  and the cloud account.
+- **After a leak** (code **and** cloud account) nothing else helps than "Start sync again with a new key": the key that
+  was read stays the key of this copy.
 - **Typing instead:** the same code as 16 letters and digits in groups of four, shown only on request and read out one
   character at a time. The keyboard is told not to learn it.
 - **Reading a QR** uses `mobile_scanner` and showing one `qr_flutter`, both in the app already.
@@ -521,12 +524,18 @@ deleted in the cloud's own settings.
 |---|---|
 | Somebody photographs the code over the patient's shoulder | It opens nothing without the patient's Apple or Google account. In Balsm it opens nothing once it was used or is five minutes old |
 | Somebody picks up the unlocked phone | The system's lock is asked for first |
-| A picture of the code is found later | Balsm refuses it, and the header it belongs to has been removed by a later sync |
-| Somebody can read the cloud account | 80 random bits behind Argon2id cannot be guessed. With a photo of the code **and** a copy of that header they can open the key, as with a stolen password. "Start sync again with a new key" stops them reading anything new |
+| A picture of the code is found later | The offer it belongs to is gone from the cloud: deleted when the code was used or its sheet closed, else by the first sync after five minutes |
+| Somebody can read the cloud account | 80 random bits behind Argon2id cannot be guessed. With a photo of the code **and** the offer, read while it was there, they can open the key, as with a stolen password. "Start sync again with a new key" stops them reading anything new |
 | Two phones scan the same code | At most one gets the key. At the very same moment neither does, and a new code is made |
 | A false code is shown to the patient | It opens only a copy in the patient's own cloud, so it fails |
 | Another app, or the clipboard | The code is not copied, shared or a link that another app can open |
 | Malware that controls either phone | Not covered: it already reads what Balsm shows |
+
+#### Two phones change the header at once
+
+A changed password or owner's tag is a new header made of the former one. When another phone does the same at that
+moment, each looks again after writing and stores what both changed, so neither is lost. Where both changed the
+password, the one stored last counts.
 
 ### CloudKit
 

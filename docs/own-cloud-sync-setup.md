@@ -83,6 +83,13 @@ without step 3. It is a warning and does not hold up a build.
 Nothing to set up. "Add another phone" asks for the phone's lock. On an iPhone, the first time, it asks to use Face ID;
 the reason shown is `NSFaceIDUsageDescription` in `Info.plist`, in Arabic in `ar.lproj/InfoPlist.strings`.
 
+If somebody had both a picture of the code and the patient's Apple or Google account, a new password does not help: the
+key of the copy stays the same. The only cure is to start the copy again (Storage & cloud → the cloud → **Start sync
+again with a new key**), after changing the password of that cloud account.
+
+Test phones that showed a code with a build from before this change: start their copy again once. The older way kept the
+wrapped key in the copy's first object, and this version does not clear one that is still there.
+
 ## What can sync now
 
 Lab tests; Scans and X-rays; Reports and visit notes; Prescriptions; Vitals and readings, with growth and pregnancy

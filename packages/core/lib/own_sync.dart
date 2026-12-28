@@ -8,6 +8,7 @@ library;
 export 'src/own_sync/clock/sync_stamp.dart';
 export 'src/own_sync/crypto/join_code.dart';
 export 'src/own_sync/crypto/sync_exceptions.dart';
+export 'src/own_sync/crypto/sync_join_offer.dart';
 export 'src/own_sync/crypto/sync_key_vault.dart';
 export 'src/own_sync/crypto/sync_keys.dart';
 export 'src/own_sync/crypto/sync_set_header.dart';

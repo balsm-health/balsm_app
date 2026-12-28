@@ -1,0 +1,1 @@
+Using a code to add a phone can no longer undo a password changed at the same moment, and what the code opens is deleted from your cloud at once ([#230](https://github.com/balsm-health/balsm_app/pull/230))
