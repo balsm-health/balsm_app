@@ -25,7 +25,7 @@ now**, first on the phone that changed something, then on the other.
 | 13 | A: add an adult | Says the adult is not synced until you say they agree. Say so; they appear on B | |
 | 14 | A: pick the child's chip → Care team → untick → Save | "Own choice" on the child, B stops too, both keep their data | |
 | 15 | A: pick You and the child | "Mixed" on Care team; nothing to save until a cloud is ticked, then it says what will change. "Use the same as all profiles" ends it | |
-| 16 | A: "Sync all", from Profiles and data and from Storage & cloud | Names the kinds it applies to, and says the others can't sync yet | |
+| 16 | A: "Sync all", from Profiles and data and from Storage & cloud | Names all nine kinds with data, medicines and doses too | |
 | 17 | A: turn mobile data off for sync, leave Wi-Fi, change something | "Waiting for Wi-Fi". It syncs back on Wi-Fi | |
 | 18 | A: with many items, turn on again and tap Stop; close Balsm; open it; Carry on | It goes on. Nothing is missing or doubled | |
 | 19 | B: Disconnect → Stop on this phone | A goes on syncing. B keeps its data | |
@@ -81,6 +81,26 @@ Use invented pages only, never a real result.
 | 72 | A, mobile data not allowed, Wi-Fi off: "Sync now" | "Use mobile data?". "Wait for Wi-Fi" sends nothing | |
 | 73 | Three phones. B: change a scan to a report; sync C; B: delete it. A, offline since before: change its title. Sync all twice | The same on all three | |
 | 74 | Add a PDF of just under 25 MB on the oldest phone there is | No freeze while it is sent and received | |
+
+## Medicines and doses
+
+On phones A and B after row 7, with invented medicines. Balsm sends no notifications about doses: the to-take list is
+what is checked.
+
+| # | Do | Expect | OK |
+|---|---|---|---|
+| 75 | A: tick Google Drive for Medicines and doses. Add "Inventol", 5 mg, 08:00 and 20:00. Sync both | The same medicine and doses on B | |
+| 76 | A: mark 08:00 taken. Sync both | Taken on B, with the same time in its sheet | |
+| 77 | Both offline: mark 20:00 taken on each, some minutes apart. Online, sync A, B, A | Taken once on both, "Logged as taken more than once" with both times, two entries in Dose history | |
+| 78 | Next dose, both offline. A: taken. B: skip. Online, sync A, B, A | Taken on both, "Recorded differently" with both. One answer in the sheet ends it on both | |
+| 79 | B: tap a taken dose, then "Undo, it's not logged". Sync both | Open again on both. Dose history keeps the entry, "No longer counts" | |
+| 80 | Both offline. A: 10 mg at 09:00. B: 2 mg every 6 hours. Online, sync A, B, A | "Changed on two phones" on the medicines screen of both, each plan in full. Never 10 mg every 6 hours. One answer ends it on both | |
+| 81 | Both offline. A: change the time to 09:00. B: mark 08:00 taken. Online, sync A, B, A | On both: 08:00 taken with the old amount, "Logged outside its dose times", and 09:00 open, naming the dose taken at 08:00 | |
+| 82 | Medicines open on B. A: stop the medicine. Sync A, then B | It leaves B's list without closing the screen, and the check-in does not ask about it | |
+| 83 | B offline for two hours. Open Medicines, a dose, and the check-in | "Last synced 2 hours ago…" in each. A dose can still be logged. "Sync now" ends it | |
+| 84 | B: another time zone, then a change of the clock's hour. Open Medicines | Each dose once, at the same time on the clock. No dose of A's is open again | |
+| 85 | Leave Medicines open over midnight, then come back to Balsm | The doses of the new day | |
+| 86 | TalkBack and VoiceOver on rows 77, 78, 80 and 83, in English and Arabic | Each dose and each plan is one stop that says all of it; the warning comes before the doses | |
 
 ## iCloud: two iPhones
 

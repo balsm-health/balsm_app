@@ -248,7 +248,6 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "تمت المزامنة. ما زالت الملفات تُرفع", "إرسال الملفات", "استلام الملفات" | New: the state of a kind, and what a run is doing |
 | "وتُحذف أيضًا من هواتفك الأخرى ومن X", "«X»: الحذف يشمل هواتفك الأخرى وY" | New: deleting several things, and when only one kind of them syncs. Is "وGoogle Drive" joined well? |
 | "قراءة X", "متابعة X", "قياس X" (X is a date and time) | New: names for a reading, a check-in and a measurement in "Changed on two phones". Is "متابعة" alone clear? |
-| "لا يستطيع بلسم مزامنة «X» بعد. نضيف نوعًا واحدًا في كل مرة…", "مزامنة «X» غير جاهزة بعد", "نسختك الاحتياطية هنا · لا يمكن المزامنة بعد" | New: why a kind cannot sync yet |
 | "تبدأ المزامنة بعد موافقة X" (and in all plural forms) | New: nothing of theirs syncs before they agree |
 | "بدأ هاتفك الآخر تشغيل المزامنة هنا ولم يُكمله…" | New: set-up did not finish on the other phone |
 | "هي من قبل إعادة تثبيت بلسم على هذا الهاتف…", "رؤية ما فيها" | New: an old copy that may be the only good one |
@@ -262,6 +261,11 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "عند الإيقاف: الواي فاي فقط. وللنسخ أيضًا", "المزامنة الآن تستخدم بيانات الهاتف…" | New: mobile data, for sync and backups |
 | "ربما يطلب الجهاز كلمة مرور حساب Apple: يلزم فتح الإعدادات" | New: the backup's iCloud does not answer |
 | "$n ملفات لبالغين لا تُزامَن قبل موافقتهم", "في انتظار موافقة X" | New: adults who have to agree, in all plural forms |
+| "مسجلة كمأخوذة أكثر من مرة", "مسجلة بشكل مختلف: …", "مسجلة خارج مواعيدها" | New: what a dose's row says. Is "مسجلة كمأخوذة" natural? |
+| "سُجلت هذه الجرعة بشكل مختلف، ربما على هاتفين. ماذا حدث؟" | New: the question when phones do not agree on a dose |
+| "تراجع، الجرعة غير مسجلة", "لم تعد مسجلة", "لم يعد محسوبًا" | New: undoing a dose, and an entry that no longer counts |
+| "كل 8 ساعات بدءًا من 06:00", "متوقف. آخر يوم: …", "بلا كمية", "المختلف: …" | New: a medicine's plan in words |
+| "ربما تنقص جرعات سُجلت على هاتفك الآخر." | New: the warning before logging a dose |
 
 **User needed:** two Android phones, then an iPhone and an Android phone, on one test Google account.
 
@@ -382,15 +386,32 @@ item in place on a phone. It errs on the side of keeping.
 
 ## Phase 6: medicines and doses
 
-- [ ] Plan as one block; the review card for medicines, also shown on the medicines screen
-- [ ] Dose rules: taken once, both times in the history, taken beats skipped when unseen
-- [ ] Change the "latest wins" reading rule in `modules/medications/lib/src/presentation/providers.dart`, tested
+- [x] Plan as one block; the review card for medicines, also shown on the medicines screen, with both plans in full
+      (`medicines_round_trip_test.dart`, `plan_words_test.dart`, `ui/medicines_test.dart`)
+- [x] Dose rules: taken once, both times in the history, taken beats skipped when unseen; undo; a dose keeps the plan it
+      was logged for (`dose_log_test.dart`, `today_doses_test.dart`, `medicines_round_trip_test.dart`)
+- [x] Change the "latest wins" reading rule in `modules/medications/lib/src/presentation/providers.dart`, tested
       without sync too
-- [ ] "Last synced…" warning before logging a dose; spoken to screen readers
+- [x] The to-take list after a change arrives: none for a stopped medicine, none twice, none missing, on a day the clock
+      changes and in another time zone, and for phones that were apart for days. **There are no notifications to
+      rebuild and no stock count to subtract from: the app has neither**
+- [x] "Last synced…" warning before logging a dose, in the check-in too; spoken to screen readers
+      (`own_sync_medicines_a11y_test.dart`)
+- [x] `docs/qa/own-cloud-sync-clinical-review.md`: every rule and text to approve
 - [ ] A clinical reviewer reads the rules and the wording
 - [ ] Full device test sheet on all phone pairs
 
 **Then:** decide on the flag, with decision 10 settled.
+
+### What the work on medicines found
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| The medicines list kept the plan from before a sync while it was open: a drift stream hands on the rows it read last | The list is read again each time | `reload_test.dart` |
+| A dose marked in the check-in was in no list, so it could be taken again | A row of its own, named on the doses still open | `today_doses_test.dart`, `ui/medicines_test.dart` |
+| The check-in asked about medicines that were stopped | Only those still taken | `report_flow.dart` |
+| A slot that a clock change makes twice was listed twice | Once | `dose_schedule_test.dart` |
+| A mark could not be taken back, and the dose history could not be opened | Undo and Dose history in the sheet of a dose | `ui/medicines_test.dart` |
 
 ## Phase 7: comfort (optional)
 

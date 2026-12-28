@@ -225,7 +225,7 @@ iPhone to iCloud to another iPhone.
 | Records, prescriptions, care team, profile card | Edit different fields | Both edits kept |
 | | Edit the same field | Newer wins |
 | A medicine | Edit its notes on one, dose on the other | Both kept |
-| | Both change dose or schedule | Newer is used and **the patient is asked**. Name, dose, schedule, start and end move as one block, so half of each plan is never mixed |
+| | Both change dose or schedule | Newer is used and **the patient is asked**, with both plans in full, also on the medicines screen. Name, dose, schedule, start and end move as one block, so half of each plan is never mixed |
 | Allergy, condition, emergency contact, medicine | Deleted on one, edited on the other | **Kept**, and the patient is asked. An extra allergy is safer than a missing one |
 | Anything else | Deleted on one, edited on the other | The later action wins |
 | Primary emergency contact | Two after merging | The newer stays primary |
@@ -242,13 +242,26 @@ edit would lose to the other version.
 
 ### Doses
 
-- The same slot marked **taken** on both phones counts once. The history shows both times, because it may be a real
-  double dose.
-- **Taken** on one and **skipped, missed or snoozed** on the other, when neither phone had seen the other's entry:
-  shown as taken, with "Recorded differently on your phones". Today's rule, the latest `recordedAt` for a slot wins,
-  could hide a taken dose, so the reading rule in `modules/medications` changes with this phase.
-- If medicines sync and this phone has not synced for over an hour, today's medicines show "Last synced 3 h ago. Doses
-  logged on your other phone may be missing", before a dose can be logged. It informs and never blocks logging.
+Entries are only ever added. An entry made by someone who saw another one names it (`parent_event_id`) and counts
+instead of it. An undo is an entry too (`outcome` = `correction`). The rule is `DoseLog` in `modules/medications`, and
+it holds without sync as well.
+
+- Entries that do not know of each other all stand, in this order: **taken, snoozed, skipped, missed**. The first one
+  counts, because a taken dose that reads as open is taken again.
+- The same slot marked **taken** on both phones counts once. Both times are shown, because it may be a real double dose.
+- **Taken** on one and **skipped, missed or snoozed** on the other: shown as taken, with "Recorded differently: Taken
+  08:02, Skipped 08:05". The patient is asked which is right, and the answer ends it on both phones. (The first design
+  said "Recorded differently on your phones". It can also happen on one phone, so the text names no phones.)
+- A dose keeps the name and amount it was logged for (`dose_events.medication_name`, `dose_amount`; empty in entries
+  from before). A dose logged at a time that is not in the plan, from the check-in or from a plan that changed
+  meanwhile, is a row of its own, and the doses still open that day name it.
+- `recorded_at` and `snooze_until` are moments (UTC). `scheduled_at` is the time on the patient's clock, so 08:00 stays
+  the same dose on a phone in another time zone.
+- If medicines sync and this phone has not synced for over an hour, today's medicines, the sheet of a dose and the
+  check-in show "Last synced 3 hours ago. Doses logged on your other phone may be missing", with "Sync now". It informs
+  and never blocks logging. With two clouds the one that is furthest behind counts.
+- Balsm sends **no notifications** about doses and keeps **no stock count**. The to-take list is the only reminder; it
+  is built again after every sync.
 
 ### Deletion that really removes
 
