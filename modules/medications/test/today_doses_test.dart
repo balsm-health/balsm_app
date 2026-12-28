@@ -305,16 +305,16 @@ void main() {
       expect((await today()).map((d) => (d.scheduledAt, d.isMaybeTaken)), [(at(8), false)]);
     });
 
-    test('the entry made last is the one that counts', () async {
+    test('a taken dose counts though it was skipped on another phone', () async {
       await dao.insertDoseEvent(testEvent('t', med(), at(8), DoseOutcome.taken, recordedAt: at(8, 2)));
       await dao.insertDoseEvent(testEvent('s', med(), at(8), DoseOutcome.skipped, recordedAt: at(8, 5)));
-      expect((await today()).single.log.standing.map((e) => e.outcome), [DoseOutcome.skipped]);
+      expect((await today()).single.log.standing.map((e) => e.outcome), [DoseOutcome.taken, DoseOutcome.skipped]);
     });
 
-    test('and it is the one that adherence counts', () async {
+    test('and adherence counts it', () async {
       await dao.insertDoseEvent(testEvent('t', med(), at(8), DoseOutcome.taken, recordedAt: at(8, 2)));
       await dao.insertDoseEvent(testEvent('s', med(), at(8), DoseOutcome.skipped, recordedAt: at(8, 5)));
-      expect((await container.read(weekAdherenceProvider.future)).taken, 0);
+      expect((await container.read(weekAdherenceProvider.future)).taken, 1);
     });
 
     test('a dose has the name and amount of the plan', () async {

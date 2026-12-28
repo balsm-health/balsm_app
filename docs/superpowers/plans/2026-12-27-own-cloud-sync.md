@@ -455,15 +455,15 @@ All fixed before phase 7, each with a test that failed first.
 | A medicine stopped on both phones was asked about; a dose this phone could not store was not said | No question; "Doses … may be missing" | `item_merge_test.dart`, `ui/dose_rules_test.dart` |
 | Texts promised reminders the app does not send | Corrected in the app; see decision 18 | |
 
-**With `own_cloud_sync` off** the medicines screens are as they were before phase 6: `syncedDoseRulesProvider` picks the
-rules, tested for both. What everyone gets, whatever the flag says:
+**With `own_cloud_sync` off** the medicines screens look as they did before phase 6: `syncedDoseRulesProvider` picks
+what is shown and asked. What counts for a dose never depends on the flag (`DoseLog`, `doses_after_sync_test.dart`). What everyone gets, whatever the flag says:
 
 - To be seen, each with its own changelog note: the check-in does not ask about stopped medicines; a form that was open
   during a change does not undo it; amounts in Arabic; the texts about reminders and "Balsm doesn't ring"; a logged
   dose keeps its amount, and the list shows the plan as it is now.
 - Not to be seen: the list is read again when the app comes back and after a sync; the time a dose was logged is stored
   in UTC; a time that a clock change makes twice is listed once; the name and amount of a dose, and the entry that a
-  correction belongs to, are stored; a correction is called "Undone" in the history, which only the new rules can make.
+  correction belongs to, are stored.
 
 ## Phase 7: comfort (optional)
 

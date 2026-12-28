@@ -2,7 +2,7 @@
 
 **Nobody has approved this yet.** It lists every rule and every text about medicines and doses that sync between a
 patient's own phones brings, so that a clinician can say yes, no, or "say it like this". Sync is switched off for
-patients until that is done, and with it every rule here: without sync the medicines screens work as they did before.
+patients until that is done: where it was never on, the medicines screens work as they did before.
 All medicines here are invented.
 
 ## What to know first
@@ -45,8 +45,10 @@ All medicines here are invented.
 | 12 | A taken dose has no "Skip" or "Snooze", only "Undo" | | One wrong tap cannot turn a taken dose into an open one | ☐ |
 | 13 | Nothing is ever deleted from the dose history. Undone and replaced entries stay and say "No longer counts" | | | ☐ |
 
-With sync switched off, none of rules 7 to 16 holds: the entry that was logged last wins, a tap on a logged dose opens
-"Edit", and doses logged in the check-in are not in today's list, as before.
+With sync switched off, a tap on a logged dose opens "Edit" and doses logged in the check-in are not in today's list, as
+before. What counts for a dose does **not** change with the switch: rules 7 to 11a hold for what two phones stored while
+sync was on, because sync may be switched off later and a taken dose must not read as open. A dose from before sync has
+one entry, which counts as it always did.
 
 ### When a dose and the plan do not fit
 

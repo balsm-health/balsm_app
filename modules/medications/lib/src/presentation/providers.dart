@@ -21,10 +21,11 @@ final medicationListProvider = StreamProvider<List<Medication>>((ref) {
   return ref.watch(medicationsDataSourceProvider).watchAll(scope: profileId);
 });
 
-/// Whether doses are read and shown by the rules for phones that log the same
-/// medicine: every entry counts until one answers it, and what was logged
-/// outside the plan is shown. They come with own-cloud sync, and not without
-/// it, until the clinical review approved them (docs/feature-flags.md).
+/// Whether doses are shown and asked about by the rules for phones that log
+/// the same medicine: what was logged outside the plan is listed, and a logged
+/// dose can be changed. They come with own-cloud sync, and not without it,
+/// until the clinical review approved them (docs/feature-flags.md). Whether a
+/// dose was taken does not depend on it: [DoseLog] reads what is stored.
 final syncedDoseRulesProvider = Provider<bool>((ref) {
   final flags = ref.watch(featureFlagsProvider)..addListener(ref.invalidateSelf);
   ref.onDispose(() => flags.removeListener(ref.invalidateSelf));
@@ -71,12 +72,11 @@ class TodayDose {
     required this.medication,
     required this.scheduledAt,
     Iterable<DoseEvent> entries = const [],
-    DoseLog? log,
     this.isInPlan = true,
     this.isShownAsLogged = true,
     this.logged = const [],
     this.alike = const [],
-  }) : log = log ?? DoseLog(entries);
+  }) : log = DoseLog(entries);
 
   final Medication medication;
   final DateTime scheduledAt;
@@ -180,7 +180,7 @@ final todayDosesProvider = FutureProvider<List<TodayDose>>((ref) async {
             (at) => TodayDose(
               medication: e.medication,
               scheduledAt: at,
-              log: DoseLog.latest(e.slots[at] ?? const []),
+              entries: e.slots[at] ?? const [],
               isShownAsLogged: false,
             ),
           ),
@@ -225,7 +225,6 @@ final weekAdherenceProvider = FutureProvider<WeekAdherence>((ref) async {
   final profileId = ref.watch(currentProfileIdProvider);
   if (profileId == null) return const WeekAdherence(scheduled: 0, taken: 0);
   final dao = ref.watch(medicationsDataSourceProvider);
-  final read = ref.watch(syncedDoseRulesProvider) ? DoseLog.new : DoseLog.latest;
   final meds = await dao.findAll(scope: profileId);
 
   final now = DateTime.now();
@@ -242,7 +241,7 @@ final weekAdherenceProvider = FutureProvider<WeekAdherence>((ref) async {
         .expand((dayStart) => dosesOn(med, dayStart))
         .toList();
     scheduled += slots.length;
-    taken += slots.where((at) => read(entries[at] ?? const []).outcome == DoseOutcome.taken).length;
+    taken += slots.where((at) => DoseLog(entries[at] ?? const []).outcome == DoseOutcome.taken).length;
   }
   return WeekAdherence(scheduled: scheduled, taken: taken);
 });

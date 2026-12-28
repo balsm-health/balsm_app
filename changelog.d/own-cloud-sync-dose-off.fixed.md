@@ -1,0 +1,1 @@
+If sync between your own phones is turned off again, a dose you marked as taken on two phones still shows as taken, whatever you answered when Balsm asked about it ([#230](https://github.com/balsm-health/balsm_app/pull/230))
