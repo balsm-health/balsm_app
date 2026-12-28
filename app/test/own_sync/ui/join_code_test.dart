@@ -141,7 +141,7 @@ void main() {
       );
       await tapId(tester, 'open');
       await tapId(tester, 'ownSync.code.show');
-      expect(find.text('No internet connection. Nothing was changed.'), findsOneWidget);
+      expect(find.text('No internet. Nothing was changed.'), findsOneWidget);
     });
   });
 

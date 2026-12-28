@@ -200,7 +200,7 @@ void main() {
       final screen = await open(tester, syncing(careForAll));
       screen.sync.fails = const SyncOfflineException();
       await save(tester);
-      expect(find.text('No internet connection. Nothing was changed.'), findsOneWidget);
+      expect(find.text('No internet. Nothing was changed.'), findsOneWidget);
     });
 
     testWidgets('"Use the same as all profiles" removes the own choice', (tester) async {
@@ -517,13 +517,22 @@ void main() {
       expect(screen.sync.asked, ['choose on care for all']);
     });
 
-    testWidgets('a failure after that breaks nothing', (tester) async {
+    testWidgets('a failure after that is told', (tester) async {
       final (screen, holds) = await saving(tester);
       await close(tester);
       screen.sync.fails = const SyncOfflineException();
       holds.complete();
       await SyncScreen.settle(tester);
-      expect(tester.takeException(), isNull);
+      expect(find.text('Not saved: Care team'), findsOneWidget);
+    });
+
+    testWidgets('with the reason', (tester) async {
+      final (screen, holds) = await saving(tester);
+      await close(tester);
+      screen.sync.fails = const SyncOfflineException();
+      holds.complete();
+      await SyncScreen.settle(tester);
+      expect(find.text('No internet. Nothing was changed.'), findsOneWidget);
     });
   });
 

@@ -545,3 +545,4 @@ design: the main button says "Syncing…". The card with Stop stays in set-up an
 What will happen, and what went wrong, is said shortly in the row of the cloud it is about, not in boxes under the list.
 Design update of 2026-12-28 (`storage.jsx` so9): a kind says "Backup · Synced 5 min ago" without place names, which only a screen reader still hears; a cloud losing its copy says so in red in its row.
 The sheet can be closed while a choice is saved: the choice is kept on the phone first, and the run goes on without the sheet. Set-up and joining still stay open until they are done.
+Choices are made one after the other, and a move looks again at what is chosen right before it takes the data off the former cloud (`_inTurn`, `moving_between_clouds_test.dart`).

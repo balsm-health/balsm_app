@@ -28,16 +28,17 @@ class OwnSyncSteadyText extends StatelessWidget {
   final bool isWarning;
 
   static const double _signSize = 13;
-  static const double _signRoom = _signSize + 5;
+  static const double _gap = 5;
   TextStyle get _bold => style.copyWith(fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
+    final sign = MediaQuery.textScalerOf(context).scale(_signSize);
     final shown = isWarning
         ? Row(
             children: [
-              ExcludeSemantics(child: Icon(LucideIcons.triangleAlert, size: _signSize, color: style.color)),
-              const SizedBox(width: _signRoom - _signSize),
+              ExcludeSemantics(child: Icon(LucideIcons.triangleAlert, size: sign, color: style.color)),
+              const SizedBox(width: _gap),
               Expanded(child: Text(text, style: _bold)),
             ],
           )
@@ -51,7 +52,7 @@ class OwnSyncSteadyText extends StatelessWidget {
     if (others.isEmpty) return both;
     return LayoutBuilder(
       builder: (context, box) {
-        final longest = others.map((o) => _heightOf(context, o, _bold, box.maxWidth - _signRoom)).reduce(math.max);
+        final longest = others.map((o) => _heightOf(context, o, _bold, box.maxWidth - sign - _gap)).reduce(math.max);
         return ConstrainedBox(
           constraints: BoxConstraints(minHeight: _heightOf(context, title, titleStyle, box.maxWidth) + longest),
           child: both,

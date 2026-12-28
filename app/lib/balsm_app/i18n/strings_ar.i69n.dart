@@ -7590,13 +7590,16 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get ks_backup => "نسخة احتياطية";
   String get ks_no_backup => "دون نسخة احتياطية";
   String get ks_none => "غير منسوخ أو مُزامَن";
-  String ed_moving(String cloud) => "يُحذف بعد وصوله كله إلى $cloud";
+  String ed_moving(String cloud) => "تُحذف بعد وصول الكل إلى $cloud";
   String get ed_connected => "مربوط";
   String get ed_some_people => "تتم المزامنة لبعض هذه الملفات";
   String get ed_some_kinds => "تتم مزامنة بعض الأنواع هنا";
   String get ed_iphone => "على آيفون فقط";
   String get ed_soon => "قريبًا";
-  String get ed_will_go_files => "تُحذف عند الحفظ. تلزم مزامنة هواتفك أولًا";
+  String get ed_gone => "تُحذف عند الحفظ";
+  String get ed_gone_sync => "تُحذف نسخة المزامنة عند الحفظ";
+  String get ed_phones_first => "تلزم مزامنة هواتفك أولًا";
+  String ed_failed(String kind) => "لم يُحفظ: $kind";
   String ed_who(String names) => "لـ $names";
   String get ed_differ => "اختياراتهم مختلفة. تحديد سحابة يجعلها واحدة فيها.";
   String get ed_save => "حفظ ومزامنة";
@@ -7698,7 +7701,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "على هاتفك الآخر إصدار أحدث من بلسم. يلزم تحديث بلسم هنا أولًا.";
   String er_denied(String cloud) =>
       "يحتاج بلسم إلى مجلده المخفي في $cloud الخاص بك. لم يتغيّر شيء.";
-  String get er_offline => "لا يوجد اتصال بالإنترنت. لم يتغيّر شيء.";
+  String get er_offline => "لا يوجد إنترنت. لم يتغيّر شيء.";
   String er_signed_out(String cloud) =>
       "تم تسجيل الخروج من $cloud. يلزم الربط مرة أخرى.";
   String get er_icloud_out =>
@@ -8204,8 +8207,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ed_iphone;
       case 'ed_soon':
         return ed_soon;
-      case 'ed_will_go_files':
-        return ed_will_go_files;
+      case 'ed_gone':
+        return ed_gone;
+      case 'ed_gone_sync':
+        return ed_gone_sync;
+      case 'ed_phones_first':
+        return ed_phones_first;
+      case 'ed_failed':
+        return ed_failed;
       case 'ed_who':
         return ed_who;
       case 'ed_differ':

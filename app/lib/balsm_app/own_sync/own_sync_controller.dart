@@ -127,6 +127,16 @@ class OwnSyncController extends Notifier<OwnSync> {
     return result;
   }
 
+  Future<void> _lastChoice = Future.value();
+
+  /// Choices one after the other, each with the notes of the moves it changes:
+  /// a move that ends must see what the patient chose meanwhile.
+  Future<T> _inTurn<T>(Future<T> Function() body) {
+    final result = _lastChoice.then((_) => body());
+    _lastChoice = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
   /// Reads everything the screens show again. Sends nothing.
   Future<void> refresh() async {
     final work = _work;
@@ -337,8 +347,9 @@ class OwnSyncController extends Notifier<OwnSync> {
   }
 
   /// Joins [copy], after the patient said it is theirs and saw what will
-  /// arrive and be sent.
-  Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys) async {
+  /// arrive and be sent. Without [waits] it is over once the copy is joined,
+  /// and its first sync goes on by itself.
+  Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys, {bool waits = true}) async {
     await _working(cloud, (work, watch) async {
       await work.engine.agree(SyncPolicy.selfProfile);
       await work.ports.vault.write(copy.setId, keys);
@@ -346,7 +357,9 @@ class OwnSyncController extends Notifier<OwnSync> {
       await work.engine.join(cloud: cloud.id, setId: copy.setId, account: copy.account, watch: watch);
       await work.ports.prefs.setJoined(copy.setId);
     });
-    if (!state.isStopped) await syncOnWifi();
+    if (state.isStopped) return;
+    if (waits) return syncOnWifi();
+    unawaited(_quietly(syncOnWifi));
   }
 
   /// This phone lost the key, or never had it: [keys] opened the copy.
@@ -510,13 +523,19 @@ class OwnSyncController extends Notifier<OwnSync> {
     });
     if (work.isEnded || !ref.mounted) return false;
     // The patient may have chosen again meanwhile.
-    final done = (await work.moves.all()).where(arrived.contains).toList();
-    // First the choice, then the note of it: cut short in between, the choice
-    // is made again, which changes nothing.
-    await Future.forEach(done, (move) => _choosing(move.from.keys, move.kinds, move.profiles, isOn: false));
-    await work.moves.keep((await work.moves.all()).where((m) => !done.contains(m) && !over.contains(m)));
-    await refresh();
-    return done.isNotEmpty;
+    return _inTurn(() async {
+      await refresh();
+      if (work.isEnded || !ref.mounted) return false;
+      final now = await work.moves.all();
+      over.addAll(now.where((m) => !_isStillMeant(m)));
+      final done = now.where((m) => arrived.contains(m) && !over.contains(m)).toList();
+      // First the choice, then the note of it: cut short in between, the
+      // choice is made again, which changes nothing.
+      await Future.forEach(done, (move) => _choosing(move.from.keys, move.kinds, move.profiles, isOn: false));
+      await work.moves.keep(now.where((m) => !done.contains(m) && !over.contains(m)));
+      await refresh();
+      return done.isNotEmpty;
+    });
   }
 
   /// Not when the new cloud was turned off for them, or either copy changed.
@@ -603,14 +622,16 @@ class OwnSyncController extends Notifier<OwnSync> {
             if (state.clouds[cloud]?.setId case final setId?) cloud: setId,
         };
     final isMove = on.isNotEmpty && off.isNotEmpty;
-    // Noted first: cut short before anything is on in the new cloud, there is
-    // nothing to move, and the note goes.
-    await work.moves.keep([
-      ...await _movesWithout(kinds, profiles, clouds.keys),
-      if (isMove) OwnSyncMove(kinds: kinds.toSet(), profiles: profiles, from: copies(off), to: copies(on)),
-    ]);
-    await _choosing(on, kinds, profiles, isOn: true);
-    if (!isMove) await _choosing(off, kinds, profiles, isOn: false);
+    await _inTurn(() async {
+      // Noted first: cut short before anything is on in the new cloud, there
+      // is nothing to move, and the note goes.
+      await work.moves.keep([
+        ...await _movesWithout(kinds, profiles, clouds.keys),
+        if (isMove) OwnSyncMove(kinds: kinds.toSet(), profiles: profiles, from: copies(off), to: copies(on)),
+      ]);
+      await _choosing(on, kinds, profiles, isOn: true);
+      if (!isMove) await _choosing(off, kinds, profiles, isOn: false);
+    });
     await syncOnWifi();
   }
 
@@ -640,11 +661,14 @@ class OwnSyncController extends Notifier<OwnSync> {
   Future<void> followAll(Iterable<SyncKind> kinds, Set<String> profiles) async {
     final work = _mustWork;
     final mayTakePart = await _mayTakePart(work);
-    await work.moves.keep(await _movesWithout(kinds, profiles, state.clouds.keys));
-    await _changeChoices(
-      state.clouds.keys,
-      (_, policy, edits) => policy.followingAll(edits, kinds: kinds, profiles: profiles, mayTakePart: mayTakePart),
-    );
+    final isChanged = await _inTurn(() async {
+      await work.moves.keep(await _movesWithout(kinds, profiles, state.clouds.keys));
+      return _editChoices(
+        state.clouds.keys,
+        (_, policy, edits) => policy.followingAll(edits, kinds: kinds, profiles: profiles, mayTakePart: mayTakePart),
+      );
+    });
+    if (isChanged) await syncOnWifi();
   }
 
   /// "Add new profiles automatically". Kept for clouds set up later, too.

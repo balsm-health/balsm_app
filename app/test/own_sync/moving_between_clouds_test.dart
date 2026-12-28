@@ -265,6 +265,33 @@ void main() {
     expect(isChosenIn(drive), isTrue);
   });
 
+  group('the new cloud turned off while it is being checked', () {
+    for (final (name, delay) in [
+      ('at once', Duration.zero),
+      ('and the check is slow', const Duration(milliseconds: 60)),
+    ]) {
+      for (final look in [1, 2, 3, 4]) {
+        test('leaves the former one as the patient saw it, at look $look, $name', () async {
+          var looks = 0;
+          Future<void>? choice;
+          var wasInDrive = true;
+          inICloud.onCall = (call, {required done}) {
+            // Once Drive is off on the screen too, the move is over.
+            wasInDrive = choice == null ? isChosenIn(drive) : wasInDrive;
+            looks += call == 'changes' && !done ? 1 : 0;
+            choice ??= looks == look ? a.controller.choose({icloud: false}, [SyncKind.care]) : null;
+            return looks == look ? Future<void>.delayed(delay) : null;
+          };
+          await move();
+          await (choice ?? a.controller.choose({icloud: false}, [SyncKind.care]));
+          repair(inICloud);
+          await a.controller.syncNow();
+          expect(isChosenIn(drive), wasInDrive);
+        });
+      }
+    }
+  });
+
   group('killed at any point', () {
     // From here on the phone does nothing any more.
     void killAfter(int calls) {

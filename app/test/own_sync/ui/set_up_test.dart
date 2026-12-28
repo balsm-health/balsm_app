@@ -52,7 +52,7 @@ void main() {
 
   testWidgets('being offline is said', (tester) async {
     await open(tester, prepare: (sync) => sync.fails = const SyncOfflineException());
-    expect(find.text('No internet connection. Nothing was changed.'), findsOneWidget);
+    expect(find.text('No internet. Nothing was changed.'), findsOneWidget);
   });
 
   group('turning on', () {

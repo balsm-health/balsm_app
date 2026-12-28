@@ -132,13 +132,15 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final draft = _view.value.draft;
     _view.value = _View(draft: draft, isBusy: true);
     final clouds = ref.read(ownSyncProvider).clouds.keys;
+    final (s, kind) = (this.s, _scope?.label(this.s.strings.storage));
+    // Still there when this sheet is not.
+    final app = Navigator.of(context, rootNavigator: true);
     String? error;
     try {
       await body(ref.read(ownSyncProvider.notifier));
     } on Object catch (e) {
-      // Closed meanwhile: Storage & cloud says how it went.
-      if (!mounted) return;
       error = s.cloudError(e, cloud ?? (clouds.length == 1 ? clouds.single : null));
+      if (!mounted) return _tellLater(app, s, kind: kind, error: error);
     }
     if (!mounted) return;
     // Saved, nothing is left to save.
@@ -154,6 +156,24 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final line =
         error ?? s.kindStateLine(now, _kinds, everyone: ref.read(ownSyncPeopleProvider)) ?? s.strings.own_sync.ed_saved;
     ScreenReader.announce(context, line);
+  }
+
+  /// Closed meanwhile, the patient would take it for saved.
+  static Future<void> _tellLater(
+    NavigatorState app,
+    PatientAppState s, {
+    required String? kind,
+    required String error,
+  }) async {
+    if (!app.mounted) return;
+    await askOwnSync<void>(
+      app.context,
+      s,
+      title: s.strings.own_sync.ed_failed(kind ?? s.strings.storage.store_all_data),
+      body: error,
+      answers: const [],
+      cancel: s.strings.storage.pd_done,
+    );
   }
 
   Future<void> _save() async {
@@ -181,7 +201,12 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     return _people.where((p) => !left.contains(p)).toList();
   }
 
+  bool _hasLeft = false;
+
   void _leave({bool closes = false}) {
+    // Closed by hand just as a save ended: the sheet below stays.
+    if (_hasLeft) return;
+    _hasLeft = true;
     final onBack = widget.onBack;
     onBack == null || closes ? Navigator.pop(context) : onBack();
   }
@@ -412,13 +437,14 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
     final error = view.failedIn.contains(cloud) ? view.error : null;
     // With people picked, it says for whom.
     String will(String what) => _people.isEmpty ? what : '$what ${t.ed_who(_people.names(s))}';
-    final goes = will(hasBackup ? t.ed_will_go_sync : t.ed_will_go);
-    final gone = hasFiles ? t.ed_will_go_files : goes;
+    final gone = hasFiles
+        ? '${will(hasBackup ? t.ed_gone_sync : t.ed_gone)}. ${t.ed_phones_first}'
+        : will(hasBackup ? t.ed_will_go_sync : t.ed_will_go);
     final others = sync.clouds.keys.where((c) => c != cloud);
     final toward = others.where((c) => view.draft[c] ?? false).firstOrNull;
     String statusFor(bool? draft, {StorageTarget? target}) => switch ((draft, saved)) {
           (true, _) => [will(t.ed_will), stop].nonNulls.join(' · '),
-          (false, _) when target != null => [t.ed_moving(s.cloudName(target)), stop].nonNulls.join(' · '),
+          (false, _) when target != null => [will(t.ed_moving(s.cloudName(target))), stop].nonNulls.join(' · '),
           (false, _) => [gone, stop].nonNulls.join(' · '),
           _ when stop != null => stop,
           (null, _) when next != null => t.ed_moving(s.cloudName(next)),

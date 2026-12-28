@@ -244,7 +244,8 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
   Future<void> _join(_Join step) async {
     _show(const _Working());
     try {
-      await _controller.join(_cloud, step.found.copy!, step.keys);
+      // Its first sync may take long: that goes on without this sheet.
+      await _controller.join(_cloud, step.found.copy!, step.keys, waits: false);
       if (mounted) Navigator.pop(context, OwnSyncSetUp.joined);
     } on Object catch (e) {
       _show(step);

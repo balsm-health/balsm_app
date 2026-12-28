@@ -186,7 +186,7 @@ class RecordingSync extends OwnSyncController {
   Future<void> turnOn(StorageTarget cloud, {String? password}) =>
       _ask(password == null ? 'turn on without password' : 'turn on');
   @override
-  Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys) => _ask('join');
+  Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys, {bool waits = true}) => _ask('join');
 
   /// Whether the code can be taken out of the cloud.
   bool canWithdraw = true;

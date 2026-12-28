@@ -569,7 +569,7 @@ void main() {
       final screen = await cloud(tester, syncing(careForAll));
       screen.sync.fails = const SyncOfflineException();
       await tapId(tester, 'ownSync.now');
-      expect(find.text('No internet connection. Nothing was changed.'), findsOneWidget);
+      expect(find.text('No internet. Nothing was changed.'), findsOneWidget);
     });
   });
 }

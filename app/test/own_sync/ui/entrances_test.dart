@@ -163,7 +163,7 @@ void main() {
       final screen = await open(tester, own);
       screen.sync.fails = const SyncOfflineException();
       await tapId(tester, 'ownSync.now');
-      expect(find.text('No internet connection. Nothing was changed.').hitTestable(), findsOneWidget);
+      expect(find.text('No internet. Nothing was changed.').hitTestable(), findsOneWidget);
     });
   });
 

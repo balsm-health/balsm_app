@@ -7225,7 +7225,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get ed_some_kinds => "Some kinds sync here";
   String get ed_iphone => "Only on iPhone";
   String get ed_soon => "Coming soon";
-  String get ed_will_go_files => "Deleted on save. Sync all phones first";
+  String get ed_gone => "Deleted on save";
+  String get ed_gone_sync => "Sync copy deleted on save";
+  String get ed_phones_first => "Sync all phones first";
+  String ed_failed(String kind) => "Not saved: $kind";
   String ed_who(String names) => "for $names";
   String get ed_differ =>
       "Their choices differ. Tick a cloud to make them the same there.";
@@ -7327,7 +7330,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "Your other phone has a newer Balsm. Update Balsm here first.";
   String er_denied(String cloud) =>
       "Balsm needs access to its own hidden folder in your $cloud. Nothing was changed.";
-  String get er_offline => "No internet connection. Nothing was changed.";
+  String get er_offline => "No internet. Nothing was changed.";
   String er_signed_out(String cloud) =>
       "You’re signed out of $cloud. Connect again.";
   String get er_icloud_out =>
@@ -7825,8 +7828,14 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ed_iphone;
       case 'ed_soon':
         return ed_soon;
-      case 'ed_will_go_files':
-        return ed_will_go_files;
+      case 'ed_gone':
+        return ed_gone;
+      case 'ed_gone_sync':
+        return ed_gone_sync;
+      case 'ed_phones_first':
+        return ed_phones_first;
+      case 'ed_failed':
+        return ed_failed;
       case 'ed_who':
         return ed_who;
       case 'ed_differ':
