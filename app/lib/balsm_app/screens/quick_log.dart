@@ -398,6 +398,10 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
     if (saving) return;
     setState(() => saving = true);
     final original = edit.checkIn;
+    // What the form gave before anything was touched: it shows some values
+    // rounded, and those were not changed by it.
+    final flow = _entryKey;
+    final opened = flow == null ? null : ref.read(quickLogEntryProvider(flow)).initial;
     final oldPhoto = original.photoRecordId;
     var photo = oldPhoto;
     if (!identical(capture.photoBytes, edit.initial.photoBytes)) {
@@ -413,21 +417,19 @@ class _QuickLogSheetState extends ConsumerState<_QuickLogSheet> {
     final stored = await ref.read(editCheckInReadingUseCaseProvider).call(
           original,
           edit.metric,
-          // Untouched it is what it opened with: a value shown in another unit
-          // does not come back exactly.
-          !_dirty
+          capture == opened
               ? original
               : CheckIn(
                   id: original.id,
                   healthProfileId: original.healthProfileId,
-                  recordedAt: capture.when ?? original.recordedAt,
+                  recordedAt: capture.when == opened?.when ? original.recordedAt : capture.when ?? original.recordedAt,
                   mood: capture.mood,
                   painLevel: capture.painLevel,
                   painSites: capture.painSites,
                   symptoms: capture.symptoms,
                   symptomDetails: capture.symptomDetails,
-                  vitals: capture.vitals,
-                  note: capture.note,
+                  vitals: capture.vitals == opened?.vitals ? original.vitals : capture.vitals,
+                  note: capture.note == opened?.note ? original.note : capture.note,
                   photoRecordId: photo,
                 ),
           symptom: edit.symptom,

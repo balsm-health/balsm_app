@@ -481,6 +481,25 @@ what is shown and asked. What counts for a dose never depends on the flag (`Dose
 another kind of Android activity for the whole app, and hiding the screen needs native code either way. The QR packages
 were in the app already.
 
+### What a review of phase 7 found
+
+Each with a test that failed first, or as noted.
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| Turning the flag off after use showed a taken dose as not taken | What counts for a dose is read from the entries (`DoseLog`), never from the flag | `doses_after_sync_test.dart`, `ui/doses_flag_off_test.dart` |
+| Each phone kept another of the same medicine: both stopped, no question | The answer is stored with the medicine it stopped; a circle of answers keeps the lowest id and asks again | `same_medicine_test.dart`, `medicines_round_trip_test.dart` |
+| Using a code could undo a password changed at the same moment | A code never touches the header; two header changes at once are both kept | `sync_join_code_test.dart`, `sync_header_race_test.dart` |
+| The key wrapped with a code stayed in the cloud for ten minutes or more | An object of its own, deleted before the key is given, or when the sheet closes | `sync_join_code_test.dart` |
+| A good code was ignored after a connection error | Only a refused code is remembered | `ui/join_code_test.dart` |
+| "No longer works" was said although the code could not be stopped; hints for a camera that may not be used | Said only once it is so; typing is offered instead | `ui/join_code_test.dart` |
+| A dose logged as Taken and Skipped was a plain "Logged as taken" in the check-in | "Recorded differently" with it; "Undo all" for more than two | `ui/dose_rules_test.dart` |
+| With the flag off, Dose history had lost "Corrected" and its line | Both are back while it is off | `dose_history_test.dart` |
+| Saving a height, a note or a first weight wrote back the other phone's weight or height: the forms show some values rounded, or opened empty | What was not typed is not written (growth, check-in, medical profile). Pregnancy visit and records already held | `ui/edit_meanwhile_forms_test.dart` |
+
+**Known limit.** One phone kept a medicine by the answer, while the other, before it synced, removed just that one with an
+ordinary "Delete": both are stopped, and nothing tells that from a later deletion that was meant.
+
 ## What is open for the user
 
 **Before patients get it**
@@ -493,7 +512,12 @@ were in the app already.
 - [ ] The website's privacy policy, the App Store privacy labels and the Play Data safety form
 - [ ] Apple: `SyncObject` with its three fields deployed to Production, then the iCloud rows again with a TestFlight build
 - [ ] Google: the Drive quota of our project, and whether use above it is charged
-- [ ] A native Arabic reviewer: the table in phase 2, and the texts `jc_*` and `js_*` of phase 7
+- [ ] A native Arabic reviewer: the table in phase 2, the texts `jc_*` and `js_*` of phase 7, and
+      `md_same_both`, `dose_undo_all`, `dose_undo_all_t` in `meds`
+- [ ] The camera text of iOS (`NSCameraUsageDescription`, `Info.plist` and `ar.lproj/InfoPlist.strings`) speaks only of
+      prescriptions and records. Proposed, not changed: "Balsm uses the camera so you can photograph a prescription or
+      health record, and scan a code from another phone." / «يستخدم بلسم الكاميرا لتصوير وصفة طبية أو سجل صحي، ولمسح رمز
+      من هاتف آخر.»
 - [ ] Turning on `own_cloud_sync`
 
 **To decide**

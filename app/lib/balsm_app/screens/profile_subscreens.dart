@@ -234,7 +234,9 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
   final height = TextEditingController();
   bool saving = false;
   bool saved = false;
-  /// The weight and height the form opened on, or last saved; null before.
+
+  /// The weight and height the form opened on, or last saved; null
+  /// while nothing is stored that it could show.
   ({String weight, String height})? _measurementsSince;
 
   /// Keys this screen's "Not sure" answer ([bloodUnsureProvider]).
@@ -368,9 +370,12 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
 
   void _seedMeasurements(HealthProfile? profile) {
     if (_measurementsSince != null || profile == null) return;
-    if (profile.weightKg case final weightKg?) weight.text = _fmtMeasure(weightKg);
-    if (profile.heightCm case final heightCm?) height.text = _fmtMeasure(heightCm);
-    _measurementsSince = (weight: weight.text.trim(), height: height.text.trim());
+    String textOf(double? measure) => measure == null ? '' : _fmtMeasure(measure);
+    final stored = (weight: textOf(profile.weightKg), height: textOf(profile.heightCm));
+    // It may arrive from another phone while the patient types.
+    if (weight.text.isEmpty) weight.text = stored.weight;
+    if (height.text.isEmpty) height.text = stored.height;
+    _measurementsSince = stored;
   }
 
   String _fmtMeasure(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
@@ -393,8 +398,9 @@ class _MedicalProfileScreenState extends ConsumerState<MedicalProfileScreen> {
     }
     setState(() => saving = true);
     // Only what was typed: the other may have come from another phone since.
-    final hasWeight = wText != _measurementsSince?.weight;
-    final hasHeight = hText != _measurementsSince?.height;
+    final since = _measurementsSince ?? (weight: '', height: '');
+    final hasWeight = wText != since.weight;
+    final hasHeight = hText != since.height;
     final result = await ref.read(updateHealthProfileUseCaseProvider).execute(
           userId: userId,
           profileId: widget.profileId,

@@ -60,6 +60,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
     }
     setState(() => _saving = true);
     final GrowthDraft(:day, :editing) = ref.read(growthDraftProvider(_form));
+    // Shown rounded: what was not typed is what it was.
+    double? edited(double? now, String text, double? opened) => text == _textOf(opened) ? opened : now;
     final result = editing == null
         ? await ref.read(recordGrowthEntryUseCaseProvider)(
             measuredOn: day,
@@ -71,8 +73,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         : await ref.read(updateGrowthEntryUseCaseProvider)(
             id: editing.id,
             measuredOn: day,
-            weightKg: w,
-            heightCm: h,
+            weightKg: edited(w, wText, editing.weightKg),
+            heightCm: edited(h, hText, editing.heightCm),
             now: DateTime.now(),
             profileId: widget.id,
             since: editing,
@@ -100,9 +102,11 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
     ref.read(growthDraftProvider(_form).notifier).reset();
   }
 
+  static String _textOf(double? measure) => measure == null ? '' : formatMeasure(measure);
+
   void _startEdit(GrowthEntry e) {
-    _weight.text = switch (e.weightKg) { final weightKg? => formatMeasure(weightKg), _ => '' };
-    _height.text = switch (e.heightCm) { final heightCm? => formatMeasure(heightCm), _ => '' };
+    _weight.text = _textOf(e.weightKg);
+    _height.text = _textOf(e.heightCm);
     ref.read(growthDraftProvider(_form).notifier).startEdit(e);
   }
 
