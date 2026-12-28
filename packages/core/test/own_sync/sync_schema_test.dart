@@ -146,6 +146,13 @@ void main() {
     expect(columns.map((c) => c.read<String>('name')), containsAll(['header', 'missing_since', 'gone']));
   });
 
+  test('and the one for files that nothing explains', () async {
+    await db.customStatement('ALTER TABLE own_sync_object DROP COLUMN unexplained_since');
+    await ensureSyncSchema(db);
+    final columns = await db.customSelect('PRAGMA table_info(own_sync_object)').get();
+    expect(columns.map((c) => c.read<String>('name')), contains('unexplained_since'));
+  });
+
   test('a changed trigger is put in place when the app opens', () async {
     const name = 'own_sync_allergy_insert';
     await db.customStatement('DROP TRIGGER $name');

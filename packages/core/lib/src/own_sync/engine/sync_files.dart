@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
@@ -12,15 +11,15 @@ import '../../domain/value_objects/user_id.dart';
 import '../crypto/sync_exceptions.dart';
 import '../crypto/sync_file_seal.dart';
 import '../crypto/sync_keys.dart';
-import '../merge/item_state.dart';
 import '../model/sync_entity.dart';
 import '../model/sync_table_map.dart';
 import '../store/sync_store.dart';
 import '../track/change_capture.dart';
 import '../track/file_refs.dart';
+import '../track/item_states.dart';
 import 'cloud_objects.dart';
+import 'file_presence.dart';
 import 'in_turn.dart';
-import 'sync_body.dart';
 import 'sync_watch.dart';
 
 /// Where the files of the records are on this phone.
@@ -74,7 +73,8 @@ class SyncFiles {
         _now = now,
         _watch = watch,
         _mayTransfer = mayTransfer,
-        _refs = FileRefs(_db, _userId);
+        _refs = FileRefs(_db, _userId),
+        _presence = FilePresence(_db, _userId, _place.vault);
 
   final GeneratedDatabase _db;
   final String _userId;
@@ -89,6 +89,7 @@ class SyncFiles {
   /// Asked before every file: Wi-Fi may be gone since the run began.
   final Future<bool> Function() _mayTransfer;
   final FileRefs _refs;
+  final FilePresence _presence;
 
   late final SyncFileSeal _seal = SyncFileSeal(_keys);
   UserId get _owner => UserId.value(_userId);
@@ -152,62 +153,29 @@ class SyncFiles {
   /// Every file that items in [scopes] name, those that wait here or are in
   /// question between two phones included.
   Future<List<WantedFile>> wanted(Set<KindOfProfile> scopes) async {
-    // Of kinds of items only a newer app version knows, too.
-    final rows = await _db.customSelect(
-      'SELECT kind, profile, state FROM own_sync_version WHERE user_id = ? AND content = 1 '
-      'AND state LIKE ?',
-      variables: [Variable.withString(_userId), const Variable<String>('%"${SyncGroup.attachment}"%')],
-    ).get();
-    final named = rows
-        .map((r) => (scope: (kind: r.read<String>('kind'), profile: r.read<String>('profile')), row: r))
-        .where((r) => scopes.contains(r.scope))
-        .expand(
-          (r) => namedIn(ItemState.fromJson(jsonDecode(r.row.read<String>('state'))))
-              .map((f) => (scope: r.scope, file: f)),
-        )
-        .groupListsBy((n) => n.file.hash);
+    final named = (await ItemStates(_db, _userId).filesNamedIn(scopes)).groupListsBy((n) => n.hash);
     return inTurn(
       named.entries,
       (n) async => WantedFile(
         hash: n.key,
-        size: n.value.first.file.size,
-        tag: await _keys.tagOf('file|${n.key}'),
+        size: n.value.first.size,
+        tag: await fileTagOf(_keys, n.key),
         scopes: n.value.map((v) => v.scope).toSet(),
       ),
     );
   }
 
-  /// The files that any version of an item names. One filed under another kind
-  /// belongs to the copy there ([SyncBody]).
-  static Iterable<({String hash, int size})> namedIn(ItemState state) => state.withdrawn != null
-      ? const []
-      : (state.groups[SyncGroup.attachment] ?? const []).map((v) => FileRefs.namedBy(v.value)).nonNulls;
-
-  /// Paths of this account by content, as far as the file is there.
-  Future<Map<String, List<FileRef>>> _here() async {
-    final names = (await _place.vault.listAll()).where((f) => f.owner == _userId).map((f) => f.fileName).toSet();
-    return (await _refs.read())
-        .values
-        .where((r) => names.contains(vaultFileName(r.path)) && r.problem != FileProblem.unreadableHere)
-        .groupListsBy((r) => r.hash);
-  }
-
-  /// Rows that name a file which is not on this phone.
-  Future<List<FileRef>> _lacking(Map<String, List<FileRef>> here) async {
-    final inUse = await vaultFilesInUse(_db);
-    return (await _refs.read())
-        .values
-        .where((r) => inUse.contains(vaultFileName(r.path)))
-        .whereNot((r) => here[r.hash]?.any((h) => h.path == r.path) ?? false)
-        .toList();
-  }
+  /// The files that rows here name and only this cloud can still give, by tag:
+  /// whatever became of the record's kind, they stay until they are here.
+  Future<Map<String, FileRef>> onlyThere() async =>
+      _presence.onlyIn((await _objects.all()).map((o) => o.tag).toSet(), _keys);
 
   // Sending.
 
   /// Those of [wanted] that are here and not in the cloud. An item must not
   /// name one of them there yet.
   Future<List<WantedFile>> toSend(List<WantedFile> wanted) async {
-    final here = await _here();
+    final here = await _presence.here();
     final there = (await _objects.all()).map((o) => o.tag).toSet();
     final waiting = wanted
         .where((w) => !w.isTooLarge && here.containsKey(w.hash) && !there.contains(w.tag))
@@ -230,7 +198,7 @@ class SyncFiles {
       });
 
   Future<void> _send(WantedFile file) async {
-    final path = (await _here())[file.hash]!.first.path;
+    final path = (await _presence.here())[file.hash]!.first.path;
     final bytes = await _read(path);
     if (bytes == null) return _refs.setProblem(path, FileProblem.unreadableHere, at: _now());
     // Another file was put in its place: the next run looks at it anew.
@@ -259,16 +227,20 @@ class SyncFiles {
 
   // Fetching.
 
-  /// Fetches the files of [wanted] that this phone lacks. What it has under
+  /// Fetches the files of [wanted] that this phone lacks, and those of kinds
+  /// that do not sync any more before they leave the cloud. What it has under
   /// another record is copied.
   Future<void> fetch(List<WantedFile> wanted) async {
-    final here = await _here();
-    final byHash = Map.fromEntries(wanted.where((w) => !w.isTooLarge).map((w) => MapEntry(w.hash, w)));
+    final here = await _presence.here();
+    final tags = {
+      ...(await onlyThere()).map((tag, ref) => MapEntry(ref.hash, tag)),
+      ...Map.fromEntries(wanted.map((w) => MapEntry(w.hash, w.tag))),
+    };
     final recent = await _refs.triedSince(_now().subtract(_patience));
     final objects = (await _objects.all()).groupListsBy((o) => o.tag);
-    final lacking = (await _lacking(here))
-        .where((r) => byHash.containsKey(r.hash) && !recent.contains(r.path))
-        .where((r) => here.containsKey(r.hash) || objects.containsKey(byHash[r.hash]!.tag))
+    final lacking = (await _presence.lacking(here))
+        .where((r) => r.size <= kSyncFileLimit && tags.containsKey(r.hash) && !recent.contains(r.path))
+        .where((r) => here.containsKey(r.hash) || objects.containsKey(tags[r.hash]))
         .sortedBy<num>((r) => r.size);
     await Future.forEach(lacking.indexed, (l) async {
       final (index, ref) = l;
@@ -278,7 +250,7 @@ class SyncFiles {
       if (kept != null && await _isIt(kept, ref)) return _keep(ref, kept);
       if (!await _mayTransfer()) return;
       try {
-        await _fetch(ref, objects[byHash[ref.hash]!.tag] ?? const []);
+        await _fetch(ref, objects[tags[ref.hash]] ?? const []);
       } on SyncStoreFailedException {
         // At the next run.
       }
@@ -328,7 +300,11 @@ class SyncFiles {
   /// Removes from the cloud the files that were named and are not any more,
   /// what of an upload nobody wants is left, and second copies of one file.
   /// [wanted] names all that belong to the copy, whether they may sync now or
-  /// not.
+  /// not. Only when everything was read: a record that was not may name one.
+  ///
+  /// A file goes at once only if it is on this phone, or the record that had
+  /// it here is gone. Any other may be the only copy there is: it stays while
+  /// a record here waits for it, and else for [orphanedAfter] ([removeOrphans]).
   Future<void> removeUnwanted(List<WantedFile> wanted) async {
     final tags = wanted.map((w) => w.tag).toSet();
     final begun = await _allBegun();
@@ -337,10 +313,9 @@ class SyncFiles {
       await _forgetBegun(b.tag, b.name);
     });
     final all = await _objects.all();
-    await inTurn(
-      all.where((o) => o.isMerged && o.content == _isFile && !tags.contains(o.tag)),
-      _objects.remove,
-    );
+    final unwanted = all.where((o) => o.isMerged && o.content == _isFile && !tags.contains(o.tag)).toList();
+    final free = unwanted.isEmpty ? const <String>{} : await _mayGo();
+    await inTurn(unwanted.where((o) => free.contains(o.tag)), _objects.remove);
     final named = all.where((o) => tags.contains(o.tag)).toList();
     await inTurn(
       named.where((o) => !o.isMerged || o.content != _isFile),
@@ -357,21 +332,42 @@ class SyncFiles {
     await _tidyTemp(tags);
   }
 
+  /// The tags of files this phone knows that nobody can miss when they leave
+  /// the cloud: it has them, or had a record with them that is gone.
+  Future<Set<String>> _mayGo() async {
+    final here = await _presence.here();
+    final awaited = (await _presence.lacking(here)).map((r) => r.hash).toSet();
+    final known = (await _refs.read()).values.map((r) => r.hash).toSet();
+    final free = {...here.keys, ...known.difference(awaited)};
+    return (await inTurn(free, (hash) => fileTagOf(_keys, hash))).toSet();
+  }
+
   /// Removes objects that nothing explains: left by a phone that broke off an
-  /// upload and never came back. Only when all there is was read and
-  /// understood: [explained] are the tags of everything that may be there.
-  Future<void> removeOrphans(Set<String> explained, {required DateTime cloudTime}) async => inTurn(
-        (await _objects.all())
-            .where((o) => !explained.contains(o.tag) && cloudTime.difference(o.createdAt) > orphanedAfter),
-        _objects.remove,
-      );
+  /// upload and never came back, or files whose record is nowhere to be found.
+  /// Only when all there is was read and understood: [explained] are the tags
+  /// of everything that may be there. The time counts from when this phone
+  /// first found nothing, however old the object is.
+  Future<void> removeOrphans(Set<String> explained, {required DateTime cloudTime}) async {
+    final stays = {...explained, ...(await onlyThere()).keys};
+    final all = await _objects.all();
+    await inTurn(all.where((o) => stays.contains(o.tag) && o.unexplainedSince != null), _objects.explain);
+    final orphans = all.where((o) => !stays.contains(o.tag)).toList();
+    await inTurn(
+      orphans.where((o) => o.unexplainedSince == null),
+      (o) => _objects.explain(o, missingSince: cloudTime),
+    );
+    await inTurn(
+      orphans.where((o) => cloudTime.difference(o.unexplainedSince ?? cloudTime) > orphanedAfter),
+      _objects.remove,
+    );
+  }
 
   // What to say.
 
   /// The kinds of profiles that have files still to be sent, and those that
   /// have some that are not on this phone.
   Future<({Set<KindOfProfile> toSend, Set<KindOfProfile> notHere})> left(List<WantedFile> wanted) async {
-    final lacking = (await _lacking(await _here())).map((r) => r.hash).toSet();
+    final lacking = (await _presence.lacking(await _presence.here())).map((r) => r.hash).toSet();
     return (
       toSend: (await toSend(wanted)).expand((f) => f.scopes).toSet(),
       notHere: wanted.where((w) => !w.isTooLarge && lacking.contains(w.hash)).expand((f) => f.scopes).toSet(),

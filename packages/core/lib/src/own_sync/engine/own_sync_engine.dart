@@ -18,10 +18,12 @@ import '../status/scope_status.dart';
 import '../store/sync_store.dart';
 import '../track/change_capture.dart';
 import '../track/cloud_ids.dart';
+import '../track/file_refs.dart';
 import '../track/item_rows.dart';
 import '../track/item_states.dart';
 import 'cloud_objects.dart';
 import 'delete_synced_copy.dart';
+import 'file_presence.dart';
 import 'found_copy.dart';
 import 'in_turn.dart';
 import 'join_preview.dart';
@@ -407,6 +409,37 @@ class OwnSyncEngine {
   Future<Map<String, DateTime>> agreements() => _accounts.agreements();
 
   Future<void> agree(String profile) => _accounts.agree(profile, at: _now());
+
+  /// The files that records here name, that are not on this phone, and that
+  /// only the copy in [cloud] can still give once [staying] are the choices
+  /// there; none, when the whole copy goes. The other clouds in use may have
+  /// them too, as far as [keys] opens those.
+  ///
+  /// As of the last [run]: what another phone sent since is not counted.
+  Future<List<FileRef>> filesOnlyIn(
+    String cloud, {
+    required Map<String, SyncKeys> keys,
+    SyncPolicy? Function(SyncPolicy policy, PolicyEdits edits)? staying,
+  }) async {
+    final place = this.place;
+    final key = keys[cloud];
+    if (place == null || key == null) return const [];
+    final presence = FilePresence(_db, _userId, place.vault);
+    final only = (await presence.onlyIn(await _accounts.tagsIn(cloud), key)).values;
+    if (only.isEmpty) return const [];
+    final policy = await policyOf(cloud);
+    final edits = PolicyEdits._(await _accounts.cloudTime(_now()), await _accounts.phoneId());
+    final stays = policy == null ? null : staying?.call(policy, edits);
+    final named = await _states.filesNamedIn(
+      (stays?.scopes ?? const {}).map((s) => (kind: s.kind, profile: s.profile)).toSet(),
+    );
+    final elsewhere = await inTurn(keys.entries.where((k) => k.key != cloud), (k) async {
+      final there = await _accounts.tagsIn(k.key);
+      return inTurn(only, (r) async => there.contains(await fileTagOf(k.value, r.hash)) ? r.hash : null);
+    });
+    final safe = {...named.map((f) => f.hash), ...elsewhere.expand((e) => e).nonNulls};
+    return only.where((r) => !safe.contains(r.hash)).toList();
+  }
 
   // Ending. Allowed with the flag off: what is in a cloud can always be
   // removed.

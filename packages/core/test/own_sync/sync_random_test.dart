@@ -13,12 +13,16 @@ void main() {
 
   for (final (seed, ending) in endings.indexed) {
     test('seed $seed: the second phone ends as the first', () async {
-      final (:first, :second, third: _) = await ending();
+      final (:first, :second, third: _, fresh: _) = await ending();
       expect(second, first);
     });
     test('seed $seed: the third phone ends as the first', () async {
-      final (:first, second: _, :third) = await ending();
+      final (:first, second: _, :third, fresh: _) = await ending();
       expect(third, first);
+    });
+    test('seed $seed: a new phone gets what the first has', () async {
+      final (:first, second: _, third: _, :fresh) = await ending();
+      expect(_items(fresh), _items(first));
     });
     test('seed $seed: what only one phone knew is kept', () async {
       expect((await ending()).first[_measures], [
@@ -45,7 +49,11 @@ Future<_Ending> Function() _onceFor(int seed) {
 }
 
 typedef _Data = Map<String, List<Object?>>;
-typedef _Ending = ({_Data first, _Data second, _Data third});
+typedef _Ending = ({_Data first, _Data second, _Data third, _Data fresh});
+
+/// All but the open questions: a phone that joins later may know the answer
+/// from the order things were written in.
+_Data _items(_Data all) => {...all}..remove('reviews');
 
 /// What is compared. A family member has another id on each phone.
 const _looks = {
@@ -104,6 +112,8 @@ _Action _set(String table, String column, Object? Function(Random random) value)
 
 _Action _delete(String table) => (p, r) => p.write('DELETE FROM $table WHERE id = ?', [_anyId(r)]);
 
+final _Action _refile = _set('health_record', 'type', (r) => ['lab', 'scan', 'report'][r.nextInt(3)]);
+
 String _digit(Random random) => '${random.nextInt(9)}';
 
 Future<void> _sync(SimPhone p, Random _) => p.sync(p.world.drive);
@@ -146,7 +156,7 @@ final _edits = <_Action>[
         'taken_at': '2020-01-01',
         'created_at': '2020-01-01',
       }),
-  _set('health_record', 'type', (r) => ['lab', 'scan', 'report'][r.nextInt(3)]),
+  _refile,
   _set('health_record', 'title', _digit),
   _delete('health_record'),
   (p, r) => p.write('UPDATE health_profile SET blood_type = ? WHERE is_self = ?', [_digit(r), r.nextInt(2)]),
@@ -221,7 +231,10 @@ Future<_Ending> _run(Random random) async {
   await syncAll();
   await syncAll();
   await syncAll();
-  final [first, second, third] = await inTurn(phones, _data);
+  final p3 = await world.phone('p3');
+  await p3.join(world.drive);
+  await p3.sync(world.drive);
+  final [first, second, third, fresh] = await inTurn([...phones, p3], _data);
   await world.close();
-  return (first: first, second: second, third: third);
+  return (first: first, second: second, third: third, fresh: fresh);
 }

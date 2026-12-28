@@ -107,7 +107,8 @@ const _tables = <String>[
   'CREATE INDEX IF NOT EXISTS idx_own_sync_version_item ON own_sync_version(user_id, entity, item_id)',
   // The objects known to be in a cloud. `merged`: its content is in this
   // phone's data. `content` fingerprints that content; `rev` is the newest
-  // change known to be in it.
+  // change known to be in it; `unexplained_since`, when this phone first found
+  // nothing that it belongs to.
   '''
   CREATE TABLE IF NOT EXISTS own_sync_object (
     user_id TEXT NOT NULL,
@@ -118,6 +119,7 @@ const _tables = <String>[
     merged INTEGER NOT NULL DEFAULT 0,
     content TEXT,
     rev INTEGER NOT NULL DEFAULT -1,
+    unexplained_since INTEGER,
     PRIMARY KEY (user_id, cloud, name)
   )''',
   // A kind of a profile that waits for "Were these deleted on purpose?".
@@ -204,6 +206,7 @@ const List<({String table, String column, String type})> _addedColumns = [
   (table: 'own_sync_cloud', column: 'gone', type: 'INTEGER NOT NULL DEFAULT 0'),
   (table: 'own_sync_cloud', column: 'listed_at', type: 'INTEGER'),
   (table: 'own_sync_cloud', column: 'account', type: 'TEXT'),
+  (table: 'own_sync_object', column: 'unexplained_since', type: 'INTEGER'),
 ];
 
 const _tracking = 'EXISTS (SELECT 1 FROM own_sync_account) AND NOT EXISTS (SELECT 1 FROM own_sync_suspended)';

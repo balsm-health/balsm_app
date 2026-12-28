@@ -182,7 +182,13 @@ class SyncRun {
     final tags = await _tagsOf(scopes);
     final paused = await _capture.paused();
     bool isPaused(SyncScope s) => paused.contains((kind: s.kind, profile: s.profile));
-    final toRead = tags.entries.where((t) => !isPaused(t.value.scope)).map((t) => t.key).toSet();
+    // What was turned off is read once more before it goes: another phone may
+    // have sent something there that no other place has.
+    final leaving = await _tagsOf(
+      policy.formerScopes.where((s) => _supports(s.kind) && !waiting.contains(s.profile)).toSet(),
+    );
+    final toRead =
+        [...tags.entries, ...leaving.entries].where((t) => !isPaused(t.value.scope)).map((t) => t.key).toSet();
     final (:opened, :damaged, :unread) = await _open(toRead);
 
     var isPolicySent = await _fits(() => _writePolicy(policy));
@@ -194,12 +200,25 @@ class SyncRun {
       // Stopped half-way, some of it is there too.
       if (opened.isNotEmpty) watch.onNews?.call();
     }
+    KindOfProfile kindOf(SyncScope s) => (kind: s.kind, profile: s.profile);
+    final notRead = unread.map((o) => o.name).toSet();
+    // Whatever may name a file was read and understood.
+    Future<bool> isAllRead() async =>
+        supported.length == policy.scopes.length &&
+        waiting.isEmpty &&
+        (await _capture.paused()).isEmpty &&
+        damaged.isEmpty &&
+        unread.isEmpty &&
+        unknown.isEmpty &&
+        !_isBehind;
+    Future<void> removeUnwanted() async {
+      if (await isAllRead()) await _files?.removeUnwanted(await _files.wanted(policy.scopes.map(kindOf).toSet()));
+    }
+
     if (_isFull) {
       // Room first: what was turned off, then the choice that says so.
-      await _removeFormer(policy);
-      await _files?.removeUnwanted(
-        await _files.wanted(policy.scopes.map((s) => (kind: s.kind, profile: s.profile)).toSet()),
-      );
+      await _removeFormer(policy, except: notRead);
+      await removeUnwanted();
       _isFull = false;
       isPolicySent = isPolicySent || await _fits(() => _writePolicy(policy));
     }
@@ -207,7 +226,6 @@ class SyncRun {
     final mine = tags.entries
         .where((t) => !nowPaused.contains((kind: t.value.scope.kind, profile: t.value.scope.profile)))
         .toList();
-    KindOfProfile kindOf(SyncScope s) => (kind: s.kind, profile: s.profile);
     // Without the choices nothing may be sent.
     Future<void> write() => inTurn(mine.indexed, (t) async {
           final (index, MapEntry(key: tag, value: bucket)) = t;
@@ -226,19 +244,13 @@ class SyncRun {
       _unsent = (await files.toSend(wanted)).map((f) => f.hash).toSet();
       await write();
     }
-    await _removeFormer(policy);
-    await files?.removeUnwanted(await files.wanted(policy.scopes.map(kindOf).toSet()));
+    await _removeFormer(policy, except: notRead);
+    // Fetched first: what is here then may go.
     await files?.fetch(wanted);
+    await removeUnwanted();
 
     final stale = await _staleScopes(tags);
-    final isAllRead = supported.length == policy.scopes.length &&
-        waiting.isEmpty &&
-        nowPaused.isEmpty &&
-        damaged.isEmpty &&
-        unread.isEmpty &&
-        unknown.isEmpty &&
-        !_isBehind;
-    if (isAllRead && isKnown) await _removeOrphans(policy, cloudTime: cloudTime);
+    if (isKnown && await isAllRead()) await _removeOrphans(policy, cloudTime: cloudTime);
     final left = await files?.left(await files.wanted(active));
     bool isChoice(SyncScope s) => SyncKind.tryParse(s.kind)?.isChoice ?? true;
     bool isSending(SyncScope s) => left?.toSend.contains(kindOf(s)) ?? false;
@@ -268,7 +280,13 @@ class SyncRun {
           ),
         );
     final turnedOff = _turnedOffElsewhere(before, policy);
-    final all = [...states, ...asking, ...turnedOff.map((s) => _status(s, OwnSyncState.turnedOffElsewhere))];
+    final kept = await _keptFor(policy);
+    final all = [
+      ...states,
+      ...asking,
+      ...kept.map((s) => _status(s, OwnSyncState.waitingToRemove)),
+      ...turnedOff.whereNot(kept.contains).map((s) => _status(s, OwnSyncState.turnedOffElsewhere)),
+    ];
     final isDamaged = damaged.isNotEmpty;
     final worst = isDamaged && !states.any((s) => s.state.index <= OwnSyncState.failed.index)
         ? OwnSyncState.failed
@@ -763,10 +781,31 @@ class SyncRun {
   Future<Uint8List> _seal(Map<String, Object?> body, String name, String tag) =>
       _envelope.seal(body, setId: _objects.setId, name: name, tag: tag);
 
-  /// What was turned off is removed from the cloud, whoever wrote it.
-  Future<void> _removeFormer(SyncPolicy policy) async {
+  /// What was turned off is removed from the cloud, whoever wrote it. What
+  /// could not be read just now ([except]) waits for the next run.
+  Future<void> _removeFormer(SyncPolicy policy, {required Set<String> except}) async {
     final former = await _tagsOf(policy.formerScopes);
-    await inTurn((await _objects.all()).where((o) => former.containsKey(o.tag)), _objects.remove);
+    await inTurn(
+      (await _objects.all()).where((o) => former.containsKey(o.tag) && !except.contains(o.name)),
+      _objects.remove,
+    );
+  }
+
+  /// Kinds that were turned off and have files in the cloud all the same,
+  /// because this phone has not got them yet.
+  Future<Set<SyncScope>> _keptFor(SyncPolicy policy) async {
+    final files = _files;
+    if (files == null) return const {};
+    final kept = (await files.onlyThere()).values.map((r) => r.hash).toSet();
+    if (kept.isEmpty) return const {};
+    final former = policy.formerScopes.where((s) => _supports(s.kind)).groupListsBy((s) => (s.kind, s.profile));
+    final on = policy.scopes.map((s) => (s.kind, s.profile)).toSet();
+    final off = former.keys.where((k) => !on.contains(k)).map((k) => (kind: k.$1, profile: k.$2)).toSet();
+    return (await files.wanted(off))
+        .where((w) => kept.contains(w.hash))
+        .expand((w) => w.scopes)
+        .map((s) => former[(s.kind, s.profile)]!.first)
+        .toSet();
   }
 
   /// Those with a change that is not in the cloud yet, one made during this

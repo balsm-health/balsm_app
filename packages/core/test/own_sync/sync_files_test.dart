@@ -429,7 +429,8 @@ void main() {
       expect(isThere(), isTrue);
     });
 
-    test('is removed after a week', () async {
+    test('is removed a week after that was noticed', () async {
+      await pair.settle();
       pair.world.pass(const Duration(days: 8));
       await pair.settle();
       expect(isThere(), isFalse);

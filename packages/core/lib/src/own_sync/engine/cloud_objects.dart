@@ -16,6 +16,7 @@ class KnownObject {
     required this.isMerged,
     required this.content,
     required this.revision,
+    this.unexplainedSince,
   });
 
   final String name;
@@ -30,6 +31,9 @@ class KnownObject {
 
   /// The newest change known to be in it.
   final int revision;
+
+  /// When this phone first found nothing that it belongs to.
+  final DateTime? unexplainedSince;
 }
 
 /// How long a cloud may take to list what was written.
@@ -128,7 +132,7 @@ class CloudObjects {
   Future<List<KnownObject>> tagged(String tag) => _select('AND tag = ?', [Variable.withString(tag)]);
 
   Future<List<KnownObject>> _select(String where, List<Variable<Object>> variables) async => (await _db.customSelect(
-        'SELECT name, tag, created_at, merged, content, rev FROM own_sync_object '
+        'SELECT name, tag, created_at, merged, content, rev, unexplained_since FROM own_sync_object '
         'WHERE user_id = ? AND cloud = ? $where ORDER BY name',
         variables: [Variable.withString(_userId), Variable.withString(_cloud), ...variables],
       ).get())
@@ -140,6 +144,10 @@ class CloudObjects {
               isMerged: r.read<bool>('merged'),
               content: r.readNullable<String>('content'),
               revision: r.read<int>('rev'),
+              unexplainedSince: switch (r.readNullable<int>('unexplained_since')) {
+                final ms? => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+                null => null,
+              },
             ),
           )
           .toList();
@@ -149,6 +157,12 @@ class CloudObjects {
   Future<void> markMerged(KnownObject object, {required String content}) => _db.customStatement(
         'UPDATE own_sync_object SET merged = 1, content = ? WHERE user_id = ? AND cloud = ? AND name = ?',
         [content, _userId, _cloud, object.name],
+      );
+
+  /// Nothing explains [object] since [missingSince]; null: something does.
+  Future<void> explain(KnownObject object, {DateTime? missingSince}) => _db.customStatement(
+        'UPDATE own_sync_object SET unexplained_since = ? WHERE user_id = ? AND cloud = ? AND name = ?',
+        [missingSince?.millisecondsSinceEpoch, _userId, _cloud, object.name],
       );
 
   Future<void> forget(String name) => _db.customStatement(

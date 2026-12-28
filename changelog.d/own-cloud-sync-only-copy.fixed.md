@@ -1,0 +1,1 @@
+Own-cloud sync (off by default): a file that is only in the patient's cloud is no longer deleted there when a kind is turned off, a record changes its type, or a new key is made. Balsm gets it first, or says how many would be lost and asks ([#230](https://github.com/balsm-health/balsm_app/pull/230))

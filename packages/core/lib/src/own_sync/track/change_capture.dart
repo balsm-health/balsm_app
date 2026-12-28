@@ -14,9 +14,6 @@ import 'cloud_ids.dart';
 import 'item_rows.dart';
 import 'item_states.dart';
 
-/// A kind of a profile.
-typedef KindOfProfile = ({String kind, String profile});
-
 /// Finds what the patient changed since the last look, by comparing, and
 /// stamps only that. The triggers' marks say where to look and when it
 /// happened; they never say what.

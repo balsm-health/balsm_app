@@ -7,6 +7,7 @@ import '../merge/item_merge.dart';
 import '../merge/item_state.dart';
 import '../model/sync_entity.dart';
 import '../model/sync_table_map.dart';
+import 'file_refs.dart';
 import 'item_rows.dart';
 
 /// Why an item, or a part of it, is not in its place.
@@ -49,6 +50,9 @@ class StoredItem {
 
   ItemKey get key => (entity: entity, itemId: itemId);
 }
+
+/// A kind of a profile.
+typedef KindOfProfile = ({String kind, String profile});
 
 typedef ItemKey = ({String entity, String itemId});
 
@@ -119,6 +123,20 @@ class ItemStates {
               hold: ItemHold.values.where((h) => h.stored == r.read<int>('held')).firstOrNull,
               needsReview: r.read<int>('needs_review') == 1,
             ),
+          )
+          .toList();
+
+  /// Every file that any version of an item in [scopes] names, those of kinds
+  /// of items only a newer app version knows included. One filed under another
+  /// kind belongs to the copy there ([ItemState.isWithdrawn]).
+  Future<List<({KindOfProfile scope, String hash, int size})>> filesNamedIn(Set<KindOfProfile> scopes) async =>
+      (await _select('content = 1 AND state LIKE ?', [Variable.withString('%"${SyncGroup.attachment}"%')]))
+          .where((i) => scopes.contains((kind: i.kind, profile: i.profile)) && !i.state.isWithdrawn)
+          .expand(
+            (i) => (i.state.groups[SyncGroup.attachment] ?? const <GroupVersion>[])
+                .map((v) => FileRefs.namedBy(v.value))
+                .nonNulls
+                .map((f) => (scope: (kind: i.kind, profile: i.profile), hash: f.hash, size: f.size)),
           )
           .toList();
 
