@@ -556,3 +556,4 @@ The sheet can be closed while a choice is saved: the choice is kept on the phone
 Choices are made one after the other, and a move looks again at what is chosen right before it takes the data off the former cloud (`_inTurn`, `moving_between_clouds_test.dart`).
 Leaving a cloud, or deleting its copy, first drops the moves that go to it. A joined copy takes no choice until it was read.
 A cloud whose copy could not be deleted takes the moves to it up again, unless the patient chose something since.
+2026-12-28, the user's choice: "Profiles and data" is only in Storage & cloud, not on each cloud's page (the design shows it there to read only).

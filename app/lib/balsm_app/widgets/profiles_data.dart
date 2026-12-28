@@ -16,7 +16,6 @@ import '../own_sync/ui/own_sync_data_sheet.dart';
 import '../own_sync/ui/own_sync_kind_list.dart';
 import '../own_sync/ui/own_sync_people.dart';
 import '../storage_target.dart';
-import 'backup_step.dart' show backupCloudName;
 import 'data_loc_pill.dart' show notBackedUpLine, showCategoryStorage;
 import 'storage_locations.dart';
 import 'storage_sheet_parts.dart';
@@ -43,27 +42,16 @@ String profilesDataLine(PatientAppState s, SyncStatus status, int? count) {
 }
 
 /// "What's backed up": one row, "Profiles and data", opening
-/// [showProfilesAndData]. On Storage & sync and on each cloud's own screen.
+/// [showProfilesAndData]. On Storage & sync only: the choice is one for all
+/// clouds, so a cloud's own screen has just its sync ([CloudSyncSection]).
 class ProfilesDataSection extends ConsumerWidget {
-  const ProfilesDataSection({super.key})
-      : _onCloud = false,
-        _cloud = null;
-
-  /// On [cloud]'s own screen (null: Balsm Cloud). When the backup is in
-  /// another cloud the row names that one, so it never reads as a copy here.
-  const ProfilesDataSection.onCloud(BackupTarget? cloud, {super.key})
-      : _onCloud = true,
-        _cloud = cloud;
-
-  final bool _onCloud;
-  final BackupTarget? _cloud;
+  const ProfilesDataSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppScope.of(context);
     final st = s.strings.storage;
     final status = ref.watch(syncStatusProvider);
-    final elsewhere = _onCloud && _cloud != s.backup.target && dataLocFor(s, status) != DataLoc.phone;
     final t = s.strings.own_sync;
     final sync = ref.watch(ownSyncProvider);
     final withSync = sync.isAllowed;
@@ -75,20 +63,13 @@ class ProfilesDataSection extends ConsumerWidget {
         : 0;
     final line = [
       profilesDataLine(s, status, ref.watch(profileCountProvider)),
-      if (elsewhere) backupCloudName(s, s.backup.target),
       if (own > 0) t.row_own(own),
-      if (withSync && _onCloud) t.row_change,
     ].join(' · ');
-    final title = withSync && !_onCloud ? t.row_title : st.pd_title;
+    final title = withSync ? t.row_title : st.pd_title;
     void open() {
       if (!withSync) return showProfilesAndData(context, s);
-      // On a cloud's page the row only reads: the choices are one step back.
-      final navigator = Navigator.of(context);
-      if (_onCloud) navigator.pop();
-      unawaited(showOwnSyncData(navigator.context, s));
+      unawaited(showOwnSyncData(context, s));
     }
-
-    final cloud = _cloud;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -119,7 +100,7 @@ class ProfilesDataSection extends ConsumerWidget {
             ),
           ),
         ),
-        if (withSync && !_onCloud)
+        if (withSync)
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 8),
             child: Text(
@@ -127,10 +108,21 @@ class ProfilesDataSection extends ConsumerWidget {
               style: Typo.metaOf(context, ar: s.rtl).copyWith(height: 1.5),
             ),
           ),
-        if (cloud != null) OwnSyncCloudSection(s: s, cloud: storageTargetFor(cloud)),
       ],
     );
   }
+}
+
+/// What syncs with [cloud], on its own screen. Empty for Balsm Cloud (null).
+class CloudSyncSection extends StatelessWidget {
+  const CloudSyncSection(this.cloud, {super.key});
+  final BackupTarget? cloud;
+
+  @override
+  Widget build(BuildContext context) => switch (cloud) {
+        null => const SizedBox.shrink(),
+        final cloud => OwnSyncCloudSection(s: AppScope.of(context), cloud: storageTargetFor(cloud)),
+      };
 }
 
 /// The "Profiles and data" sheet: what the backup holds and where each kind of

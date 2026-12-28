@@ -7102,7 +7102,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "${_plural(n, one: '1 with its own sync', other: '$n with their own sync')}";
   String get row_meta =>
       "Your backup always has every profile. Choose where each kind syncs, for everyone or for chosen profiles.";
-  String get row_change => "change it in Storage & cloud";
   String get intro =>
       "Your backup has every profile and all its data. Choose where each kind is also synced, for everyone or for the profiles you pick.";
   String get intro_no_backup =>
@@ -7643,8 +7642,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return row_own;
       case 'row_meta':
         return row_meta;
-      case 'row_change':
-        return row_change;
       case 'intro':
         return intro;
       case 'intro_no_backup':

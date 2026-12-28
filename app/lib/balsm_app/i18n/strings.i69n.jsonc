@@ -2227,7 +2227,6 @@
     "row_title": "Profiles and data to back up and sync",
     "row_own(int n)": "${_plural(n, one:'1 with its own sync', other:'$n with their own sync')}",
     "row_meta": "Your backup always has every profile. Choose where each kind syncs, for everyone or for chosen profiles.",
-    "row_change": "change it in Storage & cloud",
     "intro": "Your backup has every profile and all its data. Choose where each kind is also synced, for everyone or for the profiles you pick.",
     "intro_no_backup": "Backup is off. Choose where each kind is synced, for everyone or for the profiles you pick.",
     "sync_all": "Sync all",

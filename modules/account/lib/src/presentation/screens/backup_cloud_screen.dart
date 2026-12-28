@@ -40,7 +40,7 @@ Future<void> openBackupCloud(BuildContext context, BackupCloud cloud) => Navigat
 /// * for Balsm Cloud: only that backing up there is coming soon. It has no
 ///   backup and nothing here claims it holds or syncs anything.
 ///
-/// Then "Profiles and data" ([BackupCloudSlots.profilesData]) and "Syncing
+/// Then its own sync ([BackupCloudSlots.profilesData]) and "Syncing
 /// here": the kinds of data that really sync to it now
 /// ([BackupCloudSlots.syncing]).
 ///

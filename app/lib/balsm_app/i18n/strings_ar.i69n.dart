@@ -7464,7 +7464,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "${_plural(n, one: 'ملف واحد بمكان مزامنة خاص', two: 'ملفان بمكان مزامنة خاص', few: '$n ملفات بمكان مزامنة خاص', many: '$n ملفًا بمكان مزامنة خاص', other: '$n ملف بمكان مزامنة خاص')}";
   String get row_meta =>
       "النسخة تضم كل الملفات دائمًا. اختيار مكان المزامنة لكل نوع يكون للجميع أو لملفات بعينها.";
-  String get row_change => "يُغيَّر من «التخزين والسحابة»";
   String get intro =>
       "نسختك الاحتياطية تضم دائمًا كل الملفات وكل بياناتها. ويمكن أن يُزامَن كل نوع أيضًا، للجميع أو لملفات بعينها.";
   String get intro_no_backup =>
@@ -8022,8 +8021,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return row_own;
       case 'row_meta':
         return row_meta;
-      case 'row_change':
-        return row_change;
       case 'intro':
         return intro;
       case 'intro_no_backup':

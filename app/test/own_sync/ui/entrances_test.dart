@@ -46,7 +46,7 @@ void main() {
         sync,
         home: (_) => Opener(
           (context) => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => page(const ProfilesDataSection.onCloud(BackupTarget.drive))),
+            MaterialPageRoute<void>(builder: (_) => page(const CloudSyncSection(BackupTarget.drive))),
           ),
         ),
       );
@@ -54,15 +54,9 @@ void main() {
       return screen;
     }
 
-    testWidgets('the row says where it is changed', (tester) async {
+    testWidgets('has no "Profiles and data": that is one choice for all clouds', (tester) async {
       await open(tester, own);
-      expect(tester.getSemantics(byId('storage.profilesData')).label, endsWith('change it in Storage & cloud'));
-    });
-
-    testWidgets('it goes back and opens the choices', (tester) async {
-      await open(tester, own);
-      await tapId(tester, 'storage.profilesData');
-      expect(byId('ownSync.for.all'), findsOneWidget);
+      expect(byId('storage.profilesData'), findsNothing);
     });
 
     testWidgets("has sync's own part", (tester) async {

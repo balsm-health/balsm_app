@@ -270,37 +270,16 @@ void main() {
   });
 
   group("a cloud's own page", () {
-    Future<void> pumpCloud(WidgetTester tester, BackupTarget? cloud, {bool on = true}) async => pumpProfilesData(
-          tester,
-          await backupState(on: on),
-          Scaffold(body: ProfilesDataSection.onCloud(cloud)),
-        );
-
-    testWidgets('that holds the backup: the same row', (tester) async {
-      await pumpCloud(tester, BackupTarget.drive);
-      expect(find.text('All 3 profiles backed up'), findsOneWidget);
-    });
-
-    testWidgets('that does not: the row names the cloud the backup is in', (tester) async {
-      await pumpCloud(tester, BackupTarget.icloud);
-      expect(find.text('All 3 profiles backed up · Google Drive'), findsOneWidget);
-    });
-
-    testWidgets('Balsm Cloud: the row names the cloud the backup is in', (tester) async {
-      await pumpCloud(tester, null);
-      expect(find.text('All 3 profiles backed up · Google Drive'), findsOneWidget);
-    });
-
-    testWidgets('backup off: no cloud is named', (tester) async {
-      await pumpCloud(tester, BackupTarget.icloud, on: false);
-      expect(find.text('All 3 profiles are only on this device'), findsOneWidget);
-    });
-
-    testWidgets('opens the same sheet', (tester) async {
-      await pumpCloud(tester, BackupTarget.icloud);
-      await openProfilesData(tester);
-      expect(find.bySemanticsIdentifier('storage.category.labs'), findsOneWidget);
-    });
+    for (final (name, cloud) in [
+      ('that holds the backup', BackupTarget.drive),
+      ('that does not', BackupTarget.icloud),
+      ('of Balsm Cloud', null),
+    ]) {
+      testWidgets('$name has no "Profiles and data"', (tester) async {
+        await pumpProfilesData(tester, await backupState(), Scaffold(body: CloudSyncSection(cloud)));
+        expect(find.bySemanticsIdentifier('storage.profilesData'), findsNothing);
+      });
+    }
   });
 
   group('the sheet', () {
