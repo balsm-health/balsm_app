@@ -102,6 +102,26 @@ what is checked.
 | 85 | Leave Medicines open over midnight, then come back to Balsm | The doses of the new day | |
 | 86 | TalkBack and VoiceOver on rows 77, 78, 80 and 83, in English and Arabic | Each dose and each plan is one stop that says all of it; the warning comes before the doses | |
 
+## A code for another phone
+
+A syncs with Google Drive; B is signed in to the same Google and Balsm accounts and does not sync. Repeat 87 to 95 with
+an iPhone as A, and with two iPhones on iCloud.
+
+| # | Do | Expect | OK |
+|---|---|---|---|
+| 87 | A: Storage & cloud → Google Drive → Add another phone → Show the code | The phone's own lock is asked for (Face ID, fingerprint, PIN), then a QR code and until when it works | |
+| 88 | The same, but cancel the lock | No code, and it says why | |
+| 89 | A phone without a screen lock | No code. It says to set a lock or use the password | |
+| 90 | B: Connect Google Drive → Scan a code from your other phone, and scan it | What will come and go, without a password. Join: the data appears | |
+| 91 | B: disconnect on this phone, connect again and scan the **same** code, still shown on A | "That code doesn't work" | |
+| 92 | A: show a code, wait five minutes | It is gone: "The 5 minutes are over" | |
+| 93 | A: show a code and open the app switcher; then come back | Balsm is blank there. Back in Balsm the code is gone | |
+| 94 | A: show a code and take a screenshot; then the same while the screen is recorded | Android: refused or black. iPhone: the code is gone at once, and it says why | |
+| 95 | A: "Can't scan? Show a code to type". B: type it, in small letters and without spaces | It opens the copy | |
+| 96 | B: refuse the camera | It says how to allow it, and typing still works | |
+| 97 | A: show a code while a large file is being sent | "Making the code…", then the code. The sync goes on afterwards | |
+| 98 | TalkBack and VoiceOver on both phones, in English and Arabic | The lock, the code and the end of it are spoken; the typed code is read one character at a time | |
+
 ## iCloud: two iPhones
 
 **You need:** iPhones C and D with the same build, both flags on, both signed in to one **test** Apple Account and the
@@ -123,7 +143,7 @@ needs a TestFlight build after `SyncObject` was deployed to Production.
 | 40 | C: Connect Google Drive as well and tick both clouds. A: change a provider. C: Sync now. D: Sync now | D has A's change, through C. After two more syncs without changes nothing is sent any more | |
 | 41 | C: only Google Drive ticked for Care team. Tick iCloud, untick Drive, Save | "Will be removed once it is all in iCloud", then it is gone from Drive. C and D have everything; A says it was turned off on the other phone and keeps its data | |
 | 42 | As 41, but kill Balsm right after Save, or go offline. Open it again, online | The move is finished by itself. At no time is the data in neither cloud | |
-| 43 | 30 to 32 with the TestFlight build, with one item over 700 KB when phase 5 is there | The same | |
+| 43 | 30 to 32 with the TestFlight build, with a scan of over 700 KB | The same | |
 | 45 | C: change the Apple Account's password on another device, so that iOS asks for it ("Apple Account Verification"). Leave the question open, open Balsm, Sync now | Within a minute "iCloud isn't answering. Not syncing", with what to do. A restore does not say that it is busy. Enter the password: it syncs | |
 | 46 | C: with iCloud full, change something on D while D still has room, or free some and fill it again. C: Sync now | "iCloud is full", and D's change still arrives on C. Turning a kind off frees its space | |
 | 44 | VoiceOver on the set-up sheet and on the row of iCloud, in English and Arabic | "Turn on without a password" says why it waits; the row says that it will be removed, and when | |

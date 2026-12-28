@@ -1,7 +1,7 @@
 # Sync to the patient's own iCloud / Google Drive, per kind and per profile — design
 
-Status: go-ahead for the whole design 2026-12-27. Phases 1 to 4 (the engine, Google Drive, iCloud, vitals and
-check-ins) are built; decisions 2 to 14 in the plan are working defaults the user has not confirmed one by one.
+Status: go-ahead for the whole design 2026-12-27. All seven phases are built, behind a flag that is off; decisions 2 to
+18 in the plan are working defaults the user has not confirmed one by one. What is open is listed at the end of the plan.
 Repos: `balsm_app` only (no API changes).
 Plan: [`../plans/2026-12-27-own-cloud-sync.md`](../plans/2026-12-27-own-cloud-sync.md)
 Builds on: [`2026-12-06-cloud-backup-design.md`](2026-12-06-cloud-backup-design.md)
@@ -469,7 +469,7 @@ deleted in the cloud's own settings.
 | iPhone, iCloud or Drive | iCloud Keychain, silently; otherwise the password |
 | Android, Drive | The password. Block Store hands keys to a phone being set up from a Google backup; we do not count on it between two phones in use |
 | Any, password forgotten | The recovery key, or adding a password on the phone that still works |
-| Later (phase 7) | Scan a code shown on the first phone |
+| Any, with the first phone at hand | A code shown there, scanned or typed ([below](#a-code-for-another-phone)) |
 
 - **Password:** required when Drive is used or on Android; optional on iPhone with iCloud, where we recommend it. One
   password for backup and sync. The app never stores it, so turning sync on asks for the existing one and checks it.
@@ -484,6 +484,38 @@ deleted in the cloud's own settings.
   account; "Start sync again with a new key" stops it reading anything new.
 - **What the provider can still see:** that Balsm stores data, how many objects, their rough sizes and when they
   change. Sizes are padded. No names, kinds, profiles or phone models appear in file names or record fields.
+
+#### A code for another phone
+
+"Add another phone" in Storage & cloud shows a QR code; the other phone scans it where it would ask for the password.
+
+- **The code is not the key.** It is 80 random bits. For five minutes the key lies in the patient's own cloud, in the
+  header of the copy, wrapped with the code (Argon2id, then AES-256-GCM). Opening needs the code **and** the cloud
+  account. The key itself is never in a code, in text or on the screen.
+- **Works once.** The phone that opens it takes the offer out of the header before it uses the key. It gets no key when
+  that fails, when it is older than five minutes by the cloud's clock, or when another header has appeared meanwhile.
+- **Needs the phone's own lock**, asked by the system each time. A phone without a screen lock shows no code.
+- **Never kept or logged.** It is in the memory of the open sheet only, not in the app's state, settings or telemetry.
+- **Not in pictures.** Android refuses screenshots and recordings and leaves the app switcher blank. iOS cannot refuse
+  a screenshot: Balsm covers itself in the app switcher, and a screenshot or a recording ends the code at once.
+- **Ends early** when the sheet is closed or Balsm is left: a header without the offer replaces it. Offline, or when the
+  phone kills Balsm, that does not happen, and the five minutes end it.
+- **The replaced header** stays in the cloud until a sync at least ten minutes later removes it, like any replaced
+  header. Balsm never opens an offer in it. A tool that is not Balsm could, with the code and the cloud account.
+- **Typing instead:** the same code as 16 letters and digits in groups of four, shown only on request and read out one
+  character at a time. The keyboard is told not to learn it.
+- **Reading a QR** uses `mobile_scanner` and showing one `qr_flutter`, both in the app already.
+
+| Threat | What it meets |
+|---|---|
+| Somebody photographs the code over the patient's shoulder | It opens nothing without the patient's Apple or Google account. In Balsm it opens nothing once it was used or is five minutes old |
+| Somebody picks up the unlocked phone | The system's lock is asked for first |
+| A picture of the code is found later | Balsm refuses it, and the header it belongs to has been removed by a later sync |
+| Somebody can read the cloud account | 80 random bits behind Argon2id cannot be guessed. With a photo of the code **and** a copy of that header they can open the key, as with a stolen password. "Start sync again with a new key" stops them reading anything new |
+| Two phones scan the same code | At most one gets the key. At the very same moment neither does, and a new code is made |
+| A false code is shown to the patient | It opens only a copy in the patient's own cloud, so it fails |
+| Another app, or the clipboard | The code is not copied, shared or a link that another app can open |
+| Malware that controls either phone | Not covered: it already reads what Balsm shows |
 
 ### CloudKit
 
@@ -503,8 +535,9 @@ deleted in the cloud's own settings.
 - iCloud tells its time only by storing a record. When it is full, the last known difference to the phone's clock is
   used to read and to remove, and nothing is concluded from how long something was missing.
 - `SyncObject` **must be deployed to Production** in the CloudKit Console before any TestFlight or store build.
-- Later: silent push through a zone subscription. This needs the Push Notifications capability, new provisioning
-  profiles and the `remote-notification` background mode; the app has none today.
+- Silent push through a zone subscription is written, behind a switch of its own, `own_cloud_sync_push`, which is off.
+  It needs the Push Notifications capability, new provisioning profiles and the `remote-notification` background mode;
+  the app has none today. The message says only that the zone changed. Without it an open Balsm looks every two minutes.
 
 ### Google Drive
 
@@ -587,7 +620,7 @@ syncing" and writes nothing. Data on the phone is never affected.
 Kept per cloud, kind and profile. "Synced" is shown only when a full read **and** write finished and nothing is
 waiting.
 
-| State | English (Arabic is written and reviewed with the phase) |
+| State | English |
 |---|---|
 | Off | This device only |
 | Chosen, never finished | Not synced yet |
@@ -631,7 +664,7 @@ connected there. Storage pills on other screens use the active profile's real st
 | One tick moves a kind from one cloud to the other | The former cloud keeps it until the new one has everything, and says so | Nothing may be lost on the way |
 | iCloud shown on every phone | Greyed on Android: "Only on iPhone" | There is no iCloud there |
 | Balsm Cloud can be connected | Grey, "Coming soon" | Decided |
-| A kind that is not built yet | Says why, with the kind's name, and that nothing is wrong with the patient's cloud | "Can't sync yet" read like a fault of their iCloud or Drive |
+| A kind that cannot sync (appointments) | Says why, with the kind's name, and that nothing is wrong with the patient's cloud | "Can't sync yet" read like a fault of their iCloud or Drive |
 | "Delete it" on an old copy found after a reinstall | Only after a copy was joined, or what is in this one was looked at | It may be the only good copy |
 | Appointments can sync | Row kept: "Nothing to sync yet" | No screen writes appointments |
 | "This changes X for A and B. Their choices … will become the same", always | Said once a cloud is ticked: which kind, which cloud, for whom, and what stays. Nothing that was not ticked changes | With two clouds, saving would have turned on both |
@@ -643,8 +676,7 @@ Everything else in `StorageSyncBody`, `KindLocList`, `CategorySyncBody` and `BkP
 ## 11. Flag, upgrade path, tests
 
 **Flag.** `own_cloud_sync`, off by default, and only effective with `cloud_backup` on and not on the web. The existing
-`sync` and `sync_*` flags mean Balsm Cloud and stay unused. The kinds that can sync are a list in code that grows by
-phase. With the flag turned off later: nothing syncs, nothing is deleted, and "Delete the synced copy" stays reachable.
+`sync` and `sync_*` flags mean Balsm Cloud and stay unused. The kinds that can sync are a list in code. With the flag turned off later: nothing syncs, nothing is deleted, and "Delete the synced copy" stays reachable.
 
 **Upgrade.** Only new tables and triggers, created after the existing column patches (`_ensurePainSitePk` rebuilds a
 table and would drop its triggers). Nothing is tracked until sync is turned on. Existing items get a starting version
@@ -671,7 +703,8 @@ that upgrades from the previous version. An older app opening the newer database
 
 - Two iPhones on one Apple Account; one with iCloud Keychain off.
 - Two Android phones, and an iPhone with an Android phone, on one Google account.
-- Apple: deploy `SyncObject` to Production; later, the push capability and new profiles.
+- Apple: deploy `SyncObject` to Production. Only for silent push: the push capability and new profiles.
+- The code for another phone: the lock, the blank app switcher and the screenshots, on a real iPhone and Android phone.
 - Google: check the project's quota and billing page. No new scope.
 - Test accounts only, with invented data.
 

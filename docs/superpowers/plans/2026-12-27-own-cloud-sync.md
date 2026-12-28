@@ -13,7 +13,8 @@ in-memory fake). Each cloud holds one encrypted choice list that every phone rea
 
 **Spec:** [`../specs/2026-12-27-own-cloud-sync-design.md`](../specs/2026-12-27-own-cloud-sync-design.md)
 
-Status: go-ahead 2026-12-27; phases 1 to 6 built and reviewed; all wait for the test on real phones.
+Status: go-ahead 2026-12-27; phases 1 to 6 built and reviewed, phase 7 built; all wait for the test on real phones.
+What is open is one list: [What is open for the user](#what-is-open-for-the-user).
 "Continue implementing all phases without my permission" (the user, 2026-12-27), so phase 3 did not wait. The user's
 words: "Everything in the design: profile chips, Sync all, Own choice, Mixed, Use the same as all profiles and the
 new-profiles switch. (Balsm cloud still will be gray)". Nothing in the design may be dropped, and nothing is ever sent
@@ -26,7 +27,7 @@ Numbers match the summary given to the user.
 **Settled:** decision 1, against the recommendation. The work stays on `feat/cloud-backup` and in #230; there are no
 follow-up pull requests.
 
-**Open:** decisions 2 to 14. The user has not confirmed them one by one. Each is built as written here as a working
+**Open:** decisions 2 to 18. The user has not confirmed them one by one. Each is built as written here as a working
 default, and kept easy to change.
 
 1. **Where the work goes.** Settled: everything stays on `feat/cloud-backup` in #230.
@@ -259,6 +260,9 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "قراءة X", "متابعة X", "قياس X" (X is a date and time) | New: names for a reading, a check-in and a measurement in "Changed on two phones". Is "متابعة" alone clear? |
 | "تبدأ المزامنة بعد موافقة X" (and in all plural forms) | New: nothing of theirs syncs before they agree |
 | "بدأ هاتفك الآخر تشغيل المزامنة هنا ولم يُكمله…" | New: set-up did not finish on the other phone |
+| "إضافة هاتف آخر", "مسح رمز من هاتفك الآخر", "الفتح برمز" | New in phase 7: does "مسح" read as scanning a code, or as erasing it? |
+| "تعذّر المسح؟ عرض رمز للكتابة", "يُكتب هذا على الهاتف الآخر:" | New in phase 7: the code for a phone that cannot scan |
+| "يستخدم بلسم بصمة الوجه…" | New in phase 7: Apple's question about Face ID (`ar.lproj/InfoPlist.strings`) |
 | "هي من قبل إعادة تثبيت بلسم على هذا الهاتف…", "رؤية ما فيها" | New: an old copy that may be the only good one |
 | "صورة على هذا الهاتف", "صورة على الهاتف الآخر" | New: the two answers when a photo differs |
 | "تمت المزامنة، لكن تعذّر حفظ بعضها هنا" | New: an item could not be stored on this phone |
@@ -463,9 +467,43 @@ rules, tested for both. What everyone gets, whatever the flag says:
 
 ## Phase 7: comfort (optional)
 
-- [ ] iCloud silent push (needs the capability, profiles and background mode)
-- [ ] Join by scanning a short-lived code from the first phone
-- [ ] Appointments, when the app has a screen for them
+- [x] Join by a short-lived code from the first phone, scanned or typed: works once, for five minutes, after the phone's
+      lock (spec section 5, "A code for another phone"; `sync_join_code_test.dart`, `ui/join_code_test.dart`,
+      `own_sync_controller_test.dart`). *The native half (`PrivateScreenPlugin`, Kotlin and Swift) is written and has not
+      run on a phone.*
+- [x] iCloud silent push: the subscription, the handler and the switch `own_cloud_sync_push`, off
+      (`own_sync_push_test.dart`). *It has not run: the capability, profiles and background mode are the user's to add
+      ([set-up](../../own-cloud-sync-setup.md#silent-push-not-set-up)).*
+- [ ] Appointments: left as they are. The app has a table for them and no screen, so there is nothing to sync; the row
+      says so
+
+**Why no new package.** The lock and the hidden screen are a small plugin of the app's own. `local_auth` would need
+another kind of Android activity for the whole app, and hiding the screen needs native code either way. The QR packages
+were in the app already.
+
+## What is open for the user
+
+**Before patients get it**
+
+- [ ] The [test sheet](../../qa/own-cloud-sync-test-sheet.md) on real phones: Android with Android, iPhone with Android,
+      iPhone with iPhone
+- [ ] A clinical reviewer reads [the rules and the wording](../../qa/own-cloud-sync-clinical-review.md)
+- [ ] The privacy owner approves the texts (`own_sync_texts.dart`), the disclosure's version is raised, and the question
+      about Egypt's PDPL has an answer (decision 10)
+- [ ] The website's privacy policy, the App Store privacy labels and the Play Data safety form
+- [ ] Apple: `SyncObject` with its three fields deployed to Production, then the iCloud rows again with a TestFlight build
+- [ ] Google: the Drive quota of our project, and whether use above it is charged
+- [ ] A native Arabic reviewer: the table in phase 2, and the texts `jc_*` and `js_*` of phase 7
+- [ ] Turning on `own_cloud_sync`
+
+**To decide**
+
+- [ ] Decisions 2 to 17: confirm them, or say otherwise
+- [ ] Decision 18: the store listings still promise "Gentle reminders for every dose"
+
+**Only if wanted**
+
+- [ ] Silent push: the capability, new profiles, the background mode, then `own_cloud_sync_push`
 
 ---
 

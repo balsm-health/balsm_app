@@ -115,7 +115,7 @@ decision, not a default).
 ## Own-cloud sync
 
 Behind `own_cloud_sync` (off). Keeps the kinds of data a patient chooses the
-same on their own phones, through their own Google Drive.
+same on their own phones, through their own iCloud or Google Drive.
 
 - **Tracking**: database triggers mark touched items, so modules do nothing.
   Code that removes or moves rows without the patient deleting anything wraps
@@ -127,6 +127,9 @@ same on their own phones, through their own Google Drive.
   synced; a test fails until it is in one of them.
 - **App**: `app/lib/balsm_app/own_sync/` holds the controller, triggers,
   background run and screens (`ui/`).
+- **Another phone** gets the key from iCloud Keychain, the password, or a code
+  that works once (`engine/join_offer.dart`). `private_screen.dart` asks for the
+  phone's lock and keeps the code out of pictures.
 - **Reload**: what arrives is written outside the modules' data sources, so
   the engine bumps `dataRevisionProvider`; data sources watch it.
 

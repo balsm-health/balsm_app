@@ -7285,11 +7285,11 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get on_pw_new =>
       "Next, choose a password. It opens your synced data on your other phones, and your backup.";
   String get on_pw_icloud =>
-      "Next, choose a password. It opens your synced data on your other phones. Without one, another iPhone can open it only when iCloud Keychain is on, on both. Balsm can’t check that for you.";
+      "Next, choose a password. It opens your synced data on your other phones. Without one, another iPhone needs iCloud Keychain on both, which Balsm can’t check, or a code from this one.";
   String get on_pw_all =>
       "The password you choose here will also open what you already sync with your other cloud.";
   String get on_pw_new_body =>
-      "Your other phones need it to open your synced data. It also opens your backup.";
+      "It opens your synced data on your other phones, and your backup.";
   String get on_btn => "Turn on sync";
   String get on_no_password => "Turn on without a password";
   String get on_wait => "Keep this open until it is done.";
@@ -7309,9 +7309,9 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "Enter the password you chose when you turned on sync or backup on your other phone.";
   String get jo_pw_wrong => "That password isn’t right. Try again.";
   String get jo_pw_lost =>
-      "Forgot it? On the phone that still syncs, open Storage & cloud, then the cloud, and choose a new password.";
+      "Forgot it? Scan a code, or choose a new password on the phone that still syncs: open Storage & cloud, then the cloud.";
   String get jo_no_password =>
-      "This data has no password. It opens by itself when iCloud Keychain is on, on both iPhones. That can take a few minutes. Or, on the iPhone that syncs, open Storage & cloud, then iCloud, and choose a password.";
+      "This data has no password. It opens by itself when iCloud Keychain is on, on both iPhones. That can take a few minutes. Or scan a code from the iPhone that syncs.";
   String get jo_open => "Open";
   String get jo_what => "What will happen";
   String jo_in(int n, String kind) =>
@@ -7442,7 +7442,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get cl_new_key => "Start again with a new key";
   String get cl_new_key_sub => "If a phone was lost or stolen";
   String get cl_new_key_body =>
-      "Balsm makes a new synced copy, gets the files that are only in the old one, and deletes that. A lost phone can’t read anything new. Your other phones have to join again with the password.";
+      "Balsm makes a new synced copy, gets the files that are only in the old one, and deletes that. A lost phone can’t read anything new. Your other phones have to join again.";
   String get cl_new_key_btn => "Start again";
   String get at_open => "Enter password";
   String get at_open_title => "Enter your password to sync";
@@ -7454,7 +7454,7 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get at_not_found_body =>
       "It may be in another account, or it was deleted. Balsm can’t tell which. What is on this phone stays here. Go back to the other account, start again with a new copy, or turn sync off here.";
   String get at_not_found_again =>
-      "Balsm makes a new synced copy here. If the old one is in another account, it stays there. Your other phones have to join the new one with the password.";
+      "Balsm makes a new synced copy here. If the old one is in another account, it stays there. Your other phones have to join the new one.";
   String at_left_title(String cloud) =>
       "An old synced copy may still be in $cloud";
   String get at_left_body =>
