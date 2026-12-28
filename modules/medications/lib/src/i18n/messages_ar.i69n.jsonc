@@ -13,7 +13,9 @@
     "skipped": "تم التخطي",
     "snoozed": "مؤجل",
     "missed": "فائت",
-    "corrected": "تم التراجع"
+    "corrected": "مُصحَّح",
+    // The same entry, where a logged dose can be undone.
+    "undone": "تم التراجع"
   },
   "notification": {
     "body": "حان وقت تناول دوائك"

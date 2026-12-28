@@ -13,7 +13,9 @@
     "skipped": "Skipped",
     "snoozed": "Snoozed",
     "missed": "Missed",
-    "corrected": "Undone"
+    "corrected": "Corrected",
+    // The same entry, where a logged dose can be undone.
+    "undone": "Undone"
   },
   "notification": {
     "body": "Time to take your medicine"

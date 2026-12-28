@@ -1,0 +1,1 @@
+The check-in says when a medicine logged today was recorded differently on your phones, a dose with more than two entries offers “Undo all”, and the dose history reads as it did before while sync is off ([#230](https://github.com/balsm-health/balsm_app/pull/230))

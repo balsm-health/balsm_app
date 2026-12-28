@@ -2808,6 +2808,8 @@ class MedsStrings_ar extends MedsStrings {
   String get dose_one => "كانت جرعة واحدة";
   String get dose_undo_both => "التراجع عن الاثنتين";
   String get dose_undo_both_t => "التراجع عن التسجيلين؟";
+  String get dose_undo_all => "التراجع عن الكل";
+  String get dose_undo_all_t => "التراجع عن كل التسجيلات؟";
   String get dose_undo_both_b =>
       "ستظهر هذه الجرعة غير مأخوذة، ويحين موعدها من جديد.";
   String get dose_no_ring => "لا يصدر بلسم تنبيهًا، ولن يذكّرك بهذه الجرعة.";
@@ -3069,6 +3071,10 @@ class MedsStrings_ar extends MedsStrings {
         return dose_undo_both;
       case 'dose_undo_both_t':
         return dose_undo_both_t;
+      case 'dose_undo_all':
+        return dose_undo_all;
+      case 'dose_undo_all_t':
+        return dose_undo_all_t;
       case 'dose_undo_both_b':
         return dose_undo_both_b;
       case 'dose_no_ring':

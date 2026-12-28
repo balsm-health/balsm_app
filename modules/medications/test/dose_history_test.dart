@@ -68,6 +68,20 @@ void main() {
     });
   });
 
+  group('an undone dose, without sync, reads as it did before', () {
+    final events = [entry('a', DoseOutcome.taken, 2), entry('u', DoseOutcome.correction, 6, after: 'a')];
+
+    testWidgets('it is called corrected, and says that it is a correction', (tester) async {
+      await open(tester, events, isSynced: false);
+      expect(says(r'^Corrected\n08:00.*Correction$'), findsOneWidget);
+    });
+
+    testWidgets('nothing says that it was undone', (tester) async {
+      await open(tester, events, isSynced: false);
+      expect(says('Undone'), findsNothing);
+    });
+  });
+
   testWidgets('an entry that counts instead of another says so', (tester) async {
     await open(tester, [entry('a', DoseOutcome.snoozed, 2), entry('b', DoseOutcome.taken, 6, after: 'a')]);
     expect(says(r'^Taken\n.*Correction$'), findsOneWidget);

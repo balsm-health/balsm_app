@@ -2601,6 +2601,8 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String get dose_one => "It was one dose";
   String get dose_undo_both => "Undo both";
   String get dose_undo_both_t => "Undo both entries?";
+  String get dose_undo_all => "Undo all";
+  String get dose_undo_all_t => "Undo all entries?";
   String get dose_undo_both_b =>
       "This dose will read as not taken, and will be due again.";
   String get dose_no_ring =>
@@ -2863,6 +2865,10 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return dose_undo_both;
       case 'dose_undo_both_t':
         return dose_undo_both_t;
+      case 'dose_undo_all':
+        return dose_undo_all;
+      case 'dose_undo_all_t':
+        return dose_undo_all_t;
       case 'dose_undo_both_b':
         return dose_undo_both_b;
       case 'dose_no_ring':

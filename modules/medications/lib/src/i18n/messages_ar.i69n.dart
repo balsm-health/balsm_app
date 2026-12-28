@@ -242,7 +242,8 @@ class OutcomeMessages_ar extends OutcomeMessages {
   String get skipped => "تم التخطي";
   String get snoozed => "مؤجل";
   String get missed => "فائت";
-  String get corrected => "تم التراجع";
+  String get corrected => "مُصحَّح";
+  String get undone => "تم التراجع";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -260,6 +261,8 @@ class OutcomeMessages_ar extends OutcomeMessages {
         return missed;
       case 'corrected':
         return corrected;
+      case 'undone':
+        return undone;
       default:
         return super[key];
     }

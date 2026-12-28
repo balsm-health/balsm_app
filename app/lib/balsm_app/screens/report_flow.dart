@@ -616,6 +616,7 @@ class _MedCheck extends ConsumerWidget {
     );
     final notes = [
       if (own.isNotEmpty) s.strings.meds.dose_done(s.doseTimes(own.map((d) => d.at))),
+      ...own.map((d) => d.log).where((log) => log.isDisputed).map(s.differsNote),
       ...day.where((d) => d.medication.id != m.id && d.isNamedLike(m)).map(s.alikeNote),
       if (asked != null) s.askedThere(asked),
     ];

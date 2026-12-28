@@ -181,6 +181,77 @@ void main() {
     });
   });
 
+  group('in the check-in, a medicine that was taken and skipped', () {
+    setUp(() async {
+      await source.insertDoseEvent(entry(DoseOutcome.taken, at(8, 2)));
+      await source.insertDoseEvent(entry(DoseOutcome.skipped, at(8, 5)));
+    });
+
+    for (final (lang, note) in [
+      (LanguageCode.en, 'Recorded differently: Taken 08:02, Skipped 08:05'),
+      (LanguageCode.ar, 'مسجلة بشكل مختلف'),
+    ]) {
+      testWidgets('${lang.value}: says that it was recorded differently', (tester) async {
+        await openCheckIn(tester, lang: lang);
+        expect(find.textContaining(note, skipOffstage: false), findsOneWidget);
+      });
+    }
+
+    testWidgets('says it to a screen reader with its name', (tester) async {
+      await openCheckIn(tester);
+      expect(
+        find.bySemanticsLabel(RegExp('^Inventol\n.*Recorded differently: Taken 08:02', dotAll: true)),
+        findsOneWidget,
+      );
+    });
+
+    for (final guideline in [
+      textContrastGuideline,
+      androidTapTargetGuideline,
+      iOSTapTargetGuideline,
+      labeledTapTargetGuideline,
+    ]) {
+      testWidgets('meets: ${guideline.description}', (tester) async {
+        await openCheckIn(tester);
+        await expectLater(tester, meetsGuideline(guideline));
+      });
+    }
+  });
+
+  group('logged three times', () {
+    setUp(() async {
+      await source.insertDoseEvent(entry(DoseOutcome.taken, at(8, 2)));
+      await source.insertDoseEvent(entry(DoseOutcome.taken, at(8, 20)));
+      await source.insertDoseEvent(entry(DoseOutcome.skipped, at(8, 30)));
+    });
+
+    for (final (lang, undo) in [(LanguageCode.en, 'Undo all'), (LanguageCode.ar, 'التراجع عن الكل')]) {
+      testWidgets('${lang.value}: all of it is undone, not both', (tester) async {
+        await open(tester, lang: lang);
+        await tapDose(tester);
+        expect(inSheet(undo), findsOneWidget);
+      });
+    }
+
+    testWidgets('that is asked first', (tester) async {
+      await open(tester);
+      await tapDose(tester);
+      await tester.tap(inSheet('Undo all'));
+      await SyncScreen.settle(tester);
+      expect(inSheet('Undo all entries?'), findsOneWidget);
+    });
+
+    testWidgets('and then done', (tester) async {
+      await open(tester);
+      await tapDose(tester);
+      await tester.tap(inSheet('Undo all'));
+      await SyncScreen.settle(tester);
+      await tester.tap(inSheet('Undo all').last);
+      await SyncScreen.settle(tester);
+      expect((await log()).standing, isEmpty);
+    });
+  });
+
   group('taken on one phone and skipped on the other', () {
     for (final (first, second) in [
       (DoseOutcome.snoozed, DoseOutcome.skipped),

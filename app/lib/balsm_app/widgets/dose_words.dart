@@ -20,18 +20,23 @@ extension DoseWords on PatientAppState {
   /// the word is about those doses already.
   List<String> doseNotes(TodayDose dose, {bool isLate = false}) {
     final m = strings.meds;
-    final sep = strings.own_sync.comma;
-    final standing = dose.log.standing;
     return [
       if (dose.log.isDisputed)
-        m.dose_differs(standing.map((e) => '${doseWord(e.outcome)} ${isolate(doseTime(e.recordedAt))}').join(sep))
+        differsNote(dose.log)
       else if (dose.log.isTakenTwice)
-        m.dose_twice(doseTimes(standing.map((e) => e.recordedAt))),
+        m.dose_twice(doseTimes(dose.log.standing.map((e) => e.recordedAt))),
       if (!dose.isInPlan) m.dose_off_plan,
       if (dose.name != dose.medication.name) m.dose_now_called(dose.medication.name),
       ...takenNotes(dose, isLate: isLate),
     ];
   }
+
+  /// "Recorded differently: Taken 08:02, Skipped 08:05".
+  String differsNote(DoseLog log) => strings.meds.dose_differs(
+        log.standing
+            .map((e) => '${doseWord(e.outcome)} ${isolate(doseTime(e.recordedAt))}')
+            .join(strings.own_sync.comma),
+      );
 
   /// "Also logged as taken today: 10:17", on a dose that is not taken.
   List<String> takenNotes(TodayDose dose, {bool isLate = false}) => [

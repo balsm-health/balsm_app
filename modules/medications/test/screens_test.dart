@@ -236,7 +236,7 @@ void main() {
         m.outcome.skipped,
         m.outcome.missed,
         m.outcome.snoozed,
-        m.outcome.corrected,
+        m.outcome.undone,
       ]) {
         expect(find.text(label), findsOne);
       }

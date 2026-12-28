@@ -99,7 +99,7 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
   }
 
   Future<void> _undoDose(TodayDose dose) async {
-    if (dose.log.standing.length > 1 && !await _asksToUndoAll()) return;
+    if (dose.log.standing.length > 1 && !await _asksToUndoAll(dose.log.standing.length)) return;
     await ref.read(recordDoseOutcomeUseCaseProvider).undo(dose.medication, dose.log.standing);
     if (!mounted) return;
     _reload();
@@ -108,13 +108,13 @@ class _MedsScreenState extends ConsumerState<MedsScreen> with DeleteKit<MedsScre
 
   /// Undoing what two phones logged makes the dose due again: it is asked
   /// first.
-  Future<bool> _asksToUndoAll() async {
+  Future<bool> _asksToUndoAll(int count) async {
     final s = AppScope.of(context);
     final isSure = await showAppSheet<bool>(
       context,
       name: 'meds/dose_undo_all',
       textDirection: s.dir,
-      builder: (_) => _UndoAllSheet(s: s),
+      builder: (_) => _UndoAllSheet(s: s, count: count),
     );
     return (isSure ?? false) && mounted;
   }
@@ -1115,7 +1115,11 @@ class _DoseActionSheet extends StatelessWidget {
           if (!dose.isPending) ...[
             _SheetButton(
               s: s,
-              label: dose.log.standing.length > 1 ? m.dose_undo_both : m.dose_undo,
+              label: switch (dose.log.standing.length) {
+                1 => m.dose_undo,
+                2 => m.dose_undo_both,
+                _ => m.dose_undo_all,
+              },
               icon: LucideIcons.undo2,
               onTap: () => Navigator.pop(context, undo),
             ),
@@ -1142,17 +1146,18 @@ class _DoseActionSheet extends StatelessWidget {
   }
 }
 
-/// "Undo both entries?": pops true when the patient is sure.
+/// "Undo both entries?", or all [count] of them: pops true when the patient is sure.
 class _UndoAllSheet extends StatelessWidget {
-  const _UndoAllSheet({required this.s});
+  const _UndoAllSheet({required this.s, required this.count});
   final PatientAppState s;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     final m = s.strings.meds;
     return _SheetChrome(
       s: s,
-      title: m.dose_undo_both_t,
+      title: count == 2 ? m.dose_undo_both_t : m.dose_undo_all_t,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1163,7 +1168,7 @@ class _UndoAllSheet extends StatelessWidget {
           const SizedBox(height: 16),
           _SheetButton(
             s: s,
-            label: m.dose_undo_both,
+            label: count == 2 ? m.dose_undo_both : m.dose_undo_all,
             icon: LucideIcons.undo2,
             onTap: () => Navigator.pop(context, true),
           ),

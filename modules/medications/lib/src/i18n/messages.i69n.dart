@@ -242,7 +242,8 @@ class OutcomeMessages implements i69n.I69nMessageBundle {
   String get skipped => "Skipped";
   String get snoozed => "Snoozed";
   String get missed => "Missed";
-  String get corrected => "Undone";
+  String get corrected => "Corrected";
+  String get undone => "Undone";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -260,6 +261,8 @@ class OutcomeMessages implements i69n.I69nMessageBundle {
         return missed;
       case 'corrected':
         return corrected;
+      case 'undone':
+        return undone;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

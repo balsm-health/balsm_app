@@ -34,11 +34,14 @@ final syncedDoseRulesProvider = Provider<bool>((ref) {
 
 /// A dose that was logged as taken, as it was logged.
 class TakenDose {
-  const TakenDose({required this.medication, required this.entry});
+  TakenDose({required this.medication, required this.entry, DoseLog? log}) : log = log ?? DoseLog([entry]);
 
   /// The medicine as it is now; it may have been stopped or renamed since.
   final Medication medication;
   final DoseEvent entry;
+
+  /// All that was logged for the dose; [entry] is what counts.
+  final DoseLog log;
 
   String get name => entry.loggedName ?? medication.name;
   String? get doseAmount => _loggedAmount(entry, medication);
@@ -148,7 +151,7 @@ Future<List<({Medication medication, Map<DateTime, List<DoseEvent>> slots})>> _e
 Iterable<TakenDose> _takenOf(Medication medication, Map<DateTime, List<DoseEvent>> slots) => slots.values
     .map(DoseLog.new)
     .where((log) => log.outcome == DoseOutcome.taken)
-    .map((log) => TakenDose(medication: medication, entry: log.entry!));
+    .map((log) => TakenDose(medication: medication, entry: log.entry!, log: log));
 
 /// Every dose of the active profile that was taken on a calendar day, those of
 /// stopped medicines too, in the order they were logged.

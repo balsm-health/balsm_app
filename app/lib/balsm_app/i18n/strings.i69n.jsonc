@@ -897,6 +897,9 @@
     "dose_one": "It was one dose",
     "dose_undo_both": "Undo both",
     "dose_undo_both_t": "Undo both entries?",
+    // More than two entries.
+    "dose_undo_all": "Undo all",
+    "dose_undo_all_t": "Undo all entries?",
     "dose_undo_both_b": "This dose will read as not taken, and will be due again.",
     "dose_no_ring": "Balsm doesn’t ring. It won’t remind you of this dose.",
     "dose_undo": "Undo, it’s not logged",

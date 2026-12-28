@@ -81,7 +81,8 @@ class _TimelineTile extends ConsumerWidget {
   /// Whether a later entry, or an undo, counts instead of it.
   final bool isAnswered;
 
-  /// Whether it says when, and with what name and amount, it was logged.
+  /// Whether it says when, and with what name and amount, it was logged, and
+  /// calls an undo by its name.
   final bool isDetailed;
 
   @override
@@ -134,7 +135,9 @@ class _TimelineTile extends ConsumerWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         BalsmPill(
-                          label: _outcomeLabel(m, event.outcome),
+                          label: isDetailed && event.outcome == DoseOutcome.correction
+                              ? m.outcome.undone
+                              : _outcomeLabel(m, event.outcome),
                           variant: _outcomeVariant(event.outcome),
                           showDot: true,
                         ),
@@ -173,7 +176,7 @@ class _TimelineTile extends ConsumerWidget {
                         m.noLongerCounts,
                         style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
                       ),
-                    if (event.parentEventId != null && event.outcome != DoseOutcome.correction)
+                    if (event.parentEventId != null && !(isDetailed && event.outcome == DoseOutcome.correction))
                       Text(
                         m.correction,
                         style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),

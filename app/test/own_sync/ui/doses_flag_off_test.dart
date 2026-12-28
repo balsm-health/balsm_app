@@ -1,4 +1,3 @@
-import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/screens/meds_screen.dart';
 import 'package:app/balsm_app/screens/report_flow.dart';
 import 'package:core/core.dart';
@@ -53,7 +52,7 @@ void main() {
       record(medication: med, scheduledAt: at(8), outcome: DoseOutcome.taken, seen: seen);
   Future<void> nothing(List<DoseEvent> _) async {}
 
-  final medicines = (const Scaffold(body: MedsScreen()), const Size(390, 2400));
+  const medicines = (Scaffold(body: MedsScreen()), Size(390, 2400));
   final history = (DoseHistoryScreen(medicationId: med.id), const Size(390, 1500));
   final checkIn = (Opener((context) async => openCheckin(context)), const Size(390, 6000));
 

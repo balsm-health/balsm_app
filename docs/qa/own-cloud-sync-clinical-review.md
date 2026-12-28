@@ -58,7 +58,7 @@ one entry, which counts as it always did.
 | 15 | The plan's time changed meanwhile: the dose taken at the old time is a row of its own, and the new time is still open. The open one names it | "08:00 Taken, 5 mg, Logged outside its dose times" and "09:00 …, Also logged as taken today: 08:00" | Balsm cannot know whether the 09:00 dose is the same one. **Question:** is naming it enough? | ☐ |
 | 16 | The daily check-in logs a medicine at the time of the check-in, not at a planned time. It is shown as in rule 15 and closes no planned dose | Check-in at 10:17: "10:17 Taken" and "08:00 …, Also logged as taken today: 10:17" | As above | ☐ |
 | 16a | A dose is never "Missed" while the same medicine, or one of the same name, was logged as taken today without a planned time | "08:00 … Check: logged at 10:17" in place of "Missed" | "Missed" invites a second dose | ☐ |
-| 16b | The check-in shows a medicine that was logged as taken today as done, with the time. "Another dose?" has to be tapped before one more can be logged. A dose belongs to the check-in's own date | "Logged as taken at 08:02" | The check-in made extra doses | ☐ |
+| 16b | The check-in shows a medicine that was logged as taken today as done, with the time. "Another dose?" has to be tapped before one more can be logged. A dose belongs to the check-in's own date | "Logged as taken at 08:02", and "Recorded differently: Taken 08:02, Skipped 08:05" where the entries disagree | The check-in made extra doses | ☐ |
 | 17 | The share of doses taken in the last seven days counts planned times by **today's** plan. A dose outside them is not counted | | It may be too low after a change of plan | ☐ |
 
 ### Time
@@ -104,6 +104,7 @@ not ring. Another word, or a real reminder, is a decision too.
 | Now called Inventol Plus | اسمه الآن: Inventol Plus | ☐ |
 | It was one dose | كانت جرعة واحدة | ☐ |
 | Undo both · Undo both entries? · This dose will read as not taken, and will be due again. | التراجع عن الاثنتين · التراجع عن التسجيلين؟ · ستظهر هذه الجرعة غير مأخوذة، ويحين موعدها من جديد. | ☐ |
+| Undo all · Undo all entries? (more than two) | التراجع عن الكل · التراجع عن كل التسجيلات؟ | ☐ |
 | Balsm doesn’t ring. It won’t remind you of this dose. | لا يصدر بلسم تنبيهًا، ولن يذكّرك بهذه الجرعة. | ☐ |
 | In the check-in: Logged as taken at 08:02 · Another dose? | مسجل كمأخوذ الساعة 08:02 · جرعة أخرى؟ | ☐ |
 | Taken, logged at 08:02 | مأخوذ، سُجل الساعة 08:02 | ☐ |
