@@ -10,3 +10,4 @@ NSLocationWhenInUseUsageDescription = "يستخدم بلسم موقعك لعرض
 NSLocationAlwaysAndWhenInUseUsageDescription = "يستخدم بلسم موقعك أثناء استخدامك للتطبيق فقط، لعرض العيادات والصيدليات والمستشفيات القريبة منك.";
 NSContactsUsageDescription = "يتيح لك بلسم اختيار طبيب أو صيدلية من جهات اتصالك لإضافتها إلى فريق رعايتك. لا تُستخدم إلا جهة الاتصال التي تختارها.";
 NSLocalNetworkUsageDescription = "يستخدم بلسم شبكتك المحلية فقط للوصول إلى خادم بلسم مُعدّ عليها.";
+NSFaceIDUsageDescription = "يستخدم بلسم بصمة الوجه للتأكد من هويتك قبل عرض الرمز الذي يفتح بياناتك المتزامنة على هاتف آخر.";

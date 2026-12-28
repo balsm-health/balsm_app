@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:account/account.dart' show BackupRowCard, BackupRowData, BackupSectionHeader;
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart' show OwnSyncState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,12 +11,14 @@ import '../../app_state.dart';
 import '../../storage_target.dart';
 import '../own_sync.dart';
 import '../own_sync_controller.dart';
+import '../private_screen.dart';
 import 'own_sync_attention.dart';
 import 'own_sync_now.dart';
 import 'own_sync_only_there.dart';
 import 'own_sync_progress_card.dart';
 import 'own_sync_question.dart';
 import 'own_sync_setup_sheet.dart';
+import 'own_sync_show_code_sheet.dart';
 import 'own_sync_unlock_sheet.dart';
 import 'own_sync_words.dart';
 
@@ -138,6 +141,14 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
                       ? () => unawaited(_work(context, (_) => syncNowAsking(context, ref, s)))
                       : null,
                 ),
+                if (ref.watch(privateScreenProvider) != null && state != OwnSyncState.needsPassword)
+                  BackupRowData(
+                    id: 'ownSync.addPhone',
+                    icon: LucideIcons.smartphone,
+                    label: t.jc_title,
+                    sublabel: t.jc_sub,
+                    onTap: () => unawaited(showOwnSyncCode(context, s, cloud)),
+                  ),
                 BackupRowData(
                   id: 'ownSync.password.change',
                   icon: LucideIcons.keyRound,

@@ -7727,6 +7727,40 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "هذه ملفات بالغين. لا يُزامَن منها شيء قبل تأكيدك أنهم وافقوا.";
   String get ad_people_none => "وافق الجميع.";
   String ad_ask_a11y(String name) => "تأكيد موافقة $name";
+  String get jc_title => "إضافة هاتف آخر";
+  String get jc_sub => "عرض رمز يمسحه لفتح بياناتك المتزامنة";
+  String jc_how(String cloud) =>
+      "على الهاتف الآخر: «التخزين والسحابة» ثم $cloud. عند العثور على بياناتك: «مسح رمز من هاتفك الآخر».";
+  String get jc_once =>
+      "يعمل الرمز مرة واحدة، لمدة 5 دقائق، ومع حسابك السحابي فقط. يجب ألا يراه غير هاتفك الآخر.";
+  String get jc_show => "عرض الرمز";
+  String get jc_reason => "عرض الرمز الذي يفتح بياناتك المتزامنة";
+  String get jc_no_lock =>
+      "لا يوجد قفل شاشة على هذا الهاتف، لذلك لا يُعرض الرمز. يمكن إعداده من إعدادات الهاتف، أو استخدام كلمة المرور على الهاتف الآخر.";
+  String get jc_refused => "لم يُفتح قفل الهاتف، لذلك لا يُعرض الرمز.";
+  String get jc_making =>
+      "جارٍ إنشاء الرمز. إن كانت المزامنة جارية، يظهر بعدها.";
+  String get jc_ready => "الرمز على الشاشة";
+  String get jc_qr_a11y => "رمز لهاتفك الآخر. توضع كاميرته أمام هذه الشاشة.";
+  String jc_until(String time) => "يعمل مرة واحدة، حتى $time";
+  String get jc_type => "تعذّر المسح؟ عرض رمز للكتابة";
+  String get jc_typed => "يُكتب هذا على الهاتف الآخر:";
+  String get jc_done => "تم";
+  String get jc_again => "إنشاء رمز جديد";
+  String get jc_over => "انتهت الدقائق الخمس. لم يعد ذلك الرمز يعمل.";
+  String get jc_left => "أُغلق بلسم أو تُرك، لذلك لم يعد ذلك الرمز يعمل.";
+  String get jc_seen => "التُقطت صورة للشاشة، لذلك لم يعد ذلك الرمز يعمل.";
+  String get js_btn => "مسح رمز من هاتفك الآخر";
+  String get js_title => "الفتح برمز";
+  String js_how(String cloud) =>
+      "على الهاتف الذي يزامن: «التخزين والسحابة» ثم $cloud ثم «إضافة هاتف آخر».";
+  String get js_point => "توجّه الكاميرا إلى الرمز على هاتفك الآخر";
+  String get js_not => "هذا ليس رمزًا من «إضافة هاتف آخر»";
+  String get js_bad =>
+      "هذا الرمز لا يعمل: استُخدم، أو مرت عليه أكثر من 5 دقائق، أو كُتب بخطأ. يلزم إنشاء رمز جديد على هاتفك الآخر.";
+  String get js_type => "تعذّر المسح؟ كتابة الرمز";
+  String js_length(int n) => "الرمز من $n حرفًا ورقمًا.";
+  String get js_first => "يلزم مسح الرمز أو كتابته أولًا";
   String get cl_title => "المزامنة هنا";
   String get cl_accounts => "المزامنة: حسابات السحابة";
   String get cl_intro =>
@@ -8354,6 +8388,62 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ad_people_none;
       case 'ad_ask_a11y':
         return ad_ask_a11y;
+      case 'jc_title':
+        return jc_title;
+      case 'jc_sub':
+        return jc_sub;
+      case 'jc_how':
+        return jc_how;
+      case 'jc_once':
+        return jc_once;
+      case 'jc_show':
+        return jc_show;
+      case 'jc_reason':
+        return jc_reason;
+      case 'jc_no_lock':
+        return jc_no_lock;
+      case 'jc_refused':
+        return jc_refused;
+      case 'jc_making':
+        return jc_making;
+      case 'jc_ready':
+        return jc_ready;
+      case 'jc_qr_a11y':
+        return jc_qr_a11y;
+      case 'jc_until':
+        return jc_until;
+      case 'jc_type':
+        return jc_type;
+      case 'jc_typed':
+        return jc_typed;
+      case 'jc_done':
+        return jc_done;
+      case 'jc_again':
+        return jc_again;
+      case 'jc_over':
+        return jc_over;
+      case 'jc_left':
+        return jc_left;
+      case 'jc_seen':
+        return jc_seen;
+      case 'js_btn':
+        return js_btn;
+      case 'js_title':
+        return js_title;
+      case 'js_how':
+        return js_how;
+      case 'js_point':
+        return js_point;
+      case 'js_not':
+        return js_not;
+      case 'js_bad':
+        return js_bad;
+      case 'js_type':
+        return js_type;
+      case 'js_length':
+        return js_length;
+      case 'js_first':
+        return js_first;
       case 'cl_title':
         return cl_title;
       case 'cl_accounts':

@@ -7357,6 +7357,43 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "They are adults. Nothing of theirs is synced until you say that they agree.";
   String get ad_people_none => "Everyone has agreed.";
   String ad_ask_a11y(String name) => "Say that $name agrees";
+  String get jc_title => "Add another phone";
+  String get jc_sub => "Show a code that it scans to open your synced data";
+  String jc_how(String cloud) =>
+      "On the other phone, open Storage & cloud, then $cloud. When it says that your data was found, tap “Scan a code from your other phone”.";
+  String get jc_once =>
+      "The code works once, for 5 minutes, and only with your own cloud account. Show it only to your other phone.";
+  String get jc_show => "Show the code";
+  String get jc_reason => "Show the code that opens your synced data";
+  String get jc_no_lock =>
+      "This phone has no screen lock, so Balsm doesn’t show the code. Set one in the phone’s settings, or use your password on the other phone.";
+  String get jc_refused =>
+      "The phone wasn’t unlocked, so the code isn’t shown.";
+  String get jc_making =>
+      "Making the code. If Balsm is syncing, it comes right after that.";
+  String get jc_ready => "The code is on the screen";
+  String get jc_qr_a11y =>
+      "Code for your other phone. Hold its camera in front of this screen.";
+  String jc_until(String time) => "Works once, until $time";
+  String get jc_type => "Can’t scan? Show a code to type";
+  String get jc_typed => "Type this on the other phone:";
+  String get jc_done => "Done";
+  String get jc_again => "Make a new code";
+  String get jc_over => "The 5 minutes are over. That code no longer works.";
+  String get jc_left => "You left Balsm, so that code no longer works.";
+  String get jc_seen =>
+      "A picture of the screen was taken, so that code no longer works.";
+  String get js_btn => "Scan a code from your other phone";
+  String get js_title => "Open with a code";
+  String js_how(String cloud) =>
+      "On the phone that syncs, open Storage & cloud, then $cloud, and tap “Add another phone”.";
+  String get js_point => "Point the camera at the code on your other phone";
+  String get js_not => "That isn’t a code from “Add another phone”";
+  String get js_bad =>
+      "That code doesn’t work: it was used, is older than 5 minutes, or has a typing mistake. Make a new one on your other phone.";
+  String get js_type => "Can’t scan? Type the code";
+  String js_length(int n) => "The code has $n letters and numbers.";
+  String get js_first => "Scan or type the code first";
   String get cl_title => "Synced here";
   String get cl_accounts => "Sync: cloud accounts";
   String get cl_intro =>
@@ -7973,6 +8010,62 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ad_people_none;
       case 'ad_ask_a11y':
         return ad_ask_a11y;
+      case 'jc_title':
+        return jc_title;
+      case 'jc_sub':
+        return jc_sub;
+      case 'jc_how':
+        return jc_how;
+      case 'jc_once':
+        return jc_once;
+      case 'jc_show':
+        return jc_show;
+      case 'jc_reason':
+        return jc_reason;
+      case 'jc_no_lock':
+        return jc_no_lock;
+      case 'jc_refused':
+        return jc_refused;
+      case 'jc_making':
+        return jc_making;
+      case 'jc_ready':
+        return jc_ready;
+      case 'jc_qr_a11y':
+        return jc_qr_a11y;
+      case 'jc_until':
+        return jc_until;
+      case 'jc_type':
+        return jc_type;
+      case 'jc_typed':
+        return jc_typed;
+      case 'jc_done':
+        return jc_done;
+      case 'jc_again':
+        return jc_again;
+      case 'jc_over':
+        return jc_over;
+      case 'jc_left':
+        return jc_left;
+      case 'jc_seen':
+        return jc_seen;
+      case 'js_btn':
+        return js_btn;
+      case 'js_title':
+        return js_title;
+      case 'js_how':
+        return js_how;
+      case 'js_point':
+        return js_point;
+      case 'js_not':
+        return js_not;
+      case 'js_bad':
+        return js_bad;
+      case 'js_type':
+        return js_type;
+      case 'js_length':
+        return js_length;
+      case 'js_first':
+        return js_first;
       case 'cl_title':
         return cl_title;
       case 'cl_accounts':

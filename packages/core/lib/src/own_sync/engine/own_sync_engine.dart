@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 
 import '../../backup/keys/recovery_key.dart';
 import '../clock/sync_stamp.dart';
+import '../crypto/join_code.dart';
 import '../crypto/sync_keys.dart';
 import '../crypto/sync_set_header.dart';
 import '../merge/item_merge.dart';
@@ -26,6 +27,7 @@ import 'delete_synced_copy.dart';
 import 'file_presence.dart';
 import 'found_copy.dart';
 import 'in_turn.dart';
+import 'join_offer.dart';
 import 'join_preview.dart';
 import 'profile_link.dart';
 import 'sync_accounts.dart';
@@ -213,11 +215,12 @@ class OwnSyncEngine {
 
   /// Replaces the copy's first object: another password or recovery key, or
   /// another owner's tag. The key itself stays, so the other phones go on
-  /// without noticing. The former one is removed by a later [run].
+  /// without noticing. The former one is removed by a later [run]. Null from
+  /// [change] leaves it as it is.
   Future<void> updateHeader({
     required String cloud,
     required SyncStore store,
-    required FutureOr<SyncSetHeader> Function(SyncSetHeader current) change,
+    required FutureOr<SyncSetHeader?> Function(SyncSetHeader current) change,
   }) =>
       _alone(() async {
         final copy = await _accounts.copyIn(cloud);
@@ -226,6 +229,7 @@ class OwnSyncEngine {
         final current = (await findSyncedCopies(store)).where((c) => c.setId == copy.setId).firstOrNull?.header;
         if (current == null) throw const SyncStoreFailedException();
         final header = await change(current);
+        if (header == null) return;
         final made = await store.putNew(
           copy.setId,
           name: await store.newName(),
@@ -237,6 +241,21 @@ class OwnSyncEngine {
           await _accounts.setSeen(cloud, header: made.name);
         });
       });
+
+  /// Lets one more phone open the copy with the code this gives, for
+  /// [kJoinCodeLasts]. An offer made before is replaced.
+  Future<JoinCode> offerJoin({required String cloud, required SyncStore store, required SyncKeys keys}) async {
+    final code = JoinCode.generate();
+    await updateHeader(cloud: cloud, store: store, change: (header) => header.offering(keys, code));
+    return code;
+  }
+
+  /// The code that was shown opens nothing any more.
+  Future<void> withdrawJoin({required String cloud, required SyncStore store}) => updateHeader(
+        cloud: cloud,
+        store: store,
+        change: (header) => header.offer == null ? null : header.copyWith(),
+      );
 
   /// Records what is here as it is now, when sync has just been turned on:
   /// what the patient changes from here on can then be told from the rest.

@@ -355,6 +355,35 @@ class OwnSyncController extends Notifier<OwnSync> {
     await syncOnWifi();
   }
 
+  /// A code that lets the patient's other phone open the copy in [cloud], for
+  /// [kJoinCodeLasts]. Waits for a sync under way.
+  Future<JoinCode> offerJoin(StorageTarget cloud) => _alone(() async {
+        final work = _mustWork;
+        final keys = await work.ports.vault.read(state.clouds[cloud]!.setId);
+        if (keys == null) throw const SyncWrongKeyException();
+        return work.runner.alone(
+          () => work.runner.withStore(
+            cloud,
+            (store) => work.engine.offerJoin(cloud: cloud.id, store: store, keys: keys),
+          ),
+        );
+      });
+
+  /// The code that was shown opens nothing any more. Where that cannot be done
+  /// now, the code is still refused once it is too old.
+  Future<void> withdrawJoin(StorageTarget cloud) => _quietly(
+        () => _alone(() async {
+          final work = _mustWork;
+          await work.runner.alone(
+            () => work.runner.withStore(cloud, (store) => work.engine.withdrawJoin(cloud: cloud.id, store: store)),
+          );
+        }),
+      );
+
+  /// The key of the copy [setId], from the [code] that the other phone shows.
+  Future<SyncKeys> openWithCode(StorageTarget cloud, String setId, JoinCode code) =>
+      _mustWork.runner.withStore(cloud, (store) => takeJoinOffer(store, setId: setId, code: code));
+
   /// The first object of the copy in use, to try a password on; null when it
   /// cannot be read now.
   Future<FoundCopy?> copyInUse(StorageTarget cloud) async {

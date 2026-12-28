@@ -311,6 +311,47 @@ void main() {
       expect(b.container.read(dataRevisionProvider), isPositive);
     });
 
+    group('with a code of the other phone', () {
+      Future<void> joinWithCode(JoinCode code) async {
+        final copy = (await b.controller.find(drive, isDeviceOnly: false)).copy!;
+        await b.controller.join(drive, copy, await b.controller.openWithCode(drive, copy.setId, code));
+      }
+
+      test('brings what it has', () async {
+        await joinWithCode(await a.controller.offerJoin(drive));
+        expect(await b.providers(), ['from-a', 'from-b']);
+      });
+
+      test('works once', () async {
+        final code = await a.controller.offerJoin(drive);
+        await joinWithCode(code);
+        expect(joinWithCode(code), throwsA(isA<SyncJoinCodeException>()));
+      });
+
+      test('does not work after it was taken back', () async {
+        final code = await a.controller.offerJoin(drive);
+        await a.controller.withdrawJoin(drive);
+        expect(joinWithCode(code), throwsA(isA<SyncJoinCodeException>()));
+      });
+
+      test('does not work when it is too old', () async {
+        final code = await a.controller.offerJoin(drive);
+        time = time.add(kJoinCodeLasts);
+        expect(joinWithCode(code), throwsA(isA<SyncJoinCodeException>()));
+      });
+
+      test('leaves the password working', () async {
+        await joinWithCode(await a.controller.offerJoin(drive));
+        final copy = (await b.controller.find(drive, isDeviceOnly: false)).copy!;
+        expect(copy.header!.openWithPassword('invented-password'), completes);
+      });
+
+      test('a phone without the key makes none', () async {
+        await a.ports.vault.delete(a.sync.clouds[drive]!.setId, everywhere: false);
+        expect(a.controller.offerJoin(drive), throwsA(isA<SyncWrongKeyException>()));
+      });
+    });
+
     test('a wrong password does not open it', () async {
       expect(b.joinWith('another-password'), throwsA(isA<SyncWrongKeyException>()));
     });

@@ -14,6 +14,7 @@ import '../../storage_target.dart';
 import '../../widgets/storage_sheet_parts.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_progress_card.dart';
+import 'own_sync_scan_code_sheet.dart';
 import 'own_sync_words.dart';
 
 /// How setting up ended.
@@ -184,6 +185,11 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
     }
   }
 
+  Future<void> _scan(OwnSyncFound found) async {
+    final keys = await scanOwnSyncCode(context, s, _cloud, setId: found.copy!.setId);
+    if (keys != null && mounted) await _readAgain(found, keys);
+  }
+
   /// Whether another cloud syncs already. All of it has one password, so the
   /// one chosen here opens that copy too.
   bool get _syncsElsewhere => ref.read(ownSyncProvider).isOn;
@@ -337,12 +343,14 @@ class _SetUpSheetState extends ConsumerState<_SetUpSheet> {
                 _Open(:final found) when !found.hasPassword => [
                     _Line(s: s, text: _whose(found)),
                     _Line(s: s, text: t.jo_no_password, icon: LucideIcons.keyRound, isSpoken: true),
+                    OwnSyncScanButton(s: s, onTap: () => unawaited(_scan(found))),
                     _Second(s: s, id: 'notMine', label: t.jo_own, onTap: _startOwn),
                   ],
                 _Open(:final found) => [
                     _Line(s: s, text: _whose(found)),
                     _Line(s: s, text: t.jo_pw),
                     _PasswordField(s: s, controller: _password),
+                    OwnSyncScanButton(s: s, onTap: view.isBusy ? null : () => unawaited(_scan(found))),
                     _Line(s: s, text: t.jo_pw_lost),
                     if (!found.isMine) _Second(s: s, id: 'notMine', label: t.jo_no, onTap: _startOwn),
                   ],

@@ -6,11 +6,13 @@ import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
 import 'package:app/balsm_app/own_sync/own_sync_files.dart';
 import 'package:app/balsm_app/own_sync/own_sync_move.dart';
+import 'package:app/balsm_app/own_sync/private_screen.dart';
 import 'package:app/balsm_app/storage_target.dart';
 import 'package:app/balsm_app/vault/memory_file_store.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:family/family.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -185,12 +187,27 @@ class RecordingSync extends OwnSyncController {
       _ask(password == null ? 'turn on without password' : 'turn on');
   @override
   Future<void> join(StorageTarget cloud, FoundCopy copy, SyncKeys keys) => _ask('join');
+
+  /// The code that is shown, and the one that opens the copy.
+  final JoinCode code = JoinCode.tryParse('0123 4567 89AB CDEF')!;
+  @override
+  Future<JoinCode> offerJoin(StorageTarget cloud) => _ask('offer').then((_) => code);
+  @override
+  Future<void> withdrawJoin(StorageTarget cloud) => _ask('withdraw');
+  @override
+  Future<SyncKeys> openWithCode(StorageTarget cloud, String setId, JoinCode code) async {
+    await _ask('open $setId');
+    return code.value == this.code.value ? SyncKeys.generate() : throw const SyncJoinCodeException();
+  }
+
   @override
   Future<FoundCopy?> copyInUse(StorageTarget cloud) async => inUse;
   @override
   Future<void> passwordChanged(String password) => _ask('new password');
   @override
   Future<void> syncNow() => _ask('sync now');
+  @override
+  Future<void> unlock(StorageTarget cloud, SyncKeys keys) => _ask('unlock');
   @override
   Future<void> syncOnWifi() => _ask('sync on Wi-Fi');
   @override
@@ -229,6 +246,28 @@ class RecordingSync extends OwnSyncController {
   @override
   Future<void> deleteCopy(StorageTarget cloud, {bool losesFiles = false}) async =>
       _askLosing('delete copy', losesFiles: losesFiles);
+}
+
+/// A phone whose lock gives [answer], and that remembers what was asked of it.
+class RecordingScreen implements PrivateScreen {
+  LockAnswer answer = LockAnswer.opened;
+  bool isHidden = false;
+  bool cannotHide = false;
+  final _pictures = StreamController<void>.broadcast();
+  void takePicture() => _pictures.add(null);
+
+  @override
+  Stream<void> get pictures => _pictures.stream;
+  @override
+  Future<LockAnswer> unlock(String reason) async => answer;
+  @override
+  Future<void> hide() async {
+    if (cannotHide) throw PlatformException(code: 'invented');
+    isHidden = true;
+  }
+
+  @override
+  Future<void> show() async => isHidden = false;
 }
 
 class _BackupService extends Mock implements BackupService {}

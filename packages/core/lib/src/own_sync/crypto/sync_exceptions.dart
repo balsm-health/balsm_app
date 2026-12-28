@@ -20,3 +20,11 @@ class SyncWrongKeyException implements Exception {
   @override
   String toString() => 'SyncWrongKeyException';
 }
+
+/// The code of the other phone opens nothing: it was used, is too old, or was
+/// mistyped. Which of them is not known.
+class SyncJoinCodeException implements Exception {
+  const SyncJoinCodeException();
+  @override
+  String toString() => 'SyncJoinCodeException';
+}

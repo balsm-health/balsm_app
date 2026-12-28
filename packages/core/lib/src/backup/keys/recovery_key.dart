@@ -13,6 +13,15 @@ const kRecoveryKeyLength = 24;
 /// characters.
 const _keyBytes = 15;
 
+/// [input] as it was typed, in the characters of a key: dashes, spaces and
+/// lower case do not matter, and O, I and L read as 0, 1 and 1. Null when
+/// there is anything else in it.
+String? cleanKeyText(String input) {
+  final clean =
+      input.toUpperCase().replaceAll(RegExp(r'[\s\-‐-―]'), '').replaceAll('O', '0').replaceAll(RegExp('[IL]'), '1');
+  return clean.split('').every(_alphabet.contains) ? clean : null;
+}
+
 /// A backup recovery key: a second way to open the backup when its own key
 /// did not sync to the new phone (iCloud Keychain off, or an Android phone
 /// with no screen lock) and the password is lost.
@@ -38,11 +47,8 @@ class RecoveryKey {
   /// matter, and O, I and L read as 0, 1 and 1. Null when it is not 24 key
   /// characters.
   static RecoveryKey? tryParse(String input) {
-    final clean =
-        input.toUpperCase().replaceAll(RegExp(r'[\s\-‐-―]'), '').replaceAll('O', '0').replaceAll(RegExp('[IL]'), '1');
-    if (clean.length != kRecoveryKeyLength) return null;
-    if (!clean.split('').every(_alphabet.contains)) return null;
-    return RecoveryKey._(clean);
+    final clean = cleanKeyText(input);
+    return clean == null || clean.length != kRecoveryKeyLength ? null : RecoveryKey._(clean);
   }
 
   /// The 24 characters, no separators: what the master key is wrapped with.

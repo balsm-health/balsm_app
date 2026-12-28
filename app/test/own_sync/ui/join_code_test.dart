@@ -1,0 +1,393 @@
+import 'dart:async';
+
+import 'package:app/balsm_app/own_sync/private_screen.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_setup_sheet.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_show_code_sheet.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_unlock_sheet.dart';
+import 'package:app/balsm_app/widgets/qr_viewfinder.dart';
+import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../../support/app_fonts.dart';
+import '../support/sync_screen.dart';
+
+/// "Add another phone": the code on the phone that syncs, and scanning or
+/// typing it on the one that joins. Every code here is invented.
+void main() {
+  setUpAll(loadSolidFonts);
+  late RecordingScreen phone;
+  setUp(() => phone = RecordingScreen());
+
+  Future<SyncScreen> showing(
+    WidgetTester tester, {
+    LanguageCode lang = LanguageCode.en,
+    double textScale = 1,
+    Size size = const Size(390, 1500),
+    bool isShown = true,
+  }) async {
+    final screen = await SyncScreen.pump(
+      tester,
+      syncing(careForAll),
+      lang: lang,
+      textScale: textScale,
+      size: size,
+      overrides: [privateScreenProvider.overrideWithValue(phone)],
+      home: (s) => Opener((context) => showOwnSyncCode(context, s, drive)),
+    );
+    await tapId(tester, 'open');
+    await Future.forEach([if (isShown) 'ownSync.code.show'], (id) => tapId(tester, id));
+    return screen;
+  }
+
+  void leave(WidgetTester tester) =>
+      [AppLifecycleState.inactive, AppLifecycleState.hidden].forEach(tester.binding.handleAppLifecycleStateChanged);
+  void comeBack(WidgetTester tester) =>
+      [AppLifecycleState.inactive, AppLifecycleState.resumed].forEach(tester.binding.handleAppLifecycleStateChanged);
+
+  group('the code', () {
+    testWidgets('is not there before the phone was unlocked', (tester) async {
+      await showing(tester, isShown: false);
+      expect(find.byType(QrImageView), findsNothing);
+    });
+
+    testWidgets('is shown once it was', (tester) async {
+      await showing(tester);
+      expect(find.byType(QrImageView), findsOneWidget);
+    });
+
+    testWidgets('is kept out of pictures', (tester) async {
+      await showing(tester);
+      expect(phone.isHidden, isTrue);
+    });
+
+    for (final (answer, said) in [
+      (LockAnswer.refused, 'The phone wasn’t unlocked, so the code isn’t shown.'),
+      (LockAnswer.none, 'This phone has no screen lock'),
+    ]) {
+      testWidgets('is not made when the lock says: ${answer.name}', (tester) async {
+        phone.answer = answer;
+        final screen = await showing(tester);
+        expect(screen.sync.asked, isEmpty);
+      });
+
+      testWidgets('and that is said: ${answer.name}', (tester) async {
+        phone.answer = answer;
+        await showing(tester);
+        expect(find.textContaining(said), findsOneWidget);
+      });
+    }
+
+    testWidgets('is not made where it cannot be kept out of pictures', (tester) async {
+      phone.cannotHide = true;
+      final screen = await showing(tester);
+      expect(screen.sync.asked, isEmpty);
+    });
+
+    testWidgets('is not on the screen as text', (tester) async {
+      await showing(tester);
+      expect(find.textContaining('0123'), findsNothing);
+    });
+
+    testWidgets('is, once the patient cannot scan', (tester) async {
+      await showing(tester);
+      await tapId(tester, 'ownSync.code.type');
+      expect(find.text('0123 4567 89AB CDEF'), findsOneWidget);
+    });
+
+    testWidgets('is read out one character at a time', (tester) async {
+      await showing(tester);
+      await tapId(tester, 'ownSync.code.type');
+      expect(
+        find.bySemanticsLabel('Type this on the other phone: 0 1 2 3, 4 5 6 7, 8 9 A B, C D E F'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('that cannot be made says why', (tester) async {
+      await SyncScreen.pump(
+        tester,
+        syncing(careForAll),
+        prepare: (sync) => sync.fails = const SyncOfflineException(),
+        overrides: [privateScreenProvider.overrideWithValue(phone)],
+        home: (s) => Opener((context) => showOwnSyncCode(context, s, drive)),
+      );
+      await tapId(tester, 'open');
+      await tapId(tester, 'ownSync.code.show');
+      expect(find.text('No internet connection. Nothing was changed.'), findsOneWidget);
+    });
+  });
+
+  group('the code ends', () {
+    final ends = <(String, Future<void> Function(WidgetTester), String)>[
+      ('when its time is over', (tester) => tester.pump(kJoinCodeLasts), 'The 5 minutes are over.'),
+      ('when a picture is taken', (tester) async => phone.takePicture(), 'A picture of the screen was taken'),
+      (
+        'when Balsm is left',
+        (tester) async {
+          leave(tester);
+          comeBack(tester);
+        },
+        'You left Balsm'
+      ),
+    ];
+    for (final (moment, end, said) in ends) {
+      testWidgets('$moment: it is gone from the screen', (tester) async {
+        await showing(tester);
+        await end(tester);
+        await SyncScreen.settle(tester);
+        expect(find.byType(QrImageView), findsNothing);
+      });
+
+      testWidgets('$moment: it is taken out of the cloud', (tester) async {
+        final screen = await showing(tester);
+        await end(tester);
+        await SyncScreen.settle(tester);
+        expect(screen.sync.asked, ['offer', 'withdraw']);
+      });
+
+      testWidgets('$moment: that is said', (tester) async {
+        await showing(tester);
+        await end(tester);
+        await SyncScreen.settle(tester);
+        expect(find.textContaining(said), findsOneWidget);
+      });
+    }
+
+    testWidgets('with the sheet', (tester) async {
+      final screen = await showing(tester);
+      await tapId(tester, 'ownSync.code.done');
+      expect(screen.sync.asked, ['offer', 'withdraw']);
+    });
+
+    testWidgets('and the screen may be in pictures again', (tester) async {
+      await showing(tester);
+      await tapId(tester, 'ownSync.code.done');
+      expect(phone.isHidden, isFalse);
+    });
+
+    testWidgets('before it is shown when Balsm was left meanwhile', (tester) async {
+      final screen = await showing(tester, isShown: false);
+      final making = screen.sync.holds = Completer();
+      await tapId(tester, 'ownSync.code.show');
+      leave(tester);
+      making.complete();
+      await SyncScreen.settle(tester);
+      comeBack(tester);
+      await SyncScreen.settle(tester);
+      expect(find.byType(QrImageView), findsNothing);
+    });
+  });
+
+  group('the way there', () {
+    Future<void> cloud(WidgetTester tester, {PrivateScreen? lock, OwnSyncState state = OwnSyncState.synced}) =>
+        SyncScreen.pump(
+          tester,
+          syncing(careForAll, state: state),
+          overrides: [privateScreenProvider.overrideWithValue(lock)],
+          home: (s) => Scaffold(body: SingleChildScrollView(child: OwnSyncCloudSection(s: s, cloud: drive))),
+        );
+
+    testWidgets('is with the cloud that syncs', (tester) async {
+      await cloud(tester, lock: phone);
+      expect(byId('ownSync.addPhone'), findsOneWidget);
+    });
+
+    testWidgets('is not where there is no phone lock to ask for', (tester) async {
+      await cloud(tester);
+      expect(byId('ownSync.addPhone'), findsNothing);
+    });
+
+    testWidgets('is not on a phone that cannot open the copy itself', (tester) async {
+      await cloud(tester, lock: phone, state: OwnSyncState.needsPassword);
+      expect(byId('ownSync.addPhone'), findsNothing);
+    });
+  });
+
+  group('on the phone that joins', () {
+    void found(RecordingSync sync) => sync
+      ..found = (
+        copy: FoundCopy(
+          setId: 'set',
+          account: 'account',
+          madeAt: DateTime(2026, 3),
+          header: const SyncSetHeader(keyCheck: 'check', ownerTag: 'me'),
+        ),
+        isMine: true,
+        hasOthers: false,
+        isUnfinished: false,
+      )
+      ..whatHappens = const JoinPreview(kinds: {SyncKind.care}, arriving: {SyncKind.care: 3}, leaving: {});
+
+    Future<SyncScreen> scanning(
+      WidgetTester tester, {
+      LanguageCode lang = LanguageCode.en,
+      double textScale = 1,
+      Size size = const Size(390, 1500),
+    }) async {
+      final screen = await SyncScreen.pump(
+        tester,
+        notSetUp,
+        prepare: found,
+        lang: lang,
+        textScale: textScale,
+        size: size,
+        overrides: [privateScreenProvider.overrideWithValue(phone)],
+        home: (s) => Opener((context) => showOwnSyncSetUp(context, s, drive)),
+      );
+      await tapId(tester, 'open');
+      await tapId(tester, 'ownSync.scan');
+      return screen;
+    }
+
+    Future<String?> scan(WidgetTester tester, String text) async {
+      final said = await tester.widget<QrViewfinder>(find.byType(QrViewfinder)).onCode(text);
+      await SyncScreen.settle(tester);
+      return said;
+    }
+
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(EditableText).last, text);
+      await tester.pump();
+      await tapId(tester, 'ownSync.code.open');
+    }
+
+    testWidgets('scanning the code opens the copy', (tester) async {
+      final screen = await scanning(tester);
+      await scan(tester, screen.sync.code.qrText);
+      expect(find.text('Care team: 3 items come to this phone'), findsOneWidget);
+    });
+
+    testWidgets('what is typed is kept out of pictures', (tester) async {
+      await scanning(tester);
+      expect(phone.isHidden, isTrue);
+    });
+
+    testWidgets('and no longer once it is done', (tester) async {
+      final screen = await scanning(tester);
+      await scan(tester, screen.sync.code.qrText);
+      expect(phone.isHidden, isFalse);
+    });
+
+    testWidgets('typing it does too', (tester) async {
+      await scanning(tester);
+      await type(tester, '0123-4567-89ab-cdef');
+      expect(find.text('Care team: 3 items come to this phone'), findsOneWidget);
+    });
+
+    testWidgets('nothing is joined before the patient agrees', (tester) async {
+      final screen = await scanning(tester);
+      await scan(tester, screen.sync.code.qrText);
+      expect(screen.sync.asked, ['connect', 'open set']);
+    });
+
+    testWidgets('another QR code is said to be none of these', (tester) async {
+      await scanning(tester);
+      expect(await scan(tester, 'https://example.org/t/x#k=y'), 'That isn’t a code from “Add another phone”');
+    });
+
+    testWidgets('a code that is used or too old says what to do', (tester) async {
+      await scanning(tester);
+      await scan(tester, JoinCode.tryParse('0000 0000 0000 0000')!.qrText);
+      expect(find.textContaining('Make a new one on your other phone.'), findsOneWidget);
+    });
+
+    testWidgets('and is tried only once, however long the camera sees it', (tester) async {
+      final screen = await scanning(tester);
+      final old = JoinCode.tryParse('0000 0000 0000 0000')!.qrText;
+      await scan(tester, old);
+      await scan(tester, old);
+      expect(screen.sync.asked, ['connect', 'open set']);
+    });
+
+    testWidgets('a code that is too short is not tried', (tester) async {
+      await scanning(tester);
+      await type(tester, '0123');
+      expect(find.text('The code has 16 letters and numbers.'), findsOneWidget);
+    });
+
+    testWidgets('the keyboard learns nothing from it', (tester) async {
+      await scanning(tester);
+      expect(tester.widget<EditableText>(find.byType(EditableText).last).enableIMEPersonalizedLearning, isFalse);
+    });
+
+    testWidgets('a phone that lost its key can scan as well', (tester) async {
+      final screen = await SyncScreen.pump(
+        tester,
+        syncing(careForAll, state: OwnSyncState.needsPassword),
+        home: (s) => Opener((context) => showOwnSyncUnlock(context, s, drive)),
+      );
+      await tapId(tester, 'open');
+      await tapId(tester, 'ownSync.scan');
+      await scan(tester, screen.sync.code.qrText);
+      expect(screen.sync.asked, ['open set', 'unlock']);
+    });
+
+    for (final lang in [LanguageCode.en, LanguageCode.ar]) {
+      for (final guideline in [
+        textContrastGuideline,
+        androidTapTargetGuideline,
+        iOSTapTargetGuideline,
+        labeledTapTargetGuideline,
+      ]) {
+        testWidgets('${lang.value}: scanning meets ${guideline.description}', (tester) async {
+          await scanning(tester, lang: lang);
+          await expectLater(tester, meetsGuideline(guideline));
+        });
+
+        testWidgets('${lang.value}: the code meets ${guideline.description}', (tester) async {
+          await showing(tester, lang: lang);
+          await tapId(tester, 'ownSync.code.type');
+          await expectLater(tester, meetsGuideline(guideline));
+        });
+      }
+
+      testWidgets('${lang.value}: scanning lays out at the largest text', (tester) async {
+        await scanning(tester, lang: lang, textScale: 2, size: const Size(320, 1500));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('${lang.value}: the code lays out at the largest text', (tester) async {
+        await showing(tester, lang: lang, textScale: 2, size: const Size(320, 1500));
+        await tapId(tester, 'ownSync.code.type');
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  testWidgets('the picture of the code has a name', (tester) async {
+    await showing(tester);
+    expect(find.bySemanticsLabel(RegExp('^Code for your other phone')), findsOneWidget);
+  });
+
+  group('the lock of the phone', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('balsm/private_screen');
+    Future<LockAnswer> answered(Future<Object?> Function() answer) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) => answer());
+      return PhonePrivateScreen().unlock('why');
+    }
+
+    for (final (said, answer) in [
+      ('opened', LockAnswer.opened),
+      ('none', LockAnswer.none),
+      ('refused', LockAnswer.refused),
+      (null, LockAnswer.refused),
+    ]) {
+      test('$said is ${answer.name}', () async => expect(await answered(() async => said), answer));
+    }
+
+    test('an error is no way past it', () async {
+      expect(await answered(() async => throw PlatformException(code: 'x')), LockAnswer.refused);
+    });
+
+    test('nor is a phone that does not know the question', () async {
+      expect(await answered(() async => throw MissingPluginException()), LockAnswer.refused);
+    });
+  });
+}

@@ -29,6 +29,9 @@ import workmanager_apple
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BalsmInstallSource") {
       Self.registerInstallSource(messenger: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BalsmPrivateScreen") {
+      PrivateScreenPlugin.register(messenger: registrar.messenger())
+    }
     Self.registerBackupChannels(engineBridge.pluginRegistry)
   }
 

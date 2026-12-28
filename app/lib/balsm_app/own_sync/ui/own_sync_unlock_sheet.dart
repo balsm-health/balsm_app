@@ -14,6 +14,7 @@ import '../../widgets/storage_sheet_parts.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_only_there.dart';
 import 'own_sync_question.dart';
+import 'own_sync_scan_code_sheet.dart';
 import 'own_sync_words.dart';
 
 /// "Enter your password to sync": this phone has no key for the copy.
@@ -134,6 +135,16 @@ class _UnlockSheetState extends ConsumerState<_UnlockSheet> {
     if (mounted) _view.value = (isBusy: false, error: error);
   }
 
+  Future<void> _scan() async {
+    final controller = ref.read(ownSyncProvider.notifier);
+    final setId = ref.read(ownSyncProvider).clouds[widget.cloud]?.setId;
+    if (setId == null) return;
+    final keys = await scanOwnSyncCode(context, s, widget.cloud, setId: setId);
+    if (keys == null || !mounted) return;
+    Navigator.pop(context);
+    await controller.unlock(widget.cloud, keys);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = s.strings.own_sync;
@@ -177,6 +188,7 @@ class _UnlockSheetState extends ConsumerState<_UnlockSheet> {
                 hideLabel: m.pwHide,
               ),
             ),
+            OwnSyncScanButton(s: s, onTap: _view.value.isBusy ? null : () => unawaited(_scan())),
             if (_view.value.error case final error?)
               Padding(
                 padding: const EdgeInsetsDirectional.only(top: 10),
