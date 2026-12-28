@@ -188,6 +188,28 @@ void main() {
     expect(row.read<String>('tissue_id'), 'muscle');
   });
 
+  test('medicines from before one could be kept instead of another open as not replaced', () async {
+    final dir = await Directory.systemTemp.createTemp('balsm_replaced');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/legacy.db');
+    sqlite3.open(file.path)
+      ..execute(
+        'CREATE TABLE medications (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, health_profile_id TEXT, '
+        'name TEXT NOT NULL, dose_amount TEXT, schedule_type TEXT NOT NULL, schedule_config TEXT NOT NULL, '
+        'start_date TEXT NOT NULL, end_date TEXT, is_controlled INTEGER NOT NULL DEFAULT 0, notes TEXT)',
+      )
+      ..execute(
+        'INSERT INTO medications (id, user_id, name, schedule_type, schedule_config, start_date) '
+        "VALUES ('m', 'u', 'Inventol', 'daily', '{}', '2026-01-01')",
+      )
+      ..dispose();
+
+    final legacy = AppDatabase(NativeDatabase(file));
+    addTearDown(legacy.close);
+    final row = await legacy.customSelect('SELECT name, replaced_by, end_date_before FROM medications').getSingle();
+    expect(row.data, {'name': 'Inventol', 'replaced_by': null, 'end_date_before': null});
+  });
+
   test('doses logged before the plan was kept with them open without one', () async {
     final dir = await Directory.systemTemp.createTemp('balsm_dose_plan');
     addTearDown(() => dir.delete(recursive: true));

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:core/core.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,10 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/ports/medications_data_source.dart';
 import '../../domain/aggregates/medication.dart';
 import '../../domain/entities/dose_event.dart';
+import '../../domain/services/same_medicine.dart';
 import '../../domain/value_objects/ids.dart';
 
 const _kMedicationsTable = 'medications';
 const _kDoseEventsTable = 'dose_events';
+const _kNotReplaced = 'replaced_by = NULL, end_date_before = NULL';
 
 /// Drift-backed [ProfileDataSource] for medications + their APPEND-ONLY dose
 /// history. PHI lives on-device only.
@@ -64,6 +67,10 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
       ],
     ).get();
     if (rows.isEmpty) return null;
+    // Whether it runs depends on the one that was kept instead.
+    if (rows.first.data['replaced_by'] != null) {
+      return (await findAll(scope: profile)).firstWhereOrNull((m) => m.id == key);
+    }
     return _medicationFromRow(rows.first.data, await _history.historyOf(key.value, profile));
   }
 
@@ -76,24 +83,15 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
       'ORDER BY name COLLATE NOCASE ASC',
       variables: [Variable<String>(profile.value)],
     ).get();
-    return _withHistories(rows, profile);
+    return SameMedicine(await _withHistories(rows, profile)).withOneRunning;
   }
 
   @override
   Future<List<Medication>> findMany(Iterable<MedicationId> keys, {HealthProfileId? scope}) async {
     final profile = _resolve(scope);
     if (profile == null || keys.isEmpty) return const [];
-    final ids = keys.map((k) => k.value).toList();
-    final placeholders = List.filled(ids.length, '?').join(', ');
-    final rows = await _db.customSelect(
-      'SELECT * FROM $_kMedicationsTable '
-      'WHERE health_profile_id = ? AND id IN ($placeholders)',
-      variables: [
-        Variable<String>(profile.value),
-        ...ids.map(Variable<String>.new),
-      ],
-    ).get();
-    return _withHistories(rows, profile);
+    final wanted = keys.toSet();
+    return (await findAll(scope: profile)).where((m) => wanted.contains(m.id)).toList();
   }
 
   @override
@@ -141,7 +139,7 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
     final profile = _require(scope);
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
     await _db.customUpdate(
-      'UPDATE $_kMedicationsTable SET end_date = ? '
+      'UPDATE $_kMedicationsTable SET end_date = ?, $_kNotReplaced '
       'WHERE id = ? AND health_profile_id = ?',
       variables: [
         Variable<String>(yesterday.toIso8601String()),
@@ -168,7 +166,7 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
     if (profile == null) return;
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
     await _db.customUpdate(
-      'UPDATE $_kMedicationsTable SET end_date = ? WHERE health_profile_id = ?',
+      'UPDATE $_kMedicationsTable SET end_date = ?, $_kNotReplaced WHERE health_profile_id = ?',
       variables: [
         Variable<String>(yesterday.toIso8601String()),
         Variable<String>(profile.value),
@@ -181,10 +179,50 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
   Future<void> clearAll() async {
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
     await _db.customUpdate(
-      'UPDATE $_kMedicationsTable SET end_date = ?',
+      'UPDATE $_kMedicationsTable SET end_date = ?, $_kNotReplaced',
       variables: [Variable<String>(yesterday.toIso8601String())],
       updateKind: UpdateKind.update,
     );
+  }
+
+  @override
+  Future<void> keepInstead(MedicationId kept, {required List<MedicationId> of, HealthProfileId? scope}) async {
+    final profile = _require(scope);
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    await _db.transaction(() async {
+      final running = (await findAll(scope: profile)).where((m) => !m.isExpired()).map((m) => m.id).toSet();
+      await resume([kept], scope: profile);
+      for (final id in of) {
+        await _db.customUpdate(
+          'UPDATE $_kMedicationsTable SET replaced_by = ?, '
+          'end_date_before = CASE WHEN replaced_by IS NULL THEN end_date ELSE end_date_before END, '
+          // One that was stopped before keeps its last day.
+          'end_date = CASE WHEN ? THEN ? ELSE end_date END '
+          'WHERE id = ? AND health_profile_id = ?',
+          variables: [
+            Variable<String>(kept.value),
+            Variable<bool>(running.contains(id)),
+            Variable<String>(yesterday.toIso8601String()),
+            Variable<String>(id.value),
+            Variable<String>(profile.value),
+          ],
+          updateKind: UpdateKind.update,
+        );
+      }
+    });
+  }
+
+  @override
+  Future<void> resume(List<MedicationId> keys, {HealthProfileId? scope}) async {
+    final profile = _require(scope);
+    for (final id in keys) {
+      await _db.customUpdate(
+        'UPDATE $_kMedicationsTable SET end_date = end_date_before, $_kNotReplaced '
+        'WHERE id = ? AND health_profile_id = ? AND replaced_by IS NOT NULL',
+        variables: [Variable<String>(id.value), Variable<String>(profile.value)],
+        updateKind: UpdateKind.update,
+      );
+    }
   }
 
   // --- WatchableScopedDataSource -------------------------------------------
@@ -292,6 +330,13 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
         isControlled: (row['is_controlled'] as int) != 0,
         notes: row['notes'] as String?,
         history: history ?? EntryHistory.none,
+        replaced: switch (row['replaced_by']) {
+          final String by => Replaced(
+              by: MedicationId.value(by),
+              endDate: switch (row['end_date_before']) { final String end => DateTime.parse(end), _ => null },
+            ),
+          _ => null,
+        },
       );
 
   DoseEvent _doseEventFromRow(Map<String, dynamic> row) => DoseEvent(

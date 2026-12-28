@@ -2627,6 +2627,8 @@
     "md_deleted_there": "Deleted on one phone. Keep it or delete it on the Medicines screen.",
     "md_same_t": "The same medicine twice?",
     "md_same_b(String name)": "$name is in your list more than once, perhaps typed in on two phones. If you keep one, the others are stopped. Their doses stay in the history.",
+    // Each phone kept another one, before they synced.
+    "md_same_both(String name)": "You kept a different $name on each phone. Which one is right? Until you choose, the first one stays in your list.",
     "md_same_keep": "Keep only this one",
     "md_same_all": "Keep them all",
     "md_stale(String when)": "Last synced $when",

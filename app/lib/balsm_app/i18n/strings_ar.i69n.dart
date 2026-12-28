@@ -7921,6 +7921,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get md_same_t => "الدواء نفسه مرتان؟";
   String md_same_b(String name) =>
       "«$name» في قائمتك أكثر من مرة، ربما أُدخل على هاتفين. عند الاحتفاظ بواحد يتوقف الباقي، وتبقى جرعاته في السجل.";
+  String md_same_both(String name) =>
+      "على كل هاتف احتُفظ بـ«$name» مختلف. أيهما الصحيح؟ يبقى الأول في قائمتك حتى الاختيار.";
   String get md_same_keep => "الاحتفاظ بهذا فقط";
   String get md_same_all => "الاحتفاظ بها كلها";
   String md_stale(String when) => "آخر مزامنة $when";
@@ -8687,6 +8689,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return md_same_t;
       case 'md_same_b':
         return md_same_b;
+      case 'md_same_both':
+        return md_same_both;
       case 'md_same_keep':
         return md_same_keep;
       case 'md_same_all':

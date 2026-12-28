@@ -17,8 +17,19 @@ import '../../domain/value_objects/ids.dart';
 ///   append-only dose history (FR-019) must outlive the medication row.
 ///   Physical PHI wipe is a database-level operation owned by the deletion
 ///   flow, not a row-level contract op.
+///
+/// Medications that two phones each kept instead of the other are read with
+/// one of them running (`SameMedicine`).
 abstract class MedicationsDataSource extends ProfileDataSource<MedicationId, Medication>
     implements WatchableScopedDataSource<MedicationId, Medication, HealthProfileId> {
+  /// Stops [of] because [kept] was kept instead, and has [kept] run when it
+  /// was stopped that way itself. All of it or nothing.
+  Future<void> keepInstead(MedicationId kept, {required List<MedicationId> of, HealthProfileId? scope});
+
+  /// Has those of [keys] run on that were stopped because another one was
+  /// kept, with the end they had before.
+  Future<void> resume(List<MedicationId> keys, {HealthProfileId? scope});
+
   /// Appends a dose event. Never updates or deletes existing rows.
   Future<void> insertDoseEvent(DoseEvent e);
 

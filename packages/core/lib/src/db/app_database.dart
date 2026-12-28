@@ -55,6 +55,10 @@ class AppDatabase extends _$AppDatabase {
           await _ensureColumn('check_in_symptom', 'urine_color', 'TEXT');
           await _ensureColumn('check_in_symptom', 'urine_ml', 'INTEGER');
           await _ensureColumn('medications', 'notes', 'TEXT');
+          // Stopped because another medicine of the same name was kept: which
+          // one, and the end it had before.
+          await _ensureColumn('medications', 'replaced_by', 'TEXT');
+          await _ensureColumn('medications', 'end_date_before', 'TEXT');
           // The plan a dose was logged for; null in older entries.
           await _ensureColumn('dose_events', 'medication_name', 'TEXT');
           await _ensureColumn('dose_events', 'dose_amount', 'TEXT');
@@ -588,7 +592,9 @@ const _phiSchema = <String>[
     start_date TEXT NOT NULL,
     end_date TEXT,
     is_controlled INTEGER NOT NULL DEFAULT 0,
-    notes TEXT
+    notes TEXT,
+    replaced_by TEXT,
+    end_date_before TEXT
   )''',
   '''
   CREATE TABLE IF NOT EXISTS dose_events (

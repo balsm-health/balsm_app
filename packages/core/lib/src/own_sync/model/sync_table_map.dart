@@ -179,7 +179,19 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     groups: const [
       SyncGroup(
         'plan',
-        ['name', 'dose_amount', 'schedule_type', 'schedule_config', 'start_date', 'end_date', 'is_controlled'],
+        [
+          'name',
+          'dose_amount',
+          'schedule_type',
+          'schedule_config',
+          'start_date',
+          'end_date',
+          'is_controlled',
+          // Why it was stopped goes with its end, or two phones that each kept
+          // another one could not tell.
+          'replaced_by',
+          'end_date_before',
+        ],
         rule: GroupRule.review,
       ),
       // "Two tablets" is about the plan it was written for: of two notes, too,

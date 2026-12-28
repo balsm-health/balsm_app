@@ -106,6 +106,18 @@ class ScheduleConfig {
       );
 }
 
+/// The answer to "The same medicine twice?" that stopped a medication.
+@immutable
+class Replaced {
+  const Replaced({required this.by, this.endDate});
+
+  /// The one that was kept instead.
+  final MedicationId by;
+
+  /// The end the medication had of its own, before it was stopped.
+  final DateTime? endDate;
+}
+
 /// Medication aggregate root.
 ///
 /// PHI — lives on-device only. Dose history is APPEND-ONLY: [DoseEvent]s are
@@ -124,6 +136,7 @@ class Medication {
     this.isControlled = false,
     this.notes,
     this.history = EntryHistory.none,
+    this.replaced,
   });
 
   final MedicationId id;
@@ -142,6 +155,29 @@ class Medication {
   /// Who other than the patient added, edited or shared this medication, and
   /// the patient's own edits since. Append-only; empty for the patient's own.
   final EntryHistory history;
+
+  /// Set while it is stopped because another one was kept. Saving the plan
+  /// anew ends that.
+  final Replaced? replaced;
+
+  /// The same medication with the end it had before another one was kept.
+  Medication get asBeforeReplaced => switch (replaced) {
+        final replaced? => Medication(
+            id: id,
+            userId: userId,
+            name: name,
+            doseAmount: doseAmount,
+            scheduleType: scheduleType,
+            scheduleConfig: scheduleConfig,
+            startDate: startDate,
+            endDate: replaced.endDate,
+            isControlled: isControlled,
+            notes: notes,
+            history: history,
+            replaced: replaced,
+          ),
+        null => this,
+      };
 
   /// True when an end date is set and has passed (medication no longer active).
   bool isExpired() => endDate != null && DateTime.now().isAfter(endDate!);
@@ -191,6 +227,7 @@ class Medication {
         isControlled: isControlled ?? this.isControlled,
         notes: notes ?? this.notes,
         history: history ?? this.history,
+        replaced: replaced,
       );
 
   @override

@@ -363,6 +363,79 @@ void main() {
     }
   });
 
+  group('a medicine of which each phone kept another plan', () {
+    setUp(() async {
+      await source.put(twin.id, twin);
+      await source.keepInstead(med.id, of: [twin.id]);
+      await db.customStatement(
+        "UPDATE medications SET end_date = '2026-01-01T00:00:00.000', replaced_by = 'med-y' WHERE id = 'med-x'",
+      );
+    });
+
+    testWidgets('has one dose to take', (tester) async {
+      await open(tester);
+      expect(find.bySemanticsLabel(RegExp('^Inventol, .*08:00')), findsOneWidget);
+    });
+
+    for (final (lang, body) in [
+      (LanguageCode.en, 'You kept a different Inventol on each phone.'),
+      (LanguageCode.ar, 'على كل هاتف احتُفظ بـ«Inventol» مختلف.'),
+    ]) {
+      testWidgets('${lang.value}: is asked about', (tester) async {
+        await open(tester, lang: lang);
+        expect(find.textContaining(body), findsOneWidget);
+      });
+    }
+
+    testWidgets('shows both plans as they were, none as stopped', (tester) async {
+      await open(tester);
+      expect(find.textContaining(RegExp('Inventol · (5|10) mg.*No end date', dotAll: true)), findsNWidgets(2));
+    });
+
+    for (final kept in ['med-x', 'med-y']) {
+      testWidgets('keeps the one that is chosen: $kept', (tester) async {
+        await open(tester);
+        await tapId(tester, 'ownSync.card.same.med-x.$kept');
+        expect((await source.findAll(scope: selfId)).where((m) => !m.isExpired()).map((m) => m.id.value), [kept]);
+      });
+    }
+
+    testWidgets('has the list say so at once', (tester) async {
+      await open(tester);
+      await tapId(tester, 'ownSync.card.same.med-x.med-y');
+      expect(find.bySemanticsLabel(RegExp('^Inventol, 10 mg, .*08:00')), findsOneWidget);
+    });
+
+    testWidgets('and the question is gone', (tester) async {
+      await open(tester);
+      await tapId(tester, 'ownSync.card.same.med-x.med-y');
+      expect(find.text('The same medicine twice?'), findsNothing);
+    });
+
+    testWidgets('has both when they are all kept', (tester) async {
+      await open(tester);
+      await tapId(tester, 'ownSync.card.same.med-x.all');
+      expect((await source.findAll(scope: selfId)).where((m) => !m.isExpired()), hasLength(2));
+    });
+
+    testWidgets('still has its dose when sync is off', (tester) async {
+      await open(tester, isSyncOn: false);
+      expect(find.bySemanticsLabel(RegExp('^Inventol, .*08:00')), findsOneWidget);
+    });
+
+    for (final guideline in [
+      textContrastGuideline,
+      androidTapTargetGuideline,
+      iOSTapTargetGuideline,
+      labeledTapTargetGuideline,
+    ]) {
+      testWidgets('is asked about within: ${guideline.description}', (tester) async {
+        await open(tester);
+        await expectLater(tester, meetsGuideline(guideline));
+      });
+    }
+  });
+
   testWidgets('a dose keeps the name and amount it was logged with', (tester) async {
     await source.insertDoseEvent(entry(DoseOutcome.taken, at(8, 2), name: 'Oldname', dose: '2 mg'));
     await open(tester);

@@ -163,6 +163,172 @@ void main() {
     });
   });
 
+  group('"The same medicine twice?" answered on both phones before they synced', () {
+    Medication other({String dose = '10 mg'}) => Medication(
+          id: const MedicationId.value('n'),
+          userId: user,
+          name: 'Inventol',
+          doseAmount: dose,
+          scheduleType: ScheduleType.daily,
+          scheduleConfig: const ScheduleConfig(times: ['08:00']),
+          startDate: day(-30, 0),
+        );
+    Future<void> keep(SyncPhone p, String id) async {
+      final group = (await source(p).findAll()).toList();
+      await p.container
+          .read(keepMedicationUseCaseProvider)
+          .only(group.singleWhere((m) => m.id.value == id), group: group);
+    }
+
+    Future<List<String>> running(SyncPhone p) async =>
+        (await source(p).findAll()).where((m) => !m.isExpired()).map((m) => m.id.value).toList();
+    Future<int> asked(SyncPhone p) async => SameMedicine(await source(p).findAll()).undecided.length;
+    Future<void> addOther([String dose = '10 mg']) async {
+      await source(b).put(other().id, other(dose: dose));
+      await sync([b, a]);
+    }
+
+    for (final (order, phones) in [
+      ('a, b, a', () => [a, b, a]),
+      ('b, a, b', () => [b, a, b]),
+      ('b, a, a, b, a', () => [b, a, a, b, a]),
+    ]) {
+      for (final (byA, byB) in [('m', 'n'), ('n', 'm')]) {
+        group('a kept $byA, b kept $byB, synced $order:', () {
+          setUp(() async {
+            await addOther();
+            await keep(a, byA);
+            await keep(b, byB);
+            await sync(phones());
+          });
+
+          test('the same one runs on both', () async {
+            expect([
+              await running(a),
+              await running(b)
+            ], [
+              ['m'],
+              ['m'],
+            ]);
+          });
+
+          test('both phones ask', () async => expect([await asked(a), await asked(b)], [1, 1]));
+        });
+      }
+    }
+
+    group('and both have it:', () {
+      setUp(() async {
+        await addOther();
+        await keep(a, 'm');
+        await keep(b, 'n');
+        await sync([a, b, a]);
+      });
+
+      test('it has its dose today', () async => expect(await today(b), hasLength(1)));
+
+      test('it is not asked about as "Changed on two phones"', () {
+        expect([a, b].expand((p) => p.container.read(ownSyncProvider).reviews), isEmpty);
+      });
+
+      for (final answer in ['m', 'n']) {
+        test('one answer, $answer, ends the question on both', () async {
+          await keep(b, answer);
+          await sync([b, a, b]);
+          expect([
+            await running(a),
+            await running(b),
+            await asked(a),
+            await asked(b)
+          ], [
+            [answer],
+            [answer],
+            0,
+            0,
+          ]);
+        });
+      }
+    });
+
+    for (final (byA, byB) in [('m', 'n'), ('n', 'n')]) {
+      test('equal plans leave the same one without a question: $byA, $byB', () async {
+        await addOther('5 mg');
+        await keep(a, byA);
+        await keep(b, byB);
+        await sync([a, b, a, b]);
+        expect([
+          await running(a),
+          await running(b),
+          await asked(a),
+          await asked(b)
+        ], [
+          ['m'],
+          ['m'],
+          0,
+          0,
+        ]);
+      });
+    }
+
+    test('both kept the same one: only that one runs', () async {
+      await addOther();
+      await keep(a, 'n');
+      await keep(b, 'n');
+      await sync([a, b, a, b]);
+      expect([
+        await running(a),
+        await running(b)
+      ], [
+        ['n'],
+        ['n'],
+      ]);
+    });
+
+    test('asked again and again answered differently: both run, and none is lost', () async {
+      await addOther();
+      await keep(a, 'm');
+      await keep(b, 'n');
+      await sync([a, b, a, b]);
+      await keep(a, 'm');
+      await keep(b, 'n');
+      await sync([a, b, a, b]);
+      expect([
+        await running(a),
+        await running(b)
+      ], [
+        ['m', 'n'],
+        ['m', 'n'],
+      ]);
+    });
+
+    test('three phones that each kept another one have the same one', () async {
+      final c = await SyncPhone.create(a.cloud, name: 'c');
+      await c.joinWith();
+      await c.container.read(activeProfileProvider.future);
+      await addOther();
+      const third = MedicationId.value('o');
+      await source(b).put(
+        third,
+        Medication(
+          id: third,
+          userId: user,
+          name: 'Inventol',
+          doseAmount: '20 mg',
+          scheduleType: ScheduleType.daily,
+          scheduleConfig: const ScheduleConfig(times: ['08:00']),
+          startDate: day(-30, 0),
+        ),
+      );
+      await sync([b, a, c]);
+      await keep(a, 'm');
+      await keep(b, 'n');
+      await keep(c, 'o');
+      await sync([a, b, c, a, b, c]);
+      final runs = await Future.wait([a, b, c].map(running));
+      expect(runs.map((r) => (r.length, r.first == runs.first.first)), List.filled(3, (1, true)));
+    });
+  });
+
   test('stopped on one phone, it has no dose on the other', () async {
     await a.container.read(deleteMedicationUseCaseProvider(user))(plan.id);
     await sync([a, b]);

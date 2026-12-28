@@ -240,6 +240,17 @@ Any of the patient's phones can ask, and one answer ends the question on all. Th
 `own_sync_version.needs_review` marks the items. An ordinary edit of a waiting item keeps the question open, unless the
 edit would lose to the other version.
 
+### The same medicine kept differently
+
+The answer to "The same medicine twice?" stops the others and stores with each which one was kept (`replaced_by`) and
+the end it had of its own (`end_date_before`), as part of the plan. Two phones that each kept another one leave a circle:
+each is stopped because of the other. A circle is no answer. `SameMedicine` in `modules/medications` reads it, from the
+data alone, so it is the same on every phone, in any order, and with the flag off: the lowest id runs on, and the patient
+is asked again, unless the plans are equal. Any answer, saving the plan, or deleting it ends the circle.
+
+Not covered: a phone where one of the two was removed with an ordinary "Delete", while the other phone kept just that
+one. Nothing tells that from a medicine that was kept and later deleted.
+
 ### Doses
 
 Entries are only ever added. An entry made by someone who saw another one names it (`parent_event_id`) and counts

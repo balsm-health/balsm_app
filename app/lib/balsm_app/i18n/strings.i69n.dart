@@ -7553,6 +7553,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get md_same_t => "The same medicine twice?";
   String md_same_b(String name) =>
       "$name is in your list more than once, perhaps typed in on two phones. If you keep one, the others are stopped. Their doses stay in the history.";
+  String md_same_both(String name) =>
+      "You kept a different $name on each phone. Which one is right? Until you choose, the first one stays in your list.";
   String get md_same_keep => "Keep only this one";
   String get md_same_all => "Keep them all";
   String md_stale(String when) => "Last synced $when";
@@ -8309,6 +8311,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return md_same_t;
       case 'md_same_b':
         return md_same_b;
+      case 'md_same_both':
+        return md_same_both;
       case 'md_same_keep':
         return md_same_keep;
       case 'md_same_all':
