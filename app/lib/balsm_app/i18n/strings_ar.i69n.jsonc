@@ -1349,6 +1349,8 @@
     "store_settings_row": "إعدادات النسخ الاحتياطي",
     "store_care_cloud_title": "فريق الرعاية في سحابة بلسم",
     "ov_phone": "المساحة على هذا الجهاز",
+    "ov_by_profile": "عرض حسب الملف",
+    "ov_profile_note": "الملفات فقط. البيانات الصحية محفوظة معاً لكل الملفات.",
     "ov_used_by_balsm": "يستخدمها بلسم",
     "ov_in(String cloud)": "في $cloud",
     "ov_backup_caption": "نسخة بلسم الاحتياطية",

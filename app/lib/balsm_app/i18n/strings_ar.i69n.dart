@@ -4521,6 +4521,9 @@ class StorageStrings_ar extends StorageStrings {
   String get store_settings_row => "إعدادات النسخ الاحتياطي";
   String get store_care_cloud_title => "فريق الرعاية في سحابة بلسم";
   String get ov_phone => "المساحة على هذا الجهاز";
+  String get ov_by_profile => "عرض حسب الملف";
+  String get ov_profile_note =>
+      "الملفات فقط. البيانات الصحية محفوظة معاً لكل الملفات.";
   String get ov_used_by_balsm => "يستخدمها بلسم";
   String ov_in(String cloud) => "في $cloud";
   String get ov_backup_caption => "نسخة بلسم الاحتياطية";
@@ -4728,6 +4731,10 @@ class StorageStrings_ar extends StorageStrings {
         return store_care_cloud_title;
       case 'ov_phone':
         return ov_phone;
+      case 'ov_by_profile':
+        return ov_by_profile;
+      case 'ov_profile_note':
+        return ov_profile_note;
       case 'ov_used_by_balsm':
         return ov_used_by_balsm;
       case 'ov_in':

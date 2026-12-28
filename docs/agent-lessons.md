@@ -156,3 +156,7 @@ Format — one entry per lesson, newest first:
 - **Rule (2026-12-28):** using a code read the copy's first object and wrote it back later, and so undid a password
   changed in between. What is read and written again in a cloud is checked once more after the write, or the short-lived
   part gets an object of its own; the test lets the other phone act before every call.
+
+- **Rule (2026-12-28):** rows the design does not have ("Sync now", "Profiles and data" on a cloud's page) were added
+  without saying so, and the user found them on the phone. Before adding a control, look for the same one on that screen
+  or one step back; if the design has no place for something needed, name it as an addition when reporting.

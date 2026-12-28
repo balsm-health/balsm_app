@@ -13,7 +13,6 @@ import '../own_sync.dart';
 import '../own_sync_controller.dart';
 import '../private_screen.dart';
 import 'own_sync_attention.dart';
-import 'own_sync_now.dart';
 import 'own_sync_only_there.dart';
 import 'own_sync_progress_card.dart';
 import 'own_sync_question.dart';
@@ -25,7 +24,7 @@ import 'own_sync_words.dart';
 enum _Ending { here, everywhere }
 
 /// Sync with one of the patient's clouds, apart from a backup there: how it
-/// stands, Sync now, the password, a new key and Disconnect. On the cloud's
+/// stands, another phone, the password, a new key and Disconnect. On the cloud's
 /// own page and in the storage sheet. With the flag off only deleting a copy
 /// made before is left.
 class OwnSyncCloudSection extends ConsumerStatefulWidget {
@@ -98,18 +97,16 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
     final t = s.strings.own_sync;
     final name = s.cloudName(cloud);
     final state = sync.cloudState(cloud);
-    // In the sheet the cloud's own row says the rest.
-    final line = switch (account) {
-      null => s.cloudLine(sync, cloud),
-      _ when state.isHeldUp => null,
-      _ => s.syncStateLine(state, cloud: cloud, syncedAt: sync.clouds[cloud]?.syncedAt, progress: sync.progress),
-    };
+    // In the sheet the cloud's own row says it.
+    final line = account == null && isOn && sync.isAllowed ? s.cloudLine(sync, cloud) : null;
     final note = Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (account == null) BackupSectionHeader(icon: LucideIcons.refreshCw, title: t.cl_title),
         message,
+        if (line != null)
+          Padding(padding: const EdgeInsetsDirectional.only(bottom: 10), child: Text(line, style: note)),
         if (isOwed)
           Padding(padding: const EdgeInsetsDirectional.only(bottom: 10), child: Text(t.ac_owed(name), style: note)),
         if (!sync.isAllowed && isOn)
@@ -132,15 +129,6 @@ class _OwnSyncCloudSectionState extends ConsumerState<OwnSyncCloudSection> {
                   onTap: () => unawaited(showOwnSyncSetUp(context, s, cloud)),
                 ),
               if (isOn && sync.isAllowed) ...[
-                BackupRowData(
-                  id: 'ownSync.now',
-                  icon: LucideIcons.refreshCw,
-                  label: t.ed_sync_now,
-                  sublabel: line,
-                  onTap: sync.runningIn == null
-                      ? () => unawaited(_work(context, (_) => syncNowAsking(context, ref, s)))
-                      : null,
-                ),
                 if (ref.watch(privateScreenProvider) != null && state != OwnSyncState.needsPassword)
                   BackupRowData(
                     id: 'ownSync.addPhone',

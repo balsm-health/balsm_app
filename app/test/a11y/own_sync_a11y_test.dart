@@ -9,6 +9,7 @@ import 'package:app/balsm_app/own_sync/ui/own_sync_only_there.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_setup_sheet.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_unlock_sheet.dart';
 import 'package:app/balsm_app/screens/storage_sheet.dart';
+import 'package:app/balsm_app/widgets/storage_overview.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:family/family.dart';
@@ -202,6 +203,12 @@ void main() {
     ),
     ('Storage & cloud, set up', syncing(careForAll), (s) => sheet(showStorageSync), ['open']),
     ('Storage & cloud, not set up', notSetUp, (s) => sheet(showStorageSync), ['open']),
+    (
+      'space by profile',
+      notSetUp,
+      (s) => page(StorageOverview(s: s, part: StoragePart.phone)),
+      ['storage.phone.for.all'],
+    ),
     ('the cloud, set up', syncing(careForAll), (s) => page(OwnSyncCloudSection(s: s, cloud: drive)), const []),
     ('the cloud, not set up', notSetUp, (s) => page(OwnSyncCloudSection(s: s, cloud: drive)), const []),
     (
@@ -238,6 +245,7 @@ void main() {
           await SyncScreen.pump(
             tester,
             sync,
+            usage: const StorageUsage({UsageCategory.labTests: 5 << 20}),
             home: home,
             lang: lang,
             textScale: textScale,

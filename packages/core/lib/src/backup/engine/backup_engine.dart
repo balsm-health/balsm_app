@@ -13,6 +13,7 @@ import '../keys/backup_keys.dart';
 import '../keys/recovery_key.dart';
 import '../manifest/backup_manifest.dart';
 import '../manifest/backup_retention.dart';
+import '../storage_usage.dart' show BackupContents;
 import '../store/backup_store.dart';
 import 'backup_run_lock.dart';
 import 'db_snapshotter.dart';
@@ -520,7 +521,13 @@ class BackupEngine {
   /// Size of the backup in the store: the newest generation's database plus
   /// its files, from the manifest. Null when there is no backup, no key, or
   /// the manifest cannot be read; never throws. Read-only: takes no lock.
-  Future<int?> storedBytes() async {
+  Future<int?> storedBytes() async => switch (await contents()) {
+        null => null,
+        final c => c.dbBytes + c.files.values.fold<int>(0, (a, b) => a + b),
+      };
+
+  /// What the newest copy holds, as [storedBytes] counts it; null likewise.
+  Future<BackupContents?> contents() async {
     try {
       final vaulted = await _keyVault.read();
       if (vaulted == null) return null;
@@ -528,7 +535,9 @@ class BackupEngine {
       if (bytes == null) return null;
       final manifest = await ManifestCodec.decode(bytes, await BackupKeys(vaulted.master).manifestKey());
       final latest = manifest.generations.firstOrNull;
-      return latest == null ? null : latest.dbBytes + latest.files.values.fold<int>(0, (a, f) => a + f.bytes);
+      return latest == null
+          ? null
+          : (dbBytes: latest.dbBytes, files: latest.files.map((name, f) => MapEntry(name, f.bytes)));
     } on Object {
       return null;
     } finally {

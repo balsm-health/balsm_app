@@ -120,7 +120,7 @@ class BackupCloudScreen extends ConsumerWidget {
                       _SyncingHere(
                         m: m,
                         items: syncing(context, ref, target),
-                        syncs: synced != null,
+                        syncs: synced != null || offersSync,
                         lineOf: (id) => slots.syncedKindLine?.call(context, ref, target, id),
                       ),
                 ],
@@ -467,7 +467,7 @@ class _SyncingHere extends StatelessWidget {
         children: [
           BackupSectionHeader(icon: LucideIcons.refreshCw, title: syncs ? m.secSyncedHere : m.secSyncingHere),
           if (items.isEmpty)
-            BackupNote(body: m.syncingNone)
+            BackupNote(body: syncs ? m.syncedNone : m.syncingNone)
           else
             BackupRowCard(
               rows: items

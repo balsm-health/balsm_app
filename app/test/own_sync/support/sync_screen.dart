@@ -300,6 +300,7 @@ class SyncScreen {
     bool isOnMobileData = false,
     bool isSyncOn = true,
     List<Override> overrides = const [],
+    StorageUsage usage = const StorageUsage({}),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -329,7 +330,7 @@ class SyncScreen {
             ...others,
           ]),
         ),
-        storageUsageProvider.overrideWith((_) async => const StorageUsage({})),
+        storageUsageProvider.overrideWith((_) async => usage),
         ownSyncFileBytesProvider.overrideWith((_, __) async => fileBytes),
         backupServiceProvider.overrideWithValue(backupService),
         if (db != null) appDatabaseProvider.overrideWithValue(db),

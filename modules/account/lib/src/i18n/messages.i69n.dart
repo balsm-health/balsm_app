@@ -266,6 +266,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get secSyncingHere => "What’s backed up here";
   String get secSyncedHere => "What’s backed up and synced here";
   String get syncingRow => "Included in your backup";
+  String get syncedNone =>
+      "Nothing syncs here yet. Choose what to sync in Storage & cloud › Profiles and data.";
   String get syncingNone =>
       "Nothing is backed up here yet. See “What’s backed up” in Storage & cloud.";
   String disconnectTitle(String target) => "Disconnect $target?";
@@ -883,6 +885,8 @@ class Messages implements i69n.I69nMessageBundle {
         return secSyncedHere;
       case 'syncingRow':
         return syncingRow;
+      case 'syncedNone':
+        return syncedNone;
       case 'syncingNone':
         return syncingNone;
       case 'disconnectTitle':

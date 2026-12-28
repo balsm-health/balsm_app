@@ -4276,6 +4276,9 @@ class StorageStrings implements i69n.I69nMessageBundle {
   String get store_settings_row => "Backup settings";
   String get store_care_cloud_title => "Care team in Balsm Cloud";
   String get ov_phone => "Space on this device";
+  String get ov_by_profile => "Show by profile";
+  String get ov_profile_note =>
+      "Files only. Health data is kept together for all profiles.";
   String get ov_used_by_balsm => "used by Balsm";
   String ov_in(String cloud) => "In $cloud";
   String get ov_backup_caption => "Balsm backup";
@@ -4483,6 +4486,10 @@ class StorageStrings implements i69n.I69nMessageBundle {
         return store_care_cloud_title;
       case 'ov_phone':
         return ov_phone;
+      case 'ov_by_profile':
+        return ov_by_profile;
+      case 'ov_profile_note':
+        return ov_profile_note;
       case 'ov_used_by_balsm':
         return ov_used_by_balsm;
       case 'ov_in':

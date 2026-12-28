@@ -45,6 +45,64 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
+  group('by profile', () {
+    late String mine;
+    late String older;
+    late String child;
+    late String careFile;
+
+    Future<void> ofProfile(String id, String path, String profile) async {
+      await record(id, 'lab', path);
+      await exec('UPDATE health_record SET health_profile_id = ? WHERE id = ?', [profile, id]);
+    }
+
+    setUp(() async {
+      mine = await save('mine.pdf', 100);
+      older = await save('older.pdf', 200);
+      child = await save('child.pdf', 300);
+      careFile = await save('care.pdf', 400);
+      await ofProfile('r1', mine, 'self');
+      await record('r2', 'lab', older);
+      await ofProfile('r3', child, 'kid');
+      await exec(
+        "INSERT INTO care_provider (id, type, name, created_at, health_profile_id) VALUES ('c1', 'x', 'x', 'x', 'kid')",
+      );
+      await exec(
+        "INSERT INTO care_provider_file (id, care_provider_id, path, created_at) VALUES ('f1', 'c1', ?, 'x')",
+        [careFile],
+      );
+    });
+
+    test("a profile's files are its own", () async {
+      final usage = await service.compute();
+      expect(usage.of('kid').bytes, {
+        UsageCategory.labTests: encSize(child),
+        UsageCategory.careFiles: encSize(careFile),
+      });
+    });
+
+    test("rows without a profile are the account holder's", () async {
+      final usage = await service.compute();
+      expect(usage.of('self', isSelf: true).total, encSize(mine) + encSize(older));
+    });
+
+    test('someone without files has none', () async {
+      expect((await service.compute()).of('nobody').total, 0);
+    });
+
+    test('a backup is told apart by the same rows, with its own sizes', () async {
+      final usage = await service
+          .compute(backup: (dbBytes: 7, files: {child.replaceAll('.enc', ''): 11, 'u1/since-deleted.pdf': 13}));
+      expect(usage.of('kid').bytes[UsageCategory.labTests], 11);
+    });
+
+    test('a backup counts its own database and what is gone from the phone', () async {
+      final usage = await service
+          .compute(backup: (dbBytes: 7, files: {child.replaceAll('.enc', ''): 11, 'u1/since-deleted.pdf': 13}));
+      expect(usage.total, 7 + 11 + 13);
+    });
+  });
+
   test('every category equals the sizes of its files; a file counts once', () async {
     final lab = await save('lab.pdf', 100);
     final scan = await save('scan.jpg', 200);

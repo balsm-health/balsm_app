@@ -216,6 +216,7 @@
   "secSyncingHere": "What’s backed up here",
   "secSyncedHere": "What’s backed up and synced here",
   "syncingRow": "Included in your backup",
+  "syncedNone": "Nothing syncs here yet. Choose what to sync in Storage & cloud › Profiles and data.",
   "syncingNone": "Nothing is backed up here yet. See “What’s backed up” in Storage & cloud.",
   "disconnectTitle(String target)": "Disconnect $target?",
   "disconnectLineBackup(String target)": "Backup stops. Your last backup stays in $target, and you can still restore it or delete it later.",

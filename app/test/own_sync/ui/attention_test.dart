@@ -2,10 +2,12 @@ import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_attention.dart';
 import 'package:app/balsm_app/own_sync/ui/own_sync_cloud_section.dart';
+import 'package:app/balsm_app/own_sync/ui/own_sync_now.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:family/family.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,9 +40,17 @@ void main() {
         tester,
         syncing(careForAll),
         isOnMobileData: true,
-        home: (s) => Scaffold(body: SingleChildScrollView(child: OwnSyncCloudSection(s: s, cloud: drive))),
+        home: (s) => Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => Semantics(
+              identifier: 'now',
+              container: true,
+              child: TextButton(onPressed: () => syncNowAsking(context, ref, s), child: const Text('now')),
+            ),
+          ),
+        ),
       );
-      await tapId(tester, 'ownSync.now');
+      await tapId(tester, 'now');
       return screen;
     }
 
@@ -531,7 +541,7 @@ void main() {
 
     testWidgets('with the flag off only the copy can be deleted', (tester) async {
       await cloud(tester, syncing(careForAll, isAllowed: false));
-      expect(byId('ownSync.now'), findsNothing);
+      expect(byId('ownSync.disconnect'), findsNothing);
     });
 
     testWidgets('and it can', (tester) async {
@@ -558,17 +568,29 @@ void main() {
       });
     }
 
+    testWidgets('has no "Sync now": Balsm syncs by itself, and the choices have it', (tester) async {
+      await cloud(tester, syncing(careForAll));
+      expect(find.text('Sync now'), findsNothing);
+    });
+
+    testWidgets('says when it last synced', (tester) async {
+      await cloud(tester, syncing(careForAll));
+      expect(find.textContaining('Synced 5 min ago'), findsOneWidget);
+    });
+
     testWidgets('no message is put on the page below', (tester) async {
       final screen = await cloud(tester, syncing(careForAll));
       screen.sync.fails = const SyncOfflineException();
-      await tapId(tester, 'ownSync.now');
+      await tapId(tester, 'ownSync.disconnect');
+      await tapId(tester, 'ownSync.answer.here');
       expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('what went wrong is said', (tester) async {
       final screen = await cloud(tester, syncing(careForAll));
       screen.sync.fails = const SyncOfflineException();
-      await tapId(tester, 'ownSync.now');
+      await tapId(tester, 'ownSync.disconnect');
+      await tapId(tester, 'ownSync.answer.here');
       expect(find.text('No internet. Nothing was changed.'), findsOneWidget);
     });
   });

@@ -1,11 +1,13 @@
 import 'package:account/account.dart' show BackupNote, BackupSectionHeader;
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart' show SyncPolicy;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../i18n/strings.i69n.dart';
+import '../own_sync/ui/own_sync_people.dart';
 import 'backup_step.dart' show backupCloudName, backupWhen;
 import 'profiles_data.dart';
 import 'storage_sheet_parts.dart';
@@ -128,7 +130,7 @@ enum StoragePart {
 /// and no number. A part that cannot be read is left out. [inSheet] swaps the
 /// settings section headers for the sheet's eyebrows; [part] picks the phone,
 /// the cloud or both.
-class StorageOverview extends ConsumerWidget {
+class StorageOverview extends ConsumerStatefulWidget {
   const StorageOverview({required this.s, super.key, this.inSheet = false, this.part = StoragePart.all});
 
   final PatientAppState s;
@@ -136,7 +138,17 @@ class StorageOverview extends ConsumerWidget {
   final StoragePart part;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StorageOverview> createState() => _StorageOverviewState();
+}
+
+class _StorageOverviewState extends ConsumerState<StorageOverview> {
+  /// Whose part is shown on the phone and in the cloud; null: everyone's.
+  OwnSyncPerson? _onPhone;
+  OwnSyncPerson? _inCloud;
+
+  @override
+  Widget build(BuildContext context) {
+    final StorageOverview(:s, :part, :inSheet) = widget;
     final st = s.strings.storage;
     final phone = part != StoragePart.cloud;
     final backup = s.backup;
@@ -144,8 +156,7 @@ class StorageOverview extends ConsumerWidget {
     final usage = phone ? ref.watch(storageUsageProvider).asData?.value : null;
     final footprint = cloudPart ? ref.watch(backupFootprintProvider).asData?.value : null;
     final lastAt = cloudPart ? ref.watch(syncStatusProvider.select((v) => v.lastSyncedAt)) : null;
-    final rows = (usage?.bytes.entries.where((e) => e.value > 0).toList() ?? [])
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final stored = cloudPart ? ref.watch(backupUsageProvider(backup.target)).asData?.value : null;
     final cloud = backupCloudName(s, backup.target);
     final quota = footprint?.quota;
     final backupBytes = footprint?.bytes;
@@ -154,12 +165,8 @@ class StorageOverview extends ConsumerWidget {
       children: [
         if (usage != null && usage.total > 0) ...[
           _Head(s: s, inSheet: inSheet, icon: LucideIcons.smartphone, title: st.ov_phone),
-          _UsageCard(
-            s: s,
-            total: formatBytes(st, usage.total),
-            caption: st.ov_used_by_balsm,
-            rows: rows.map((e) => _UsageRow(e.key, e.value)).toList(),
-          ),
+          _WhoseChips(s: s, id: 'phone', picked: _onPhone, onChanged: (p) => setState(() => _onPhone = p)),
+          _usageCard(usage, _onPhone, st.ov_used_by_balsm),
         ],
         if (cloudPart) ...[
           _Head(
@@ -169,10 +176,13 @@ class StorageOverview extends ConsumerWidget {
             title: st.ov_in(cloud),
           ),
           if (backupBytes != null && backupBytes > 0) ...[
-            _UsageCard(
-              s: s,
-              total: formatBytes(st, backupBytes),
-              caption: st.ov_backup_caption,
+            if (stored != null)
+              _WhoseChips(s: s, id: 'cloud', picked: _inCloud, onChanged: (p) => setState(() => _inCloud = p)),
+            _usageCard(
+              stored,
+              _inCloud,
+              st.ov_backup_caption,
+              total: backupBytes,
               note: lastAt == null ? st.ov_backup_note_nodate : st.ov_backup_note(backupWhen(s, lastAt)),
             ),
             const SizedBox(height: 12),
@@ -183,6 +193,92 @@ class StorageOverview extends ConsumerWidget {
             _DriveQuotaCard(s: s, cloud: cloud, quota: quota, backupBytes: backupBytes),
         ],
       ],
+    );
+  }
+
+  /// [usage] whole, or [who]'s files alone: the health data is one file for
+  /// all profiles, so a profile's part is without it, and says so.
+  Widget _usageCard(StorageUsage? usage, OwnSyncPerson? who, String caption, {int? total, String? note}) {
+    final s = widget.s;
+    final st = s.strings.storage;
+    final shown = who == null ? usage : usage?.of(who.profile, isSelf: who.cloudId == SyncPolicy.selfProfile);
+    final rows = (shown?.bytes.entries.where((e) => e.value > 0).toList() ?? [])
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return _UsageCard(
+      s: s,
+      total: formatBytes(st, who == null ? total ?? shown?.total ?? 0 : shown?.total ?? 0),
+      caption: who == null ? caption : '$caption · ${who.called(s)}',
+      rows: rows.map((e) => _UsageRow(e.key, e.value)).toList(),
+      note: [if (note != null) note, if (who != null) st.ov_profile_note].join(' '),
+    );
+  }
+}
+
+/// Whose files to show (`BkProfileFilter`): everyone's, or one profile's.
+/// Nothing to choose with a single profile.
+class _WhoseChips extends ConsumerWidget {
+  const _WhoseChips({required this.s, required this.id, required this.picked, required this.onChanged});
+
+  final PatientAppState s;
+  final String id;
+  final OwnSyncPerson? picked;
+  final ValueChanged<OwnSyncPerson?> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final people = ref.watch(ownSyncPeopleProvider);
+    if (people.length < 2) return const SizedBox.shrink();
+    Widget chip(OwnSyncPerson? p) {
+      final isPicked = picked?.profile == p?.profile;
+      final label = p?.called(s) ?? s.strings.own_sync.all_profiles;
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 6),
+        child: Semantics(
+          identifier: 'storage.$id.for.${p?.profile ?? 'all'}',
+          container: true,
+          button: true,
+          selected: isPicked,
+          inMutuallyExclusiveGroup: true,
+          label: label,
+          onTap: () => onChanged(p),
+          excludeSemantics: true,
+          child: MinTapTarget(
+            child: Pressable(
+              onTap: () => onChanged(p),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 32),
+                alignment: AlignmentDirectional.center,
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isPicked ? s.accent.bg : AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  border: Border.all(
+                    color: isPicked ? s.accent.main : ContrastPalette.of(context).ink(AppColors.border),
+                    width: 1.5,
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: Typo.meta(ar: s.rtl).copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: isPicked ? s.accent.d : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: s.strings.storage.ov_by_profile,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [chip(null), ...people.map(chip)]),
+      ),
     );
   }
 }
@@ -215,8 +311,7 @@ class _UsageRow {
 }
 
 /// `BkCatCard`: the total and its caption, a meter and one row per category
-/// (largest first). Without [rows] it is the total alone (the backup, whose
-/// size Balsm knows only as a whole).
+/// (largest first). Without [rows] it is the total alone.
 class _UsageCard extends StatelessWidget {
   const _UsageCard({required this.s, required this.total, required this.caption, this.rows = const [], this.note});
 
@@ -282,7 +377,7 @@ class _UsageCard extends StatelessWidget {
             ),
           ),
         ),
-        if (note case final note?)
+        if (note case final note? when note.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 6),
             child: Text(note, style: Typo.meta(ar: ar)),

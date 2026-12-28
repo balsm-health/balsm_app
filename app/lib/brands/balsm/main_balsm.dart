@@ -519,6 +519,17 @@ Future<void> bootstrap({
             vault: fileStore,
           ).compute(),
         ),
+        backupUsageProvider.overrideWith((ref, target) async {
+          final db = ref.read(appDatabaseProvider);
+          final contents = await ref.read(backupServiceProvider).contents(target);
+          if (contents == null) return null;
+          return StorageUsageService(
+            db: db,
+            dbFile: backupLocations.dbFile,
+            vaultRoot: backupLocations.vaultRoot,
+            vault: fileStore,
+          ).compute(backup: contents);
+        }),
         restoreEngineForProvider.overrideWith(
           (ref) {
             final db = ref.watch(appDatabaseProvider);

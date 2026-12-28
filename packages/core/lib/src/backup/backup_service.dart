@@ -831,6 +831,10 @@ class BackupService {
   }
 
   /// JSON `{"target": name, "bytes": n}`: the backup size in that target.
+  /// What this phone's backup in [target] holds, file by file; null when it
+  /// cannot be read.
+  Future<BackupContents?> contents(BackupTarget target) => _engineFor(target).contents();
+
   static const _kLastBytes = 'balsm.backup.last_bytes';
 
   Future<int?> _cachedBytes(BackupTarget target) async {

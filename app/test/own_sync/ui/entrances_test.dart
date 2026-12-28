@@ -156,7 +156,8 @@ void main() {
     testWidgets('says inside the sheet what went wrong', (tester) async {
       final screen = await open(tester, own);
       screen.sync.fails = const SyncOfflineException();
-      await tapId(tester, 'ownSync.now');
+      await tapId(tester, 'ownSync.disconnect');
+      await tapId(tester, 'ownSync.answer.here');
       expect(find.text('No internet. Nothing was changed.').hitTestable(), findsOneWidget);
     });
   });

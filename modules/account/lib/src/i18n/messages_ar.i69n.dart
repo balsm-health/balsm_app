@@ -256,6 +256,8 @@ class Messages_ar extends Messages {
   String get secSyncingHere => "ما يُنسخ هنا";
   String get secSyncedHere => "ما يُنسخ ويُزامَن هنا";
   String get syncingRow => "ضمن نسختك الاحتياطية";
+  String get syncedNone =>
+      "لا يُزامَن شيء هنا بعد. اختر ما تريد مزامنته من التخزين والسحابة › الملفات والبيانات.";
   String get syncingNone =>
       "لا يُنسخ شيء هنا بعد. راجع «ما يُنسخ احتياطيًا» في التخزين والسحابة.";
   String disconnectTitle(String target) => "فصل $target؟";
@@ -862,6 +864,8 @@ class Messages_ar extends Messages {
         return secSyncedHere;
       case 'syncingRow':
         return syncingRow;
+      case 'syncedNone':
+        return syncedNone;
       case 'syncingNone':
         return syncingNone;
       case 'disconnectTitle':

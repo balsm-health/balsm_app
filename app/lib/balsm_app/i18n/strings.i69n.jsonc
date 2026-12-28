@@ -1381,6 +1381,8 @@
     "store_settings_row": "Backup settings",
     "store_care_cloud_title": "Care team in Balsm Cloud",
     "ov_phone": "Space on this device",
+    "ov_by_profile": "Show by profile",
+    "ov_profile_note": "Files only. Health data is kept together for all profiles.",
     "ov_used_by_balsm": "used by Balsm",
     "ov_in(String cloud)": "In $cloud",
     "ov_backup_caption": "Balsm backup",
