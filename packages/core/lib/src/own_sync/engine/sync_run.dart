@@ -8,6 +8,7 @@ import '../crypto/sync_keys.dart';
 import '../crypto/sync_set_header.dart';
 import '../merge/item_merge.dart';
 import '../merge/item_state.dart';
+import '../model/sync_entity.dart';
 import '../model/sync_kind.dart';
 import '../model/sync_table_map.dart';
 import '../policy/sync_policy.dart';
@@ -15,6 +16,7 @@ import '../status/scope_status.dart';
 import '../store/sync_store.dart';
 import '../track/change_capture.dart';
 import '../track/cloud_ids.dart';
+import '../track/file_refs.dart';
 import '../track/item_rows.dart';
 import '../track/item_states.dart';
 import 'cloud_objects.dart';
@@ -23,6 +25,7 @@ import 'removed_rows.dart';
 import 'sync_accounts.dart';
 import 'sync_apply.dart';
 import 'sync_body.dart';
+import 'sync_files.dart';
 import 'sync_run_result.dart';
 import 'sync_watch.dart';
 
@@ -43,6 +46,8 @@ class SyncRun {
     required this.mayAddProfile,
     required this.mustAgree,
     required this.hasLooked,
+    this.place,
+    this.mayTransfer = _always,
     this.watch = const SyncWatch(),
   })  : _db = db,
         _userId = userId,
@@ -67,6 +72,14 @@ class SyncRun {
   /// Every item was compared a moment ago.
   final bool hasLooked;
   final SyncWatch watch;
+
+  /// Null where files cannot be read: then only the items sync, and nothing
+  /// is said of their files.
+  final SyncFilePlace? place;
+
+  /// Whether a file may be sent or fetched now.
+  final Future<bool> Function() mayTransfer;
+  static Future<bool> _always() async => true;
   final SyncAccounts _accounts;
   final ItemStates _states;
   final ItemRows _rows;
@@ -74,6 +87,23 @@ class SyncRun {
 
   late final SyncEnvelope _envelope = SyncEnvelope(keys);
   late CloudObjects _objects;
+  late final SyncFiles? _files = place == null
+      ? null
+      : SyncFiles(
+          _db,
+          _userId,
+          place!,
+          cloud: cloud,
+          store: _store,
+          keys: keys,
+          objects: _objects,
+          now: now,
+          watch: watch,
+          mayTransfer: mayTransfer,
+        );
+
+  /// Contents of files that are not in the cloud yet: no item may name one.
+  Set<String> _unsent = const {};
   late ClockCorrection _correction;
   late String _phone;
 
@@ -156,6 +186,7 @@ class SyncRun {
     final (:opened, :damaged, :unread) = await _open(toRead);
 
     var isPolicySent = await _fits(() => _writePolicy(policy));
+    await _files?.learn(scopes.map((s) => s.kind).toSet());
     final Set<String> unknown;
     try {
       unknown = await _merge(opened);
@@ -166,6 +197,9 @@ class SyncRun {
     if (_isFull) {
       // Room first: what was turned off, then the choice that says so.
       await _removeFormer(policy);
+      await _files?.removeUnwanted(
+        await _files.wanted(policy.scopes.map((s) => (kind: s.kind, profile: s.profile)).toSet()),
+      );
       _isFull = false;
       isPolicySent = isPolicySent || await _fits(() => _writePolicy(policy));
     }
@@ -173,16 +207,41 @@ class SyncRun {
     final mine = tags.entries
         .where((t) => !nowPaused.contains((kind: t.value.scope.kind, profile: t.value.scope.profile)))
         .toList();
-    await inTurn(mine.indexed, (t) async {
-      final (index, MapEntry(key: tag, value: bucket)) = t;
-      await watch.report(SyncStep.sending, index, mine.length);
-      // Without the choices nothing may be sent.
-      if (isPolicySent && !_isFull) await _fits(() => _writeBucket(bucket.scope, bucket.index, tag));
-    });
+    KindOfProfile kindOf(SyncScope s) => (kind: s.kind, profile: s.profile);
+    // Without the choices nothing may be sent.
+    Future<void> write() => inTurn(mine.indexed, (t) async {
+          final (index, MapEntry(key: tag, value: bucket)) = t;
+          await watch.report(SyncStep.sending, index, mine.length);
+          if (isPolicySent && !_isFull) await _fits(() => _writeBucket(bucket.scope, bucket.index, tag));
+        });
+    final files = _files;
+    final active = mine.map((t) => kindOf(t.value.scope)).toSet();
+    final wanted = await files?.wanted(active) ?? const [];
+    final toSend = await files?.toSend(wanted) ?? const [];
+    _unsent = toSend.map((f) => f.hash).toSet();
+    // What can be read at once goes first, then the files, then what names them.
+    await write();
+    if (files != null && toSend.isNotEmpty && isPolicySent && !_isFull) {
+      await _fits(() => files.send(toSend));
+      _unsent = (await files.toSend(wanted)).map((f) => f.hash).toSet();
+      await write();
+    }
     await _removeFormer(policy);
+    await files?.removeUnwanted(await files.wanted(policy.scopes.map(kindOf).toSet()));
+    await files?.fetch(wanted);
 
     final stale = await _staleScopes(tags);
+    final isAllRead = supported.length == policy.scopes.length &&
+        waiting.isEmpty &&
+        nowPaused.isEmpty &&
+        damaged.isEmpty &&
+        unread.isEmpty &&
+        unknown.isEmpty &&
+        !_isBehind;
+    if (isAllRead && isKnown) await _removeOrphans(policy, cloudTime: cloudTime);
+    final left = await files?.left(await files.wanted(active));
     bool isChoice(SyncScope s) => SyncKind.tryParse(s.kind)?.isChoice ?? true;
+    bool isSending(SyncScope s) => left?.toSend.contains(kindOf(s)) ?? false;
     final refused = await _states.refused();
     final asking = supported
         .where((s) => waiting.contains(s.profile) && isChoice(s))
@@ -196,11 +255,16 @@ class SyncRun {
                     ? OwnSyncState.failed
                     : _isBehind || unread.isNotEmpty || unknown.contains(s.profile)
                         ? OwnSyncState.notSyncedYet
-                        : stale.contains(s)
+                        // What names a file waits for it: that is said as such.
+                        : stale.contains(s) && (_isFull || !isSending(s))
                             ? (_isFull ? OwnSyncState.cloudFull : OwnSyncState.notSyncedYet)
                             : refused.contains((kind: s.kind, profile: s.profile))
                                 ? OwnSyncState.someNotStored
-                                : OwnSyncState.synced,
+                                : isSending(s)
+                                    ? OwnSyncState.filesUploading
+                                    : left?.notHere.contains(kindOf(s)) ?? false
+                                        ? OwnSyncState.filesNotHere
+                                        : OwnSyncState.synced,
           ),
         );
     final turnedOff = _turnedOffElsewhere(before, policy);
@@ -220,8 +284,13 @@ class SyncRun {
     );
   }
 
-  /// Nothing is left to send or to fetch.
-  static bool _isDone(OwnSyncState state) => state == OwnSyncState.synced || state == OwnSyncState.someNotStored;
+  /// No item is left to send or to fetch. A file may be: the state says so.
+  static bool _isDone(OwnSyncState state) => const {
+        OwnSyncState.synced,
+        OwnSyncState.someNotStored,
+        OwnSyncState.filesUploading,
+        OwnSyncState.filesNotHere,
+      }.contains(state);
 
   /// The time in the cloud. iCloud tells it only by what it stores; when it
   /// is full, the time is this phone's, as far as that was off when it was
@@ -636,12 +705,58 @@ class SyncRun {
       _isBehind = true;
       return;
     }
-    final body = SyncBody.ofBucket(scope, index, items);
+    final ready = items.map(_withoutUnsent).nonNulls.toList();
+    if (ready.isEmpty && tagged.isEmpty) return;
+    final body = SyncBody.ofBucket(scope, index, ready);
+    final isWhole = ready.length == items.length && ready.indexed.every((i) => identical(i.$2, items[i.$1]));
     await _objects.keepOnly(
       tag,
       content: SyncBody.fingerprintOf(body),
-      revision: upTo,
+      // Behind until the files are there: written again then.
+      revision: isWhole ? upTo : 0,
       seal: (name) => _seal(body, name, tag),
+    );
+  }
+
+  /// [item] as it may be sent now: it says nothing of a file that is not in
+  /// the cloud. Null for one that is nothing without it.
+  StoredItem? _withoutUnsent(StoredItem item) {
+    final versions = item.state.groups[SyncGroup.attachment];
+    bool isUnsent(GroupVersion v) => _unsent.contains(FileRefs.namedBy(v.value)?.hash);
+    if (versions == null || !versions.any(isUnsent)) return item;
+    if (syncEntityNamed(item.entity)?.isItsFile ?? false) return null;
+    final sent = versions.whereNot(isUnsent).toList();
+    return StoredItem(
+      entity: item.entity,
+      itemId: item.itemId,
+      kind: item.kind,
+      profile: item.profile,
+      hold: item.hold,
+      needsReview: item.needsReview,
+      state: item.state.copyWith(
+        groups: {
+          ...{...item.state.groups}..remove(SyncGroup.attachment),
+          if (sent.isNotEmpty) SyncGroup.attachment: sent,
+        },
+      ),
+    );
+  }
+
+  /// What every phone of this version could have written, on or off, is
+  /// explained; the rest was left behind.
+  Future<void> _removeOrphans(SyncPolicy policy, {required DateTime cloudTime}) async {
+    final files = _files;
+    if (files == null) return;
+    final buckets = await _tagsOf({...policy.scopes, ...policy.formerScopes});
+    final wanted = await files.wanted(policy.scopes.map((s) => (kind: s.kind, profile: s.profile)).toSet());
+    await files.removeOrphans(
+      {
+        SyncSetHeader.tag,
+        await keys.tagOf(SyncBody.policyBucket),
+        ...buckets.keys,
+        ...wanted.map((w) => w.tag),
+      },
+      cloudTime: cloudTime,
     );
   }
 

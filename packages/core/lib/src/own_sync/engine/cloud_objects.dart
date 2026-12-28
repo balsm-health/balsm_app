@@ -78,7 +78,7 @@ class CloudObjects {
         : const <KnownObject>[];
     final absent = await inTurn(
       leftOut.where((o) => o.tag != SyncSetHeader.tag),
-      (o) async => await bytesOf(o) == null ? o.name : null,
+      (o) async => await _store.has(setId, o.name) ? null : o.name,
     );
     final gone = {...removed, ...absent.nonNulls};
     final headers = known.where((o) => o.tag == SyncSetHeader.tag);
@@ -222,6 +222,10 @@ class CloudObjects {
     final info = await _store.putNew(setId, name: name, tag: tag, bytes: await seal(name));
     await _remember(info, isMerged: true, content: content, revision: revision);
   }
+
+  /// Remembers what this phone stored that is no bucket.
+  Future<void> remember(SyncObjectInfo object, {required String content}) =>
+      _remember(object, isMerged: true, content: content, revision: 0);
 
   /// Remembers the header this phone wrote, so a listing that lags does not
   /// make the copy look gone.

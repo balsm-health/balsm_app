@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 
 import '../merge/item_merge.dart';
 import '../merge/item_state.dart';
+import '../model/sync_entity.dart';
 import '../model/sync_table_map.dart';
 import 'item_rows.dart';
 
@@ -247,10 +248,14 @@ class ItemStates {
         );
 
   /// The reverse of [withRowValues]. A value the row could not hold in full
-  /// (a field only a newer app knows) stays.
+  /// (a field only a newer app knows) stays, and so does which file it has: the
+  /// row says only where that is. While the file cannot be read, that is what
+  /// is known of it.
   static ItemState withoutRowValues(ItemState state, ItemMerge merge, ItemRow? live) => state.copyWith(
         groups: state.groups.map((name, versions) {
           final held = live?.values[name];
+          final isAttached = name == SyncGroup.attachment;
+          if (held == null && isAttached && live != null) return MapEntry(name, versions);
           if (held == null) return MapEntry(name, versions.map((v) => v.withHash(null)).toList());
           final hash = fingerprint(held);
           final used = merge.inUse(name, versions);
@@ -260,7 +265,7 @@ class ItemStates {
                 .map(
                   (v) => v.stamp != used.stamp
                       ? v.withHash(null)
-                      : v.withHash(hash).withValue(fingerprint(v.value) == hash ? null : v.value),
+                      : v.withHash(hash).withValue(!isAttached && fingerprint(v.value) == hash ? null : v.value),
                 )
                 .toList(),
           );

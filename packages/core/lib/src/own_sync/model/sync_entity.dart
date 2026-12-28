@@ -47,18 +47,44 @@ class SyncChild {
 /// Fields that change together: the unit that is stamped and merged.
 @immutable
 class SyncGroup {
-  const SyncGroup(this.name, this.columns, {this.rule = GroupRule.newestWins, this.children = const []});
+  const SyncGroup(this.name, this.columns, {this.rule = GroupRule.newestWins, this.children = const []})
+      : fileColumn = null,
+        isFile = _always;
+
+  /// The file at [column]: which content it is, never where. A row for which
+  /// [isFile] says no has text there (a link), and that is sent.
+  const SyncGroup.attached(String column, {this.isFile = _always})
+      : name = attachment,
+        columns = const [],
+        rule = GroupRule.newestWins,
+        children = const [],
+        fileColumn = column;
 
   /// A group of one column, named after it.
   SyncGroup.field(String column) : this(column, [column]);
+
+  /// The name of the group that says which file an item has.
+  static const attachment = 'attachment';
+  static const file = 'file';
+  static const text = 'text';
 
   final String name;
   final List<String> columns;
   final GroupRule rule;
   final List<SyncChild> children;
 
+  /// Where a file is on this phone. The path never leaves it.
+  final String? fileColumn;
+  final bool Function(Map<String, Object?> row) isFile;
+
   /// The keys this group's value has: its columns and its child tables.
-  Set<String> get keys => {...columns, ...children.map((c) => c.table)};
+  Set<String> get keys => {
+        ...columns,
+        ...children.map((c) => c.table),
+        if (fileColumn != null) ...const {file, text},
+      };
+
+  static bool _always(Map<String, Object?> row) => true;
 }
 
 /// One kind of item that syncs: a row of [table] (or part of one), with its
@@ -77,7 +103,7 @@ class SyncEntity {
     this.isPresent = _always,
     this.dateColumn,
     this.localColumns = const [],
-    this.fileColumns = const [],
+    this.isItsFile = false,
     this.insertDefaults = const {},
     this.parent,
     this.carried = const [],
@@ -110,8 +136,9 @@ class SyncEntity {
   /// itself and bookkeeping.
   final List<String> localColumns;
 
-  /// Where a file is on this phone. The path never leaves it.
-  final List<String> fileColumns;
+  /// Whether the item is nothing without its file: it is sent only once that
+  /// is in the cloud. Others go ahead of theirs.
+  final bool isItsFile;
 
   /// Values a row needs when only this part of it has arrived.
   final Map<String, Object?> insertDefaults;
@@ -129,6 +156,16 @@ class SyncEntity {
   /// Picks among versions made on phones that had not seen each other, before
   /// the time does: true for the ones to prefer. Null when only time decides.
   final bool Function(String group, Map<String, Object?> value, DateTime at)? useFirst;
+
+  /// Which file the item has, for one that may have a file.
+  SyncGroup? get fileGroup => group(SyncGroup.attachment);
+  List<String> get fileColumns => [if (fileGroup?.fileColumn case final column?) column];
+
+  /// SQL for whether row `t` is the account's, with its id as the variable.
+  String get isOwnSql => switch (profileSql) {
+        null => '(t.user_id = ?)',
+        final profile => '($profile IN (SELECT id FROM health_profile WHERE user_id = ?))',
+      };
 
   SyncGroup? group(String name) => groups.where((g) => g.name == name).firstOrNull;
 

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../clock/sync_stamp.dart';
@@ -86,6 +88,59 @@ class MemorySyncStore implements SyncStore {
   @override
   Future<Uint8List?> get(String setId, String name) =>
       _call('get', () => unreadable.contains(name) ? null : _sets[setId]?[name]?.bytes);
+
+  @override
+  Future<bool> has(String setId, String name) =>
+      _call('has', () => !unreadable.contains(name) && (_sets[setId]?.containsKey(name) ?? false));
+
+  /// How much of a file goes through in one call before the connection breaks.
+  int? breaksAfter;
+
+  /// Bytes of files that were sent and received, each time they were.
+  int sentBytes = 0;
+  int receivedBytes = 0;
+
+  /// The names of what was stored as a file.
+  final Set<String> files = {};
+  final Map<String, Uint8List> _begun = {};
+
+  @override
+  Future<SyncObjectInfo> putFile(
+    String setId, {
+    required String name,
+    required String tag,
+    required File file,
+    String? session,
+    Future<void> Function(String session)? onSession,
+    Future<void> Function()? onAlive,
+  }) async {
+    await onAlive?.call();
+    if (_sets[setId]?[name] case final stored?) return stored.info;
+    final bytes = file.readAsBytesSync();
+    final done = _begun[session] ?? Uint8List(0);
+    final part = min(bytes.length - done.length, breaksAfter ?? bytes.length);
+    await _call('putFile', () {
+      sentBytes += part;
+      _begun[name] = Uint8List.fromList([...done, ...bytes.skip(done.length).take(part)]);
+    });
+    await onSession?.call(name);
+    if (_begun[name]!.length < bytes.length) throw const SyncOfflineException();
+    files.add(name);
+    return putNew(setId, name: name, tag: tag, bytes: _begun.remove(name)!);
+  }
+
+  @override
+  Future<bool> getFile(String setId, String name, {required File into, Future<void> Function()? onAlive}) async {
+    await onAlive?.call();
+    final bytes = await _call('getFile', () => unreadable.contains(name) ? null : _sets[setId]?[name]?.bytes);
+    if (bytes == null) return false;
+    final done = into.existsSync() ? into.lengthSync() : 0;
+    final part = min(bytes.length - done, breaksAfter ?? bytes.length);
+    receivedBytes += part;
+    into.writeAsBytesSync(bytes.skip(done).take(part).toList(), mode: FileMode.append);
+    if (done + part < bytes.length) throw const SyncOfflineException();
+    return true;
+  }
 
   @override
   Future<SyncObjectInfo> putNew(

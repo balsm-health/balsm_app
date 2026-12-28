@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
@@ -61,8 +62,31 @@ abstract interface class SyncStore {
   /// gone.
   Future<Uint8List?> get(String setId, String name);
 
+  /// Whether the cloud can give the object now, without fetching it.
+  Future<bool> has(String setId, String name);
+
   /// [name] is from [newName]. Returns what the cloud stored it as.
   Future<SyncObjectInfo> putNew(String setId, {required String name, required String tag, required Uint8List bytes});
+
+  /// The same for [file], which may be large and is never whole in memory
+  /// where the cloud allows that. It must stay as it is until this is done.
+  ///
+  /// An upload that broke off goes on where it stopped, with the last
+  /// [session] that [onSession] was given: neither says anything of the file.
+  /// [onAlive] is called between parts; what it throws ends the upload.
+  Future<SyncObjectInfo> putFile(
+    String setId, {
+    required String name,
+    required String tag,
+    required File file,
+    String? session,
+    Future<void> Function(String session)? onSession,
+    Future<void> Function()? onAlive,
+  });
+
+  /// Writes the object into [into]; what is there already is its beginning
+  /// and is not fetched again. False when the cloud cannot give it now.
+  Future<bool> getFile(String setId, String name, {required File into, Future<void> Function()? onAlive});
 
   /// A missing object is not an error.
   Future<void> delete(String setId, String name);

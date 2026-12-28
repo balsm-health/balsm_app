@@ -319,6 +319,12 @@ class ChangeCapture {
     final merge = ItemMerge(entity);
     final states = family.map((kind, s) => MapEntry(kind, ItemStates.withRowValues(s.state, row)));
     final known = states.entries.where((s) => s.value.hasContent).firstOrNull;
+    // No file here is no news while nobody said that there was one: another
+    // phone may have one that it could not read so far.
+    final values = {...row.values};
+    if (states.values.every((s) => s.groups[SyncGroup.attachment] == null)) {
+      values.removeWhere((name, value) => name == SyncGroup.attachment && _isEmpty(value));
+    }
     final everything = states.values.fold(SeenStamps.none, (seen, s) => seen.union(s.allSeen));
     final isAgain = known == null && everything.stamps.isNotEmpty;
     // Deleted before, and here though the patient did not add it again.
@@ -334,7 +340,7 @@ class ChangeCapture {
       final item = merge.resolve({
         ...states,
         row.kind.name: ItemState(
-          groups: row.values.map((name, value) => MapEntry(name, [first(value)])),
+          groups: values.map((name, value) => MapEntry(name, [first(value)])),
           deleted: states[row.kind.name]?.deleted,
           added: row.added,
           carried: row.carried,
@@ -343,7 +349,7 @@ class ChangeCapture {
       return (item: item, isBehind: false);
     }
     bool isCompared(String group) => _inUse(merge, known.value, group)?.hash != null;
-    final edited = row.values.entries
+    final edited = values.entries
         .where((g) => isCompared(g.key) && _inUse(merge, known.value, g.key)?.hash != fingerprint(g.value))
         .map((g) {
       final versions = known.value.groups[g.key] ?? const <GroupVersion>[];
@@ -353,7 +359,7 @@ class ChangeCapture {
       return MapEntry(g.key, _edited(merge, g.key, versions, g.value, stamp));
     });
     final firsts = Map.fromEntries(
-      row.values.entries.whereNot((g) => isCompared(g.key)).map((g) => MapEntry(g.key, [first(g.value)])),
+      values.entries.whereNot((g) => isCompared(g.key)).map((g) => MapEntry(g.key, [first(g.value)])),
     );
     final added = {...row.added, ...known.value.added};
     if (edited.isEmpty && firsts.isEmpty && added.length == known.value.added.length && row.kind.name == known.key) {
@@ -372,7 +378,7 @@ class ChangeCapture {
     });
     return (
       item: item,
-      isBehind: firsts.keys.any((g) => fingerprint(item.values[g]) != fingerprint(row.values[g])),
+      isBehind: firsts.keys.any((g) => fingerprint(item.values[g]) != fingerprint(values[g])),
     );
   }
 

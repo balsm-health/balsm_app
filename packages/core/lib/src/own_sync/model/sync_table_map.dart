@@ -124,12 +124,12 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
           ),
         ],
       ),
+      const SyncGroup.attached('attachment_ref'),
     ],
     deletion: DeletionRule.laterActionWins,
     removal: RowRemoval.markDeletedAt,
     dateColumn: 'created_at',
     localColumns: const ['id', 'deleted_at'],
-    fileColumns: const ['attachment_ref'],
     parent: (table: 'pregnancy', column: 'pregnancy_id'),
     carried: const ['due_date', 'status', 'created_at'],
   ),
@@ -162,11 +162,11 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     kindOf: (_) => SyncKind.care,
     profileSql: '(SELECT p.health_profile_id FROM care_provider p WHERE p.id = t.care_provider_id)',
     groups: const [
-      SyncGroup('link', ['care_provider_id', 'path', 'kind', 'created_at']),
+      SyncGroup('link', ['care_provider_id', 'kind', 'created_at']),
+      SyncGroup.attached('path', isFile: _isNoLink),
     ],
     deletion: DeletionRule.laterActionWins,
-    // An attached file stays on this phone until files sync; a link is text.
-    isPresent: (row) => row['kind'] == 'link',
+    isItsFile: true,
     dateColumn: 'created_at',
     localColumns: const ['id'],
     parent: (table: 'care_provider', column: 'care_provider_id'),
@@ -212,22 +212,24 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     table: 'prescription',
     kindOf: (_) => SyncKind.rx,
     profileSql: _ownProfile,
-    groups: _fields([
-      'clinician',
-      'specialty',
-      'reference',
-      'items',
-      'issued_at',
-      'valid_until',
-      'title',
-      'source',
-      'attachment_kind',
-      'created_at',
-    ]),
+    groups: [
+      ..._fields([
+        'clinician',
+        'specialty',
+        'reference',
+        'items',
+        'issued_at',
+        'valid_until',
+        'title',
+        'source',
+        'attachment_kind',
+        'created_at',
+      ]),
+      const SyncGroup.attached('attachment_path', isFile: _isNoUrl),
+    ],
     deletion: DeletionRule.laterActionWins,
     dateColumn: 'created_at',
     localColumns: _idAndOwner,
-    fileColumns: const ['attachment_path'],
   ),
   SyncEntity(
     name: 'health_record',
@@ -243,11 +245,11 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
       const SyncGroup('filing', ['type', 'source']),
       ..._fields(['title', 'tags', 'result_note', 'taken_at', 'created_at']),
       const SyncGroup('file', ['file_type', 'pages']),
+      const SyncGroup.attached('file_path'),
     ],
     deletion: DeletionRule.laterActionWins,
     dateColumn: 'created_at',
     localColumns: _idAndOwner,
-    fileColumns: const ['file_path'],
     tracksProvenance: true,
   ),
   SyncEntity(
@@ -383,3 +385,6 @@ bool _endedBy(Object? endDate, DateTime at) {
   final end = endDate is String ? DateTime.tryParse(endDate) : null;
   return end != null && !end.isAfter(at);
 }
+
+bool _isNoLink(Map<String, Object?> row) => row['kind'] != 'link';
+bool _isNoUrl(Map<String, Object?> row) => row['attachment_kind'] != 'url';

@@ -21,12 +21,21 @@ const kSyncTables = {
   'own_sync_suspended',
   'own_sync_removed_row',
   'own_sync_left_file',
+  'own_sync_file',
+  'own_sync_upload',
+  'own_sync_waiting',
 };
 
 /// The tables a restore empties: what they say is about the phone the backup
 /// was made on. With no `own_sync_installation` row the next run takes a new
 /// phone id and reads the cloud again from the start.
-const kSyncTablesOfInstallation = ['own_sync_installation', 'own_sync_object', 'own_sync_suspended'];
+const kSyncTablesOfInstallation = [
+  'own_sync_installation',
+  'own_sync_object',
+  'own_sync_suspended',
+  'own_sync_upload',
+  'own_sync_waiting',
+];
 
 const _tables = <String>[
   // One row: the random id this installation signs its changes with.
@@ -149,6 +158,39 @@ const _tables = <String>[
     at INTEGER NOT NULL,
     is_back INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, entity, item_id)
+  )''',
+  // Which content a file path of a record stands for, on this phone or not
+  // yet (`FileRefs`), and why it cannot be had.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_file (
+    user_id TEXT NOT NULL,
+    path TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    problem INTEGER NOT NULL DEFAULT 0,
+    tried_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, path)
+  )''',
+  // Files on their way to a cloud, from before the first byte is sent
+  // (`SyncFiles`). `session`: where the cloud goes on with one.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_upload (
+    user_id TEXT NOT NULL,
+    cloud TEXT NOT NULL,
+    tag TEXT NOT NULL,
+    set_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    session TEXT,
+    PRIMARY KEY (user_id, cloud, tag)
+  )''',
+  // Contents that a cloud does not have yet.
+  '''
+  CREATE TABLE IF NOT EXISTS own_sync_waiting (
+    user_id TEXT NOT NULL,
+    cloud TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    PRIMARY KEY (user_id, cloud, hash)
   )''',
   // Files of the vault that nothing uses, `<owner>/<name>`, and since when
   // (`LeftFiles`). Of the whole phone, so it has no account.
@@ -282,6 +324,9 @@ const _ownedTables = [
   'own_sync_paused',
   'own_sync_agreed',
   'own_sync_removed_row',
+  'own_sync_file',
+  'own_sync_upload',
+  'own_sync_waiting',
 ];
 
 Future<List<String>> _ownedSyncTables(GeneratedDatabase db) async =>

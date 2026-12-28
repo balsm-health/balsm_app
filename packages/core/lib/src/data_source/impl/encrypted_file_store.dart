@@ -122,7 +122,10 @@ class EncryptedFileStore implements UserFileStore {
       final box = await _cipher.encrypt(bytes, secretKey: key);
       final file = _file(user, '$fileName.enc');
       await file.parent.create(recursive: true);
-      await file.writeAsBytes(box.concatenation(), flush: true);
+      // In one step: a file cut short by the app being closed is worse than none.
+      final part = File('${file.path}.part');
+      await part.writeAsBytes(box.concatenation(), flush: true);
+      await part.rename(file.path);
       return '${user.value}/$fileName.enc';
     } catch (e) {
       if (e is StorageException) rethrow;

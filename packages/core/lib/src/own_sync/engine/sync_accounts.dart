@@ -134,7 +134,7 @@ class SyncAccounts {
   /// between, and when, from what the other phones changed.
   Future<void> stopUsing(String cloud) => _db.transaction(() async {
         await Future.forEach(
-          const ['own_sync_cloud', 'own_sync_object'],
+          const ['own_sync_cloud', 'own_sync_object', 'own_sync_upload', 'own_sync_waiting'],
           (t) => _db.customStatement('DELETE FROM $t WHERE user_id = ? AND cloud = ?', [_userId, cloud]),
         );
         if ((await copies()).isNotEmpty) return;

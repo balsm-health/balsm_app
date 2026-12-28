@@ -69,7 +69,7 @@ final _unique = RegExp('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}_(?=.)');
 final _unsafe = RegExp(r'[\x00-\x1f/\\:*?"<>|]|\.\.');
 
 /// What a picked file called [name] is kept as: never the name of another
-/// one. [id] is a uuid.
+/// one, which would take that one's place. [id] is a uuid.
 String uniqueVaultName(String id, String name) {
   final safe = name.replaceAll(_unsafe, ' ').trim();
   // The end tells what it is; file systems allow 255 bytes.
@@ -78,3 +78,6 @@ String uniqueVaultName(String id, String name) {
 
 /// What the patient knows the file at [locator] as.
 String vaultDisplayName(String locator) => vaultFileName(locator).replaceFirst(_unique, '');
+
+/// Whether the file at [locator] is a PDF, going by its name.
+bool isVaultPdf(String locator) => vaultFileName(locator).toLowerCase().endsWith('.pdf');

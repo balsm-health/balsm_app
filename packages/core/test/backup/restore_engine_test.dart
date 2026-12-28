@@ -518,13 +518,15 @@ void main() {
       'sync_outbox': <String>[],
       'sync_cursor': <String>[],
     });
-    // The last three say which phone this is to own-cloud sync.
+    // The last five say which phone this is to own-cloud sync.
     expect(db.clearTablesCalls.single, [
       'sync_outbox',
       'sync_cursor',
       'own_sync_installation',
       'own_sync_object',
       'own_sync_suspended',
+      'own_sync_upload',
+      'own_sync_waiting',
     ]);
     expect(await vaultContents(vault), {'u1/a.pdf': 'alpha', 'u1/b.pdf': 'bravo', 'u2/c.pdf': 'charlie'});
     expect(local.data['balsm.backup.pending_takeover'], id);

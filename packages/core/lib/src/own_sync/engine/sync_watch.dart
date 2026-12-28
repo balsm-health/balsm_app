@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// What a run is busy with, in the order it happens.
-enum SyncStep { looking, reading, adding, sending }
+enum SyncStep { looking, reading, adding, sending, sendingFiles, fetchingFiles }
 
 /// How far a step is. Counts only; safe to show and to log.
 @immutable

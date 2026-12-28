@@ -27,6 +27,15 @@ class FakeDrive {
 
   /// The upload arrives, and its answer is lost.
   bool losesUploadAnswer = false;
+
+  /// Uploads in parts that were begun, by the end of their address.
+  final Map<String, ({Map<String, Object?> meta, List<int> content})> sessions = {};
+
+  /// How much of a part arrives before the connection breaks.
+  int? breaksAfter;
+
+  /// Bytes of parts that arrived, each time they did.
+  int partBytes = 0;
   int pageSize = 1000;
   int _ids = 0;
   int clients = 0;
@@ -64,7 +73,9 @@ class FakeDrive {
     final query = r.url.queryParameters;
     final id = path.split('/').last;
     return switch ((r.method, path)) {
+      ('POST', '/upload/drive/v3/files') when query['uploadType'] == 'resumable' => _begin(r),
       ('POST', '/upload/drive/v3/files') => _upload(r),
+      ('PUT', _) => _part(r, id),
       ('DELETE', _) => _delete(id),
       (_, '/drive/v3/about') => _json({
           'user': {'permissionId': account},
@@ -75,10 +86,55 @@ class FakeDrive {
       (_, '/drive/v3/changes/startPageToken') => _json({'startPageToken': '${_feed.length}'}),
       (_, '/drive/v3/changes') => _changes(query),
       _ when files[id] == null || (query['alt'] == 'media' && unreadable.contains(id)) => driveError(404, 'notFound'),
-      _ when query['alt'] == 'media' =>
-        http.Response.bytes(files[id]!.content, 200, headers: {..._date, 'content-type': 'application/octet-stream'}),
+      _ when query['alt'] == 'media' => _content(files[id]!.content, r.headers['range'] ?? r.headers['Range']),
       _ => _json(files[id]!.meta),
     };
+  }
+
+  http.Response _begin(http.Request r) {
+    final meta = jsonDecode(r.body) as Map<String, Object?>;
+    if (files.containsKey(meta['id'])) return driveError(409, 'fileIdInUse');
+    final session = 'session-${sessions.length}';
+    sessions[session] = (meta: meta, content: []);
+    return http.Response(
+      '',
+      200,
+      headers: {..._date, 'location': 'https://www.googleapis.com/upload/drive/v3/files/$session'},
+    );
+  }
+
+  /// A part, or a question how far the upload is (`bytes */total`).
+  http.Response _part(http.Request r, String session) {
+    final upload = sessions[session];
+    if (upload == null) return driveError(404, 'notFound');
+    final id = upload.meta['id']! as String;
+    if (files.containsKey(id)) return _json(files[id]!.meta);
+    final range = RegExp(r'bytes (\d+|\*)(?:-\d+)?/(\d+)').firstMatch(r.headers['content-range'] ?? '')!;
+    if (range.group(1) != '*' && range.group(1) != '${upload.content.length}') return driveError(400, 'badRange');
+    final arrives = r.bodyBytes.take(breaksAfter ?? r.bodyBytes.length);
+    upload.content.addAll(arrives);
+    partBytes += arrives.length;
+    if (arrives.length < r.bodyBytes.length) throw http.ClientException('connection lost');
+    if (upload.content.length < int.parse(range.group(2)!)) {
+      return http.Response(
+        '',
+        308,
+        headers: {..._date, if (upload.content.isNotEmpty) 'range': 'bytes=0-${upload.content.length - 1}'},
+      );
+    }
+    _store(id, upload.meta, Uint8List.fromList(upload.content));
+    if (losesUploadAnswer) throw http.ClientException('connection lost');
+    return _json(files[id]!.meta);
+  }
+
+  http.Response _content(Uint8List content, String? range) {
+    final from = int.parse(RegExp(r'\d+').firstMatch(range ?? '0')!.group(0)!);
+    if (range != null && from >= content.length) return http.Response('', 416, headers: _date);
+    return http.Response.bytes(
+      content.sublist(from),
+      range == null ? 200 : 206,
+      headers: {..._date, 'content-type': 'application/octet-stream'},
+    );
   }
 
   http.Response _upload(http.Request r) {

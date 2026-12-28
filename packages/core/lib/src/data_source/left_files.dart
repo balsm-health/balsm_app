@@ -39,6 +39,7 @@ class LeftFiles {
         'DELETE FROM own_sync_removed_row WHERE at <= ?',
         [at - wait.inMilliseconds],
       );
+      await _forgetGone({...inUse, ...files.map((f) => f.fileName)});
     });
     await Future.forEach(isOver, (k) async {
       await _vault.delete(left[k]!.path, scope: UserId.value(left[k]!.owner));
@@ -53,6 +54,18 @@ class LeftFiles {
     if (known.isEmpty) return const {};
     final inUse = await vaultFilesInUse(_db);
     return known.keys.where((k) => !inUse.contains(k.substring(k.indexOf('/') + 1))).toSet();
+  }
+
+  /// What sync knows of files that are in neither [names]: not here, and not
+  /// on their way.
+  Future<void> _forgetGone(Set<String> names) async {
+    final paths = (await _db.customSelect('SELECT DISTINCT path FROM own_sync_file').get())
+        .map((r) => r.read<String>('path'))
+        .where((p) => !names.contains(vaultFileName(p)));
+    await Future.forEach(
+      paths,
+      (p) => _db.customStatement('DELETE FROM own_sync_file WHERE path = ?', [p]),
+    );
   }
 
   Future<Map<String, int>> _known() async => Map.fromEntries(

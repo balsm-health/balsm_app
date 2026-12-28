@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
 
 import '../clock/sync_stamp.dart';
+import '../crypto/sync_file_seal.dart';
 import '../crypto/sync_set_header.dart';
+import '../track/file_refs.dart';
 import 'sync_store.dart';
 
 /// [SyncStore] in the patient's private iCloud database, through the iOS
@@ -135,6 +138,51 @@ class CloudKitSyncStore implements ReplacingSyncStore {
   }
 
   @override
+  Future<bool> has(String setId, String name) async {
+    try {
+      return await _call<bool>('has', {'name': '$setId/$name'});
+    } on _Refused catch (e) {
+      return e.isNoZone || e.code == 'missing' ? false : throw e.failure;
+    }
+  }
+
+  /// iCloud reads the file from the phone's storage by itself. It cannot go
+  /// on with an upload that broke off: that starts over.
+  @override
+  Future<SyncObjectInfo> putFile(
+    String setId, {
+    required String name,
+    required String tag,
+    required File file,
+    String? session,
+    Future<void> Function(String session)? onSession,
+    Future<void> Function()? onAlive,
+  }) async {
+    await onAlive?.call();
+    final length = file.lengthSync();
+    if (length <= maxInRecord) return putNew(setId, name: name, tag: tag, bytes: await file.readAsBytes());
+    return _put(setId, name: name, tag: tag, path: file.path, length: length, removing: const []);
+  }
+
+  /// iCloud gives a file whole or not at all: what was begun starts over.
+  @override
+  Future<bool> getFile(String setId, String name, {required File into, Future<void> Function()? onAlive}) async {
+    await onAlive?.call();
+    try {
+      return await _call<bool>(
+        'getFile',
+        {'name': '$setId/$name', 'path': into.path},
+        (quiet: _readingLimit.quiet, atMost: _limit.atMost + _timeFor(_largest)),
+      );
+    } on _Refused catch (e) {
+      return e.isNoZone || e.code == 'missing' ? false : throw e.failure;
+    }
+  }
+
+  /// What a sealed file may measure at most, for the time one may take.
+  static final int _largest = SyncFileSeal.sealedLength(kSyncFileLimit);
+
+  @override
   Future<SyncObjectInfo> putNew(
     String setId, {
     required String name,
@@ -169,23 +217,26 @@ class CloudKitSyncStore implements ReplacingSyncStore {
     String setId, {
     required String name,
     required String tag,
-    required Uint8List bytes,
     required List<String> removing,
+    Uint8List? bytes,
+    String? path,
+    int? length,
     bool? asAsset,
     bool mayMakeZone = true,
   }) async {
-    final isAsset = asAsset ?? bytes.length > maxInRecord;
+    final size = length ?? bytes!.length;
+    final isAsset = asAsset ?? size > maxInRecord;
     try {
       final at = await _call<int>(
         'put',
         {
           'name': '$setId/$name',
           'tag': tag,
-          'bytes': bytes,
+          if (path == null) 'bytes': bytes else 'path': path,
           'asAsset': isAsset,
           'removing': removing.map((n) => '$setId/$n').toList(),
         },
-        _writingLimit(bytes.length, isAsset: isAsset),
+        _writingLimit(size, isAsset: isAsset),
       );
       return SyncObjectInfo(name: name, tag: tag, createdAt: _time(at));
     } on _Refused catch (e) {
@@ -204,6 +255,8 @@ class CloudKitSyncStore implements ReplacingSyncStore {
             name: name,
             tag: tag,
             bytes: bytes,
+            path: path,
+            length: length,
             removing: removing,
             asAsset: asAsset,
             mayMakeZone: false,

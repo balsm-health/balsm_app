@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:core/src/own_sync/crypto/sync_set_header.dart';
@@ -146,6 +147,101 @@ void syncStoreContract(String name, SyncStoreHarness Function() create) {
 
     test('it says which account it is in, the same each time', () async {
       expect(await store.accountId(), allOf(isNotEmpty, await store.accountId()));
+    });
+
+    group('a file', () {
+      late Directory folder;
+      setUp(() async => folder = await Directory.systemTemp.createTemp('sync_store'));
+      tearDown(() => folder.delete(recursive: true));
+
+      File local([String name = 'here']) => File('${folder.path}/$name');
+      final content = Uint8List.fromList(List.generate(900 * 1024, (i) => i % 251));
+      Future<SyncObjectInfo> putFile({List<int>? holding, String? name}) async => store.putFile(
+            's',
+            name: name ?? await store.newName(),
+            tag: 'tag',
+            file: local()..writeAsBytesSync(holding ?? content),
+          );
+
+      test('can be read back', () async {
+        final x = await putFile();
+        await store.getFile('s', x.name, into: local('back'));
+        expect(local('back').readAsBytesSync(), content);
+      });
+
+      test('that is small can be read back', () async {
+        final x = await putFile(holding: bytes);
+        await store.getFile('s', x.name, into: local('back'));
+        expect(local('back').readAsBytesSync(), bytes);
+      });
+
+      test('that arrived says so', () async {
+        final x = await putFile();
+        expect(await store.getFile('s', x.name, into: local('back')), isTrue);
+      });
+
+      test('is listed like every object', () async {
+        final x = await putFile();
+        expect(names(await store.changes('s', null)), [x.name]);
+      });
+
+      test('sent again under the same name is there once', () async {
+        final name = await store.newName();
+        await putFile(name: name);
+        await putFile(name: name);
+        expect(names(await store.changes('s', null)), [name]);
+      });
+
+      test('of which the beginning is here is whole in the end', () async {
+        final x = await putFile();
+        local('back').writeAsBytesSync(content.sublist(0, 1000));
+        await store.getFile('s', x.name, into: local('back'));
+        expect(local('back').readAsBytesSync(), content);
+      });
+
+      test('that is all here already stays as it is', () async {
+        final x = await putFile();
+        local('back').writeAsBytesSync(content);
+        await store.getFile('s', x.name, into: local('back'));
+        expect(local('back').readAsBytesSync(), content);
+      });
+
+      test('that is not there is said not to be', () async {
+        expect(await store.getFile('s', await store.newName(), into: local('back')), isFalse);
+      });
+
+      test('that cannot be given just now is said not to be there', () async {
+        final x = await putFile();
+        cloud.makeUnreadable(x.name);
+        expect(await store.getFile('s', x.name, into: local('back')), isFalse);
+      });
+
+      test('is deleted like every object', () async {
+        final x = await putFile();
+        await store.delete('s', x.name);
+        expect(await store.getFile('s', x.name, into: local('back')), isFalse);
+      });
+
+      test('can be stopped before it is sent', () async {
+        local().writeAsBytesSync(content);
+        final sending = store.putFile(
+          's',
+          name: await store.newName(),
+          tag: 'tag',
+          file: local(),
+          onAlive: () async => throw const SyncOfflineException(),
+        );
+        await expectLater(sending, throwsA(isA<SyncOfflineException>()));
+      });
+    });
+
+    test('an object that is there is said to be', () async {
+      final x = await put();
+      expect(await store.has('s', x.name), isTrue);
+    });
+
+    test('an object that is not there is said not to be', () async {
+      expect(await store.has('s', await store.newName()), isFalse);
     });
 
     group('an object that is listed but cannot be read for a while', () {

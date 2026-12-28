@@ -167,12 +167,20 @@ void main() {
         .customSelect(
           "SELECT m.name || '.' || c.name AS n FROM sqlite_master m, pragma_table_info(m.name) c "
           "WHERE m.type = 'table' AND (c.name LIKE '%path%' OR c.name LIKE '%attachment_ref%') "
-          "AND m.name NOT LIKE 'map_pack%'",
+          "AND m.name NOT LIKE 'map_pack%' AND m.name NOT LIKE 'own_sync%'",
         )
         .get();
     expect(
       found.map((r) => r.read<String>('n')).toSet(),
       kVaultColumns.map((c) => '${c.table}.${c.column}').toSet(),
     );
+  });
+
+  test('what sync knows of a file that is gone is forgotten', () async {
+    await db.customStatement(
+      "INSERT INTO own_sync_file (user_id, path, hash, size, name) VALUES ('u', 'u/gone.enc', 'h', 1, 'n')",
+    );
+    await LeftFiles(db, vault).tidy(DateTime.utc(2020));
+    expect(await db.customSelect('SELECT 1 FROM own_sync_file').get(), isEmpty);
   });
 }

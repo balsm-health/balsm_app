@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:core/src/own_sync/store/drive_sync_store.dart';
@@ -180,6 +181,121 @@ void main() {
     test('it gives up after a few tries', () async {
       answerWith(429, 'rateLimitExceeded', times: 9);
       await expectLater(store.serverTime(), throwsA(isA<SyncStoreFailedException>()));
+    });
+
+    group('a file over 5 MB', () {
+      const size = 6 * 1024 * 1024;
+      late File file;
+      late String name;
+      String? session;
+      setUp(() async {
+        final folder = await Directory.systemTemp.createTemp('drive_files');
+        addTearDown(() => folder.delete(recursive: true));
+        file = File('${folder.path}/f')..writeAsBytesSync(Uint8List.fromList(List.generate(size, (i) => i % 251)));
+        name = await store.newName();
+        session = null;
+      });
+
+      Future<SyncObjectInfo> send() => store.putFile(
+            's',
+            name: name,
+            tag: 'tag',
+            file: file,
+            session: session,
+            onSession: (s) async => session = s,
+          );
+
+      Future<Object?> tried() => send().then<Object?>((_) => null, onError: (Object e) => e);
+
+      test('arrives whole', () async {
+        await send();
+        expect(drive.files[name]!.content, file.readAsBytesSync());
+      });
+
+      test('goes in parts of 2 MB', () async {
+        await send();
+        expect(
+          drive.requests.where((r) => r.method == 'PUT').map((r) => r.bodyBytes.length),
+          List.filled(3, 2 * 1024 * 1024),
+        );
+      });
+
+      test('is described like every object', () async {
+        await send();
+        expect(drive.files[name]!.meta['name'], 'sync/s/$name');
+      });
+
+      test('lies in the private app folder', () async {
+        await send();
+        expect(drive.files[name]!.meta['parents'], ['appDataFolder']);
+      });
+
+      test('under 5 MB goes in one request', () async {
+        file.writeAsBytesSync(Uint8List(1000));
+        await send();
+        expect(drive.sessions, isEmpty);
+      });
+
+      test('that broke off says the phone is offline', () async {
+        drive.breaksAfter = 1000;
+        expect(await tried(), isA<SyncOfflineException>());
+      });
+
+      test('that broke off goes on where Drive has it', () async {
+        drive.breaksAfter = 1000;
+        await tried();
+        drive.breaksAfter = null;
+        await send();
+        expect(drive.partBytes, size);
+      });
+
+      test('that broke off is whole in the end', () async {
+        drive.breaksAfter = 1000;
+        await tried();
+        drive.breaksAfter = null;
+        await send();
+        expect(drive.files[name]!.content, file.readAsBytesSync());
+      });
+
+      test('starts over when Drive has forgotten what it had', () async {
+        drive.breaksAfter = 1000;
+        await tried();
+        drive.breaksAfter = null;
+        drive.sessions.clear();
+        await send();
+        expect(drive.files[name]!.content, file.readAsBytesSync());
+      });
+
+      test('whose last answer was lost is not sent again', () async {
+        drive.losesUploadAnswer = true;
+        await tried();
+        await send();
+        expect(drive.partBytes, size);
+      });
+
+      test('that is there already, its address lost, is not sent again', () async {
+        await send();
+        session = null;
+        await send();
+        expect(drive.partBytes, size);
+      });
+
+      test('is refused when Drive is full', () async {
+        answerWith(403, 'storageQuotaExceeded');
+        expect(await tried(), isA<SyncStoreFullException>());
+      });
+
+      test('waits when Drive is busy', () async {
+        answerWith(503, 'backendError');
+        expect(await tried(), isNull);
+      });
+
+      test('is fetched from where it broke off', () async {
+        await send();
+        final into = File('${file.path}-back')..writeAsBytesSync(file.readAsBytesSync().sublist(0, 1000));
+        await store.getFile('s', name, into: into);
+        expect(drive.requests.last.headers['Range'], 'bytes=1000-');
+      });
     });
 
     test('closing it releases the connection', () async {

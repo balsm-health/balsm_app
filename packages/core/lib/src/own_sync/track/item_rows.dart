@@ -9,6 +9,7 @@ import '../model/sync_entity.dart';
 import '../model/sync_kind.dart';
 import '../model/sync_table_map.dart';
 import 'cloud_ids.dart';
+import 'file_refs.dart';
 
 /// One item as this phone's own tables hold it, in the cloud's terms.
 @immutable
@@ -31,7 +32,7 @@ class ItemRow {
   final String profile;
   final SyncKind kind;
 
-  /// By group.
+  /// By group. Without the group of a file that could not be read so far.
   final Map<String, Values> values;
   final Map<String, Values> added;
   final Values carried;
@@ -57,7 +58,7 @@ class ItemRows {
     final some = localIds == null ? '' : 'AND t.id IN (SELECT value FROM json_each(?)) ';
     final rows = await _db.customSelect(
       'SELECT t.*, ${entity.profileSql ?? "''"} AS $_profile FROM ${entity.table} t '
-      'WHERE ${_isOwn(entity)} $live$some',
+      'WHERE ${entity.isOwnSql} $live$some',
       variables: [Variable.withString(_userId), if (localIds != null) _list(localIds)],
     ).get();
     if (rows.isEmpty) return const [];
@@ -69,17 +70,27 @@ class ItemRows {
     await Future.forEach(children, (c) async => childRows[c.table] = await _children(c, ids, found));
     final added = entity.tracksProvenance ? await _added(entity, found) : const <Object?, Map<String, Values>>{};
     final carried = await _carried(entity);
+    final refs = await _refsOf(entity, rows);
     return rows
         .map((r) => {...r.data, ...childRows.map((table, byParent) => MapEntry(table, byParent[r.data['id']] ?? []))})
-        .where(entity.isPresent)
-        .map((row) => _item(entity, ids, row, added, carried))
+        .where((row) => _isPresent(entity, row, refs))
+        .map((row) => _item(entity, ids, row, added, carried, refs))
         .nonNulls
         .toList();
   }
 
+  Future<Map<String, FileRef>> _refsOf(SyncEntity entity, List<QueryRow> rows) async {
+    final column = entity.fileGroup?.fileColumn;
+    if (column == null) return const {};
+    return FileRefs(_db, _userId).read(paths: rows.map((r) => r.data[column]).whereType<String>());
+  }
+
+  static bool _isPresent(SyncEntity entity, Map<String, Object?> row, Map<String, FileRef> refs) =>
+      entity.isPresent(row) && (!entity.isItsFile || FileRefs.valueOf(entity.fileGroup!, row, refs) != null);
+
   /// The ids here of the account's items of [entity].
   Future<List<String>> idsOf(SyncEntity entity) async => (await _db.customSelect(
-        'SELECT t.id FROM ${entity.table} t WHERE ${_isOwn(entity)} '
+        'SELECT t.id FROM ${entity.table} t WHERE ${entity.isOwnSql} '
         '${entity.removal == RowRemoval.markDeletedAt ? 'AND t.deleted_at IS NULL ' : ''}ORDER BY t.rowid',
         variables: [Variable.withString(_userId)],
       ).get())
@@ -90,7 +101,7 @@ class ItemRows {
   Future<Set<String>> othersOf(SyncEntity entity, Iterable<String> localIds) async => localIds.isEmpty
       ? const {}
       : (await _db.customSelect(
-          'SELECT t.id FROM ${entity.table} t WHERE NOT COALESCE(${_isOwn(entity)}, 0) '
+          'SELECT t.id FROM ${entity.table} t WHERE NOT COALESCE(${entity.isOwnSql}, 0) '
           'AND t.id IN (SELECT value FROM json_each(?))',
           variables: [Variable.withString(_userId), _list(localIds)],
         ).get())
@@ -110,11 +121,6 @@ class ItemRows {
               .toSet(),
         );
 
-  static String _isOwn(SyncEntity entity) => switch (entity.profileSql) {
-        null => '(t.user_id = ?)',
-        final profile => '($profile IN (SELECT id FROM health_profile WHERE user_id = ?))',
-      };
-
   static Variable<String> _list(Iterable<String> ids) => Variable.withString(jsonEncode(ids.toList()));
 
   static ItemRow? _item(
@@ -123,6 +129,7 @@ class ItemRows {
     Map<String, Object?> row,
     Map<Object?, Map<String, Values>> added,
     Map<Object?, Values> carried,
+    Map<String, FileRef> refs,
   ) {
     final localId = row['id']! as String;
     final itemId = ids.itemOut(entity, localId);
@@ -133,24 +140,38 @@ class ItemRows {
       localId: localId,
       profile: profile,
       kind: entity.kindOf(row),
-      values: Map.fromEntries(entity.groups.map((g) => MapEntry(g.name, _value(entity, g, ids, row)))),
+      values: Map.fromEntries(
+        entity.groups.map((g) => (g.name, _value(entity, g, ids, row, refs))).where((v) => v.$2 != null).map(
+              (v) => MapEntry(v.$1, v.$2!),
+            ),
+      ),
       added: added[localId] ?? const {},
       carried: carried[row[entity.parent?.column]] ?? const {},
       date: _date(row[entity.dateColumn]),
     );
   }
 
-  static Values _value(SyncEntity entity, SyncGroup group, CloudIds ids, Map<String, Object?> row) => Map.fromEntries(
-        group.keys.map(
-          (k) => MapEntry(
-            k,
-            switch (entity.refs[k]) {
-              final ref? => ids.refOut(ref, row[k]),
-              null => row[k],
-            },
-          ),
-        ),
-      );
+  /// Null when it is not known: a file that was not read yet.
+  static Values? _value(
+    SyncEntity entity,
+    SyncGroup group,
+    CloudIds ids,
+    Map<String, Object?> row,
+    Map<String, FileRef> refs,
+  ) =>
+      group.fileColumn != null
+          ? FileRefs.valueOf(group, row, refs)
+          : Map.fromEntries(
+              group.keys.map(
+                (k) => MapEntry(
+                  k,
+                  switch (entity.refs[k]) {
+                    final ref? => ids.refOut(ref, row[k]),
+                    null => row[k],
+                  },
+                ),
+              ),
+            );
 
   Future<Map<Object?, List<Values>>> _children(SyncChild child, CloudIds ids, Iterable<String>? parents) async {
     final rows = await _db.customSelect(

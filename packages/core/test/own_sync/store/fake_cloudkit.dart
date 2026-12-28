@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,6 +71,8 @@ class FakeCloudKit {
       'createZone' => _createZone(isClock: args['isClock']! as bool),
       'changes' => _changes(args['cursor'] as Uint8List?),
       'get' => _get(args['name']! as String),
+      'has' => _has(args['name']! as String),
+      'getFile' => _getFile(args['name']! as String, File(args['path']! as String)),
       'put' => _put(args),
       'delete' => _delete((args['names']! as List<Object?>).cast()),
       'time' => _time(),
@@ -109,11 +112,24 @@ class FakeCloudKit {
     return unreadable.contains(name) ? null : record.bytes;
   }
 
+  bool _has(String name) {
+    _get(name);
+    return !unreadable.contains(name);
+  }
+
+  /// In place of what is there, as the plugin does.
+  bool _getFile(String name, File into) {
+    final bytes = _get(name);
+    if (bytes != null) into.writeAsBytesSync(bytes);
+    return bytes != null;
+  }
+
   int _put(Map<Object?, Object?> args) {
     _needsZone();
     final name = args['name']! as String;
     final removing = (args['removing']! as List<Object?>).cast<String>();
-    final bytes = args['bytes']! as Uint8List;
+    final path = args['path'] as String?;
+    final bytes = path == null ? args['bytes']! as Uint8List : File(path).readAsBytesSync();
     final isAsset = args['asAsset']! as bool;
     if (removing.length + 1 > limit || (!isAsset && bytes.length > 1000 * 1000)) throw error('limit');
     if (records[name] case final there?) throw error('exists', there.at.millisecondsSinceEpoch);

@@ -29,7 +29,12 @@ enum OwnSyncState {
   someNotStored,
   notSyncedYet,
   syncing,
+
+  /// The items are the same here and there; files are still to be sent.
   filesUploading,
+
+  /// The same, but for files that are not on this phone yet.
+  filesNotHere,
   synced,
   off,
 }
@@ -37,7 +42,12 @@ enum OwnSyncState {
 /// The state of one scope. No health data: for the screens to put in words.
 @immutable
 class ScopeStatus {
-  const ScopeStatus({required this.cloud, required this.kind, required this.profile, required this.state});
+  const ScopeStatus({
+    required this.cloud,
+    required this.kind,
+    required this.profile,
+    required this.state,
+  });
 
   final String cloud;
   final String kind;

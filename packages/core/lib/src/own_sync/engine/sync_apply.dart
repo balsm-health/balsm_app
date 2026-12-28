@@ -12,6 +12,7 @@ import '../model/sync_table_map.dart';
 import '../policy/sync_policy.dart';
 import '../track/change_capture.dart';
 import '../track/cloud_ids.dart';
+import '../track/file_refs.dart';
 import '../track/item_rows.dart';
 import '../track/item_states.dart';
 import '../track/sync_schema.dart';
@@ -43,7 +44,8 @@ class SyncApply {
   })  : _watch = watch,
         _rows = ItemRows(_db, _userId),
         _states = ItemStates(_db, _userId),
-        _removed = RemovedRows(_db, _userId);
+        _removed = RemovedRows(_db, _userId),
+        _refs = FileRefs(_db, _userId);
 
   final GeneratedDatabase _db;
   final String _userId;
@@ -60,6 +62,7 @@ class SyncApply {
   final ItemRows _rows;
   final ItemStates _states;
   final RemovedRows _removed;
+  final FileRefs _refs;
 
   /// Runs inside the caller's transaction.
   ///
@@ -317,7 +320,7 @@ class SyncApply {
       final local = localColumnsOf(entity.table);
       await _insert(entity.table, {
         ...entity.insertDefaults,
-        ...await _removed.takeFiles(entity, localId),
+        ...await _file(entity, item, await _removed.takeFiles(entity, localId)),
         ...target,
         'id': localId,
         if (local.contains('user_id')) 'user_id': _userId,
@@ -326,6 +329,7 @@ class SyncApply {
     } else {
       final changed = {
         ...target,
+        ...await _file(entity, item, old),
         if (entity.removal == RowRemoval.markDeletedAt) 'deleted_at': null,
       }.entries.where((c) => old[c.key] != c.value).toList();
       if (changed.isNotEmpty) {
@@ -340,6 +344,16 @@ class SyncApply {
       return Future.forEach(g.children, (c) => _writeChildren(c, ids, localId, _list(value[c.table])));
     });
     await _writeAdded(entity, item, localId, profile);
+  }
+
+  /// Where the item's file is, or will be once it is here. [row] says where it
+  /// was so far.
+  Future<Map<String, Object?>> _file(SyncEntity entity, Arrival item, Map<String, Object?> row) async {
+    final column = entity.fileGroup?.fileColumn;
+    if (column == null) return const {};
+    final current = row[column] as String?;
+    final value = item.merged.values[SyncGroup.attachment];
+    return {column: value == null ? current : await _refs.place(item.key.itemId, value, current: current)};
   }
 
   static Map<String, Object?> _targetColumns(SyncEntity entity, Arrival item, CloudIds ids) => Map.fromEntries(

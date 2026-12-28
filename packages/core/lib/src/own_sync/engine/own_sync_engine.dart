@@ -28,6 +28,7 @@ import 'join_preview.dart';
 import 'profile_link.dart';
 import 'sync_accounts.dart';
 import 'sync_apply.dart';
+import 'sync_files.dart';
 import 'sync_review.dart';
 import 'sync_run.dart';
 import 'sync_run_result.dart';
@@ -58,6 +59,7 @@ class OwnSyncEngine {
     Future<bool> Function(String localProfile)? mayAddProfile,
     Future<bool> Function(String localProfile)? mustAgree,
     Iterable<SyncKind>? kinds,
+    this.place,
   })  : _db = db,
         _userId = userId,
         _now = now ?? DateTime.now,
@@ -70,6 +72,9 @@ class OwnSyncEngine {
   final GeneratedDatabase _db;
   final String _userId;
   final bool Function() allowed;
+
+  /// Where the files of the records are; null: files are left alone.
+  final SyncFilePlace? place;
   final DateTime Function() _now;
 
   /// Whether "Add new profiles automatically" may include a profile: not an
@@ -86,6 +91,7 @@ class OwnSyncEngine {
   Future<void> _last = Future.value();
 
   static Future<bool> _never(String _) async => false;
+  static Future<bool> _always() async => true;
 
   /// One thing at a time.
   Future<T> _alone<T>(Future<T> Function() body) {
@@ -341,11 +347,13 @@ class OwnSyncEngine {
   /// of the cloud comes back as a state, never as an error.
   ///
   /// [keys] null: this phone has none yet and must ask for the password.
+  /// [mayTransfer] is asked before each file.
   Future<SyncRunResult> run({
     required String cloud,
     required SyncStore store,
     required SyncKeys? keys,
     SyncWatch watch = const SyncWatch(),
+    Future<bool> Function() mayTransfer = _always,
   }) =>
       _alone(() async {
         if (!allowed() || await _accounts.copyIn(cloud) == null) return const SyncRunResult(state: OwnSyncState.off);
@@ -369,6 +377,8 @@ class OwnSyncEngine {
           mayAddProfile: _mayAddProfile,
           mustAgree: _mustAgree,
           hasLooked: hasLooked,
+          place: place,
+          mayTransfer: mayTransfer,
           watch: watch.stoppedToo(() => !allowed()),
         )();
       });

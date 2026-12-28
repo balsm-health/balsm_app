@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -148,6 +149,206 @@ class DriveSyncStore implements SyncStore {
   }
 
   @override
+  Future<bool> has(String setId, String name) async {
+    try {
+      final file = await _call(
+        (api) async => await api.files.get(name, $fields: _fileFields) as drive.File,
+        onRefused: (status) => status == 404 ? const _NotThere() : null,
+      );
+      return !(file.trashed ?? false);
+    } on _NotThere {
+      return false;
+    }
+  }
+
+  // Files.
+
+  static const _host = 'www.googleapis.com';
+  static const _files = '/drive/v3/files';
+
+  /// Google's own advice: below this, one request.
+  static const int resumableFrom = 5 * 1024 * 1024;
+
+  /// Google takes parts of a multiple of 256 KB.
+  static const int partLength = 2 * 1024 * 1024;
+
+  /// In parts, each of which may be sent again. The session Drive gives for it
+  /// is good for a week; once Drive has forgotten it, the upload starts over.
+  @override
+  Future<SyncObjectInfo> putFile(
+    String setId, {
+    required String name,
+    required String tag,
+    required File file,
+    String? session,
+    Future<void> Function(String session)? onSession,
+    Future<void> Function()? onAlive,
+  }) async {
+    final length = file.lengthSync();
+    await onAlive?.call();
+    if (length < resumableFrom) return putNew(setId, name: name, tag: tag, bytes: await file.readAsBytes());
+    try {
+      final known = session == null ? null : await _progressOf(session, length);
+      if (known?.stored case final stored?) return _infoOf(stored);
+      final going = known?.next == null ? null : session;
+      final place = going ?? await _begin(setId, name: name, tag: tag, length: length);
+      if (going == null) await onSession?.call(place);
+      return await _sendParts(file, place, from: known?.next ?? 0, length: length, onAlive: onAlive);
+    } on _AlreadyThere {
+      return _infoOf(await _call((api) async => await api.files.get(name, $fields: _fileFields) as drive.File));
+    }
+  }
+
+  static SyncObjectInfo _infoOf(drive.File file) => _objectOf(file)?.object ?? (throw const SyncStoreFailedException());
+
+  Future<String> _begin(String setId, {required String name, required String tag, required int length}) async {
+    final answer = await _ask(
+      () => http.Request(
+        'POST',
+        Uri.https(_host, '/upload$_files', {'uploadType': 'resumable', 'fields': _fileFields}),
+      )
+        ..headers.addAll({
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': 'application/octet-stream',
+          'X-Upload-Content-Length': '$length',
+        })
+        ..body = jsonEncode({
+          'id': name,
+          'name': 'sync/$setId/$name',
+          'parents': const [_folder],
+          'appProperties': {_setKey: setId, _tagKey: tag},
+        }),
+      isTaken: (status) => status == 200,
+      onRefused: (status) => status == 409 ? const _AlreadyThere() : null,
+    );
+    await answer.stream.drain<void>();
+    return answer.headers['location'] ?? (throw const SyncStoreFailedException());
+  }
+
+  /// Where the upload stands: the file once it is whole, else the next byte.
+  /// Neither when Drive has forgotten the session.
+  Future<({drive.File? stored, int? next})> _progressOf(String session, int length) async {
+    try {
+      return await _put(session, 'bytes */$length', const []);
+    } on _NotThere {
+      return (stored: null, next: null);
+    }
+  }
+
+  Future<({drive.File? stored, int? next})> _put(String session, String range, List<int> bytes) async {
+    final answer = await _ask(
+      () => http.Request('PUT', Uri.parse(session))
+        ..headers['Content-Range'] = range
+        ..bodyBytes = bytes,
+      isTaken: (status) => const {200, 201, 308}.contains(status),
+      onRefused: (status) => switch (status) {
+        404 || 410 => const _NotThere(),
+        409 => const _AlreadyThere(),
+        _ => null,
+      },
+    );
+    final body = await answer.stream.bytesToString();
+    if (answer.statusCode != 308) {
+      return (stored: drive.File.fromJson(jsonDecode(body) as Map<String, Object?>), next: null);
+    }
+    final last = answer.headers['range']?.split('-').last;
+    return (stored: null, next: last == null ? 0 : int.parse(last) + 1);
+  }
+
+  Future<SyncObjectInfo> _sendParts(
+    File file,
+    String session, {
+    required int from,
+    required int length,
+    required Future<void> Function()? onAlive,
+  }) async {
+    await onAlive?.call();
+    final to = min(from + partLength, length);
+    final part = await file.openRead(from, to).fold(BytesBuilder(copy: false), (all, chunk) => all..add(chunk));
+    final ({drive.File? stored, int? next}) sent;
+    try {
+      sent = await _put(session, 'bytes $from-${to - 1}/$length', part.takeBytes());
+    } on _NotThere {
+      // Forgotten under way: the next run starts over.
+      throw const SyncStoreFailedException();
+    }
+    if (sent.stored case final stored?) return _infoOf(stored);
+    if (sent.next! <= from) throw const SyncOfflineException();
+    return _sendParts(file, session, from: sent.next!, length: length, onAlive: onAlive);
+  }
+
+  @override
+  Future<bool> getFile(String setId, String name, {required File into, Future<void> Function()? onAlive}) async {
+    await onAlive?.call();
+    final from = into.existsSync() ? into.lengthSync() : 0;
+    final http.StreamedResponse answer;
+    try {
+      answer = await _ask(
+        () => http.Request('GET', Uri.https(_host, '$_files/$name', {'alt': 'media'}))
+          ..headers.addAll({if (from > 0) 'Range': 'bytes=$from-'}),
+        isTaken: (status) => const {200, 206}.contains(status),
+        onRefused: (status) => switch (status) {
+          404 => const _NotThere(),
+          416 => const _AlreadyThere(),
+          _ => null,
+        },
+      );
+    } on _NotThere {
+      return false;
+    } on _AlreadyThere {
+      // There is nothing after what is here.
+      return true;
+    }
+    final file = await into.open(mode: answer.statusCode == 206 ? FileMode.append : FileMode.write);
+    try {
+      await for (final chunk in answer.stream) {
+        await file.writeFrom(chunk);
+        await onAlive?.call();
+      }
+      return true;
+    } on http.ClientException {
+      throw const SyncOfflineException();
+    } on TimeoutException {
+      throw const SyncOfflineException();
+    } finally {
+      await file.close();
+    }
+  }
+
+  /// A request the generated client has no way to make, with the same meaning
+  /// of what can go wrong and the same patience.
+  Future<http.StreamedResponse> _ask(
+    http.BaseRequest Function() request, {
+    required bool Function(int status) isTaken,
+    Exception? Function(int? status)? onRefused,
+  }) =>
+      _call(
+        (_) async {
+          final answer = await (await _open()).send(request()..followRedirects = false);
+          if (isTaken(answer.statusCode)) return answer;
+          throw _refusal(answer.statusCode, await answer.stream.bytesToString());
+        },
+        onRefused: onRefused,
+      );
+
+  static _Refusal _refusal(int status, String body) => _Refusal(
+        status,
+        switch (_jsonOf(body)) {
+          {'error': {'errors': final List<Object?> errors}} =>
+            errors.whereType<Map<String, Object?>>().map((e) => e['reason']).whereType<String>().toSet(),
+          _ => const {},
+        },
+      );
+
+  static Object? _jsonOf(String text) {
+    try {
+      return jsonDecode(text);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
   Future<SyncObjectInfo> putNew(
     String setId, {
     required String name,
@@ -276,12 +477,9 @@ class DriveSyncStore implements SyncStore {
     try {
       return await op(drive.DriveApi(await _open()));
     } on drive.DetailedApiRequestError catch (e) {
-      final known = onRefused?.call(e.status);
-      if (known != null) throw known;
-      if (e.status == 401) throw const SyncSignedOutException();
-      if (e.isStorageFull) throw const SyncStoreFullException();
-      final isPassing = e.isRateLimited || (e.status ?? 0) >= 500;
-      if (!isPassing || attempt >= _attempts) throw const SyncStoreFailedException();
+      _mayTryAgain(_Refusal.of(e), onRefused: onRefused, attempt: attempt);
+    } on _Refusal catch (e) {
+      _mayTryAgain(e, onRefused: onRefused, attempt: attempt);
     } on TimeoutException {
       throw const SyncOfflineException();
     } on http.ClientException {
@@ -292,6 +490,29 @@ class DriveSyncStore implements SyncStore {
     await _delay(_firstWait * (1 << (attempt - 1)) + Duration(milliseconds: _random.nextInt(1000)));
     return _call(op, onRefused: onRefused, attempt: attempt + 1);
   }
+
+  /// Returns only when trying again may help.
+  static void _mayTryAgain(_Refusal e, {required Exception? Function(int? status)? onRefused, required int attempt}) {
+    final known = onRefused?.call(e.status);
+    if (known != null) throw known;
+    if (e.status == 401) throw const SyncSignedOutException();
+    if (e.isStorageFull) throw const SyncStoreFullException();
+    final isPassing = e.isRateLimited || (e.status ?? 0) >= 500;
+    if (!isPassing || attempt >= _attempts) throw const SyncStoreFailedException();
+  }
+}
+
+/// What Drive answered instead of doing what it was asked.
+class _Refusal implements Exception {
+  const _Refusal(this.status, this.reasons);
+
+  _Refusal.of(drive.DetailedApiRequestError e) : this(e.status, e.errors.map((d) => d.reason).nonNulls.toSet());
+
+  final int? status;
+  final Set<String> reasons;
+
+  bool get isStorageFull => isDriveFull(status, reasons);
+  bool get isRateLimited => isDriveBusy(status, reasons);
 }
 
 class _NotThere implements Exception {

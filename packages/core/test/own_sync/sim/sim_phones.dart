@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:core/src/own_sync/crypto/sync_envelope.dart';
 import 'package:core/src/own_sync/crypto/sync_keys.dart';
 import 'package:core/src/own_sync/crypto/sync_set_header.dart';
 import 'package:core/src/own_sync/engine/own_sync_engine.dart';
+import 'package:core/src/own_sync/engine/sync_files.dart';
 import 'package:core/src/own_sync/engine/sync_run_result.dart';
 import 'package:core/src/own_sync/model/sync_kind.dart';
 import 'package:core/src/own_sync/policy/sync_policy.dart';
@@ -30,6 +32,9 @@ class SimWorld {
   late final MemorySyncStore drive = MemorySyncStore(now: () => now);
   late final MemorySyncStore icloud = MemorySyncStore(now: () => now);
   final List<SimPhone> _phones = [];
+
+  /// Whether phones have an encrypted store for files.
+  bool hasFiles = false;
 
   /// The synced copy in each pretend cloud, once started.
   final Map<MemorySyncStore, ({String setId, SyncKeys keys})> copies = {};
@@ -69,7 +74,7 @@ class SimWorld {
     final copy = copies[store]!;
     final envelope = SyncEnvelope(copy.keys);
     return Future.wait(
-      store.infosOf(copy.setId).where((i) => i.tag != SyncSetHeader.tag).map(
+      store.infosOf(copy.setId).where((i) => i.tag != SyncSetHeader.tag && !store.files.contains(i.name)).map(
             (i) async => (
               i,
               await envelope.open(
@@ -119,6 +124,18 @@ class SimPhone {
 
   DateTime get now => world.now.add(clock);
 
+  late final Directory _folder = () {
+    final dir = Directory.systemTemp.createTempSync('own_sync_files');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    return dir;
+  }();
+  Directory get temp => Directory('${_folder.path}/temp');
+  late final EncryptedFileStore vault = EncryptedFileStore(
+    root: Directory('${_folder.path}/vault'),
+    activeUser: () => UserId.value(user),
+    keyFor: (_) async => List.filled(32, name.codeUnitAt(0)),
+  );
+
   late OwnSyncEngine engine = _engine();
 
   OwnSyncEngine _engine() => OwnSyncEngine(
@@ -128,6 +145,7 @@ class SimPhone {
         now: () => now,
         mayAddProfile: (_) async => mayAddProfiles,
         mustAgree: (profile) async => askFirst.contains(profile),
+        place: world.hasFiles ? SyncFilePlace(vault: vault, temp: temp) : null,
       );
 
   /// Another account id is signed in, as after going online.
@@ -206,8 +224,12 @@ OnCall onceBefore(String name, Future<void> Function() other) {
 class SimPair {
   SimPair._(this.world, this.a, this.b);
 
-  static Future<SimPair> create({Iterable<SyncKind>? kinds, Duration clockB = Duration.zero}) async {
-    final world = SimWorld();
+  static Future<SimPair> create({
+    Iterable<SyncKind>? kinds,
+    Duration clockB = Duration.zero,
+    bool hasFiles = false,
+  }) async {
+    final world = SimWorld()..hasFiles = hasFiles;
     final a = await world.phone('a');
     final b = await world.phone('b', clock: clockB);
     await a.start(world.drive, kinds: kinds);
@@ -259,6 +281,31 @@ extension InventedData on SimPhone {
         'created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [id, user, 'self-$name', type, title, '[]', 'self', 'private/$id.enc', '2020-01-01', '2020-01-01'],
       );
+
+  /// A record with a file of its own, of invented bytes.
+  Future<void> addFiled(
+    String id, {
+    String type = 'lab',
+    String source = 'self',
+    String content = 'invented scan',
+    String name = 'Invented name.pdf',
+  }) async {
+    final path = await vault.save('$id-$name', Uint8List.fromList(content.codeUnits));
+    await write(
+      'INSERT INTO health_record (id, user_id, health_profile_id, type, title, tags, source, file_path, file_type, '
+      'taken_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, user, 'self-${this.name}', type, 'Invented Result', '[]', source, path, 'pdf', '2020-01-01', '2020-01-01'],
+    );
+  }
+
+  /// What the file of record [id] holds here; null when it is not here.
+  Future<String?> contentOf(String id) => contentAt("SELECT file_path FROM health_record WHERE id = '$id'");
+
+  Future<String?> contentAt(String sql) async {
+    final path = (await values(sql)).firstOrNull as String?;
+    final bytes = path == null ? null : await vault.read(path);
+    return bytes == null ? null : String.fromCharCodes(bytes);
+  }
 
   Future<void> addMember(String id, {String name = 'Invented Child', String? group}) => write(
         'INSERT INTO health_profile (id, user_id, is_self, kind, display_name, group_id, updated_at) '

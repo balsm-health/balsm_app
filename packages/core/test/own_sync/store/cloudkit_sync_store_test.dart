@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:core/src/own_sync/crypto/sync_set_header.dart';
 import 'package:core/src/own_sync/store/cloudkit_sync_store.dart';
 import 'package:core/src/own_sync/store/sync_store.dart';
@@ -56,6 +58,45 @@ void main() {
       cloud.failures.add(FakeCloudKit.error('limit'));
       await put();
       expect(cloud.records.values.last.isAsset, isTrue);
+    });
+
+    group('a file', () {
+      late File file;
+      setUp(() async {
+        final folder = await Directory.systemTemp.createTemp('icloud_files');
+        addTearDown(() => folder.delete(recursive: true));
+        file = File('${folder.path}/f')..writeAsBytesSync(Uint8List(800 * 1024));
+      });
+
+      Future<SyncObjectInfo> send() async => store.putFile('s', name: await store.newName(), tag: 'tag', file: file);
+
+      test('is read by iCloud itself, not passed through the app', () async {
+        await send();
+        expect((called('put').last.arguments as Map<Object?, Object?>)['path'], file.path);
+      });
+
+      test('goes up as a file', () async {
+        await send();
+        expect(cloud.records.values.single.isAsset, isTrue);
+      });
+
+      test('that is small is kept in the record', () async {
+        file.writeAsBytesSync([1, 2, 3]);
+        await send();
+        expect(cloud.records.values.single.isAsset, isFalse);
+      });
+
+      test('that iCloud has no room for says so', () async {
+        await store.accountId();
+        cloud.failures.addAll([null, FakeCloudKit.error('quota')]);
+        await expectLater(send(), throwsA(isA<SyncStoreFullException>()));
+      });
+
+      test('whose record is gone is said not to be there', () async {
+        final x = await send();
+        cloud.deleteInSettings();
+        expect(await store.getFile('s', x.name, into: file), isFalse);
+      });
     });
 
     group('the zone', () {
