@@ -72,21 +72,21 @@ void main() {
         "'2026-05-03', '2026-05-03')";
     const files = (
       {
-        'file': {'hash': 'aa', 'size': 3, 'name': 'First.pdf'},
+        'file': {'hash': 'aa', 'size': 2048, 'name': 'First.pdf'},
         'text': null,
       },
       {
-        'file': {'hash': 'bb', 'size': 4, 'name': 'Second.pdf'},
+        'file': {'hash': 'bb', 'size': 5120, 'name': 'Second.pdf'},
         'text': null,
       },
     );
 
     for (final (what, entity, value, shown) in [
-      ('its type', 'health_record', {'type': 'scan', 'source': 'self'}, 'Scan'),
+      ('its type', 'health_record', {'type': 'scan'}, 'Scan'),
       ('its tags', 'health_record', {'tags': '["one","two"]'}, 'one, two'),
       ('what its file is', 'health_record', {'file_type': 'PDF', 'pages': 3}, 'PDF, 3 pages'),
-      ('its file, by name', 'health_record', files.$1, 'First.pdf'),
-      ('the other file', 'health_record', files.$2, 'Second.pdf'),
+      ('its file, by size', 'health_record', files.$1, 'File, 2.0 KB'),
+      ('the other file', 'health_record', files.$2, 'File, 5.0 KB'),
       (
         'its medicines',
         'prescription',
@@ -103,6 +103,11 @@ void main() {
     testWidgets('the question names the record', (tester) async {
       await open(tester, measureReview('health_record', files.$1, files.$2), row: recordRow);
       expect(find.textContaining('Invented Test'), findsWidgets);
+    });
+
+    testWidgets('never the name of the file, which the app may have made up', (tester) async {
+      await open(tester, measureReview('health_record', files.$1, files.$2));
+      expect(find.textContaining('.pdf'), findsNothing);
     });
 
     testWidgets('never a fingerprint of the file', (tester) async {
