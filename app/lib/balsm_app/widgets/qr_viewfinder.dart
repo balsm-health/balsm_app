@@ -37,7 +37,9 @@ class QrViewfinder extends StatefulWidget {
 
 class _QrViewfinderState extends State<QrViewfinder> {
   final _controller = MobileScannerController(formats: [BarcodeFormat.qrCode]);
-  String? _flash;
+
+  /// What a code said, for a moment.
+  final _flash = ValueNotifier<String?>(null);
   Timer? _flashTimer;
   Timer? _hintTimer;
 
@@ -79,6 +81,7 @@ class _QrViewfinderState extends State<QrViewfinder> {
   void dispose() {
     _hintTimer?.cancel();
     _flashTimer?.cancel();
+    _flash.dispose();
     unawaited(_controller.dispose());
     super.dispose();
   }
@@ -92,10 +95,8 @@ class _QrViewfinderState extends State<QrViewfinder> {
     // The line over the camera changes silently; say it.
     ScreenReader.announce(context, message);
     _flashTimer?.cancel();
-    setState(() => _flash = message);
-    _flashTimer = Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) setState(() => _flash = null);
-    });
+    _flash.value = message;
+    _flashTimer = Timer(const Duration(milliseconds: 1600), () => _flash.value = null);
   }
 
   @override
@@ -195,10 +196,13 @@ class _QrViewfinderState extends State<QrViewfinder> {
                     colors: [Colors.transparent, AppColors.scrimDeep],
                   ),
                 ),
-                child: Text(
-                  _flash ?? (found ? s.strings.common.fam_code_found : widget.pointText),
-                  textAlign: TextAlign.center,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white, fontWeight: FontWeight.w500),
+                child: ValueListenableBuilder(
+                  valueListenable: _flash,
+                  builder: (context, flash, _) => Text(
+                    flash ?? (found ? s.strings.common.fam_code_found : widget.pointText),
+                    textAlign: TextAlign.center,
+                    style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.white, fontWeight: FontWeight.w500),
+                  ),
                 ),
               ),
             ),
