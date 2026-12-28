@@ -7473,7 +7473,7 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String file_away_n(int n, int total) =>
       "$n من $total من الملفات لم يصل إلى هذا الهاتف بعد. يصل عند المزامنة.";
   String file_which(int n, String which, int total, String words) =>
-      "${_plural(n, one: 'الملف', two: 'الملفان', other: 'الملفات')} $which من $total: $words";
+      "${_plural(n, one: 'الملف', two: 'الملفان', few: 'الملفات', many: 'الملفات', other: 'الملفات')} $which من $total: $words";
   String get photo_replace =>
       "لهذه المتابعة صورة لم تصل إلى هذا الهاتف بعد. أي صورة تُضاف هنا تحل محلها.";
   String get all_only =>

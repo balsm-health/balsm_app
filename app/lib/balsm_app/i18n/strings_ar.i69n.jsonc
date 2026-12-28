@@ -2228,7 +2228,7 @@
     "file_not_here": "هذا الملف ليس على هذا الهاتف.",
     "file_nowhere": "هذا الملف ليس على هذا الهاتف، ولا في سحابتك. ربما ما زال على الهاتف الذي أُضيف منه.",
     "file_away_n(int n, int total)": "$n من $total من الملفات لم يصل إلى هذا الهاتف بعد. يصل عند المزامنة.",
-    "file_which(int n, String which, int total, String words)": "${_plural(n, one:'الملف', two:'الملفان', other:'الملفات')} $which من $total: $words",
+    "file_which(int n, String which, int total, String words)": "${_plural(n, one:'الملف', two:'الملفان', few:'الملفات', many:'الملفات', other:'الملفات')} $which من $total: $words",
     "photo_replace": "لهذه المتابعة صورة لم تصل إلى هذا الهاتف بعد. أي صورة تُضاف هنا تحل محلها.",
     "all_only": "باقي الأنواع لا يمكن مزامنتها بعد. تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.",
     // The editor of one kind.
