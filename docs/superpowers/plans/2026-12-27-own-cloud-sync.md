@@ -409,7 +409,7 @@ item in place on a phone. It errs on the side of keeping.
 |---|---|---|
 | The medicines list kept the plan from before a sync while it was open: a drift stream hands on the rows it read last | The list is read again each time | `reload_test.dart` |
 | A dose marked in the check-in was in no list, so it could be taken again | A row of its own, named on the doses still open | `today_doses_test.dart`, `ui/medicines_test.dart` |
-| The check-in asked about medicines that were stopped | Only those still taken | `report_flow.dart` |
+| The check-in asked about medicines that were stopped | Only those still taken | `ui/medicines_test.dart` |
 | A slot that a clock change makes twice was listed twice | Once | `dose_schedule_test.dart` |
 | A mark could not be taken back, and the dose history could not be opened | Undo and Dose history in the sheet of a dose | `ui/medicines_test.dart` |
 

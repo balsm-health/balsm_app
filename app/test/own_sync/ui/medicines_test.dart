@@ -128,15 +128,42 @@ void main() {
     });
   });
 
-  testWidgets('the check-in warns before a dose is marked too', (tester) async {
-    await SyncScreen.pump(
-      tester,
-      synced(ago: const Duration(hours: 3)),
-      db: db,
-      home: (_) => Opener((context) async => openCheckin(context)),
-    );
-    await tapId(tester, 'open');
-    expect(find.text('Doses logged on your other phone may be missing.', skipOffstage: false), findsOneWidget);
+  group('the check-in', () {
+    Future<void> openIt(WidgetTester tester, {Duration ago = const Duration(minutes: 5)}) async {
+      await SyncScreen.pump(
+        tester,
+        synced(ago: ago),
+        db: db,
+        size: const Size(390, 6000),
+        home: (_) => Opener((context) async => openCheckin(context)),
+      );
+      await tapId(tester, 'open');
+    }
+
+    testWidgets('warns before a dose is marked too', (tester) async {
+      await openIt(tester, ago: const Duration(hours: 3));
+      expect(
+        find.text('Doses logged on your other phone may be missing.', skipOffstage: false),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says what is logged as taken already', (tester) async {
+      await logged(DoseOutcome.taken, at(8, 2));
+      await openIt(tester);
+      expect(find.text('Also logged as taken today: 08:00', skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('asks about a medicine that is taken', (tester) async {
+      await openIt(tester);
+      expect(find.text('Inventol', skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('does not ask about a stopped one', (tester) async {
+      await source.delete(med.id);
+      await openIt(tester);
+      expect(find.text('Inventol', skipOffstage: false), findsNothing);
+    });
   });
 
   group('two plans', () {
