@@ -506,6 +506,10 @@ deleted in the cloud's own settings.
 - **Works once.** The phone that opens it stores a claim, looks whether another phone did too, and deletes the offer
   before it uses the key. It gets no key when that fails, when the offer is older than five minutes by the cloud's
   clock, or when it is not alone. The header is never touched, so a password changed at that moment stays changed.
+- **Broken off:** a phone remembers, while Balsm is open, which claims it stored for a code, so after a lost connection it
+  goes on with the same code. Any other claim still stops it. When the offer went just as the connection broke, it says
+  that a new code is needed. A phone on which Balsm was closed meanwhile needs a new code too.
+- **A code the cloud lists late** is refused as wrong. The camera tries it again after five seconds; another code at once.
 - **Needs the phone's own lock**, asked by the system each time. A phone without a screen lock shows no code.
 - **Never kept or logged.** It is in the memory of the open sheet only, not in the app's state, settings or telemetry.
 - **Not in pictures.** Android refuses screenshots and recordings and leaves the app switcher blank. iOS cannot refuse
@@ -536,6 +540,9 @@ deleted in the cloud's own settings.
 A changed password or owner's tag is a new header made of the former one. When another phone does the same at that
 moment, each looks again after writing and stores what both changed, so neither is lost. Where both changed the
 password, the one stored last counts.
+
+An earlier build kept the offer in the header. Each phone looks at each header once; the first one that finds such an
+offer stores the header again without it, the same way.
 
 ### CloudKit
 

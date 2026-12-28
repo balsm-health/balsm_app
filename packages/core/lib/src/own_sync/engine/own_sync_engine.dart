@@ -24,6 +24,7 @@ import '../track/file_refs.dart';
 import '../track/item_rows.dart';
 import '../track/item_states.dart';
 import 'cloud_objects.dart';
+import 'copy_header.dart';
 import 'delete_synced_copy.dart';
 import 'file_presence.dart';
 import 'found_copy.dart';
@@ -230,73 +231,11 @@ class OwnSyncEngine {
         final copy = await _accounts.copyIn(cloud);
         // Sync ended here meanwhile.
         if (copy == null) return;
-        final before = await _headersOf(store, copy.setId);
-        final current = before.lastOrNull?.header;
-        if (current == null) throw const SyncStoreFailedException();
-        final header = await change(current);
-        if (header == null) return;
-        final known = before.map((h) => h.object.name).toSet();
-        await _putHeader(
-          store,
-          cloud: cloud,
-          setId: copy.setId,
-          header: header,
-          base: current,
-          known: known,
-          tries: _headerTries,
-        );
+        await _headerOf(copy.setId, cloud: cloud, store: store).update(change);
       });
 
-  /// Stores [header], made of [base]; and once more when others, not among
-  /// [known], were stored meanwhile and the last of them lacks something.
-  Future<void> _putHeader(
-    SyncStore store, {
-    required String cloud,
-    required String setId,
-    required SyncSetHeader header,
-    required SyncSetHeader base,
-    required Set<String> known,
-    required int tries,
-  }) async {
-    final made = await store.putNew(
-      setId,
-      name: await store.newName(),
-      tag: SyncSetHeader.tag,
-      bytes: header.encode(),
-    );
-    await _db.transaction(() async {
-      await CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: setId).rememberHeader(made);
-      await _accounts.setSeen(cloud, header: made.name);
-    });
-    final since = (await _headersOf(store, setId))
-        .where((h) => !known.contains(h.object.name) && h.object.name != made.name)
-        .where((h) => h.header?.keyCheck == base.keyCheck);
-    if (since.isEmpty || tries <= 1) return;
-    final all = [...since.map((h) => (at: h.object.createdAt, header: h.header!)), (at: made.createdAt, header: header)]
-        .sortedBy((h) => h.at)
-        .map((h) => h.header)
-        .toList();
-    final merged = all.reduce((earlier, later) => SyncSetHeader.merged(base, earlier, later));
-    if (const ListEquality<int>().equals(merged.encode(), all.last.encode())) return;
-    await _putHeader(store, cloud: cloud, setId: setId, header: merged, base: base, known: known, tries: tries - 1);
-  }
-
-  /// The first objects of [setId], the newest last; without a header when a
-  /// newer app version wrote it. A damaged one is left out.
-  Future<List<({SyncObjectInfo object, SyncSetHeader? header})>> _headersOf(SyncStore store, String setId) async =>
-      (await store.headers())
-          .where((h) => h.setId == setId)
-          .map(
-            (h) => switch (SyncSetHeader.tryDecode(h.bytes)) {
-              (:final header) => (object: h.object, header: header),
-              null => null,
-            },
-          )
-          .nonNulls
-          .sortedBy((h) => h.object.createdAt);
-
-  /// How often a header is stored when phones keep coming in between.
-  static const _headerTries = 3;
+  CopyHeader _headerOf(String setId, {required String cloud, required SyncStore store}) =>
+      CopyHeader(_db, store, userId: _userId, cloud: cloud, setId: setId);
 
   /// Lets one more phone open the copy with the code this gives, for
   /// [kJoinCodeLasts]. An offer made before is replaced.
@@ -304,7 +243,8 @@ class OwnSyncEngine {
       _alone(() async {
         final copy = await _accounts.copyIn(cloud);
         // Without it the code would open nothing.
-        if (copy == null || (await _headersOf(store, copy.setId)).isEmpty) throw const SyncStoreFailedException();
+        final isThere = copy != null && (await _headerOf(copy.setId, cloud: cloud, store: store).all()).isNotEmpty;
+        if (!isThere) throw const SyncStoreFailedException();
         final objects = CloudObjects(_db, store, userId: _userId, cloud: cloud, setId: copy.setId);
         await objects.removeOffers();
         final code = JoinCode.generate();

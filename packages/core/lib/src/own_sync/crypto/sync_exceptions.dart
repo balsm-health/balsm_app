@@ -28,3 +28,12 @@ class SyncJoinCodeException implements Exception {
   @override
   String toString() => 'SyncJoinCodeException';
 }
+
+/// The code was the right one, but what it opens is no longer in the cloud: it
+/// was taken back, or the connection broke just when this phone used it up.
+/// Only a new code helps.
+class SyncJoinOfferGoneException extends SyncJoinCodeException {
+  const SyncJoinOfferGoneException();
+  @override
+  String toString() => 'SyncJoinOfferGoneException';
+}

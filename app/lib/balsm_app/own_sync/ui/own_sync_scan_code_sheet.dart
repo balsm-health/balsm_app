@@ -74,8 +74,11 @@ class _ScanCodeSheetState extends ConsumerState<_ScanCodeSheet> {
 
   late final PrivateScreen? _screen = ref.read(privateScreenProvider);
 
-  /// The last code that opened nothing: it never will.
+  /// The last code that opened nothing, until it is tried again: a cloud may
+  /// take a moment to list a new one.
   String? _refused;
+  Timer? _untilRefusedAgain;
+  static const _refusedFor = Duration(seconds: 5);
 
   /// The connection broke a moment ago: the camera goes on reading the code,
   /// but it is not tried with every picture.
@@ -104,6 +107,7 @@ class _ScanCodeSheetState extends ConsumerState<_ScanCodeSheet> {
   @override
   void dispose() {
     _pause?.cancel();
+    _untilRefusedAgain?.cancel();
     unawaited(_screen?.show());
     _typed.dispose();
     _view.dispose();
@@ -135,13 +139,19 @@ class _ScanCodeSheetState extends ConsumerState<_ScanCodeSheet> {
       unawaited(HapticFeedback.mediumImpact());
       ScreenReader.announce(context, s.strings.common.fam_code_found);
       Navigator.pop(context, keys);
-    } on SyncJoinCodeException {
-      _refused = scanned ?? _refused;
-      _failed(s.strings.own_sync.js_bad);
+    } on SyncJoinCodeException catch (e) {
+      if (mounted && scanned != null) _refuse(scanned);
+      _failed(e is SyncJoinOfferGoneException ? s.strings.own_sync.js_gone : s.strings.own_sync.js_bad);
     } on Object catch (e) {
       if (mounted) _pause = Timer(_tryAgainAfter, () {});
       _failed(s.cloudError(e, widget.cloud));
     }
+  }
+
+  void _refuse(String scanned) {
+    _refused = scanned;
+    _untilRefusedAgain?.cancel();
+    _untilRefusedAgain = Timer(_refusedFor, () => _refused = null);
   }
 
   void _failed(String message) {

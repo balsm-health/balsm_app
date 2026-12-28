@@ -387,6 +387,35 @@ void main() {
       expect(screen.sync.asked, ['connect', 'open set']);
     });
 
+    testWidgets('a new code that the cloud did not list yet works some seconds later', (tester) async {
+      final screen = await scanning(tester);
+      screen.sync.fails = const SyncJoinCodeException();
+      await scan(tester, screen.sync.code.qrText);
+      screen.sync.fails = null;
+      await tester.pump(const Duration(seconds: 6));
+      await scan(tester, screen.sync.code.qrText);
+      expect(find.text('Care team: 3 items come to this phone'), findsOneWidget);
+    });
+
+    testWidgets('another code is tried at once after a refused one', (tester) async {
+      final screen = await scanning(tester);
+      await scan(tester, JoinCode.tryParse('0000 0000 0000 0000')!.qrText);
+      await scan(tester, screen.sync.code.qrText);
+      expect(find.text('Care team: 3 items come to this phone'), findsOneWidget);
+    });
+
+    for (final (lang, said) in [
+      (LanguageCode.en, 'That code no longer works. Make a new one on your other phone.'),
+      (LanguageCode.ar, 'لم يعد هذا الرمز يعمل. يلزم إنشاء رمز جديد على هاتفك الآخر.'),
+    ]) {
+      testWidgets('${lang.value}: a code whose offer is gone asks for a new one', (tester) async {
+        final screen = await scanning(tester, lang: lang);
+        screen.sync.fails = const SyncJoinOfferGoneException();
+        await scan(tester, screen.sync.code.qrText);
+        expect(find.text(said), findsOneWidget);
+      });
+    }
+
     testWidgets('a good code works after the connection broke', (tester) async {
       final screen = await scanning(tester);
       screen.sync.fails = const SyncOfflineException();
@@ -520,6 +549,13 @@ void main() {
       ]) {
         testWidgets('${lang.value}: scanning meets ${guideline.description}', (tester) async {
           await scanning(tester, lang: lang);
+          await expectLater(tester, meetsGuideline(guideline));
+        });
+
+        testWidgets('${lang.value}: asking for a new code meets ${guideline.description}', (tester) async {
+          final screen = await scanning(tester, lang: lang);
+          screen.sync.fails = const SyncJoinOfferGoneException();
+          await scan(tester, screen.sync.code.qrText);
           await expectLater(tester, meetsGuideline(guideline));
         });
 

@@ -2457,6 +2457,8 @@
     "js_point": "Point the camera at the code on your other phone",
     "js_not": "That isn’t a code from “Add another phone”",
     "js_bad": "That code doesn’t work: it was used, is older than 5 minutes, or has a mistake. Check the letters, or make a new one on your other phone.",
+    // The connection broke just as this phone used the code up, or it was taken back.
+    "js_gone": "That code no longer works. Make a new one on your other phone.",
     "js_no_camera": "You can type the code below instead.",
     "js_type": "Can’t scan? Type the code",
     "js_length(int n)": "The code has $n letters and numbers.",
@@ -2638,6 +2640,13 @@
     "md_same_both(String name)": "You kept a different $name on each phone. Which one is right? Until you choose, the first one stays in your list.",
     "md_same_keep": "Keep only this one",
     "md_same_all": "Keep them all",
+    // Each phone stopped another one, before they synced: none runs now.
+    "md_none_t": "Is this medicine stopped?",
+    "md_none_b(String name)": "$name was in your list more than once, and your phones stopped different ones. Now none of them is in your list. Is that right?",
+    "md_none_yes": "Yes, they are all stopped",
+    "md_none_back": "No, put this one back in my list",
+    "md_none_yes_done(String name)": "$name stays stopped",
+    "md_none_back_done(String name)": "$name is in your list again",
     "md_stale(String when)": "Last synced $when",
     "md_never": "Not synced on this phone yet",
     "md_stale_body": "Doses logged on your other phone may be missing.",

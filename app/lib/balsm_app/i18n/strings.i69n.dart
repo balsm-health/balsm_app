@@ -7398,6 +7398,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get js_not => "That isn’t a code from “Add another phone”";
   String get js_bad =>
       "That code doesn’t work: it was used, is older than 5 minutes, or has a mistake. Check the letters, or make a new one on your other phone.";
+  String get js_gone =>
+      "That code no longer works. Make a new one on your other phone.";
   String get js_no_camera => "You can type the code below instead.";
   String get js_type => "Can’t scan? Type the code";
   String js_length(int n) => "The code has $n letters and numbers.";
@@ -7566,6 +7568,13 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "You kept a different $name on each phone. Which one is right? Until you choose, the first one stays in your list.";
   String get md_same_keep => "Keep only this one";
   String get md_same_all => "Keep them all";
+  String get md_none_t => "Is this medicine stopped?";
+  String md_none_b(String name) =>
+      "$name was in your list more than once, and your phones stopped different ones. Now none of them is in your list. Is that right?";
+  String get md_none_yes => "Yes, they are all stopped";
+  String get md_none_back => "No, put this one back in my list";
+  String md_none_yes_done(String name) => "$name stays stopped";
+  String md_none_back_done(String name) => "$name is in your list again";
   String md_stale(String when) => "Last synced $when";
   String get md_never => "Not synced on this phone yet";
   String get md_stale_body =>
@@ -8078,6 +8087,8 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return js_not;
       case 'js_bad':
         return js_bad;
+      case 'js_gone':
+        return js_gone;
       case 'js_no_camera':
         return js_no_camera;
       case 'js_type':
@@ -8340,6 +8351,18 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return md_same_keep;
       case 'md_same_all':
         return md_same_all;
+      case 'md_none_t':
+        return md_none_t;
+      case 'md_none_b':
+        return md_none_b;
+      case 'md_none_yes':
+        return md_none_yes;
+      case 'md_none_back':
+        return md_none_back;
+      case 'md_none_yes_done':
+        return md_none_yes_done;
+      case 'md_none_back_done':
+        return md_none_back_done;
       case 'md_stale':
         return md_stale;
       case 'md_never':

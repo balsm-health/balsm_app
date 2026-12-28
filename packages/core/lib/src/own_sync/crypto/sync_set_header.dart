@@ -14,7 +14,13 @@ import 'sync_keys.dart';
 /// check value and the owner's tag; no name, kind, profile or phone.
 @immutable
 class SyncSetHeader {
-  const SyncSetHeader({required this.keyCheck, required this.ownerTag, this.password, this.recovery});
+  const SyncSetHeader({
+    required this.keyCheck,
+    required this.ownerTag,
+    this.password,
+    this.recovery,
+    this.hasFormerOffer = false,
+  });
 
   /// What two phones made of [base] at the same moment, with what each of
   /// them changed. Where both changed the same, the [later] one counts.
@@ -35,6 +41,7 @@ class SyncSetHeader {
         ownerTag: json['owner']! as String,
         password: _wrapped(json['pw']),
         recovery: _wrapped(json['rk']),
+        hasFormerOffer: json.containsKey('jo'),
       );
     } on SyncTooNewException {
       rethrow;
@@ -89,6 +96,10 @@ class SyncSetHeader {
   final String ownerTag;
   final WrappedKey? password;
   final WrappedKey? recovery;
+
+  /// Whether the key lies in it wrapped with a code, as earlier versions of
+  /// Balsm did. Never written again: any other header is without it.
+  final bool hasFormerOffer;
 
   Uint8List encode() => utf8.encode(
         jsonEncode({

@@ -7766,6 +7766,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get js_not => "هذا ليس رمزًا من «إضافة هاتف آخر»";
   String get js_bad =>
       "هذا الرمز لا يعمل: استُخدم، أو مرت عليه أكثر من 5 دقائق، أو فيه خطأ. يلزم التأكد من الحروف، أو إنشاء رمز جديد على هاتفك الآخر.";
+  String get js_gone =>
+      "لم يعد هذا الرمز يعمل. يلزم إنشاء رمز جديد على هاتفك الآخر.";
   String get js_no_camera => "يمكن كتابة الرمز في الأسفل.";
   String get js_type => "تعذّر المسح؟ كتابة الرمز";
   String js_length(int n) => "الرمز من $n حرفًا ورقمًا.";
@@ -7935,6 +7937,13 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "على كل هاتف احتُفظ بـ«$name» مختلف. أيهما الصحيح؟ يبقى الأول في قائمتك حتى الاختيار.";
   String get md_same_keep => "الاحتفاظ بهذا فقط";
   String get md_same_all => "الاحتفاظ بها كلها";
+  String get md_none_t => "هل هذا الدواء متوقف؟";
+  String md_none_b(String name) =>
+      "كان «$name» في قائمتك أكثر من مرة، وأوقف كل هاتف واحدًا مختلفًا. لا يوجد أي منها في قائمتك الآن. هل هذا صحيح؟";
+  String get md_none_yes => "نعم، كلها متوقفة";
+  String get md_none_back => "لا، إعادة هذا إلى قائمتي";
+  String md_none_yes_done(String name) => "يبقى «$name» متوقفًا";
+  String md_none_back_done(String name) => "عاد «$name» إلى قائمتك";
   String md_stale(String when) => "آخر مزامنة $when";
   String get md_never => "لم تتم المزامنة على هذا الهاتف بعد";
   String get md_stale_body => "ربما تنقص جرعات سُجلت على هاتفك الآخر.";
@@ -8457,6 +8466,8 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return js_not;
       case 'js_bad':
         return js_bad;
+      case 'js_gone':
+        return js_gone;
       case 'js_no_camera':
         return js_no_camera;
       case 'js_type':
@@ -8719,6 +8730,18 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return md_same_keep;
       case 'md_same_all':
         return md_same_all;
+      case 'md_none_t':
+        return md_none_t;
+      case 'md_none_b':
+        return md_none_b;
+      case 'md_none_yes':
+        return md_none_yes;
+      case 'md_none_back':
+        return md_none_back;
+      case 'md_none_yes_done':
+        return md_none_yes_done;
+      case 'md_none_back_done':
+        return md_none_back_done;
       case 'md_stale':
         return md_stale;
       case 'md_never':

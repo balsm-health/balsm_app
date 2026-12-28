@@ -25,12 +25,14 @@ void main() {
     return a.engine.offerJoin(cloud: 'drive', store: world.drive, keys: keys());
   }
 
-  Future<SyncKeys> take(JoinCode code, {Duration after = const Duration(seconds: 30)}) {
+  /// Another phone each time, unless [phone] remembers what one did before.
+  Future<SyncKeys> take(JoinCode code, {Duration after = const Duration(seconds: 30), JoinClaims? phone}) {
     world.pass(after);
-    return takeJoinOffer(world.drive, setId: setId(), code: code);
+    return takeJoinOffer(world.drive, setId: setId(), code: code, claims: phone ?? JoinClaims());
   }
 
   final refused = throwsA(isA<SyncJoinCodeException>());
+  final makeNew = throwsA(isA<SyncJoinOfferGoneException>());
 
   Set<String> objects() => world.drive.objectsOf(setId()).keys.toSet();
 
@@ -181,6 +183,21 @@ void main() {
     });
 
     test('says nothing in a log', () => expect('${JoinCode.generate()}', 'JoinCode(hidden)'));
+  });
+
+  test('a code that is taken back while it is used asks for a new one', () async {
+    final code = await offer();
+    world.drive.onCall = onceBefore('has', () => a.engine.withdrawJoin(cloud: 'drive', store: world.drive));
+    await expectLater(take(code), makeNew);
+  });
+
+  test('a code that opens nothing is not said to be gone', () async {
+    await expectLater(take(JoinCode.generate()), throwsA(isNot(isA<SyncJoinOfferGoneException>())));
+  });
+
+  test('what a phone remembers of a code does not say it', () async {
+    final code = await offer();
+    expect('${JoinClaims()..begin(code, offer: 'offer')}', isNot(contains(code.value)));
   });
 
   for (final call in ['changes', 'get', 'put', 'has', 'delete']) {

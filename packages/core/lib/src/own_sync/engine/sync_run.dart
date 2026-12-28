@@ -21,6 +21,7 @@ import '../track/file_refs.dart';
 import '../track/item_rows.dart';
 import '../track/item_states.dart';
 import 'cloud_objects.dart';
+import 'copy_header.dart';
 import 'in_turn.dart';
 import 'removed_rows.dart';
 import 'sync_accounts.dart';
@@ -171,6 +172,7 @@ class SyncRun {
     switch (await _findHeader((await _accounts.copyIn(cloud))!, listed, cloudTime: isKnown ? cloudTime : null)) {
       case _Header.opened:
         if (isKnown) {
+          await _fits(CopyHeader(_db, _store, userId: _userId, cloud: cloud, setId: copy.setId).dropFormerOffer);
           await _objects.removeFormerHeaders(cloudTime: cloudTime);
           await _objects.removeOffers(cloudTime: cloudTime);
         }

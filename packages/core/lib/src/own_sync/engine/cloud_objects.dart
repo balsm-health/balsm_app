@@ -247,6 +247,18 @@ class CloudObjects {
   /// make the copy look gone.
   Future<void> rememberHeader(SyncObjectInfo header) => _remember(header, isMerged: true, content: '', revision: 0);
 
+  /// In place of a fingerprint in `own_sync_object`: this phone looked at what
+  /// is in the header.
+  static const _seenHeader = 'seen';
+
+  Future<List<KnownObject>> unseenHeaders() async =>
+      (await tagged(SyncSetHeader.tag)).where((h) => h.content != _seenHeader).toList();
+
+  Future<void> markHeaderSeen(String name) => _db.customStatement(
+        'UPDATE own_sync_object SET content = ? WHERE user_id = ? AND cloud = ? AND name = ?',
+        [_seenHeader, _userId, _cloud, name],
+      );
+
   /// Headers replaced by a newer one, once every phone can have found that.
   /// Removed sooner, the copy would look deleted to a phone whose listing
   /// lags.

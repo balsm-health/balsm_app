@@ -87,8 +87,8 @@ If somebody had both a picture of the code and the patient's Apple or Google acc
 key of the copy stays the same. The only cure is to start the copy again (Storage & cloud → the cloud → **Start again
 with a new key**), after changing the password of that cloud account.
 
-Test phones that showed a code with a build from before this change: start their copy again once. The older way kept the
-wrapped key in the copy's first object, and this version does not clear one that is still there.
+Older builds kept the wrapped key in the copy's first object. The next sync takes it out: it writes that object again
+without it, and the former one is deleted ten minutes later.
 
 ## What can sync now
 
