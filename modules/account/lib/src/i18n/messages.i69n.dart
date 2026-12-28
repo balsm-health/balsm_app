@@ -246,6 +246,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get secondReplaceWarn => "If you still use that phone, its backup there stops.";
   String disconnectLineSecond(String second, String target) =>
       "Your backup carries on in $second only. The last copy stays in $target, but gets no newer.";
+  String get passwordNotInBoth =>
+      "The password change isn't finished. Check that both clouds can be reached and have space, then try again.";
   String get moveHere => "Move your backup here";
   String moveHereSub(String target) => "Only here, instead of $target.";
   String backUpTo(String target) => "Back up to $target";
@@ -857,6 +859,8 @@ class Messages implements i69n.I69nMessageBundle {
         return secondReplaceWarn;
       case 'disconnectLineSecond':
         return disconnectLineSecond;
+      case 'passwordNotInBoth':
+        return passwordNotInBoth;
       case 'moveHere':
         return moveHere;
       case 'moveHereSub':

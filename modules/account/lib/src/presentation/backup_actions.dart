@@ -522,7 +522,7 @@ class BackupActions {
       await prefs.setPasswordSet(true);
       _say(m.passwordSaved);
     } on Object {
-      _say(m.backupFailed);
+      _say(prefs.second == null ? m.backupFailed : m.passwordNotInBoth);
     }
     _refreshKeyState();
   }

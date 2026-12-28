@@ -13,6 +13,10 @@ class _Engine implements BackupEngine {
   final passwords = <String?>[];
   final deleted = <String>[];
   int storedDeletes = 0;
+  final keptHistory = <bool>[];
+  Future<void> Function()? onRun;
+  @override
+  Future<void> revokeRecoveryKey() async {}
 
   @override
   Future<BackupRunResult> run({
@@ -24,6 +28,8 @@ class _Engine implements BackupEngine {
     bool keepHistory = false,
   }) async {
     runs.add(purgeAccounts);
+    keptHistory.add(keepHistory);
+    await onRun?.call();
     return switch (next.isEmpty ? _done : next.removeAt(0)) {
       final BackupRunResult r => r,
       final e => throw e,
@@ -269,6 +275,85 @@ void main() {
     test('changes nothing with a wrong one', () async {
       await expectLater(service.removePassword('wrong'), throwsA(isA<BackupDecryptException>()));
       expect(drive.passwords, isEmpty);
+    });
+  });
+
+  group('found in review:', () {
+    const recovery = BackupEngine.recoveryKeyStorageKey;
+
+    test('a new password reaches the second copy first', () async {
+      await service.flush(manual: true);
+      await service.setPassword('new');
+      expect([
+        drive.passwords,
+        icloud.passwords,
+      ], [
+        ['new'],
+        ['new'],
+      ]);
+    });
+
+    test('and is owed to a second copy that cannot take it', () async {
+      await service.flush(manual: true);
+      drive.next.addAll(List.filled(4, const BackupStoreQuotaException()));
+      await expectLater(service.setPassword('new'), throwsA(isA<BackupStoreQuotaException>()));
+      await service.flush(manual: true);
+      expect(await isOwed(), isTrue);
+    });
+
+    test('and is not said to be done then', () async {
+      await service.flush(manual: true);
+      drive.next.add(const BackupStoreQuotaException());
+      await expectLater(service.setPassword('new'), throwsA(isA<BackupStoreQuotaException>()));
+      expect(icloud.passwords, isEmpty);
+    });
+
+    test('a removed recovery key is owed to a full second cloud', () async {
+      await service.flush(manual: true);
+      drive.next.addAll(List.filled(4, const BackupStoreQuotaException()));
+      await service.revokeRecoveryKey();
+      await service.flush(manual: true);
+      expect(await isOwed(), isTrue);
+    });
+
+    test('a full second cloud costs the main one its history once, not on every run', () async {
+      await service.flush(manual: true);
+      drive.next.addAll(List.filled(8, const BackupStoreQuotaException()));
+      await service.onAccountDeleted('u2');
+      await service.flush(manual: true);
+      await service.flush(manual: true);
+      expect(icloud.keptHistory.last, isTrue);
+    });
+
+    test("another phone's copy there does not make this one forget its recovery key", () async {
+      await local.writeToken(recovery, 'mine');
+      drive
+        ..next.add(BackupOwnedElsewhere('iPhone', DateTime(2026, 12)))
+        ..onRun = () => local.deleteToken(recovery);
+      await service.flush(manual: true);
+      expect(await local.readToken(recovery), 'mine');
+    });
+
+    test("another phone's copy is not taken for this phone's", () async {
+      drive.next.add(BackupOwnedElsewhere('iPhone', DateTime(2026, 12)));
+      await service.flush(manual: true);
+      expect(await local.readToken('balsm.backup.copies'), isNot(contains('drive')));
+    });
+
+    test('what a first run cut short left behind is deleted on stopping', () async {
+      drive.next.add(const BackupStoreQuotaException());
+      await service.flush(manual: true);
+      await service.stopSecond(() async {});
+      expect(drive.deleted, ['b1 false']);
+    });
+
+    test('after moving, a new second backup does not start with an old date', () async {
+      await service.flush(manual: true);
+      await service.switchTarget(BackupTarget.drive, deleteOld: false);
+      settings = const BackupSettings(enabled: true, target: BackupTarget.drive, second: BackupTarget.icloud);
+      icloud.next.add(const BackupStoreQuotaException());
+      await service.flush(manual: true);
+      expect(second.current.lastSyncedAt, isNull);
     });
   });
 }

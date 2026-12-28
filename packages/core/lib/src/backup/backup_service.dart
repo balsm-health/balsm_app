@@ -399,19 +399,40 @@ class BackupService {
       await _run(s.target, purge: purge.excluded, erased: purge.erased);
       return;
     }
+    // The main cloud is clean already while the second still owes it: its
+    // history is then kept, as every copy since was written without them.
+    final cleanInMain = purge.erased.union(await _cleanInMain());
     var isCollected = false;
     await _run(
       s.target,
       purge: purge.excluded,
-      erased: purge.erased,
+      erased: cleanInMain,
       second: second,
       onCollected: () => isCollected = true,
     );
     // Also when the first one failed: that is what a second backup is for.
     final isSecondCollected = await _runSecond(second, purge: purge.excluded, erased: purge.erased);
     if (purge.excluded.isEmpty) return;
-    if (isCollected && isSecondCollected) return _markErased(purge.excluded);
+    if (isCollected && isSecondCollected) {
+      await _local.deleteToken(_kCleanInMain);
+      return _markErased(purge.excluded);
+    }
+    if (isCollected) await _local.writeToken(_kCleanInMain, jsonEncode(purge.excluded.toList()));
     await _local.writeToken(_kDirty, '1');
+  }
+
+  /// The pending accounts already gone from the main cloud's history, while
+  /// the second cloud is still to follow. Forgotten when the main cloud or
+  /// what is pending changes.
+  static const _kCleanInMain = 'balsm.backup.clean_in_main';
+
+  Future<Set<String>> _cleanInMain() async {
+    try {
+      final raw = await _local.readToken(_kCleanInMain);
+      return raw == null ? {} : (jsonDecode(raw) as List<dynamic>).whereType<String>().toSet();
+    } on Object {
+      return {};
+    }
   }
 
   /// The same backup, written to [target] too. Owed again only when it can
@@ -428,10 +449,19 @@ class BackupService {
     await _local.writeToken(_kDirty, '1');
     _secondStatus.set(SyncState.syncing, lastSyncedAt: last);
     final giveBackTime = await _extraTime?.call();
-    var retries = false;
+    // Tracked before anything is written, so that what a cut-short run left
+    // there is deleted with the rest.
+    final id = await _engineFor(target).backupId();
+    final copy = id == null ? null : _Copy(target, id);
+    final wasOurs = copy != null && (await _copies()).contains(copy);
+    if (copy != null) await _track(copy);
+    // Another phone's copy there says nothing about this phone's own key.
+    final recoveryKey = await _local.readToken(BackupEngine.recoveryKeyStorageKey);
+    var retries = (await _readSecond(target))?.owesKeys ?? false;
     var isCollected = false;
-    Future<void> say(SyncState state, {String? message}) =>
-        _saveSecond((target: target, at: last, bytes: null, state: state, message: message));
+    Future<void> say(SyncState state, {String? message}) => _saveSecond(
+          (target: target, at: last, bytes: null, state: state, message: message, owesKeys: retries),
+        );
     try {
       final result = await _engineFor(target).run(
         passwordRequired: await passwordRequired(),
@@ -441,9 +471,17 @@ class BackupService {
       switch (result) {
         case BackupCompleted(:final at, :final totalBytes, :final backupId, :final collected):
           if (backupId != null) await _track(_Copy(target, backupId));
-          await _saveSecond((target: target, at: at, bytes: totalBytes, state: SyncState.synced, message: null));
+          await _saveSecond(
+            (target: target, at: at, bytes: totalBytes, state: SyncState.synced, message: null, owesKeys: false),
+          );
+          retries = false;
           isCollected = collected;
         case BackupOwnedElsewhere(:final deviceModel):
+          if (recoveryKey != null) await _local.writeToken(BackupEngine.recoveryKeyStorageKey, recoveryKey);
+          if (!wasOurs && copy != null) await _untrack(copy);
+          // Never this phone's: nothing of its accounts is there to erase.
+          isCollected = !wasOurs;
+          retries = false;
           await say(SyncState.ownedElsewhere, message: deviceModel);
         case BackupNeedsPassword():
           await say(SyncState.needsPassword);
@@ -460,8 +498,8 @@ class BackupService {
       _logFailed(target, 'quota');
     } on Object catch (e) {
       final errorClass = _errorClass(e);
-      retries = errorClass == 'network';
-      await say(retries ? SyncState.offline : SyncState.error, message: errorClass);
+      retries = retries || errorClass == 'network';
+      await say(errorClass == 'network' ? SyncState.offline : SyncState.error, message: errorClass);
       _logFailed(target, errorClass);
     } finally {
       giveBackTime?.call();
@@ -486,6 +524,7 @@ class BackupService {
         bytes: json['bytes'] as int?,
         state: SyncState.values.asNameMap()[json['state']] ?? SyncState.idle,
         message: json['message'] as String?,
+        owesKeys: json['owesKeys'] == true,
       );
     } on Object {
       return null;
@@ -503,7 +542,20 @@ class BackupService {
         'bytes': bytes,
         'state': v.state.name,
         'message': v.message,
+        'owesKeys': v.owesKeys,
       }),
+    );
+  }
+
+  Future<bool> _isOurSecond(BackupTarget second) async =>
+      (await _copies()).any((c) => c.target == second) &&
+      (await _readSecond(second))?.state != SyncState.ownedElsewhere;
+
+  Future<void> _oweKeys(BackupTarget second) async {
+    final v = await _readSecond(second);
+    if (v == null) return;
+    await _saveSecond(
+      (target: v.target, at: v.at, bytes: v.bytes, state: v.state, message: v.message, owesKeys: true),
     );
   }
 
@@ -543,13 +595,16 @@ class BackupService {
       final second = (await _settings()).second;
       if (second == null) return;
       final v = await _readSecond(second);
+      // Cut short anywhere below it is owed, with no date of the other cloud.
       await _forgetLastSuccess();
       await _local.deleteToken(_kTerminal);
+      await _local.deleteToken(_kCleanInMain);
+      await _local.writeToken(_kDirty, '1');
+      await save();
       final at = v?.at;
       if (at != null) await _local.writeToken(lastSuccessStorageKey, at.toIso8601String());
       if (v?.bytes case final bytes?) await _cacheBytes(second, bytes);
-      if (at == null || v?.state != SyncState.synced) await _local.writeToken(_kDirty, '1');
-      await save();
+      if (at != null && v?.state == SyncState.synced) await _local.deleteToken(_kDirty);
       await _forgetSecond();
       // The date shown was the other cloud's.
       _status.current = const SyncStatus();
@@ -827,6 +882,7 @@ class BackupService {
     // An unreadable record is kept as is (see _purgeRecordUnreadable).
     if (!owed.unreadable) {
       if (owed.accounts.contains(userId)) return;
+      await _local.deleteToken(_kCleanInMain);
       await _saveRecord(
         accounts: {...owed.accounts, userId},
         erased: owed.erased,
@@ -858,8 +914,18 @@ class BackupService {
   /// [removePassword], which checks the current one.
   /// [manual] false: the backup that follows keeps to the Wi-Fi rule.
   Future<void> setPassword(String? password, {bool manual = true}) async {
-    final target = (await _settings()).target;
-    await _serial(() => _engineFor(target).setPassword(password));
+    final s = await _settings();
+    final target = s.target;
+    final second = s.second;
+    await _serial(() async {
+      // The second copy first, as in [removePassword]. One that could not be
+      // written is owed: the engine keeps the new key for the next run.
+      if (second != null && await _isOurSecond(second)) {
+        await _oweKeys(second);
+        await _engineFor(second).setPassword(password);
+      }
+      await _engineFor(target).setPassword(password);
+    });
     if (password == null) return;
     await _onPasswordSet?.call(password);
     await flush(manual: manual);
@@ -886,7 +952,7 @@ class BackupService {
       // the old password never goes on opening one of the two unnoticed.
       if (second != null && (await _copies()).any((c) => c.target == second)) {
         if (!await engine.checkPassword(current)) throw const BackupDecryptException('not the password');
-        if ((await _readSecond(second))?.state != SyncState.ownedElsewhere) await _engineFor(second).setPassword(null);
+        if (await _isOurSecond(second)) await _engineFor(second).setPassword(null);
       }
       await engine.removePassword(current);
     });
@@ -952,8 +1018,12 @@ class BackupService {
   Future<void> revokeRecoveryKey() async {
     final s = await _settings();
     await _serial(() => _engineFor(s.target).revokeRecoveryKey());
-    // Every run writes the keys as this phone knows them.
-    if (s.second != null) _inBackground(flush(manual: true));
+    final second = s.second;
+    if (second == null) return;
+    // Every run writes the keys as this phone knows them; owed until one
+    // has, or the old key would go on opening the second copy.
+    await _oweKeys(second);
+    _inBackground(flush(manual: true));
   }
 
   /// "I've saved the key somewhere safe": the key just made becomes the
@@ -963,6 +1033,8 @@ class BackupService {
     final target = (await _settings()).target;
     final saved = await _serial(() => _engineFor(target).markRecoveryKeySaved());
     final s = await _settings();
+    final second = s.second;
+    if (saved != null && second != null) await _oweKeys(second);
     if (saved != null && s.enabled && (!saved.applied || s.second != null)) _inBackground(flush(manual: true));
     return saved?.at;
   }
@@ -1165,6 +1237,9 @@ class BackupService {
           return _failed(from, e);
         }
       }
+      // What was said of a second copy was of another arrangement.
+      await _forgetSecond();
+      await _local.deleteToken(_kCleanInMain);
       result = TargetSwitch(switched: true, oldDeleted: removeOld, oldDeletedForErasure: removeOld && !deleteOld);
     });
     return result;
@@ -1219,6 +1294,7 @@ class BackupService {
     final owed = await _readRecord();
     // Not pending (e.g. a status read that sees no deletion): nothing to undo.
     if (owed.unreadable || !owed.accounts.contains(userId)) return;
+    await _local.deleteToken(_kCleanInMain);
     final left = owed.accounts.difference({userId});
     if (left.isEmpty) {
       await _local.deleteToken(_kPendingPurge);
@@ -1430,7 +1506,7 @@ final backupHealthCheckProvider = FutureProvider<BackupHealthCheck?>(
 /// The record of pending deletions (see `BackupService._kPendingPurge`) as
 /// resolved against the accounts still on the phone.
 /// The second backup as it last stood.
-typedef _Second = ({BackupTarget target, DateTime? at, int? bytes, SyncState state, String? message});
+typedef _Second = ({BackupTarget target, DateTime? at, int? bytes, SyncState state, String? message, bool owesKeys});
 
 class _Pending {
   const _Pending({

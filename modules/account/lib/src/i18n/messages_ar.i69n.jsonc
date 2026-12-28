@@ -226,6 +226,7 @@
   "secondReplaceLine": "تُحذف النسخة التي أنشأها الهاتف الآخر، مع سجلها.",
   "secondReplaceWarn": "إن كنت لا تزال تستخدم ذلك الهاتف، يتوقف نسخه الاحتياطي هناك.",
   "disconnectLineSecond(String second, String target)": "يستمر النسخ الاحتياطي في $second فقط. تبقى آخر نسخة في $target لكنها لا تتجدد.",
+  "passwordNotInBoth": "لم يكتمل تغيير كلمة المرور. تأكد من إمكانية الوصول إلى السحابتين ومن وجود مساحة فيهما، ثم حاول مجددًا.",
   "moveHere": "نقل النسخة الاحتياطية إلى هنا",
   "moveHereSub(String target)": "هنا فقط، بدلًا من $target.",
   "backUpTo(String target)": "النسخ الاحتياطي إلى $target",

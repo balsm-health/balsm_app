@@ -236,6 +236,8 @@ class Messages_ar extends Messages {
   String get secondReplaceWarn => "إن كنت لا تزال تستخدم ذلك الهاتف، يتوقف نسخه الاحتياطي هناك.";
   String disconnectLineSecond(String second, String target) =>
       "يستمر النسخ الاحتياطي في $second فقط. تبقى آخر نسخة في $target لكنها لا تتجدد.";
+  String get passwordNotInBoth =>
+      "لم يكتمل تغيير كلمة المرور. تأكد من إمكانية الوصول إلى السحابتين ومن وجود مساحة فيهما، ثم حاول مجددًا.";
   String get moveHere => "نقل النسخة الاحتياطية إلى هنا";
   String moveHereSub(String target) => "هنا فقط، بدلًا من $target.";
   String backUpTo(String target) => "النسخ الاحتياطي إلى $target";
@@ -836,6 +838,8 @@ class Messages_ar extends Messages {
         return secondReplaceWarn;
       case 'disconnectLineSecond':
         return disconnectLineSecond;
+      case 'passwordNotInBoth':
+        return passwordNotInBoth;
       case 'moveHere':
         return moveHere;
       case 'moveHereSub':

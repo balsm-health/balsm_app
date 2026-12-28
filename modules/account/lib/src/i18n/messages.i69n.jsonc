@@ -226,6 +226,7 @@
   "secondReplaceLine": "The copy the other phone made is deleted, with its history.",
   "secondReplaceWarn": "If you still use that phone, its backup there stops.",
   "disconnectLineSecond(String second, String target)": "Your backup carries on in $second only. The last copy stays in $target, but gets no newer.",
+  "passwordNotInBoth": "The password change isn't finished. Check that both clouds can be reached and have space, then try again.",
   "moveHere": "Move your backup here",
   "moveHereSub(String target)": "Only here, instead of $target.",
   "backUpTo(String target)": "Back up to $target",
