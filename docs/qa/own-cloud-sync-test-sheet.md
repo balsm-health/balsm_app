@@ -65,18 +65,22 @@ Use invented pages only, never a real result.
 
 | # | Do | Expect | OK |
 |---|---|---|---|
-| 59 | A: add a lab test with a PDF, a scan with a photo, and a prescription with a photo. Open the editor of each kind before turning it on | "Files on this phone: …", with a size that is about right | |
+| 59 | A: add a lab test with a PDF, a scan with a photo, and a prescription with a photo. Open the editor of each kind before turning it on | "Files that sync from this phone: …", with a size that is about right. Pick one person: only theirs count | |
 | 60 | Turn all three on. Sync A, then B | B opens each of them. The PDF opens as a PDF, under its own name | |
-| 61 | A: add a PDF of about 60 MB on Wi-Fi, and turn Wi-Fi off half way, mobile data not allowed | "Synced. Files still uploading"; the record says "Still uploading". On Wi-Fi again it goes on and does not start over (Drive) | |
+| 61 | A: add a PDF of about 20 MB on Wi-Fi, and turn Wi-Fi off half way, mobile data not allowed | "Synced. Files still uploading"; the record says "Still uploading". On Wi-Fi again it goes on and does not start over (Drive) | |
 | 62 | As 61, but kill Balsm half way | The same after opening it again | |
 | 63 | B: receive that PDF, and kill Balsm half way | "This file is not on this phone yet", no empty page. After the next sync it opens | |
-| 64 | A: add a file over 100 MB | "Too large to sync", and it stays on A. B says that it stays on the phone it was added on | |
+| 64 | A: add a file over 25 MB | "Too large to sync (over 25 MB)", and it stays on A. B says that it stays on the phone it was added on | |
 | 65 | A: delete the scan. Sync both | The question names the other phones and the cloud. It is gone on B, and the space in the cloud is given back | |
 | 66 | A: change the lab test's type to Report, with Reports off | It leaves B and the cloud, with its file, and stays on A | |
 | 67 | A: attach the same picture to two care-team people. Delete it from one. Sync both | The other still has it on both phones | |
 | 68 | With the cloud almost full, add a file that does not fit | "Google Drive is full", nothing is lost, and what is there is still read | |
 | 69 | TalkBack and VoiceOver on a record whose file is uploading, and on one whose file is not here, in English and Arabic | The state is read, with the file's name on the record; "View document" is dimmed where there is nothing to open | |
 | 70 | 60 to 63 between two iPhones on iCloud | The same, but a file that broke off starts again | |
+| 71 | B: join, and turn Wi-Fi off before the files came. Then "Start again with a new key" | It says how many files are only in Google Drive, and asks | |
+| 72 | A, mobile data not allowed, Wi-Fi off: "Sync now" | "Use mobile data?". "Wait for Wi-Fi" sends nothing | |
+| 73 | Three phones. B: change a scan to a report; sync C; B: delete it. A, offline since before: change its title. Sync all twice | The same on all three | |
+| 74 | Add a PDF of just under 25 MB on the oldest phone there is | No freeze while it is sent and received | |
 
 ## iCloud: two iPhones
 

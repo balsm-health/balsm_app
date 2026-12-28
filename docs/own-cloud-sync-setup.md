@@ -58,7 +58,7 @@ cloud.
 
 Lab tests; Scans and X-rays; Reports and visit notes; Prescriptions; Vitals and readings, with growth and pregnancy
 measurements; Check-ins and symptoms, with their photos; Conditions, allergies and emergency card, with vaccinations and
-the pregnancy itself; Care team. Files sync with them, up to 100 MB each. Medicines and doses, and Appointments, say
+the pregnancy itself; Care team. Files sync with them, up to 25 MB each. Medicines and doses, and Appointments, say
 "Can't sync yet". The list is `kOwnSyncKinds` in
 `app/lib/balsm_app/own_sync/own_sync.dart`.
 

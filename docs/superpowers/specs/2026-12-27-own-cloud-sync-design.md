@@ -121,6 +121,8 @@ decision.
   put back too, by the phone that still has it ("Files that nothing uses", section 4).
 - **A record whose type is changed** (lab to scan) leaves one kind and enters another. If the new kind does not sync to
   that cloud, the item is removed from the cloud as *withdrawn*, not *deleted*: the other phone keeps its copy.
+  The withdrawn mark carries the time at which the **type** was chosen and is compared with that alone. With the time of
+  the newest edit of any field it beat a newer choice of type, and three phones then differed for ever.
 - **Profile.** Name and personal details are the profile card; blood type, weight and height are `medical`.
 
 ### Identity
@@ -274,8 +276,10 @@ deletion, a record given another file, a screen that removed the entry alone, or
 
 - A file is **used** while any record, prescription, pregnancy item or care-team entry that is not deleted names it. By
   its name alone, so an account that went online since does not make its files look unused.
-- A file that nothing uses is noted with the day it was first seen so, and deleted **30 days** later (`LeftFiles.wait`).
-  Used again before that, it starts over. A clock that was set back starts it over too.
+- A file that nothing uses is noted with the day it was first seen so, and deleted **30 days** later (`LeftFiles.wait`),
+  if it was also found unused on **five separate days** (`LeftFiles.days`): one look by a clock that is months ahead
+  deletes nothing. Used again before that, it starts over; a trigger forgets the date at once, not only at the next
+  look. A clock that was set back starts it over too.
 - When sync removes a record that has a file, the row is kept as it was for the same 30 days. If the record comes back,
   it finds its file again. If a check-in stays while its photo's record was removed, the record is put back and sent
   again; if that check-in goes after all, the photo's record goes with it.
@@ -386,11 +390,24 @@ Every store must keep these apart; `test/own_sync/store/sync_store_contract.dart
 - **Broken off:** Google Drive goes on where it stopped, in both directions (parts of 2 MB, for files of 5 MB and more on
   the way up). iCloud's API has no way to go on with a file, so that file starts again; finished ones are never sent
   again.
-- **Limit: 100 MB a file.** To encrypt a file for the vault or for the cloud the phone holds it in memory once. A larger
-  one stays where it was added, which both phones say, and it is in the backup.
+- **Limit: 25 MB a file** (`kSyncFileLimitMb`). To encrypt a file for the vault or for the cloud the phone holds it in
+  memory several times over: a 99 MB file took 1.9 GB. A larger one stays where it was added, which both phones say, and
+  it is in the backup. Its size is looked up; it is never read. The first draft had 100 MB; the limit can go up once
+  files are encrypted in parts.
+- **Beside the screens:** files of 256 KB and more are encrypted, decrypted and hashed in an isolate.
+- **A file Balsm was ended for:** before a file of 1 MB and more is taken into memory, that is noted
+  (`own_sync_attempt`), and the note goes when the work ends. A note that is still there when the next run begins means
+  that the phone ended Balsm meanwhile. The file rests for a day, the record says so, and everything else goes on.
 - **Deleted from the cloud** when no item there names it any more: the record was deleted, given another file, or its
-  kind or person turned off. An object that nothing explains may belong to an item that another phone is about to send,
+  kind or person turned off. It goes **at once** only after a run that could read everything, and only when the file is
+  on this phone or its record was really deleted. A file that a record here still waits for stays, whatever became of
+  its kind, until it is here. An object that nothing explains may belong to an item that another phone is about to send,
   so it waits 7 days, and goes only after a run that could read everything.
+- **Before a copy goes, its files come.** "Start again with a new key", "Delete the copy for all my phones" and "Stop on
+  this phone" first look for files that are only in that cloud. They are fetched; what cannot be is counted, and the
+  patient is asked. No text promises more than "what is on this phone stays".
+- **In no cloud:** when a file is not here and the only cloud there is does not have it either, the record says so. With
+  two clouds the other one may have it, and it is "not on this phone yet".
 - **A file that cannot be read here** is no change. The item goes without a word about it, no other phone reads that as
   "removed", and the cloud's copy stays.
 

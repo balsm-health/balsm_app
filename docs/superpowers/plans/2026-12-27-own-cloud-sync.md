@@ -254,6 +254,12 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "هي من قبل إعادة تثبيت بلسم على هذا الهاتف…", "رؤية ما فيها" | New: an old copy that may be the only good one |
 | "صورة على هذا الهاتف", "صورة على الهاتف الآخر" | New: the two answers when a photo differs |
 | "تمت المزامنة، لكن تعذّر حفظ بعضها هنا" | New: an item could not be stored on this phone |
+| "ملفان موجودان في X فقط" (all plural forms) | New: files that would be lost with the copy in a cloud |
+| "الملف 2 من 3: …", "$n من $total من الملفات لم يصل إلى هذا الهاتف بعد" | New: which file of a set |
+| "أُغلق بلسم أثناء تجهيز هذا الملف. تتكرر المحاولة غدًا…" | New: a file the phone ended Balsm for |
+| "هذا الملف ليس على هذا الهاتف، ولا في سحابتك…" | New: a file in no cloud |
+| "مساحة هذا الهاتف ممتلئة…", "لم يُحفظ على هذا الهاتف", "يحتاج إلى تحديث بلسم" | New: a full phone, and items that are not in the app |
+| "عند الإيقاف: الواي فاي فقط. وللنسخ أيضًا", "المزامنة الآن تستخدم بيانات الهاتف…" | New: mobile data, for sync and backups |
 | "ربما يطلب الجهاز كلمة مرور حساب Apple: يلزم فتح الإعدادات" | New: the backup's iCloud does not answer |
 | "$n ملفات لبالغين لا تُزامَن قبل موافقتهم", "في انتظار موافقة X" | New: adults who have to agree, in all plural forms |
 
@@ -333,7 +339,7 @@ Fixed at the start of phase 5, each with a test that fails without the fix.
 
 - [x] File objects: upload before the item, download on arrival, resume, missing file, "still uploading" state
       (`sync_files_test.dart`, `file_standing_test.dart`, `own_sync_files_test.dart`)
-- [x] Large files: Drive sends and receives them in parts from and to a file; a clear message over 100 MB
+- [x] Large files: Drive sends and receives them in parts from and to a file; a clear message over the limit
       (`sync_store_contract.dart`, `drive_sync_store_test.dart`)
 - [x] Wi-Fi rule asked before every file, cloud full in the middle, sizes shown before turning a kind on
       (`file_states_test.dart`)
@@ -350,6 +356,29 @@ Fixed at the start of phase 5, each with a test that fails without the fix.
 | A record whose file one phone could not read lost it there after an edit on the other phone | "No file" is said only of an item that was known to have one | `sync_two_phones_test.dart` |
 | A PDF was never shown as one: its stored name ends in `.enc` | The kind is read from the name without it (`isVaultPdf`) | `vault_references_test.dart` |
 | Two care-team or pregnancy files picked under the same name were one file | Each gets a name of its own (`uniqueVaultName`) | `vault_references_test.dart` |
+
+### What a review of phase 5 found
+
+All fixed before phase 6, each with a test that failed first.
+
+| Found | Rule now | Proven by |
+|---|---|---|
+| The only copy of a file was deleted by turning a kind off, a new key, or deleting the copy | Fetched first, or counted and asked about | `sync_only_copy_test.dart`, `only_copy_test.dart` |
+| A file still needed was deleted when a record was refiled, a phone stopped half way, or a bucket could not be read | At once only after everything was read, and only if it is here or its record is gone; else after 7 days | `sync_refiled_file_test.dart` |
+| Three phones differed for ever after a change of type, an edit and a deletion | A withdrawn mark has the time of the choice of type | `sync_refiled_test.dart`, `sync_random_records_test.dart` |
+| A synced record said "Local only" | Records, their list and Profile name the clouds | `file_states_test.dart`, `around_sync_test.dart` |
+| Two different answers of "Changed on two phones" read the same | Doses, notes and files are shown; what would still read the same says which phone it is from | `told_apart_test.dart` |
+| A 99 MB file took 1.9 GB and held up the screens | 25 MB, beside the screens; a file Balsm was ended for rests a day | `sync_files_test.dart` |
+| "Sync now" used mobile data without asking | The backup's question, with words of its own | `attention_test.dart` |
+| The size of the files was everyone's | Only of the people and kinds picked, and only what syncs | `sync_file_bytes_test.dart` |
+| A set of files did not say which is missing; with sync off a file was said to come | Counted, a sign and words on the tile; "not on this phone"; "not in your cloud" | `file_states_test.dart` |
+| A full phone was "failed"; items set aside had no name | Said, with what to do; named, also those that need a newer Balsm | `sync_set_aside_test.dart`, `attention_test.dart` |
+| One look by a clock months ahead deleted a file | Five separate days; the date is forgotten when it is used | `left_files_test.dart` |
+| The Dart limit of the wait for iCloud counted sleep | Counted in steps while Balsm runs | `awake_timeout_test.dart` |
+| A picture named .pdf did not open | What it holds decides, then its name | `vault_file_viewer_test.dart` |
+
+**Known and left:** a deletion on one phone together with an old withdrawn mark, while the new kind is off, can leave the
+item in place on a phone. It errs on the side of keeping.
 
 ## Phase 6: medicines and doses
 
