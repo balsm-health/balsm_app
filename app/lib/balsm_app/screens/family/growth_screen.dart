@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
 import 'package:family/family.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
 import '../../kit.dart';
+import '../../own_sync/ui/own_sync_deletion.dart';
 import 'family_kit.dart';
 import 'growth_draft.dart';
 import 'health_log_form.dart';
@@ -104,7 +106,12 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   Future<void> _delete(GrowthEntry e) async {
     final g = s.strings.growth;
     final messenger = ScaffoldMessenger.of(context);
-    final yes = await showFamilyConfirmSheet(context, name: 'growth/delete', title: g.delete_t, body: g.delete_b);
+    final yes = await showFamilyConfirmSheet(
+      context,
+      name: 'growth/delete',
+      title: g.delete_t,
+      body: [g.delete_b, ref.alsoDeletedBySync(s, SyncKind.vitals, widget.id)].nonNulls.join(' '),
+    );
     if (!yes || !mounted) return;
     final result = await ref.read(deleteGrowthEntryUseCaseProvider)(e.id, profileId: widget.id);
     if (!mounted) return;

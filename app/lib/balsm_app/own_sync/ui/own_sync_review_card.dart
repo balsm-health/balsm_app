@@ -10,24 +10,40 @@ import '../../screens/care_team_screen.dart' show careTypeLabel;
 import '../../storage_target.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_attention_card.dart';
+import 'own_sync_measure_words.dart';
 import 'own_sync_people.dart';
 import 'own_sync_words.dart';
 
-/// What an item is called on this phone, for the questions about it.
+/// What an item is called on this phone, or when it is of, for the questions
+/// about it.
 // ignore: specify_nonobvious_property_types, the family's type is not exported
 final _itemNameProvider =
     FutureProvider.autoDispose.family<String?, ({String entity, String itemId})>((ref, key) async {
   ref.watch(dataRevisionProvider);
-  if (!_named.contains(key.entity)) return null;
+  final title = _titles[key.entity];
+  if (title == null) return null;
   final rows = await ref.watch(appDatabaseProvider).customSelect(
-    'SELECT name FROM ${key.entity} WHERE id = ?',
+    'SELECT ${title.column} AS title FROM ${title.table} WHERE id = ?',
     variables: [Variable.withString(key.itemId)],
   ).get();
-  return rows.firstOrNull?.readNullable<String>('name');
+  return rows.firstOrNull?.readNullable<String>('title');
 });
 
-/// The tables whose rows have a name, among the kinds that sync.
-const _named = {'allergy', 'chronic_condition', 'emergency_contact', 'care_provider'};
+/// Where the name or the date of an item is, among the kinds that sync.
+const Map<String, ({String table, String column})> _titles = {
+  'allergy': (table: 'allergy', column: 'name'),
+  'chronic_condition': (table: 'chronic_condition', column: 'name'),
+  'emergency_contact': (table: 'emergency_contact', column: 'name'),
+  'care_provider': (table: 'care_provider', column: 'name'),
+  _checkIn: (table: _checkIn, column: 'recorded_at'),
+  _reading: (table: _checkIn, column: 'recorded_at'),
+  _growth: (table: _growth, column: 'measured_on'),
+  'pregnancy_item': (table: 'pregnancy_item', column: 'title'),
+  'health_record': (table: 'health_record', column: 'title'),
+};
+const _checkIn = 'check_in';
+const _reading = 'check_in_vitals';
+const _growth = 'growth_entry';
 
 /// What is about the person as a whole: it has no name of its own.
 const _details = {'profile_card', 'profile_medical'};
@@ -43,7 +59,8 @@ class OwnSyncReviewCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = s.strings.own_sync;
     final controller = ref.read(ownSyncProvider.notifier);
-    final name = _nameOf(ref.watch(_itemNameProvider(review.key)).value, ref.watch(ownSyncPeopleProvider));
+    final title = _titleOf(context, ref.watch(_itemNameProvider(review.key)).value);
+    final name = _nameOf(title, ref.watch(ownSyncPeopleProvider));
     final id = 'review.${review.key.itemId}';
     if (review.deletedAt != null) {
       return OwnSyncAttentionCard(
@@ -70,13 +87,34 @@ class OwnSyncReviewCard extends ConsumerWidget {
           .map(
             (v) => (
               id: '${v.$1}',
-              label: _describe(v.$2),
+              label: _describe(context, v.$2, versions),
               onTap: () => controller.answerReview(review, {group: v.$2}),
             ),
           )
           .toList(),
       notes: {for (final (i, v) in versions.indexed) '$i': _whenOf(v)},
     );
+  }
+
+  /// A name, or what has none by its time: "The reading of 3 May, 9:00 AM".
+  String? _titleOf(BuildContext context, String? stored) {
+    final t = s.strings.own_sync;
+    final at = _momentOf(context, stored);
+    return switch (review.key.entity) {
+      _checkIn when at != null => t.rv_check_in(at),
+      _reading when at != null => t.rv_reading(at),
+      _growth when stored != null => t.rv_measure(_day(stored) ?? stored),
+      _checkIn || _reading => null,
+      _ => stored,
+    };
+  }
+
+  /// "3 May, 9:00 AM", by this phone's clock.
+  String? _momentOf(BuildContext context, Object? stored) {
+    final at = DateTime.tryParse('$stored')?.toLocal();
+    if (at == null) return null;
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(at));
+    return '${s.syncDay(at)}${s.strings.own_sync.comma}$time';
   }
 
   /// "Penicillin (Testkid)", "Testkid’s details".
@@ -91,7 +129,15 @@ class OwnSyncReviewCard extends ConsumerWidget {
     return person == null ? item : t.rv_whose(item, person.isSelf ? t.you : person.called(s));
   }
 
-  String? _fieldOf(String group) => s.strings.own_sync.rv_fields[group] as String?;
+  /// Null for a group that is several fields: its answers name them.
+  String? _fieldOf(String group) {
+    try {
+      return s.strings.own_sync.rv_fields[group] as String?;
+    } on Exception {
+      // i69n throws for a text it does not have.
+      return null;
+    }
+  }
 
   /// "3 May · in use now".
   String _whenOf(ReviewVersion version) {
@@ -102,8 +148,18 @@ class OwnSyncReviewCard extends ConsumerWidget {
     ].join(' · ');
   }
 
-  String _describe(ReviewVersion version) {
-    final parts = version.value.entries.map(_words).nonNulls;
+  String _describe(BuildContext context, ReviewVersion version, List<ReviewVersion> all) {
+    // The time only where it is what differs.
+    bool differs(String column) => all.map((v) => v.value[column]).toSet().length > 1;
+    final parts = switch (review.key.entity) {
+      _checkIn || _reading => [
+          if (differs('recorded_at')) _momentOf(context, version.value['recorded_at']),
+          if (review.key.entity == _reading) ...s.readingWords(version.value) else ...s.checkInWords(version.value),
+        ].nonNulls,
+      _growth =>
+        [if (differs('measured_on')) _day(version.value['measured_on']), ...s.growthWords(version.value)].nonNulls,
+      _ => version.value.entries.map(_words).nonNulls,
+    };
     return parts.isEmpty ? s.strings.own_sync.rv_empty : parts.join(', ');
   }
 
@@ -117,7 +173,9 @@ class OwnSyncReviewCard extends ConsumerWidget {
       ('type', final String v) => careTypeLabel(s.strings.care, CareProviderType.fromId(v)),
       ('relation' || 'relationship', final String v) => Relationship.tryFromCode(v)?.label(kCatalog, locale: lang) ?? v,
       ('is_primary' || 'is_controlled_substance', final v) => v == 1 ? t.rv_yes : t.rv_no,
-      ('created_at' || 'date_of_birth', final v) => _day(v) ?? '$v',
+      ('created_at' || 'date_of_birth' || 'recorded_on' || 'taken_at', final v) => _day(v) ?? '$v',
+      // Which rows belong to it says nothing in words.
+      (_, List()) => null,
       (_, final v) => '$v',
     };
   }

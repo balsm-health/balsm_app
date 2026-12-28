@@ -57,6 +57,7 @@ void showQuickLog(BuildContext context, {String source = ProductSource.tabBar}) 
 /// Opens the one-metric form on a reading already logged in [checkIn], to
 /// edit it (quicklog.jsx `QuickLogSheet` with `edit`): the same form as a new
 /// quick log, prefilled with the stored values, time, note and [photoBytes].
+/// [isPhotoElsewhere]: its photo is only on another phone, and the form says so.
 /// [symptom] picks one symptom of the check-in to edit. Saving stores the
 /// edit over the reading and resolves to the check-in as stored; closing
 /// without saving resolves to null. [onDelete] adds "Delete this entry",
@@ -67,6 +68,7 @@ Future<CheckIn?> showEditReading(
   required CheckInMetric metric,
   SymptomId? symptom,
   Uint8List? photoBytes,
+  bool isPhotoElsewhere = false,
   VoidCallback? onDelete,
 }) {
   final s = AppScope.of(context);
@@ -85,6 +87,7 @@ Future<CheckIn?> showEditReading(
       vitals: checkIn.vitals,
       when: checkIn.recordedAt.toLocal(),
       photoBytes: photoBytes,
+      isPhotoElsewhere: isPhotoElsewhere,
     ),
   );
   return showAppSheet<CheckIn>(

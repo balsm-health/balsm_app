@@ -251,6 +251,7 @@ class _OwnSyncEditorState extends ConsumerState<OwnSyncEditor> {
               if (!canSync) _Note(s: s, text: scope == DataCategory.appts ? t.kind_nothing : t.kind_not_yet_body),
               if (scope == null) _Note(s: s, text: t.all_only),
               if (scope == DataCategory.care) _Note(s: s, text: t.kind_files),
+              if (scope == DataCategory.checkins) _Note(s: s, text: t.kind_files_checkins),
               if (canSync) OwnSyncAttention(s: s),
               StorageEyebrow(s: s, text: s.strings.storage.store_stored_in),
               Container(

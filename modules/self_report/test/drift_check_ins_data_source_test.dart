@@ -222,4 +222,33 @@ void main() {
       expect(SymptomId.stool.asksUrineDetail, isFalse);
     });
   });
+
+  group('two check-ins of one moment', () {
+    for (final (name, order) in [
+      ('b then a', ['b', 'a']),
+      ('a then b', ['a', 'b']),
+    ]) {
+      test('stored $name: both, in the same order', () async {
+        await Future.forEach(order.map(sample), (c) => ds.put(c.id, c));
+        expect((await ds.findAll()).map((c) => c.id.value), ['a', 'b']);
+      });
+    }
+
+    test('each keeps its own symptoms', () async {
+      final bare = CheckIn(
+        id: const CheckInId.value('bare'),
+        healthProfileId: profile,
+        recordedAt: DateTime.utc(2026, 7, 24, 9),
+        painLevel: PainLevel.none,
+        painSites: const {},
+        symptoms: const {},
+        vitals: const Vitals(heartRate: 60),
+      );
+      await Future.forEach([sample('a'), bare], (c) => ds.put(c.id, c));
+      expect((await ds.findAll()).map((c) => c.symptoms), [
+        {SymptomId.headache, SymptomId.nausea},
+        isEmpty,
+      ]);
+    });
+  });
 }

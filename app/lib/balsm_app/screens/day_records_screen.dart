@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:core/core.dart';
+import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,8 @@ import 'package:self_report/self_report.dart';
 
 import '../app_state.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_deletion.dart';
+import '../own_sync/ui/own_sync_photo_note.dart';
 import '../responsive.dart';
 import '../widgets/attachment_thumb.dart';
 import '../widgets/body_map.dart';
@@ -71,11 +74,12 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
         null => widget.checkIns,
       };
 
-  // Read once up front: a store still running when the screen closes must
-  // not reach for ref.
-  late final UpdateCheckInUseCase _update;
-  late final RecordsDataSource _records;
-  late final DeleteRecordDocumentUseCase _deleteRecord;
+  // Kept from the last build: a store still running when the screen closes must
+  // not reach for ref. What sync brings in replaces them, and only the current
+  // ones tell the screen of a write.
+  late UpdateCheckInUseCase _update;
+  late RecordsDataSource _records;
+  late DeleteRecordDocumentUseCase _deleteRecord;
   late final UserFileStore _files;
   late final UserId? _userId;
   late final HealthProfileId? _profileId;
@@ -91,9 +95,6 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   @override
   void initState() {
     super.initState();
-    _update = ref.read(updateCheckInUseCaseProvider);
-    _records = ref.read(recordsDataSourceProvider);
-    _deleteRecord = ref.read(deleteRecordDocumentUseCaseProvider);
     _files = ref.read(userFileStoreProvider);
     _userId = ref.read(currentUserIdProvider);
     _profileId = ref.read(currentProfileIdProvider);
@@ -113,17 +114,21 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   }
 
   /// The check-in's photo, decrypted for the edit form; null when there is
-  /// none or it cannot be read (the check-in then keeps it as it is).
-  Future<Uint8List?> _photoOf(CheckIn checkIn) async {
+  /// none, it cannot be read (the check-in then keeps it as it is), or it is
+  /// only on another phone.
+  Future<({Uint8List? bytes, bool isElsewhere})> _photoOf(CheckIn checkIn) async {
+    const none = (bytes: null, isElsewhere: false);
     final id = RecordDocumentId.fromString(checkIn.photoRecordId);
     final profile = _profileId;
-    if (id == null || profile == null) return null;
-    final path = (await _records.find(id, scope: profile))?.filePath;
-    if (path == null) return null;
+    if (id == null || profile == null) return none;
+    final record = await _records.find(id, scope: profile);
+    if (record == null) return none;
+    final path = record.filePath;
+    if (path == null) return (bytes: null, isElsewhere: true);
     try {
-      return await _files.read(path, scope: _userId);
+      return (bytes: await _files.read(path, scope: _userId), isElsewhere: false);
     } on StorageDecodeException {
-      return null;
+      return none;
     }
   }
 
@@ -139,7 +144,8 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
       checkIn: r.checkIn,
       metric: r.metric,
       symptom: symptom,
-      photoBytes: photo,
+      photoBytes: photo.bytes,
+      isPhotoElsewhere: photo.isElsewhere,
       onDelete: d == null ? null : () => _ask([r], day: d),
     );
   }
@@ -156,7 +162,10 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
       confirmDelete(
         // English names sit mid-sentence; lowercasing leaves Arabic untouched.
         title: AppScope.of(context).strings.common.del_title(one?.label.toLowerCase() ?? what),
-        body: one != null ? c.rec_del_body_one(day, one.time) : c.rec_del_body_n(day),
+        body: [
+          if (one != null) c.rec_del_body_one(day, one.time) else c.rec_del_body_n(day),
+          ref.alsoDeletedAll(AppScope.of(context), readings.map((r) => r.kind), _owner, count: readings.length),
+        ].nonNulls.join(' '),
         done: what,
         onConfirmed: () {
           if (!mounted) return;
@@ -277,6 +286,9 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    _update = ref.watch(updateCheckInUseCaseProvider);
+    _records = ref.watch(recordsDataSourceProvider);
+    _deleteRecord = ref.watch(deleteRecordDocumentUseCaseProvider);
     final shown = _dayOf(ref.watch(profileCheckInsProvider(_owner)));
     final c = s.strings.checkin;
     final day = _dayLabel();
@@ -570,7 +582,14 @@ class _DayRecordsScreenState extends ConsumerState<DayRecordsScreen> with Delete
                             if (ci.photoRecordId case final photoRecordId? when !ci.isEmpty)
                               Padding(
                                 padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 0),
-                                child: RecordAttachmentThumb(recordId: photoRecordId, height: 160),
+                                child: RecordAttachmentThumb(
+                                  recordId: photoRecordId,
+                                  height: 160,
+                                  elsewhere: OwnSyncPhotoNote(s: s, text: s.strings.own_sync.photo_elsewhere),
+                                  note: ref.syncedClouds(SyncKind.checkins, _owner).isEmpty
+                                      ? null
+                                      : OwnSyncPhotoNote(s: s, text: s.strings.own_sync.photo_stays),
+                                ),
                               ),
                           ],
                         ),
@@ -628,6 +647,11 @@ class _Reading {
   String get spokenValue => _spoken ?? (unit.isEmpty ? value : '$value $unit');
 
   _Key get key => (checkIn.id, metric);
+
+  /// Which half of the check-in it belongs to.
+  SyncKind get kind => {CheckInMetric.mood, CheckInMetric.pain, CheckInMetric.symptoms}.contains(metric)
+      ? SyncKind.checkins
+      : SyncKind.vitals;
 }
 
 /// One symptom of a check-in, under its symptoms card: tap to edit it.

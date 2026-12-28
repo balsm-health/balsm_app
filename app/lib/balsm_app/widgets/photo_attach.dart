@@ -530,9 +530,11 @@ class NotePhotoAttach extends StatelessWidget {
               children: [
                 Icon(LucideIcons.camera, size: 20, color: palette.textTertiary),
                 const SizedBox(width: 12),
-                Text(
-                  s.strings.settings.add_photo,
-                  style: Typo.bodySm(ar: s.rtl).copyWith(color: palette.textTertiary),
+                Expanded(
+                  child: Text(
+                    s.strings.settings.add_photo,
+                    style: Typo.bodySm(ar: s.rtl).copyWith(color: palette.textTertiary),
+                  ),
                 ),
               ],
             ),

@@ -120,6 +120,24 @@ void main() {
       (s) => sheet((c) => showOwnSyncData(c, s)),
       ['open', 'storage.category.meds'],
     ),
+    (
+      'the editor of Check-ins, with its note about photos',
+      syncing(emptyPolicy.all(SyncKind.checkins)),
+      (s) => sheet((c) => showOwnSyncData(c, s)),
+      ['open', 'storage.category.checkins'],
+    ),
+    (
+      'two versions of a reading and of a check-in',
+      syncing(
+        careForAll,
+        reviews: [
+          measureReview('check_in_vitals', const {'systolic': 121, 'diastolic': 79}, const {'glucose_fasting': 91}),
+          measureReview('check_in', const {'mood': 0, 'pain_level': 3}, const {'mood': 4, 'note': 'Invented note'}),
+        ],
+      ),
+      (s) => page(OwnSyncAttention(s: s)),
+      const [],
+    ),
     ('Sync all', syncing(careForAll), (s) => sheet((c) => showOwnSyncData(c, s)), ['open', 'ownSync.all']),
     (
       'asking about an adult',

@@ -240,6 +240,10 @@ Not decided here. Each is used as it stands in `app/lib/balsm_app/i18n/strings_a
 | "Apple" beside "آي كلاود" | Apple is in Latin letters while iCloud is in Arabic ones, also in the new text about its password |
 | "لا يستجيب آي كلاود", "النسخة المتزامنة ليست في آي كلاود هذا" | New: iCloud isn't answering; the copy isn't in this iCloud |
 | "ستتم مزامنة «X» مع Y لـ Z", "ولا يتغيّر شيء في Y" | New: what saving will do, for whom and where |
+| "لهذه المتابعة صورة، وهي على الهاتف الذي أُضيفت منه.", "أي صورة تُضاف هنا تحل محلها" | New: a check-in's photo that is on another phone |
+| "تبقى هذه الصورة على هذا الهاتف حاليًا. الصور لا تُزامَن بعد." | New: photos do not sync yet |
+| "وتُحذف أيضًا من هواتفك الأخرى ومن X", "«X»: الحذف يشمل هواتفك الأخرى وY" | New: deleting several things, and when only one kind of them syncs. Is "وGoogle Drive" joined well? |
+| "قراءة X", "متابعة X", "قياس X" (X is a date and time) | New: names for a reading, a check-in and a measurement in "Changed on two phones". Is "متابعة" alone clear? |
 | "$n ملفات لبالغين لا تُزامَن قبل موافقتهم", "في انتظار موافقة X" | New: adults who have to agree, in all plural forms |
 
 **User needed:** two Android phones, then an iPhone and an Android phone, on one test Google account.
@@ -280,10 +284,20 @@ Fixed at the start of phase 4, each with a test that fails without the fix.
 
 ## Phase 4: vitals and check-ins
 
-- [ ] Check-in halves: each alone, both, arriving in either order, deleting with one half not synced
-- [ ] Growth entries under Vitals
-- [ ] Charts, home and history with a check-in that has no mood; reload events
-- [ ] Two readings at the same time both show
+- [x] Check-in halves: each alone, both, arriving in either order, deleting with one half not synced; a kind turned on
+      or off later; two clouds with different choices (`sync_check_in_halves_test.dart`, `sync_random_test.dart`)
+- [x] Growth entries and pregnancy measurements under Vitals (`sync_vitals_test.dart`)
+- [x] Charts, home and history with a check-in that has no mood; reload events (`check_in_without_mood_test.dart`,
+      `reload_test.dart`). The app has no reminder that reads check-ins
+- [x] Two readings at the same time both show, and one never twice (`vitals_round_trip_test.dart`)
+- [x] Every vital's value, unit, moment and person, through the app's own code on two phones
+      (`vitals_round_trip_test.dart`)
+- [x] Both kinds selectable everywhere; "Sync all" names them; deletions name the other phones and every cloud
+- [x] A photo in a check-in stays on its phone until phase 5, said in words on both phones and in the edit form
+      (`day_records_sync_test.dart`, `own_sync_day_a11y_test.dart`)
+- [x] "Changed on two phones" shows readings and check-ins in words, with units and times (`review_measures_test.dart`)
+- [x] Ten years of data: times and sizes in the spec, section 5
+- [ ] The test sheet's rows 47 to 56 on two real phones
 
 ## Phase 5: lab tests, scans, reports, prescriptions
 

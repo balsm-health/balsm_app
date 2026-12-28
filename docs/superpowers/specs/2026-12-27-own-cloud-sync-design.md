@@ -111,7 +111,14 @@ decision.
 
 - **Check-in.** Two halves with separate versions and separate places. If only Vitals arrives, the phone creates the
   row with the existing "mood not reported" value (`_moodNotReported`); the rest is filled in if it arrives. A delete
-  clears only the halves whose kind syncs, and removes the row once nothing is left.
+  clears only the halves whose kind syncs, and removes the row once nothing is left. A row has one time. When its
+  halves arrive with two, because the time was edited on one phone while only one kind synced, the half edited last
+  decides, and the other half follows it; no value is changed by that.
+- **Check-in photos.** The photo's record belongs to Check-ins. Until files sync (phase 5) the check-in and the record
+  sync without the picture. The phone that has it says that the photo stays there; the other phone says in words that
+  there is a photo elsewhere, never a broken picture, and its edit form says that a new photo replaces it. Deleting the
+  photo's record on another phone leaves its encrypted file on the first one for now: a later edit can bring the
+  check-in back, and that file may be the only copy. Phase 5 settles it together with file objects.
 - **A record whose type is changed** (lab to scan) leaves one kind and enters another. If the new kind does not sync to
   that cloud, the item is removed from the cloud as *withdrawn*, not *deleted*: the other phone keeps its copy.
 - **Profile.** Name and personal details are the profile card; blood type, weight and height are `medical`.
@@ -295,6 +302,12 @@ second. Real phones and clouds are still to be measured.
 
 After phase 2's work on speed, on the same machine: turning on 6.6 s (the longest time the app does not answer 0.33 s),
 the first sync 1.4 s, joining 14.6 s (longest 0.17 s), a run with nothing to do 0.26 s.
+
+Phase 4, with the kinds the app offers now, measured through the app's own controller on the same kind of machine: ten
+years of one full check-in and one reading a day (7,300 rows with vitals, moods, notes and symptoms) are 35 objects,
+404 KB in all, the largest 18 KB. Turning on 4.7 s (longest hold-up 0.14 s), the first sync 0.8 s, joining 6.8 s
+(longest 0.06 s), a run with nothing to do 0.1 s, one new reading out 0.14 s and in 0.18 s. The app then reads all of
+them in 0.06 s. Real phones and clouds are still to be measured.
 
 **Progress, stop, carry on.** Setting up works in small steps and says what it does and how many items are done. The
 app stays usable. "Stop" ends it after the current step: what is done stays, the copy stays on, and "Carry on" or the

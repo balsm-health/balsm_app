@@ -6,6 +6,7 @@ import 'package:app/balsm_app/own_sync/own_sync.dart';
 import 'package:app/balsm_app/own_sync/own_sync_controller.dart';
 import 'package:app/balsm_app/own_sync/own_sync_move.dart';
 import 'package:app/balsm_app/storage_target.dart';
+import 'package:app/balsm_app/vault/memory_file_store.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
 import 'package:family/family.dart';
@@ -228,6 +229,7 @@ class SyncScreen {
     double textScale = 1,
     Size size = const Size(390, 1500),
     void Function(RecordingSync sync)? prepare,
+    AppDatabase? db,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -255,6 +257,9 @@ class SyncScreen {
           ]),
         ),
         storageUsageProvider.overrideWith((_) async => const StorageUsage({})),
+        if (db != null) appDatabaseProvider.overrideWithValue(db),
+        userFileStoreProvider.overrideWithValue(MemoryUserFileStore()),
+        currentUserIdProvider.overrideWithValue(const UserId.value('test-user')),
       ],
     );
     addTearDown(container.dispose);

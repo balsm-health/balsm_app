@@ -2208,6 +2208,10 @@
     "kind_not_yet_body": "لا يمكن مزامنة هذا النوع بعد. يبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.",
     "kind_nothing": "لا شيء للمزامنة بعد",
     "kind_files": "الملفات المرفقة بفريق الرعاية تبقى على هذا الجهاز حاليًا. أما الروابط فتُزامَن.",
+    "kind_files_checkins": "صور المتابعة اليومية تبقى حاليًا على الهاتف الذي أُضيفت منه. أما الباقي فيُزامَن.",
+    "photo_stays": "تبقى هذه الصورة على هذا الهاتف حاليًا. الصور لا تُزامَن بعد.",
+    "photo_elsewhere": "لهذه المتابعة صورة، وهي على الهاتف الذي أُضيفت منه.",
+    "photo_replace": "لهذه المتابعة صورة على الهاتف الذي أُضيفت منه. أي صورة تُضاف هنا تحل محلها.",
     "all_only": "باقي الأنواع لا يمكن مزامنتها بعد. تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.",
     // The editor of one kind.
     "ed_back": "كل البيانات",
@@ -2393,6 +2397,11 @@
     "rv_in_use": "المستخدم الآن",
     "rv_before": "من قبل المزامنة",
     "rv_item_in(String kind)": "عنصر في «$kind»",
+    "rv_reading(String at)": "قراءة $at",
+    "rv_check_in(String at)": "متابعة $at",
+    "rv_measure(String at)": "قياس $at",
+    "rv_photo": "مع صورة",
+    "rv_temp(String n)": "الحرارة $n °م",
     "rv_details(String name)": "بيانات $name",
     "rv_details_own": "بياناتك",
     "rv_whose(String item, String who)": "$item ($who)",
@@ -2424,10 +2433,17 @@
       "date_of_birth": "تاريخ الميلاد",
       "sex": "الجنس",
       "relationship": "صلة القرابة",
-      "created_at": "تاريخ الإضافة"
+      "created_at": "تاريخ الإضافة",
+      "title": "العنوان",
+      "recorded_on": "التاريخ",
+      "fetal_hr_bpm": "نبض القلب (نبضة/د)",
+      "efw_g": "الوزن التقديري (جم)",
+      "other": "قياس آخر"
     },
     // Deleting something that syncs.
     "del_also(String cloud)": "ويُحذف أيضًا من هواتفك الأخرى ومن $cloud.",
+    "del_also_n(String cloud)": "وتُحذف أيضًا من هواتفك الأخرى ومن $cloud.",
+    "del_also_kind(String kind, String cloud)": "«$kind»: الحذف يشمل هواتفك الأخرى و$cloud.",
     // Restoring.
     "rs_left_out(int n)": "${_plural(n, one:'لم يُستعد عنصر واحد محذوف', two:'لم يُستعد عنصران محذوفان', few:'لم تُستعد $n عناصر محذوفة', many:'لم يُستعد $n عنصرًا محذوفًا', other:'لم يُستعد $n عنصر محذوف')}، لأن هذا النوع يُزامَن وقد حُذف.",
     "rs_replace(String kinds)": "بالنسبة لما يُزامَن ($kinds)، تُعتمد الحالة الأحدث في سحابتك، ومعها ما حُذف. لاستعادة حالة أقدم لنوع ما، يلزم إيقاف مزامنته أولًا.",
@@ -2449,7 +2465,7 @@
     "store_whole_journal": "النسخ الاحتياطي ينسخ يومياتك كلها كملف واحد مشفّر. أما المزامنة فتُختار لكل نوع من البيانات.",
     "eco_share_text": "أستخدم بلسم لمتابعة صحتي، مجاني ومفتوح. بياناتي على هاتفي، وفي سحابتي الخاصة إن اخترت ذلك. حمّله من هنا:",
     "care_add_help(Gender gender)": "${_select(gender, female: 'أضيفي', other: 'أضف')} الأطباء والصيدليات ومقدّمي الرعاية الذين تتعامل${_select(gender, female: 'ين', other: '')} معهم. كل ما ${_select(gender, female: 'تضيفينه', other: 'تضيفه')} يبقى على هذا الجهاز، وفي سحابتك الخاصة عند النسخ أو المزامنة.",
-    // Check-ins do not sync yet, so nothing is promised.
+    // Said the moment it is saved, before anything was sent.
     "saved_local": "حُفظ على هذا الهاتف.",
     // Removing a device-only account, or deleting an account, while it syncs.
     "ac_rm_title(String cloud)": "بياناتك المتزامنة في $cloud",

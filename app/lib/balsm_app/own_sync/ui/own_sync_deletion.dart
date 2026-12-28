@@ -3,21 +3,50 @@ import 'package:core/own_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app_state.dart';
+import '../../storage_target.dart';
 import '../own_sync_choices.dart';
 import '../own_sync_controller.dart';
 import 'own_sync_words.dart';
 
-/// "It also goes from your other phones and from Google Drive", for deleting
-/// something of a kind that syncs. Null when it does not.
-extension OwnSyncDeletion on WidgetRef {
-  String? alsoDeletedBySync(PatientAppState s, SyncKind kind, HealthProfileId? profile) {
+extension OwnSyncOfProfile on WidgetRef {
+  /// The clouds [kind] of [profile] syncs to; without a profile, the
+  /// patient's own. Switched off, nothing reaches the other phones.
+  Set<StorageTarget> syncedClouds(SyncKind kind, HealthProfileId? profile) {
     final sync = watch(ownSyncProvider);
-    // Switched off, nothing reaches the other phones.
-    if (!sync.isAllowed) return null;
+    if (!sync.isAllowed) return const {};
     final cloudId = sync.profileIds[profile?.value];
-    // Without a profile it is the patient's own.
     final people = {cloudId ?? (profile == null ? SyncPolicy.selfProfile : profile.value)};
-    final cloud = OwnSyncChoices(sync, profiles: people).cloudsOf(kind).firstOrNull;
-    return cloud == null ? null : s.strings.own_sync.del_also(s.cloudName(cloud));
+    return OwnSyncChoices(sync, profiles: people).cloudsOf(kind);
+  }
+
+  /// "It also goes from your other phones and from Google Drive", for deleting
+  /// something of a kind that syncs. Null when it does not.
+  String? alsoDeletedBySync(PatientAppState s, SyncKind kind, HealthProfileId? profile) =>
+      alsoDeletedAll(s, [kind], profile);
+
+  /// The same for [count] things of several [kinds]. Each kind is named when
+  /// they do not all sync alike.
+  String? alsoDeletedAll(PatientAppState s, Iterable<SyncKind> kinds, HealthProfileId? profile, {int count = 1}) {
+    final t = s.strings.own_sync;
+    final places = Map.fromEntries(
+      kinds.toSet().map((k) => MapEntry(k, s.cloudNames(syncedClouds(k, profile)))),
+    );
+    final names = places.values.toSet();
+    if (names.length == 1) {
+      return switch (names.single) {
+        null => null,
+        final clouds => count == 1 ? t.del_also(clouds) : t.del_also_n(clouds),
+      };
+    }
+    String called(SyncKind kind) => DataCategory.values.firstWhere((c) => c.name == kind.name).label(s.strings.storage);
+    return places.entries
+        .map(
+          (p) => switch (p.value) {
+            null => null,
+            final clouds => t.del_also_kind(called(p.key), clouds),
+          },
+        )
+        .nonNulls
+        .join(' ');
   }
 }

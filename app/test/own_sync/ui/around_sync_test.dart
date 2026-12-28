@@ -55,6 +55,41 @@ void main() {
     });
   });
 
+  group('deleting several things at once', () {
+    Future<void> pump(WidgetTester tester, OwnSync sync, List<SyncKind> kinds) => SyncScreen.pump(
+          tester,
+          sync,
+          home: (s) => Consumer(
+            builder: (_, ref, __) => Text(ref.alsoDeletedAll(s, kinds, selfId, count: kinds.length) ?? 'nothing'),
+          ),
+        );
+    const both = [SyncKind.vitals, SyncKind.checkins];
+
+    testWidgets('of kinds that sync alike says it once', (tester) async {
+      await pump(tester, syncing(emptyPolicy.all(SyncKind.vitals).all(SyncKind.checkins)), both);
+      expect(find.text('They also go from your other phones and from Google Drive.'), findsOneWidget);
+    });
+
+    testWidgets('names the kind when only one of them syncs', (tester) async {
+      await pump(tester, syncing(emptyPolicy.all(SyncKind.vitals)), both);
+      expect(
+        find.text('Vitals and readings: also deleted from your other phones and from Google Drive.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('names every cloud a kind is in', (tester) async {
+      final readings = emptyPolicy.all(SyncKind.vitals);
+      await pump(tester, syncing(readings, inICloud: readings), const [SyncKind.vitals]);
+      expect(find.text('It also goes from your other phones and from Google Drive and iCloud.'), findsOneWidget);
+    });
+
+    testWidgets('says nothing when none of them syncs', (tester) async {
+      await pump(tester, syncing(careForAll), both);
+      expect(find.text('nothing'), findsOneWidget);
+    });
+  });
+
   group('removing the account from this phone', () {
     Future<List<bool?>> ask(WidgetTester tester, OwnSync sync, [List<String> taps = const []]) async {
       final answers = <bool?>[];

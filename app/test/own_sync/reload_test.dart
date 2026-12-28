@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pregnancy/pregnancy.dart';
 import 'package:profile/profile.dart';
+import 'package:records/records.dart';
+import 'package:self_report/self_report.dart';
 import 'package:vaccinations/vaccinations.dart';
 
 /// Sync writes what another phone sent straight into the tables. An open
@@ -53,6 +55,23 @@ void main() {
       chronicConditionsDataSourceProvider,
       (s) => (s as ChronicConditionsDataSource).watchAll(),
     ),
+    'check-ins': (
+      "INSERT INTO check_in (id, health_profile_id, recorded_at, mood) VALUES ('x', 'hp-reload', '2020-06-01', 3)",
+      checkInsDataSourceProvider,
+      (s) => (s as CheckInsDataSource).watchAll(),
+    ),
+    'check-in photos': (
+      'INSERT INTO health_record (id, user_id, health_profile_id, type, title, tags, source, taken_at, created_at) '
+          "VALUES ('x', 'u-reload', 'hp-reload', 'report', 'Invented', '[]', 'check-in', '2020-06-01', '2020-06-01')",
+      recordsDataSourceProvider,
+      (s) => (s as RecordsDataSource).watchAll(),
+    ),
+    'growth': (
+      'INSERT INTO growth_entry (id, health_profile_id, measured_on, weight_kg, created_at) '
+          "VALUES ('x', 'hp-reload', '2020-06-01', 12, 1)",
+      growthLogDataSourceProvider,
+      (s) => (s as GrowthLogDataSource).watchAll(),
+    ),
     'family members': (
       'INSERT INTO health_profile (id, user_id, is_self, kind, display_name, updated_at) '
           "VALUES ('x', 'u-reload', 0, 'dependent', 'Test Child', '1')",
@@ -73,7 +92,6 @@ void main() {
 
   <String, Provider<Object>>{
     'emergency contacts': emergencyContactsDataSourceProvider,
-    'growth': growthLogDataSourceProvider,
     'family groups': memberGroupsDataSourceProvider,
     'vaccinations': vaccinationsDataSourceProvider,
     'pregnancies': pregnanciesDataSourceProvider,

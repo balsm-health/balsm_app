@@ -21,10 +21,30 @@ class EditCheckInReadingUseCase {
 
   /// Returns the check-in as stored.
   Future<CheckIn> call(CheckIn original, CheckInMetric metric, CheckIn edit, {SymptomId? symptom}) async {
-    final edited = original.withReading(metric, edit, symptom: symptom);
+    // As stored now: another phone's part may have arrived while the form was
+    // open, and is not undone by saving this reading.
+    final stored = await dao.find(original.id) ?? original;
+    final edited = stored.withReading(metric, _changesOf(edit, since: original, on: stored), symptom: symptom);
     await dao.put(edited.id, edited);
     return edited;
   }
+
+  /// [edit] with the time, note and photo of [on] where the patient left them
+  /// as they were in [since].
+  static CheckIn _changesOf(CheckIn edit, {required CheckIn since, required CheckIn on}) => CheckIn(
+        id: edit.id,
+        healthProfileId: edit.healthProfileId,
+        recordedAt: edit.recordedAt.isAtSameMomentAs(since.recordedAt) ? on.recordedAt : edit.recordedAt,
+        mood: edit.mood,
+        painLevel: edit.painLevel,
+        painSites: edit.painSites,
+        symptoms: edit.symptoms,
+        symptomDetails: edit.symptomDetails,
+        vitals: edit.vitals,
+        note: edit.note == since.note ? on.note : edit.note,
+        photoRecordId: edit.photoRecordId == since.photoRecordId ? on.photoRecordId : edit.photoRecordId,
+        history: edit.history,
+      );
 }
 
 final editCheckInReadingUseCaseProvider = Provider<EditCheckInReadingUseCase>(

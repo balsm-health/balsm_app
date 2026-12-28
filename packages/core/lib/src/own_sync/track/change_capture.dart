@@ -66,7 +66,7 @@ class ChangeCapture {
       await _db.transaction(() async {
         final ids = await CloudIds.load(_db, _userId);
         final touched = (await _marks())[part.entity.table] ?? const {};
-        final marks = Map.fromEntries(part.ids.map((id) => MapEntry(id, touched[id] ?? _timeUnknown)));
+        final marks = Map.fromEntries(part.ids.map((id) => MapEntry(id, touched[id] ?? timeUnknown)));
         final look = await _look(part.entity, ids, marks, isFull: false);
         await _keepChanges(look, now: now(), at: at, phone: phone, isFull: true, paused: await paused());
       });
@@ -133,7 +133,7 @@ class ChangeCapture {
     final gone = Map.fromEntries(
       await inTurn(marks.entries, (t) async {
         final entity = kSyncEntities.where((e) => e.table == t.key).firstOrNull;
-        final touched = t.value.entries.where((m) => m.value != _timeUnknown).map((m) => m.key).toSet();
+        final touched = t.value.entries.where((m) => m.value != timeUnknown).map((m) => m.key).toSet();
         return MapEntry(t.key, entity == null ? const <String>{} : await _rows.goneOf(entity, touched));
       }),
     );
@@ -157,7 +157,7 @@ class ChangeCapture {
   }
 
   static DateTime? _when(int? mark, DateTime now, DateTime Function(DateTime phoneTime) at) =>
-      mark == null || mark == _timeUnknown
+      mark == null || mark == timeUnknown
           ? null
           : at(mark > now.millisecondsSinceEpoch ? now : DateTime.fromMillisecondsSinceEpoch(mark));
 
@@ -199,12 +199,12 @@ class ChangeCapture {
 
   /// In place of a time in `own_sync_dirty`: look at the item, but nobody
   /// knows when it changed.
-  static const _timeUnknown = 0;
+  static const timeUnknown = 0;
 
   /// Records that these rows of [table] were changed by the app and not by
   /// the patient: the other phones hear of it, and it beats no edit.
   static Future<void> markAsOurs(GeneratedDatabase db, String table, Iterable<String> ids) => db.customStatement(
-        'UPDATE own_sync_dirty SET at = $_timeUnknown WHERE tbl = ? AND item_id IN (SELECT value FROM json_each(?))',
+        'UPDATE own_sync_dirty SET at = $timeUnknown WHERE tbl = ? AND item_id IN (SELECT value FROM json_each(?))',
         [table, jsonEncode(ids.toList())],
       );
 
@@ -453,7 +453,7 @@ class ChangeCapture {
       waiting,
       (w) => _db.customStatement(
         'INSERT OR IGNORE INTO own_sync_dirty (tbl, item_id, at) VALUES (?, ?, ?)',
-        [w.table, w.id, _timeUnknown],
+        [w.table, w.id, timeUnknown],
       ),
     );
     final isAlone = (await _db.customSelect('SELECT 1 FROM own_sync_account').get()).length == 1;

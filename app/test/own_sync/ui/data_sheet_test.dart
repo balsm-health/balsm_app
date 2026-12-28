@@ -162,8 +162,10 @@ void main() {
     testWidgets('who was not asked is not said to have chosen', (tester) async {
       await open(tester, syncing(careForAll));
       await tapId(tester, 'ownSync.for.test-adult');
-      expect(labelOf(tester, 'storage.category.care'),
-          'Care team, Device · backup in Google Drive · Waiting for Testelder to agree');
+      expect(
+        labelOf(tester, 'storage.category.care'),
+        'Care team, Device · backup in Google Drive · Waiting for Testelder to agree',
+      );
     });
 
     testWidgets('is not waited for where nothing syncs', (tester) async {
@@ -304,7 +306,9 @@ void main() {
     testWidgets('says which kinds it is about', (tester) async {
       await openAll(tester, syncing(careForAll));
       expect(
-        find.textContaining('Applies to Conditions, allergies and emergency card, Care team'),
+        find.textContaining(
+          'Applies to Vitals and readings, Check-ins and symptoms, Conditions, allergies and emergency card, Care team',
+        ),
         findsOneWidget,
       );
     });

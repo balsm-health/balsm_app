@@ -21,6 +21,9 @@ import '../../domain/value_objects/vitals.dart';
 /// this data source — the domain only ever sees a real score or null.
 const _moodNotReported = 0;
 
+/// Rows of a child table, by the check-in they belong to.
+typedef _Children = Map<String, List<QueryRow>>;
+
 /// Drift-backed [CheckInsDataSource]. PHI lives on-device only (SQLCipher).
 ///
 /// Partitions on `health_profile_id`. `scope == null` resolves the ACTIVE
@@ -61,7 +64,13 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
       variables: [Variable<String>(key.value), Variable<String>(p.value)],
     ).get();
     if (rows.isEmpty) return null;
-    return _hydrate(rows.first.data, await _history.historyOf(key.value, p));
+    final (:symptoms, :regions) = await _childrenOf('c.id = ?', key.value);
+    return _hydrate(
+      rows.first.data,
+      await _history.historyOf(key.value, p),
+      symptoms: symptoms[key.value] ?? const [],
+      regions: regions[key.value] ?? const [],
+    );
   }
 
   @override
@@ -70,11 +79,21 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
     if (p == null) return const [];
     final rows = await _db.customSelect(
       'SELECT * FROM check_in WHERE health_profile_id = ? '
-      'ORDER BY recorded_at DESC',
+      // Of one moment, the same order on every phone.
+      'ORDER BY recorded_at DESC, id',
       variables: [Variable<String>(p.value)],
     ).get();
     final histories = await _history.historiesOf(p);
-    return [for (final r in rows) await _hydrate(r.data, histories[r.data['id']])];
+    final (:symptoms, :regions) = await _childrenOf('c.health_profile_id = ?', p.value);
+    return rows.map((r) {
+      final id = r.read<String>('id');
+      return _hydrate(
+        r.data,
+        histories[id],
+        symptoms: symptoms[id] ?? const [],
+        regions: regions[id] ?? const [],
+      );
+    }).toList();
   }
 
   @override
@@ -225,18 +244,28 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
 
   // ── Hydration ──────────────────────────────────────────────────────────
 
-  Future<CheckIn> _hydrate(Map<String, dynamic> row, EntryHistory? history) async {
-    final id = row['id'] as String;
-    final symptomRows = await _db.customSelect(
-      'SELECT * FROM check_in_symptom WHERE check_in_id = ?',
-      variables: [Variable<String>(id)],
-    ).get();
-    final regionRows = await _db.customSelect(
-      'SELECT region_id, tissue_id FROM check_in_pain_region WHERE check_in_id = ?',
-      variables: [Variable<String>(id)],
-    ).get();
+  /// The symptoms and marked places of the check-ins [where] picks, read at
+  /// once: years of check-ins are read again after every sync.
+  Future<({_Children symptoms, _Children regions})> _childrenOf(String where, String value) async {
+    Future<_Children> read(String table) async {
+      final rows = await _db.customSelect(
+        'SELECT x.* FROM $table x JOIN check_in c ON c.id = x.check_in_id WHERE $where',
+        variables: [Variable<String>(value)],
+      ).get();
+      return rows.fold<_Children>({}, (all, r) => all..putIfAbsent(r.read('check_in_id'), () => []).add(r));
+    }
+
+    return (symptoms: await read('check_in_symptom'), regions: await read('check_in_pain_region'));
+  }
+
+  static CheckIn _hydrate(
+    Map<String, dynamic> row,
+    EntryHistory? history, {
+    required List<QueryRow> symptoms,
+    required List<QueryRow> regions,
+  }) {
     return CheckIn(
-      id: CheckInId.value(id),
+      id: CheckInId.value(row['id'] as String),
       healthProfileId: HealthProfileId.value(row['health_profile_id'] as String),
       recordedAt: DateTime.parse(row['recorded_at'] as String),
       mood: switch (row['mood'] as int) {
@@ -244,7 +273,7 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
         final score => Mood(score),
       },
       painLevel: PainLevel(row['pain_level'] as int),
-      painSites: regionRows
+      painSites: regions
           // Legacy rows predate tissue_id and default to muscle. A pair that no
           // longer resolves (retired location, or one dropped from that layer)
           // is skipped rather than coerced onto a layer it is not on.
@@ -257,9 +286,9 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
           .nonNulls
           .map(PainSite.new)
           .toSet(),
-      symptoms: symptomRows.map((s) => SymptomId.fromId(s.read<String>('symptom_id'))).nonNulls.toSet(),
+      symptoms: symptoms.map((s) => SymptomId.fromId(s.read<String>('symptom_id'))).nonNulls.toSet(),
       symptomDetails: Map.fromEntries(
-        symptomRows.expand(
+        symptoms.expand(
           (s) => switch (SymptomId.fromId(s.read<String>('symptom_id'))) {
             final sym? => switch (_detailOf(s)) {
                 final d? when !d.isEmpty => [MapEntry(sym, d)],
@@ -290,9 +319,10 @@ class DriftCheckInsDataSource extends CheckInsDataSource {
 }
 
 /// Bound to the active profile via core's `currentProfileIdProvider`.
-final checkInsDataSourceProvider = Provider<CheckInsDataSource>(
-  (ref) => DriftCheckInsDataSource(
+final checkInsDataSourceProvider = Provider<CheckInsDataSource>((ref) {
+  ref.watch(dataRevisionProvider);
+  return DriftCheckInsDataSource(
     ref.watch(appDatabaseProvider),
     () => ref.read(currentProfileIdProvider),
-  ),
-);
+  );
+});

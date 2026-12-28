@@ -156,7 +156,7 @@ void main() {
     testWidgets('has "Sync all" beside "Your data"', (tester) async {
       await open(tester, own);
       await tapId(tester, 'ownSync.all');
-      expect(find.textContaining('Applies to Conditions'), findsOneWidget);
+      expect(find.textContaining('Applies to Vitals and readings'), findsOneWidget);
     });
 
     testWidgets('says inside the sheet what went wrong', (tester) async {

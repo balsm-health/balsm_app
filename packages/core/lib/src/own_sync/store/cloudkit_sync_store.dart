@@ -101,11 +101,12 @@ class CloudKitSyncStore implements ReplacingSyncStore {
     final isFromStart = cursor == null || cursor == _fromStart;
     try {
       final answer = await _call<Map<Object?, Object?>>(
-          'changes',
-          {
-            if (!isFromStart) 'cursor': base64Decode(cursor),
-          },
-          _listingLimit);
+        'changes',
+        {
+          if (!isFromStart) 'cursor': base64Decode(cursor),
+        },
+        _listingLimit,
+      );
       return (
         present: (answer['present']! as List<Object?>).map((o) => _storedOf(o! as Map<Object?, Object?>)).toList(),
         // From the start there is nothing it could have been removed from.
@@ -176,15 +177,16 @@ class CloudKitSyncStore implements ReplacingSyncStore {
     final isAsset = asAsset ?? bytes.length > maxInRecord;
     try {
       final at = await _call<int>(
-          'put',
-          {
-            'name': '$setId/$name',
-            'tag': tag,
-            'bytes': bytes,
-            'asAsset': isAsset,
-            'removing': removing.map((n) => '$setId/$n').toList(),
-          },
-          _writingLimit(bytes.length, isAsset: isAsset));
+        'put',
+        {
+          'name': '$setId/$name',
+          'tag': tag,
+          'bytes': bytes,
+          'asAsset': isAsset,
+          'removing': removing.map((n) => '$setId/$n').toList(),
+        },
+        _writingLimit(bytes.length, isAsset: isAsset),
+      );
       return SyncObjectInfo(name: name, tag: tag, createdAt: _time(at));
     } on _Refused catch (e) {
       switch (e.code) {

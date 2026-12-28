@@ -51,8 +51,9 @@ class SyncApply {
   /// Runs inside the caller's transaction.
   Future<void> run(List<Arrival> arrivals) async {
     if (arrivals.isEmpty) return;
-    final extras = await withoutSyncTracking(_db, () async {
-      final byEntity = arrivals.groupListsBy((a) => a.key.entity);
+    final byEntity = arrivals.groupListsBy((a) => a.key.entity);
+    final timesBefore = await _timesOf(byEntity);
+    final (:extras, :retimed) = await withoutSyncTracking(_db, () async {
       await Future.forEach(kSyncEntities.reversed, (e) => _remove(e, _where(byEntity[e.name], isDeleted: true)));
       await Future.forEach(kSyncEntities, (e) => _place(e, _where(byEntity[e.name], isDeleted: false)));
       // Items only a newer app version knows are kept and passed on.
@@ -60,7 +61,10 @@ class SyncApply {
         arrivals.where((a) => syncEntityNamed(a.key.entity) == null),
         (a) => _states.keep(a.key, a.merged, profile: a.profile, live: null, isHeld: true),
       );
-      return byEntity.containsKey('emergency_contact') ? await _extraPrimaryContacts() : const <String>[];
+      return (
+        extras: byEntity.containsKey('emergency_contact') ? await _extraPrimaryContacts() : const <String>[],
+        retimed: await _giveOneTime(byEntity, timesBefore),
+      );
     });
     // A change of this phone's, so the others hear of it.
     await Future.forEach(
@@ -68,6 +72,14 @@ class SyncApply {
       (id) => _db.customStatement('UPDATE emergency_contact SET is_primary = 0 WHERE id = ?', [id]),
     );
     if (extras.isNotEmpty) await ChangeCapture.markAsOurs(_db, 'emergency_contact', extras);
+    // The half that had the other time takes this one, on every phone alike.
+    await Future.forEach(
+      retimed,
+      (id) => _db.customStatement(
+        'INSERT OR IGNORE INTO own_sync_dirty (tbl, item_id, at) VALUES (?, ?, ?)',
+        [_shared, id, ChangeCapture.timeUnknown],
+      ),
+    );
   }
 
   static List<Arrival> _where(List<Arrival>? arrivals, {required bool isDeleted}) =>
@@ -400,6 +412,60 @@ class SyncApply {
         );
       return newestFirst.skip(1);
     }).toList();
+  }
+
+  // A check-in's two halves share a row, and with it one time.
+
+  static const _shared = 'check_in';
+  static const _time = 'recorded_at';
+  static final List<SyncEntity> _halves = kSyncEntities.where((e) => e.table == _shared).toList();
+
+  /// The time each check-in that arrives has here; null when it is new.
+  Future<Map<String, Object?>> _timesOf(Map<String, List<Arrival>> arrivals) async {
+    final ids = _halves.expand((e) => _where(arrivals[e.name], isDeleted: false)).map((a) => a.key.itemId).toSet();
+    if (ids.isEmpty) return const {};
+    final rows = await _db.customSelect(
+      'SELECT id, $_time FROM $_shared WHERE id IN (SELECT value FROM json_each(?))',
+      variables: [Variable.withString(jsonEncode(ids.toList()))],
+    ).get();
+    return {
+      ...Map.fromIterables(ids, List.filled(ids.length, null)),
+      ...Map.fromEntries(rows.map((r) => MapEntry(r.read<String>('id'), r.data[_time]))),
+    };
+  }
+
+  /// Where the time was edited on one phone and the other half on another,
+  /// the halves arrive with two times. The newer edit has the right one,
+  /// whatever the order they came in. Gives the check-ins this was done for.
+  Future<List<String>> _giveOneTime(Map<String, List<Arrival>> arrivals, Map<String, Object?> before) async {
+    final halves = await inTurn(_halves, (entity) async {
+      final merge = ItemMerge(entity);
+      final group = entity.groups.single.name;
+      final arrived = Map.fromEntries(
+        _where(arrivals[entity.name], isDeleted: false).map((a) => MapEntry(a.key.itemId, a.merged)),
+      );
+      final stored = await _states.ofEntity(entity.name, itemIds: before.keys);
+      return Map.fromEntries(
+        stored.where((s) => s.state.groups[group]?.isNotEmpty ?? false).map(
+              (s) => MapEntry(
+                s.itemId,
+                (
+                  stamp: merge.inUse(group, s.state.groups[group]!).stamp,
+                  time: arrived[s.itemId]?.values[group]?[_time] ?? before[s.itemId],
+                ),
+              ),
+            ),
+      );
+    });
+    final differing = before.keys
+        .map((id) => (id: id, halves: halves.map((h) => h[id]).nonNulls.toList()))
+        .where((c) => c.halves.map((h) => h.time).toSet().length > 1)
+        .toList();
+    await Future.forEach(differing, (c) {
+      final newest = c.halves.reduce((a, b) => a.stamp > b.stamp ? a : b);
+      return _db.customStatement('UPDATE $_shared SET $_time = ? WHERE id = ?', [newest.time, c.id]);
+    });
+    return differing.map((c) => c.id).toList();
   }
 
   // Small things.

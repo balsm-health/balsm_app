@@ -139,4 +139,36 @@ void main() {
     final removed = original.withReading(CheckInMetric.spo2, entry('d', vitals: const Vitals(spo2: 98)));
     expect(removed.photoRecordId, isNull);
   });
+
+  group("another phone's part arrived while the form was open:", () {
+    const later = '2026-07-24T11:00:00.000Z';
+    final edits = <String, (CheckIn, Object? Function(CheckIn), Object?)>{
+      'its mood stays': (entry('x', vitals: const Vitals(heartRate: 70)), (c) => c.mood, Mood.good),
+      'its note stays': (entry('x', vitals: const Vitals(heartRate: 70)), (c) => c.note, 'From the other phone'),
+      'its time stays': (entry('x', vitals: const Vitals(heartRate: 70)), (c) => c.recordedAt, DateTime.parse(later)),
+      'its photo stays': (entry('x', vitals: const Vitals(heartRate: 70)), (c) => c.photoRecordId, 'photo'),
+      'the reading is the edited one': (
+        entry('x', vitals: const Vitals(heartRate: 70)),
+        (c) => c.vitals.heartRate,
+        70,
+      ),
+      'a note typed here is used': (
+        entry('x', vitals: const Vitals(heartRate: 70), note: 'Typed here'),
+        (c) => c.note,
+        'Typed here',
+      ),
+    };
+    for (final MapEntry(key: name, value: (change, read, expected)) in edits.entries) {
+      test(name, () async {
+        final original = entry('chk', vitals: const Vitals(heartRate: 60));
+        await ds.put(original.id, original);
+        await db.customStatement(
+          "UPDATE check_in SET mood = ${Mood.good.score}, note = 'From the other phone', recorded_at = '$later', "
+          "photo_record_id = 'photo'",
+        );
+        await edit(original, CheckInMetric.heartRate, change);
+        expect(read((await ds.findAll()).single), expected);
+      });
+    }
+  });
 }

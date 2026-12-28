@@ -25,7 +25,7 @@ now**, first on the phone that changed something, then on the other.
 | 13 | A: add an adult | Says the adult is not synced until you say they agree. Say so; they appear on B | |
 | 14 | A: pick the child's chip → Care team → untick → Save | "Own choice" on the child, B stops too, both keep their data | |
 | 15 | A: pick You and the child | "Mixed" on Care team; nothing to save until a cloud is ticked, then it says what will change. "Use the same as all profiles" ends it | |
-| 16 | A: "Sync all", from Profiles and data and from Storage & cloud | Names the two kinds it applies to, and says the others can't sync yet | |
+| 16 | A: "Sync all", from Profiles and data and from Storage & cloud | Names the four kinds it applies to, and says the others can't sync yet | |
 | 17 | A: turn mobile data off for sync, leave Wi-Fi, change something | "Waiting for Wi-Fi". It syncs back on Wi-Fi | |
 | 18 | A: with many items, turn on again and tap Stop; close Balsm; open it; Carry on | It goes on. Nothing is missing or doubled | |
 | 19 | B: Disconnect → Stop on this phone | A goes on syncing. B keeps its data | |
@@ -39,6 +39,23 @@ now**, first on the phone that changed something, then on the other.
 | 27 | A: during set-up tap Stop, edit an allergy, go offline, kill Balsm, open it, go online | The edit reaches B, or both versions are asked about. It is never lost silently | |
 | 28 | A: tick a cloud, then use Back, and the X | "Save your change?" both times | |
 | 29 | TalkBack and VoiceOver on Profiles and data, in English and Arabic | Every chip, tick and switch says what it is and its state | |
+
+## Vitals and check-ins
+
+On phones A and B after row 7, with invented values.
+
+| # | Do | Expect | OK |
+|---|---|---|---|
+| 47 | A: tick Google Drive for Vitals and readings, and for Check-ins and symptoms. Log blood pressure, blood sugar after a meal, weight 71.25, temperature, oxygen, pulse, and a full check-in. Sync both | B shows each with the same value, unit, day and time, on Home, in Trends and in the day's list | |
+| 48 | A: untick Check-ins. Do a full check-in with a mood and a blood pressure. Sync both | B shows the blood pressure alone, with no mood and no error | |
+| 49 | A: tick Check-ins again. Sync both | The mood appears in the same entry on B, not in a second one | |
+| 50 | Both offline: log a pulse on each at the same minute. Online, sync A, B, A | Both readings on both phones, each once | |
+| 51 | B: delete one reading | The warning names your other phones and Google Drive. It goes from A; the mood of the same check-in stays | |
+| 52 | Both offline: change the same reading to two values. Online, sync A, B, A | "Changed on two phones" with both values, units and the time of the reading. One answer ends it on both | |
+| 53 | A: add a photo to a check-in. Sync both. Open the day on both | A: "This photo stays on this phone for now". B: "It is on the phone it was added on", no broken picture | |
+| 54 | B: edit that check-in's reading | The form says a photo added here replaces the other. Saving without one keeps it: A still shows it | |
+| 55 | A: log weight and height for the child in Growth, and a measurement in a pregnancy. Sync both | On B for the same person, on the same day. Not on anybody else | |
+| 56 | B: set another time zone in the phone's settings and open the day's list | The same moments, in B's local time. No value changed | |
 
 ## iCloud: two iPhones
 

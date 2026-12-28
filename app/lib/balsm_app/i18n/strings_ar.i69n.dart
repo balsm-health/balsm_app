@@ -7442,6 +7442,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get kind_nothing => "لا شيء للمزامنة بعد";
   String get kind_files =>
       "الملفات المرفقة بفريق الرعاية تبقى على هذا الجهاز حاليًا. أما الروابط فتُزامَن.";
+  String get kind_files_checkins =>
+      "صور المتابعة اليومية تبقى حاليًا على الهاتف الذي أُضيفت منه. أما الباقي فيُزامَن.";
+  String get photo_stays =>
+      "تبقى هذه الصورة على هذا الهاتف حاليًا. الصور لا تُزامَن بعد.";
+  String get photo_elsewhere =>
+      "لهذه المتابعة صورة، وهي على الهاتف الذي أُضيفت منه.";
+  String get photo_replace =>
+      "لهذه المتابعة صورة على الهاتف الذي أُضيفت منه. أي صورة تُضاف هنا تحل محلها.";
   String get all_only =>
       "باقي الأنواع لا يمكن مزامنتها بعد. تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
   String get ed_back => "كل البيانات";
@@ -7682,6 +7690,11 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get rv_in_use => "المستخدم الآن";
   String get rv_before => "من قبل المزامنة";
   String rv_item_in(String kind) => "عنصر في «$kind»";
+  String rv_reading(String at) => "قراءة $at";
+  String rv_check_in(String at) => "متابعة $at";
+  String rv_measure(String at) => "قياس $at";
+  String get rv_photo => "مع صورة";
+  String rv_temp(String n) => "الحرارة $n °م";
   String rv_details(String name) => "بيانات $name";
   String get rv_details_own => "بياناتك";
   String rv_whose(String item, String who) => "$item ($who)";
@@ -7690,6 +7703,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get rv_empty => "فارغ";
   RvFieldsOwnSyncStrings_ar get rv_fields => RvFieldsOwnSyncStrings_ar(this);
   String del_also(String cloud) => "ويُحذف أيضًا من هواتفك الأخرى ومن $cloud.";
+  String del_also_n(String cloud) =>
+      "وتُحذف أيضًا من هواتفك الأخرى ومن $cloud.";
+  String del_also_kind(String kind, String cloud) =>
+      "«$kind»: الحذف يشمل هواتفك الأخرى و$cloud.";
   String rs_left_out(int n) =>
       "${_plural(n, one: 'لم يُستعد عنصر واحد محذوف', two: 'لم يُستعد عنصران محذوفان', few: 'لم تُستعد $n عناصر محذوفة', many: 'لم يُستعد $n عنصرًا محذوفًا', other: 'لم يُستعد $n عنصر محذوف')}، لأن هذا النوع يُزامَن وقد حُذف.";
   String rs_replace(String kinds) =>
@@ -7876,6 +7893,14 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return kind_nothing;
       case 'kind_files':
         return kind_files;
+      case 'kind_files_checkins':
+        return kind_files_checkins;
+      case 'photo_stays':
+        return photo_stays;
+      case 'photo_elsewhere':
+        return photo_elsewhere;
+      case 'photo_replace':
+        return photo_replace;
       case 'all_only':
         return all_only;
       case 'ed_back':
@@ -8232,6 +8257,16 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return rv_before;
       case 'rv_item_in':
         return rv_item_in;
+      case 'rv_reading':
+        return rv_reading;
+      case 'rv_check_in':
+        return rv_check_in;
+      case 'rv_measure':
+        return rv_measure;
+      case 'rv_photo':
+        return rv_photo;
+      case 'rv_temp':
+        return rv_temp;
       case 'rv_details':
         return rv_details;
       case 'rv_details_own':
@@ -8248,6 +8283,10 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return rv_fields;
       case 'del_also':
         return del_also;
+      case 'del_also_n':
+        return del_also_n;
+      case 'del_also_kind':
+        return del_also_kind;
       case 'rs_left_out':
         return rs_left_out;
       case 'rs_replace':
@@ -8329,6 +8368,11 @@ class RvFieldsOwnSyncStrings_ar extends RvFieldsOwnSyncStrings {
   String get sex => "الجنس";
   String get relationship => "صلة القرابة";
   String get created_at => "تاريخ الإضافة";
+  String get title => "العنوان";
+  String get recorded_on => "التاريخ";
+  String get fetal_hr_bpm => "نبض القلب (نبضة/د)";
+  String get efw_g => "الوزن التقديري (جم)";
+  String get other => "قياس آخر";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -8384,6 +8428,16 @@ class RvFieldsOwnSyncStrings_ar extends RvFieldsOwnSyncStrings {
         return relationship;
       case 'created_at':
         return created_at;
+      case 'title':
+        return title;
+      case 'recorded_on':
+        return recorded_on;
+      case 'fetal_hr_bpm':
+        return fetal_hr_bpm;
+      case 'efw_g':
+        return efw_g;
+      case 'other':
+        return other;
       default:
         return super[key];
     }

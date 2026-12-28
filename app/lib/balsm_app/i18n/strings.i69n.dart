@@ -7073,6 +7073,14 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get kind_nothing => "Nothing to sync yet";
   String get kind_files =>
       "Files attached to your care team stay on this device for now. Links sync.";
+  String get kind_files_checkins =>
+      "Photos in check-ins stay on the phone they were added on for now. The rest syncs.";
+  String get photo_stays =>
+      "This photo stays on this phone for now. Photos don’t sync yet.";
+  String get photo_elsewhere =>
+      "This check-in has a photo. It is on the phone it was added on.";
+  String get photo_replace =>
+      "This check-in has a photo on the phone it was added on. A photo you add here replaces it.";
   String get all_only =>
       "The other kinds can’t sync yet. They stay on this device, and in your backup when backup is on.";
   String get ed_back => "All data";
@@ -7313,6 +7321,11 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get rv_in_use => "in use now";
   String get rv_before => "from before sync";
   String rv_item_in(String kind) => "An item in $kind";
+  String rv_reading(String at) => "The reading of $at";
+  String rv_check_in(String at) => "The check-in of $at";
+  String rv_measure(String at) => "The measurement of $at";
+  String get rv_photo => "With a photo";
+  String rv_temp(String n) => "Temperature $n °C";
   String rv_details(String name) => "$name’s details";
   String get rv_details_own => "Your details";
   String rv_whose(String item, String who) => "$item ($who)";
@@ -7322,6 +7335,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   RvFieldsOwnSyncStrings get rv_fields => RvFieldsOwnSyncStrings(this);
   String del_also(String cloud) =>
       "It also goes from your other phones and from $cloud.";
+  String del_also_n(String cloud) =>
+      "They also go from your other phones and from $cloud.";
+  String del_also_kind(String kind, String cloud) =>
+      "$kind: also deleted from your other phones and from $cloud.";
   String rs_left_out(int n) =>
       "${_plural(n, one: '1 deleted item was not brought back', other: '$n deleted items were not brought back')}, because you sync that kind and deleted it.";
   String rs_replace(String kinds) =>
@@ -7496,6 +7513,14 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return kind_nothing;
       case 'kind_files':
         return kind_files;
+      case 'kind_files_checkins':
+        return kind_files_checkins;
+      case 'photo_stays':
+        return photo_stays;
+      case 'photo_elsewhere':
+        return photo_elsewhere;
+      case 'photo_replace':
+        return photo_replace;
       case 'all_only':
         return all_only;
       case 'ed_back':
@@ -7852,6 +7877,16 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return rv_before;
       case 'rv_item_in':
         return rv_item_in;
+      case 'rv_reading':
+        return rv_reading;
+      case 'rv_check_in':
+        return rv_check_in;
+      case 'rv_measure':
+        return rv_measure;
+      case 'rv_photo':
+        return rv_photo;
+      case 'rv_temp':
+        return rv_temp;
       case 'rv_details':
         return rv_details;
       case 'rv_details_own':
@@ -7868,6 +7903,10 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return rv_fields;
       case 'del_also':
         return del_also;
+      case 'del_also_n':
+        return del_also_n;
+      case 'del_also_kind':
+        return del_also_kind;
       case 'rs_left_out':
         return rs_left_out;
       case 'rs_replace':
@@ -7949,6 +7988,11 @@ class RvFieldsOwnSyncStrings implements i69n.I69nMessageBundle {
   String get sex => "Sex";
   String get relationship => "Relationship";
   String get created_at => "Date added";
+  String get title => "Title";
+  String get recorded_on => "Date";
+  String get fetal_hr_bpm => "Heart rate (bpm)";
+  String get efw_g => "Est. weight (g)";
+  String get other => "Other measurement";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -8004,6 +8048,16 @@ class RvFieldsOwnSyncStrings implements i69n.I69nMessageBundle {
         return relationship;
       case 'created_at':
         return created_at;
+      case 'title':
+        return title;
+      case 'recorded_on':
+        return recorded_on;
+      case 'fetal_hr_bpm':
+        return fetal_hr_bpm;
+      case 'efw_g':
+        return efw_g;
+      case 'other':
+        return other;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }

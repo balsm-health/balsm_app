@@ -31,6 +31,7 @@ class MetricLogCapture {
     this.vitals = Vitals.empty,
     this.when,
     this.photoBytes,
+    this.isPhotoElsewhere = false,
   });
 
   final String summary;
@@ -49,6 +50,9 @@ class MetricLogCapture {
   /// Local preview bytes for a note photo. Never log these.
   final List<int>? photoBytes;
 
+  /// The stored entry's photo is only on another of the patient's phones.
+  final bool isPhotoElsewhere;
+
   @override
   bool operator ==(Object other) =>
       other is MetricLogCapture &&
@@ -58,6 +62,7 @@ class MetricLogCapture {
       other.painLevel == painLevel &&
       other.vitals == vitals &&
       other.when == when &&
+      other.isPhotoElsewhere == isPhotoElsewhere &&
       // The photo by identity: a form keeps the one picked object until a new
       // pick replaces it, and comparing megabytes on every keypress buys nothing.
       identical(other.photoBytes, photoBytes) &&
@@ -73,6 +78,7 @@ class MetricLogCapture {
         painLevel,
         vitals,
         when,
+        isPhotoElsewhere,
         identityHashCode(photoBytes),
         Object.hashAllUnordered(painSites),
         Object.hashAllUnordered(symptoms),

@@ -1,0 +1,1 @@
+Vitals and check-ins can sync between your own phones, for a preview behind a switch that is off: readings, growth and pregnancy measurements, moods, pain, symptoms and notes; photos in check-ins stay on the phone they were added on for now ([#230](https://github.com/balsm-health/balsm_app/pull/230))

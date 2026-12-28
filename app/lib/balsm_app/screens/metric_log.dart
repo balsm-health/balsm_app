@@ -13,6 +13,7 @@ import 'package:self_report/self_report.dart';
 import '../app_state.dart';
 import '../i18n/strings.i69n.dart';
 import '../kit.dart';
+import '../own_sync/ui/own_sync_photo_note.dart';
 import '../widgets/body_map.dart';
 import '../widgets/date_time_row.dart';
 import '../widgets/num_pad.dart';
@@ -294,6 +295,7 @@ mixin _MetricLogState<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             s: s,
             controller: noteCtrl,
             photo: ref.watch(entryExtrasProvider(_extrasKey)).photo,
+            isPhotoElsewhere: initial?.isPhotoElsewhere ?? false,
             onPhoto: (p) {
               // The picker answers after an await; the form may be closed by then.
               if (!mounted) return;
@@ -312,10 +314,17 @@ mixin _MetricLogState<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 }
 
 class _NoteField extends StatelessWidget {
-  const _NoteField({required this.s, required this.controller, required this.photo, required this.onPhoto});
+  const _NoteField({
+    required this.s,
+    required this.controller,
+    required this.photo,
+    required this.isPhotoElsewhere,
+    required this.onPhoto,
+  });
   final PatientAppState s;
   final TextEditingController controller;
   final PickedAttach? photo;
+  final bool isPhotoElsewhere;
   final ValueChanged<PickedAttach?> onPhoto;
   @override
   Widget build(BuildContext context) {
@@ -364,6 +373,7 @@ class _NoteField extends StatelessWidget {
             ),
           ),
         ),
+        if (isPhotoElsewhere) OwnSyncPhotoNote(s: s, text: s.strings.own_sync.photo_replace),
         NotePhotoAttach(photo: photo, onChanged: onPhoto),
       ],
     );

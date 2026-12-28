@@ -52,7 +52,7 @@ const _looks = {
   'health_profile': 'SELECT is_self, blood_type FROM health_profile t ORDER BY is_self',
   'care_provider': 'SELECT t.id, p.is_self, name, phone, notes FROM care_provider t $_whose',
   'allergy': 'SELECT t.id, p.is_self, severity FROM allergy t $_whose',
-  'check_in': 'SELECT t.id, p.is_self, mood, heart_rate FROM check_in t $_whose',
+  'check_in': 'SELECT t.id, p.is_self, recorded_at, mood, heart_rate FROM check_in t $_whose',
   'medications': 'SELECT t.id, p.is_self, dose_amount, end_date, notes FROM medications t $_whose',
   'dose_events': 'SELECT id, medication_id, outcome FROM dose_events t ORDER BY id',
   'health_record': 'SELECT t.id, p.is_self, type, title FROM health_record t $_whose',
@@ -119,6 +119,7 @@ final _edits = <_Action>[
       _add(p, r, 'check_in', {'recorded_at': '2020-06-01', 'mood': r.nextInt(3), 'heart_rate': 60 + r.nextInt(9)}),
   _set('check_in', 'mood', (r) => r.nextInt(3)),
   _set('check_in', 'heart_rate', (_) => null),
+  _set('check_in', 'recorded_at', (r) => '2020-05-0${1 + r.nextInt(9)}'),
   _delete('check_in'),
   (p, r) => _add(p, r, 'medications', {
         'user_id': p.user,

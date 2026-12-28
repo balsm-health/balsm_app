@@ -16,6 +16,10 @@ import 'own_sync_people.dart';
 extension OwnSyncWords on PatientAppState {
   String cloudName(StorageTarget cloud) => cloud.label(strings.storage);
 
+  /// "Google Drive and iCloud"; null for none.
+  String? cloudNames(Set<StorageTarget> clouds) =>
+      clouds.isEmpty ? null : clouds.map(cloudName).reduce((all, name) => strings.own_sync.and(all, name));
+
   /// "5 min ago".
   String syncAgo(DateTime at, {DateTime? now}) {
     final t = strings.own_sync;

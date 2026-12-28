@@ -2254,6 +2254,10 @@
     "kind_not_yet_body": "This kind can’t sync yet. It stays on this device, and in your backup when backup is on.",
     "kind_nothing": "Nothing to sync yet",
     "kind_files": "Files attached to your care team stay on this device for now. Links sync.",
+    "kind_files_checkins": "Photos in check-ins stay on the phone they were added on for now. The rest syncs.",
+    "photo_stays": "This photo stays on this phone for now. Photos don’t sync yet.",
+    "photo_elsewhere": "This check-in has a photo. It is on the phone it was added on.",
+    "photo_replace": "This check-in has a photo on the phone it was added on. A photo you add here replaces it.",
     "all_only": "The other kinds can’t sync yet. They stay on this device, and in your backup when backup is on.",
     // The editor of one kind.
     "ed_back": "All data",
@@ -2439,6 +2443,11 @@
     "rv_in_use": "in use now",
     "rv_before": "from before sync",
     "rv_item_in(String kind)": "An item in $kind",
+    "rv_reading(String at)": "The reading of $at",
+    "rv_check_in(String at)": "The check-in of $at",
+    "rv_measure(String at)": "The measurement of $at",
+    "rv_photo": "With a photo",
+    "rv_temp(String n)": "Temperature $n °C",
     "rv_details(String name)": "$name’s details",
     "rv_details_own": "Your details",
     "rv_whose(String item, String who)": "$item ($who)",
@@ -2470,10 +2479,17 @@
       "date_of_birth": "Date of birth",
       "sex": "Sex",
       "relationship": "Relationship",
-      "created_at": "Date added"
+      "created_at": "Date added",
+      "title": "Title",
+      "recorded_on": "Date",
+      "fetal_hr_bpm": "Heart rate (bpm)",
+      "efw_g": "Est. weight (g)",
+      "other": "Other measurement"
     },
     // Deleting something that syncs.
     "del_also(String cloud)": "It also goes from your other phones and from $cloud.",
+    "del_also_n(String cloud)": "They also go from your other phones and from $cloud.",
+    "del_also_kind(String kind, String cloud)": "$kind: also deleted from your other phones and from $cloud.",
     // Restoring.
     "rs_left_out(int n)": "${_plural(n, one:'1 deleted item was not brought back', other:'$n deleted items were not brought back')}, because you sync that kind and deleted it.",
     "rs_replace(String kinds)": "For what you sync ($kinds), your cloud’s newer state wins, deletions too. To bring back an older state of a kind, turn its sync off first.",
@@ -2495,7 +2511,7 @@
     "store_whole_journal": "Backup copies your whole journal as one encrypted file. Sync is chosen per kind of data.",
     "eco_share_text": "I use Balsm to track my health: free and open. My data stays on my phone, and in my own cloud if I choose. Get it here:",
     "care_add_help(Gender gender)": "Add the doctors, pharmacies and caregivers you deal with. Everything you add stays on this device, and in your own cloud if you back up or sync.",
-    // Check-ins do not sync yet, so nothing is promised.
+    // Said the moment it is saved, before anything was sent.
     "saved_local": "Saved on this phone.",
     // Removing a device-only account, or deleting an account, while it syncs.
     "ac_rm_title(String cloud)": "Your synced data in $cloud",

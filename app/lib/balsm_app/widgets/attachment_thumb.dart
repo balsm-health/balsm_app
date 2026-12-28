@@ -212,11 +212,15 @@ class VaultAttachmentThumb extends ConsumerWidget {
 /// Resolves a records-vault document by id and renders its attachment thumb.
 /// Renders nothing while loading, when the record is gone, or when it carries
 /// no file — a missing back-reference must never break the host screen.
+/// [elsewhere] stands in for a file that is only on another phone; [note] goes
+/// under one that is here.
 class RecordAttachmentThumb extends ConsumerWidget {
-  const RecordAttachmentThumb({required this.recordId, super.key, this.height = 140});
+  const RecordAttachmentThumb({required this.recordId, super.key, this.height = 140, this.elsewhere, this.note});
 
   final String recordId;
   final double height;
+  final Widget? elsewhere;
+  final Widget? note;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -224,8 +228,15 @@ class RecordAttachmentThumb extends ConsumerWidget {
     final records = ref.watch(_allRecordsProvider).value;
     final record = records?.where((r) => r.id.value == recordId).firstOrNull;
     final path = record?.filePath;
-    if (record == null || path == null) return const SizedBox.shrink();
-    return VaultAttachmentThumb(path: path, title: record.title, date: record.takenAt, height: height);
+    if (record == null) return const SizedBox.shrink();
+    if (path == null) return elsewhere ?? const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VaultAttachmentThumb(path: path, title: record.title, date: record.takenAt, height: height),
+        if (note case final note?) note,
+      ],
+    );
   }
 }
 

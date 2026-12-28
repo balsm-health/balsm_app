@@ -1,5 +1,19 @@
 import 'package:core/own_sync.dart';
 
+/// Two versions of a check-in's half, or of a measurement, with id "x".
+SyncReview measureReview(String entity, Map<String, Object?> inUse, Map<String, Object?> other) => SyncReview(
+      key: (entity: entity, itemId: 'x'),
+      kind: entity == 'check_in' ? 'checkins' : 'vitals',
+      profile: SyncPolicy.selfProfile,
+      deletedAt: null,
+      versions: {
+        'group': [
+          ReviewVersion(stamp: const SyncStamp(1, 0, 'a'), value: inUse, isInUse: true),
+          ReviewVersion(stamp: const SyncStamp(1, 0, 'b'), value: other, isInUse: false),
+        ],
+      },
+    );
+
 /// Invented questions about an invented item.
 final SyncReview deletedReview = SyncReview(
   key: (entity: 'allergy', itemId: 'x'),
