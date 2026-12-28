@@ -220,6 +220,13 @@ class OwnSyncReviewCard extends ConsumerWidget {
       // Of a file, only what the patient called it.
       ('file', final file) => file is Map ? file['name'] as String? : null,
       ('tags' || 'items', final String v) => _listed(v),
+      ('source', _) => null,
+      ('pages', final v) => '$v ${s.strings.common.pages}',
+      ('file_type' || 'attachment_kind', final String v) => switch (v.toLowerCase()) {
+          'image' => s.strings.records.rec_kind_image,
+          'url' => s.strings.records.att_src_url,
+          _ => v.toUpperCase(),
+        },
       ('severity', final String v) => AllergySeverity.fromWire(v)?.labelForLang(lang) ?? v,
       ('type', final String v) when review.key.entity == 'health_record' =>
         recordTypeLabelOne(s, RecordType.values.byName(v)),

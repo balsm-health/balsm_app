@@ -66,6 +66,51 @@ void main() {
     });
   });
 
+  group('a record and a prescription are said in words', () {
+    const recordRow = 'INSERT INTO health_record (id, user_id, health_profile_id, type, title, tags, source, '
+        "taken_at, created_at) VALUES ('x', 'test-user', 'test-self', 'lab', 'Invented Test', '[]', 'self', "
+        "'2026-05-03', '2026-05-03')";
+    const files = (
+      {
+        'file': {'hash': 'aa', 'size': 3, 'name': 'First.pdf'},
+        'text': null,
+      },
+      {
+        'file': {'hash': 'bb', 'size': 4, 'name': 'Second.pdf'},
+        'text': null,
+      },
+    );
+
+    for (final (what, entity, value, shown) in [
+      ('its type', 'health_record', {'type': 'scan', 'source': 'self'}, 'Scan'),
+      ('its tags', 'health_record', {'tags': '["one","two"]'}, 'one, two'),
+      ('what its file is', 'health_record', {'file_type': 'PDF', 'pages': 3}, 'PDF, 3 pages'),
+      ('its file, by name', 'health_record', files.$1, 'First.pdf'),
+      ('the other file', 'health_record', files.$2, 'Second.pdf'),
+      (
+        'its medicines',
+        'prescription',
+        {'items': '[{"name":"Invented A"},{"name":"Invented B"}]'},
+        'Invented A, Invented B'
+      ),
+    ]) {
+      testWidgets(what, (tester) async {
+        await open(tester, measureReview(entity, value, const {}));
+        expect(find.text(shown), findsOneWidget);
+      });
+    }
+
+    testWidgets('the question names the record', (tester) async {
+      await open(tester, measureReview('health_record', files.$1, files.$2), row: recordRow);
+      expect(find.textContaining('Invented Test'), findsWidgets);
+    });
+
+    testWidgets('never a fingerprint of the file', (tester) async {
+      await open(tester, measureReview('health_record', files.$1, files.$2));
+      expect(find.textContaining('hash'), findsNothing);
+    });
+  });
+
   group('a check-in is said in words', () {
     for (final (what, value, shown) in [
       ('its mood', {'mood': 4}, 'Mood Good'),
