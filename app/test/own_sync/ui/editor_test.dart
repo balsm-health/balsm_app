@@ -5,6 +5,7 @@ import 'package:app/balsm_app/own_sync/ui/own_sync_place_row.dart';
 import 'package:app/balsm_app/widgets/storage_sheet_parts.dart';
 import 'package:core/core.dart';
 import 'package:core/own_sync.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/sync_screen.dart';
@@ -324,6 +325,28 @@ void main() {
         await open(tester, syncing(careForAll));
         final before = topOf(tester, 'storage.in.gdrive');
         await tick(tester);
+        expect(topOf(tester, 'storage.in.gdrive'), before);
+      });
+
+      testWidgets('the button stays when a copy is to be deleted', (tester) async {
+        await open(tester, syncing(careForAll));
+        final before = topOf(tester, 'ownSync.save');
+        await tick(tester);
+        expect(topOf(tester, 'ownSync.save'), before);
+      });
+
+      testWidgets('nor do the clouds at the end of the list, on a small phone', (tester) async {
+        await open(tester, syncing(careForAll));
+        tester.view.physicalSize = const Size(390, 560);
+        await SyncScreen.settle(tester);
+        await tick(tester);
+        await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -2000));
+        await SyncScreen.settle(tester);
+        final before = topOf(tester, 'storage.in.gdrive');
+        tester
+            .widget<OwnSyncPlaceRow>(find.byWidgetPredicate((w) => w is OwnSyncPlaceRow && w.place == drive))
+            .onTick!();
+        await SyncScreen.settle(tester);
         expect(topOf(tester, 'storage.in.gdrive'), before);
       });
 

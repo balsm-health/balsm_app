@@ -63,8 +63,11 @@ class UpdateCareProviderUseCase {
     try {
       final stored = await _providers.find(provider.id, scope: provider.healthProfileId);
       if (stored == null) return AppResult.failure(const NotFoundFailure('care provider'));
-      String? edited(String? value, String? Function(CareProvider p) of,
-              {int max = AddCareProviderUseCase.maxFieldLength}) =>
+      String? edited(
+        String? value,
+        String? Function(CareProvider p) of, {
+        int max = AddCareProviderUseCase.maxFieldLength,
+      }) =>
           editedSince(clean(value, max: max), since: clean(of(provider), max: max), stored: of(stored));
       final updated = CareProvider(
         id: provider.id,

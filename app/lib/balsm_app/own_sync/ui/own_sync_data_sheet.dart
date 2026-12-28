@@ -53,11 +53,17 @@ Future<void> showOwnSyncEditor(
     textDirection: s.dir,
     accent: s.accent,
     enableDrag: false,
-    builder: (_) => StorageSheetChrome(
-      isSteady: true,
+    builder: (_) => OwnSyncEditor(
       s: s,
-      title: s.strings.storage.store_where,
-      children: [OwnSyncEditor(s: s, scope: scope, people: people)],
+      scope: scope,
+      people: people,
+      sheet: (body, footer) => StorageSheetChrome(
+        isSteady: true,
+        s: s,
+        title: s.strings.storage.store_where,
+        footer: footer,
+        children: [body],
+      ),
     ),
   );
 }
@@ -96,75 +102,84 @@ class _DataSheetState extends ConsumerState<_DataSheet> {
         final open = view.open;
         // A linked or removed profile may have another id by now.
         final people = everyone.where((p) => view.picked.contains(p.cloudId)).toList();
+        if (open != null) {
+          return OwnSyncEditor(
+            key: ValueKey(open),
+            s: s,
+            scope: open.scope,
+            people: people,
+            onBack: () => _show(null),
+            sheet: (body, footer) => StorageSheetChrome(
+              isSteady: true,
+              closeResult: OwnSyncEditor.closesSheet,
+              s: s,
+              icon: LucideIcons.users,
+              title: s.strings.storage.pd_title,
+              footer: footer,
+              children: [const SizedBox(height: 6), body],
+            ),
+          );
+        }
         return StorageSheetChrome(
-          key: ValueKey(open),
           isSteady: true,
-          closeResult: open == null ? null : OwnSyncEditor.closesSheet,
           s: s,
           icon: LucideIcons.users,
           title: s.strings.storage.pd_title,
-          footer: open != null
-              ? null
-              : Semantics(
-                  identifier: 'storage.profilesData.done',
-                  container: true,
-                  child: PButton(
-                    t.done,
-                    large: true,
-                    block: true,
-                    accent: s.accent,
-                    ar: s.rtl,
-                    onTap: () => Navigator.pop(context),
-                  ),
+          footer: Semantics(
+            identifier: 'storage.profilesData.done',
+            container: true,
+            child: PButton(
+              t.done,
+              large: true,
+              block: true,
+              accent: s.accent,
+              ar: s.rtl,
+              onTap: () => Navigator.pop(context),
+            ),
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 14),
+              child: Text(
+                s.backup.active ? t.intro : t.intro_no_backup,
+                style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
+              ),
+            ),
+            OwnSyncAttention(s: s),
+            OwnSyncProgressCard(s: s),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                StorageEyebrow(s: s, text: s.strings.storage.pd_save_location),
+                OwnSyncTextButton(
+                  s: s,
+                  id: 'ownSync.all',
+                  label: t.sync_all,
+                  icon: LucideIcons.refreshCw,
+                  onTap: () => _show((scope: null)),
                 ),
-          children: open != null
-              ? [
-                  const SizedBox(height: 6),
-                  OwnSyncEditor(s: s, scope: open.scope, people: people, onBack: () => _show(null)),
-                ]
-              : [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(top: 14),
-                    child: Text(
-                      s.backup.active ? t.intro : t.intro_no_backup,
-                      style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
-                    ),
-                  ),
-                  OwnSyncAttention(s: s),
-                  OwnSyncProgressCard(s: s),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      StorageEyebrow(s: s, text: s.strings.storage.pd_save_location),
-                      OwnSyncTextButton(
-                        s: s,
-                        id: 'ownSync.all',
-                        label: t.sync_all,
-                        icon: LucideIcons.refreshCw,
-                        onTap: () => _show((scope: null)),
-                      ),
-                    ],
-                  ),
-                  OwnSyncProfileChips(
-                    s: s,
-                    picked: view.picked,
-                    onChanged: _pick,
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
-                    child: Text(
-                      people.isEmpty ? t.help_all : t.help_some(people.names(s), s.gender),
-                      style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
-                    ),
-                  ),
-                  if (everyone.any((p) => p.needsAgreement)) ...[
-                    OwnSyncLeftOut(s: s, picked: people),
-                    const SizedBox(height: 12),
-                  ],
-                  OwnSyncKindList(s: s, people: people, onOpen: (kind) => _show((scope: kind))),
-                  _NewProfiles(s: s),
-                ],
+              ],
+            ),
+            OwnSyncProfileChips(
+              s: s,
+              picked: view.picked,
+              onChanged: _pick,
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
+              child: Text(
+                people.isEmpty ? t.help_all : t.help_some(people.names(s), s.gender),
+                style: Typo.meta(ar: s.rtl).copyWith(color: AppColors.textSecondary, height: 1.5),
+              ),
+            ),
+            if (everyone.any((p) => p.needsAgreement)) ...[
+              OwnSyncLeftOut(s: s, picked: people),
+              const SizedBox(height: 12),
+            ],
+            OwnSyncKindList(s: s, people: people, onOpen: (kind) => _show((scope: kind))),
+            _NewProfiles(s: s),
+          ],
         );
       },
     );
