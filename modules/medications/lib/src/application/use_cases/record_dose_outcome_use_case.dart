@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/aggregates/medication.dart';
 import '../../domain/entities/dose_event.dart';
 import '../../domain/events/dose_corrected.dart';
 import '../../domain/events/dose_skipped.dart';
@@ -13,16 +14,51 @@ import '../ports/medications_data_source.dart';
 /// Records a dose outcome by appending a new (immutable) dose event and
 /// dispatching the matching domain event.
 ///
-/// History is APPEND-ONLY — a correction is a new event referencing its parent,
-/// never an update of the original.
+/// History is APPEND-ONLY — a change of mind is a new event naming the ones it
+/// answers, never an update of the original.
 class RecordDoseOutcomeUseCase {
   RecordDoseOutcomeUseCase({required this.dao, required this.bus});
 
   final MedicationsDataSource dao;
   final EventBus bus;
 
+  /// [medication] as the patient saw it: the entry keeps its name and amount.
+  /// [seen]: the entries for this dose that were on the screen, which this one
+  /// answers. What the patient did not see stays beside it.
   Future<DoseEvent> call({
-    required MedicationId medicationId,
+    required Medication medication,
+    required DateTime scheduledAt,
+    required DoseOutcome outcome,
+    DateTime? snoozeUntil,
+    DoseEventId? parentEventId,
+    List<DoseEvent> seen = const [],
+  }) async {
+    final event = await _append(
+      medication: medication,
+      scheduledAt: scheduledAt,
+      outcome: outcome,
+      snoozeUntil: snoozeUntil,
+      parentEventId: parentEventId ?? seen.firstOrNull?.id,
+    );
+    await undo(medication, seen.skip(1));
+    return event;
+  }
+
+  /// Takes back [entries]: the dose is as if they were never logged. They stay
+  /// in the history.
+  Future<void> undo(Medication medication, Iterable<DoseEvent> entries) async {
+    for (final e in entries) {
+      await _append(
+        medication: medication,
+        scheduledAt: e.scheduledAt,
+        outcome: DoseOutcome.correction,
+        parentEventId: e.id,
+      );
+    }
+  }
+
+  Future<DoseEvent> _append({
+    required Medication medication,
     required DateTime scheduledAt,
     required DoseOutcome outcome,
     DateTime? snoozeUntil,
@@ -38,12 +74,14 @@ class RecordDoseOutcomeUseCase {
     final now = DateTime.now();
     final event = DoseEvent(
       id: DoseEventId.uuid(),
-      medicationId: medicationId,
+      medicationId: medication.id,
       scheduledAt: scheduledAt,
       recordedAt: now,
       outcome: outcome,
       parentEventId: parentEventId,
       snoozeUntil: snoozeUntil,
+      loggedName: medication.name,
+      loggedDose: medication.doseAmount,
     );
 
     // Built before the insert so a refused outcome throws first: the history is append-only.

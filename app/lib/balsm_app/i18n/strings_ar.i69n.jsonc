@@ -842,7 +842,17 @@
     "controlled": "دواء خاضع للرقابة",
     "dose_count(int n)": "${_plural(n, one:'جرعة واحدة', two:'جرعتين', few:'$n جرعات', many:'$n جرعة', other:'$n جرعة')}",
     "adherence_a11y(int taken, String doses)": "أُخذت $taken من $doses خلال آخر 7 أيام",
-    "adherence_none": "لا توجد جرعات مجدولة خلال آخر 7 أيام"
+    "adherence_none": "لا توجد جرعات مجدولة خلال آخر 7 أيام",
+    // What was logged for a dose, on one phone or on two.
+    "dose_twice(String times)": "مسجلة كمأخوذة أكثر من مرة: $times",
+    "dose_differs(String entries)": "مسجلة بشكل مختلف: $entries",
+    "dose_differs_q": "سُجلت هذه الجرعة بشكل مختلف، ربما على هاتفين. ماذا حدث؟",
+    "dose_off_plan": "مسجلة خارج مواعيدها",
+    "dose_also(String times)": "مسجل كمأخوذ اليوم أيضًا: $times",
+    "dose_logged_at(String what, String time)": "$what، سُجل الساعة $time",
+    "dose_undo": "تراجع، الجرعة غير مسجلة",
+    "dose_undone": "لم تعد مسجلة",
+    "dose_history": "سجل الجرعات"
   },
   "nav": {
     "tab_home": "الرئيسية",
@@ -2209,11 +2219,6 @@
     "ago_min(int n)": "قبل $n د",
     "ago_hours(int n)": "${_plural(n, one:'قبل ساعة', two:'قبل ساعتين', few:'قبل $n ساعات', many:'قبل $n ساعة', other:'قبل $n ساعة')}",
     "ago_days(int n)": "${_plural(n, one:'قبل يوم', two:'قبل يومين', few:'قبل $n أيام', many:'قبل $n يومًا', other:'قبل $n يوم')}",
-    // Kinds that do not sync in this version.
-    "kind_not_yet": "لا يمكن مزامنته بعد",
-    "kind_not_yet_body(String kind)": "لا يستطيع بلسم مزامنة «$kind» بعد. نضيف نوعًا واحدًا في كل مرة. لا مشكلة في آي كلاود أو جوجل درايف لديك. حتى ذلك الحين تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.",
-    "kind_not_ready(String kind)": "مزامنة «$kind» غير جاهزة بعد",
-    "kind_backup_only": "نسختك الاحتياطية هنا · لا يمكن المزامنة بعد",
     "kind_nothing": "لا شيء للمزامنة بعد",
     "kind_where_help(String kind)": "مكان حفظ «$kind» يُختار لها كلها معًا، من «التخزين والسحابة».",
     "kind_files(String size)": "الملفات المتزامنة من هذا الهاتف: $size",
@@ -2230,7 +2235,6 @@
     "file_away_n(int n, int total)": "$n من $total من الملفات لم يصل إلى هذا الهاتف بعد. يصل عند المزامنة.",
     "file_which(int n, String which, int total, String words)": "${_plural(n, one:'الملف', two:'الملفان', few:'الملفات', many:'الملفات', other:'الملفات')} $which من $total: $words",
     "photo_replace": "لهذه المتابعة صورة لم تصل إلى هذا الهاتف بعد. أي صورة تُضاف هنا تحل محلها.",
-    "all_only": "باقي الأنواع لا يمكن مزامنتها بعد. تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.",
     // The editor of one kind.
     "ed_back": "كل البيانات",
     "ed_same": "مثل كل الملفات",
@@ -2500,6 +2504,28 @@
       "valid_until": "صالحة حتى",
       "source": "أُضيف من"
     },
+    // Medicines: two plans, and doses that another phone may have logged.
+    "rv_what(String fields)": "المختلف: $fields",
+    "rv_plan_name": "الاسم",
+    "rv_plan_dose": "الكمية",
+    "rv_plan_times": "المواعيد",
+    "rv_plan_dates": "التواريخ",
+    "rv_plan_controlled": "دواء خاضع للرقابة",
+    "rv_plan_nothing": "لا شيء يمكن عرضه",
+    "md_no_dose": "بلا كمية",
+    "md_daily(String times)": "كل يوم الساعة $times",
+    "md_days(String days, String times)": "$days الساعة $times",
+    "md_once(String times)": "مرة واحدة، الساعة $times",
+    "md_hours(int n, String times)": "كل ${_plural(n, one:'ساعة', two:'ساعتين', few:'$n ساعات', many:'$n ساعة', other:'$n ساعة')} بدءًا من $times",
+    "md_every(int n, String times)": "كل ${_plural(n, one:'يوم', two:'يومين', few:'$n أيام', many:'$n يومًا', other:'$n يوم')} الساعة $times",
+    "md_first(String day)": "أول يوم: $day",
+    "md_last(String day)": "آخر يوم: $day",
+    "md_stopped(String day)": "متوقف. آخر يوم: $day",
+    "md_open": "بلا تاريخ انتهاء",
+    "md_asked": "له نسختان. يلزم اختيار الصحيحة أعلاه.",
+    "md_stale(String when)": "آخر مزامنة $when",
+    "md_never": "لم تتم المزامنة على هذا الهاتف بعد",
+    "md_stale_body": "ربما تنقص جرعات سُجلت على هاتفك الآخر.",
     // Deleting something that syncs.
     "del_also(String cloud)": "ويُحذف أيضًا من هواتفك الأخرى ومن $cloud.",
     "del_also_n(String cloud)": "وتُحذف أيضًا من هواتفك الأخرى ومن $cloud.",

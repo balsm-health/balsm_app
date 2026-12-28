@@ -55,6 +55,9 @@ class AppDatabase extends _$AppDatabase {
           await _ensureColumn('check_in_symptom', 'urine_color', 'TEXT');
           await _ensureColumn('check_in_symptom', 'urine_ml', 'INTEGER');
           await _ensureColumn('medications', 'notes', 'TEXT');
+          // The plan a dose was logged for; null in older entries.
+          await _ensureColumn('dose_events', 'medication_name', 'TEXT');
+          await _ensureColumn('dose_events', 'dose_amount', 'TEXT');
           await _ensureColumn('check_in_symptom', 'blood', 'INTEGER NOT NULL DEFAULT 0');
           await _ensureColumn('care_provider', 'map_url', 'TEXT');
           // Pre-existing attachment rows are all vault files, which is exactly
@@ -595,7 +598,9 @@ const _phiSchema = <String>[
     recorded_at TEXT NOT NULL,
     outcome TEXT NOT NULL,
     parent_event_id TEXT,
-    snooze_until TEXT
+    snooze_until TEXT,
+    medication_name TEXT,
+    dose_amount TEXT
   )''',
   // Append-only invariant (FR-019): dose events cannot be updated or deleted.
   '''

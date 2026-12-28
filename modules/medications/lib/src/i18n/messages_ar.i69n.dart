@@ -51,6 +51,8 @@ class Messages_ar extends Messages {
   String get historyLoadError => "تعذّر تحميل سجل جرعاتك. حاول مرة أخرى.";
   String get historyEmpty => "لا يوجد سجل جرعات بعد.";
   String snoozedUntil(String time) => "مؤجلة حتى $time";
+  String loggedAt(String time) => "سُجل الساعة $time";
+  String get noLongerCounts => "لم يعد محسوبًا";
   String get correction => "تصحيح";
   String get listTitle => "الأدوية";
   String get addShort => "إضافة";
@@ -143,6 +145,10 @@ class Messages_ar extends Messages {
         return historyEmpty;
       case 'snoozedUntil':
         return snoozedUntil;
+      case 'loggedAt':
+        return loggedAt;
+      case 'noLongerCounts':
+        return noLongerCounts;
       case 'correction':
         return correction;
       case 'listTitle':
@@ -236,7 +242,7 @@ class OutcomeMessages_ar extends OutcomeMessages {
   String get skipped => "تم التخطي";
   String get snoozed => "مؤجل";
   String get missed => "فائت";
-  String get corrected => "مُصحَّح";
+  String get corrected => "تم التراجع";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {

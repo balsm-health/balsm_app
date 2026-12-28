@@ -69,8 +69,8 @@ void main() {
 
   group('Today', () {
     final doses = [
-      TodayDose(medication: alpha, scheduledAt: at(8, 0), event: event(alpha, at(8, 0), DoseOutcome.taken)),
-      TodayDose(medication: alpha, scheduledAt: at(9, 0), event: event(alpha, at(9, 0), DoseOutcome.missed)),
+      TodayDose(medication: alpha, scheduledAt: at(8, 0), entries: [event(alpha, at(8, 0), DoseOutcome.taken)]),
+      TodayDose(medication: alpha, scheduledAt: at(9, 0), entries: [event(alpha, at(9, 0), DoseOutcome.missed)]),
       TodayDose(medication: beta, scheduledAt: at(23, 30)),
     ];
 
@@ -150,8 +150,8 @@ void main() {
         ],
       );
       await expectAccessible(tester);
-      expect(find.bySemanticsLabel(RegExp(r'^Taken\n08:00\n.*2026$')), findsOne);
-      expect(find.bySemanticsLabel(RegExp(r'^Skipped\n08:00\n.*2026$')), findsOne);
+      expect(find.bySemanticsLabel(RegExp(r'^Taken\n08:00\n.*2026\nLogged at \d\d:\d\d$')), findsOne);
+      expect(find.bySemanticsLabel(RegExp(r'^Skipped\n08:00\n.*2026\nLogged at \d\d:\d\d$')), findsOne);
     });
 
     testWidgets('empty meets the guidelines', (tester) async {

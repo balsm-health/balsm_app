@@ -98,8 +98,8 @@ void main() {
         );
     // 23:30 is never an hour late on the day the test runs, so it stays Due.
     final doses = [
-      TodayDose(medication: alpha, scheduledAt: at(8, 0), event: logged(alpha, at(8, 0), DoseOutcome.taken)),
-      TodayDose(medication: alpha, scheduledAt: at(20, 0), event: logged(alpha, at(20, 0), DoseOutcome.skipped)),
+      TodayDose(medication: alpha, scheduledAt: at(8, 0), entries: [logged(alpha, at(8, 0), DoseOutcome.taken)]),
+      TodayDose(medication: alpha, scheduledAt: at(20, 0), entries: [logged(alpha, at(20, 0), DoseOutcome.skipped)]),
       TodayDose(medication: beta, scheduledAt: at(23, 30)),
     ];
 
@@ -612,6 +612,10 @@ void main() {
 /// Records the outcome instead of writing it; nothing is stored.
 class _DoseRecorder implements RecordDoseOutcomeUseCase {
   final outcomes = <DoseOutcome>[];
+  final undone = <DoseEvent>[];
+
+  @override
+  Future<void> undo(Medication medication, Iterable<DoseEvent> entries) async => undone.addAll(entries);
 
   @override
   MedicationsDataSource get dao => throw UnimplementedError();
@@ -621,16 +625,17 @@ class _DoseRecorder implements RecordDoseOutcomeUseCase {
 
   @override
   Future<DoseEvent> call({
-    required MedicationId medicationId,
+    required Medication medication,
     required DateTime scheduledAt,
     required DoseOutcome outcome,
     DateTime? snoozeUntil,
     DoseEventId? parentEventId,
+    List<DoseEvent> seen = const [],
   }) async {
     outcomes.add(outcome);
     return DoseEvent(
       id: const DoseEventId.value('ev-recorded'),
-      medicationId: medicationId,
+      medicationId: medication.id,
       scheduledAt: scheduledAt,
       recordedAt: scheduledAt,
       outcome: outcome,

@@ -46,6 +46,7 @@ class DoseHistoryScreen extends ConsumerWidget {
               ),
             );
           }
+          final answered = events.map((e) => e.parentEventId).nonNulls.toSet();
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: events.length,
@@ -53,6 +54,7 @@ class DoseHistoryScreen extends ConsumerWidget {
               event: events[i],
               isFirst: i == 0,
               isLast: i == events.length - 1,
+              isAnswered: answered.contains(events[i].id),
             ),
           );
         },
@@ -66,11 +68,15 @@ class _TimelineTile extends ConsumerWidget {
     required this.event,
     required this.isFirst,
     required this.isLast,
+    required this.isAnswered,
   });
 
   final DoseEvent event;
   final bool isFirst;
   final bool isLast;
+
+  /// Whether a later entry, or an undo, counts instead of it.
+  final bool isAnswered;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -116,14 +122,16 @@ class _TimelineTile extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         BalsmPill(
                           label: _outcomeLabel(m, event.outcome),
                           variant: _outcomeVariant(event.outcome),
                           showDot: true,
                         ),
-                        const SizedBox(width: 8),
                         Text(
                           DateFormat('HH:mm').format(event.scheduledAt),
                           style: const TextStyle(
@@ -138,12 +146,26 @@ class _TimelineTile extends ConsumerWidget {
                       DateFormat('EEE, d MMM yyyy').format(event.scheduledAt),
                       style: TextStyle(fontSize: FontSizes.bodySm, color: ContrastPalette.of(context).textTertiary),
                     ),
+                    // One dose can have two entries: when each was made, and the
+                    // amount in the plan of that day.
+                    Text(
+                      [
+                        m.loggedAt(DateFormat('HH:mm').format(event.recordedAt)),
+                        if (event.loggedDose case final dose? when dose.isNotEmpty) dose,
+                      ].join(' · '),
+                      style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
+                    ),
                     if (event.outcome == DoseOutcome.snoozed && event.snoozeUntil != null)
                       Text(
                         m.snoozedUntil(DateFormat('HH:mm').format(event.snoozeUntil!)),
                         style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
                       ),
-                    if (event.parentEventId != null)
+                    if (isAnswered)
+                      Text(
+                        m.noLongerCounts,
+                        style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),
+                      ),
+                    if (event.parentEventId != null && event.outcome != DoseOutcome.correction)
                       Text(
                         m.correction,
                         style: TextStyle(fontSize: FontSizes.meta, color: ContrastPalette.of(context).textTertiary),

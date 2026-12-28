@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:family/family.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medications/medications.dart';
 import 'package:pregnancy/pregnancy.dart';
 import 'package:profile/profile.dart';
 import 'package:records/records.dart';
@@ -65,6 +66,12 @@ void main() {
           "VALUES ('x', 'u-reload', 'hp-reload', 'report', 'Invented', '[]', 'check-in', '2020-06-01', '2020-06-01')",
       recordsDataSourceProvider,
       (s) => (s as RecordsDataSource).watchAll(),
+    ),
+    'medicines': (
+      'INSERT INTO medications (id, user_id, health_profile_id, name, schedule_type, schedule_config, start_date) '
+          "VALUES ('x', 'u-reload', 'hp-reload', 'Inventol', 'daily', '{\"times\":[\"08:00\"]}', '2020-06-01')",
+      medicationsDataSourceProvider,
+      (s) => (s as MedicationsDataSource).watchAll(),
     ),
     'growth': (
       'INSERT INTO growth_entry (id, health_profile_id, measured_on, weight_kg, created_at) '

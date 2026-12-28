@@ -118,10 +118,10 @@ void main() {
       ['open', 'storage.category.care'],
     ),
     (
-      'the editor of a kind that cannot sync yet',
+      'the editor of appointments, which have nothing to sync',
       syncing(careForAll),
       (s) => sheet((c) => showOwnSyncData(c, s)),
-      ['open', 'storage.category.meds'],
+      ['open', 'storage.category.appts'],
     ),
     (
       'the editor of Check-ins, with its note about photos',

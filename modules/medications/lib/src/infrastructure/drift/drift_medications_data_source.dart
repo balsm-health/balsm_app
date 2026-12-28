@@ -193,38 +193,16 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
   Stream<Medication?> watch(MedicationId key, {HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(null);
-    return _db
-        .customSelect(
-          'SELECT * FROM $_kMedicationsTable '
-          'WHERE id = ? AND health_profile_id = ? LIMIT 1',
-          variables: [
-            Variable<String>(key.value),
-            Variable<String>(profile.value),
-          ],
-          // shortcut: the table is raw SQL, so drift cannot see writes and this stream emits once; nothing listens yet, upgrade before a screen watches it.
-          readsFrom: {},
-        )
-        .watch()
-        .asyncMap(
-          (rows) async =>
-              rows.isEmpty ? null : _medicationFromRow(rows.first.data, await _history.historyOf(key.value, profile)),
-        );
+    return liveRead(const Stream.empty(), () => find(key, scope: profile));
   }
 
   @override
   Stream<List<Medication>> watchAll({HealthProfileId? scope}) {
     final profile = _resolve(scope);
     if (profile == null) return Stream.value(const []);
-    return _db
-        .customSelect(
-          'SELECT * FROM $_kMedicationsTable WHERE health_profile_id = ? '
-          'ORDER BY name COLLATE NOCASE ASC',
-          variables: [Variable<String>(profile.value)],
-          // shortcut: the table is raw SQL, so drift cannot see writes and this stream emits once; nothing listens yet, upgrade before a screen watches it.
-          readsFrom: {},
-        )
-        .watch()
-        .asyncMap((rows) => _withHistories(rows, profile));
+    // Never a drift query stream: it hands the rows it last read to the next
+    // listener, so an open list would keep the plan from before a sync.
+    return liveRead(const Stream.empty(), () => findAll(scope: profile));
   }
 
   // --- Dose events (APPEND-ONLY, keyed by medication FK — unscoped) --------
@@ -235,16 +213,20 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
     await _db.customInsert(
       'INSERT INTO $_kDoseEventsTable '
       '(id, medication_id, scheduled_at, recorded_at, outcome, '
-      'parent_event_id, snooze_until) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'parent_event_id, snooze_until, medication_name, dose_amount) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       variables: [
         Variable<String>(e.id.value),
         Variable<String>(e.medicationId.value),
         Variable<String>(e.scheduledAt.toIso8601String()),
-        Variable<String>(e.recordedAt.toIso8601String()),
+        // A moment, unlike the slot, which is a time on the patient's clock
+        // wherever they are.
+        Variable<String>(e.recordedAt.toUtc().toIso8601String()),
         Variable<String>(e.outcome.name),
         Variable<String>(e.parentEventId?.value),
-        Variable<String>(e.snoozeUntil?.toIso8601String()),
+        Variable<String>(e.snoozeUntil?.toUtc().toIso8601String()),
+        Variable<String>(e.loggedName),
+        Variable<String>(e.loggedDose),
       ],
     );
   }
@@ -316,19 +298,24 @@ class DriftMedicationsDataSource extends MedicationsDataSource {
         id: DoseEventId.value(row['id'] as String),
         medicationId: MedicationId.value(row['medication_id'] as String),
         scheduledAt: DateTime.parse(row['scheduled_at'] as String),
-        recordedAt: DateTime.parse(row['recorded_at'] as String),
+        recordedAt: DateTime.parse(row['recorded_at'] as String).toLocal(),
         outcome: DoseOutcome.values.byName(row['outcome'] as String),
         parentEventId:
             (row['parent_event_id'] as String?) != null ? DoseEventId.value(row['parent_event_id'] as String) : null,
-        snoozeUntil: (row['snooze_until'] as String?) != null ? DateTime.parse(row['snooze_until'] as String) : null,
+        snoozeUntil:
+            (row['snooze_until'] as String?) != null ? DateTime.parse(row['snooze_until'] as String).toLocal() : null,
+        loggedName: row['medication_name'] as String?,
+        loggedDose: row['dose_amount'] as String?,
       );
 }
 
 /// Bound to the active profile via core's `currentProfileIdProvider` (which
 /// ensures the self health-profile row at session start).
-final medicationsDataSourceProvider = Provider<MedicationsDataSource>(
-  (ref) => DriftMedicationsDataSource(
+final medicationsDataSourceProvider = Provider<MedicationsDataSource>((ref) {
+  // The to-take list and all that is read from here start again after a sync.
+  ref.watch(dataRevisionProvider);
+  return DriftMedicationsDataSource(
     ref.watch(appDatabaseProvider),
     () => ref.read(currentProfileIdProvider),
-  ),
-);
+  );
+});

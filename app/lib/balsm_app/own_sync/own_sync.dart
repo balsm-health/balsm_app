@@ -10,7 +10,7 @@ typedef OwnSyncCopy = ({StorageTarget cloud, String setId, String? account});
 
 /// The kinds of data that sync in this version of the app. It grows by phase
 /// (`docs/superpowers/plans/2026-12-27-own-cloud-sync.md`); a kind that is not
-/// here says in words that it cannot sync yet.
+/// here has no screen in the app, so there is nothing of it to sync.
 const Set<SyncKind> kOwnSyncKinds = {
   SyncKind.vitals,
   SyncKind.checkins,
@@ -20,6 +20,7 @@ const Set<SyncKind> kOwnSyncKinds = {
   SyncKind.scans,
   SyncKind.reports,
   SyncKind.rx,
+  SyncKind.meds,
 };
 
 /// The clouds this phone can sync to: iCloud is there only on an iPhone.

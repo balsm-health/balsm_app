@@ -185,7 +185,7 @@ void main() {
     });
 
     testWidgets('is about the backup for a kind that does not sync', (tester) async {
-      await pump(tester, syncing(careForAll), DataCategory.meds);
+      await pump(tester, syncing(careForAll), DataCategory.appts);
       expect(find.text('Google Drive'), findsNothing);
     });
 

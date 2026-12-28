@@ -240,7 +240,7 @@ void main() {
         expect(find.text(label), findsOne);
       }
       expect(find.text(m.snoozedUntil('09:30')), findsOne);
-      expect(find.text(m.correction), findsOne);
+      expect(find.text(m.noLongerCounts), findsOne);
     });
 
     testWidgets('a load failure can be retried', (tester) async {
@@ -300,7 +300,6 @@ void main() {
       (DoseOutcome.taken, m.outcome.taken),
       (DoseOutcome.skipped, m.outcome.skipped),
       (DoseOutcome.snoozed, m.outcome.snoozed),
-      (DoseOutcome.correction, m.outcome.corrected),
     ]) {
       testWidgets('a $outcome dose shows its state and no actions', (tester) async {
         stubDoses([testEvent('1', med, today(8), outcome)]);
@@ -310,6 +309,15 @@ void main() {
         expect(find.text(m.missedBanner), findsNothing);
       });
     }
+
+    testWidgets('an undone dose is offered again', (tester) async {
+      stubDoses([
+        testEvent('1', med, today(8), DoseOutcome.taken),
+        testEvent('2', med, today(8), DoseOutcome.correction, parent: const DoseEventId.value('1')),
+      ]);
+      await pumpAt(tester, '/medications/today');
+      expect(find.byTooltip('Take'), findsOne);
+    });
 
     testWidgets('a missed dose raises the banner', (tester) async {
       stubDoses([testEvent('1', med, today(8), DoseOutcome.missed)]);

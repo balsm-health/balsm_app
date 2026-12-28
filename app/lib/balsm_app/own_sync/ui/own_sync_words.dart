@@ -146,8 +146,7 @@ extension OwnSyncWords on PatientAppState {
     required Iterable<OwnSyncPerson> everyone,
   }) {
     final t = strings.own_sync;
-    if (kind == DataCategory.appts) return '${locationSummary(kind, this, backup)} · ${t.kind_nothing}';
-    if (!kind.canOwnSync) return '${locationSummary(kind, this, backup)} · ${t.kind_not_yet}';
+    if (!kind.canOwnSync) return '${locationSummary(kind, this, backup)} · ${t.kind_nothing}';
     final state = kindStateLine(choices, [kind], everyone: everyone);
     return [
       if (choices.isMixed(kind.syncKind))

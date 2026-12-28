@@ -199,7 +199,16 @@ final List<SyncEntity> kSyncEntities = List.unmodifiable(<SyncEntity>[
     groups: const [
       SyncGroup(
         'event',
-        ['medication_id', 'scheduled_at', 'recorded_at', 'outcome', 'parent_event_id', 'snooze_until'],
+        [
+          'medication_id',
+          'scheduled_at',
+          'recorded_at',
+          'outcome',
+          'parent_event_id',
+          'snooze_until',
+          'medication_name',
+          'dose_amount',
+        ],
       ),
     ],
     deletion: DeletionRule.never,

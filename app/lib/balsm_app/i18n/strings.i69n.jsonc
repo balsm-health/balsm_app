@@ -870,7 +870,17 @@
     "controlled": "Controlled medicine",
     "dose_count(int n)": "${_plural(n, one:'1 dose', other:'$n doses')}",
     "adherence_a11y(int taken, String doses)": "Taken $taken of $doses in the last 7 days",
-    "adherence_none": "No doses were scheduled in the last 7 days"
+    "adherence_none": "No doses were scheduled in the last 7 days",
+    // What was logged for a dose, on one phone or on two.
+    "dose_twice(String times)": "Logged as taken more than once: $times",
+    "dose_differs(String entries)": "Recorded differently: $entries",
+    "dose_differs_q": "This dose was recorded differently, maybe on two phones. What happened?",
+    "dose_off_plan": "Logged outside its dose times",
+    "dose_also(String times)": "Also logged as taken today: $times",
+    "dose_logged_at(String what, String time)": "$what, logged at $time",
+    "dose_undo": "Undo, it’s not logged",
+    "dose_undone": "No longer logged",
+    "dose_history": "Dose history"
   },
   "nav": {
     "tab_home": "Home",
@@ -2255,11 +2265,6 @@
     "ago_min(int n)": "$n min ago",
     "ago_hours(int n)": "${_plural(n, one:'1 hour ago', other:'$n hours ago')}",
     "ago_days(int n)": "${_plural(n, one:'1 day ago', other:'$n days ago')}",
-    // Kinds that do not sync in this version.
-    "kind_not_yet": "Can’t sync yet",
-    "kind_not_yet_body(String kind)": "Balsm can’t sync $kind yet. We add one kind at a time. Nothing is wrong with your iCloud or Google Drive. Until then they stay on this device, and in your backup when backup is on.",
-    "kind_not_ready(String kind)": "Not ready for $kind yet",
-    "kind_backup_only": "Your backup is here · can’t sync yet",
     "kind_nothing": "Nothing to sync yet",
     "kind_where_help(String kind)": "Where “$kind” is kept is chosen for all of it together, in Storage & cloud.",
     "kind_files(String size)": "Files that sync from this phone: $size",
@@ -2276,7 +2281,6 @@
     "file_away_n(int n, int total)": "$n of $total files ${_plural(n, one:'is', other:'are')} not on this phone yet. Balsm gets them when it syncs.",
     "file_which(int n, String which, int total, String words)": "${_plural(n, one:'File', other:'Files')} $which of $total: $words",
     "photo_replace": "This check-in has a photo that is not on this phone yet. A photo you add here replaces it.",
-    "all_only": "The other kinds can’t sync yet. They stay on this device, and in your backup when backup is on.",
     // The editor of one kind.
     "ed_back": "All data",
     "ed_same": "same as all profiles",
@@ -2546,6 +2550,28 @@
       "valid_until": "Valid until",
       "source": "Added by"
     },
+    // Medicines: two plans, and doses that another phone may have logged.
+    "rv_what(String fields)": "What differs: $fields",
+    "rv_plan_name": "name",
+    "rv_plan_dose": "amount",
+    "rv_plan_times": "times",
+    "rv_plan_dates": "dates",
+    "rv_plan_controlled": "controlled medicine",
+    "rv_plan_nothing": "nothing Balsm can show",
+    "md_no_dose": "No amount",
+    "md_daily(String times)": "Every day at $times",
+    "md_days(String days, String times)": "$days at $times",
+    "md_once(String times)": "Once, at $times",
+    "md_hours(int n, String times)": "Every ${_plural(n, one:'hour', other:'$n hours')} from $times",
+    "md_every(int n, String times)": "Every ${_plural(n, one:'day', other:'$n days')} at $times",
+    "md_first(String day)": "First day: $day",
+    "md_last(String day)": "Last day: $day",
+    "md_stopped(String day)": "Stopped. Last day: $day",
+    "md_open": "No end date",
+    "md_asked": "Two versions. Choose the right one above.",
+    "md_stale(String when)": "Last synced $when",
+    "md_never": "Not synced on this phone yet",
+    "md_stale_body": "Doses logged on your other phone may be missing.",
     // Deleting something that syncs.
     "del_also(String cloud)": "It also goes from your other phones and from $cloud.",
     "del_also_n(String cloud)": "They also go from your other phones and from $cloud.",

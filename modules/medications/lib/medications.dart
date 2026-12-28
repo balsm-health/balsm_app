@@ -17,6 +17,7 @@ export 'src/domain/events/dose_snoozed.dart';
 export 'src/domain/events/dose_taken.dart';
 // Domain — events
 export 'src/domain/events/medication_added.dart';
+export 'src/domain/services/dose_log.dart';
 export 'src/domain/services/dose_schedule.dart';
 export 'src/domain/value_objects/ids.dart';
 export 'src/infrastructure/drift/drift_medications_data_source.dart';

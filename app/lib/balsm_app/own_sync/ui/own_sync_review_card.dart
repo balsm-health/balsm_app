@@ -21,6 +21,7 @@ import '../own_sync_ports.dart';
 import 'own_sync_attention_card.dart';
 import 'own_sync_measure_words.dart';
 import 'own_sync_people.dart';
+import 'own_sync_plan_words.dart';
 import 'own_sync_told_apart.dart';
 import 'own_sync_words.dart';
 
@@ -81,7 +82,9 @@ const Map<String, ({String table, String column})> _titles = {
   'pregnancy_item': (table: 'pregnancy_item', column: 'title'),
   'health_record': (table: 'health_record', column: 'title'),
   'prescription': (table: 'prescription', column: "COALESCE(NULLIF(title, ''), clinician)"),
+  _medicine: (table: 'medications', column: 'name'),
 };
+const _medicine = 'medication';
 const _checkIn = 'check_in';
 const _reading = 'check_in_vitals';
 const _growth = 'growth_entry';
@@ -133,7 +136,11 @@ class OwnSyncReviewCard extends ConsumerWidget {
       icon: LucideIcons.gitCompare,
       title: t.rv_title,
       wrapsAnswers: true,
-      body: [t.rv_differs(name), if (_fieldOf(group) case final field?) '$field:'].join('\n'),
+      body: [
+        t.rv_differs(name),
+        if (_isPlan(group)) t.rv_what(s.planDifferences(versions.map((v) => v.value))),
+        if (_fieldOf(group) case final field?) '$field:',
+      ].join('\n'),
       answers: versions.indexed
           .map(
             (v) => (
@@ -180,6 +187,9 @@ class OwnSyncReviewCard extends ConsumerWidget {
     return person == null ? item : t.rv_whose(item, person.isSelf ? t.you : person.called(s));
   }
 
+  /// A medicine's plan: one block, shown in full for every version.
+  bool _isPlan(String group) => review.key.entity == _medicine && group == 'plan';
+
   /// Null for a group that is several fields: its answers name them.
   String? _fieldOf(String group) {
     try {
@@ -207,6 +217,10 @@ class OwnSyncReviewCard extends ConsumerWidget {
     Set<String> photosHere,
     Set<String>? filesHere,
   ) {
+    if (_isPlan(review.versions.keys.first)) {
+      final weekdays = coreMessagesOf(context).calendar_weekdays_full.split('|');
+      return s.planWords(version.value, weekdays: weekdays).join('\n');
+    }
     final said = all.map((v) => _partsOf(context, v, all, photosHere, filesHere).toSet());
     final parts = _partsOf(context, version, all, photosHere, filesHere)
         .groupListsBy((part) => said.every((words) => words.contains(part)));
@@ -297,7 +311,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
     final all = switch (jsonDecode(json)) {
       final List<Object?> all => all.map(
           (e) => switch (e) {
-            {'name': String()} => _medicine(PrescribedItem.fromJson(e.cast())),
+            {'name': String()} => _prescribed(PrescribedItem.fromJson(e.cast())),
             _ => '$e',
           },
         ),
@@ -307,7 +321,7 @@ class OwnSyncReviewCard extends ConsumerWidget {
   }
 
   /// "Inventol 5 mg (after food)".
-  static String _medicine(PrescribedItem item) => [
+  static String _prescribed(PrescribedItem item) => [
         item.name,
         if (item.dose case final dose? when dose.isNotEmpty) dose,
         if (item.notes case final note? when note.isNotEmpty) '($note)',

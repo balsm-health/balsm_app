@@ -2774,6 +2774,16 @@ class MedsStrings_ar extends MedsStrings {
   String adherence_a11y(int taken, String doses) =>
       "أُخذت $taken من $doses خلال آخر 7 أيام";
   String get adherence_none => "لا توجد جرعات مجدولة خلال آخر 7 أيام";
+  String dose_twice(String times) => "مسجلة كمأخوذة أكثر من مرة: $times";
+  String dose_differs(String entries) => "مسجلة بشكل مختلف: $entries";
+  String get dose_differs_q =>
+      "سُجلت هذه الجرعة بشكل مختلف، ربما على هاتفين. ماذا حدث؟";
+  String get dose_off_plan => "مسجلة خارج مواعيدها";
+  String dose_also(String times) => "مسجل كمأخوذ اليوم أيضًا: $times";
+  String dose_logged_at(String what, String time) => "$what، سُجل الساعة $time";
+  String get dose_undo => "تراجع، الجرعة غير مسجلة";
+  String get dose_undone => "لم تعد مسجلة";
+  String get dose_history => "سجل الجرعات";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2983,6 +2993,24 @@ class MedsStrings_ar extends MedsStrings {
         return adherence_a11y;
       case 'adherence_none':
         return adherence_none;
+      case 'dose_twice':
+        return dose_twice;
+      case 'dose_differs':
+        return dose_differs;
+      case 'dose_differs_q':
+        return dose_differs_q;
+      case 'dose_off_plan':
+        return dose_off_plan;
+      case 'dose_also':
+        return dose_also;
+      case 'dose_logged_at':
+        return dose_logged_at;
+      case 'dose_undo':
+        return dose_undo;
+      case 'dose_undone':
+        return dose_undone;
+      case 'dose_history':
+        return dose_history;
       default:
         return super[key];
     }
@@ -7444,11 +7472,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "${_plural(n, one: 'قبل ساعة', two: 'قبل ساعتين', few: 'قبل $n ساعات', many: 'قبل $n ساعة', other: 'قبل $n ساعة')}";
   String ago_days(int n) =>
       "${_plural(n, one: 'قبل يوم', two: 'قبل يومين', few: 'قبل $n أيام', many: 'قبل $n يومًا', other: 'قبل $n يوم')}";
-  String get kind_not_yet => "لا يمكن مزامنته بعد";
-  String kind_not_yet_body(String kind) =>
-      "لا يستطيع بلسم مزامنة «$kind» بعد. نضيف نوعًا واحدًا في كل مرة. لا مشكلة في آي كلاود أو جوجل درايف لديك. حتى ذلك الحين تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
-  String kind_not_ready(String kind) => "مزامنة «$kind» غير جاهزة بعد";
-  String get kind_backup_only => "نسختك الاحتياطية هنا · لا يمكن المزامنة بعد";
   String get kind_nothing => "لا شيء للمزامنة بعد";
   String kind_where_help(String kind) =>
       "مكان حفظ «$kind» يُختار لها كلها معًا، من «التخزين والسحابة».";
@@ -7476,8 +7499,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
       "${_plural(n, one: 'الملف', two: 'الملفان', few: 'الملفات', many: 'الملفات', other: 'الملفات')} $which من $total: $words";
   String get photo_replace =>
       "لهذه المتابعة صورة لم تصل إلى هذا الهاتف بعد. أي صورة تُضاف هنا تحل محلها.";
-  String get all_only =>
-      "باقي الأنواع لا يمكن مزامنتها بعد. تبقى على هذا الجهاز، وفي نسختك الاحتياطية إن كان النسخ يعمل.";
   String get ed_back => "كل البيانات";
   String get ed_same => "مثل كل الملفات";
   String get ed_own => "اختيار خاص";
@@ -7766,6 +7787,29 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
   String get rv_no => "لا";
   String get rv_empty => "فارغ";
   RvFieldsOwnSyncStrings_ar get rv_fields => RvFieldsOwnSyncStrings_ar(this);
+  String rv_what(String fields) => "المختلف: $fields";
+  String get rv_plan_name => "الاسم";
+  String get rv_plan_dose => "الكمية";
+  String get rv_plan_times => "المواعيد";
+  String get rv_plan_dates => "التواريخ";
+  String get rv_plan_controlled => "دواء خاضع للرقابة";
+  String get rv_plan_nothing => "لا شيء يمكن عرضه";
+  String get md_no_dose => "بلا كمية";
+  String md_daily(String times) => "كل يوم الساعة $times";
+  String md_days(String days, String times) => "$days الساعة $times";
+  String md_once(String times) => "مرة واحدة، الساعة $times";
+  String md_hours(int n, String times) =>
+      "كل ${_plural(n, one: 'ساعة', two: 'ساعتين', few: '$n ساعات', many: '$n ساعة', other: '$n ساعة')} بدءًا من $times";
+  String md_every(int n, String times) =>
+      "كل ${_plural(n, one: 'يوم', two: 'يومين', few: '$n أيام', many: '$n يومًا', other: '$n يوم')} الساعة $times";
+  String md_first(String day) => "أول يوم: $day";
+  String md_last(String day) => "آخر يوم: $day";
+  String md_stopped(String day) => "متوقف. آخر يوم: $day";
+  String get md_open => "بلا تاريخ انتهاء";
+  String get md_asked => "له نسختان. يلزم اختيار الصحيحة أعلاه.";
+  String md_stale(String when) => "آخر مزامنة $when";
+  String get md_never => "لم تتم المزامنة على هذا الهاتف بعد";
+  String get md_stale_body => "ربما تنقص جرعات سُجلت على هاتفك الآخر.";
   String del_also(String cloud) => "ويُحذف أيضًا من هواتفك الأخرى ومن $cloud.";
   String del_also_n(String cloud) =>
       "وتُحذف أيضًا من هواتفك الأخرى ومن $cloud.";
@@ -7959,14 +8003,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return ago_hours;
       case 'ago_days':
         return ago_days;
-      case 'kind_not_yet':
-        return kind_not_yet;
-      case 'kind_not_yet_body':
-        return kind_not_yet_body;
-      case 'kind_not_ready':
-        return kind_not_ready;
-      case 'kind_backup_only':
-        return kind_backup_only;
       case 'kind_nothing':
         return kind_nothing;
       case 'kind_where_help':
@@ -7999,8 +8035,6 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return file_which;
       case 'photo_replace':
         return photo_replace;
-      case 'all_only':
-        return all_only;
       case 'ed_back':
         return ed_back;
       case 'ed_same':
@@ -8433,6 +8467,48 @@ class OwnSyncStrings_ar extends OwnSyncStrings {
         return rv_empty;
       case 'rv_fields':
         return rv_fields;
+      case 'rv_what':
+        return rv_what;
+      case 'rv_plan_name':
+        return rv_plan_name;
+      case 'rv_plan_dose':
+        return rv_plan_dose;
+      case 'rv_plan_times':
+        return rv_plan_times;
+      case 'rv_plan_dates':
+        return rv_plan_dates;
+      case 'rv_plan_controlled':
+        return rv_plan_controlled;
+      case 'rv_plan_nothing':
+        return rv_plan_nothing;
+      case 'md_no_dose':
+        return md_no_dose;
+      case 'md_daily':
+        return md_daily;
+      case 'md_days':
+        return md_days;
+      case 'md_once':
+        return md_once;
+      case 'md_hours':
+        return md_hours;
+      case 'md_every':
+        return md_every;
+      case 'md_first':
+        return md_first;
+      case 'md_last':
+        return md_last;
+      case 'md_stopped':
+        return md_stopped;
+      case 'md_open':
+        return md_open;
+      case 'md_asked':
+        return md_asked;
+      case 'md_stale':
+        return md_stale;
+      case 'md_never':
+        return md_never;
+      case 'md_stale_body':
+        return md_stale_body;
       case 'del_also':
         return del_also;
       case 'del_also_n':

@@ -15,6 +15,7 @@ import '../app_state.dart';
 import '../flags.dart';
 import '../kit.dart';
 import '../maintenance/maintenance_guard.dart';
+import '../own_sync/ui/own_sync_dose_warning.dart';
 import '../own_sync/ui/own_sync_texts.dart';
 import '../responsive.dart';
 import '../routes.dart';
@@ -261,7 +262,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
     final steps = _steps;
     final save = ref.read(saveCheckInUseCaseProvider);
     final recordDose = ref.read(recordDoseOutcomeUseCaseProvider);
-    final meds = ref.read(medicationListProvider).value ?? const <Medication>[];
+    final meds = _meds;
     setState(() => saving = true);
     // `canFinish` already gates this button on the reactive
     // currentProfileIdProvider, but that read is a snapshot of whatever
@@ -293,14 +294,16 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
       final outcome = draft.medMarks[med.id.value];
       if (outcome == null) continue;
       await recordDose.call(
-        medicationId: med.id,
+        medication: med,
         scheduledAt: now,
         outcome: outcome,
       );
     }
 
     if (!mounted) return;
-    ref.invalidate(medicationListProvider);
+    ref
+      ..invalidate(medicationListProvider)
+      ..invalidate(todayDosesProvider);
     setState(() {
       saving = false;
       submitted = true;
@@ -328,7 +331,8 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
   @override
   Widget build(BuildContext context) {
     _member = s.flags.isOn(AppFlags.motherChild) ? ref.watch(activeFamilyMemberProvider) : null;
-    _meds = ref.watch(medicationListProvider).value ?? const [];
+    // One that was stopped, here or on another phone, is not asked about.
+    _meds = (ref.watch(medicationListProvider).value ?? const []).where((m) => !m.isExpired()).toList();
     _steps = fullCheckInSteps(
       tracked: ref.watch(trackedCheckInMetricsProvider),
       hasMeds: _meds.isNotEmpty,
@@ -516,6 +520,7 @@ class _ReportFlowState extends ConsumerState<ReportFlow> {
             _title(s.strings.checkin.m_q_med_t(m.shortName), s.strings.checkin.m_q_med_h(s.gender, m.shortName))
           else
             _title(s.strings.checkin.q_med_t(s.gender), s.strings.checkin.q_med_h(s.gender)),
+          OwnSyncDoseWarning(s: s, margin: const EdgeInsetsDirectional.only(bottom: 16)),
           ..._meds.map((m) => _MedCheck(s: s, form: _form, medication: m)),
         ],
       );
@@ -580,6 +585,11 @@ class _MedCheck extends ConsumerWidget {
     final taken = mark == DoseOutcome.taken;
     final skipped = mark == DoseOutcome.skipped;
     final subtitle = m.doseAmount;
+    // What is logged already, so that one dose is not logged as two.
+    final logged = (ref.watch(todayDosesProvider).value ?? const <TodayDose>[])
+        .where((d) => d.medication == m && d.log.outcome == DoseOutcome.taken)
+        .map((d) => doseTime(d.scheduledAt));
+    final already = logged.isEmpty ? null : s.strings.meds.dose_also(logged.join(s.strings.checkin.list_sep));
     final drafts = ref.read(checkInDraftProvider(form).notifier);
     // One checkbox per medication — its name, dose and whether it was skipped
     // in words — with "Skip" as its own button beside it.
@@ -587,6 +597,7 @@ class _MedCheck extends ConsumerWidget {
       m.name,
       if (subtitle != null && subtitle.isNotEmpty) subtitle,
       if (skipped) s.strings.meds.skipped,
+      if (already != null) already,
     ].join(s.strings.checkin.list_sep);
     // Large text: the skip control goes under the name, which keeps the
     // card's width — a medicine's name is never squeezed to a few letters.
@@ -674,6 +685,8 @@ class _MedCheck extends ConsumerWidget {
                                 subtitle,
                                 style: Typo.bodySm(ar: s.rtl).copyWith(color: ContrastPalette.of(context).textTertiary),
                               ),
+                            if (already != null)
+                              Text(already, style: Typo.bodySm(ar: s.rtl).copyWith(color: AppColors.textPrimary)),
                           ],
                         ),
                       ),

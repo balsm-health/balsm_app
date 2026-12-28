@@ -49,9 +49,9 @@ void main() {
     expect(labelOf(tester, 'storage.category.care'), 'Care team, Device + Google Drive · Synced 5 min ago');
   });
 
-  testWidgets('a kind that cannot sync yet says so', (tester) async {
-    await open(tester, syncing(careForAll));
-    expect(labelOf(tester, 'storage.category.meds'), endsWith('Can’t sync yet'));
+  testWidgets('medicines and doses can sync', (tester) async {
+    await open(tester, syncing(emptyPolicy.all(SyncKind.meds)));
+    expect(labelOf(tester, 'storage.category.meds'), endsWith('Synced 5 min ago'));
   });
 
   testWidgets('appointments have nothing to sync yet', (tester) async {
@@ -331,7 +331,7 @@ void main() {
       await openAll(tester, syncing(careForAll));
       expect(
         find.textContaining(
-          'Applies to Lab tests, Scans and X-rays, Reports and visit notes, Prescriptions, Vitals and readings, Check-ins and symptoms, Conditions, allergies and emergency card, Care team',
+          'Applies to Lab tests, Scans and X-rays, Reports and visit notes, Prescriptions, Medicines and doses, Vitals and readings, Check-ins and symptoms, Conditions, allergies and emergency card, Care team',
         ),
         findsOneWidget,
       );

@@ -1,9 +1,11 @@
+import 'package:collection/collection.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 
 import '../domain/aggregates/medication.dart';
 import '../domain/entities/dose_event.dart';
+import '../domain/services/dose_log.dart';
 import '../domain/services/dose_schedule.dart';
 import '../domain/value_objects/ids.dart';
 import '../infrastructure/drift/drift_medications_data_source.dart';
@@ -16,19 +18,36 @@ final medicationListProvider = StreamProvider<List<Medication>>((ref) {
   return ref.watch(medicationsDataSourceProvider).watchAll(scope: profileId);
 });
 
-/// A scheduled dose for "today" plus its recorded outcome (if any).
+/// A dose for "today" and what was logged for it.
 class TodayDose {
-  const TodayDose({
+  TodayDose({
     required this.medication,
     required this.scheduledAt,
-    this.event,
-  });
+    Iterable<DoseEvent> entries = const [],
+    this.isInPlan = true,
+    this.logged = const [],
+  }) : log = DoseLog(entries);
 
   final Medication medication;
   final DateTime scheduledAt;
 
-  /// The latest recorded event for this scheduled slot, or null if pending.
-  final DoseEvent? event;
+  /// All the entries for this dose, read together.
+  final DoseLog log;
+
+  /// Whether the medicine is due at this time today. Otherwise it was logged
+  /// at a time that is not one of its times: in a check-in, or for a plan that
+  /// was changed since. It is listed so that nobody takes it again.
+  final bool isInPlan;
+
+  /// When this medicine was taken today outside its times, for the patient to
+  /// see before they log this dose.
+  final List<DateTime> logged;
+
+  /// The entry that counts for this dose, or null if pending.
+  DoseEvent? get event => log.entry;
+
+  /// What was taken where the entry says so, else the amount in the plan.
+  String? get doseAmount => event?.loggedDose ?? medication.doseAmount;
 
   /// Stable id used for highlight/scroll: medicationId@ISO8601(scheduledAt).
   String get slotId => '${medication.id}@${scheduledAt.toIso8601String()}';
@@ -36,8 +55,11 @@ class TodayDose {
   bool get isPending => event == null;
 }
 
-/// Today's scheduled doses (across all active medications), sorted by time,
-/// joined with the latest recorded outcome per slot.
+/// The entries of each dose, by the time it is scheduled at.
+Map<DateTime, List<DoseEvent>> _bySlot(Iterable<DoseEvent> events) => events.groupListsBy((e) => e.scheduledAt);
+
+/// Today's doses across all active medications, sorted by time: those that
+/// are due, and those that were logged at another time.
 final todayDosesProvider = FutureProvider<List<TodayDose>>((ref) async {
   final profileId = ref.watch(currentProfileIdProvider);
   if (profileId == null) return const <TodayDose>[];
@@ -49,29 +71,25 @@ final todayDosesProvider = FutureProvider<List<TodayDose>>((ref) async {
   // Calendar arithmetic, not Durations: a DST day is not 24 hours long.
   final dayEnd = DateTime(now.year, now.month, now.day + 1);
 
-  final doses = <TodayDose>[];
-  for (final med in meds) {
-    if (med.isExpired()) continue;
-    final events = await dao.getDoseEvents(med.id, from: dayStart, to: dayEnd);
-    // Latest event per scheduledAt wins (corrections supersede originals).
-    // Ordering by recordedAt and letting the later entry overwrite expresses
-    // that directly; on an exact recordedAt tie the later-listed row wins.
-    final inOrder = [...events]..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
-    final latestBySlot = Map.fromEntries(inOrder.map((e) => MapEntry(e.scheduledAt.toIso8601String(), e)));
-
-    doses.addAll(
-      dosesOn(med, dayStart).map(
-        (at) => TodayDose(
-          medication: med,
-          scheduledAt: at,
-          event: latestBySlot[at.toIso8601String()],
+  final doses = await Future.wait(
+    meds.where((med) => !med.isExpired()).map((med) async {
+      final entries = _bySlot(await dao.getDoseEvents(med.id, from: dayStart, to: dayEnd));
+      final due = dosesOn(med, dayStart).toSet();
+      final others = entries.entries
+          .where((e) => !due.contains(e.key))
+          .map((e) => TodayDose(medication: med, scheduledAt: e.key, entries: e.value, isInPlan: false))
+          .where((d) => !d.isPending)
+          .toList();
+      final taken = others.where((d) => d.log.outcome == DoseOutcome.taken).map((d) => d.scheduledAt).sorted();
+      return [
+        ...due.map(
+          (at) => TodayDose(medication: med, scheduledAt: at, entries: entries[at] ?? const [], logged: taken),
         ),
-      ),
-    );
-  }
-
-  doses.sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
-  return doses;
+        ...others,
+      ];
+    }),
+  );
+  return doses.flattened.sortedBy((d) => d.scheduledAt);
 });
 
 /// Taken ÷ scheduled over the last 7 calendar days, including today.
@@ -97,20 +115,13 @@ final weekAdherenceProvider = FutureProvider<WeekAdherence>((ref) async {
   var taken = 0;
   for (final med in meds) {
     final events = await dao.getDoseEvents(med.id, from: rangeStart, to: rangeEnd);
-    final latestBySlot = events.fold(<String, DoseEvent>{}, (latest, e) {
-      final key = e.scheduledAt.toIso8601String();
-      final existing = latest[key];
-      if (existing == null || e.recordedAt.isAfter(existing.recordedAt)) {
-        latest[key] = e;
-      }
-      return latest;
-    });
+    final entries = _bySlot(events);
     final slots = Iterable<int>.generate(7)
         .map((i) => DateTime(rangeStart.year, rangeStart.month, rangeStart.day + i))
         .expand((dayStart) => dosesOn(med, dayStart))
         .toList();
     scheduled += slots.length;
-    taken += slots.where((at) => latestBySlot[at.toIso8601String()]?.outcome == DoseOutcome.taken).length;
+    taken += slots.where((at) => DoseLog(entries[at] ?? const []).outcome == DoseOutcome.taken).length;
   }
   return WeekAdherence(scheduled: scheduled, taken: taken);
 });

@@ -575,12 +575,12 @@ List<TodayDose> _doses() => [
       TodayDose(
         medication: _alpha,
         scheduledAt: _today(8, 0),
-        event: _logged(_alpha, _today(8, 0), DoseOutcome.taken),
+        entries: [_logged(_alpha, _today(8, 0), DoseOutcome.taken)],
       ),
       TodayDose(
         medication: _alpha,
         scheduledAt: _today(20, 0),
-        event: _logged(_alpha, _today(20, 0), DoseOutcome.skipped),
+        entries: [_logged(_alpha, _today(20, 0), DoseOutcome.skipped)],
       ),
       TodayDose(medication: _beta, scheduledAt: _today(23, 30)),
     ];

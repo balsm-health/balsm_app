@@ -2569,6 +2569,16 @@ class MedsStrings implements i69n.I69nMessageBundle {
   String adherence_a11y(int taken, String doses) =>
       "Taken $taken of $doses in the last 7 days";
   String get adherence_none => "No doses were scheduled in the last 7 days";
+  String dose_twice(String times) => "Logged as taken more than once: $times";
+  String dose_differs(String entries) => "Recorded differently: $entries";
+  String get dose_differs_q =>
+      "This dose was recorded differently, maybe on two phones. What happened?";
+  String get dose_off_plan => "Logged outside its dose times";
+  String dose_also(String times) => "Also logged as taken today: $times";
+  String dose_logged_at(String what, String time) => "$what, logged at $time";
+  String get dose_undo => "Undo, it’s not logged";
+  String get dose_undone => "No longer logged";
+  String get dose_history => "Dose history";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {
@@ -2778,6 +2788,24 @@ class MedsStrings implements i69n.I69nMessageBundle {
         return adherence_a11y;
       case 'adherence_none':
         return adherence_none;
+      case 'dose_twice':
+        return dose_twice;
+      case 'dose_differs':
+        return dose_differs;
+      case 'dose_differs_q':
+        return dose_differs_q;
+      case 'dose_off_plan':
+        return dose_off_plan;
+      case 'dose_also':
+        return dose_also;
+      case 'dose_logged_at':
+        return dose_logged_at;
+      case 'dose_undo':
+        return dose_undo;
+      case 'dose_undone':
+        return dose_undone;
+      case 'dose_history':
+        return dose_history;
       default:
         throw Exception('Message $key doesn\'t exist in $this');
     }
@@ -7074,11 +7102,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "${_plural(n, one: '1 hour ago', other: '$n hours ago')}";
   String ago_days(int n) =>
       "${_plural(n, one: '1 day ago', other: '$n days ago')}";
-  String get kind_not_yet => "Can’t sync yet";
-  String kind_not_yet_body(String kind) =>
-      "Balsm can’t sync $kind yet. We add one kind at a time. Nothing is wrong with your iCloud or Google Drive. Until then they stay on this device, and in your backup when backup is on.";
-  String kind_not_ready(String kind) => "Not ready for $kind yet";
-  String get kind_backup_only => "Your backup is here · can’t sync yet";
   String get kind_nothing => "Nothing to sync yet";
   String kind_where_help(String kind) =>
       "Where “$kind” is kept is chosen for all of it together, in Storage & cloud.";
@@ -7107,8 +7130,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
       "${_plural(n, one: 'File', other: 'Files')} $which of $total: $words";
   String get photo_replace =>
       "This check-in has a photo that is not on this phone yet. A photo you add here replaces it.";
-  String get all_only =>
-      "The other kinds can’t sync yet. They stay on this device, and in your backup when backup is on.";
   String get ed_back => "All data";
   String get ed_same => "same as all profiles";
   String get ed_own => "own choice";
@@ -7397,6 +7418,30 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
   String get rv_no => "No";
   String get rv_empty => "Empty";
   RvFieldsOwnSyncStrings get rv_fields => RvFieldsOwnSyncStrings(this);
+  String rv_what(String fields) => "What differs: $fields";
+  String get rv_plan_name => "name";
+  String get rv_plan_dose => "amount";
+  String get rv_plan_times => "times";
+  String get rv_plan_dates => "dates";
+  String get rv_plan_controlled => "controlled medicine";
+  String get rv_plan_nothing => "nothing Balsm can show";
+  String get md_no_dose => "No amount";
+  String md_daily(String times) => "Every day at $times";
+  String md_days(String days, String times) => "$days at $times";
+  String md_once(String times) => "Once, at $times";
+  String md_hours(int n, String times) =>
+      "Every ${_plural(n, one: 'hour', other: '$n hours')} from $times";
+  String md_every(int n, String times) =>
+      "Every ${_plural(n, one: 'day', other: '$n days')} at $times";
+  String md_first(String day) => "First day: $day";
+  String md_last(String day) => "Last day: $day";
+  String md_stopped(String day) => "Stopped. Last day: $day";
+  String get md_open => "No end date";
+  String get md_asked => "Two versions. Choose the right one above.";
+  String md_stale(String when) => "Last synced $when";
+  String get md_never => "Not synced on this phone yet";
+  String get md_stale_body =>
+      "Doses logged on your other phone may be missing.";
   String del_also(String cloud) =>
       "It also goes from your other phones and from $cloud.";
   String del_also_n(String cloud) =>
@@ -7579,14 +7624,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return ago_hours;
       case 'ago_days':
         return ago_days;
-      case 'kind_not_yet':
-        return kind_not_yet;
-      case 'kind_not_yet_body':
-        return kind_not_yet_body;
-      case 'kind_not_ready':
-        return kind_not_ready;
-      case 'kind_backup_only':
-        return kind_backup_only;
       case 'kind_nothing':
         return kind_nothing;
       case 'kind_where_help':
@@ -7619,8 +7656,6 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return file_which;
       case 'photo_replace':
         return photo_replace;
-      case 'all_only':
-        return all_only;
       case 'ed_back':
         return ed_back;
       case 'ed_same':
@@ -8053,6 +8088,48 @@ class OwnSyncStrings implements i69n.I69nMessageBundle {
         return rv_empty;
       case 'rv_fields':
         return rv_fields;
+      case 'rv_what':
+        return rv_what;
+      case 'rv_plan_name':
+        return rv_plan_name;
+      case 'rv_plan_dose':
+        return rv_plan_dose;
+      case 'rv_plan_times':
+        return rv_plan_times;
+      case 'rv_plan_dates':
+        return rv_plan_dates;
+      case 'rv_plan_controlled':
+        return rv_plan_controlled;
+      case 'rv_plan_nothing':
+        return rv_plan_nothing;
+      case 'md_no_dose':
+        return md_no_dose;
+      case 'md_daily':
+        return md_daily;
+      case 'md_days':
+        return md_days;
+      case 'md_once':
+        return md_once;
+      case 'md_hours':
+        return md_hours;
+      case 'md_every':
+        return md_every;
+      case 'md_first':
+        return md_first;
+      case 'md_last':
+        return md_last;
+      case 'md_stopped':
+        return md_stopped;
+      case 'md_open':
+        return md_open;
+      case 'md_asked':
+        return md_asked;
+      case 'md_stale':
+        return md_stale;
+      case 'md_never':
+        return md_never;
+      case 'md_stale_body':
+        return md_stale_body;
       case 'del_also':
         return del_also;
       case 'del_also_n':

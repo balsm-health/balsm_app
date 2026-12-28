@@ -49,6 +49,8 @@ class Messages implements i69n.I69nMessageBundle {
   String get historyLoadError => "Couldn't load your dose history. Try again.";
   String get historyEmpty => "No dose history yet.";
   String snoozedUntil(String time) => "Snoozed until $time";
+  String loggedAt(String time) => "Logged at $time";
+  String get noLongerCounts => "No longer counts";
   String get correction => "Correction";
   String get listTitle => "Medications";
   String get addShort => "Add";
@@ -143,6 +145,10 @@ class Messages implements i69n.I69nMessageBundle {
         return historyEmpty;
       case 'snoozedUntil':
         return snoozedUntil;
+      case 'loggedAt':
+        return loggedAt;
+      case 'noLongerCounts':
+        return noLongerCounts;
       case 'correction':
         return correction;
       case 'listTitle':
@@ -236,7 +242,7 @@ class OutcomeMessages implements i69n.I69nMessageBundle {
   String get skipped => "Skipped";
   String get snoozed => "Snoozed";
   String get missed => "Missed";
-  String get corrected => "Corrected";
+  String get corrected => "Undone";
   Object operator [](String key) {
     var index = key.indexOf('.');
     if (index > 0) {

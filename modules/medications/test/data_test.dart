@@ -132,7 +132,7 @@ void main() {
 
     Future<DoseEvent> record(DoseOutcome outcome, {DateTime? snooze, DoseEventId? parent}) =>
         RecordDoseOutcomeUseCase(dao: dao, bus: bus)(
-          medicationId: const MedicationId.value('a'),
+          medication: testMed('a'),
           scheduledAt: DateTime(2026, 1, 1, 8),
           outcome: outcome,
           snoozeUntil: snooze,
@@ -190,7 +190,7 @@ void main() {
       await c.read(addMedicationUseCaseProvider(testUser))(med);
       await c.read(editMedicationUseCaseProvider(testUser))(med.copyWith(name: 'Placebex'));
       await c.read(recordDoseOutcomeUseCaseProvider)(
-        medicationId: med.id,
+        medication: med,
         scheduledAt: DateTime(2026),
         outcome: DoseOutcome.taken,
       );
@@ -212,7 +212,7 @@ void main() {
     DateTime day(int offset, [int hour = 0, int minute = 0]) =>
         DateTime(now.year, now.month, now.day + offset, hour, minute);
 
-    test('today lists active doses in time order with the latest outcome per slot', () async {
+    test('today lists active doses in time order with what counts per slot', () async {
       final late = testMed('late', config: const ScheduleConfig(times: ['23:59']));
       final early = testMed('early', config: const ScheduleConfig(times: ['00:00']));
       await save(late);
@@ -233,20 +233,20 @@ void main() {
       expect(doses.first.slotId, 'early@${day(0).toIso8601String()}');
     });
 
-    test('adherence covers exactly today and the six days before, latest event wins', () async {
+    test('adherence covers exactly today and the six days before, by what counts', () async {
       final med = testMed('a', config: const ScheduleConfig(times: ['00:00']));
       await save(med);
       // Outside the window: must not count.
       await dao.insertDoseEvent(testEvent('old', med, day(-7), DoseOutcome.taken));
       await dao.insertDoseEvent(testEvent('edge', med, day(-6), DoseOutcome.taken));
       await dao.insertDoseEvent(testEvent('today', med, day(0), DoseOutcome.taken));
-      // A later event for the same slot replaces the earlier one.
+      // Two entries that do not know of each other: taken counts.
       await dao.insertDoseEvent(testEvent('a1', med, day(-1), DoseOutcome.taken, recordedAt: day(-1, 1)));
       await dao.insertDoseEvent(testEvent('a2', med, day(-1), DoseOutcome.skipped, recordedAt: day(-1, 2)));
 
       final week = await read(container(as: profile), weekAdherenceProvider);
 
-      expect((week.scheduled, week.taken, week.percent), (7, 2, 29));
+      expect((week.scheduled, week.taken, week.percent), (7, 3, 43));
     });
   });
 }

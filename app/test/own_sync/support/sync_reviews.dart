@@ -64,3 +64,29 @@ SetAsideItem setAside(
       values: values,
       needsNewerApp: needsNewerApp,
     );
+
+/// An invented medicine's plan as sync stores it, with [but] changed.
+Map<String, Object?> planOf([Map<String, Object?> but = const {}]) => {
+      'name': 'Inventol',
+      'dose_amount': '5 mg',
+      'schedule_type': 'daily',
+      'schedule_config': '{"times":["08:00","20:00"]}',
+      'start_date': '2026-05-03T00:00:00.000',
+      'end_date': null,
+      'is_controlled': 0,
+      ...but,
+    };
+
+/// Two plans for the medicine [id], for the patient to choose from.
+SyncReview planReview(Map<String, Object?> inUse, Map<String, Object?> other, {String id = 'med-x'}) => SyncReview(
+      key: (entity: 'medication', itemId: id),
+      kind: 'meds',
+      profile: SyncPolicy.selfProfile,
+      deletedAt: null,
+      versions: {
+        'plan': [
+          ReviewVersion(stamp: const SyncStamp(1, 0, 'a'), value: inUse, isInUse: true, isFromHere: true),
+          ReviewVersion(stamp: const SyncStamp(1, 0, 'b'), value: other, isInUse: false, isFromHere: false),
+        ],
+      },
+    );

@@ -13,7 +13,7 @@
     "skipped": "Skipped",
     "snoozed": "Snoozed",
     "missed": "Missed",
-    "corrected": "Corrected"
+    "corrected": "Undone"
   },
   "notification": {
     "body": "Time to take your medicine"
@@ -44,6 +44,8 @@
   "historyLoadError": "Couldn't load your dose history. Try again.",
   "historyEmpty": "No dose history yet.",
   "snoozedUntil(String time)": "Snoozed until $time",
+  "loggedAt(String time)": "Logged at $time",
+  "noLongerCounts": "No longer counts",
   "correction": "Correction",
   "listTitle": "Medications",
   "addShort": "Add",

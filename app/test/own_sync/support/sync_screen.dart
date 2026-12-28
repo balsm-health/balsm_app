@@ -217,7 +217,7 @@ class RecordingSync extends OwnSyncController {
   Future<void> answerDeletion(SyncReview review, {required bool keep}) => _ask('keep $keep');
   @override
   Future<void> answerReview(SyncReview review, Map<String, ReviewVersion> use) =>
-      _ask('use ${use.values.single.value.values.single}');
+      _ask('use ${use.values.single.value.values.join(', ')}');
   @override
   Future<void> carryOn() => _ask('carry on');
   @override

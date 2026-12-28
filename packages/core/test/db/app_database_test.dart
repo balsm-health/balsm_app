@@ -187,4 +187,22 @@ void main() {
     final row = await legacy.customSelect('SELECT tissue_id FROM check_in_pain_region').getSingle();
     expect(row.read<String>('tissue_id'), 'muscle');
   });
+
+  test('doses logged before the plan was kept with them open without one', () async {
+    final dir = await Directory.systemTemp.createTemp('balsm_dose_plan');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/legacy.db');
+    sqlite3.open(file.path)
+      ..execute(
+        'CREATE TABLE dose_events (id TEXT PRIMARY KEY, medication_id TEXT NOT NULL, scheduled_at TEXT NOT NULL, '
+        'recorded_at TEXT NOT NULL, outcome TEXT NOT NULL, parent_event_id TEXT, snooze_until TEXT)',
+      )
+      ..execute("INSERT INTO dose_events VALUES ('d', 'm', 't', 't', 'taken', NULL, NULL)")
+      ..dispose();
+
+    final legacy = AppDatabase(NativeDatabase(file));
+    addTearDown(legacy.close);
+    final row = await legacy.customSelect('SELECT outcome, medication_name, dose_amount FROM dose_events').getSingle();
+    expect(row.data, {'outcome': 'taken', 'medication_name': null, 'dose_amount': null});
+  });
 }
